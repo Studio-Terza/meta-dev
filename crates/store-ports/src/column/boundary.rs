@@ -3,7 +3,7 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use file_ports::Text;
-use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated, Wrapping};
+use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated};
 use number_ports::{Count, Ordinal, Unnumbered};
 
 use crate::Cause;
@@ -31,9 +31,7 @@ pub trait Encoding<Value> {
 }
 
 pub trait Primitive: Sized {
-    type Raw;
-
-    fn into_raw(self) -> Self::Raw;
+    type Raw: From<Self>;
 
     fn read<Made>(raw: Self::Raw, made: impl FnOnce(Self) -> Made) -> Result<Made, ColumnFailure>;
 }
@@ -42,7 +40,7 @@ impl<Value: Newtype<Inner: Primitive> + Clone> Encoding<Value> for Inner {
     type Raw = <Value::Inner as Primitive>::Raw;
 
     fn raw(value: &Value) -> Self::Raw {
-        Clone::clone(value).taken().into_raw()
+        Self::Raw::from(Clone::clone(value).taken())
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {
@@ -57,7 +55,7 @@ where
     type Raw = <Value::Inner as Primitive>::Raw;
 
     fn raw(value: &Value) -> Self::Raw {
-        Clone::clone(value).taken().into_raw()
+        Self::Raw::from(Clone::clone(value).taken())
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {
@@ -92,10 +90,6 @@ impl<Value: Column> Encoding<Option<Value>> for Optional {
 impl Primitive for i64 {
     type Raw = i64;
 
-    fn into_raw(self) -> i64 {
-        self
-    }
-
     fn read<Made>(raw: i64, made: impl FnOnce(i64) -> Made) -> Result<Made, ColumnFailure> {
         Ok(made(raw))
     }
@@ -103,10 +97,6 @@ impl Primitive for i64 {
 
 impl Primitive for String {
     type Raw = String;
-
-    fn into_raw(self) -> String {
-        self
-    }
 
     fn read<Made>(raw: String, made: impl FnOnce(String) -> Made) -> Result<Made, ColumnFailure> {
         Ok(made(raw))
@@ -116,10 +106,6 @@ impl Primitive for String {
 impl Primitive for Text {
     type Raw = String;
 
-    fn into_raw(self) -> String {
-        String::from(self)
-    }
-
     fn read<Made>(raw: String, made: impl FnOnce(Text) -> Made) -> Result<Made, ColumnFailure> {
         Ok(made(Text::new(raw)))
     }
@@ -128,10 +114,6 @@ impl Primitive for Text {
 impl Primitive for Ordinal {
     type Raw = i64;
 
-    fn into_raw(self) -> i64 {
-        Count::from(self).into_raw()
-    }
-
     fn read<Made>(raw: i64, made: impl FnOnce(Ordinal) -> Made) -> Result<Made, ColumnFailure> {
         Count::read(raw, Ordinal::try_from)?.map(made).map_err(ColumnFailure::Unfit)
     }
@@ -139,10 +121,6 @@ impl Primitive for Ordinal {
 
 impl Primitive for Count {
     type Raw = i64;
-
-    fn into_raw(self) -> i64 {
-        i64::try_from(self.taken()).into_iter().next().unwrap_or(i64::MAX)
-    }
 
     fn read<Made>(raw: i64, made: impl FnOnce(Count) -> Made) -> Result<Made, ColumnFailure> {
         usize::try_from(raw).map(Count::new).map(made).map_err(|_unfit| ColumnFailure::Unfit(Unnumbered))

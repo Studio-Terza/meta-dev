@@ -5,7 +5,7 @@ pub struct Rooted;
 
 pub trait Spelled = Clone;
 
-#[proc_macro_derive(Used)]
+#[proc_macro_derive(Worn)]
 pub fn derive_used(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     input
 }

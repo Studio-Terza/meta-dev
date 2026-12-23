@@ -66,9 +66,9 @@ pub struct Resumed {
 
 #[derive(Debug)]
 pub struct Survey {
-    list: List,
-    reach: Reach,
-    nesting: Nesting,
+    pub list: List,
+    pub reach: Reach,
+    pub nesting: Nesting,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -321,12 +321,6 @@ impl Ingest {
 
 impl Ingest {
     const CHUNK: usize = 64;
-}
-
-impl Survey {
-    pub fn new(list: List, reach: Reach, nesting: Nesting) -> Survey {
-        Survey { list, reach, nesting }
-    }
 }
 
 impl Resumed {

@@ -1,40 +1,36 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::claims::{Kind, Mark, Step};
+use file_ports::Text;
+
+use crate::claims::{Kind, Mark};
 use crate::finding::Finding;
+use crate::program::Program;
 use crate::resolved::{Id, Member, Resolved, Slot};
 use crate::rule::Rule;
 use crate::workspace::Package;
 
-#[derive(Debug, Default)]
-pub(crate) struct TraitBoundParams;
-
-#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
-enum Narrow<'graph> {
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Narrow {
     #[strum(
         to_string = "{named}: {held} offers only {colour}'s methods",
         message = "take impl Trait or T: Trait, so the edge is the trait"
     )]
-    Parameter { named: &'graph str, held: &'graph str, colour: &'graph str },
-}
-
-impl TraitBoundParams {
-    pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        Bound::of(graph).found()
-    }
+    Parameter { named: Text, held: Text, colour: Text },
 }
 
 #[derive(Debug)]
-struct Bound<'held> {
+pub(crate) struct TraitBoundParams<'held> {
     graph: &'held Resolved,
     sole: BTreeMap<Id, Id>,
 }
 
-impl<'held> Bound<'held> {
-    fn of(graph: &'held Resolved) -> Bound<'held> {
-        let owners = graph.owners().filter_map(|owned| Some((owned.owner, Bound::sole(graph, owned.members)?)));
-        Bound { graph, sole: owners.collect() }
+impl<'held> TraitBoundParams<'held> {
+    pub(crate) fn judged(program: &'held Program, _: &[Arc<Package>]) -> Vec<Finding> {
+        let graph = &program.graph;
+        let owners =
+            graph.owners().filter_map(|owned| Some((owned.owner, TraitBoundParams::sole(graph, owned.members)?)));
+        TraitBoundParams { graph, sole: owners.collect() }.found()
     }
 
     fn sole(graph: &Resolved, members: &[Member]) -> Option<Id> {
@@ -64,14 +60,12 @@ impl<'held> Bound<'held> {
         only.collect()
     }
 
-    fn finding(&self, head: Id, colour: Id, slot: &Slot) -> Finding {
+    fn finding(&self, narrowed: Id, sole: Id, slot: &Slot) -> Finding {
+        let shown = |end: Id| Text::from(self.graph.item(end));
         let item = self.graph.item(slot.held);
-        let local = item.steps().iter().find(|step| step.kinded(|kind| kind == Kind::Local));
-        let narrow = Narrow::Parameter {
-            named: local.map_or(item.shown(), Step::shown),
-            held: self.graph.item(head).shown(),
-            colour: self.graph.item(colour).shown(),
-        };
+        let local = item.steps().iter().rev().find(|step| matches!(Kind::from(*step), Kind::Local | Kind::Shape));
+        let named = local.map_or_default(Text::told);
+        let narrow = Narrow::Parameter { named, held: shown(narrowed), colour: shown(sole) };
         slot.line.found(&narrow).in_file(Rule::TraitBoundParams, &self.graph.filing(slot.file).path)
     }
 }

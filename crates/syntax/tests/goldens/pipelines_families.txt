@@ -1,14 +1,25 @@
 Failed
 --- out
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":31,"end":31},{"path":"alpha/src/lib.rs","start":65,"end":65}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":190,"end":190},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]}]}},{"worn":[{"named":"std::convert::From"},{"named":"std::string::String"}],"shaped":{"borne":[{"borne":"detached"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":190,"end":190},{"path":"beta/src/lib.rs","start":13,"end":13}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::1"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::1"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[{"named":"std::convert::From"},{"named":"std::string::String"}],"shaped":{"borne":[{"borne":"detached"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77},{"path":"beta/src/lib.rs","start":13,"end":13}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":172,"end":172},{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":184,"end":184},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":202,"end":202},{"path":"alpha/src/lib.rs","start":208,"end":208},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[{"named":"std::convert::From"},{"named":"std::string::String"}],"shaped":{"borne":[{"borne":"detached"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":202,"end":202},{"path":"alpha/src/lib.rs","start":208,"end":208},{"path":"beta/src/lib.rs","start":13,"end":13}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::Cursor"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::vec::Vec"}]},{"marks":[],"held":[{"named":"std::primitive::array"}]},{"marks":[],"held":[{"named":"std::prelude::u8"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":39,"end":39},{"path":"alpha/src/lib.rs","start":73,"end":73},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::Cursor"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::vec::Vec"}]},{"marks":[],"held":[{"named":"std::primitive::array"}]},{"marks":[],"held":[{"named":"std::prelude::u8"}]}]}]}},{"worn":[{"named":"std::convert::From"},{"named":"std::string::String"}],"shaped":{"borne":[{"borne":"detached"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":39,"end":39},{"path":"alpha/src/lib.rs","start":73,"end":73},{"path":"beta/src/lib.rs","start":13,"end":13}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::0"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::1"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":202,"end":202},{"path":"alpha/src/lib.rs","start":208,"end":208}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::Cursor"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::vec::Vec"}]},{"marks":[],"held":[{"named":"std::primitive::array"}]},{"marks":[],"held":[{"named":"std::prelude::u8"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":39,"end":39},{"path":"alpha/src/lib.rs","start":73,"end":73}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::option::Option"}]},{"marks":[],"held":[{"named":"std::prelude::0"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::0"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":19,"end":19},{"path":"alpha/src/lib.rs","start":57,"end":57}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::option::Option"}]},{"marks":[],"held":[{"named":"std::prelude::1"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::1"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":19,"end":19},{"path":"alpha/src/lib.rs","start":57,"end":57}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::result::Result"}]},{"marks":[],"held":[{"named":"beta::Ledger"}]},{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":15,"end":15},{"path":"alpha/src/lib.rs","start":53,"end":53},{"path":"alpha/src/nested.rs","start":16,"end":16}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":81,"end":81},{"path":"alpha/src/nested.rs","start":24,"end":24},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[{"named":"beta::Ledgered"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":120,"end":120},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31},{"path":"beta/src/lib.rs","start":65,"end":65}]}
+{"shape":[{"worn":[{"named":"beta::Ledgered"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]}]}},{"worn":[{"named":"std::convert::From"},{"named":"std::string::String"}],"shaped":{"borne":[{"borne":"detached"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":120,"end":120},{"path":"beta/src/lib.rs","start":13,"end":13},{"path":"beta/src/lib.rs","start":65,"end":65}]}
+{"shape":[{"worn":[{"named":"beta::Ledgered"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":120,"end":120},{"path":"beta/src/lib.rs","start":65,"end":65}]}
 {"shape":[{"worn":[{"named":"serde::Serialize"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":126,"end":126},{"path":"beta/src/lib.rs","start":45,"end":45}]}
 {"shape":[{"worn":[{"named":"std::clone::Clone"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":114,"end":114},{"path":"beta/src/lib.rs","start":51,"end":51}]}
 {"shape":[{"worn":[{"named":"std::ops::Add"}],"shaped":{"borne":[{"borne":"consumed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":108,"end":108},{"path":"beta/src/lib.rs","start":59,"end":59}]}
@@ -22,64 +33,6 @@ beta/src/lib.rs:79: fn tidy; make it an associated function or a method
 lifetimes are named with a word, never a letter:
 alpha/src/lib.rs:39: 'a; name the lifetime with a word that says what it borrows from
 alpha/src/lib.rs:73: 'b; name the lifetime with a word that says what it borrows from
-types carry their meaning: no primitive leaves outside newtypes and ports:
-alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype
-alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:35: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:69: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:69: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:73: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:77: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:81: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:81: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:88: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:93: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:148: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:148: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:153: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:153: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:172: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:184: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:202: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:208: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:31: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:36: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:40: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:4: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:6: primitive leaf in field; wrap it in a newtype
-beta/src/lib.rs:12: primitive leaf in type-argument; wrap it in a newtype
-beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:70: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
-beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
 alpha/src/lib.rs:147: a test outside the tests directory; move it to the package's tests directory and call the public API from there
 beta/src/lib.rs:74: a test outside the tests directory; move it to the package's tests directory and call the public API from there

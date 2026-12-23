@@ -1,17 +1,16 @@
 use file_ports::{FileFailure, Location};
 use rayon::ThreadPoolBuildError;
-use syn::Error;
 use toml_ports::Unread;
 
 use crate::cited::{Behaviour, Named};
-use crate::finding::Line;
+use crate::parsed::Misread;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error("cannot read {path}: {source}")]
     Read { path: Location, source: FileFailure },
-    #[error("cannot parse {path}:{line}: {source}")]
-    Parse { path: Location, line: Line, source: Error },
+    #[error("cannot parse {path}:{source}")]
+    Parse { path: Location, source: Misread },
     #[error("cannot parse {path}: {source}")]
     Manifest { path: Location, source: Unread },
     #[error("no Rust sources found under {path}")]

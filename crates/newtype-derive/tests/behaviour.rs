@@ -224,8 +224,7 @@ impl Spelling {
 
 #[test]
 fn a_derived_newtype_wraps_what_it_holds_and_hands_it_back() {
-    const THREE: Rounds = Rounds::new(3);
-    assert_eq!(THREE.taken(), 3);
+    assert_eq!(Rounds::new(3).taken(), 3);
     assert_eq!(Label::new(String::from("said")).taken(), String::from("said"));
     assert_eq!(Wrapper::new(7u16).taken(), 7);
     assert_eq!(Said::try_new(String::from("a")).map(Said::taken), Ok(String::from("a")));

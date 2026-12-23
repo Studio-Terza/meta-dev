@@ -91,11 +91,8 @@ fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts()
 fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, Failed> {
     let timed = Timed::told(&Linted::ran(["--timings", "workspace"])?)?;
     let spent: BTreeSet<&Text> = timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| &stage.stage).collect();
-    let walked = [
-        "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
-        "reduce",
-    ]
-    .map(Text::from);
+    let walked =
+        ["run", "find", "parse", "visit", "read", "resolve", "intern", "afford", "speak", "judge"].map(Text::from);
     let told: Vec<bool> = walked.iter().map(|stage| spent.contains(stage)).collect();
     let parsed = timed.iter().find(|stage| stage.stage == Text::from("parse")).map(|stage| stage.said.to_string());
     Passed::all([

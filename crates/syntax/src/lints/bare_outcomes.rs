@@ -1,43 +1,46 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use file_ports::Text;
+
 use crate::claims::{Item, Kin, Kind, Mark};
 use crate::finding::Finding;
+use crate::program::Program;
 use crate::resolved::{Author, Id, Resolved, Slot, Typed};
 use crate::rule::Rule;
 use crate::standard::Standard;
 use crate::workspace::{Charter, Package};
 
-#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
-enum Holding<'graph> {
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Holding {
     #[strum(to_string = "{0} holds a bool", message = "an enum names both cases, and one port reads the bool into it")]
-    Flag(&'graph str),
+    Flag(Text),
     #[strum(
         to_string = "{0} holds a Result of nothing",
         message = "a Result carries the value that passed, or a receipt of the effect"
     )]
-    Emptied(&'graph str),
+    Emptied(Text),
     #[strum(to_string = "{0} holds a Result with a string error", message = "errors are an enum with thiserror")]
-    Told(&'graph str),
+    Told(Text),
     #[strum(
         to_string = "{0} holds an Option of nothing, a bool in disguise",
         message = "carry the thing that was found"
     )]
-    Witness(&'graph str),
+    Witness(Text),
     #[strum(
         to_string = "{0} holds an Option of a failure",
         message = "a Result carries the value that passed beside its error"
     )]
-    Refusal(&'graph str),
+    Refusal(Text),
     #[strum(to_string = "{0} holds a tuple", message = "values that travel together are a struct")]
-    Tuple(&'graph str),
+    Tuple(Text),
     #[strum(to_string = "{0} holds a &mut Vec any caller can push to", message = "give it a type that owns its rules")]
-    Filled(&'graph str),
+    Filled(Text),
     #[strum(
         to_string = "{0} holds a conversion that can fail from a standard type",
         message = "parse the text once, through FromStr or a Grammar"
     )]
-    Converted(&'graph str),
+    Converted(Text),
 }
 
 #[derive(Debug)]
@@ -48,7 +51,8 @@ pub(crate) struct BareOutcomes<'held> {
 }
 
 impl BareOutcomes<'_> {
-    pub(crate) fn judged(graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let graph = &program.graph;
         let slots = || graph.slots().iter();
         let outcomes = slots().flat_map(Slot::types).filter(|made| made.known(graph) == Some(Standard::Outcome));
         let erring = outcomes.filter_map(|made| made.within.get(1));
@@ -58,7 +62,11 @@ impl BareOutcomes<'_> {
             own: packages.iter().map(|package| (&package.krate, package.charter())).collect(),
             failures: named.filter(|held| graph.item(*held).kind() == Kind::Type).collect(),
         };
-        slots().filter(|slot| graph.author(slot.above) == Author::Ours).flat_map(|slot| judge.found(slot)).collect()
+        let ours = slots().filter(|slot| match graph.item(slot.held).marks().last() {
+            Some(Mark::Coloured) => graph.item(slot.above).kind() != Kind::Term,
+            _signature => graph.author(slot.above) == Author::Ours,
+        });
+        ours.flat_map(|slot| judge.found(slot)).collect()
     }
 
     fn constructing(&self, slot: &Slot) -> Option<Standard> {
@@ -71,35 +79,36 @@ impl BareOutcomes<'_> {
     fn found(&self, slot: &Slot) -> Vec<Finding> {
         let read = self.constructing(slot).filter(|constructed| *constructed == Standard::Flag);
         let typed = slot.types().filter(|typed| read.is_none() || typed.known(self.graph) != read);
-        let held = typed.flat_map(|refused| self.holding(self.graph.item(slot.above).shown(), refused));
+        let held = typed.flat_map(|refused| self.holding(self.graph.item(slot.above), refused));
         held.map(|holding| slot.line.found(&holding).in_file(Rule::BareOutcomes, &self.graph.filing(slot.file).path))
             .collect()
     }
 
-    fn holding<'graph>(&self, above: &'graph str, typed: &Typed) -> Vec<Holding<'graph>> {
+    fn holding(&self, above: &Item, typed: &Typed) -> Vec<Holding> {
+        let named = || Text::from(above);
         let inner = |at: usize| typed.within.get(at).and_then(|within| within.known(self.graph));
-        let nothing = (inner(0) == Some(Standard::Unit)).then_some(above);
+        let nothing = (inner(0) == Some(Standard::Unit)).then(named);
         let found = match typed.known(self.graph) {
-            Some(Standard::Flag) => [Some(Holding::Flag(above)), None],
-            Some(Standard::Tuple) => [Some(Holding::Tuple(above)), None],
-            Some(Standard::Formatted) => [Some(Holding::Emptied(above)), None],
+            Some(Standard::Flag) => [Some(Holding::Flag(named())), None],
+            Some(Standard::Tuple) => [Some(Holding::Tuple(named())), None],
+            Some(Standard::Formatted) => [Some(Holding::Emptied(named())), None],
             Some(Standard::Performed | Standard::Threaded) => [nothing.map(Holding::Emptied), None],
             Some(Standard::Outcome) => {
                 let told = matches!(inner(1), Some(Standard::Text | Standard::Str));
-                [nothing.map(Holding::Emptied), told.then_some(Holding::Told(above))]
+                [nothing.map(Holding::Emptied), told.then(|| Holding::Told(named()))]
             }
             Some(Standard::Optional) => {
                 let mut held = typed.within.first().into_iter().flat_map(|within| &within.leaf.held);
-                let refused = held.any(|item| self.failures.contains(item)).then_some(Holding::Refusal(above));
+                let refused = held.any(|item| self.failures.contains(item)).then(|| Holding::Refusal(named()));
                 [nothing.map(Holding::Witness), refused]
             }
-            Some(Standard::List) => [typed.leaf.marks.contains(&Mark::Mutated).then_some(Holding::Filled(above)), None],
+            Some(Standard::List) => [typed.leaf.marks.contains(&Mark::Mutated).then(|| Holding::Filled(named())), None],
             Some(Standard::TryFrom | Standard::TryInto) => {
                 let leaves = typed.types().skip(1).filter(|within| within.within.is_empty());
                 let mut read = leaves.flat_map(|within| &within.leaf.held).map(|held| self.graph.item(*held));
                 let standard = Item::standard();
                 let foreign = read.any(|item| item.kind() == Kind::Type && item.kin(&standard) == Kin::Own);
-                [foreign.then_some(Holding::Converted(above)), None]
+                [foreign.then(|| Holding::Converted(named())), None]
             }
             Some(_) | None => [None, None],
         };

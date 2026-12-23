@@ -42,6 +42,12 @@ impl From<Ordinal> for Count {
     }
 }
 
+impl From<Ordinal> for i64 {
+    fn from(last: Ordinal) -> i64 {
+        i64::from(Count::from(last))
+    }
+}
+
 impl TryFrom<Count> for Ordinal {
     type Error = Unnumbered;
 

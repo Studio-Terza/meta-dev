@@ -1,4 +1,4 @@
-use exporter::{Late, Shown, Used};
+use exporter::{Late, Shown, Used, Worn};
 
 struct Derived;
 

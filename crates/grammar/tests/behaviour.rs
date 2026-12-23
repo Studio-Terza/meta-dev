@@ -1,7 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use failure_derive::Embedded;
-use file_ports::Location;
+use file_ports::{Location, Text};
 use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::detail::{Cited, Delivery};
@@ -21,7 +21,7 @@ use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
 use number_ports::{Count, Ordinal};
-use test_failure::{Drawn, Embedded, Failed, Passed, Pattern, Text};
+use test_failure::{Drawn, Embedded, Failed, Passed, Pattern};
 
 #[derive(Embedded)]
 #[embedded("texts.toml", "lexed.txt")]

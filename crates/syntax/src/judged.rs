@@ -9,20 +9,21 @@ use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::families::Families;
 use crate::finding::Findings;
-use crate::lints::QueryFacts;
+use crate::lints::Judge;
 use crate::pool::Pool;
+use crate::program::Program;
 use crate::reading::{Read, Reader};
+use crate::resolved::Queries;
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage, Timing};
 use crate::tree::{Holding, Rooted, Tree};
-use crate::walk::Facts;
 use crate::workspace::Workspace;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub struct Judged {
     failures: Vec<Failure>,
     findings: Findings,
-    queries: QueryFacts,
+    queries: Queries,
     families: Families,
     smelled: Vec<Smelled>,
     spent: Spent,
@@ -72,16 +73,14 @@ impl Judging<'_> {
         });
         match found {
             Ok((tree, Workspace { packages, roots })) => {
-                let Read { failures: unparsed, mut facts, spent: reading } = Reader::new(&tree).read(roots);
-                let queries = facts.store_queries.asked();
-                let resolved = facts.resolved(&mut spent);
+                let Read { failures: unparsed, heard, spent: reading } = Reader::new(&tree).read(roots);
+                let program = Program::of(heard, &mut spent);
                 let families = match shown {
-                    Shown::Families => Families::of(&resolved.graph),
+                    Shown::Families => Families::of(&program.graph),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));
-                let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
-                let findings: Findings = judged.into_iter().chain(held).collect();
+                let queries = program.graph.queries();
+                let findings = spent.timed(Stage::Judge, || Judge::every(&program, &packages));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,
@@ -107,7 +106,7 @@ impl Judging<'_> {
 impl Judged {
     #[must_use]
     pub fn queries(&self) -> &BTreeSet<Text> {
-        &self.queries.queries
+        &self.queries.0
     }
 
     pub fn made<Held>(self, built: impl FnOnce(Families) -> Held) -> Held {

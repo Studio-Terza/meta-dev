@@ -149,7 +149,7 @@ impl Spending {
                     .into_iter()
                     .map(|project| {
                         let reach = if project == own { Reach::Workspace } else { Reach::Foreign };
-                        Survey::new(List(project), reach, Nesting::Subagents)
+                        Survey { list: List(project), reach, nesting: Nesting::Subagents }
                     })
                     .collect();
                 Surveyed::Listing(Ingest::over(surveys, Persistence::File, spending))

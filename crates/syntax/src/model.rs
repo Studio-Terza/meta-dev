@@ -1,470 +1,26 @@
-use std::marker::PhantomData;
-use std::{iter, mem};
+use std::{mem, vec};
 
 use file_ports::Text;
 use invariants::Ignoring;
+use number_ports::Ordinal;
 use pipeline::Measure;
-use proc_macro2::{Ident, Literal as RawLiteral, TokenStream, TokenTree};
-use quote::ToTokens;
-use syn::parse::Parser;
+use proc_macro2::{Ident, TokenTree};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Arm as RawArm, Attribute as RawAttribute, BinOp, Block as RawBlock, Expr as RawExpr, ExprAssign, ExprBinary,
-    ExprForLoop, ExprIf, ExprLit, ExprLoop, ExprMatch, ExprStruct, ExprWhile, Field as RawField, File as RawFile,
-    FnArg, GenericArgument, GenericParam, Generics as RawGenerics, ImplItem, ImplItemConst, ImplItemFn,
-    Item as RawItem, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMod, ItemStruct, ItemTrait, ItemType, ItemUse,
-    LifetimeParam, Lit, Macro as RawMacro, Meta, Pat, PatOr, PatType, Path as RawPath, PathArguments, PathSegment,
-    ReturnType, Signature as RawSignature, Stmt, Token, TraitBound, TraitItem, TraitItemFn, Type as RawType, TypeArray,
-    TypePath as RawTypePath, TypeReference, TypeSlice, TypeTraitObject, TypeTuple, UseTree, VisRestricted,
-    Visibility as RawVisibility, parse_str,
+    Attribute as RawAttribute, Expr, ExprLit, Field as RawField, FnArg, GenericParam, Generics as RawGenerics, ItemUse,
+    Lit, Meta as RawMeta, Pat, Path as RawPath, ReturnType, Signature as RawSignature, Token, TraitBound,
+    Type as RawType, TypeArray, TypeReference, TypeSlice, TypeTuple, UseTree, Visibility,
 };
 
+use crate::claims::{Kind, Mark, Step};
 use crate::finding::Line;
 use crate::ignored::Ignored;
 use crate::known::Known;
 use crate::named::Named;
-use crate::tokens::Tokens;
-
-macro_rules! views {
-    ($life:lifetime; $($view:ident($node:ident: $syn:ty) { $($read:ident -> $returned:ty = $body:expr;)* })*) => {
-        $(
-            #[derive(Clone, Copy, Debug)]
-            pub(crate) struct $view<$life>(&$life $syn);
-
-            impl<$life> From<&$life $syn> for $view<$life> {
-                fn from(node: &$life $syn) -> $view<$life> {
-                    $view(node)
-                }
-            }
-
-            impl<$life> $view<$life> {
-                $(
-                    pub(crate) fn $read(self) -> $returned {
-                        let $node = self.0;
-                        $body
-                    }
-                )*
-            }
-        )*
-    };
-}
-
-views! {
-    'node;
-
-    File(file: RawFile) {
-        items -> Items<'node> = Items(&file.items);
-    }
-
-    Items(items: [RawItem]) {
-        iter -> impl Iterator<Item = Item<'node>> = items.iter().map(Item);
-    }
-
-    Item(item: RawItem) {
-        head -> Option<Head<'node>> = Head::of(item);
-        import -> Option<Use<'node>> = match item {
-            RawItem::Use(used) => Some(Use(used)),
-            _ => None,
-        };
-        module -> Option<Module<'node>> = match item {
-            RawItem::Mod(module) => Some(Module(module)),
-            _ => None,
-        };
-    }
-
-    Module(module: ItemMod) {
-        visibility -> Visibility = Visibility::of(&module.vis);
-        name -> Name<'node> = Name(&module.ident);
-        items -> Option<Items<'node>> = module.content.as_ref().map(|(_, items)| Items(items));
-    }
-
-    Use(item: ItemUse) {
-        leaves -> Vec<UseLeaf<'node>> = UseLeaf::of_tree(&item.tree);
-        visibility -> Visibility = Visibility::of(&item.vis);
-        line -> Line = Line::from(item.use_token.span);
-        rooting -> Rooting = Rooting::of(item.leading_colon);
-    }
-
-    Impl(item: ItemImpl) {
-        attributes -> Attributes<'node> = Attributes(&item.attrs);
-        implemented -> Option<Path<'node>> = item.trait_.as_ref().map(|(_, path, _)| Path(path));
-        ty -> Type<'node> = Type(&item.self_ty);
-        associated -> impl Iterator<Item = Type<'node>> = item.items.iter().filter_map(|member| match member {
-            ImplItem::Type(associated) => Some(Type(&associated.ty)),
-            _ => None,
-        });
-        line -> Line = Line::from(item.impl_token.span);
-        generics -> Generics<'node> = Generics(&item.generics);
-        colour -> Vec<Leaf<'node>> = item.trait_.as_ref().map_or_default(|(_, path, _)| {
-            Pathing::of(|written| {
-                written.spoken = Spoken::Trait;
-                written.visit_path(path);
-            })
-            .found
-        });
-    }
-
-    Trait(item: ItemTrait) {
-        name -> Name<'node> = Name(&item.ident);
-        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
-        actions -> usize = item
-            .items
-            .iter()
-            .filter(|member| matches!(member, TraitItem::Fn(_) | TraitItem::Const(_)))
-            .count();
-    }
-
-    Struct(item: ItemStruct) {
-        attributes -> Attributes<'node> = Attributes(&item.attrs);
-        name -> Name<'node> = Name(&item.ident);
-        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
-        fields -> impl Iterator<Item = Field<'node>> = item.fields.iter().map(Field);
-    }
-
-    Enum(item: ItemEnum) {
-        name -> Name<'node> = Name(&item.ident);
-        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
-        fields -> impl Iterator<Item = Field<'node>> =
-            item.variants.iter().flat_map(|variant| variant.fields.iter().map(Field));
-    }
-
-    Field(field: RawField) {
-        visibility -> Visibility = Visibility::of(&field.vis);
-        ty -> Type<'node> = Type(&field.ty);
-        line -> Line = Line::from(field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span));
-    }
-
-    Alias(item: ItemType) {
-        name -> Name<'node> = Name(&item.ident);
-        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
-        ty -> Type<'node> = Type(&item.ty);
-    }
-
-    Signature(signature: RawSignature) {
-        name -> Name<'node> = Name(&signature.ident);
-        generics -> Generics<'node> = Generics(&signature.generics);
-        parameters -> impl Iterator<Item = Parameter<'node>> =
-            signature.inputs.iter().filter_map(|input| match input {
-                FnArg::Typed(typed) => Some(Parameter(typed)),
-                FnArg::Receiver(_) => None,
-            });
-        receiver -> Receiver = Receiver::of(signature.inputs.first());
-        output -> Option<Type<'node>> = match &signature.output {
-            ReturnType::Type(_, returned) => Some(Type(returned)),
-            ReturnType::Default => None,
-        };
-    }
-
-    Parameter(parameter: PatType) {
-        ty -> Type<'node> = Type(&parameter.ty);
-        binding -> Option<Name<'node>> = match &*parameter.pat {
-            Pat::Ident(bound) => Some(Name(&bound.ident)),
-            _ => None,
-        };
-        line -> Line = Line::from(parameter.pat.span());
-    }
-
-    Generics(generics: RawGenerics) {
-        line -> Line = Line::from(generics.span());
-        names -> Vec<Named> = generics
-            .params
-            .iter()
-            .filter_map(|parameter| match parameter {
-                GenericParam::Type(taken) => Some(Named::from(&taken.ident)),
-                GenericParam::Const(taken) => Some(Named::from(&taken.ident)),
-                GenericParam::Lifetime(_) => None,
-            })
-            .collect();
-        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_generics(generics)).found;
-    }
-
-    Block(block: RawBlock) {
-        statements -> impl ExactSizeIterator<Item = Statement<'node>> = block.stmts.iter().map(Statement);
-    }
-
-    Statement(statement: Stmt) {
-        expr -> Option<Expr<'node>> = match statement {
-            Stmt::Expr(expr, _) => Some(Expr(expr)),
-            Stmt::Local(_) | Stmt::Item(_) | Stmt::Macro(_) => None,
-        };
-        ending -> Ending = match statement {
-            Stmt::Expr(_, None) => Ending::Open,
-            Stmt::Expr(_, Some(_)) | Stmt::Local(_) | Stmt::Item(_) | Stmt::Macro(_) => {
-                Ending::Closed
-            }
-        };
-        line -> Line = Line::from(statement.span());
-    }
-
-    Expr(expr: RawExpr) {
-        kind -> ExprKind<'node> = ExprKind::of(expr);
-        line -> Line = Line::from(expr.span());
-    }
-
-    Literal(literal: ExprLit) {
-        kind -> LiteralKind = match &literal.lit {
-            Lit::Str(text) => LiteralKind::Text(text.value()),
-            Lit::Bool(_) => LiteralKind::Flag,
-            _ => LiteralKind::Other,
-        };
-    }
-
-    Elements(elements: Punctuated<RawExpr, Token![,]>) {
-        iter -> impl ExactSizeIterator<Item = Expr<'node>> = elements.iter().map(Expr);
-    }
-
-    Built(built: ExprStruct) {
-        values -> impl Iterator<Item = Expr<'node>> = built.fields.iter().map(|field| Expr(&field.expr));
-    }
-
-    Match(matched: ExprMatch) {
-        arms -> impl Iterator<Item = Arm<'node>> = matched.arms.iter().map(Arm);
-    }
-
-    Arm(arm: RawArm) {
-        pattern -> Pattern<'node> = Pattern(&arm.pat);
-        body -> Expr<'node> = Expr(&arm.body);
-        guard -> Option<Expr<'node>> = arm.guard.as_ref().map(|(_, guard)| Expr(guard));
-    }
-
-    If(branch: ExprIf) {
-        line -> Line = Line::from(branch.if_token.span);
-        otherwise -> Option<Expr<'node>> = branch.else_branch.as_ref().map(|(_, otherwise)| Expr(otherwise));
-    }
-
-    Assign(assign: ExprAssign) {
-        target -> Expr<'node> = Expr(&assign.left);
-        line -> Line = Line::from(assign.eq_token.span);
-    }
-
-    Binary(binary: ExprBinary) {
-        target -> Expr<'node> = Expr(&binary.left);
-        compound -> Option<Line> = Some(binary.op)
-            .filter(|op| {
-                matches!(
-                    op,
-                    BinOp::AddAssign(_)
-                        | BinOp::SubAssign(_)
-                        | BinOp::MulAssign(_)
-                        | BinOp::DivAssign(_)
-                        | BinOp::RemAssign(_)
-                        | BinOp::BitXorAssign(_)
-                        | BinOp::BitAndAssign(_)
-                        | BinOp::BitOrAssign(_)
-                        | BinOp::ShlAssign(_)
-                        | BinOp::ShrAssign(_)
-                )
-            })
-            .map(|op| Line::from(op.span()));
-    }
-
-    Pattern(pattern: Pat) {
-        kind -> PatternKind<'node> = match pattern {
-            Pat::Path(path) => PatternKind::Path(Path(&path.path)),
-            Pat::Or(alternatives) => PatternKind::Or(Alternatives(alternatives)),
-            _ => PatternKind::Other,
-        };
-    }
-
-    Alternatives(alternatives: PatOr) {
-        iter -> impl Iterator<Item = Pattern<'node>> = alternatives.cases.iter().map(Pattern);
-    }
-
-    Lifetime(parameter: LifetimeParam) {
-        name -> Name<'node> = Name(&parameter.lifetime.ident);
-    }
-
-    TraitObject(object: TypeTraitObject) {
-        line -> Option<Line> = object.dyn_token.map(|keyword| Line::from(keyword.span));
-    }
-
-    TypePath(written: RawTypePath) {
-        path -> Path<'node> = Path(&written.path);
-    }
-
-    Type(ty: RawType) {
-        bare -> Type<'node> = Type(Tokens::bare(ty));
-        path -> Option<Path<'node>> = match ty {
-            RawType::Path(written) if written.qself.is_none() => Some(Path(&written.path)),
-            _ => None,
-        };
-        line -> Line = Line::from(ty.span());
-        tokens -> Stream = Stream(ty.to_token_stream());
-    }
-
-    Path(path: RawPath) {
-        names -> impl DoubleEndedIterator<Item = Name<'node>> + ExactSizeIterator =
-            path.segments.iter().map(|segment| Name(&segment.ident));
-        segments -> impl Iterator<Item = Segment<'node>> = path.segments.iter().map(Segment);
-        last -> Option<Segment<'node>> = path.segments.last().map(Segment);
-        single -> Option<Name<'node>> = path.get_ident().map(Name);
-        spelled -> Vec<Named> = path.segments.iter().map(|segment| Named::from(&segment.ident)).collect();
-        line -> Line = Line::from(path.span());
-        rooting -> Rooting = Rooting::of(path.leading_colon);
-    }
-
-    Segment(segment: PathSegment) {
-        name -> Name<'node> = Name(&segment.ident);
-        types -> impl Iterator<Item = Type<'node>> = {
-            let angled = match &segment.arguments {
-                PathArguments::AngleBracketed(angled) => Some(angled.args.iter()),
-                PathArguments::None | PathArguments::Parenthesized(_) => None,
-            };
-            angled.into_iter().flatten().filter_map(|argument| match argument {
-                GenericArgument::Type(written) => Some(Type(written)),
-                _ => None,
-            })
-        };
-    }
-
-    Attributes(attributes: [RawAttribute]) {
-        iter -> impl Iterator<Item = Attribute<'node>> = attributes.iter().map(Attribute);
-    }
-
-    Attribute(attribute: RawAttribute) {
-        known -> Option<Known> = Known::of(attribute.path());
-        listed -> Option<Stream> = match &attribute.meta {
-            Meta::List(list) => Some(Stream(list.tokens.clone())),
-            Meta::Path(_) | Meta::NameValue(_) => None,
-        };
-        names -> Vec<Word> = attribute
-            .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-            .ignoring(Ignored::Unparsed)
-            .map_or_default(|metas| {
-                metas.iter().filter_map(|meta| meta.path().segments.last()).map(|last| Word(last.ident.clone())).collect()
-            });
-        line -> Line = Line::from(attribute.span());
-    }
-
-    Macro(invocation: RawMacro) {
-        path -> Path<'node> = Path(&invocation.path);
-        tokens -> Stream = Stream(invocation.tokens.clone());
-        line -> Line = Line::from(invocation.bang_token.span);
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum ExprKind<'node> {
-    Path(Path<'node>),
-    Lit(Literal<'node>),
-    Paren(Expr<'node>),
-    Field(Expr<'node>),
-    Index(Expr<'node>),
-    Tuple(Elements<'node>),
-    Array(Elements<'node>),
-    Struct(Built<'node>),
-    Match(Match<'node>),
-    If,
-    Other,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) enum LiteralKind {
-    Text(String),
-    Flag,
-    Other,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum PatternKind<'node> {
-    Path(Path<'node>),
-    Or(Alternatives<'node>),
-    Other,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Visibility {
-    Public(Line),
-    Restricted(Line),
-    Private,
-}
-
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[strum(serialize_all = "kebab-case")]
-pub(crate) enum Receiver {
-    Consumed,
-    Observed,
-    Transitioned,
-    Detached,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Held {
-    Free,
-    Member,
-    Declared,
-}
-
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
-pub(crate) enum Looping {
-    Loop,
-    #[strum(serialize = "for loop")]
-    For,
-    #[strum(serialize = "while loop")]
-    While,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Mutability {
-    Mutable,
-    Shared,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Spoken {
-    #[default]
-    Type,
-    Trait,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Header<'node> {
-    pub name: Name<'node>,
-    pub generics: Generics<'node>,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct Leaf<'node> {
-    pub borrows: Vec<Mutability>,
-    pub at: Vec<usize>,
-    pub made: Constructor<'node>,
-    pub spoken: Spoken,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Constructor<'node> {
-    Named(Path<'node>),
-    Builtin(Builtin),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Builtin {
-    Unit,
-    Tuple,
-    Slice,
-    Array,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Ending {
-    Closed,
-    Open,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rooting {
-    Global,
-    Relative,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Invoked {
-    Defining,
-    Calling,
-}
+use crate::spelling::{Rooting, Spelling};
+use crate::standard::Standard;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Reach {
@@ -472,484 +28,119 @@ pub(crate) enum Reach {
     Internal,
 }
 
-pub(crate) trait Walkable {
-    fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor);
-}
-
-#[derive(Debug)]
-struct Under<'tree> {
-    path: Vec<Name<'tree>>,
-    tree: &'tree UseTree,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct UseEnd<'tree> {
-    pub original: Option<Name<'tree>>,
-    pub bound: Option<Name<'tree>>,
-}
-
-#[derive(Debug)]
-pub(crate) struct UseLeaf<'tree> {
-    pub path: Vec<Name<'tree>>,
-    pub end: UseEnd<'tree>,
-    pub taken: Taken,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Taken {
-    Named,
-    Whole,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Name<'node>(&'node Ident);
-
 #[derive(Clone, Debug)]
-pub(crate) struct Word(Ident);
-
-#[derive(Clone, Debug)]
-pub(crate) struct Spelling {
-    pub names: Vec<Named>,
-    pub rooting: Rooting,
+pub(crate) struct Word {
+    pub named: Named,
     pub line: Line,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Head<'node> {
-    pub attributes: Attributes<'node>,
-    pub visibility: Visibility,
-    pub name: Option<Name<'node>>,
+#[derive(Clone, Debug)]
+pub(crate) enum Constructor {
+    Named(Spelling),
+    Builtin(Standard),
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Stream(TokenStream);
-
-#[derive(Clone, Debug)]
-pub(crate) enum Token {
-    Word(Word),
-    Mark(char),
-    Literal(Lexeme),
-    Group,
+pub(crate) struct Leaf {
+    pub address: Vec<Step>,
+    pub made: Constructor,
+    pub spoken: Kind,
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Lexeme(RawLiteral);
-
-#[derive(Clone, Copy, Debug)]
-enum Defined<'node> {
-    Free(&'node ItemFn),
-    Member(&'node ImplItemFn),
-    Declared(&'node TraitItemFn),
+pub(crate) struct Leaves {
+    pub written: Vec<Leaf>,
+    pub line: Line,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Function<'node>(Defined<'node>);
-
-#[derive(Clone, Copy, Debug)]
-enum Valued<'node> {
-    Item(&'node ItemConst),
-    Member(&'node ImplItemConst),
+#[derive(Clone, Debug)]
+pub(crate) struct Generics {
+    pub names: Vec<Named>,
+    pub bounds: Leaves,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Constant<'node>(Valued<'node>);
-
-#[derive(Clone, Copy, Debug)]
-enum Looped<'node> {
-    Loop(&'node ExprLoop),
-    For(&'node ExprForLoop),
-    While(&'node ExprWhile),
+#[derive(Clone, Debug)]
+pub(crate) struct Header {
+    pub word: Word,
+    pub generics: Generics,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Loop<'node>(Looped<'node>);
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Restricted<'node>(PhantomData<&'node VisRestricted>);
-
-impl<'node> ExprKind<'node> {
-    fn of(expr: &'node RawExpr) -> ExprKind<'node> {
-        match expr {
-            RawExpr::Path(path) => ExprKind::Path(Path(&path.path)),
-            RawExpr::Lit(literal) => ExprKind::Lit(Literal(literal)),
-            RawExpr::Paren(paren) => ExprKind::Paren(Expr(&paren.expr)),
-            RawExpr::Field(field) => ExprKind::Field(Expr(&field.base)),
-            RawExpr::Index(index) => ExprKind::Index(Expr(&index.expr)),
-            RawExpr::Tuple(tuple) => ExprKind::Tuple(Elements(&tuple.elems)),
-            RawExpr::Array(array) => ExprKind::Array(Elements(&array.elems)),
-            RawExpr::Struct(built) => ExprKind::Struct(Built(built)),
-            RawExpr::Match(matched) => ExprKind::Match(Match(matched)),
-            RawExpr::If(_branch) => ExprKind::If,
-            _ => ExprKind::Other,
-        }
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Field {
+    pub leaves: Leaves,
+    pub reach: Reach,
+    pub line: Line,
 }
 
-impl<'node> Head<'node> {
-    fn of(item: &'node RawItem) -> Option<Head<'node>> {
-        let head = match item {
-            RawItem::Const(constant) => Some((&constant.attrs, &constant.vis, Some(&constant.ident))),
-            RawItem::Enum(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Fn(function) => Some((&function.attrs, &function.vis, Some(&function.sig.ident))),
-            RawItem::Mod(module) => Some((&module.attrs, &module.vis, Some(&module.ident))),
-            RawItem::Static(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Struct(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Trait(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::TraitAlias(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Type(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Union(declared) => Some((&declared.attrs, &declared.vis, Some(&declared.ident))),
-            RawItem::Use(import) => Some((&import.attrs, &import.vis, None)),
-            _ => None,
-        };
-        head.map(|(attributes, visibility, name)| Head {
-            attributes: Attributes(attributes),
-            visibility: Visibility::of(visibility),
-            name: name.map(Name),
-        })
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Taken {
+    pub binding: Option<Named>,
+    pub leaves: Leaves,
+    pub line: Line,
 }
 
-impl Visibility {
-    pub(crate) fn of(visibility: &RawVisibility) -> Visibility {
-        match visibility {
-            RawVisibility::Public(token) => Visibility::Public(Line::from(token.span)),
-            RawVisibility::Restricted(restricted) => Visibility::Restricted(Line::from(restricted.pub_token.span)),
-            RawVisibility::Inherited => Visibility::Private,
-        }
-    }
-
-    pub(crate) fn reach(self) -> Reach {
-        match self {
-            Visibility::Public(_) => Reach::Exported,
-            Visibility::Restricted(_) | Visibility::Private => Reach::Internal,
-        }
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Signature {
+    pub header: Header,
+    pub receiver: Mark,
+    pub taken: Vec<Taken>,
+    pub given: Option<Leaves>,
 }
 
-impl Receiver {
-    fn of(argument: Option<&FnArg>) -> Receiver {
-        match argument {
-            Some(FnArg::Receiver(receiver)) => match (&receiver.reference, &receiver.mutability) {
-                (None, _) => Receiver::Consumed,
-                (Some(_), None) => Receiver::Observed,
-                (Some(_), Some(_)) => Receiver::Transitioned,
-            },
-            Some(FnArg::Typed(_)) | None => Receiver::Detached,
-        }
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Meta {
+    pub path: Spelling,
+    pub text: Option<Named>,
 }
 
-#[derive(Debug, Default)]
-struct Pathing<'node> {
-    spoken: Spoken,
-    borrows: Vec<Mutability>,
-    above: Vec<usize>,
-    beside: usize,
-    found: Vec<Leaf<'node>>,
+#[derive(Clone, Debug)]
+pub(crate) struct Attribute {
+    pub known: Option<Known>,
+    pub line: Line,
+    pub metas: Vec<Meta>,
+    pub quoted: Option<Named>,
 }
 
-impl<'node> Pathing<'node> {
-    fn of(walk: impl FnOnce(&mut Pathing<'node>)) -> Pathing<'node> {
-        let mut written = Pathing::default();
-        walk(&mut written);
-        written
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Attributes(Vec<Attribute>);
 
-    fn entered(&mut self, made: Constructor<'node>, within: impl FnOnce(&mut Pathing<'node>)) {
-        let spoken = mem::take(&mut self.spoken);
-        let borrows = mem::take(&mut self.borrows);
-        let beside = mem::take(&mut self.beside);
-        self.above.joining(vec![beside]);
-        self.found.joining(vec![Leaf { borrows, at: self.above.clone(), made, spoken }]);
-        within(self);
-        self.above.pop();
-        self.beside = beside + 1;
-    }
+#[derive(Clone, Debug)]
+pub(crate) enum Bound {
+    Named(Named),
+    Whole,
 }
 
-impl<'node> Visit<'node> for Pathing<'node> {
-    fn visit_type_reference(&mut self, borrowed: &'node TypeReference) {
-        self.borrows.joining(vec![Mutability::of(borrowed.mutability)]);
-        visit::visit_type_reference(self, borrowed);
-        self.borrows = Vec::new();
-    }
-
-    fn visit_path(&mut self, written: &'node RawPath) {
-        self.entered(Constructor::Named(Path(written)), |within| visit::visit_path(within, written));
-    }
-
-    fn visit_type_tuple(&mut self, written: &'node TypeTuple) {
-        let built = if written.elems.is_empty() { Builtin::Unit } else { Builtin::Tuple };
-        self.entered(Constructor::Builtin(built), |within| visit::visit_type_tuple(within, written));
-    }
-
-    fn visit_type_slice(&mut self, written: &'node TypeSlice) {
-        self.entered(Constructor::Builtin(Builtin::Slice), |within| visit::visit_type_slice(within, written));
-    }
-
-    fn visit_type_array(&mut self, written: &'node TypeArray) {
-        self.entered(Constructor::Builtin(Builtin::Array), |within| within.visit_type(&written.elem));
-    }
-
-    fn visit_trait_bound(&mut self, bound: &'node TraitBound) {
-        self.spoken = Spoken::Trait;
-        visit::visit_trait_bound(self, bound);
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Import {
+    pub spelling: Spelling,
+    pub bound: Bound,
 }
 
-impl Mutability {
-    fn of(mutability: Option<Token![mut]>) -> Mutability {
-        mutability.map_or(Mutability::Shared, |_mutable| Mutability::Mutable)
-    }
+#[derive(Clone, Debug)]
+pub(crate) struct Imports(Vec<Import>);
+
+#[derive(Clone, Debug)]
+struct Branch {
+    path: Vec<Word>,
+    bound: Option<Bound>,
 }
 
-impl Rooting {
-    fn of(leading: Option<Token![::]>) -> Rooting {
-        leading.map_or(Rooting::Relative, |_global| Rooting::Global)
-    }
+#[derive(Clone, Debug)]
+struct Branches(Vec<Branch>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Assigned {
+    Local,
+    Held,
 }
 
-impl From<Path<'_>> for Spelling {
-    fn from(path: Path<'_>) -> Spelling {
-        Spelling { names: path.spelled(), rooting: path.rooting(), line: path.line() }
-    }
-}
-
-impl Name<'_> {
-    pub(crate) fn line(self) -> Line {
-        Line::from(self.0.span())
-    }
-
-    pub(crate) fn known(self) -> Option<Known> {
-        Known::word(self.0)
-    }
-
-    pub(crate) fn text(self) -> Named {
-        Named::from(self.0)
-    }
-}
-
-impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Name<'_> {
-    fn eq(&self, other: &Spelled) -> bool {
-        self.0 == other
-    }
-}
-
-impl Word {
-    pub(crate) fn line(&self) -> Line {
-        Line::from(self.0.span())
-    }
-
-    pub(crate) fn known(&self) -> Option<Known> {
-        Known::word(&self.0)
-    }
-
-    pub(crate) fn text(&self) -> Named {
-        Named::from(&self.0)
-    }
-}
-
-impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Word {
-    fn eq(&self, other: &Spelled) -> bool {
-        self.0 == other
-    }
-}
-
-impl Stream {
-    pub(crate) fn text(&self) -> String {
-        self.0.to_string()
-    }
-
-    pub(crate) fn trees(&self) -> Vec<Token> {
-        self.0.clone().into_iter().map(Token::of).collect()
-    }
-
-    pub(crate) fn levels(&self) -> Vec<Vec<Token>> {
-        Tokens::streams(self.0.clone()).into_iter().map(|stream| stream.into_iter().map(Token::of).collect()).collect()
-    }
-
-    pub(crate) fn attributed<Made>(&self, made: impl Fn(Attribute<'_>) -> Option<Made>) -> Vec<Made> {
-        let levels = Tokens::streams(self.0.clone()).into_iter();
-        let written = levels.flat_map(|level| {
-            let trees: Vec<TokenTree> = level.into_iter().collect();
-            let pairs = trees.iter().zip(trees.iter().skip(1));
-            let marks = pairs.filter_map(|(mark, body)| {
-                let tokens = TokenStream::from_iter([mark.clone(), body.clone()]);
-                RawAttribute::parse_outer.parse2(tokens).ignoring(Ignored::Unparsed)
-            });
-            marks.flatten().collect::<Vec<RawAttribute>>()
-        });
-        written.filter_map(|attribute| made(Attribute(&attribute))).collect()
-    }
-}
-
-impl Token {
-    fn of(tree: TokenTree) -> Token {
-        match tree {
-            TokenTree::Ident(ident) => Token::Word(Word(ident)),
-            TokenTree::Punct(punct) => Token::Mark(punct.as_char()),
-            TokenTree::Literal(literal) => Token::Literal(Lexeme(literal)),
-            TokenTree::Group(_group) => Token::Group,
-        }
-    }
-}
-
-impl Lexeme {
-    pub(crate) fn text(&self) -> Option<Text> {
-        match Lit::new(self.0.clone()) {
-            Lit::Str(text) => Some(Text::new(text.value())),
-            _ => None,
-        }
-    }
-}
-
-impl<'node> Function<'node> {
-    pub(crate) fn held(self) -> Held {
-        match self.0 {
-            Defined::Free(_) => Held::Free,
-            Defined::Member(_) => Held::Member,
-            Defined::Declared(_) => Held::Declared,
-        }
-    }
-
-    pub(crate) fn attributes(self) -> Attributes<'node> {
-        match self.0 {
-            Defined::Free(function) => Attributes(&function.attrs),
-            Defined::Member(function) => Attributes(&function.attrs),
-            Defined::Declared(function) => Attributes(&function.attrs),
-        }
-    }
-
-    pub(crate) fn visibility(self) -> Visibility {
-        match self.0 {
-            Defined::Free(function) => Visibility::of(&function.vis),
-            Defined::Member(function) => Visibility::of(&function.vis),
-            Defined::Declared(_) => Visibility::Private,
-        }
-    }
-
-    pub(crate) fn signature(self) -> Signature<'node> {
-        match self.0 {
-            Defined::Free(function) => Signature(&function.sig),
-            Defined::Member(function) => Signature(&function.sig),
-            Defined::Declared(function) => Signature(&function.sig),
-        }
-    }
-}
-
-impl<'node> From<&'node ItemFn> for Function<'node> {
-    fn from(function: &'node ItemFn) -> Function<'node> {
-        Function(Defined::Free(function))
-    }
-}
-
-impl<'node> From<&'node ImplItemFn> for Function<'node> {
-    fn from(function: &'node ImplItemFn) -> Function<'node> {
-        Function(Defined::Member(function))
-    }
-}
-
-impl<'node> From<&'node TraitItemFn> for Function<'node> {
-    fn from(function: &'node TraitItemFn) -> Function<'node> {
-        Function(Defined::Declared(function))
-    }
-}
-
-impl<'node> Constant<'node> {
-    pub(crate) fn name(self) -> Name<'node> {
-        match self.0 {
-            Valued::Item(constant) => Name(&constant.ident),
-            Valued::Member(constant) => Name(&constant.ident),
-        }
-    }
-
-    pub(crate) fn value(self) -> Expr<'node> {
-        match self.0 {
-            Valued::Item(constant) => Expr(&constant.expr),
-            Valued::Member(constant) => Expr(&constant.expr),
-        }
-    }
-}
-
-impl<'node> From<&'node ItemConst> for Constant<'node> {
-    fn from(constant: &'node ItemConst) -> Constant<'node> {
-        Constant(Valued::Item(constant))
-    }
-}
-
-impl<'node> From<&'node ImplItemConst> for Constant<'node> {
-    fn from(constant: &'node ImplItemConst) -> Constant<'node> {
-        Constant(Valued::Member(constant))
-    }
-}
-
-impl Loop<'_> {
-    pub(crate) fn looping(self) -> Looping {
-        match self.0 {
-            Looped::Loop(_) => Looping::Loop,
-            Looped::For(_) => Looping::For,
-            Looped::While(_) => Looping::While,
-        }
-    }
-
-    pub(crate) fn line(self) -> Line {
-        Line::from(match self.0 {
-            Looped::Loop(looped) => looped.loop_token.span,
-            Looped::For(looped) => looped.for_token.span,
-            Looped::While(looped) => looped.while_token.span,
-        })
-    }
-}
-
-impl<'node> From<&'node ExprLoop> for Loop<'node> {
-    fn from(looped: &'node ExprLoop) -> Loop<'node> {
-        Loop(Looped::Loop(looped))
-    }
-}
-
-impl<'node> From<&'node ExprForLoop> for Loop<'node> {
-    fn from(looped: &'node ExprForLoop) -> Loop<'node> {
-        Loop(Looped::For(looped))
-    }
-}
-
-impl<'node> From<&'node ExprWhile> for Loop<'node> {
-    fn from(looped: &'node ExprWhile) -> Loop<'node> {
-        Loop(Looped::While(looped))
-    }
-}
-
-impl<'node> From<&'node VisRestricted> for Restricted<'node> {
-    fn from(_: &'node VisRestricted) -> Restricted<'node> {
-        Restricted(PhantomData)
-    }
-}
-
-impl<'node> Type<'node> {
-    pub(crate) fn leaves(self) -> Vec<Leaf<'node>> {
-        Pathing::of(|written| written.visit_type(self.0)).found
-    }
-}
-
-impl Walkable for Type<'_> {
-    fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor) {
-        visitor.visit_type(self.0);
-    }
-}
-
-impl Walkable for Generics<'_> {
-    fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor) {
-        visitor.visit_generics(self.0);
-    }
-}
-
-impl Invoked {
-    pub(crate) fn of(invocation: &RawMacro) -> Invoked {
-        match Known::of(&invocation.path) {
-            Some(Known::MacroRules) => Invoked::Defining,
-            Some(_) | None => Invoked::Calling,
-        }
-    }
+#[derive(Debug)]
+struct Pathing {
+    spoken: Kind,
+    borrows: Vec<Mark>,
+    above: Vec<Ordinal>,
+    beside: Ordinal,
+    found: Vec<Leaf>,
 }
 
 impl Reach {
@@ -961,142 +152,277 @@ impl Reach {
     }
 }
 
-impl<'tree> Under<'tree> {
-    fn deeper(&self) -> Vec<Under<'tree>> {
-        match self.tree {
-            UseTree::Path(segment) => {
-                let longer: Vec<Name<'tree>> = self.path.iter().copied().chain([Name(&segment.ident)]).collect();
-                vec![Under { path: longer, tree: &segment.tree }]
-            }
-            UseTree::Group(group) => {
-                group.items.iter().map(|item| Under { path: self.path.clone(), tree: item }).collect()
-            }
-            UseTree::Name(_) | UseTree::Rename(_) | UseTree::Glob(_) => Vec::new(),
+impl From<&Visibility> for Reach {
+    fn from(visibility: &Visibility) -> Reach {
+        match visibility {
+            Visibility::Public(_) => Reach::Exported,
+            Visibility::Restricted(_) | Visibility::Inherited => Reach::Internal,
         }
     }
+}
 
-    fn leaf(self) -> Option<UseLeaf<'tree>> {
-        let (end, taken) = match self.tree {
-            UseTree::Name(name) => {
-                (UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) }, Taken::Named)
-            }
-            UseTree::Rename(rename) => {
-                (UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }, Taken::Named)
-            }
-            UseTree::Glob(_) => (UseEnd::default(), Taken::Whole),
-            UseTree::Path(_) | UseTree::Group(_) => return None,
+impl From<&Ident> for Word {
+    fn from(ident: &Ident) -> Word {
+        Word { named: Named::from(ident), line: Line::from(ident.span()) }
+    }
+}
+
+impl Pathing {
+    fn leaves(spoken: Kind, line: Line, walk: impl FnOnce(&mut Pathing)) -> Leaves {
+        let mut pathing =
+            Pathing { spoken, borrows: Vec::new(), above: Vec::new(), beside: Ordinal::default(), found: Vec::new() };
+        walk(&mut pathing);
+        Leaves { written: pathing.found, line }
+    }
+
+    fn entered(&mut self, made: Constructor, within: impl FnOnce(&mut Pathing)) {
+        let spoken = mem::replace(&mut self.spoken, Kind::Type);
+        let borrows = mem::take(&mut self.borrows);
+        let beside = mem::take(&mut self.beside);
+        self.above.joining(vec![beside]);
+        let spots = self.above.iter().copied().map(Step::Spot);
+        let address = spots.chain(borrows.into_iter().map(Step::Marked)).collect();
+        self.found.joining(vec![Leaf { address, made, spoken }]);
+        within(self);
+        self.above.pop();
+        self.beside = beside.next();
+    }
+}
+
+impl<'node> Visit<'node> for Pathing {
+    fn visit_type_reference(&mut self, borrowed: &'node TypeReference) {
+        self.borrows.joining(vec![borrowed.mutability.map_or(Mark::Borrowed, |_mutable| Mark::Mutated)]);
+        visit::visit_type_reference(self, borrowed);
+        self.borrows = Vec::new();
+    }
+
+    fn visit_path(&mut self, written: &'node RawPath) {
+        self.entered(Constructor::Named(Spelling::from(written)), |within| visit::visit_path(within, written));
+    }
+
+    fn visit_type_tuple(&mut self, written: &'node TypeTuple) {
+        let built = if written.elems.is_empty() { Standard::Unit } else { Standard::Tuple };
+        self.entered(Constructor::Builtin(built), |within| visit::visit_type_tuple(within, written));
+    }
+
+    fn visit_type_slice(&mut self, written: &'node TypeSlice) {
+        self.entered(Constructor::Builtin(Standard::Slice), |within| visit::visit_type_slice(within, written));
+    }
+
+    fn visit_type_array(&mut self, written: &'node TypeArray) {
+        self.entered(Constructor::Builtin(Standard::Array), |within| within.visit_type(&written.elem));
+    }
+
+    fn visit_trait_bound(&mut self, bound: &'node TraitBound) {
+        self.spoken = Kind::Trait;
+        visit::visit_trait_bound(self, bound);
+    }
+}
+
+impl From<&RawType> for Leaves {
+    fn from(ty: &RawType) -> Leaves {
+        Pathing::leaves(Kind::Type, Line::from(ty.span()), |written| written.visit_type(ty))
+    }
+}
+
+impl From<&RawPath> for Leaves {
+    fn from(worn: &RawPath) -> Leaves {
+        Pathing::leaves(Kind::Trait, Line::from(worn.span()), |written| written.visit_path(worn))
+    }
+}
+
+impl From<&RawGenerics> for Generics {
+    fn from(generics: &RawGenerics) -> Generics {
+        let names = generics.params.iter().filter_map(|parameter| match parameter {
+            GenericParam::Type(taken) => Some(Named::from(&taken.ident)),
+            GenericParam::Const(taken) => Some(Named::from(&taken.ident)),
+            GenericParam::Lifetime(_) => None,
+        });
+        Generics {
+            names: names.collect(),
+            bounds: Pathing::leaves(Kind::Type, Line::from(generics.span()), |written| {
+                written.visit_generics(generics);
+            }),
+        }
+    }
+}
+
+impl From<&RawField> for Field {
+    fn from(field: &RawField) -> Field {
+        Field {
+            leaves: Leaves::from(&field.ty),
+            reach: Reach::from(&field.vis),
+            line: Line::from(field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span)),
+        }
+    }
+}
+
+impl From<Option<&FnArg>> for Mark {
+    fn from(first: Option<&FnArg>) -> Mark {
+        match first {
+            Some(FnArg::Receiver(receiver)) => match (&receiver.reference, &receiver.mutability) {
+                (None, _) => Mark::Consumed,
+                (Some(_), None) => Mark::Observed,
+                (Some(_), Some(_)) => Mark::Transitioned,
+            },
+            Some(FnArg::Typed(_)) | None => Mark::Detached,
+        }
+    }
+}
+
+impl From<&RawSignature> for Signature {
+    fn from(signature: &RawSignature) -> Signature {
+        let taken = signature.inputs.iter().filter_map(|input| match input {
+            FnArg::Typed(typed) => Some(Taken {
+                binding: match &*typed.pat {
+                    Pat::Ident(bound) => Some(Named::from(&bound.ident)),
+                    _ => None,
+                },
+                leaves: Leaves::from(&*typed.ty),
+                line: Line::from(typed.pat.span()),
+            }),
+            FnArg::Receiver(_) => None,
+        });
+        Signature {
+            header: Header { word: Word::from(&signature.ident), generics: Generics::from(&signature.generics) },
+            receiver: Mark::from(signature.inputs.first()),
+            taken: taken.collect(),
+            given: match &signature.output {
+                ReturnType::Type(_, returned) => Some(Leaves::from(&**returned)),
+                ReturnType::Default => None,
+            },
+        }
+    }
+}
+
+impl From<&RawMeta> for Meta {
+    fn from(meta: &RawMeta) -> Meta {
+        let text = match meta {
+            RawMeta::NameValue(pair) => match &pair.value {
+                Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Some(Named::from(text.value().as_str())),
+                _ => None,
+            },
+            RawMeta::Path(_) | RawMeta::List(_) => None,
         };
-        Some(UseLeaf { path: self.path, end, taken })
+        Meta { path: Spelling::from(meta.path()), text }
     }
 }
 
-impl<'tree> UseLeaf<'tree> {
-    fn of_tree(root: &'tree UseTree) -> Vec<UseLeaf<'tree>> {
-        let levels = iter::successors(Some(vec![Under { path: Vec::new(), tree: root }]), |level| {
-            let deeper: Vec<Under<'tree>> = level.iter().flat_map(Under::deeper).collect();
-            match deeper.as_slice() {
-                [] => None,
-                [_, ..] => Some(deeper),
-            }
+impl From<&RawAttribute> for Attribute {
+    fn from(attribute: &RawAttribute) -> Attribute {
+        let metas = attribute.parse_args_with(Punctuated::<RawMeta, Token![,]>::parse_terminated);
+        let tokens = match &attribute.meta {
+            RawMeta::List(list) => Some(list.tokens.clone()),
+            RawMeta::Path(_) | RawMeta::NameValue(_) => None,
+        };
+        let quoted = tokens.into_iter().flatten().find_map(|tree| match tree {
+            TokenTree::Literal(literal) => match Lit::new(literal) {
+                Lit::Str(text) => Some(Named::from(text.value().as_str())),
+                _ => None,
+            },
+            TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Punct(_) => None,
         });
-        levels.flatten().filter_map(Under::leaf).collect()
-    }
-
-    pub(crate) fn spelling(&self, item: Use<'_>) -> Spelling {
-        let outer = UseLeaf::outer(self.end.original);
-        let named: Vec<Name<'tree>> = self.path.iter().copied().chain(outer).collect();
-        Spelling {
-            line: named.last().map_or(item.line(), |last| last.line()),
-            names: named.into_iter().map(Name::text).collect(),
-            rooting: item.rooting(),
+        Attribute {
+            known: Spelling::from(attribute.path()).last().and_then(Named::known),
+            line: Line::from(attribute.span()),
+            metas: metas.ignoring(Ignored::Unparsed).map_or_default(|each| each.iter().map(Meta::from).collect()),
+            quoted,
         }
     }
+}
 
-    pub(crate) fn bound(&self) -> Option<Name<'tree>> {
-        UseLeaf::outer(self.end.bound).or_else(|| self.path.last().copied())
-    }
-
-    fn outer(end: Option<Name<'tree>>) -> Option<Name<'tree>> {
-        end.filter(|name| name.known() != Some(Known::Own))
+impl From<&[RawAttribute]> for Attributes {
+    fn from(attributes: &[RawAttribute]) -> Attributes {
+        Attributes(attributes.iter().map(Attribute::from).collect())
     }
 }
 
-impl Path<'_> {
-    pub(crate) fn parsed(written: &str) -> Option<Vec<Named>> {
-        let path = parse_str::<RawPath>(written).ignoring(Ignored::Unparsed)?;
-        Some(Path(&path).spelled())
+impl Attributes {
+    pub(crate) fn worn(&self, wanted: Known) -> impl Iterator<Item = &Attribute> {
+        self.0.iter().filter(move |attribute| attribute.known == Some(wanted))
+    }
+
+    pub(crate) fn listed(&self, wanted: Known) -> impl Iterator<Item = &Spelling> {
+        self.worn(wanted).flat_map(|attribute| attribute.metas.iter().map(|meta| &meta.path))
+    }
+
+    pub(crate) fn opening(&self, otherwise: Line) -> Line {
+        self.0.first().map_or(otherwise, |first| first.line)
+    }
+
+    pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> {
+        self.0.iter().filter_map(|attribute| match attribute.known? {
+            Known::Test => Some(Mark::Tested),
+            Known::ProcMacro | Known::ProcMacroAttribute => Some(Mark::Expanding),
+            Known::ProcMacroDerive => Some(Mark::Deriving),
+            _worn => None,
+        })
     }
 }
 
-impl<'node> Attributes<'node> {
-    pub(crate) fn named(self, name: Known) -> impl Iterator<Item = Attribute<'node>> {
-        self.iter().filter(move |attribute| attribute.known() == Some(name))
-    }
-
-    pub(crate) fn derives(self, name: Known) -> Vec<Word> {
-        self.named(name).flat_map(Attribute::names).collect()
-    }
-}
-
-impl Attribute<'_> {
-    pub(crate) fn derived(self) -> Vec<Spelling> {
-        let paths =
-            Some(self.0).filter(|attribute| Known::of(attribute.path()) == Some(Known::Derive)).and_then(|listed| {
-                let parsed = listed.parse_args_with(Punctuated::<RawPath, Token![,]>::parse_terminated);
-                parsed.ignoring(Ignored::Unparsed)
-            });
-        paths.map_or_default(|each| each.iter().map(|path| Spelling::from(Path(path))).collect())
-    }
-
-    pub(crate) fn assigned<Read>(self, key: Known, read: impl FnMut(Expr<'_>) -> Option<Read>) -> Option<Read> {
-        let metas =
-            self.0.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
-        let values = metas.iter().filter_map(|meta| match meta {
-            Meta::NameValue(pair) if Known::of(&pair.path) == Some(key) => Some(Expr(&pair.value)),
-            Meta::NameValue(_) | Meta::Path(_) | Meta::List(_) => None,
-        });
-        values.into_iter().find_map(read)
-    }
-}
-
-impl Macro<'_> {
-    pub(crate) fn absolutes(self) -> Vec<Absolute> {
-        self.tokens()
-            .levels()
-            .iter()
-            .flat_map(|level| {
-                let suffixes =
-                    iter::successors(Some(level.as_slice()), |rest| rest.split_first().map(|(_, tail)| tail));
-                suffixes.filter_map(Absolute::read).collect::<Vec<Absolute>>()
-            })
-            .collect()
-    }
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct Absolute {
-    pub root: Named,
-    pub leaf: Named,
-}
-
-impl Absolute {
-    const COLON: char = ':';
-
-    fn read(tokens: &[Token]) -> Option<Absolute> {
-        let colon = Absolute::COLON;
-        match tokens {
-            [
-                Token::Mark(a),
-                Token::Mark(b),
-                Token::Word(root),
-                Token::Mark(c),
-                Token::Mark(d),
-                Token::Word(leaf),
-                ..,
-            ] if [a, b, c, d].into_iter().all(|mark| *mark == colon) => {
-                Some(Absolute { root: root.text(), leaf: leaf.text() })
+impl From<&UseTree> for Branches {
+    fn from(tree: &UseTree) -> Branches {
+        let kept = |ident: &Ident| Some(Word::from(ident)).filter(|word| word.named.known() != Some(Known::Own));
+        match tree {
+            UseTree::Path(segment) => {
+                let deeper = Branches::from(&*segment.tree).0.into_iter().map(|branch| Branch {
+                    path: [Word::from(&segment.ident)].into_iter().chain(branch.path).collect(),
+                    bound: branch.bound,
+                });
+                Branches(deeper.collect())
             }
-            _ => None,
+            UseTree::Group(group) => Branches(group.items.iter().flat_map(|item| Branches::from(item).0).collect()),
+            UseTree::Name(name) => {
+                Branches(vec![Branch { path: kept(&name.ident).into_iter().collect(), bound: None }])
+            }
+            UseTree::Rename(rename) => Branches(vec![Branch {
+                path: kept(&rename.ident).into_iter().collect(),
+                bound: Some(Bound::Named(Named::from(&rename.rename))),
+            }]),
+            UseTree::Glob(_) => Branches(vec![Branch { path: Vec::new(), bound: Some(Bound::Whole) }]),
         }
+    }
+}
+
+impl From<&ItemUse> for Imports {
+    fn from(item: &ItemUse) -> Imports {
+        let imported = Branches::from(&item.tree).0.into_iter().filter_map(|branch| {
+            let last = branch.path.last().map(|word| Bound::Named(word.named.clone()));
+            let line = branch.path.last().map_or_else(|| Line::from(item.use_token.span), |word| word.line);
+            let names = branch.path.into_iter().map(|word| word.named).collect();
+            let spelling = Spelling { names, rooting: Rooting::from(item.leading_colon), line };
+            Some(Import { spelling, bound: branch.bound.or(last)? })
+        });
+        Imports(imported.collect())
+    }
+}
+
+impl IntoIterator for Imports {
+    type Item = Import;
+    type IntoIter = vec::IntoIter<Import>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
+impl From<&Expr> for Assigned {
+    fn from(place: &Expr) -> Assigned {
+        match place {
+            Expr::Field(field) => Assigned::from(&*field.base),
+            Expr::Index(index) => Assigned::from(&*index.expr),
+            Expr::Paren(paren) => Assigned::from(&*paren.expr),
+            Expr::Path(path) => match path.path.get_ident().map(|ident| Named::from(ident).known()) {
+                Some(Some(Known::Own)) | None => Assigned::Held,
+                Some(_) => Assigned::Local,
+            },
+            _ => Assigned::Held,
+        }
+    }
+}
+
+impl From<&Named> for Text {
+    fn from(named: &Named) -> Text {
+        Text::told(named)
     }
 }

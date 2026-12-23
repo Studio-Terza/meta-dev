@@ -7,7 +7,7 @@ use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::{Behaviour, Named};
 use crate::failure::Failure;
-use crate::placed::Placed;
+use crate::spans::Placed;
 use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]

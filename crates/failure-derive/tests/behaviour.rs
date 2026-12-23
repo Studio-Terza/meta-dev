@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
 use failure_derive::Embedded;
-use test_failure::{Embedded, Location, Text, Tree};
+use file_ports::{Location, Text};
+use test_failure::{Embedded, Tree};
 
 #[derive(Embedded)]
 #[embedded(".embedded")]

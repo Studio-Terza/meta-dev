@@ -55,6 +55,12 @@ impl Count {
     }
 }
 
+impl From<Count> for i64 {
+    fn from(counted: Count) -> i64 {
+        i64::try_from(counted.0).into_iter().next().unwrap_or(i64::MAX)
+    }
+}
+
 impl FromStr for Count {
     type Err = Unnumbered;
 

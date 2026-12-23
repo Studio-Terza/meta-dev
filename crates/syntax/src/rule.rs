@@ -9,8 +9,6 @@ pub(crate) enum Rule {
     NoFreeFns,
     #[strum(to_string = "lifetimes are named with a word, never a letter")]
     NamedLifetimes,
-    #[strum(to_string = "types carry their meaning: no primitive leaves outside newtypes and ports")]
-    TypeShape,
     #[strum(to_string = "control flow is an expression; every branch yields the value the function returns")]
     ExpressionFlow,
     #[strum(
@@ -19,10 +17,6 @@ pub(crate) enum Rule {
     NoDyn,
     #[strum(to_string = "every proc macro of ours is a trait derive, so the graph reads it as an impl edge")]
     DerivesOnly,
-    #[strum(
-        to_string = "derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum"
-    )]
-    DerivedTables,
     #[strum(
         to_string = "no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml"
     )]

@@ -8,39 +8,35 @@ Failed
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000011","words":"one choice is no choice","path":"src/kinds.rs","item":"Choice","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000012","words":"free fns are banned","path":"src/kinds.rs","item":"chosen","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["no_free_fns"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000013","words":"macros hide code","path":"src/kinds.rs","item":"made","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["public_surface"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["type_shape","hidden_types"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["hidden_types"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000019","words":"associated types hide the type","path":"src/kinds.rs","item":"Unit","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["type_shape"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["type_shape"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["type_shape"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000023","words":"four is a magic number","path":"src/impls.rs","item":"SIDES","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["type_shape"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000006","words":"tests duping prod flow","path":"src/lib.rs","item":"whole","fixed":752},"shown":"src/lib.rs","standing":{"fixed":752}}
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/kinds.rs:7: fn chosen; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports:
-src/impls.rs:6: primitive leaf in associated; wrap it in a newtype
-src/kinds.rs:23: primitive leaf in alias; wrap it in a newtype
-src/kinds.rs:37: primitive leaf in signature; wrap it in a newtype
-src/plain.rs:1: primitive leaf in field; wrap it in a newtype
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype
 a crate exports exactly what another crate uses:
+src/kinds.rs:18: Inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Both is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Choice is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Plainer is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Shaped is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears

@@ -9,37 +9,6 @@ src/macros.rs:1: fn f; make it an associated function or a method
 src/spellings.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:2: fn g; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports:
-src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
-src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
-src/fields.rs:4: primitive leaf in field; wrap it in a newtype
-src/fine.rs:1: primitive leaf in field; wrap it in a newtype
-src/fine.rs:2: primitive leaf in signature; wrap it in a newtype
-src/fine.rs:6: primitive leaf in field; wrap it in a newtype
-src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
-src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
-src/primitives.rs:1: primitive leaf in field; wrap it in a newtype
-src/primitives.rs:6: primitive leaf in bound; wrap it in a newtype
-src/primitives.rs:8: primitive leaf in type-argument; wrap it in a newtype
-src/primitives.rs:10: primitive leaf in associated; wrap it in a newtype
-src/primitives.rs:11: primitive leaf in signature; wrap it in a newtype
-src/real.rs:3: primitive leaf in field; wrap it in a newtype
-src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
-src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
-src/spellings.rs:2: primitive leaf in field; wrap it in a newtype
-src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
-src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
-src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
-src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
-src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
-src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
-src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
-src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
-src/variants.rs:2: primitive leaf in field; wrap it in a newtype
-src/variants.rs:3: primitive leaf in field; wrap it in a newtype
-src/variants.rs:3: primitive leaf in field; wrap it in a newtype
-src/variants.rs:4: primitive leaf in field; wrap it in a newtype
-src/variants.rs:4: primitive leaf in field; wrap it in a newtype
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
 src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype

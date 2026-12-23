@@ -12,8 +12,8 @@ pub(crate) struct Shared<Held: ?Sized>(Arc<Held>);
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Named(Shared<str>);
 
-impl Named {
-    pub(crate) fn read(&self) -> &str {
+impl AsRef<str> for Named {
+    fn as_ref(&self) -> &str {
         &self.0
     }
 }
@@ -32,7 +32,7 @@ impl From<&Location> for Named {
 
 impl From<&Named> for Location {
     fn from(named: &Named) -> Location {
-        Location::from(named.read())
+        Location::from(named.as_ref())
     }
 }
 

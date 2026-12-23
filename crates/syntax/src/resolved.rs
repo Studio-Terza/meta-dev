@@ -3,21 +3,25 @@ use std::iter;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use file_ports::Location;
+use file_ports::Text;
 use json_derive::Ours;
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use rayon::join;
 use rayon::prelude::*;
 
-use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kind, Mark, Place, Relation, Step, Trim};
+use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Trim};
 use crate::finding::Line;
+use crate::heard::{Filing, Heard};
 use crate::resolving::Resolving;
 use crate::spent::{Spent, Stage};
 use crate::standard::Standard;
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
+
+#[derive(newtype_derive::Measure, Debug, Default)]
+pub(crate) struct Queries(pub BTreeSet<Text>);
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Row {
@@ -29,14 +33,6 @@ pub(crate) struct Row {
 }
 
 #[derive(Debug)]
-pub(crate) struct Filing {
-    pub path: Arc<Location>,
-    pub place: Place,
-    pub krate: Item,
-    pub compiled: Option<Item>,
-}
-
-#[derive(Debug)]
 struct Stated {
     claims: Vec<Claim>,
     named: Vec<Item>,
@@ -45,7 +41,7 @@ struct Stated {
 #[derive(Debug)]
 pub(crate) struct Resolved {
     names: Vec<Item>,
-    filings: Vec<Filing>,
+    filings: Vec<Arc<Filing>>,
     rows: Vec<Row>,
     affordances: Affordances,
 }
@@ -121,12 +117,6 @@ struct Affordances {
     own: BTreeSet<Item>,
 }
 
-impl Filing {
-    pub(crate) fn of(filed: &Filed<'_>) -> Filing {
-        Filing { path: filed.shown(), place: filed.place(), krate: filed.krate(), compiled: filed.compiled().cloned() }
-    }
-}
-
 impl Stated {
     fn of(claims: Vec<Claim>) -> Stated {
         let mut ends: Vec<&Item> = claims.iter().flat_map(|claim| [&claim.subject, &claim.object]).collect();
@@ -160,7 +150,7 @@ impl Affordances {
         let declares = || resolved.stated(Relation::Declares);
         let affording = declares().filter(|row| {
             let owner = resolved.item(row.subject);
-            let housed = owner.steps().first().is_some_and(|step| step.kinded(|kind| kind == Kind::Module));
+            let housed = owner.steps().first().is_some_and(|step| Kind::from(step) == Kind::Module);
             housed && owner.kind() == Kind::Type && resolved.item(row.object).kind() == Kind::Term
         });
         let members = affording.map(|row| {
@@ -250,10 +240,10 @@ impl Typed {
 }
 
 impl Resolved {
-    pub(crate) fn of(files: &[Filed<'_>], resolving: &Resolving, spent: &mut Spent) -> Resolved {
-        let filings: Vec<Filing> = files.iter().map(Filing::of).collect();
+    pub(crate) fn of(files: &[Heard], resolving: &Resolving, spent: &mut Spent) -> Resolved {
+        let filings: Vec<Arc<Filing>> = files.iter().map(|heard| Arc::clone(&heard.filing)).collect();
         let stated: Vec<Stated> = spent.timed(Stage::Resolve, || {
-            let claimed = files.par_iter().map(|filed| Stated::of(resolving.stated(filed)));
+            let claimed = files.par_iter().map(|heard| Stated::of(resolving.stated(&heard.filing, &heard.claims)));
             claimed.collect()
         });
         let read = spent.timed(Stage::Intern, || {
@@ -272,10 +262,13 @@ impl Resolved {
     }
 
     pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Row> {
-        let wanted = relation.keyed();
-        let first = self.rows.partition_point(|row| row.relation.keyed() < wanted);
-        let past = self.rows.partition_point(|row| row.relation.keyed() <= wanted);
+        let first = self.rows.partition_point(|row| row.relation < relation);
+        let past = self.rows.partition_point(|row| row.relation <= relation);
         self.rows.get(first..past).into_iter().flatten()
+    }
+
+    pub(crate) fn queries(&self) -> Queries {
+        Queries(self.names.iter().filter(|item| item.kind() == Kind::Query).map(Text::from).collect())
     }
 
     pub(crate) fn item(&self, id: Id) -> &Item {
@@ -283,8 +276,8 @@ impl Resolved {
         known.unwrap_or_else(|| unreachable!("every id names an item the graph read"))
     }
 
-    pub(crate) fn read(&self) -> impl Iterator<Item = &Arc<Location>> {
-        self.filings.iter().map(|filing| &filing.path)
+    pub(crate) fn read(&self) -> impl Iterator<Item = &Filing> {
+        self.filings.iter().map(|filing| &**filing)
     }
 
     pub(crate) fn filing(&self, file: Id) -> &Filing {
@@ -347,8 +340,7 @@ impl Resolved {
     }
 
     pub(crate) fn author(&self, above: Id) -> Author {
-        let worn = Some(above).filter(|held| self.item(*held).kind() == Kind::Term).and_then(|held| self.worn(held));
-        match worn.map(|item| self.affordances.own.contains(&item.crated(Grain::Whole))) {
+        match self.worn(above).map(|item| self.affordances.own.contains(&item.crated(Grain::Whole))) {
             Some(false) => Author::Theirs,
             Some(true) | None => Author::Ours,
         }

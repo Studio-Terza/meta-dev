@@ -3,7 +3,7 @@ use std::sync::Arc;
 use file_ports::Text;
 
 use crate::finding::Finding;
-use crate::resolved::Resolved;
+use crate::program::Program;
 use crate::rule::Rule;
 use crate::workspace::Package;
 
@@ -17,7 +17,7 @@ enum Building<'held> {
 }
 
 impl TargetOptouts {
-    pub(crate) fn judged(_: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(_: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let unopted = packages.iter().flat_map(|package| {
             let found = package.unopted.iter().map(|target| target.line.found(&Building::Unopted(&target.name)));
             found.map(|each| package.flagged(Rule::TargetOptouts, each))

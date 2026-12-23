@@ -5,8 +5,8 @@ use number_ports::Ordinal;
 
 use crate::cited::Named;
 use crate::finding::Findings;
-use crate::placed::Placed;
 use crate::rule::Rule;
+use crate::spans::Placed;
 use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]

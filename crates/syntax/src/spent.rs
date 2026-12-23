@@ -31,14 +31,8 @@ pub(crate) enum Stage {
     Find,
     #[strum(message = "parse each file once")]
     Parse,
-    #[strum(message = "walk each file's tree once through every lint and the test budget")]
+    #[strum(message = "walk each file's tree once and state what it declares, names and says")]
     Visit,
-    #[strum(message = "state each file's claims and facts from what the walk saw")]
-    Claim,
-    #[strum(message = "build the items and claims each graph lint states about a file")]
-    State,
-    #[strum(message = "join what every file claimed into one reading")]
-    Gather,
     #[strum(message = "the imports, exports and declarations every name resolves against")]
     Read,
     #[strum(message = "resolve each claim's written path to the item it reaches")]
@@ -49,10 +43,8 @@ pub(crate) enum Stage {
     Afford,
     #[strum(message = "resolve what each body names, beside the graph")]
     Speak,
-    #[strum(message = "read the claims every graph lint states")]
+    #[strum(message = "ask the program every lint's question")]
     Judge,
-    #[strum(message = "join the graph lints' facts")]
-    Reduce,
 }
 
 #[derive(Debug, serde::Serialize, Ours)]

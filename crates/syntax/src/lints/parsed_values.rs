@@ -1,8 +1,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use file_ports::Text;
+
 use crate::claims::Mark;
 use crate::finding::Finding;
+use crate::program::Program;
 use crate::resolved::{Author, Id, Leafed, Member, Resolved, Slot, Typed};
 use crate::rule::Rule;
 use crate::standard::Standard;
@@ -11,17 +14,18 @@ use crate::workspace::Package;
 #[derive(Debug)]
 pub(crate) struct ParsedValues;
 
-#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
-enum Unparsed<'graph> {
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Unparsed {
     #[strum(
         to_string = "{0} gives back the type it was given",
         message = "a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value"
     )]
-    Returned(&'graph str),
+    Returned(Text),
 }
 
 impl ParsedValues {
-    pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn judged(program: &Program, _: &[Arc<Package>]) -> Vec<Finding> {
+        let graph = &program.graph;
         let checked = graph.owners().flat_map(|owned| {
             let own = owned.members.iter().filter(|member| graph.author(member.method) == Author::Ours);
             let given = own.filter_map(|member| Some((member, graph.given(member.method)?)));
@@ -54,7 +58,7 @@ impl ParsedValues {
     }
 
     fn finding(graph: &Resolved, member: &Member, given: &Slot) -> Finding {
-        let unparsed = Unparsed::Returned(graph.item(member.method).shown());
+        let unparsed = Unparsed::Returned(Text::from(graph.item(member.method)));
         given.line.found(&unparsed).in_file(Rule::ParsedValues, &graph.filing(given.file).path)
     }
 }

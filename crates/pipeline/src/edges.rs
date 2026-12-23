@@ -1,10 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
-use crate::Measure;
+use crate::{Frontier, Measure, Walk, Walked};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edges<From: Ord, To: Ord>(BTreeMap<From, BTreeSet<To>>);
+
+#[derive(Debug)]
+struct Reaching<'graph, Node: Ord> {
+    edges: &'graph Edges<Node, Node>,
+    known: BTreeSet<&'graph Node>,
+    fresh: BTreeSet<&'graph Node>,
+}
 
 impl<From: Ord, To: Ord> Default for Edges<From, To> {
     fn default() -> Edges<From, To> {
@@ -56,13 +63,23 @@ impl<Node: Ord> Edges<Node, Node> {
     }
 
     pub fn reachable<'graph>(&'graph self, starts: impl IntoIterator<Item = &'graph Node>) -> BTreeSet<&'graph Node> {
-        let first: BTreeSet<&Node> = starts.into_iter().collect();
-        let grown = iter::successors(Some(first), |known| {
-            let next: BTreeSet<&Node> = known.iter().flat_map(|node| self.0.get(*node).into_iter().flatten()).collect();
-            let fresh: BTreeSet<&Node> = next.difference(known).copied().collect();
-            fresh.first().map(|_| known.union(&fresh).copied().collect())
-        });
-        grown.last().unwrap_or_default()
+        Walk::walked(Reaching { edges: self, known: BTreeSet::new(), fresh: starts.into_iter().collect() })
+    }
+}
+
+impl<'graph, Node: Ord> Frontier for Reaching<'graph, Node> {
+    type Reached = BTreeSet<&'graph Node>;
+
+    fn stepped(self) -> Walked<Reaching<'graph, Node>, BTreeSet<&'graph Node>> {
+        let Reaching { edges, known, fresh } = self;
+        if fresh.is_empty() {
+            Walked::Reached(known)
+        } else {
+            let beyond: BTreeSet<&Node> = fresh.iter().filter_map(|node| edges.0.get(*node)).flatten().collect();
+            let reached = known.joined(fresh);
+            let onward = beyond.difference(&reached).copied().collect();
+            Walked::Going(Reaching { edges, known: reached, fresh: onward })
+        }
     }
 }
 

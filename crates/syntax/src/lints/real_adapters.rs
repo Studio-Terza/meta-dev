@@ -1,39 +1,31 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pipeline::{Gathered, Measure};
-use variant_ports::Enumerated;
+use file_ports::Text;
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kin, Kind, Mark as Marking, Place, Relation, Trim};
+use crate::claims::{Anchor, Grain, Item, Kin, Kind, Mark, Relation, Trim};
 use crate::finding::{Finding, Line};
-use crate::hooks::{Descent, Expanded, Hooks};
+use crate::heard::{Filing, Place, Start};
 use crate::known::Known;
-use crate::lint::{Graph, Lint};
-use crate::model::{Impl, Macro, Module, Name, Struct, Trait};
-use crate::resolved::{Id, Resolved, Row};
+use crate::named::Named;
+use crate::program::Program;
+use crate::resolved::{Resolved, Row};
 use crate::rule::Rule;
-use crate::source::{Opened, Source};
 use crate::workspace::{Charter, Package};
 
 #[derive(Debug)]
-pub(crate) struct RealAdapters<'file> {
-    source: &'file Source,
-    opened: Opened<'file>,
-    admitted: Admitted,
-    claims: Gathered<Claim>,
+pub(crate) struct RealAdapters<'held> {
+    real: BTreeSet<Item>,
+    ports: BTreeSet<Item>,
+    programs: BTreeSet<&'held Item>,
+    built: BTreeMap<&'held Item, BTreeSet<Item>>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Admitted {
-    Everything,
-    Own,
-    Nothing,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Allowed {
-    Admitted,
-    Shunned,
+#[derive(Clone, Copy, Debug)]
+struct Sighting<'held> {
+    filing: &'held Filing,
+    reached: &'held Item,
+    line: Line,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,249 +34,116 @@ enum Contract {
     Open,
 }
 
-impl Admitted {
-    fn mark(self) -> Marking {
-        match self {
-            Admitted::Everything => Marking::AdmitsEverything,
-            Admitted::Own => Marking::AdmitsOwn,
-            Admitted::Nothing => Marking::AdmitsNothing,
-        }
-    }
-
-    fn of(resolved: &Resolved) -> BTreeMap<Id, Admitted> {
-        let held = resolved.stated(Relation::Holds);
-        let marks = held.filter(|row| resolved.item(row.subject).kind() == Kind::File);
-        let every = [Admitted::Everything, Admitted::Own, Admitted::Nothing];
-        let read = marks.filter_map(|row| {
-            let object = resolved.item(row.object);
-            let admits = every.into_iter().find(|admits| object.mark() == Some(admits.mark()))?;
-            Some(BTreeMap::from([(row.file, Some(admits))]))
-        });
-        let last: BTreeMap<Id, Option<Admitted>> = Measure::total(read);
-        last.into_iter().filter_map(|(file, admits)| Some((file, admits?))).collect()
-    }
-
-    fn contract(self, own: &Named, built: &BTreeSet<Named>, krate: &Named) -> Option<Named> {
-        match self {
-            Admitted::Own => built.contains(krate).then(|| own.clone()),
-            Admitted::Everything | Admitted::Nothing => None,
-        }
-    }
-
-    fn wired(resolved: &Resolved, admitted: &BTreeMap<Id, Admitted>) -> BTreeSet<Named> {
-        let roots = admitted.iter().filter(|(_file, admits)| **admits == Admitted::Everything);
-        roots.map(|(file, _admits)| resolved.filing(*file).krate.crated(Grain::Whole)).collect()
-    }
-
-    fn reaching(self, own: &Named, programs: &BTreeSet<Named>) -> Allowed {
-        match self {
-            Admitted::Everything => Allowed::Admitted,
-            Admitted::Own if programs.contains(own) => Allowed::Admitted,
-            Admitted::Own | Admitted::Nothing => Allowed::Shunned,
-        }
-    }
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Sighting {
-    file: Id,
-    line: Line,
-    reached: Named,
-}
-
-#[derive(Debug)]
-struct Reaching {
-    admits: Admitted,
-    krate: Named,
-}
-
-impl Contract {
-    fn of(contract: Option<Named>, holders: &BTreeSet<Named>) -> Contract {
-        let held = contract.filter(|own| holders.contains(own));
-        match held {
-            Some(_held) => Contract::Held,
-            None => Contract::Open,
-        }
-    }
-}
-
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
-enum Mark {
-    Real,
-    Ask,
-}
-
-impl Mark {
-    fn text(self) -> &'static str {
-        self.into()
-    }
-
-    fn marking(self) -> Marking {
-        match self {
-            Mark::Real => Marking::RealAdapter,
-            Mark::Ask => Marking::Port,
-        }
-    }
-}
-
-#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
-enum Wired<'graph> {
+#[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
+enum Wired {
     #[strum(
         to_string = "names {krate}::{named}, a port's real adapter",
         message = "build over a double here, and wire the real adapter in a program's root: a binary's main.rs or a proc macro's lib.rs"
     )]
-    Real { krate: &'graph str, named: &'graph str },
+    Real { krate: Text, named: Text },
     #[strum(
         to_string = "a test fills {krate}::{named}, a port's trait or op, outside its crate",
         message = "record the input and feed it through the production pipeline"
     )]
-    Double { krate: &'graph str, named: &'graph str },
+    Double { krate: Text, named: Text },
 }
 
-impl RealAdapters<'_> {
-    const SERVE: &'static str = "Serve";
-
-    fn doubled(&self, item: Impl<'_>) -> Option<Claim> {
-        Some(self.source.place()).filter(|place| *place == Place::Tests)?;
-        let implemented = item.implemented()?;
-        let served = implemented.last().filter(|last| last.name() == RealAdapters::SERVE);
-        let trait_path = served.and_then(|serve| serve.types().next()?.path()).unwrap_or(implemented);
-        let last = trait_path.names().next_back()?;
-        let written = self.opened.spelling(trait_path.rooting(), &trait_path.spelled())?;
-        let filled = self.source.item(Kind::Term, &written.names);
-        Some(self.source.states(Relation::Fills(Anchor::Written(written.writing)), filled, last.line()))
+impl<'held> Sighting<'held> {
+    fn named(program: &'held Program) -> impl Iterator<Item = Sighting<'held>> {
+        let graph = &program.graph;
+        let signed = graph.stated(Relation::Names(Anchor::Known)).map(|row| Sighting {
+            filing: graph.filing(row.file),
+            reached: graph.item(row.object),
+            line: row.line,
+        });
+        let spoken = program.bodies.iter().flat_map(|speech| {
+            let filing = &*speech.filing;
+            speech.claims.iter().map(move |claim| Sighting { filing, reached: &claim.object, line: claim.line })
+        });
+        signed.chain(spoken)
     }
 
-    fn marks(&self, name: Name<'_>, mark: Marking) -> Claim {
-        let held = self.source.item(Kind::Crate, &[]).marking(mark);
-        Claim::new(self.source.item(Kind::Term, &[name.text()]), Relation::Holds, held, Line::default())
-    }
-
-    fn marked(item: Impl<'_>, mark: Mark) -> Option<Name<'_>> {
-        item.implemented()?.names().next_back().filter(|implemented| *implemented == mark.text())?;
-        item.ty().path()?.names().next_back()
-    }
-
-    fn ported(&self) -> Option<Charter> {
-        Some(self.source.charter()).filter(|held| *held == Charter::Port && self.source.place() == Place::Shipped)
-    }
-}
-
-impl Hooks for RealAdapters<'_> {
-    fn module(&mut self, module: Module<'_>) -> Descent {
-        self.opened.entered(module);
-        Descent::Into
-    }
-
-    fn left_module(&mut self, _: Module<'_>) {
-        self.opened.left();
-    }
-
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let ported = self.ported().into_iter().flat_map(|_port| Mark::VARIANTS);
-        let named = ported.filter_map(|mark| Some(self.marks(RealAdapters::marked(item, *mark)?, mark.marking())));
-        self.claims.gathering(named.chain(self.doubled(item)).collect());
-        Descent::Into
-    }
-
-    fn structure(&mut self, item: Struct<'_>) -> Descent {
-        let derived = item.attributes().derives(Known::Derive);
-        let ported = self.ported().into_iter().flat_map(|_port| Mark::VARIANTS);
-        let worn = ported.filter(|mark| derived.iter().any(|derive| *derive == mark.text()));
-        self.claims.gathering(worn.map(|mark| self.marks(item.name(), mark.marking())).collect());
-        Descent::Into
-    }
-
-    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        let port = self.ported().map(|_port| self.marks(item.name(), Marking::Port));
-        self.claims.gathering(Vec::from_iter(port));
-        Descent::Into
-    }
-
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Surface
+    fn filling(graph: &'held Resolved) -> impl Iterator<Item = Sighting<'held>> {
+        let worn = graph.slots().iter().filter(|slot| {
+            let node = graph.item(slot.above).kind() != Kind::Term;
+            node && graph.item(slot.held).marks().last() == Some(&Mark::Coloured)
+        });
+        worn.filter_map(|slot| {
+            let mut coloured = slot.named().map(|held| graph.item(held));
+            let head = coloured.next()?;
+            let served = match Named::from(head).known() {
+                Some(Known::Serve) => coloured.next(),
+                _own => None,
+            };
+            let filing = graph.filing(slot.file);
+            let sighting = Sighting { filing, reached: served.unwrap_or(head), line: slot.line };
+            (filing.place == Place::Tests).then_some(sighting)
+        })
     }
 }
 
-impl<'file> Lint<'file> for RealAdapters<'file> {
-    fn new(source: &'file Source) -> RealAdapters<'file> {
-        let admitted = match (source.program_root(), source.place()) {
-            (Some(_main), _) => Admitted::Everything,
-            (None, Place::Tests) => Admitted::Own,
-            (None, Place::Shipped | Place::Elsewhere) => Admitted::Nothing,
+impl<'held> RealAdapters<'held> {
+    pub(crate) fn judged(program: &'held Program, packages: &'held [Arc<Package>]) -> Vec<Finding> {
+        let graph = &program.graph;
+        let porting = packages.iter().filter(|package| package.charter() == Charter::Port);
+        let charted: BTreeSet<&Item> = porting.map(|package| &package.krate).collect();
+        let ported = |row: &&Row| {
+            let filing = graph.filing(row.file);
+            filing.place == Place::Shipped && charted.contains(&filing.krate)
         };
-        RealAdapters { source, opened: source.opened(), admitted, claims: Gathered::default() }
-    }
-}
-
-impl<'file> Graph<'file> for RealAdapters<'file> {
-    fn claimed(&self, source: &'file Source) -> Claims {
-        let admits = source.item(Kind::Crate, &[]).marking(self.admitted.mark());
-        let marked = source.states(Relation::Holds, admits, Line::default());
-        Claims::of(self.claims.iter().cloned().chain([marked]).chain(source.builds()))
-    }
-
-    fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        RealAdapters::judging(graph)
-    }
-}
-
-impl RealAdapters<'_> {
-    fn held(resolved: &Resolved, mark: Marking) -> BTreeSet<Named> {
-        let held = resolved.stated(Relation::Holds);
-        let marked = held.filter(|row| resolved.item(row.object).mark() == Some(mark));
-        let terms = marked.map(|row| resolved.item(row.subject)).filter(|item| item.kind() == Kind::Term);
-        terms.map(|item| item.trimmed(Trim::Exported)).collect()
-    }
-
-    fn judging(resolved: &Resolved) -> Vec<Finding> {
-        let real = RealAdapters::held(resolved, Marking::RealAdapter);
-        let ports = RealAdapters::held(resolved, Marking::Port);
-        let holders: BTreeSet<Named> = real.iter().map(|item| item.crated(Grain::Whole)).collect();
-        let admitted = Admitted::of(resolved);
-        let builds = resolved.stated(Relation::Builds).map(|row| {
-            let whole = resolved.item(row.object).crated(Grain::Whole);
-            BTreeMap::from([(row.file, BTreeSet::from([whole]))])
-        });
-        let built: BTreeMap<Id, BTreeSet<Named>> = Measure::total(builds);
-        let programs = Admitted::wired(resolved, &admitted);
-        let unbuilt = BTreeSet::new();
-        let open = |row: &Row| {
-            let admits = admitted.get(&row.file).copied().unwrap_or(Admitted::Nothing);
-            let own = resolved.item(row.subject).crated(Grain::Whole);
-            let krate = resolved.item(row.object).crated(Grain::Whole);
-            let here = built.get(&row.file).unwrap_or(&unbuilt);
-            match Contract::of(admits.contract(&own, here, &krate), &holders) {
-                Contract::Open => Some(Reaching { admits, krate }),
-                Contract::Held => None,
-            }
+        let wearing = |wanted: Known| {
+            let worn = graph.stated(Relation::Implements(Anchor::Known)).filter(ported);
+            let marked = worn.filter(move |row| Named::from(graph.item(row.object)).known() == Some(wanted));
+            marked.map(|row| graph.item(row.subject).trimmed(Trim::Declared))
         };
-        let naming = resolved.stated(Relation::Names(Anchor::Known));
-        let placed = naming.filter(|row| resolved.item(row.subject).placed().is_some());
-        let apart = |row: &&Row| resolved.item(row.subject).kin(resolved.item(row.object)) == Kin::Foreign;
-        let elsewhere = placed.filter(apart);
-        let sighted = elsewhere.filter_map(|row| {
-            let own = resolved.item(row.subject).crated(Grain::Whole);
-            let reaching = open(row).filter(|at| at.admits.reaching(&own, &programs) == Allowed::Shunned);
-            let adapter = reaching.filter(|_shunned| real.contains(&resolved.item(row.object).trimmed(Trim::Exported)));
-            adapter.map(|at| {
-                let reached = resolved.item(row.object).trimmed(Trim::Exported);
-                let found = row.line.found(&Wired::Real { krate: at.krate.shown(), named: reached.shown() });
-                let sighting = Sighting { file: row.file, line: row.line, reached };
-                (sighting, found.in_file(Rule::RealAdapters, &resolved.filing(row.file).path))
-            })
+        let declared = graph.stated(Relation::Declares).filter(ported).map(|row| graph.item(row.object));
+        let traits = declared.filter(|item| item.kind() == Kind::Trait).cloned();
+        let judge = RealAdapters {
+            real: wearing(Known::Real).collect(),
+            ports: traits.chain(wearing(Known::Ask)).collect(),
+            programs: graph
+                .read()
+                .filter(|filing| filing.start == Start::Program)
+                .map(|filing| &filing.krate)
+                .collect(),
+            built: packages.iter().map(|package| (&package.krate, package.built_over().collect())).collect(),
+        };
+        judge.found(program)
+    }
+
+    fn found(&self, program: &Program) -> Vec<Finding> {
+        let holders: BTreeSet<Item> = self.real.iter().map(|item| item.crated(Grain::Whole)).collect();
+        let open = |sighting: &Sighting<'_>| {
+            let own = &sighting.filing.krate;
+            let away = sighting.reached.kin(own) == Kin::Foreign;
+            away && self.contract(sighting, &holders) == Contract::Open
+        };
+        let named = Sighting::named(program).filter(|sighting| {
+            let Filing { start, place, krate, .. } = sighting.filing;
+            let running = *place == Place::Tests && self.programs.contains(krate);
+            *start != Start::Program && !running
         });
-        let once: BTreeMap<Sighting, Finding> = sighted.collect();
-        let named = once.into_values();
-        let filling = resolved.stated(Relation::Fills(Anchor::Known));
-        let outside = filling.filter(apart);
-        let filled = outside.filter_map(|row| {
-            let doubled = open(row).filter(|_open| ports.contains(&resolved.item(row.object).trimmed(Trim::Exported)));
-            doubled.map(|at| {
-                let wired = Wired::Double { krate: at.krate.shown(), named: resolved.item(row.object).shown() };
-                row.line.found(&wired).in_file(Rule::RealAdapters, &resolved.filing(row.file).path)
-            })
+        let wiring = named.filter(open).filter_map(|sighting| {
+            let reached = sighting.reached.trimmed(Trim::Declared);
+            let real = self.real.get(&reached)?;
+            let wired = Wired::Real { krate: Text::from(&real.crated(Grain::Whole)), named: Text::from(real) };
+            Some(((sighting.line, Arc::clone(&sighting.filing.path), reached), sighting.line.found(&wired)))
         });
-        named.chain(filled).collect()
+        let once: BTreeMap<_, _> = wiring.collect();
+        let reaching =
+            once.into_iter().map(|((_line, path, _reached), found)| found.in_file(Rule::RealAdapters, &path));
+        let filled = Sighting::filling(&program.graph).filter(open).filter_map(|sighting| {
+            let port = self.ports.get(&sighting.reached.trimmed(Trim::Declared))?;
+            let double = Wired::Double { krate: Text::from(&port.crated(Grain::Whole)), named: Text::from(port) };
+            Some(sighting.line.found(&double).in_file(Rule::RealAdapters, &sighting.filing.path))
+        });
+        reaching.chain(filled).collect()
+    }
+
+    fn contract(&self, sighting: &Sighting<'_>, holders: &BTreeSet<Item>) -> Contract {
+        let Filing { krate, place, start, .. } = sighting.filing;
+        let testing = *place == Place::Tests && *start != Start::Program && holders.contains(krate);
+        let over = self.built.get(krate).is_some_and(|built| built.contains(&sighting.reached.crated(Grain::Whole)));
+        if testing && over { Contract::Held } else { Contract::Open }
     }
 }

@@ -11,6 +11,5 @@ a crate exports exactly what another crate uses:
 src/lib.rs:1: shapes is exported but no other crate names it; export it when a user appears
 src/shapes.rs:1: Shape is exported but no other crate names it; export it when a user appears
 src/shapes.rs:3: Shapes is exported but no other crate names it; export it when a user appears
-src/shapes.rs:7: NAMED is exported but no other crate names it; export it when a user appears
 a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
 src/checks.rs:4: shapes_start_empty holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect

@@ -7,6 +7,7 @@ use file_ports::{Location, Text};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use number_ports::Count;
 use proc_macro2::Span;
+use syn::spanned::Spanned;
 use variant_ports::Meaning;
 
 use crate::rule::Rule;
@@ -34,6 +35,10 @@ impl From<Span> for Line {
 }
 
 impl Line {
+    pub(crate) fn of(node: &impl Spanned) -> Line {
+        Line::from(node.span())
+    }
+
     pub(crate) fn spanning(span: Span) -> RangeInclusive<Line> {
         Line::from(span)..=Line(Count::new(span.end().line))
     }

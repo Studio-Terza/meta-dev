@@ -1,135 +1,161 @@
-use std::collections::BTreeSet;
-
 use invariants::Ignoring;
-use proc_macro2::{Punct, TokenStream, TokenTree};
+use proc_macro2::{Group, Spacing, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
-use syn::parse::{ParseStream, Parser};
+use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Block, Error, Expr, Macro, Stmt, Token};
+use syn::{Attribute as RawAttribute, Block, Error, Expr, Macro, Stmt, Token, parse2};
 
-use crate::hooks::Expanded;
+use crate::finding::Line;
 use crate::ignored::Ignored;
-use crate::model::Invoked;
-use crate::tokens::{Rebuilt, Tokens};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Phase {
-    Statements(Invoked),
-    Substituted,
-    Path,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Admission {
-    Walked,
-    Passed,
-}
+use crate::known::Known;
+use crate::model::Attribute;
+use crate::named::Named;
+use crate::spelling::{Rooting, Spelling};
 
 #[derive(Debug)]
 pub(crate) struct Expansion(Vec<Stmt>);
 
-impl Phase {
-    pub(crate) fn admits(self, chosen: Option<Expanded>) -> Admission {
-        match (chosen, self) {
-            (Some(Expanded::Statements), Phase::Statements(_))
-            | (Some(Expanded::Surface), Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
-            | (Some(Expanded::Path), Phase::Path) => Admission::Walked,
-            _ => Admission::Passed,
-        }
+#[derive(Debug)]
+struct Unvaried(TokenStream);
+
+#[derive(Debug)]
+struct Streams(Vec<TokenStream>);
+
+#[derive(Debug)]
+pub(crate) struct Quoted {
+    pub absolutes: Vec<Spelling>,
+    pub attributes: Vec<Attribute>,
+}
+
+impl From<&Macro> for Expansion {
+    fn from(invocation: &Macro) -> Expansion {
+        let defining = Spelling::from(&invocation.path).last().and_then(Named::known) == Some(Known::MacroRules);
+        let bodies = if defining {
+            let groups = invocation.tokens.clone().into_iter().filter_map(|tree| match tree {
+                TokenTree::Group(group) => Some(group.stream()),
+                TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
+            });
+            groups.skip(1).step_by(2).map(|transcribed| Unvaried::from(transcribed).0).collect()
+        } else {
+            vec![invocation.tokens.clone()]
+        };
+        let parsed = bodies.into_iter().filter_map(|body| parse2::<Expansion>(body).ignoring(Ignored::Unparsed));
+        Expansion(parsed.flat_map(|expansion| expansion.0).collect())
     }
 }
 
-impl Expansion {
-    const DOLLAR: char = '$';
-    const REPEATS: [char; 3] = ['*', '+', '?'];
-
-    pub(crate) fn of(invocation: &Macro, phase: Phase) -> Expansion {
-        let transcribers = || Expansion::transcribers(invocation.tokens.clone());
-        let bodies = match (phase, Invoked::of(invocation)) {
-            (Phase::Statements(_), Invoked::Calling) => vec![invocation.tokens.clone()],
-            (Phase::Statements(_), Invoked::Defining) => transcribers(),
-            (Phase::Substituted, Invoked::Defining) => transcribers().into_iter().map(Expansion::unvaried).collect(),
-            (Phase::Substituted, Invoked::Calling) | (Phase::Path, _) => Vec::new(),
-        };
-        let parsed = bodies.into_iter().filter_map(|body| Expansion::parsed.parse2(body).ignoring(Ignored::Unparsed));
-        Expansion(parsed.flatten().collect())
-    }
-
-    pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
-        let _walked: usize = self.0.iter().map(|statement| visitor.visit_stmt(statement)).count();
-    }
-
-    fn transcribers(rules: TokenStream) -> Vec<TokenStream> {
-        let groups = rules.into_iter().filter_map(|tree| match tree {
-            TokenTree::Group(group) => Some(group.stream()),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-        });
-        groups.skip(1).step_by(2).collect()
-    }
-
-    fn parsed(input: ParseStream) -> Result<Vec<Stmt>, Error> {
+impl Parse for Expansion {
+    fn parse(input: ParseStream) -> Result<Expansion, Error> {
         let attempt = input.fork();
         Block::parse_within(&attempt).ignoring(Ignored::Unparsed).map_or_else(
             || {
                 let arguments = Punctuated::<Expr, Token![,]>::parse_terminated(input)?;
-                Ok(arguments.into_iter().map(|argument| Stmt::Expr(argument, None)).collect())
+                Ok(Expansion(arguments.into_iter().map(|argument| Stmt::Expr(argument, None)).collect()))
             },
             |statements| {
                 input.advance_to(&attempt);
-                Ok(statements)
+                Ok(Expansion(statements))
             },
         )
     }
+}
 
-    fn unvaried(body: TokenStream) -> TokenStream {
-        Tokens::rebuilt(body, |trees| {
-            let dropped = Expansion::dropped(&trees);
-            let kept = trees.iter().enumerate().filter(|(at, _)| !dropped.contains(at));
-            kept.map(|(at, tree)| Expansion::kept(tree, at.checked_sub(1).and_then(|before| trees.get(before))))
-                .collect()
+impl Expansion {
+    pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
+        let _walked: usize = self.0.iter().map(|statement| visitor.visit_stmt(statement)).count();
+    }
+}
+
+impl From<TokenStream> for Unvaried {
+    fn from(body: TokenStream) -> Unvaried {
+        let trees: Vec<TokenTree> = body.into_iter().collect();
+        let marked = |at: usize, marks: &[char]| match trees.get(at) {
+            Some(TokenTree::Punct(mark)) => marks.contains(&mark.as_char()),
+            Some(TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_)) | None => false,
+        };
+        let repeated = |at: usize| {
+            let grouped = matches!(trees.get(at), Some(TokenTree::Group(_)));
+            grouped && at.checked_sub(1).is_some_and(|before| marked(before, &['$']))
+        };
+        let ending = |at: usize| marked(at, &['*', '+', '?']);
+        let trailing = |at: usize| match (at.checked_sub(1), at.checked_sub(2)) {
+            (Some(one), _) if repeated(one) => ending(at) || ending(at + 1),
+            (Some(one), Some(two)) if repeated(two) => ending(at) && !ending(one),
+            _ => false,
+        };
+        let kept = trees.iter().enumerate().filter(|(at, _tree)| !marked(*at, &['$']) && !trailing(*at));
+        let written = kept.flat_map(|(at, tree)| match tree {
+            TokenTree::Group(group) => {
+                let inner = Unvaried::from(group.stream()).0;
+                let spliced = if repeated(at) {
+                    inner
+                } else {
+                    TokenStream::from(TokenTree::from(Group::new(group.delimiter(), inner)))
+                };
+                spliced.into_iter().collect::<Vec<TokenTree>>()
+            }
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => vec![tree.clone()],
+        });
+        Unvaried(written.collect())
+    }
+}
+
+impl From<TokenStream> for Streams {
+    fn from(root: TokenStream) -> Streams {
+        let nested = root.clone().into_iter().flat_map(|tree| match tree {
+            TokenTree::Group(group) => Streams::from(group.stream()).0,
+            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Vec::new(),
+        });
+        Streams([root].into_iter().chain(nested.collect::<Vec<TokenStream>>()).collect())
+    }
+}
+
+impl Quoted {
+    fn paths(trees: &[TokenTree]) -> impl Iterator<Item = Vec<Named>> {
+        let joined = |one: &TokenTree, two: &TokenTree| match (one, two) {
+            (TokenTree::Ident(word), TokenTree::Punct(mark)) => {
+                mark.as_char() == ':' && word.span().end() == mark.span().start()
+            }
+            (TokenTree::Punct(mark), TokenTree::Punct(after)) => {
+                mark.as_char() == ':' && after.as_char() == ':' && mark.spacing() == Spacing::Joint
+            }
+            (TokenTree::Punct(mark), TokenTree::Ident(_)) => mark.as_char() == ':',
+            _ => false,
+        };
+        let rooted = trees.chunk_by(joined).filter(|written| {
+            matches!(written, [TokenTree::Punct(_), TokenTree::Punct(_), TokenTree::Ident(_), _, _, _, ..])
+        });
+        rooted.map(|written| {
+            let names = written.iter().filter_map(|tree| match tree {
+                TokenTree::Ident(word) => Some(Named::from(word)),
+                TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
+            });
+            names.collect()
         })
     }
+}
 
-    fn kept(tree: &TokenTree, before: Option<&TokenTree>) -> Rebuilt {
-        let repeated = before.and_then(Expansion::dollar);
-        match tree {
-            TokenTree::Group(group) => repeated.map_or_else(
-                || Rebuilt::Nested(group.delimiter(), group.stream()),
-                |_dollar| Rebuilt::Spliced(group.stream()),
-            ),
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => Rebuilt::Leaf(tree.clone()),
-        }
-    }
-
-    fn dropped(trees: &[TokenTree]) -> BTreeSet<usize> {
-        let dollars = trees.iter().enumerate().filter_map(|(at, tree)| Expansion::dollar(tree).map(|_dollar| at));
-        dollars
-            .flat_map(|at| {
-                let repeated = match trees.get(at + 1) {
-                    Some(TokenTree::Group(_)) => Expansion::repetition(trees, at + 2),
-                    Some(TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_)) | None => Vec::new(),
-                };
-                [at].into_iter().chain(repeated)
-            })
-            .collect()
-    }
-
-    fn repetition(trees: &[TokenTree], start: usize) -> Vec<usize> {
-        let mut near = [start, start + 1].into_iter();
-        let end = near.find(|at| {
-            trees.get(*at).is_some_and(|tree| match tree {
-                TokenTree::Punct(mark) => Expansion::REPEATS.contains(&mark.as_char()),
-                TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) => false,
-            })
+impl From<&Macro> for Quoted {
+    fn from(invocation: &Macro) -> Quoted {
+        let line = Line::from(invocation.bang_token.span);
+        let levels = Streams::from(invocation.tokens.clone()).0.into_iter();
+        let read = levels.map(|level| {
+            let trees: Vec<TokenTree> = level.into_iter().collect();
+            let absolutes = Quoted::paths(&trees).map(|names| Spelling { names, rooting: Rooting::Global, line });
+            let attributes = trees.array_windows::<2>().filter_map(|pair| {
+                let tokens: TokenStream = pair.iter().cloned().collect();
+                RawAttribute::parse_outer.parse2(tokens).ignoring(Ignored::Unparsed)
+            });
+            Quoted {
+                absolutes: absolutes.collect(),
+                attributes: attributes.flatten().map(|each| Attribute::from(&each)).collect(),
+            }
         });
-        end.map_or_default(|last| (start..=last).collect())
-    }
-
-    fn dollar(tree: &TokenTree) -> Option<&Punct> {
-        match tree {
-            TokenTree::Punct(mark) => Some(mark).filter(|dollar| dollar.as_char() == Expansion::DOLLAR),
-            TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) => None,
+        let every: Vec<Quoted> = read.collect();
+        Quoted {
+            absolutes: every.iter().flat_map(|quoted| quoted.absolutes.iter().cloned()).collect(),
+            attributes: every.into_iter().flat_map(|quoted| quoted.attributes).collect(),
         }
     }
 }

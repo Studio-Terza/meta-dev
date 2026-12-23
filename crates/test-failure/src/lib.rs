@@ -4,7 +4,7 @@ use std::process::{ExitCode, Termination};
 use std::str::FromStr;
 
 use console_ports::Exit;
-pub use file_ports::{Location, Text};
+use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::Phrase;
 use json_ports::{Decode, Json};

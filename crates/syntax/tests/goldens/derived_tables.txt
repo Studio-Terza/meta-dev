@@ -1,33 +1,10 @@
 Failed
 --- out
 --- err
-types carry their meaning: no primitive leaves outside newtypes and ports:
-src/lib.rs:12: primitive leaf in field; wrap it in a newtype
-src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:42: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:50: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:50: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:58: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:58: primitive leaf in signature; wrap it in a newtype
-derived variant tables: a list or map of one enum's variants is derived, never kept by hand beside the enum:
-src/lib.rs:16: Kind's variants are listed by hand in a constant; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
-src/lib.rs:17: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
-src/lib.rs:18: Kind's variants are paired with literals in a hand-kept table; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
-src/lib.rs:29: Kind's variants are mapped to literals by a hand-kept match; derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Kind is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Other is exported but no other crate names it; export it when a user appears
 src/lib.rs:11: Section is exported but no other crate names it; export it when a user appears
-src/lib.rs:16: ALL is exported but no other crate names it; export it when a user appears
-src/lib.rs:17: SPELLED is exported but no other crate names it; export it when a user appears
-src/lib.rs:18: SECTIONS is exported but no other crate names it; export it when a user appears
-src/lib.rs:19: MIXED is exported but no other crate names it; export it when a user appears
-src/lib.rs:20: TWICE is exported but no other crate names it; export it when a user appears
-src/lib.rs:21: ONE is exported but no other crate names it; export it when a user appears
-src/lib.rs:22: ACROSS is exported but no other crate names it; export it when a user appears
-src/lib.rs:23: VALUES is exported but no other crate names it; export it when a user appears
-src/lib.rs:24: IMPORTED is exported but no other crate names it; export it when a user appears
-src/lib.rs:25: CALLED is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:58: Kind has 2 edges of one shape: inherent computed at src/lib.rs:58, inherent guarded at src/lib.rs:50; keep one method per shape: merge them, or name what differs in a type or a trait
 a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:

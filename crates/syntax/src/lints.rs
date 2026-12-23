@@ -1,47 +1,86 @@
 mod bare_outcomes;
-mod derived_tables;
-mod derives_only;
-mod expression_flow;
-mod hidden_types;
+mod functions;
+mod habits;
 mod marker_homes;
 mod module_cycles;
-mod named_lifetimes;
-mod no_comments;
-mod no_dyn;
-mod no_free_fns;
 mod no_spills;
-mod one_build;
 mod one_edge;
 mod parsed_values;
 mod port_claims;
 mod port_model;
 mod public_surface;
 mod real_adapters;
-mod store_queries;
 mod target_optouts;
+mod test_budget;
 mod trait_bound_params;
-mod type_shape;
 
-pub(crate) use bare_outcomes::BareOutcomes;
-pub(crate) use derived_tables::DerivedTables;
-pub(crate) use derives_only::DerivesOnly;
-pub(crate) use expression_flow::ExpressionFlow;
-pub(crate) use hidden_types::HiddenTypes;
-pub(crate) use marker_homes::MarkerHomes;
-pub(crate) use module_cycles::ModuleCycles;
-pub(crate) use named_lifetimes::NamedLifetimes;
-pub(crate) use no_comments::NoComments;
-pub(crate) use no_dyn::NoDyn;
-pub(crate) use no_free_fns::NoFreeFns;
-pub(crate) use no_spills::NoSpills;
-pub(crate) use one_build::OneBuild;
-pub(crate) use one_edge::OneEdge;
-pub(crate) use parsed_values::ParsedValues;
-pub(crate) use port_claims::PortClaims;
-pub(crate) use port_model::PortModel;
-pub(crate) use public_surface::PublicSurface;
-pub(crate) use real_adapters::RealAdapters;
-pub(crate) use store_queries::{QueryFacts, StoreQueries};
-pub(crate) use target_optouts::TargetOptouts;
-pub(crate) use trait_bound_params::TraitBoundParams;
-pub(crate) use type_shape::TypeShape;
+use std::sync::Arc;
+
+use rayon::prelude::*;
+use variant_ports::Enumerated;
+
+use crate::finding::{Finding, Findings};
+use crate::lints::bare_outcomes::BareOutcomes;
+use crate::lints::functions::Functions;
+use crate::lints::habits::Habits;
+use crate::lints::marker_homes::MarkerHomes;
+use crate::lints::module_cycles::ModuleCycles;
+use crate::lints::no_spills::NoSpills;
+use crate::lints::one_edge::OneEdge;
+use crate::lints::parsed_values::ParsedValues;
+use crate::lints::port_claims::PortClaims;
+use crate::lints::port_model::PortModel;
+use crate::lints::public_surface::PublicSurface;
+use crate::lints::real_adapters::RealAdapters;
+use crate::lints::target_optouts::TargetOptouts;
+use crate::lints::test_budget::TestBudget;
+use crate::lints::trait_bound_params::TraitBoundParams;
+use crate::program::Program;
+use crate::workspace::Package;
+
+#[derive(strum::VariantArray, Clone, Copy, Debug)]
+pub(crate) enum Judge {
+    BareOutcomes,
+    Functions,
+    Habits,
+    MarkerHomes,
+    ModuleCycles,
+    NoSpills,
+    OneEdge,
+    ParsedValues,
+    PortClaims,
+    PortModel,
+    PublicSurface,
+    RealAdapters,
+    TargetOptouts,
+    TestBudget,
+    TraitBoundParams,
+}
+
+impl Judge {
+    pub(crate) fn every(program: &Program, packages: &[Arc<Package>]) -> Findings {
+        let judged: Vec<Vec<Finding>> =
+            Judge::VARIANTS.par_iter().map(|judge| judge.judged(program, packages)).collect();
+        judged.into_iter().flatten().collect()
+    }
+
+    fn judged(self, program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+        match self {
+            Judge::BareOutcomes => BareOutcomes::judged(program, packages),
+            Judge::Functions => Functions::judged(program, packages),
+            Judge::Habits => Habits::judged(program, packages),
+            Judge::MarkerHomes => MarkerHomes::judged(program, packages),
+            Judge::ModuleCycles => ModuleCycles::judged(program, packages),
+            Judge::NoSpills => NoSpills::judged(program, packages),
+            Judge::OneEdge => OneEdge::judged(program, packages),
+            Judge::ParsedValues => ParsedValues::judged(program, packages),
+            Judge::PortClaims => PortClaims::judged(program, packages),
+            Judge::PortModel => PortModel::judged(program, packages),
+            Judge::PublicSurface => PublicSurface::judged(program, packages),
+            Judge::RealAdapters => RealAdapters::judged(program, packages),
+            Judge::TargetOptouts => TargetOptouts::judged(program, packages),
+            Judge::TestBudget => TestBudget::judged(program, packages),
+            Judge::TraitBoundParams => TraitBoundParams::judged(program, packages),
+        }
+    }
+}

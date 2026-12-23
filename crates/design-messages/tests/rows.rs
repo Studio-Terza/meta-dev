@@ -1,3 +1,5 @@
+use std::fmt;
+
 use design_messages::{
     Branchings, CallSpent, Cited, Cursors, Day, DayCalls, DayTools, DetailId, EndedTasks, Headed, LastSaid, Millis,
     Overran, Overruns, OwnerHistory, ProjectName, PullDetail, PullDetails, PullId, PullRow, Pulls, Reach, Said,
@@ -5,7 +7,7 @@ use design_messages::{
 };
 use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Text};
-use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
+use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use number_ports::{Count, Unnumbered};
 use store_ports::{Batch, Query, Value};
 use test_failure::Embedded;
@@ -68,7 +70,7 @@ impl Stored {
         Ok(statements.iter().map(Stored::shown).collect())
     }
 
-    fn shown(statement: &Statement) -> Text {
+    fn shown(statement: &impl fmt::Debug) -> Text {
         Text::told(&format_args!("{statement:?}"))
     }
 

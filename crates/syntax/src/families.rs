@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::ops::RangeInclusive;
 
-use file_ports::Location;
+use file_ports::{Location, Text};
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;
@@ -17,7 +17,7 @@ use crate::resolved::{Id, Member, Resolved, Shaped};
 pub(crate) struct Spot(usize);
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Spelling(String);
+pub(crate) struct Spelling(Text);
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
 pub(crate) struct Site {
@@ -100,7 +100,7 @@ impl<'held> Pipelines<'held> {
                 Some(BTreeMap::from([(owned.owner, vec![joint])]))
             })
         });
-        let read = graph.read().map(|path| Location::clone(path)).collect();
+        let read = graph.read().map(|filing| Location::clone(&filing.path)).collect();
         Pipelines { graph, read, joints: Measure::total(stepped) }
     }
 
@@ -189,15 +189,14 @@ impl<'held> Pipelines<'held> {
 
     fn spelling(&self, held: Id) -> Spelling {
         let item = self.graph.item(held);
-        let krate = item.crated(Grain::Whole);
+        let krate = Named::from(&item.crated(Grain::Whole));
         let names = item.spelled(self.rooted(item).map_or(Grain::Whole, |_root| Grain::Rooted));
-        let spelled = [krate.shown()].into_iter().chain(names.iter().map(Named::read));
-        Spelling::new(spelled.collect::<Vec<&str>>().join(Pipelines::JOINT))
+        Spelling::new(Text::from(Pipelines::JOINT).separating([krate].into_iter().chain(names)))
     }
 
     fn rooted<'item>(&self, item: &'item Item) -> Option<&'item Step> {
-        let first = item.steps().first().filter(|step| step.kinded(|kind| kind == Kind::Module));
-        first.filter(|root| self.read.contains(&Location::from(root.shown())))
+        let first = item.steps().first().filter(|step| Kind::from(*step) == Kind::Module);
+        first.filter(|root| self.read.contains(&Location::from(&Named::from(*root))))
     }
 }
 

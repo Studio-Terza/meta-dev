@@ -1,16 +1,23 @@
 use invariants::Ignoring;
-use syn::{Ident, Path};
 
 use crate::ignored::Ignored;
+use crate::named::Named;
 
 #[derive(strum::EnumString, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Known {
+    #[strum(serialize = "Ask")]
+    Ask,
     Cfg,
     CfgAttr,
+    #[strum(serialize = "crate")]
+    Crate,
     Derive,
     Doc,
     Hidden,
+    #[strum(serialize = "Self")]
+    Itself,
+    MacroExport,
     MacroRules,
     Main,
     Name,
@@ -22,33 +29,21 @@ pub(crate) enum Known {
     ProcMacroDerive,
     Program,
     Protocol,
+    #[strum(serialize = "Real")]
+    Real,
     Request,
     Rstest,
+    #[strum(serialize = "Serve")]
+    Serve,
     Statement,
+    #[strum(serialize = "super")]
+    Super,
     Test,
     TestCase,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Role {
-    Expanding,
-    Deriving,
-}
-
-impl Known {
-    pub(crate) fn word(word: &Ident) -> Option<Known> {
-        word.to_string().parse().ignoring(Ignored::Unknown)
-    }
-
-    pub(crate) fn of(path: &Path) -> Option<Known> {
-        path.segments.last().and_then(|segment| Known::word(&segment.ident))
-    }
-
-    pub(crate) fn role(self) -> Option<Role> {
-        match self {
-            Known::ProcMacro | Known::ProcMacroAttribute => Some(Role::Expanding),
-            Known::ProcMacroDerive => Some(Role::Deriving),
-            _unmarked => None,
-        }
+impl Named {
+    pub(crate) fn known(&self) -> Option<Known> {
+        self.as_ref().parse().ignoring(Ignored::Unknown)
     }
 }

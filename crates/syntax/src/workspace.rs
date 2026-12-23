@@ -36,7 +36,7 @@ pub(crate) enum Charter {
     Plain,
 }
 
-#[derive(serde::Deserialize, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, strum::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Claimed {

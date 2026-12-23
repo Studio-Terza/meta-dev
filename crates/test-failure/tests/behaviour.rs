@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use file_ports::{Location, Text};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
 use proptest::strategy::Strategy;
-use test_failure::{Bound, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
+use test_failure::{Bound, Drawn, Failed, Golden, Nesting, Passed, Pattern, Runs, Tree, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 

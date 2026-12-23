@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use file_ports::{Location, Part, Renaming, Text};
+use invariants::Ignoring;
 use json_ports::Switch;
 use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
@@ -9,8 +10,9 @@ use variant_ports::Enumerated;
 use super::super::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target};
 use crate::claims::Item;
 use crate::finding::Line;
-use crate::model::Path;
+use crate::ignored::Ignored;
 use crate::named::Named;
+use crate::spelling::Spelling;
 use crate::tree::Filed;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
@@ -137,8 +139,9 @@ impl Cargo {
         owns.flat_map(|(claimed, names)| {
             let line = Line::new(claimed.line(text));
             names.iter().map(move |name| {
-                let parsed = |spelled: &Named| Path::parsed(spelled.read()).unwrap_or_else(|| vec![spelled.clone()]);
-                let path = Item::krate(name).naming(parsed);
+                let whole = Named::from(&Item::krate(name));
+                let spelled = whole.as_ref().parse::<Spelling>().ignoring(Ignored::Unparsed);
+                let path = spelled.map_or_else(|| vec![whole.clone()], |spelling| spelling.names);
                 Claim { claimed: *claimed.read(), name: name.clone(), path, line }
             })
         })

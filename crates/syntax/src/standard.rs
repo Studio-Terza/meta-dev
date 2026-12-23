@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use invariants::Ignoring;
 use variant_ports::Enumerated;
 
-use crate::claims::{Item, Kind};
+use crate::claims::{Item, Kind, Step};
 use crate::ignored::Ignored;
-use crate::model::{Builtin, Path};
 use crate::named::Named;
+use crate::spelling::Spelling;
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Standard {
@@ -50,6 +50,8 @@ pub(crate) enum Standard {
     PartialEq,
     #[strum(serialize = "cmp::PartialOrd")]
     PartialOrd,
+    #[strum(serialize = "convert::Infallible")]
+    Never,
     #[strum(serialize = "convert::AsMut")]
     AsMut,
     #[strum(serialize = "convert::AsRef")]
@@ -119,7 +121,8 @@ pub(crate) struct Prelude(BTreeMap<Named, Vec<Named>>);
 
 impl Standard {
     fn path(self) -> Vec<Named> {
-        Path::parsed(self.into()).unwrap_or_default()
+        let spelled = <&str>::from(self).parse::<Spelling>().ignoring(Ignored::Unparsed);
+        spelled.map_or_default(|spelling| spelling.names)
     }
 
     pub(crate) fn item(self, kind: Kind) -> Item {
@@ -132,19 +135,10 @@ impl Standard {
 
     fn seen(self) -> Seen {
         match self {
-            Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure => Seen::Imported,
+            Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure | Standard::Never => {
+                Seen::Imported
+            }
             _preluded => Seen::Preluded,
-        }
-    }
-}
-
-impl From<Builtin> for Standard {
-    fn from(built: Builtin) -> Standard {
-        match built {
-            Builtin::Unit => Standard::Unit,
-            Builtin::Tuple => Standard::Tuple,
-            Builtin::Slice => Standard::Slice,
-            Builtin::Array => Standard::Array,
         }
     }
 }
@@ -156,12 +150,12 @@ impl Prelude {
     }
 
     pub(crate) fn item(&self, kind: Kind, krate: &Named, names: &[Named]) -> Item {
-        let library: Option<Library> = krate.read().parse().ignoring(Ignored::Unknown);
-        let foreign = || library.map_or_else(|| Item::krate(krate.read()), |_std| Item::standard());
+        let library: Option<Library> = krate.as_ref().parse().ignoring(Ignored::Unknown);
+        let foreign = || library.map_or_else(|| Item::krate(krate), |_std| Item::standard());
         let lone = names.is_empty().then_some(kind).filter(|spoken| matches!(spoken, Kind::Type | Kind::Trait));
         let known = |spoken: Kind| {
             let homed = self.0.get(krate).map(|path| Item::standard().below(spoken, path));
-            homed.unwrap_or_else(|| Item::preluded(spoken, krate))
+            homed.unwrap_or_else(|| Item::preluded(Step::of(spoken, krate)))
         };
         lone.map_or_else(|| foreign().below(kind, names), known)
     }

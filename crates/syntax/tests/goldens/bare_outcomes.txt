@@ -6,27 +6,8 @@ src/in_macro.rs:1: fn free; make it an associated function or a method
 src/lib.rs:54: fn tested; make it an associated function or a method
 src/optional.rs:1: fn g; make it an associated function or a method
 src/out.rs:1: fn fill; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports:
-src/in_macro.rs:1: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:16: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:20: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:27: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:28: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:29: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:30: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:34: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:38: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:50: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:54: primitive leaf in signature; wrap it in a newtype
-src/optional.rs:1: primitive leaf in signature; wrap it in a newtype
-src/out.rs:1: primitive leaf in signature; wrap it in a newtype
-src/out.rs:4: primitive leaf in signature; wrap it in a newtype
-src/renamed.rs:17: primitive leaf in type-argument; wrap it in a newtype
-src/trait_impl.rs:4: primitive leaf in signature; wrap it in a newtype
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
+src/lib.rs:35: an item is declared inside a body; declare it in the module, where the graph reads it
 the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory:
 src/lib.rs:53: code compiled only under a condition; compile it always, so every reader sees the same code
 a crate exports exactly what another crate uses:

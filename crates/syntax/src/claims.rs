@@ -1,20 +1,17 @@
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
-use std::mem::discriminant;
-use std::sync::Arc;
 use std::{fmt, iter};
 
-use file_ports::Location;
+use file_ports::Text;
 use json_derive::Ours;
-use newtype_derive::Measure;
+use number_ports::Ordinal;
 
 use crate::finding::Line;
-use crate::model::{Mutability, Receiver, Rooting};
+use crate::known::Known;
 use crate::named::{Named, Shared};
+use crate::spelling::{Rooting, Spelling};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kind {
-    File,
     Crate,
     Module,
     Type,
@@ -24,22 +21,15 @@ pub(crate) enum Kind {
     Local,
     Program,
     Protocol,
+    Query,
     Shape,
     Meta,
 }
 
-#[derive(strum::IntoStaticStr, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(strum::Display, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Mark {
-    Shipped,
-    Tests,
-    Elsewhere,
-    RealAdapter,
-    Port,
-    AdmitsEverything,
-    AdmitsOwn,
-    AdmitsNothing,
     UsedWhole,
     Exported,
     Consumed,
@@ -53,19 +43,34 @@ pub(crate) enum Mark {
     Held,
     Bounded,
     Prelude,
+    Marker,
+    Renaming,
+    Tested,
+    Expanding,
+    Deriving,
+    Quoted,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(strum::Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Step {
+    #[strum(to_string = "{name}")]
     Named { kind: Kind, name: Named },
+    #[strum(to_string = "{0}")]
     Marked(Mark),
-    Spot(usize),
+    #[strum(to_string = "a pattern")]
+    Spot(Ordinal),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Item {
     krate: Named,
     path: Shared<[Step]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Node<'held> {
+    krate: &'held Named,
+    path: &'held [Step],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +89,7 @@ pub(crate) enum Grain {
 pub(crate) enum Trim {
     Unmarked,
     Declared,
-    Exported,
+    Housed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -104,12 +109,8 @@ pub(crate) enum Anchor {
 pub(crate) enum Relation {
     Declares,
     Exports,
-    Mentions,
-    Implements(Anchor),
-    Fills(Anchor),
-    Builds,
     Holds,
-    Situates,
+    Implements(Anchor),
     Names(Anchor),
     Binds(Anchor),
 }
@@ -128,14 +129,7 @@ pub(crate) struct Claim {
     pub line: Line,
 }
 
-#[derive(Measure, Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Claims {
-    held: Vec<Claim>,
-}
-
 impl Step {
-    const UNNAMED: &'static str = "a pattern";
-
     pub(crate) fn of(kind: Kind, name: &Named) -> Step {
         Step::Named { kind, name: name.clone() }
     }
@@ -146,49 +140,41 @@ impl Step {
             Step::Named { .. } | Step::Spot(_) => None,
         }
     }
+}
 
-    pub(crate) fn kinded<Made>(&self, made: impl FnOnce(Kind) -> Made) -> Made {
-        match self {
-            Step::Named { kind, .. } => made(*kind),
-            Step::Marked(_) => made(Kind::Meta),
-            Step::Spot(_) => made(Kind::Shape),
-        }
-    }
-
-    pub(crate) fn shown(&self) -> &str {
-        match self {
-            Step::Named { name, .. } => name.read(),
-            Step::Marked(mark) => (*mark).into(),
-            Step::Spot(_) => Step::UNNAMED,
-        }
-    }
-
-    fn naming<Made>(&self, made: impl FnOnce(&Named) -> Made) -> Made {
-        match self {
-            Step::Named { name, .. } => made(name),
-            Step::Marked(_) | Step::Spot(_) => made(&Named::from(self.shown())),
+impl From<&Step> for Kind {
+    fn from(step: &Step) -> Kind {
+        match step {
+            Step::Named { kind, .. } => *kind,
+            Step::Marked(_) => Kind::Meta,
+            Step::Spot(_) => Kind::Shape,
         }
     }
 }
 
-impl Item {
-    const STANDARD: &'static str = "std";
+impl From<&Item> for Text {
+    fn from(item: &Item) -> Text {
+        let mut inside = item.path.iter();
+        let shown = match item.kind() {
+            Kind::Term | Kind::Module => item.path.last(),
+            _node => inside.find(|step| !matches!(Kind::from(*step), Kind::Module | Kind::Meta)),
+        };
+        shown.map_or_else(|| Text::told(&item.krate), Text::told)
+    }
+}
 
+impl Item {
     pub(crate) fn krate(name: &(impl fmt::Display + ?Sized)) -> Item {
         let spelled: String = name.to_string().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
         Item { krate: Named::from(spelled.as_str()), path: iter::empty().collect() }
     }
 
     pub(crate) fn standard() -> Item {
-        Item::krate(Item::STANDARD)
+        Item::krate("std")
     }
 
-    pub(crate) fn preluded(kind: Kind, name: &Named) -> Item {
-        Item::standard().stepping([Step::Marked(Mark::Prelude), Step::of(kind, name)])
-    }
-
-    pub(crate) fn parameter(at: usize) -> Item {
-        Item::preluded(Kind::Local, &Named::from(at.to_string().as_str()))
+    pub(crate) fn preluded(step: Step) -> Item {
+        Item::standard().stepping([Step::Marked(Mark::Prelude), step])
     }
 
     pub(crate) fn below(&self, kind: Kind, path: &[Named]) -> Item {
@@ -208,24 +194,21 @@ impl Item {
     }
 
     pub(crate) fn along(&self, path: &[Named]) -> Option<Ordering> {
-        let spelled = iter::once(self.krate.read()).chain(self.path.iter().map(Step::shown));
-        let agreeing = spelled.zip(path).all(|(own, other)| own == other.read());
-        agreeing.then(|| (self.path.len() + 1).cmp(&path.len()))
+        let named = |step: &'_ Step, other: &Named| match step {
+            Step::Named { name, .. } => name == other,
+            Step::Marked(_) | Step::Spot(_) => false,
+        };
+        let (krate, below) = path.split_first()?;
+        let agreeing = self.krate == *krate && self.path.iter().zip(below).all(|(step, other)| named(step, other));
+        agreeing.then(|| self.path.len().cmp(&below.len()))
+    }
+
+    pub(crate) fn parameter(at: Ordinal) -> Item {
+        Item::preluded(Step::of(Kind::Local, &Named::from(at.to_string().as_str())))
     }
 
     pub(crate) fn kind(&self) -> Kind {
-        self.path.last().map_or(Kind::Crate, |step| step.kinded(|kind| kind))
-    }
-
-    pub(crate) fn shown(&self) -> &str {
-        self.path.last().map_or_else(|| self.krate.read(), Step::shown)
-    }
-
-    pub(crate) fn naming<Made>(&self, made: impl FnOnce(&Named) -> Made) -> Made {
-        match self.path.last() {
-            Some(last) => last.naming(made),
-            None => made(&self.krate),
-        }
+        self.path.last().map_or(Kind::Crate, Kind::from)
     }
 
     pub(crate) fn steps(&self) -> &[Step] {
@@ -253,85 +236,97 @@ impl Item {
         Item { krate: self.krate.clone(), path: steps.collect() }
     }
 
-    pub(crate) fn trimmed(&self, trim: Trim) -> Item {
-        let path = match trim {
-            Trim::Unmarked => self.path.iter().take_while(|step| step.mark().is_none()).cloned().collect(),
-            Trim::Declared => {
-                let modules = self.path.iter().take_while(|step| step.kinded(|kind| kind == Kind::Module)).count();
-                self.path.iter().take(modules + 1).cloned().collect()
-            }
-            Trim::Exported => self.path.last().cloned().into_iter().collect(),
+    pub(crate) fn node(&self, trim: Trim) -> Node<'_> {
+        let modules = || self.path.iter().take_while(|step| Kind::from(*step) == Kind::Module).count();
+        let kept = match trim {
+            Trim::Unmarked => self.path.iter().take_while(|step| step.mark().is_none()).count(),
+            Trim::Declared => modules() + 1,
+            Trim::Housed => modules(),
         };
-        Item { krate: self.krate.clone(), path }
+        Node { krate: &self.krate, path: self.path.get(..kept).unwrap_or(&self.path) }
+    }
+
+    pub(crate) fn trimmed(&self, trim: Trim) -> Item {
+        Item::from(self.node(trim))
     }
 
     pub(crate) fn housed(&self, home: &Item) -> Item {
-        let owner = self.trimmed(Trim::Declared).path.len();
+        let owner = self.node(Trim::Declared).path.len();
         home.stepping(self.path.iter().skip(owner).cloned())
-    }
-
-    pub(crate) fn placed(&self) -> Option<Item> {
-        Some(self.trimmed(Trim::Unmarked)).filter(|item| matches!(item.kind(), Kind::File | Kind::Module))
     }
 
     pub(crate) fn marks(&self) -> Vec<Mark> {
         self.path.iter().filter_map(Step::mark).collect()
     }
 
-    pub(crate) fn reaching(&self, root: &Named, modules: &[Named], within: &[Named]) -> Item {
-        let rooted = [Step::of(Kind::Module, root)];
-        let inside = modules.iter().map(|module| Step::of(Kind::Module, module));
-        let named = within.split_last().map_or_default(|(last, earlier)| {
-            let under = earlier.iter().map(|step| Step::of(Kind::Term, step));
-            under.chain([Step::of(self.kind(), last)]).collect::<Vec<Step>>()
-        });
-        Item { krate: self.krate.clone(), path: rooted.into_iter().chain(inside).chain(named).collect() }
-    }
-
     pub(crate) fn inside(&self) -> Vec<Named> {
-        let within = self.path.iter().skip(1);
-        let modules = within.take_while(|step| step.kinded(|kind| kind == Kind::Module));
-        modules.map(|step| step.naming(Named::clone)).collect()
+        let within = self.path.iter().skip(1).take_while(|step| Kind::from(*step) == Kind::Module);
+        within.map(Named::from).collect()
     }
 
     pub(crate) fn spelled(&self, grain: Grain) -> Vec<Named> {
-        let steps = match grain {
-            Grain::Whole => Some(&*self.path),
-            Grain::Rooted => self.path.get(1..),
+        let above = match grain {
+            Grain::Whole => 0,
+            Grain::Rooted => 1,
         };
-        steps.into_iter().flatten().map(|step| step.naming(Named::clone)).collect()
+        self.path.iter().skip(above).map(Named::from).collect()
+    }
+}
+
+impl From<Node<'_>> for Item {
+    fn from(node: Node<'_>) -> Item {
+        Item { krate: node.krate.clone(), path: node.path.iter().cloned().collect() }
+    }
+}
+
+impl Node<'_> {
+    pub(crate) fn kin(self, other: Node<'_>) -> Kin {
+        if other.krate == self.krate { Kin::Own } else { Kin::Foreign }
+    }
+
+    pub(crate) fn kind(&self) -> Kind {
+        self.path.last().map_or(Kind::Crate, Kind::from)
+    }
+}
+
+impl From<&Step> for Named {
+    fn from(step: &Step) -> Named {
+        match step {
+            Step::Named { name, .. } => name.clone(),
+            Step::Marked(_) | Step::Spot(_) => Named::from(step.to_string().as_str()),
+        }
+    }
+}
+
+impl From<&Item> for Named {
+    fn from(item: &Item) -> Named {
+        item.path.last().map_or_else(|| item.krate.clone(), Named::from)
     }
 }
 
 impl Written {
-    pub(crate) const CRATE: &'static str = "crate";
-    pub(crate) const PARENT: &'static str = "super";
-    pub(crate) const OWN: &'static str = "self";
-
     pub(crate) fn of(names: Vec<Named>, writing: Writing) -> Written {
         Written { names, writing }
     }
 
-    pub(crate) fn spelling(rooting: Rooting, segments: &[Named], from: &[Named]) -> Option<Written> {
-        match rooting {
-            Rooting::Global => Some(Written::of(segments.to_vec(), Writing::Global)),
-            Rooting::Relative => match segments.split_first() {
-                Some((first, rest)) if first.read() == Written::CRATE => {
-                    Some(Written::of(rest.to_vec(), Writing::Rooted))
-                }
-                Some((first, rest)) if first.read() == Written::OWN => {
-                    Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted))
-                }
-                Some((first, _)) if first.read() == Written::PARENT => {
-                    let climbed = segments.iter().take_while(|segment| segment.read() == Written::PARENT).count();
+    pub(crate) fn spelling(spelling: &Spelling, from: &[Named]) -> Option<Written> {
+        let segments = &spelling.names;
+        let above = |named: &&Named| named.known() == Some(Known::Super);
+        match (spelling.rooting, segments.split_first()) {
+            (Rooting::Global, _) => Some(Written::of(segments.clone(), Writing::Global)),
+            (Rooting::Relative, None) => None,
+            (Rooting::Relative, Some((first, rest))) => match first.known() {
+                Some(Known::Crate) => Some(Written::of(rest.to_vec(), Writing::Rooted)),
+                Some(Known::Own) => Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted)),
+                Some(Known::Super) => {
+                    let climbed = segments.iter().take_while(above).count();
                     from.len().checked_sub(climbed).map(|kept| {
                         let base = from.iter().take(kept);
                         let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
                         Written::of(names, Writing::Rooted)
                     })
                 }
-                Some(_) => Some(Written::of(segments.to_vec(), Writing::Below)),
-                None => None,
+                _named => Some(Written::of(segments.clone(), Writing::Below)),
             },
         }
     }
@@ -352,48 +347,19 @@ impl Anchor {
 }
 
 impl Relation {
-    pub(crate) fn keyed(self) -> Relation {
-        match self {
-            Relation::Names(_anchor) => Relation::Names(Anchor::Known),
-            Relation::Binds(_anchor) => Relation::Binds(Anchor::Known),
-            Relation::Fills(_anchor) => Relation::Fills(Anchor::Known),
-            Relation::Implements(_anchor) => Relation::Implements(Anchor::Known),
-            Relation::Declares
-            | Relation::Exports
-            | Relation::Mentions
-            | Relation::Builds
-            | Relation::Holds
-            | Relation::Situates => self,
-        }
-    }
-
     pub(crate) fn anchoring(self, anchor: Anchor) -> Relation {
         match self {
             Relation::Names(_stated) => Relation::Names(anchor),
             Relation::Binds(_stated) => Relation::Binds(anchor),
-            Relation::Fills(_stated) => Relation::Fills(anchor),
             Relation::Implements(_stated) => Relation::Implements(anchor),
-            Relation::Declares
-            | Relation::Exports
-            | Relation::Mentions
-            | Relation::Builds
-            | Relation::Holds
-            | Relation::Situates => self,
+            Relation::Declares | Relation::Exports | Relation::Holds => self,
         }
     }
 
     pub(crate) fn anchor(self) -> Option<Anchor> {
         match self {
-            Relation::Names(anchor)
-            | Relation::Binds(anchor)
-            | Relation::Fills(anchor)
-            | Relation::Implements(anchor) => Some(anchor),
-            Relation::Declares
-            | Relation::Exports
-            | Relation::Mentions
-            | Relation::Builds
-            | Relation::Holds
-            | Relation::Situates => None,
+            Relation::Names(anchor) | Relation::Binds(anchor) | Relation::Implements(anchor) => Some(anchor),
+            Relation::Declares | Relation::Exports | Relation::Holds => None,
         }
     }
 }
@@ -401,105 +367,5 @@ impl Relation {
 impl Claim {
     pub(crate) fn new(subject: Item, relation: Relation, object: Item, line: Line) -> Claim {
         Claim { subject, relation, object, line }
-    }
-}
-
-impl Receiver {
-    pub(crate) fn mark(self) -> Mark {
-        match self {
-            Receiver::Consumed => Mark::Consumed,
-            Receiver::Observed => Mark::Observed,
-            Receiver::Transitioned => Mark::Transitioned,
-            Receiver::Detached => Mark::Detached,
-        }
-    }
-}
-
-impl Mutability {
-    pub(crate) fn mark(self) -> Mark {
-        match self {
-            Mutability::Mutable => Mark::Mutated,
-            Mutability::Shared => Mark::Borrowed,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Place {
-    Shipped,
-    Tests,
-    Elsewhere,
-}
-
-impl Place {
-    pub(crate) fn mark(self) -> Mark {
-        match self {
-            Place::Shipped => Mark::Shipped,
-            Place::Tests => Mark::Tests,
-            Place::Elsewhere => Mark::Elsewhere,
-        }
-    }
-
-    pub(crate) fn situating(item: &Item) -> Option<Place> {
-        let every = [Place::Shipped, Place::Tests, Place::Elsewhere];
-        every.into_iter().find(|place| item.mark() == Some(place.mark()))
-    }
-}
-
-impl Claims {
-    pub(crate) fn of(held: impl IntoIterator<Item = Claim>) -> Claims {
-        Claims { held: held.into_iter().collect() }
-    }
-
-    pub(crate) fn held(&self) -> impl Iterator<Item = &Claim> {
-        self.held.iter()
-    }
-
-    pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Claim> {
-        let wanted = discriminant(&relation);
-        self.held.iter().filter(move |claim| discriminant(&claim.relation) == wanted)
-    }
-}
-
-#[derive(Measure, Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Claimed {
-    files: BTreeMap<Named, Claims>,
-}
-
-impl Claimed {
-    pub(crate) fn at(file: &Location, claims: Claims) -> Claimed {
-        Claimed { files: BTreeMap::from([(Named::from(file), claims)]) }
-    }
-
-    pub(crate) fn files(&self) -> impl Iterator<Item = Filed<'_>> {
-        self.files.iter().map(|(file, claims)| Filed { file, claims })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Filed<'held> {
-    pub file: &'held Named,
-    pub claims: &'held Claims,
-}
-
-impl Filed<'_> {
-    pub(crate) fn shown(&self) -> Arc<Location> {
-        Arc::new(Location::from(self.file.read()))
-    }
-
-    pub(crate) fn place(&self) -> Place {
-        let mut stated = self.claims.stated(Relation::Situates);
-        stated.find_map(|claim| Place::situating(&claim.object)).unwrap_or(Place::Elsewhere)
-    }
-
-    pub(crate) fn krate(&self) -> Item {
-        let mut situated = self.claims.stated(Relation::Situates).map(|claim| &claim.subject);
-        let file = situated.find(|subject| subject.kind() == Kind::File);
-        file.map_or_else(|| Item::krate(""), |found| found.crated(Grain::Whole))
-    }
-
-    pub(crate) fn compiled(&self) -> Option<&Item> {
-        let mut situated = self.claims.stated(Relation::Situates).map(|claim| &claim.object);
-        situated.find(|object| object.kind() == Kind::Crate)
     }
 }

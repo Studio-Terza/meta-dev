@@ -2,12 +2,13 @@ use std::sync::Mutex;
 use std::{mem, thread};
 
 use failure_derive::Embedded;
+use file_ports::Location;
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype_derive::{Display, Newtype};
 use port_core::{
     Ask, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve, Snapshot,
 };
-use test_failure::{Embedded, Failed, Location, Passed};
+use test_failure::{Embedded, Failed, Passed};
 
 #[derive(Embedded)]
 #[embedded("laws.txt")]
