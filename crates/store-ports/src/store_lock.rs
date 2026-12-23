@@ -1,3 +1,4 @@
+use std::mem;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{FileFailure, Location, LockFailure, Locked};
@@ -42,7 +43,7 @@ impl StoreLock {
     }
 
     pub fn claimed(claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
-        let previous = std::mem::replace(&mut *claim.lock().unpoisoned(), Claim::Taken);
+        let previous = mem::replace(&mut *claim.lock().unpoisoned(), Claim::Taken);
         previous.taken(claim)
     }
 }

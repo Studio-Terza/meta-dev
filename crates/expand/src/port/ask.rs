@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
-use syn::{DeriveInput, Error, Ident, Token, Type};
+use syn::{DeriveInput, Error, Ident, Result, Token, Type};
 
 use crate::Expansion;
 
@@ -18,7 +18,7 @@ impl Ask {
 }
 
 impl Parse for Answer {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Answer> {
+    fn parse(input: ParseStream<'_>) -> Result<Answer> {
         let key = input.parse::<Ident>()?;
         input.parse::<Token![=]>()?;
         let answer = Answer(input.parse::<Type>()?);
@@ -27,7 +27,7 @@ impl Parse for Answer {
 }
 
 impl Expansion for Ask {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Ask::ATTRIBUTE));
         let unmarked = || Error::new_spanned(&input.ident, Ask::UNMARKED);
         let Answer(answer) = marked.ok_or_else(unmarked)?.parse_args::<Answer>()?;

@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
+use std::fmt;
 use std::str::FromStr;
 
 use json_ports::{Decode, Encode, Json, JsonFailure};
 use newtype::{Checked, Passed, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
-use proptest::arbitrary::Arbitrary as Generated;
+use proptest::arbitrary::{Arbitrary as Generated, any};
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
 
@@ -160,7 +161,7 @@ impl Ratio {
 
 impl Parity {
     fn sampled() -> BoxedStrategy<Parity> {
-        Strategy::boxed(Strategy::prop_map(proptest::arbitrary::any::<Count>(), Parity::from))
+        Strategy::boxed(Strategy::prop_map(any::<Count>(), Parity::from))
     }
 
     fn rebuilt(self) -> Parity {
@@ -195,14 +196,14 @@ impl Unbuildable {
 impl Samples {
     const CASES: usize = 32;
 
-    fn of<Value: std::fmt::Debug>(strategy: &impl Strategy<Value = Value>) -> Result<Vec<Value>, Undrawn> {
+    fn of<Value: fmt::Debug>(strategy: &impl Strategy<Value = Value>) -> Result<Vec<Value>, Undrawn> {
         let mut runner = TestRunner::deterministic();
         let drawn = |_case| strategy.new_tree(&mut runner).map(|tree| tree.current()).map_err(|_refused| Undrawn);
         (0..Samples::CASES).map(drawn).collect()
     }
 
-    fn any<Value: Generated + std::fmt::Debug>() -> Result<Vec<Value>, Undrawn> {
-        Samples::of(&proptest::arbitrary::any::<Value>())
+    fn any<Value: Generated + fmt::Debug>() -> Result<Vec<Value>, Undrawn> {
+        Samples::of(&any::<Value>())
     }
 }
 

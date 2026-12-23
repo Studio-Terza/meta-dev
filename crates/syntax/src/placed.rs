@@ -7,7 +7,7 @@ use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{ImplItem, Item, TraitItem, Type};
+use syn::{ImplItem, Item, TraitItem, Type, parse_file};
 
 use crate::cited::Named;
 use crate::finding::Line;
@@ -33,7 +33,7 @@ impl Placed {
 impl Named {
     pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Vec<RangeInclusive<Line>> {
         let mut placing = Placing { name: self, spans: Vec::new() };
-        let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
+        let parsed = tree.text(real).and_then(|text| parse_file(text).ignoring(Ignored::Unparsed));
         parsed.map_or_default(|file| placing.visit_file(&file));
         placing.spans
     }

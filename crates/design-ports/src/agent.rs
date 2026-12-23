@@ -3,6 +3,7 @@ use std::string::FromUtf8Error;
 use file_ports::{Location, Text};
 use machine_derive::Request;
 use newtype_derive::{Newtype, Serialize};
+use plist::{Error, to_writer_xml};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]
@@ -53,7 +54,7 @@ struct Searched {
 #[derive(Debug, thiserror::Error)]
 pub enum Unlisted {
     #[error("the launch agent does not write as a property list: {0}")]
-    Unwritten(#[from] plist::Error),
+    Unwritten(#[from] Error),
     #[error("the launch agent's property list is not UTF-8: {0}")]
     Unencoded(#[from] FromUtf8Error),
 }
@@ -90,7 +91,7 @@ impl Agent {
 
     pub fn listed(&self) -> Result<Text, Unlisted> {
         let mut written = Vec::new();
-        plist::to_writer_xml(&mut written, self)?;
+        to_writer_xml(&mut written, self)?;
         Ok(Text::new(String::from_utf8(written)?))
     }
 }

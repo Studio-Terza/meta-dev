@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{DeriveInput, Error};
+use syn::{DeriveInput, Error, Result};
 
 use crate::Expansion;
 use crate::clause::Clauses;
@@ -15,7 +15,7 @@ impl Edge {
 }
 
 impl Expansion for Edge {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         let own = quote!(#name #arguments);
@@ -37,6 +37,6 @@ impl Expansion for Edge {
                 };
                 (!looped).then_some(edge).ok_or_else(|| Error::new_spanned(attribute, Edge::LOOPED))
             });
-        edges.collect::<syn::Result<TokenStream>>()
+        edges.collect::<Result<TokenStream>>()
     }
 }

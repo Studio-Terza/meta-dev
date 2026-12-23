@@ -2,7 +2,7 @@ use std::{iter, mem};
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, WherePredicate, parse_quote};
+use syn::{DeriveInput, Error, GenericParam, Generics, Ident, LifetimeParam, Result, WherePredicate, parse_quote};
 
 use super::only_field::OnlyField;
 use crate::Expansion;
@@ -18,9 +18,9 @@ pub struct Wrapped {
 }
 
 impl TryFrom<DeriveInput> for Wrapped {
-    type Error = syn::Error;
+    type Error = Error;
 
-    fn try_from(input: DeriveInput) -> syn::Result<Wrapped> {
+    fn try_from(input: DeriveInput) -> Result<Wrapped> {
         let DeriveInput { attrs, vis, ident, generics, data } = input;
         match OnlyField::taken(data) {
             Ok(field) => Settings::declared(&attrs).map(|settings| Wrapped { ident, generics, field, settings }),
@@ -115,7 +115,7 @@ impl Deserializing {
 }
 
 impl Expansion for Constructors {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
@@ -176,7 +176,7 @@ impl Expansion for Constructors {
 }
 
 impl Expansion for Strategy {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let mut wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let inner = wrapped.field.made(|_member, inner| inner.clone());
@@ -202,7 +202,7 @@ impl Expansion for Strategy {
 }
 
 impl Expansion for Formatting {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
@@ -221,7 +221,7 @@ impl Expansion for Formatting {
 }
 
 impl Expansion for Deserializing {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Deserializing::reading(
             Wrapped::try_from(input)?,
             [],
@@ -231,7 +231,7 @@ impl Expansion for Deserializing {
 }
 
 impl Expansion for CheckedDeserializing {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Deserializing::reading(
             Wrapped::try_from(input)?,
             [parse_quote!(Self: ::newtype::Guarded)],
@@ -248,7 +248,7 @@ impl Expansion for CheckedDeserializing {
 }
 
 impl Expansion for Serializing {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));

@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::punctuated::Punctuated;
-use syn::{DeriveInput, Error, Expr, ExprLit, Lit, LitStr, Meta, Token};
+use syn::{DeriveInput, Error, Expr, ExprLit, Lit, LitStr, Meta, Result, Token};
 
 use crate::Expansion;
 
@@ -25,12 +25,12 @@ impl Protocol {
 }
 
 impl Expansion for Protocol {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         let marked = input.attrs.iter().filter(|attribute| attribute.path().is_ident(Protocol::ATTRIBUTE));
         let metas = marked
             .map(|attribute| attribute.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated))
-            .collect::<syn::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         metas.iter().flatten().find_map(Protocol::named).ok_or_else(|| Error::new_spanned(name, Protocol::UNNAMED))?;
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {

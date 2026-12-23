@@ -1,4 +1,5 @@
-use std::fmt;
+use std::sync::{LockResult, PoisonError};
+use std::{fmt, panic, thread};
 
 pub trait Ignore: Copy + fmt::Display {}
 
@@ -73,21 +74,21 @@ invariants! {
     }
 }
 
-pub trait Unpoisoned<Guard>: Into<Result<Guard, std::sync::PoisonError<Guard>>> {
+pub trait Unpoisoned<Guard>: Into<Result<Guard, PoisonError<Guard>>> {
     fn unpoisoned(self) -> Guard {
         invariant!(holding self.into(), Invariant::LockNotPoisoned)
     }
 }
 
-impl<Guard> Unpoisoned<Guard> for std::sync::LockResult<Guard> {}
+impl<Guard> Unpoisoned<Guard> for LockResult<Guard> {}
 
-pub trait Rejoined<Value>: Into<std::thread::Result<Value>> {
+pub trait Rejoined<Value>: Into<thread::Result<Value>> {
     fn rejoined(self) -> Value {
         match self.into() {
             Ok(value) => value,
-            Err(payload) => std::panic::resume_unwind(payload),
+            Err(payload) => panic::resume_unwind(payload),
         }
     }
 }
 
-impl<Value> Rejoined<Value> for std::thread::Result<Value> {}
+impl<Value> Rejoined<Value> for thread::Result<Value> {}

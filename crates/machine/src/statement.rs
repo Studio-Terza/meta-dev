@@ -80,7 +80,7 @@ impl Batch for Commit {
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         let done = self.0.into_iter().map(|statement| statements.executed(statement.sql.0, statement.arguments));
-        Ok(<Written as pipeline::Measure>::total(done.collect::<Result<Vec<Written>, StoreFailure>>()?))
+        Ok(<Written as Measure>::total(done.collect::<Result<Vec<Written>, StoreFailure>>()?))
     }
 }
 

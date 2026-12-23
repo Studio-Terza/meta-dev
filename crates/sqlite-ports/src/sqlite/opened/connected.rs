@@ -1,5 +1,5 @@
 use rusqlite::types::{Value as Stored, ValueRef};
-use rusqlite::{Connection, Row, params_from_iter};
+use rusqlite::{Connection, Error, Row, params_from_iter};
 use store_ports::{Argument, Bind, ColumnFailure, Execute, Fetches, StoreFailure, Value, Written};
 
 use super::super::failed::Unexecuted;
@@ -17,11 +17,11 @@ impl<'run> Connected<'run> {
         Connected { connection }
     }
 
-    fn row(row: &Row<'_>) -> rusqlite::Result<Result<Vec<Value>, StoreFailure>> {
+    fn row(row: &Row<'_>) -> Result<Result<Vec<Value>, StoreFailure>, Error> {
         let count = row.as_ref().column_count();
         (0..count)
             .map(|index| row.get_ref(index).map(Bound::read))
-            .collect::<rusqlite::Result<Result<Vec<Value>, StoreFailure>>>()
+            .collect::<Result<Result<Vec<Value>, StoreFailure>, Error>>()
     }
 }
 

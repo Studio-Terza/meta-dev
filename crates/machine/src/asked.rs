@@ -1,10 +1,11 @@
+use std::fmt;
 use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Text};
-use newtype_derive::{Deserialize, Display, Newtype};
-use store_ports::Value;
+use file_ports::{Bytes, FileFailure, Kind, Location, LockFailure, Size, Text};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use store_ports::{Value, Written as Stored};
 use timer_ports::{Elapsed, Pause, Timeout, Wall};
 
 use crate::statement::{Cell, Statement};
@@ -47,7 +48,7 @@ pub enum Answered {
     Kind(Kind),
     Listed(Result<Vec<File>, Refusal>),
     Rows(Result<Vec<Vec<Value>>, Refusal>),
-    Committed(Result<store_ports::Written, Refusal>),
+    Committed(Result<Stored, Refusal>),
     All(Vec<Answered>),
 }
 
@@ -75,10 +76,10 @@ impl File {
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Reason(String);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Program(String);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Word(String);
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -258,25 +259,25 @@ impl Aged {
 
 impl Refusal {
     #[must_use]
-    pub fn said(reason: impl std::fmt::Display) -> Refusal {
+    pub fn said(reason: impl fmt::Display) -> Refusal {
         Refusal::Said(Reason(reason.to_string()))
     }
 }
 
-impl From<file_ports::FileFailure> for Refusal {
-    fn from(failure: file_ports::FileFailure) -> Refusal {
+impl From<FileFailure> for Refusal {
+    fn from(failure: FileFailure) -> Refusal {
         match failure {
-            file_ports::FileFailure::Missing(_) => Refusal::Missing,
-            file_ports::FileFailure::Failed(source) => Refusal::said(source),
+            FileFailure::Missing(_) => Refusal::Missing,
+            FileFailure::Failed(source) => Refusal::said(source),
         }
     }
 }
 
-impl From<file_ports::LockFailure> for Refusal {
-    fn from(failure: file_ports::LockFailure) -> Refusal {
+impl From<LockFailure> for Refusal {
+    fn from(failure: LockFailure) -> Refusal {
         match failure {
-            file_ports::LockFailure::Taken => Refusal::Taken,
-            file_ports::LockFailure::Failed(failed) => Refusal::from(failed),
+            LockFailure::Taken => Refusal::Taken,
+            LockFailure::Failed(failed) => Refusal::from(failed),
         }
     }
 }
@@ -561,7 +562,7 @@ impl From<Recorded> for Answered {
             Recorded::Rows(rows) => {
                 Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
             }
-            Recorded::Committed(rows) => Answered::Committed(Ok(store_ports::Written::new(rows.0))),
+            Recorded::Committed(rows) => Answered::Committed(Ok(Stored::new(rows.0))),
             Recorded::All(each) => Answered::All(each),
         }
     }

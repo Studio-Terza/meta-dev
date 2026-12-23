@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 
 use invariants::Ignoring;
 use json_derive::Foreign;
-use logos::Logos;
+use logos::{Logos, skip};
 use pipeline::{Stepping, Walk};
 
 use crate::report::BranchName;
@@ -58,7 +58,7 @@ enum Ranged {
     Comma,
     #[token("+")]
     Plus,
-    #[regex(" [^\n]*", logos::skip, allow_greedy = true)]
+    #[regex(" [^\n]*", skip, allow_greedy = true)]
     Rest,
 }
 

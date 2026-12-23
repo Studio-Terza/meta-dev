@@ -12,7 +12,8 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{
-    Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Visibility,
+    Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Path, Reach, Struct, Trait,
+    Visibility,
 };
 use crate::named::Named as Spelled;
 use crate::resolved::Resolved;
@@ -177,7 +178,7 @@ impl Hooks for PublicSurface<'_> {
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
 
-    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+    fn path(&mut self, path: Path<'_>) -> Descent {
         let first = path.names().next().map(Name::text);
         let interface: Vec<Claim> = self.own_crate.as_ref().zip(self.holder()).map_or_default(|(krate, named)| {
             let holding = krate.below(Kind::Type, &[named]);

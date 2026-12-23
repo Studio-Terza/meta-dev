@@ -1,6 +1,6 @@
 use std::{iter, slice};
 
-use pipeline::{Frontier, Walked};
+use pipeline::{Frontier, Walk as Stepped, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
@@ -160,7 +160,7 @@ impl Plain {
 
     fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
-        let walked = pipeline::Walk::walked(Walking { walk: first, rest: simples.iter(), scope })?;
+        let walked = Stepped::walked(Walking { walk: first, rest: simples.iter(), scope })?;
         Ok(Plain {
             unruled: walked.unruled,
             interpreted: walked.interpreted,
@@ -329,7 +329,7 @@ impl Found {
                     };
                     let first = Exec { found: deleted, run: None };
                     let executing = Executing { exec: first, rest: arguments.iter(), scope };
-                    pipeline::Walk::walked(executing)?.ended(scope)
+                    Stepped::walked(executing)?.ended(scope)
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {
@@ -466,7 +466,7 @@ impl Found {
         arguments: &'words [&'word Word],
         assigned: &[Assigned],
     ) -> Option<Commanded<'words, 'word>> {
-        pipeline::Walk::walked(Pushing { remaining: arguments, at: Directory::Started, assigned })
+        Stepped::walked(Pushing { remaining: arguments, at: Directory::Started, assigned })
     }
 
     fn pushed(commanded: Option<&Commanded<'_, '_>>) -> Option<Pushed> {

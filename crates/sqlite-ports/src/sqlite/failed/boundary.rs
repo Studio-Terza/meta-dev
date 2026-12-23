@@ -1,38 +1,39 @@
-use rusqlite::ffi;
+use rusqlite::Error;
+use rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY;
 use store_ports::{Cause, StoreFailure};
 
 #[derive(Debug)]
-pub(in super::super) struct Unopened(rusqlite::Error);
+pub(in super::super) struct Unopened(Error);
 
 #[derive(Debug)]
-pub(in super::super) struct Unexecuted(rusqlite::Error);
+pub(in super::super) struct Unexecuted(Error);
 
 #[derive(Debug)]
-pub(in super::super) struct Unbuilt(rusqlite::Error);
+pub(in super::super) struct Unbuilt(Error);
 
 impl Unexecuted {
-    fn kinded(extended: Option<i32>, failed: &rusqlite::Error) -> StoreFailure {
+    fn kinded(extended: Option<i32>, failed: &Error) -> StoreFailure {
         match extended {
-            Some(ffi::SQLITE_CONSTRAINT_FOREIGNKEY) => StoreFailure::Referenced(Cause::told(failed)),
+            Some(SQLITE_CONSTRAINT_FOREIGNKEY) => StoreFailure::Referenced(Cause::told(failed)),
             Some(_) | None => StoreFailure::Statement(Cause::told(failed)),
         }
     }
 }
 
-impl From<rusqlite::Error> for Unopened {
-    fn from(failed: rusqlite::Error) -> Unopened {
+impl From<Error> for Unopened {
+    fn from(failed: Error) -> Unopened {
         Unopened(failed)
     }
 }
 
-impl From<rusqlite::Error> for Unexecuted {
-    fn from(failed: rusqlite::Error) -> Unexecuted {
+impl From<Error> for Unexecuted {
+    fn from(failed: Error) -> Unexecuted {
         Unexecuted(failed)
     }
 }
 
-impl From<rusqlite::Error> for Unbuilt {
-    fn from(failed: rusqlite::Error) -> Unbuilt {
+impl From<Error> for Unbuilt {
+    fn from(failed: Error) -> Unbuilt {
         Unbuilt(failed)
     }
 }

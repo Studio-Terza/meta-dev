@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use pipeline::Measure;
 use rayon::prelude::*;
-use syn::Macro;
 use syn::visit::{self, Visit};
+use syn::{File, Macro};
 
 use crate::bodies::Bodies;
 use crate::budget::{Budget, TestBudget};
@@ -116,7 +116,7 @@ impl<Walked: Hooks> Pausable<Walked> {
 }
 
 impl<'file> Walker<'file> {
-    pub(crate) fn facts(source: &'file Source, file: &syn::File, spent: &mut Spent) -> Facts {
+    pub(crate) fn facts(source: &'file Source, file: &File, spent: &mut Spent) -> Facts {
         let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0, reading: Reading::Open };
         spent.timed(Stage::Visit, || walker.visit_file(file));
         walker.lineup.facts(source, spent)

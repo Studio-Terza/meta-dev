@@ -7,7 +7,7 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{DeriveInput, Error, Fields, LitStr, Token, Type};
+use syn::{Data, DeriveInput, Error, Fields, Ident, LitStr, Result as Read, Token, Type, parse2};
 
 use file_ports::Files;
 
@@ -39,7 +39,7 @@ impl Statement {
     #[must_use]
     pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
         let found = |statement: &Statement| Entry::found(&statement.source.value(), files);
-        let expanded = syn::parse2::<Statement>(tokens).and_then(|statement| {
+        let expanded = parse2::<Statement>(tokens).and_then(|statement| {
             let entry = found(&statement);
             statement.expanded(entry)
         });
@@ -49,7 +49,7 @@ impl Statement {
         }
     }
 
-    pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> syn::Result<TokenStream> {
+    pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> Read<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
         let entry: Entry<ColumnName> = found.map_err(failed)?;
@@ -63,7 +63,7 @@ impl Statement {
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),
             |columns| {
                 let described = entry.columns();
-                let columned: syn::Result<Vec<Typed>> =
+                let columned: Read<Vec<Typed>> =
                     described.iter().map(|column| Typed::described(column, source.span())).collect();
                 columned.map(|typed| {
                     let read = quote!(::store_ports::Prepared::read);
@@ -96,10 +96,10 @@ impl Statement {
 }
 
 impl Parse for Said {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Said> {
+    fn parse(input: ParseStream<'_>) -> Read<Said> {
         input.parse::<Option<LitStr>>()?.map_or_else(
             || {
-                let key = input.parse::<syn::Ident>()?;
+                let key = input.parse::<Ident>()?;
                 input.parse::<Token![=]>()?;
                 let row = Said::Row(Box::new(input.parse::<Type>()?));
                 (key == Statement::ROW).then_some(row).ok_or_else(|| Error::new(key.span(), Statement::UNMARKED))
@@ -110,7 +110,7 @@ impl Parse for Said {
 }
 
 impl Parse for Statement {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Statement> {
+    fn parse(input: ParseStream<'_>) -> Read<Statement> {
         let derived = input.parse::<DeriveInput>()?;
         let marked = derived.attrs.iter().find(|attribute| attribute.path().is_ident(Statement::ATTRIBUTE));
         let unmarked = || Error::new_spanned(&derived.ident, Statement::UNMARKED);
@@ -124,12 +124,12 @@ impl Parse for Statement {
             Said::Source(_) => None,
         });
         let bounds = match &derived.data {
-            syn::Data::Struct(data) => match &data.fields {
-                Fields::Named(named) => named.named.iter().map(Bound::of).collect::<syn::Result<Vec<Bound>>>(),
+            Data::Struct(data) => match &data.fields {
+                Fields::Named(named) => named.named.iter().map(Bound::of).collect::<Read<Vec<Bound>>>(),
                 Fields::Unit => Ok(Vec::new()),
                 Fields::Unnamed(unnamed) => Err(Error::new_spanned(unnamed, Statement::UNNAMED)),
             },
-            syn::Data::Enum(_) | syn::Data::Union(_) => Err(Error::new_spanned(&derived.ident, Statement::UNNAMED)),
+            Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&derived.ident, Statement::UNNAMED)),
         }?;
         Ok(Statement { source: source.ok_or_else(unmarked)?, row, bounds, input: derived })
     }

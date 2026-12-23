@@ -1,7 +1,7 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::punctuated::Punctuated;
-use syn::{Data, DataStruct, DeriveInput, Fields, Generics, Ident, LitStr, Type};
+use syn::{Data, DataStruct, DeriveInput, Fields, Generics, Ident, LitStr, Result, Type};
 use variant_ports::Enumerated;
 
 use crate::Expansion;
@@ -81,13 +81,13 @@ impl From<DeriveInput> for Named {
 }
 
 impl Expansion for Op {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Named::from(input).implementing(Derived::Op))
     }
 }
 
 impl Expansion for Resource {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Named { held: None, ..Named::from(input) }.implementing(Derived::Resource))
     }
 }

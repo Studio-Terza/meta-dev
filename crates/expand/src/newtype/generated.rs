@@ -3,8 +3,9 @@ use std::mem;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
-use syn::{Data, DeriveInput, Error, Expr, Fields, Generics, Ident, Token, Variant};
-use syn::{WherePredicate, parse_quote};
+use syn::{
+    Data, DeriveInput, Error, Expr, Fields, Generics, Ident, Result, Token, Variant, WherePredicate, parse_quote,
+};
 
 use crate::Expansion;
 use crate::newtype::settings::{Checking, Expressed, Settings};
@@ -14,7 +15,7 @@ use crate::newtype::wrapped::Strategy;
 pub struct Generating;
 
 impl Expansion for Generating {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Settings::declared(&input.attrs).and_then(|settings| Generator::from(&settings).routed(&input))
     }
 }
@@ -51,7 +52,7 @@ impl Generated<'_> {
         self.implemented(drawn.required, &strategy)
     }
 
-    fn enumerated(&self, variants: &Punctuated<Variant, Token![,]>) -> syn::Result<TokenStream> {
+    fn enumerated(&self, variants: &Punctuated<Variant, Token![,]>) -> Result<TokenStream> {
         let drawn: Vec<(TokenStream, Vec<WherePredicate>)> = variants
             .iter()
             .map(|Variant { ident, fields, .. }| {
@@ -118,7 +119,7 @@ impl<'settings> From<&'settings Settings> for Generator<'settings> {
 }
 
 impl Generator<'_> {
-    fn routed(self, input: &DeriveInput) -> syn::Result<TokenStream> {
+    fn routed(self, input: &DeriveInput) -> Result<TokenStream> {
         match self {
             Generator::Escaped(generate) => Ok(Generated::from(input).escaped(generate)),
             Generator::Constructed(from, checking) => Generator::constructing(from, checking, input),
@@ -126,14 +127,14 @@ impl Generator<'_> {
         }
     }
 
-    fn constructing(from: &Expr, checking: Checking, input: &DeriveInput) -> syn::Result<TokenStream> {
+    fn constructing(from: &Expr, checking: Checking, input: &DeriveInput) -> Result<TokenStream> {
         match &input.data {
             Data::Struct(shape) => Ok(Generated::from(input).constructed(from, checking, &shape.fields)),
             Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&input.ident, Generated::CONSTRUCTED_ENUM)),
         }
     }
 
-    fn shaping(input: &DeriveInput) -> syn::Result<TokenStream> {
+    fn shaping(input: &DeriveInput) -> Result<TokenStream> {
         match &input.data {
             Data::Enum(shape) => Generated::from(input).enumerated(&shape.variants),
             Data::Struct(_) | Data::Union(_) => Strategy::expansion(input.clone()),

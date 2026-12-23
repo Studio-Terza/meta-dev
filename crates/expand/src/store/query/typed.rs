@@ -2,7 +2,7 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
-use syn::{Token, Type};
+use syn::{Error, Result, Token, Type, parse_quote, parse_str};
 
 use crate::store::cache::Described;
 
@@ -38,10 +38,10 @@ pub struct Typed {
 struct Unmapped(Ident);
 
 impl Typed {
-    pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
+    pub fn described(described: &Described<ColumnName>, span: Span) -> Result<Typed> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
-        let spelled = described.storage().spelled().map(syn::parse_str::<Type>).transpose()?;
-        let base = overridden.clone().or(spelled).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
+        let spelled = described.storage().spelled().map(parse_str::<Type>).transpose()?;
+        let base = overridden.clone().or(spelled).ok_or_else(|| Error::new(span, Unmapped(ident.clone())))?;
         let presence = nullability.presence(described);
         Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
     }
@@ -58,7 +58,7 @@ impl Nullability {
         }
     }
 
-    fn parsed(input: ParseStream<'_>) -> syn::Result<Nullability> {
+    fn parsed(input: ParseStream<'_>) -> Result<Nullability> {
         let present = input.parse::<Option<Token![!]>>()?.map(|_bang| Nullability::Present);
         let nullable = input.parse::<Option<Token![?]>>()?.map(|_question| Nullability::Nullable);
         Ok(present.or(nullable).unwrap_or(Nullability::Described))
@@ -66,7 +66,7 @@ impl Nullability {
 }
 
 impl Parse for ColumnName {
-    fn parse(input: ParseStream<'_>) -> syn::Result<ColumnName> {
+    fn parse(input: ParseStream<'_>) -> Result<ColumnName> {
         let ident = Ident::parse_any(input)?;
         let nullability = Nullability::parsed(input)?;
         let overridden = input.parse::<Option<Token![:]>>()?.map(|_colon| input.parse::<Type>()).transpose()?;
@@ -75,10 +75,10 @@ impl Parse for ColumnName {
 }
 
 impl TryFrom<String> for ColumnName {
-    type Error = syn::Error;
+    type Error = Error;
 
-    fn try_from(name: String) -> syn::Result<ColumnName> {
-        syn::parse_str(&name)
+    fn try_from(name: String) -> Result<ColumnName> {
+        parse_str(&name)
     }
 }
 
@@ -86,7 +86,7 @@ impl Presence {
     fn wrapped(self, base: Type) -> Type {
         match self {
             Presence::Always => base,
-            Presence::Maybe => syn::parse_quote!(::core::option::Option<#base>),
+            Presence::Maybe => parse_quote!(::core::option::Option<#base>),
         }
     }
 }

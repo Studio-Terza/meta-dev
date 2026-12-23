@@ -6,7 +6,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Tape};
+use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Tape};
 use machine_derive::{Driven, State};
 use pipeline::Measure;
 
@@ -14,7 +14,7 @@ use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
 use crate::limits::Stage;
-use crate::named::{File, Program, StageName};
+use crate::named::{File, StageName};
 use crate::timed::Unfinished;
 
 #[derive(Clone, Debug)]
@@ -144,9 +144,9 @@ impl Running {
             return Gathered::Ended(Ended(Budgets::answered(&stages, Measured::Test, spent, unfinished)));
         };
         let spawn = Spawn {
-            program: machine::Program::new(suite.executable.display().to_string()),
+            program: Program::new(suite.executable.display().to_string()),
             arguments: Vec::new(),
-            directory: machine::File::new(suite.directory.clone()),
+            directory: File::new(suite.directory.clone()).asked(),
         };
         Gathered::Spawning(Spawning { spawn, suite, running: Running { stages, suites, spent, failed } })
     }

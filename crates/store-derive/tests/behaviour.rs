@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use newtype::{Checked, Passed, Wrapping};
 use newtype_derive::{Display, Newtype};
 use store_derive::{Columns, Schema, Statement};
@@ -58,7 +60,7 @@ impl Checked for Task {
 }
 
 impl Spelled {
-    fn of<Row: std::fmt::Debug>(prepared: &Prepared<Row>) -> Shown {
+    fn of<Row: Debug>(prepared: &Prepared<Row>) -> Shown {
         Shown::new(format!("{prepared:?}"))
     }
 

@@ -7,6 +7,7 @@ use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
+use machine::{File, List};
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
@@ -131,20 +132,20 @@ impl Ground {
         }
     }
 
-    pub fn listing(&self, transcripts: Transcripts) -> machine::List {
+    pub fn listing(&self, transcripts: Transcripts) -> List {
         match transcripts {
-            Transcripts::Workspace => machine::List(self.transcripts.placed().file()),
+            Transcripts::Workspace => List(self.transcripts.placed().file()),
             Transcripts::Every => {
                 let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
-                machine::List(self.home.joined(&Given::new(projects)).file())
+                List(self.home.joined(&Given::new(projects)).file())
             }
         }
     }
 
-    pub fn subagents(entry: &machine::File) -> Option<machine::List> {
+    pub fn subagents(entry: &File) -> Option<List> {
         entry.at(|at| {
             let folded = at.name(Naming::Extension).is_none();
-            folded.then(|| machine::List(machine::File::new(at.join(Ground::SUBAGENTS))))
+            folded.then(|| List(File::new(at.join(Ground::SUBAGENTS))))
         })
     }
 

@@ -1,4 +1,5 @@
 use std::mem;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
@@ -22,7 +23,7 @@ struct Name(String);
 struct Tally(i64);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Slots(std::num::NonZeroU32);
+struct Slots(NonZeroU32);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]

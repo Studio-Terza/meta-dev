@@ -1,6 +1,5 @@
-use std::fmt;
-use std::panic;
 use std::sync::{Arc, Mutex};
+use std::{fmt, panic, thread};
 
 use console_ports::Shown;
 use invariants::{Ignoring, Rejoined, Unpoisoned, ignored, invariant, invariants};
@@ -59,7 +58,7 @@ impl Caught {
         }
     }
 
-    fn said(&self, outcome: std::thread::Result<Narrow>) -> Ended {
+    fn said(&self, outcome: thread::Result<Narrow>) -> Ended {
         match outcome {
             Ok(value) => Ended::Gave(value),
             Err(_panicked) => self.0.lock().unpoisoned().pop().map_or(Ended::Silent, Ended::Broke),
@@ -108,9 +107,9 @@ fn invariants_hold_quietly_and_break_loudly_with_their_text_and_detail() {
         invariant!(broken Invariant::Positive)
     }));
     let poisoned = caught.said(panic::catch_unwind(|| *lock.lock().unpoisoned()));
-    let joined = caught.said(panic::catch_unwind(|| std::thread::spawn(|| Narrow(5)).join().rejoined()));
-    let carried = caught
-        .said(panic::catch_unwind(|| std::thread::spawn(|| invariant!(broken Invariant::Narrow)).join().rejoined()));
+    let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Narrow(5)).join().rejoined()));
+    let carried =
+        caught.said(panic::catch_unwind(|| thread::spawn(|| invariant!(broken Invariant::Narrow)).join().rejoined()));
     assert_eq!(
         [held, poisoning, poisoned, joined, carried],
         [

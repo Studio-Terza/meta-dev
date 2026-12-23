@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Debug;
 use std::time::Duration;
 
 use pipeline::{Edges, Gathered, Limit, Measure, Stepping, Verdict, Walk};
@@ -131,7 +132,7 @@ impl Stepping for Reading {
 struct Totals;
 
 impl Totals {
-    fn held<Measured: Measure + Clone + PartialEq + std::fmt::Debug>(
+    fn held<Measured: Measure + Clone + PartialEq + Debug>(
         [first, second, third]: [Measured; 3],
     ) -> Result<Passed, Failed> {
         let folded = first.clone().joined(second.clone()).joined(third.clone());
@@ -146,7 +147,7 @@ impl Totals {
 struct Laws;
 
 impl Laws {
-    fn held<Measured: Measure + Default + Clone + PartialEq + std::fmt::Debug>(
+    fn held<Measured: Measure + Default + Clone + PartialEq + Debug>(
         [first, second, third]: [Measured; 3],
     ) -> Result<Passed, Failed> {
         let identity = [Measured::default().joined(first.clone()), first.clone().joined(Measured::default())];

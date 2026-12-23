@@ -33,7 +33,7 @@ fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let run = Run::root();
     let said = run.port(Process).ask(Shown::said("a progress line"));
     let snapshot = run.finish();
-    assert!(said.is_ok_and(|line| AsRef::<str>::as_ref(&line) == "a progress line"));
+    assert!(said.is_ok_and(|line| line == Shown::said("a progress line")));
     assert_eq!(snapshot.calls::<Shown>(), Calls::new(1));
 }
 

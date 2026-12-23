@@ -8,7 +8,7 @@ use file_ports::{Bytes, FileFailure, Files, Locked, Size, Stamp, Stamps, Trailin
 use invariants::{Ignoring, Unpoisoned};
 use pipeline::Measure;
 use port_core::{Pass, Port, Serve};
-use store_ports::{Cause, Read, StoreFailure, Value, Write};
+use store_ports::{Cause, Read, StoreFailure, Value, Write, Written};
 use timer_ports::{Due, Elapsed, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
@@ -60,11 +60,7 @@ impl Serve<Read<Statement>> for Unstored {
 }
 
 impl Serve<Write<Commit>> for Unstored {
-    fn served(
-        &self,
-        _pass: Pass<'_, Write<Commit>>,
-        _write: Write<Commit>,
-    ) -> Result<store_ports::Written, StoreFailure> {
+    fn served(&self, _pass: Pass<'_, Write<Commit>>, _write: Write<Commit>) -> Result<Written, StoreFailure> {
         Err(Unstored::unopened())
     }
 }

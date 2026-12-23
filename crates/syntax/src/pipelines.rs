@@ -1,8 +1,9 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
-use toml_ports::Toml;
+use toml_ports::{Toml, TomlFailure};
 
 use crate::families::{Families, Family, Standing};
 use crate::finding::Line;
@@ -64,7 +65,7 @@ pub struct Tally {
 }
 
 impl Gold {
-    pub fn read(text: &str) -> Result<Gold, toml_ports::TomlFailure> {
+    pub fn read(text: &str) -> Result<Gold, TomlFailure> {
         Toml::read(text)
     }
 
@@ -91,7 +92,7 @@ impl Golden {
         let best = before
             .iter()
             .map(|family| (family.covering(members), family))
-            .max_by_key(|(covered, family)| (*covered, std::cmp::Reverse(family.sites().len())));
+            .max_by_key(|(covered, family)| (*covered, Reverse(family.sites().len())));
         let files: BTreeSet<&str> = members.iter().map(|member| member.path.0.as_str()).collect();
         let (covered, standing) =
             best.map_or((0, Standing::Missed), |(covered, family)| (covered, family.standing(covered, after, &files)));

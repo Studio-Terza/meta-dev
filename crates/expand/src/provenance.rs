@@ -2,7 +2,7 @@ use std::mem;
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Fields, Type, WherePredicate, parse_quote};
+use syn::{Data, DeriveInput, Fields, Result, Type, WherePredicate, parse_quote};
 
 use crate::Expansion;
 
@@ -43,13 +43,13 @@ impl Ours {
 }
 
 impl Expansion for Ours {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Ours::origin(&input, &quote!(::json_ports::Ours), &Ours::held(&input.data)))
     }
 }
 
 impl Expansion for Foreign {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Ours::origin(&input, &quote!(::json_ports::Foreign), &[]))
     }
 }

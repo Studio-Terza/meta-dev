@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::iter;
 use std::ops::Not;
 
 use design_messages::{Cited, Said};
@@ -290,7 +291,7 @@ impl Tree {
             let next: Vec<NodeId> = children.map(|node| node.id).collect();
             next.first().map(|_first| next.clone())
         };
-        let generations = std::iter::successors(self.node(id).map(|node| vec![node.id]), below).take(self.nodes.len());
+        let generations = iter::successors(self.node(id).map(|node| vec![node.id]), below).take(self.nodes.len());
         generations.flatten().collect()
     }
 

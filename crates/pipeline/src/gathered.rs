@@ -1,4 +1,4 @@
-use std::{iter, mem};
+use std::{iter, mem, vec};
 
 use crate::measure::Measure;
 use crate::walk::{Frontier, Walk, Walked};
@@ -77,7 +77,7 @@ impl<Item> FromIterator<Item> for Gathered<Item> {
 impl<Item> IntoIterator for Gathered<Item> {
     type Item = Item;
 
-    type IntoIter = iter::Flatten<iter::Flatten<iter::Rev<std::vec::IntoIter<Option<Vec<Item>>>>>>;
+    type IntoIter = iter::Flatten<iter::Flatten<iter::Rev<vec::IntoIter<Option<Vec<Item>>>>>>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter().rev().flatten().flatten()

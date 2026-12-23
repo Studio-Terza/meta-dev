@@ -1,4 +1,4 @@
-use store_ports::Query;
+use store_ports::{Query, Written};
 use timer_ports::Wall;
 
 use crate::asked::{Answered, Asked, Refusal, Request};
@@ -23,13 +23,13 @@ impl<Q: Query + Clone> Request for Fetch<Q> {
 }
 
 impl Request for Commit {
-    type Answer = Result<store_ports::Written, Refusal>;
+    type Answer = Result<Written, Refusal>;
 
     fn asked(&self, _: Wall) -> Asked {
         Asked::Committed(self.statements().to_vec())
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<store_ports::Written, Refusal> {
+    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
         let Answered::Committed(written) = answered else { return Err(answered.refused()) };
         written.clone()
     }

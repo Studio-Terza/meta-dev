@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Data, DataStruct, DeriveInput, Error, Field, Fields, FieldsNamed};
+use syn::{Data, DataStruct, DeriveInput, Error, Field, Fields, FieldsNamed, Result};
 
 use crate::Expansion;
 
@@ -21,7 +21,7 @@ impl Columns {
 }
 
 impl Expansion for Columns {
-    fn expansion(row: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(row: DeriveInput) -> Result<TokenStream> {
         let fields = Columns::fields(&row.data).ok_or_else(|| Error::new_spanned(&row, Columns::UNNAMED))?;
         let DeriveInput { vis, ident, .. } = row;
         let raw = format_ident!("{}Raw", ident);

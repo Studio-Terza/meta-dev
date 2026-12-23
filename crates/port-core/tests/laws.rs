@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::{mem, thread};
 
 use failure_derive::Embedded;
 use invariants::{Ignoring, Unpoisoned, ignored};
@@ -240,10 +241,7 @@ impl Scenario {
             Said(format!("{:?}", read.collect::<Vec<Vec<Session>>>()))
         }),
         Scenario(Title("scoped threads"), Seeded(&["a"]), |port| {
-            Said(format!(
-                "{:?}",
-                std::thread::scope(|scope| [(); 4].map(|()| scope.spawn(|| port.ask(Sessions))).len())
-            ))
+            Said(format!("{:?}", thread::scope(|scope| [(); 4].map(|()| scope.spawn(|| port.ask(Sessions))).len())))
         }),
         Scenario(Title("runs keep their own counts"), Seeded(&["a"]), |port| {
             Said(format!("{} {:?}", port.ask(Sessions).len(), Scenario::ALL.get(1).map(Scenario::shown)))
@@ -294,7 +292,7 @@ impl Scenario {
     ];
 
     fn changed(mut held: Held<'_, SessionLock>) -> Said {
-        let reached = held.changing(|lock| std::mem::replace(&mut lock.lockable, Lockable::Broken));
+        let reached = held.changing(|lock| mem::replace(&mut lock.lockable, Lockable::Broken));
         Said(format!("{reached:?} {:?}", held.end()))
     }
 

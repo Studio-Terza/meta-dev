@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Generics, Ident};
+use syn::{DeriveInput, Generics, Ident, Result};
 
 use crate::Expansion;
 
@@ -13,7 +13,7 @@ pub struct Marked<'item> {
 }
 
 impl Expansion for Spelled {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         Ok(Marked::new(&input.ident, &input.generics).stored(&quote!(::newtype::Spelled)))
     }
 }

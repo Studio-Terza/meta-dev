@@ -48,6 +48,7 @@ pedantic = { level = "warn", priority = -1 }
 # one off is the only way to drop a lint the pedantic group brings in (graph D12, carve-out audit A).
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+absolute_paths = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 allow_attributes = "warn"

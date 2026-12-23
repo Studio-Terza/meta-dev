@@ -8,13 +8,14 @@ use file_ports::{Location, Part, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
 use json_ports::Json;
+use machine::Word;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};
 use crate::failure::Failure;
 use crate::kills::Mutant;
-use crate::named::{Count, File, Row, Word};
+use crate::named::{Count, File, Row};
 use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Debug)]

@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{Data, DeriveInput, Error, Fields, GenericArgument, PathArguments, Type};
+use syn::{Data, DeriveInput, Error, Fields, GenericArgument, PathArguments, Result, Type};
 
 use crate::Expansion;
 
@@ -23,7 +23,7 @@ impl Next {
 }
 
 impl Expansion for Next {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let Data::Enum(shape) = &input.data else {
             return Err(Error::new_spanned(&input.ident, Next::UNBRANCHED));
         };
@@ -38,7 +38,7 @@ impl Expansion for Next {
                     Err(Error::new_spanned(variant, Next::UNBRANCHED))
                 }
             })
-            .collect::<syn::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         let held: Vec<&Type> = branches.iter().flat_map(|(_, types)| types.iter().copied()).collect();
         let first = held.first().ok_or_else(|| Error::new_spanned(&input.ident, Next::UNBRANCHED))?;
         let ended = held

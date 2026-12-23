@@ -71,10 +71,7 @@ fn a_stream_of_json_values_is_read_one_value_at_a_time() {
 fn raw_fields_keep_their_json_until_a_reader_decodes_the_field_it_wants() {
     let read = Json::read::<Fields>(r#"{"line":{"name":"a line","at":7},"spare":2}"#);
     let written = read.and_then(|fields| Json::Compact.written(&fields.without("spare")));
-    assert_eq!(
-        written.as_deref().map_err(std::string::ToString::to_string),
-        Ok(r#"{"line":{"name":"a line","at":7}}"#)
-    );
+    assert_eq!(written.as_deref().map_err(ToString::to_string), Ok(r#"{"line":{"name":"a line","at":7}}"#));
     let raw = Json::read::<Raw>(Line::WRITTEN);
     let decoded = raw.and_then(|held| held.decoded::<Line>()).map_err(|unread| unread.to_string());
     assert_eq!(decoded, Ok(Line::said()));

@@ -15,7 +15,8 @@ use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::{Schema, Statement};
 use store_ports::{
-    Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
+    Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Read as Reading, Schema, Statement, StoreFailure, Write,
+    Written,
 };
 use timer_ports::Wall;
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Read, SessionId, TaskId, Trigger, Uuid};
@@ -121,7 +122,7 @@ impl Place {
     }
 
     fn cursor(store: &Port<'_, Sqlite<Disk>>) -> Result<Cursor, Failed> {
-        Ok(store.ask(store_ports::Read(SessionCursors))?.resuming(&SessionId::try_new("s".to_owned())?))
+        Ok(store.ask(Reading(SessionCursors))?.resuming(&SessionId::try_new("s".to_owned())?))
     }
 }
 
@@ -309,7 +310,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
         .collect::<Result<_, _>>()?;
     let fetch = Fetch(DayCalls::from(None));
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
-    let calls = fetch.heard(&Answered::Rows(store.ask(store_ports::Read(statement)).map_err(Refusal::said)), at)?;
+    let calls = fetch.heard(&Answered::Rows(store.ask(Reading(statement)).map_err(Refusal::said)), at)?;
     let opened: Vec<(String, Option<String>, Option<Trigger>)> = calls
         .iter()
         .map(|call| {
@@ -343,6 +344,6 @@ fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Pa
     let written = store.ask(Write(Commit::of(Overran::from(vec![task.clone()])))).map_err(Refusal::said);
     let fetch = Fetch(Overruns);
     let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
-    let heard = fetch.heard(&Answered::Rows(store.ask(store_ports::Read(statement)).map_err(Refusal::said)), at);
+    let heard = fetch.heard(&Answered::Rows(store.ask(Reading(statement)).map_err(Refusal::said)), at);
     Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(vec![task])))
 }

@@ -6,6 +6,7 @@ use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::Newtype;
 use pipeline::Measure;
+use rayon::join;
 use rayon::prelude::*;
 
 use crate::claims::{Anchor, Claim, Filed, Item, Kind, Mark, Place, Relation, Trim};
@@ -151,7 +152,7 @@ impl Affordances {
             BTreeMap::from([(row.subject, vec![held])])
         });
         let (owners, fields): (BTreeMap<Id, Vec<Member>>, Fields) =
-            rayon::join(|| Measure::total(members), || Fields::of(resolved));
+            join(|| Measure::total(members), || Fields::of(resolved));
         let methods: BTreeSet<Id> = owners.values().flatten().map(|member| member.method).collect();
         let grown: Vec<&Row> =
             declares().filter(|row| resolved.item(row.subject).kinded(Kind::Type).is_none()).collect();
@@ -159,7 +160,7 @@ impl Affordances {
             let taken = resolved.item(row.object).marks().is_empty().then_some(row.object)?;
             Some(BTreeMap::from([(row.subject, vec![Taking { taken, file: row.file, line: row.line }])]))
         });
-        let (taking, edges) = rayon::join(|| Measure::total(parameters), || Edges::of(resolved, &grown, &methods));
+        let (taking, edges) = join(|| Measure::total(parameters), || Edges::of(resolved, &grown, &methods));
         Affordances { owners, edges, taking, fields }
     }
 }

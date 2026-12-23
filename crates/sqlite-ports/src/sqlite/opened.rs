@@ -1,5 +1,7 @@
 mod connected;
 
+use std::time::Duration;
+
 use digest_ports::Digested;
 use file_ports::Location;
 use rusqlite::Connection;
@@ -34,7 +36,7 @@ impl Opened {
     const SETTINGS: &'static str = "PRAGMA foreign_keys = ON; PRAGMA synchronous = OFF; PRAGMA journal_mode = WAL;";
     const STAMP: &'static str = "user_version";
     const EMPTIED: &'static str = "VACUUM;";
-    const BUSY: std::time::Duration = std::time::Duration::from_secs(5);
+    const BUSY: Duration = Duration::from_secs(5);
     const STATEMENTS: usize = 100;
 
     pub(super) fn filed(path: &Location, schema: Stamped) -> Result<Opened, StoreFailure> {

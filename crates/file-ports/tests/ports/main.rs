@@ -1,9 +1,10 @@
 mod ignored;
 
-use std::ffi::OsString;
-use std::io;
+use std::ffi::{OsStr, OsString};
+use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
-use test_failure::{Failed, Passed, Scratch};
+use std::{io, thread};
+use test_failure::{Drawn, Failed, Passed, Scratch};
 
 use file_ports::{
     Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Size, Stamp, Stamps,
@@ -52,7 +53,7 @@ impl Checks {
             assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
             Ok([real, dotted])
         };
-        let [real, dotted] = std::thread::scope(|scope| scope.spawn(resolved).join())
+        let [real, dotted] = thread::scope(|scope| scope.spawn(resolved).join())
             .ignoring(Ignored::Panicked)
             .unwrap_or_else(|| Err(FileFailure::Failed(io::Error::from(io::ErrorKind::Other))))?;
         assert_eq!(dotted, real);
@@ -75,7 +76,7 @@ impl Checks {
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
         let here = files.canonical(&at("here.txt"))?;
         Passed::all([
-            Passed::equal(&here.name(Naming::Whole), &Some(std::ffi::OsStr::new("here.txt"))),
+            Passed::equal(&here.name(Naming::Whole), &Some(OsStr::new("here.txt"))),
             Batches::on(files, &root.join("batch")),
         ])
     }
@@ -93,12 +94,12 @@ fn disk_names_a_link() -> Result<Passed, Failed> {
     let target = scratch.root().join("target.txt");
     Disk.write(&target, Bytes::from("t"))?;
     let link = scratch.root().join("link");
-    std::os::unix::fs::symlink(&target, &link)?;
+    symlink(&target, &link)?;
     Passed::equal(&Disk.kind(&link), &Kind::Link)
 }
 
 test_failure::round_trips! {
-    parsed Text => test_failure::Drawn::of("(?s).{0,40}").mapped(Text::new);
+    parsed Text => Drawn::of("(?s).{0,40}").mapped(Text::new);
 }
 
 #[test]
@@ -201,7 +202,7 @@ fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Resu
     Disk.create_directories(&at("tree/inner"))?;
     Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
     Disk.write(&at("file.txt"), Bytes::from("file"))?;
-    std::os::unix::fs::symlink(at("tree"), at("link"))?;
+    symlink(at("tree"), at("link"))?;
     let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
     let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
     Passed::equal(

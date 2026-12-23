@@ -2,10 +2,10 @@ use std::time::TryFromFloatSecsError;
 
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::Refusal;
+use machine::{Program, Refusal};
 use toml_ports::TomlFailure;
 
-use crate::named::{Count, File, Program, Row, StageName};
+use crate::named::{Count, File, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {

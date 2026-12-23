@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::io::{self, Write};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
+use std::{fmt, vec};
 
 use file_ports::Location;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -91,7 +91,7 @@ impl FromIterator<Finding> for Findings {
 
 impl IntoIterator for Findings {
     type Item = Finding;
-    type IntoIter = std::vec::IntoIter<Finding>;
+    type IntoIter = vec::IntoIter<Finding>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()

@@ -1,7 +1,8 @@
 use file_ports::{Files, Location};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Error, Ident, LitStr};
+use syn::parse::{Parse, ParseStream};
+use syn::{DeriveInput, Error, Ident, LitStr, Result, parse2};
 
 #[derive(Debug)]
 pub struct Schema {
@@ -9,8 +10,8 @@ pub struct Schema {
     relative: LitStr,
 }
 
-impl syn::parse::Parse for Schema {
-    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Schema> {
+impl Parse for Schema {
+    fn parse(input: ParseStream<'_>) -> Result<Schema> {
         let derived = input.parse::<DeriveInput>()?;
         let marked = derived.attrs.iter().find(|attribute| attribute.path().is_ident(Schema::ATTRIBUTE));
         let relative = marked.ok_or_else(|| Error::new_spanned(&derived.ident, Schema::UNMARKED))?.parse_args()?;
@@ -24,13 +25,13 @@ impl Schema {
 
     #[must_use]
     pub fn read(tokens: TokenStream, files: &impl Files, base: &Location) -> TokenStream {
-        match syn::parse2::<Schema>(tokens).and_then(|schema| schema.expansion(files, base)) {
+        match parse2::<Schema>(tokens).and_then(|schema| schema.expansion(files, base)) {
             Ok(expansion) => expansion,
             Err(error) => error.to_compile_error(),
         }
     }
 
-    fn expansion(self, files: &impl Files, base: &Location) -> syn::Result<TokenStream> {
+    fn expansion(self, files: &impl Files, base: &Location) -> Result<TokenStream> {
         let span = self.name.span();
         let read = files.read_text(&base.join(self.relative.value()));
         let text = read.map_err(|unread| Error::new(span, unread))?;

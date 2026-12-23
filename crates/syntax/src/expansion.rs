@@ -6,7 +6,7 @@ use syn::parse::discouraged::Speculative;
 use syn::parse::{ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Block, Expr, Macro, Stmt, Token};
+use syn::{Block, Error, Expr, Macro, Stmt, Token};
 
 use crate::hooks::Expanded;
 use crate::ignored::Ignored;
@@ -62,7 +62,7 @@ impl Expansion {
         groups.skip(1).step_by(2).collect()
     }
 
-    fn parsed(input: ParseStream) -> syn::Result<Vec<Stmt>> {
+    fn parsed(input: ParseStream) -> Result<Vec<Stmt>, Error> {
         let attempt = input.fork();
         Block::parse_within(&attempt).ignoring(Ignored::Unparsed).map_or_else(
             || {

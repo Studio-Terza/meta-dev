@@ -1,7 +1,7 @@
 use proc_macro2::Ident;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Error, ExprPath, Token, Type};
+use syn::{Attribute, Error, ExprPath, Result, Token, Type};
 
 #[derive(Debug)]
 enum Clause {
@@ -26,7 +26,7 @@ impl Clauses {
     const BY: &'static str = "by";
     const UNKNOWN: &'static str = "a machine attribute names from, on, to and by";
 
-    pub(crate) fn read(attribute: &Attribute) -> syn::Result<Clauses> {
+    pub(crate) fn read(attribute: &Attribute) -> Result<Clauses> {
         let clauses = attribute.parse_args_with(Punctuated::<Clause, Token![,]>::parse_terminated)?;
         Ok(clauses.into_iter().map(Clauses::from).reduce(Clauses::joined).unwrap_or_default())
     }
@@ -54,7 +54,7 @@ impl From<Clause> for Clauses {
 }
 
 impl Parse for Clause {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Clause> {
+    fn parse(input: ParseStream<'_>) -> Result<Clause> {
         let name: Ident = input.parse()?;
         input.parse::<Token![=]>()?;
         if name == Clauses::FROM {

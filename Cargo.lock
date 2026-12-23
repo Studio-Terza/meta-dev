@@ -879,6 +879,7 @@ dependencies = [
  "failure-derive",
  "file-ports",
  "invariants",
+ "json-ports",
  "newtype",
  "newtype-derive",
  "pipeline",

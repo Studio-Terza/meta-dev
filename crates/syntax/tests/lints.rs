@@ -9,7 +9,7 @@ use json_ports::Json;
 use lint::{Lint, Root};
 use newtype_derive::{Deserialize, Newtype};
 use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Failed, Passed, Tree};
 
 const FIXTURES: &str = ".fixtures";
 const GOLDENS: &str = "goldens";
@@ -172,7 +172,7 @@ fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<Passed,
 impl Walked {
     const UNDECODED: [u8; 2] = [0xf0, 0x9f];
 
-    fn held(tree: &test_failure::Tree) -> Holding {
+    fn held(tree: &Tree) -> Holding {
         Scoring::holding(tree)
     }
 
@@ -220,7 +220,7 @@ fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names
 }
 
 impl Scoring {
-    fn holding(tree: &test_failure::Tree) -> Holding {
+    fn holding(tree: &Tree) -> Holding {
         Holding::from(tree.held().map(|held| (held.path, held.text)).collect::<BTreeMap<Location, Text>>())
     }
 

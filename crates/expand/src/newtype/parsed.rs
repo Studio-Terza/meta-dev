@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Error};
+use syn::{DeriveInput, Error, Result};
 
 use crate::Expansion;
 
@@ -8,7 +8,7 @@ use crate::Expansion;
 pub struct Parsed;
 
 impl Expansion for Parsed {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         match input.generics.params.first() {
             Some(parameter) => {

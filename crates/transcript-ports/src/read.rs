@@ -1,5 +1,7 @@
 mod boundary;
 
+use std::vec;
+
 use crate::{Cursor, Line, Step};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,7 +33,7 @@ impl Read {
 
 impl IntoIterator for Read {
     type Item = Line;
-    type IntoIter = std::vec::IntoIter<Line>;
+    type IntoIter = vec::IntoIter<Line>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.lines.into_iter()

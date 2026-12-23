@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
@@ -37,7 +38,7 @@ impl<Held: Files> Gathering<'_, Held> {
 
     fn listed(files: &Held, top: &Location) -> Vec<Location> {
         let first = Level { directories: vec![top.clone()], sources: Vec::new() };
-        let levels = std::iter::successors(Some(first), |level| {
+        let levels = iter::successors(Some(first), |level| {
             level.directories.first().map(|_entering| {
                 let entered = level.directories.iter().map(|directory| Gathering::entered(files, directory));
                 Measure::total(entered)

@@ -2,7 +2,7 @@ use proc_macro2::{Ident, TokenStream};
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Token, Type, parenthesized};
+use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Result, Token, Type, parenthesized};
 
 use crate::Expansion;
 
@@ -81,16 +81,16 @@ impl Request {
     const UNKNOWN: &'static str =
         "a request setting is program, words, fed, detached, inherited, timeout, answer or failed";
 
-    fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
+    fn requested(attributes: &[Attribute]) -> Result<Requested> {
         let asked = attributes
             .iter()
             .filter(|attribute| attribute.path().is_ident(Request::ATTRIBUTE))
             .map(Attribute::parse_args::<Requested>)
-            .collect::<syn::Result<Vec<Requested>>>()?;
+            .collect::<Result<Vec<Requested>>>()?;
         Ok(asked.into_iter().reduce(Requested::joined).unwrap_or_default())
     }
 
-    fn named(fields: &Fields) -> syn::Result<Vec<&Ident>> {
+    fn named(fields: &Fields) -> Result<Vec<&Ident>> {
         match fields {
             Fields::Named(named) => Ok(named.named.iter().filter_map(|field| field.ident.as_ref()).collect()),
             Fields::Unit => Ok(Vec::new()),
@@ -98,7 +98,7 @@ impl Request {
         }
     }
 
-    fn spoken(spoken: &Spoken<'_>, fields: &Fields, shape: &TokenStream) -> syn::Result<TokenStream> {
+    fn spoken(spoken: &Spoken<'_>, fields: &Fields, shape: &TokenStream) -> Result<TokenStream> {
         let Spoken { program, words, fed, lifetime, timeout: timed } = spoken;
         words.first().ok_or_else(|| Error::new_spanned(program, Request::UNWORDED))?;
         let named = Request::named(fields)?;
@@ -213,7 +213,7 @@ impl Requested {
 }
 
 impl Parse for Requested {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Requested> {
+    fn parse(input: ParseStream<'_>) -> Result<Requested> {
         let settings = Punctuated::<Asking, Token![,]>::parse_terminated(input)?;
         let asked = settings.into_iter().map(|Asking(setting)| setting);
         Ok(asked.reduce(Requested::joined).unwrap_or_default())
@@ -221,7 +221,7 @@ impl Parse for Requested {
 }
 
 impl Parse for Asking {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Asking> {
+    fn parse(input: ParseStream<'_>) -> Result<Asking> {
         let name: Ident = input.parse()?;
         let spelled = name.to_string();
         let setting = if spelled == Request::PROGRAM {
@@ -255,10 +255,10 @@ impl Parse for Asking {
 }
 
 impl Parse for Answering {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Answering> {
+    fn parse(input: ParseStream<'_>) -> Result<Answering> {
         let kind: Ident = input.parse()?;
         let spelled = kind.to_string();
-        let read = || -> syn::Result<Type> {
+        let read = || -> Result<Type> {
             let inside;
             parenthesized!(inside in input);
             inside.parse()
@@ -276,7 +276,7 @@ impl Parse for Answering {
 }
 
 impl Expansion for Request {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         let requested = Request::requested(&input.attrs)?;
         let program = requested.program.as_ref().ok_or_else(|| Error::new_spanned(name, Request::UNPROGRAMMED))?;
@@ -308,7 +308,7 @@ impl Expansion for Request {
                     let ident = &variant.ident;
                     Request::spoken(&spoken, &variant.fields, &quote!(Self::#ident))
                 })
-                .collect::<syn::Result<Vec<TokenStream>>>()?,
+                .collect::<Result<Vec<TokenStream>>>()?,
             Data::Union(shape) => return Err(Error::new_spanned(shape.union_token, Request::UNNAMED)),
         };
         let (implemented, arguments, bounds) = input.generics.split_for_impl();

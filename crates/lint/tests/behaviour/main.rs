@@ -270,8 +270,7 @@ impl Fixtures {
     }
 
     fn held(&self) -> Holding {
-        let texts: BTreeMap<Location, file_ports::Text> = self.0.held().map(|held| (held.path, held.text)).collect();
-        Holding::from(texts)
+        Holding::from(self.0.held().map(|held| (held.path, held.text)).collect::<BTreeMap<_, _>>())
     }
 }
 

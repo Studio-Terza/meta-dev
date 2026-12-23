@@ -1,6 +1,6 @@
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
-use rusqlite::{Connection, Statement};
+use rusqlite::{Connection, Error, Statement};
 use store_ports::StoreFailure;
 
 use super::failed::{Unbuilt, Unexecuted, Unopened};
@@ -66,7 +66,7 @@ impl Described {
 }
 
 impl Description {
-    fn of(statement: &Statement<'_>) -> Result<Description, rusqlite::Error> {
+    fn of(statement: &Statement<'_>) -> Result<Description, Error> {
         let described = (0..statement.column_count())
             .map(|at| {
                 let name = Name::new(statement.column_name(at)?.to_owned());
@@ -76,7 +76,7 @@ impl Description {
                 let nullable = Nullable::new(origin.map(|(_, _, _, _, _, not_null, _, _)| !not_null));
                 Ok((Column { name, type_info }, nullable))
             })
-            .collect::<Result<Vec<(Column, Nullable)>, rusqlite::Error>>()?;
+            .collect::<Result<Vec<(Column, Nullable)>, Error>>()?;
         let (columns, nullable) = described.into_iter().unzip();
         Ok(Description { columns, parameters: Parameters::Right(Count::new(statement.parameter_count())), nullable })
     }

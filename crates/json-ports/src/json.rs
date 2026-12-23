@@ -1,3 +1,6 @@
+use serde::de::Error as Custom;
+use serde_json::{Deserializer, Error, from_str, to_string, to_string_pretty};
+
 use crate::{Decode, Encode};
 
 #[derive(Clone, Copy, Debug)]
@@ -8,18 +11,18 @@ pub enum Json {
 
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
-pub struct JsonFailure(#[from] serde_json::Error);
+pub struct JsonFailure(#[from] Error);
 
 impl JsonFailure {
     #[must_use]
     pub fn unread(said: &'static str) -> JsonFailure {
-        JsonFailure(<serde_json::Error as serde::de::Error>::custom(said))
+        JsonFailure(<Error as Custom>::custom(said))
     }
 }
 
 impl Json {
     pub fn read<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
-        Ok(serde_json::from_str(text)?)
+        Ok(from_str(text)?)
     }
 
     #[must_use]
@@ -28,13 +31,13 @@ impl Json {
     }
 
     pub fn every<Read: Decode>(text: &str) -> impl Iterator<Item = Result<Read, JsonFailure>> {
-        serde_json::Deserializer::from_str(text).into_iter().map(|read| read.map_err(JsonFailure::from))
+        Deserializer::from_str(text).into_iter().map(|read| read.map_err(JsonFailure::from))
     }
 
     pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<String, JsonFailure> {
         Ok(match self {
-            Json::Compact => serde_json::to_string(value)?,
-            Json::Pretty => serde_json::to_string_pretty(value)?,
+            Json::Compact => to_string(value)?,
+            Json::Pretty => to_string_pretty(value)?,
         })
     }
 }

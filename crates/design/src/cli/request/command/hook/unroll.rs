@@ -11,7 +11,7 @@ use newtype_derive::{Newtype, Serialize};
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
-use machine::{Answerer, Driven, Ended, Played, Read, Stat, Tape};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Stat, Tape};
 use machine_derive::{Driven, State};
 
 use super::super::Ground;
@@ -179,7 +179,7 @@ impl<'ground> Judging<'ground> {
         }
     }
 
-    fn locating(state: Locating<'ground>, read: Result<Text, machine::Refusal>) -> Gate {
+    fn locating(state: Locating<'ground>, read: Result<Text, Refusal>) -> Gate {
         let Locating { judging, pull, repository, .. } = state;
         let local = Local::heard(read);
         let ground = judging.ground;

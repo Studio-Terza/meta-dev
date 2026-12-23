@@ -6,12 +6,12 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
     Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write,
-    Written,
+    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Statement, Tail, Tape, Unlock, Unstored, Word,
+    Write, Written,
 };
 use newtype_derive::Newtype;
 use port_core::{Calls, Run};
-use store_ports::{Argument, Prepared, Value};
+use store_ports::{Argument, Prepared, Read as Fetching, Value, Write as Writing, Written as Stored};
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
 
@@ -145,13 +145,13 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     let run = Run::root();
     let store = run.port(Unstored);
     let unopened = String::from("cannot open the store: no store is open for this run");
-    let fetched = store.ask(store_ports::Read(asked)).map_err(|unread| unread.to_string());
-    let committed = store.ask(store_ports::Write(written)).map_err(|unwritten| unwritten.to_string());
+    let fetched = store.ask(Fetching(asked)).map_err(|unread| unread.to_string());
+    let committed = store.ask(Writing(written)).map_err(|unwritten| unwritten.to_string());
     let asking = run.finish();
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
         Passed::equal(&committed, &Err(unopened)),
-        Passed::equal(&asking.calls::<machine::Statement>(), &Calls::new(1)),
+        Passed::equal(&asking.calls::<Statement>(), &Calls::new(1)),
     ])
 }
 
@@ -288,7 +288,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&Commit::of(Commit::from(statements)).statements().len(), &1),
         Passed::equal(&Fetch(statement.clone()).heard(&Answered::Rows(Ok(rows.clone())), at), &Ok(rows)),
         Passed::equal(&Fetch(statement).heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
-        Passed::equal(&commit.heard(&answers.committed, at), &Ok(store_ports::Written::new(2))),
+        Passed::equal(&commit.heard(&answers.committed, at), &Ok(Stored::new(2))),
         Passed::equal(&Commit::from(Vec::new()).statements().len(), &0),
     ])
 }

@@ -1,5 +1,5 @@
 use syn::parse::{Parse, ParseStream};
-use syn::{Expr, Token};
+use syn::{Expr, Result, Token};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Checking {
@@ -44,7 +44,7 @@ impl Setting {
 }
 
 impl Parse for Setting {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Setting> {
+    fn parse(input: ParseStream<'_>) -> Result<Setting> {
         let look = input.lookahead1();
         let key = [
             (look.peek(keyword::checked), Key::Checked),
@@ -66,7 +66,7 @@ enum Key {
 }
 
 impl Key {
-    fn parsed(self, input: ParseStream<'_>) -> syn::Result<Setting> {
+    fn parsed(self, input: ParseStream<'_>) -> Result<Setting> {
         match self {
             Key::Checked => input.parse::<keyword::checked>().map(|_| Setting::Checked),
             Key::Expressed(expressed) => expressed
@@ -79,7 +79,7 @@ impl Key {
 }
 
 impl Expressed {
-    fn keyword(self, input: ParseStream<'_>) -> syn::Result<Expressed> {
+    fn keyword(self, input: ParseStream<'_>) -> Result<Expressed> {
         match self {
             Expressed::Strategy => input.parse::<keyword::strategy>().map(|_| self),
             Expressed::From => input.parse::<keyword::from>().map(|_| self),

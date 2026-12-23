@@ -1,4 +1,4 @@
-use hex::FromHex;
+use hex::{FromHex, encode};
 use sha2::{Digest, Sha256};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,7 @@ impl Digested {
 impl Hex {
     #[must_use]
     pub fn encoded(bytes: impl AsRef<[u8]>) -> String {
-        hex::encode(bytes)
+        encode(bytes)
     }
 
     #[must_use]

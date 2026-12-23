@@ -2,8 +2,8 @@ use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
 use syn::{
-    Data, DeriveInput, Error, Expr, ExprLit, Field, GenericArgument, Ident, Lit, LitStr, MetaNameValue, PathArguments,
-    Token, Type,
+    Attribute, Data, DeriveInput, Error, Expr, ExprLit, Field, GenericArgument, Ident, Lit, LitStr, MetaNameValue,
+    PathArguments, Result, Token, Type,
 };
 
 use crate::Expansion;
@@ -25,14 +25,14 @@ impl Keyed {
     const TAG: &'static str = "tag";
     const LIST: &'static str = "list";
 
-    fn maps(input: &DeriveInput) -> syn::Result<Vec<Map<'_>>> {
+    fn maps(input: &DeriveInput) -> Result<Vec<Map<'_>>> {
         let Data::Struct(shape) = &input.data else {
             return Err(Error::new_spanned(&input.ident, "Keyed derives on a struct of BTreeMaps, one per state"));
         };
         shape.fields.iter().enumerate().map(|(at, field)| Keyed::map(at, field)).collect()
     }
 
-    fn map(at: usize, field: &Field) -> syn::Result<Map<'_>> {
+    fn map(at: usize, field: &Field) -> Result<Map<'_>> {
         let named = field.ident.as_ref().ok_or_else(|| Error::new_spanned(field, "Keyed maps are named fields"))?;
         let tag = Keyed::named(&field.attrs, Keyed::TAG)?
             .ok_or_else(|| Error::new_spanned(named, "each Keyed map names its tag: #[keyed(tag = \"...\")]"))?;
@@ -54,11 +54,11 @@ impl Keyed {
         Some(types.collect())
     }
 
-    fn named(attributes: &[syn::Attribute], wanted: &str) -> syn::Result<Option<LitStr>> {
+    fn named(attributes: &[Attribute], wanted: &str) -> Result<Option<LitStr>> {
         let marked = attributes.iter().filter(|attribute| attribute.path().is_ident(Keyed::ATTRIBUTE));
         let pairs = marked
             .map(|attribute| attribute.parse_args_with(Punctuated::<MetaNameValue, Token![,]>::parse_terminated))
-            .collect::<syn::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         Ok(pairs.into_iter().flatten().filter(|pair| pair.path.is_ident(wanted)).find_map(|pair| match pair.value {
             Expr::Lit(ExprLit { lit: Lit::Str(spelled), .. }) => Some(spelled),
             _ => None,
@@ -67,7 +67,7 @@ impl Keyed {
 }
 
 impl Expansion for Keyed {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         let list = Keyed::named(&input.attrs, Keyed::LIST)?
             .ok_or_else(|| Error::new_spanned(name, "a Keyed collection names its list: #[keyed(list = \"...\")]"))?;

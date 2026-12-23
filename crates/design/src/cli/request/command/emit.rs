@@ -1,6 +1,7 @@
 use file_ports::Text;
 use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, Unlock, Write, Written};
 use machine_derive::{Driven, State};
+use store_ports::Written as Stored;
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
@@ -161,7 +162,7 @@ impl Emitted {
         state: Rewriting<K>,
         wrote: Option<Result<Written, Refusal>>,
         unlocked: Option<Result<Written, Refusal>>,
-        committed: Vec<Result<store_ports::Written, Refusal>>,
+        committed: Vec<Result<Stored, Refusal>>,
     ) -> K::Next
     where
         K::Next: Driven,

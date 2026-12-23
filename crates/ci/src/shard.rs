@@ -1,11 +1,13 @@
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards};
-use crate::named::{Count, File, Program, Word};
+use crate::named::{Count, File};
 use console_ports::{Answer, Argument, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
-use machine::{Answerer, Driven, Ended, Make, Played, Read, Refusal, Spawn, Spawned, Tape, Write, Written};
+use machine::{
+    Answerer, Driven, Ended, Make, Played, Program, Read, Refusal, Spawn, Spawned, Tape, Word, Write, Written,
+};
 use machine_derive::{Driven, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,9 +107,9 @@ impl Shard {
         let passed = borne.iter().map(|word| (*word).to_owned());
         let arguments = fixed.chain(named).chain(scoped).chain(passed);
         Spawn {
-            program: machine::Program::new(String::from(Shard::PROGRAM)),
-            arguments: arguments.map(machine::Word::new).collect(),
-            directory: machine::File::new(Location::from(Shard::CURRENT)),
+            program: Program::new(String::from(Shard::PROGRAM)),
+            arguments: arguments.map(Word::new).collect(),
+            directory: File::new(Location::from(Shard::CURRENT)).asked(),
         }
     }
 

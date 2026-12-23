@@ -3,6 +3,7 @@ use std::fmt;
 use console_ports::Shown;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
+use machine::File;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use super::ignored::Ignored;
@@ -71,8 +72,8 @@ impl Place {
     }
 
     #[must_use]
-    pub fn file(&self) -> machine::File {
-        machine::File::new(self.0.clone())
+    pub fn file(&self) -> File {
+        File::new(self.0.clone())
     }
 
     #[must_use]

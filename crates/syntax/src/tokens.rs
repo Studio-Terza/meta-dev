@@ -1,4 +1,4 @@
-use std::iter;
+use std::{iter, vec};
 
 use pipeline::{Frontier, Measure, Walk, Walked};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
@@ -23,7 +23,7 @@ enum Wrap {
 
 #[derive(Debug)]
 struct Frame {
-    pending: std::vec::IntoIter<Rebuilt>,
+    pending: vec::IntoIter<Rebuilt>,
     done: Vec<TokenTree>,
     wrap: Wrap,
 }

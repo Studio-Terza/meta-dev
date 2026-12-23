@@ -1,4 +1,5 @@
 use std::marker::PhantomData;
+use std::mem;
 
 use invariants::Ignoring;
 
@@ -54,7 +55,7 @@ impl<'run, R: Release> Held<'run, R> {
     }
 
     pub fn end(mut self) -> Result<ReleaseReceipt, R::Failure> {
-        match std::mem::replace(&mut self.holding, Holding::Released) {
+        match mem::replace(&mut self.holding, Holding::Released) {
             Holding::Held => self.run.released(&mut self.resource),
             Holding::Released => Ok(ReleaseReceipt(R::RELEASE)),
         }
@@ -78,7 +79,7 @@ impl Run {
 
 impl<R: Release> Drop for Held<'_, R> {
     fn drop(&mut self) {
-        match std::mem::replace(&mut self.holding, Holding::Released) {
+        match mem::replace(&mut self.holding, Holding::Released) {
             Holding::Held => {
                 let _receipt = self.run.released(&mut self.resource).ignoring(Ignored::Unreleased);
             }

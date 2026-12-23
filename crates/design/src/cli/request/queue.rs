@@ -12,7 +12,7 @@ use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use machine_derive::{Edge, Keyed, Patch};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
-use reconcile::Raised;
+use reconcile::{Cause as Reconciled, Raised};
 use toml_ports::Toml;
 
 use super::bars::Misses;
@@ -582,13 +582,13 @@ impl Scope {
     }
 }
 
-impl From<reconcile::Cause> for Cause {
-    fn from(cause: reconcile::Cause) -> Cause {
+impl From<Reconciled> for Cause {
+    fn from(cause: Reconciled) -> Cause {
         match cause {
-            reconcile::Cause::Repeated(workflow) => Cause::Repeated(workflow),
-            reconcile::Cause::Rerun(workflow) => Cause::Rerun(workflow),
-            reconcile::Cause::Cancelled(workflow) => Cause::Cancelled(workflow),
-            reconcile::Cause::Conflicting => Cause::Conflicting,
+            Reconciled::Repeated(workflow) => Cause::Repeated(workflow),
+            Reconciled::Rerun(workflow) => Cause::Rerun(workflow),
+            Reconciled::Cancelled(workflow) => Cause::Cancelled(workflow),
+            Reconciled::Conflicting => Cause::Conflicting,
         }
     }
 }

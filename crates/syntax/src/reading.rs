@@ -8,7 +8,7 @@ use file_ports::{FileFailure, Location, Naming};
 use invariants::Unpoisoned;
 use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use syn::Item;
+use syn::{Item, ItemMod, parse_file};
 
 use crate::failure::Failure;
 use crate::finding::Line;
@@ -80,7 +80,7 @@ struct Round<'reader, 'run> {
 }
 
 impl<'items> Nest<'items> {
-    fn modules(&self) -> impl Iterator<Item = &'items syn::ItemMod> + use<'items> {
+    fn modules(&self) -> impl Iterator<Item = &'items ItemMod> + use<'items> {
         self.items.iter().filter_map(|item| match item {
             Item::Mod(module) => Some(module),
             _ => None,
@@ -202,7 +202,7 @@ impl<'run> Reader<'run> {
         let shown = self.tree.shown(&module.real);
         let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
         let mut spent = Spent::default();
-        let parsed = spent.timed(Stage::Parse, || syn::parse_file(&text));
+        let parsed = spent.timed(Stage::Parse, || parse_file(&text));
         match parsed {
             Ok(file) => {
                 let declared = Nest { items: &file.items, within: Vec::new(), standing: module.path.standing }.below();

@@ -1,3 +1,7 @@
+# The absolute-path ban (owner 6d1abf7a; graph D12): an item is imported and then named, so no path
+# in code starts at a crate, however short it is.
+absolute-paths-max-segments = 1
+
 # The string-twiddling ban (owner 2026-10-30): a coarse speed bump for common ad hoc text and byte
 # parsing. Parse text once, through a derived grammar, into types.
 # Formatting (join, concat, as_bytes, format!) is not banned. This file is the one copy of the list.

@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Member};
+use syn::{Data, DeriveInput, Error, Member, Result};
 
 use crate::Expansion;
 
@@ -12,7 +12,7 @@ impl Measured {
 }
 
 impl Expansion for Measured {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let name = &input.ident;
         let Data::Struct(shape) = &input.data else { return Err(Error::new_spanned(name, Measured::UNFIELDED)) };
         let members: Vec<Member> = shape.fields.members().collect();

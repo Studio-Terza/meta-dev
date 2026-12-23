@@ -3,14 +3,14 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Step, Tape};
+use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Step, Tape, Word};
 use machine_derive::{Driven, State};
 use pipeline::Verdict;
 use timer_ports::Wall;
 
 use crate::failure::Failure;
 use crate::limits::{Stage, Took};
-use crate::named::{File, Program, StageName, Word};
+use crate::named::{File, StageName};
 
 #[derive(Clone, Debug)]
 pub struct Timed {
@@ -116,9 +116,9 @@ impl Timed {
         match limited {
             Ok(limit) => {
                 let spawn = Spawn {
-                    program: timed.program.said(),
-                    arguments: timed.arguments.iter().map(Word::said).collect(),
-                    directory: machine::File::new(Location::from(Timed::CURRENT)),
+                    program: timed.program.clone(),
+                    arguments: timed.arguments.clone(),
+                    directory: File::new(Location::from(Timed::CURRENT)).asked(),
                 };
                 Step::Next(Spawning { spawn, timed, limit })
             }

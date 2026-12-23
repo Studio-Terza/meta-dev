@@ -5,7 +5,7 @@ use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 
 use crate::provenance::{Ours, Provenance};
-use crate::{Decode, JsonFailure, Unread};
+use crate::{Decode, Json, JsonFailure, Unread};
 
 impl Provenance for Fields {
     type Origin = Ours;
@@ -28,7 +28,7 @@ pub enum Lenient<Read> {
 
 impl Raw {
     pub fn decoded<Read: Decode>(&self) -> Result<Read, JsonFailure> {
-        Ok(serde_json::from_str(self.0.get())?)
+        Json::read(self.0.get())
     }
 }
 

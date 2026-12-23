@@ -1,5 +1,5 @@
 use std::fmt::Display;
-use std::io::Write;
+use std::io::{self, Write};
 
 use invariants::Ignoring;
 use newtype_derive::Serialize;
@@ -9,7 +9,7 @@ use super::ignored::Ignored;
 use crate::Exit;
 
 #[derive(Serialize, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-#[ask(Answer = std::io::Result<crate::Said>)]
+#[ask(Answer = io::Result<Shown>)]
 pub struct Shown(String);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -1,5 +1,6 @@
 use console_ports::Shown;
 use file_ports::Location;
+use machine::File as Asked;
 use newtype_derive::{Deserialize, Display, Measure, Newtype, Serialize};
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -7,12 +8,6 @@ pub(crate) struct File(Location);
 
 #[derive(Newtype, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct StageName(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Program(String);
-
-#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Word(String);
 
 #[derive(Newtype, Measure, Serialize, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Count(usize);
@@ -29,8 +24,8 @@ impl File {
         File(self.0.join(at.to_string()))
     }
 
-    pub(crate) fn asked(&self) -> machine::File {
-        machine::File::new(self.0.clone())
+    pub(crate) fn asked(&self) -> Asked {
+        Asked::new(self.0.clone())
     }
 
     pub(crate) fn under(&self, root: &Location) -> Option<&File> {
@@ -61,17 +56,5 @@ impl Count {
 
     pub(crate) fn blank<Held: Clone>(self, held: &Held) -> Vec<Held> {
         vec![held.clone(); self.0]
-    }
-}
-
-impl Program {
-    pub(crate) fn said(&self) -> machine::Program {
-        machine::Program::new(self.0.clone())
-    }
-}
-
-impl Word {
-    pub(crate) fn said(&self) -> machine::Word {
-        machine::Word::new(self.0.clone())
     }
 }

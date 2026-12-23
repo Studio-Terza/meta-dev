@@ -9,7 +9,7 @@ use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Wr
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Macro, Module, Name, Reach, Restricted, Spelling, Taken, Use};
+use crate::model::{Macro, Module, Name, Path, Reach, Restricted, Spelling, Taken, Use};
 use crate::named::Named;
 use crate::resolved::{Resolved, Row};
 use crate::source::{Opened, Source};
@@ -200,7 +200,7 @@ impl Hooks for ModuleCycles<'_> {
         Descent::Over
     }
 
-    fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
+    fn path(&mut self, path: Path<'_>) -> Descent {
         let qualified = Some(Spelling::from(path)).filter(|spelling| spelling.names.len() > 1);
         let naming = qualified.map_or_default(|spelling| self.named(&spelling, Binding::Nothing, Reach::Internal));
         self.claims.gathering(naming);

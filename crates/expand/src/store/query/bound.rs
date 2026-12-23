@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Error, Field, Ident, Type};
+use syn::{Error, Field, Ident, Result, Type};
 
 #[derive(Debug)]
 pub struct Bound {
@@ -17,7 +17,7 @@ pub struct Quoted {
 impl Bound {
     const UNNAMED: &'static str = "a statement binds its parameters from named fields, in order";
 
-    pub fn of(field: &Field) -> syn::Result<Bound> {
+    pub fn of(field: &Field) -> Result<Bound> {
         let name = field.ident.clone().ok_or_else(|| Error::new_spanned(field, Bound::UNNAMED))?;
         let column = match &field.ty {
             Type::Reference(lent) => lent.elem.as_ref().clone(),

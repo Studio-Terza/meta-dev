@@ -4,7 +4,7 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
-use syn::{Data, DeriveInput, Error, ExprPath, Field, Fields, Token, Type};
+use syn::{Data, DeriveInput, Error, ExprPath, Field, Fields, Result, Token, Type};
 
 use crate::Expansion;
 
@@ -65,7 +65,7 @@ impl Nesting {
 }
 
 impl Parse for Stated {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Stated> {
+    fn parse(input: ParseStream<'_>) -> Result<Stated> {
         let key = input.parse::<Ident>()?;
         input.parse::<Token![=]>()?;
         if key == Step::NEXT {
@@ -79,7 +79,7 @@ impl Parse for Stated {
 }
 
 impl Stepping {
-    fn read(input: &DeriveInput) -> syn::Result<Stepping> {
+    fn read(input: &DeriveInput) -> Result<Stepping> {
         let unmarked = || Error::new_spanned(&input.ident, Step::UNMARKED);
         let marked =
             input.attrs.iter().find(|attribute| attribute.path().is_ident(Step::STATE)).ok_or_else(unmarked)?;
@@ -97,7 +97,7 @@ impl Stepping {
 }
 
 impl Expansion for Step {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+    fn expansion(input: DeriveInput) -> Result<TokenStream> {
         let Stepping { next, by } = Stepping::read(&input)?;
         let named = match &input.data {
             Data::Struct(data) => match &data.fields {

@@ -4,10 +4,10 @@ use failure_derive::Embedded;
 use std::ffi::{OsStr, OsString};
 use test_failure::{Embedded, Failed, Passed};
 
-use console_ports::{Argument, Heard, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
-use machine::{Answered, Asked};
+use machine::{Answered, Asked, File};
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
@@ -88,7 +88,7 @@ impl Home {
         let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
         uttered.made(|shown, outcome| {
             let ended = outcome.map_err(|failure: Failure| failure.to_string());
-            let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
+            let answer = Answer::reported(ended.as_ref()).showing(shown.read());
             let told = answer.made(|_shown, complaint, code| format!("{code:?} {:?}", complaint.read()));
             Text(format!("{}{ended:?} {told}\n{calls}", shown.read()))
         })
@@ -101,7 +101,7 @@ impl Home {
     }
 
     fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| file.at(|at| Spot(at).rooted().0).display().to_string();
+        let rooted = |file: &File| file.at(|at| Spot(at).rooted().0).display().to_string();
         Text(match asked {
             Asked::Paused(pause) => format!("pause {pause}\n"),
             Asked::Said(line) => format!("say {}\n", line.read()),

@@ -1,4 +1,5 @@
 use pipeline::Measure;
+use rayon::join;
 
 use crate::bodies::Spoken;
 use crate::claims::{Claimed, Filed};
@@ -17,7 +18,7 @@ impl Program {
         let files: Vec<Filed<'_>> = claimed.files().collect();
         let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
         let mut speaking = Spent::default();
-        let (graph, spoken) = rayon::join(
+        let (graph, spoken) = join(
             || Resolved::of(&files, &resolving, spent),
             || speaking.timed(Stage::Speak, || Spoken::of(bodies, &resolving)),
         );

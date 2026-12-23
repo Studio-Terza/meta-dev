@@ -1,7 +1,7 @@
 mod setting;
 
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Expr, Stmt, Token, Type, WherePredicate, parse_quote};
+use syn::{Attribute, Expr, Result, Stmt, Token, Type, WherePredicate, parse_quote};
 
 use setting::Setting;
 pub use setting::{Checking, Expressed};
@@ -15,12 +15,12 @@ pub struct Settings {
 impl Settings {
     const ATTRIBUTE: &'static str = "newtype";
 
-    pub fn declared(attributes: &[Attribute]) -> syn::Result<Settings> {
+    pub fn declared(attributes: &[Attribute]) -> Result<Settings> {
         let lists = attributes
             .iter()
             .filter(|attribute| attribute.path().is_ident(Self::ATTRIBUTE))
             .map(|attribute| attribute.parse_args_with(Punctuated::<Setting, Token![,]>::parse_terminated))
-            .collect::<syn::Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>>>()?;
         let declared: Vec<Setting> = lists.into_iter().flatten().collect();
         let checking = declared.iter().find_map(Setting::checking).unwrap_or(Checking::Unchecked);
         Ok(Settings { checking, declared })
