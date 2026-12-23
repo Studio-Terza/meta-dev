@@ -23,10 +23,30 @@ ignored! {
 struct Goldens;
 
 impl Goldens {
-    fn read(named: &Location) -> Result<Text, Failed> {
+    fn read(named: &Location) -> Text {
         let held = Goldens::tree().held().find(|held| held.path == *named);
-        Ok(held.ok_or_else(|| Failed::from(format!("{named} is not embedded")))?.text)
+        held.map_or_default(|found| found.text)
     }
+}
+
+#[derive(derive_more::Display, Debug)]
+enum Told {
+    #[display("{_0} after {_1}")]
+    After(Text, Text),
+    #[display(" [{_0}]")]
+    Placed(Text),
+    #[display("fed at {at}{placed}: {text}")]
+    Fed { at: Text, placed: Text, text: Text },
+    #[display("ended {_0}")]
+    Ended(TaskId),
+    #[display("unrecognised {_0}")]
+    Unrecognised(Text),
+    #[display("{author:?} {text} [{uuid} in {session} after {above:?} at {at}]")]
+    Said { author: Authorship, text: Text, uuid: Text, session: Text, above: Option<Text>, at: Text },
+    #[display("{id} {name} {target:?}")]
+    Tool { id: Text, name: Text, target: Option<Text> },
+    #[display("{message} [{spent}] {tools:?} {place:?}")]
+    Called { message: Text, spent: Text, tools: Vec<Text>, place: Option<Text> },
 }
 
 struct Transcript;
@@ -34,44 +54,46 @@ struct Transcript;
 impl Transcript {
     fn shown(line: Line) -> Vec<Text> {
         let edge = |skipped: &Skipped| {
-            skipped.made(|uuid, parent| parent.map(|above| Text::told(&format_args!("{uuid} after {above}"))))
+            skipped
+                .made(|uuid, parent| parent.map(|above| Text::told(&Told::After(Text::told(uuid), Text::told(above)))))
         };
         match line {
             Line::Said(record) => vec![Transcript::said(&record)],
             Line::Fed(fed) => fed.made(|placed, at, text| {
-                let shown = edge(placed).map_or_else(String::new, |after| format!(" [{after}]"));
-                vec![Text::told(&format_args!("fed at {at}{shown}: {text}"))]
+                let after = edge(placed).map_or_default(|after| Text::told(&Told::Placed(after)));
+                vec![Text::told(&Told::Fed { at: Text::told(at), placed: after, text: Text::told(text) })]
             }),
-            Line::Ended(task) => vec![Text::told(&format_args!("ended {task}"))],
+            Line::Ended(task) => vec![Text::told(&Told::Ended(task))],
             Line::Skipped(skipped) => edge(&skipped).into_iter().collect(),
             Line::Unrecognised(unrecognised) => {
                 let unknown: &Unrecognised = &unrecognised;
                 let passing = unknown.passing().as_ref().and_then(edge);
-                unknown.made(|kind| {
-                    [Text::told(&format_args!("unrecognised {kind}"))].into_iter().chain(passing).collect()
-                })
+                let said = unknown.made(|kind| Text::told(&Told::Unrecognised(Text::told(kind))));
+                [said].into_iter().chain(passing).collect()
             }
         }
     }
 
     fn said(record: &Record) -> Text {
         record.made(|uuid, parent, session, at, author, text| {
-            let above = parent.map(ToString::to_string);
-            Text::told(&format_args!("{author:?} {text} [{uuid} in {session} after {above:?} at {at}]"))
+            let above = parent.map(Text::told);
+            let [said, named, held, moment] = [Text::told(text), Text::told(uuid), Text::told(session), Text::told(at)];
+            Text::told(&Told::Said { author, text: said, uuid: named, session: held, above, at: moment })
         })
     }
 
     fn called(call: &Call) -> Text {
-        let tools: Vec<String> = call
-            .tools()
-            .iter()
-            .map(|tool| tool.made(|id, name, target| format!("{id} {name} {:?}", target.map(ToString::to_string))))
-            .collect();
+        let tools = call.tools().iter().map(|tool| {
+            tool.made(|id, name, target| {
+                let aimed = target.map(Text::told);
+                Text::told(&Told::Tool { id: Text::told(id), name: Text::told(name), target: aimed })
+            })
+        });
         call.made(|message, _session, _at, _model, usage, place| {
-            let spent = usage.made(|fresh, written, read, output| {
-                [fresh, written, read, output].map(|held| held.to_string()).join(", ")
-            });
-            Text::told(&format_args!("{message} [{spent}] {tools:?} {:?}", place.map(ToString::to_string)))
+            let spent =
+                usage.made(|fresh, written, read, output| Joint::Listed.joining([fresh, written, read, output]));
+            let standing = place.map(Text::told);
+            Text::told(&Told::Called { message: Text::told(message), spent, tools: tools.collect(), place: standing })
         })
     }
 
@@ -105,7 +127,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
-    let fixture = Goldens::read(&Location::from("lines.jsonl"))?;
+    let fixture = Goldens::read(&Location::from("lines.jsonl"));
     let read = Read::complete(&Bytes::from(&fixture), Cursor::default());
     let shown = read.into_iter().flat_map(Transcript::shown).map(|class| format!("{class}\n"));
     Goldens::tree().golden(&Location::from("lines.txt")).checked(Joint::Run.joining(shown))
@@ -113,7 +135,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Fai
 
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
-    let steps = Goldens::read(&Location::from("steps.jsonl"))?;
+    let steps = Goldens::read(&Location::from("steps.jsonl"));
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
     Goldens::tree().golden(&Location::from("steps.txt")).checked(shown.collect::<Result<String, Failed>>()?)
@@ -121,7 +143,7 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Pass
 
 #[test]
 fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
-    let steps = Goldens::read(&Location::from("steps.jsonl"))?;
+    let steps = Goldens::read(&Location::from("steps.jsonl"));
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let called = |step: &Step| match step {
         Step::Called(call) => Some(Transcript::called(call)),
@@ -223,7 +245,7 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
-    let fixture = Goldens::read(&Location::from("lines.jsonl"))?;
+    let fixture = Goldens::read(&Location::from("lines.jsonl"));
     let bytes: Vec<u8> =
         KeptLines::from(&fixture).into_iter().take(4).flat_map(|line| line.to_string().into_bytes()).collect();
     let read =

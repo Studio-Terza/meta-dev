@@ -933,6 +933,7 @@ dependencies = [
  "thiserror",
  "thread-ports",
  "timer-ports",
+ "toml-derive",
  "toml-ports",
  "transcript-ports",
  "variant-ports",
@@ -1535,6 +1536,8 @@ dependencies = [
  "serde",
  "strum",
  "thiserror",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -1785,6 +1788,7 @@ checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
 name = "transcript-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "failure-derive",
  "file-ports",
  "grammar",

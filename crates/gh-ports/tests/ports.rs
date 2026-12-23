@@ -18,10 +18,23 @@ use machine::{Answered, Asked, Request};
 use number_ports::{Amount, Unnumbered};
 use timer_ports::{Elapsed, Unstamped, Wall};
 
-const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
-const BASE: &str = "89abcdef0123456789abcdef0123456789abcdef";
-const NOW: &str = "2026-12-11T00:00:00Z";
-const LINK: &str = "https://github.com/Studio-Terza/meta-dev/actions/runs/4242/job/8484";
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Named {
+    #[display("0123456789abcdef0123456789abcdef01234567")]
+    Newest,
+    #[display("89abcdef0123456789abcdef0123456789abcdef")]
+    Oldest,
+    #[display("2026-12-11T00:00:00Z")]
+    Now,
+    #[display("Studio-Terza/meta-dev")]
+    Repository,
+    #[display("/w")]
+    Directory,
+    #[display("architecture/own-tests")]
+    Branch,
+    #[display("851")]
+    Pull,
+}
 
 #[derive(Debug, thiserror::Error)]
 enum Unread {
@@ -50,7 +63,9 @@ struct Gh {
 
 impl Gh {
     fn of() -> Result<Gh, Unread> {
-        Ok(Gh { repository: "Studio-Terza/meta-dev".parse()?, directory: Location::from("/w"), now: NOW.parse()? })
+        let [repository, directory, now] =
+            [Named::Repository, Named::Directory, Named::Now].map(|said| said.to_string());
+        Ok(Gh { repository: repository.parse()?, directory: Location::from(directory), now: now.parse()? })
     }
 
     fn heard<Asking: Request>(&self, asking: &Asking, printed: impl Display) -> Asking::Answer {
@@ -80,15 +95,15 @@ impl Gh {
     }
 
     fn branch() -> Result<Branch, Unread> {
-        Ok("architecture/own-tests".parse()?)
+        Ok(Named::Branch.to_string().parse()?)
     }
 
     fn pull() -> Result<PullNumber, Unread> {
-        Ok(PullNumber::new("851".parse()?))
+        Ok(PullNumber::new(Named::Pull.to_string().parse()?))
     }
 
     fn sha() -> Result<CommitSha, Unread> {
-        Ok(HEAD.parse()?)
+        Ok(Named::Newest.to_string().parse()?)
     }
 }
 
@@ -140,17 +155,18 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking = PullHead { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
-        let printed = format!(r#"{{"headRefName":"architecture/own-tests","headRefOid":"{HEAD}"}}"#);
+        let newest = Named::Newest;
+        let printed = format!(r#"{{"headRefName":"architecture/own-tests","headRefOid":"{newest}"}}"#);
         let head: Head = gh.heard(&asking, &printed)?;
         let viewing =
             PullFiles { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
         let files = format!(
-            r#"{{"headRefOid":"{HEAD}","body":"spec: architecture#D10","files":[{{"path":"crates/ci/src/mutants.rs","additions":10,"deletions":3}},{{"path":"ci/limits.toml","additions":1,"deletions":0}}]}}"#
+            r#"{{"headRefOid":"{newest}","body":"spec: architecture#D10","files":[{{"path":"crates/ci/src/mutants.rs","additions":10,"deletions":3}},{{"path":"ci/limits.toml","additions":1,"deletions":0}}]}}"#
         );
         let viewed: Viewed = gh.heard(&viewing, &files)?;
         let branched = head.made(|branch, sha| format!("{branch} {sha}"));
-        assert_eq!(branched, format!("architecture/own-tests {HEAD}"));
-        assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{HEAD} spec: architecture#D10"));
+        assert_eq!(branched, format!("architecture/own-tests {newest}"));
+        assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{newest} spec: architecture#D10"));
         let named = |path: &Location, extension: &str| path.name(Naming::Extension) == Some(Location::from(extension));
         assert_eq!(viewed.net(|path| named(path, "rs").then(|| path.clone())), Amount::new(7));
         assert_eq!(viewed.net(|every| Some(every.clone())), Amount::new(8));
@@ -169,11 +185,12 @@ fn a_pull_body_is_its_spec_line_and_the_line_that_says_what_generated_it() {
             repository: gh.repository.clone(),
             directory: gh.directory.clone(),
         };
-        let printed = format!(r#"{{"number":851,"headRefOid":"{HEAD}","body":"spec: architecture#D10"}}"#);
+        let newest = Named::Newest;
+        let printed = format!(r#"{{"number":851,"headRefOid":"{newest}","body":"spec: architecture#D10"}}"#);
         let described: Described = gh.heard(&asking, &printed)?;
         let generated = PullBody::generated(&"spec: architecture#D10");
         let spelled = described.made(|number, sha, body| format!("{number} {sha} {body}"));
-        assert_eq!(spelled, format!("851 {HEAD} spec: architecture#D10"));
+        assert_eq!(spelled, format!("851 {newest} spec: architecture#D10"));
         assert_eq!(
             generated.to_string(),
             String::from("spec: architecture#D10\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
@@ -214,13 +231,14 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let opening = OpenPulls { repository: gh.repository.clone(), directory: gh.directory.clone() };
+        let [newest, oldest, now] = [Named::Newest, Named::Oldest, Named::Now];
         let open = format!(
-            r#"[{{"number":851,"headRefOid":"{HEAD}","headRefName":"architecture/own-tests","mergeable":"MERGEABLE","body":"spec: architecture#D10"}},{{"number":849,"headRefOid":"{BASE}","headRefName":"architecture/cone","mergeable":"CONFLICTING"}}]"#
+            r#"[{{"number":851,"headRefOid":"{newest}","headRefName":"architecture/own-tests","mergeable":"MERGEABLE","body":"spec: architecture#D10"}},{{"number":849,"headRefOid":"{oldest}","headRefName":"architecture/cone","mergeable":"CONFLICTING"}}]"#
         );
         let opened: Vec<Open> = gh.heard(&opening, &open)?;
         let closing = ClosedPulls { repository: gh.repository.clone(), directory: gh.directory.clone() };
         let closed = format!(
-            r#"[{{"number":850,"headRefName":"architecture/own-crate","headRefOid":"{HEAD}","mergedAt":"{NOW}"}},{{"number":848,"headRefName":"architecture/deep","headRefOid":"{BASE}","mergedAt":null}}]"#
+            r#"[{{"number":850,"headRefName":"architecture/own-crate","headRefOid":"{newest}","mergedAt":"{now}"}},{{"number":848,"headRefName":"architecture/deep","headRefOid":"{oldest}","mergedAt":null}}]"#
         );
         let shut: Vec<Closed> = gh.heard(&closing, &closed)?;
         let shown = |pull: &Open| {
@@ -234,15 +252,15 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         assert_eq!(
             opened.iter().map(shown).collect::<Vec<String>>(),
             vec![
-                format!("851 {HEAD} architecture/own-tests Clean Some(\"spec: architecture#D10\")"),
-                format!("849 {BASE} architecture/cone Conflicting None"),
+                format!("851 {newest} architecture/own-tests Clean Some(\"spec: architecture#D10\")"),
+                format!("849 {oldest} architecture/cone Conflicting None"),
             ]
         );
         let merging = opened.first().map(|pull| pull.made(|_number, _head, _branch, mergeable| mergeable));
         assert_eq!(merging, Some(Mergeability::Clean));
         assert_eq!(
             shut.iter().map(ended).collect::<Vec<String>>(),
-            vec![format!("850 architecture/own-crate {HEAD} true"), format!("848 architecture/deep {BASE} false")]
+            vec![format!("850 architecture/own-crate {newest} true"), format!("848 architecture/deep {oldest} false")]
         );
         let landed = shut.first().and_then(|pull| pull.made(|_number, _branch, _head, merged| merged));
         assert_eq!(landed, Some(gh.now));
@@ -256,9 +274,10 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking = RecentRuns { repository: gh.repository.clone(), directory: gh.directory.clone() };
+        let [newest, now] = [Named::Newest, Named::Now];
         let run = |id: u32, workflow: &str, attempt: u32, status: &str, conclusion: &str| {
             format!(
-                r#"{{"databaseId":{id},"headBranch":"architecture/own-tests","headSha":"{HEAD}","workflowName":"{workflow}","attempt":{attempt},"status":"{status}","conclusion":"{conclusion}","updatedAt":"{NOW}"}}"#
+                r#"{{"databaseId":{id},"headBranch":"architecture/own-tests","headSha":"{newest}","workflowName":"{workflow}","attempt":{attempt},"status":"{status}","conclusion":"{conclusion}","updatedAt":"{now}"}}"#
             )
         };
         let printed = format!(
@@ -277,10 +296,10 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
         assert_eq!(
             runs.iter().map(shown).collect::<Vec<String>>(),
             vec![
-                format!("1 architecture/own-tests {HEAD} ci 3 Passed"),
-                format!("2 architecture/own-tests {HEAD} mutants 1 Active"),
-                format!("3 architecture/own-tests {HEAD} other 1 Cancelled"),
-                format!("4 architecture/own-tests {HEAD} ci 1 Failed"),
+                format!("1 architecture/own-tests {newest} ci 3 Passed"),
+                format!("2 architecture/own-tests {newest} mutants 1 Active"),
+                format!("3 architecture/own-tests {newest} other 1 Cancelled"),
+                format!("4 architecture/own-tests {newest} ci 1 Failed"),
             ]
         );
         let held = |read: &Workflowed| {
@@ -319,11 +338,12 @@ fn the_head_of_a_remote_branch_is_the_oid_the_graph_named_or_nothing() {
             repository: gh.repository.clone(),
             directory: gh.directory.clone(),
         };
-        let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{HEAD}"}}}}}}}}}}"#);
+        let newest = Named::Newest;
+        let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{newest}"}}}}}}}}}}"#);
         let absent = r#"{"data":{"repository":{"ref":null}}}"#;
         let head: Found = gh.heard(&asking, &found)?;
         let none: Found = gh.heard(&asking, absent)?;
-        assert_eq!(head.head().map(|sha| sha.to_string()), Some(String::from(HEAD)));
+        assert_eq!(head.head().map(|sha| sha.to_string()), Some(newest.to_string()));
         assert_eq!(none.head(), None);
         Ok(())
     };
@@ -336,10 +356,8 @@ fn every_check_says_whether_it_passed_failed_or_is_still_waiting_and_which_job_l
         let gh = Gh::of()?;
         let asking =
             ChecksList { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
-        let printed = format!(
-            r#"[{{"name":"ci","bucket":"pass","link":"{LINK}"}},{{"name":"mutants","bucket":"fail","link":""}},{{"name":"lint","bucket":"pending","link":""}},{{"name":"fuzz","bucket":"skipping","link":""}},{{"name":"seed","bucket":"cancel","link":""}}]"#
-        );
-        let checks: Vec<Check> = gh.heard(&asking, &printed)?;
+        let printed = r#"[{"name":"ci","bucket":"pass","link":"https://github.com/Studio-Terza/meta-dev/actions/runs/4242/job/8484"},{"name":"mutants","bucket":"fail","link":""},{"name":"lint","bucket":"pending","link":""},{"name":"fuzz","bucket":"skipping","link":""},{"name":"seed","bucket":"cancel","link":""}]"#;
+        let checks: Vec<Check> = gh.heard(&asking, printed)?;
         let shown = |check: &Check| {
             check.made(|name| format!("{name} {:?} {:?}", check.state(), check.job().map(|job| job.to_string())))
         };

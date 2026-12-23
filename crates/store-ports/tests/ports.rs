@@ -2,24 +2,32 @@ use std::mem;
 
 use file_ports::Text;
 use newtype::Checked;
-use newtype_derive::{Newtype, Spelled};
+use newtype_derive::{Deserialize, Newtype, Spelled};
 use number_ports::{Count, Ordinal};
 use store_ports::{
     Cause, Column, ColumnFailure, Columns, Execute, Fetches, Integer, Prepared, Raw, Sql, StoreFailure, Value, Values,
     Written,
 };
+use toml_derive::Configured;
+use toml_ports::{Configured, Unread};
 
-const SELECT: Sql = Sql::new("SELECT name, tally, slots, area, gate, spare FROM held");
-const INSERT: Sql =
-    Sql::new("INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)");
+#[derive(Configured, Debug, serde::Deserialize)]
+#[configured("held.toml")]
+struct Said {
+    name: Name,
+    tally: Tally,
+    slots: Slots,
+    area: Text,
+    spare: Name,
+}
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Name(Text);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Tally(Count);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Slots(Ordinal);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
@@ -42,6 +50,8 @@ enum Unheld {
     Column(#[from] ColumnFailure),
     #[error(transparent)]
     Area(#[from] Unareaed),
+    #[error(transparent)]
+    Config(#[from] Unread),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,20 +130,15 @@ impl Fetches for Store {
 impl Execute for Store {
     fn executed(&mut self, sql: Sql, arguments: Vec<Value>) -> Result<Written, StoreFailure> {
         self.heard(Asked { sql, arguments });
-        Ok(Written::new(Count::new(1)))
+        Ok(Written::new(Count::of([sql])))
     }
 }
 
 impl Held {
     fn said() -> Result<Held, Unheld> {
-        Ok(Held {
-            name: Name::new(Text::from("the gate of a pull")),
-            tally: Tally::new(Count::new(7)),
-            slots: Slots::from_raw(Integer::new(3))?,
-            area: Area::try_new(Text::from("architecture"))?,
-            gate: Gate::Structural,
-            spare: Some(Name::new(Text::from("a spare name"))),
-        })
+        let Said { name, tally, slots, area, spare } = Said::configured()?;
+        let gate = Gate::Structural;
+        Ok(Held { name, tally, slots, area: Area::try_new(area)?, gate, spare: Some(spare) })
     }
 
     fn decoded(values: &mut Values) -> Result<Held, ColumnFailure> {
@@ -188,10 +193,11 @@ fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
         let bare = Held { spare: None, ..held.clone() };
         let mut store = Store::holding(vec![held.arguments(), bare.arguments()]);
         let mut empty = Store::holding(Vec::new());
-        let read = store.rows(Prepared::read(SELECT, held.arguments(), Held::decoded));
-        let none = empty.rows(Prepared::read(SELECT, Vec::new(), Held::decoded));
+        let select = Sql::new("SELECT name, tally, slots, area, gate, spare FROM held");
+        let read = store.rows(Prepared::read(select, held.arguments(), Held::decoded));
+        let none = empty.rows(Prepared::read(select, Vec::new(), Held::decoded));
         assert_eq!(read.map_err(|unread| unread.to_string()), Ok(vec![held.clone(), bare]));
-        assert_eq!(store.asked, [Asked { sql: SELECT, arguments: held.arguments() }]);
+        assert_eq!(store.asked, [Asked { sql: select, arguments: held.arguments() }]);
         assert_eq!(none.map_err(|unread| unread.to_string()), Ok(Vec::new()));
         Ok(())
     };
@@ -213,7 +219,7 @@ fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason()
         let short = vec![sound.iter().take(3).cloned().collect::<Vec<Value>>()];
         let read = |stored: Vec<Vec<Value>>| {
             let mut store = Store::holding(stored);
-            store.rows(Prepared::read(SELECT, Vec::new(), Held::decoded)).map_err(|unread| unread.to_string())
+            store.rows(Prepared::read(Sql::default(), Vec::new(), Held::decoded)).map_err(|unread| unread.to_string())
         };
         let unread = |why: &str| Err(format!("a stored column does not read back as its type: {why}"));
         let text = |said: &str| Value::Text(Text::from(said));
@@ -245,9 +251,11 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;
         let mut store = Store::holding(Vec::new());
-        let batches = [Prepared::written(INSERT, held.arguments()), Prepared::written(INSERT, Vec::new())];
+        let insert =
+            Sql::new("INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)");
+        let batches = [Prepared::written(insert, held.arguments()), Prepared::written(insert, Vec::new())];
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
-        let asked = [held.arguments(), Vec::new()].map(|arguments| Asked { sql: INSERT, arguments });
+        let asked = [held.arguments(), Vec::new()].map(|arguments| Asked { sql: insert, arguments });
         assert_eq!(written, Ok(Written::new(Count::new(2))));
         assert_eq!(store.asked, asked);
         Ok(())

@@ -1,3 +1,12 @@
+[home]
+start = '2026-12-02T00:00:00Z'
+directory = '/h'
+workspace = 'work'
+harness = 'tmp'
+agent = 'work/agent'
+searched = '/h/.cargo/bin:/usr/bin'
+rooted = ['--workspace', 'work', '--harness', 'tmp']
+
 [[story]]
 name = 'ingest reads each session once, a dry run writes nothing, and a grown transcript resumes'
 

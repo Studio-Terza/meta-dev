@@ -32,6 +32,7 @@ toml-derive = { path = "../toml-derive" }
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]
+derive_more.workspace = true
 failure-derive = { path = "../failure-derive" }
 test-failure = { path = "../test-failure" }
 

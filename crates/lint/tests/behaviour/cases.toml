@@ -1,0 +1,52 @@
+linted = '../.lint'
+workspace = 'work'
+rooted = ['--workspace', 'work']
+transcripts = 'home/.claude/projects'
+home = 'home'
+timeout = 300
+command = 'lint'
+queries = ['queries']
+timed = ['--timings', 'workspace']
+runs = [
+  ['workspace'],
+  ['nowhere', 'bad_manifest/notes'],
+  ['workspace/app', 'workspace/store-ports'],
+  ['queries'],
+]
+scored = [
+  ['--pipelines=tune', 'pipelines/gold.toml', 'pipelines/checkouts'],
+  ['--pipelines=test', 'pipelines/gold.toml', 'pipelines/checkouts'],
+  ['--pipelines=test', 'pipelines/gold.toml'],
+]
+
+[hooked]
+words = ['hook', 'pre-tool-use']
+edit = '{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}'
+garbage = 'not json'
+unfound = ['nowhere']
+clean = ['clean']
+
+[port]
+timed = ['--timings', 'workspace/store-ports']
+untimed = ['workspace/store-ports']
+refused = ['--timings', 'nowhere']
+
+[ingested]
+words = ['ingest']
+transcript = '11111111-2222-3333-4444-555555555555.jsonl'
+opened = '''
+{"type":"user","uuid":"1","parentUuid":null,"sessionId":"11111111-2222-3333-4444-555555555555","timestamp":"2026-01-01T00:00:01Z","origin":{"kind":"human"},"message":{"model":"claude","content":"words"}}
+{"type":"user","uuid":"2","parentUuid":null,"sessionId":"11111111-2222-3333-4444-555555555555","timestamp":"2026-01-01T00:00:02Z","origin":{"kind":"human"},"message":{"model":"claude","content":"words"}}
+'''
+added = '''
+{"type":"user","uuid":"3","parentUuid":null,"sessionId":"11111111-2222-3333-4444-555555555555","timestamp":"2026-01-01T00:00:03Z","origin":{"kind":"human"},"message":{"model":"claude","content":"words"}}
+'''
+
+[recalled]
+words = ['recall']
+checked = ['recall', '--check']
+transcript = '800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl'
+record = 'work/crates/design/recall.toml'
+rulings = 'work/.meta/agents/recall-rulings.json'
+unruled = '{"through":null,"nodes":[]}'
+measured = 'judged precision 0 per mille'

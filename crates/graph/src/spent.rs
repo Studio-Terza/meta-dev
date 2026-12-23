@@ -11,6 +11,7 @@ use variant_ports::Meaning;
 #[derive(
     strum::IntoStaticStr,
     strum::EnumMessage,
+    strum::VariantArray,
     Ours,
     Clone,
     Copy,

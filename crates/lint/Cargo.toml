@@ -51,6 +51,7 @@ number-ports = { path = "../number-ports" }
 serde.workspace = true
 scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
+toml-derive = { path = "../toml-derive" }
 transcript-ports = { path = "../transcript-ports" }
 
 [lints]

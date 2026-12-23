@@ -1,23 +1,16 @@
-mod ignored;
-
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::io;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
-use std::{io, thread};
 use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{
     Bytes, Disk, FileFailure, Files, Fit, Held, Kind, Location, LockFailure, Moment, Naming, Part, Pattern, Renaming,
     Rooting, Sight, Size, Text,
 };
-use invariants::Ignoring;
 use json_ports::Json;
 use scratch_ports::Scratch;
-
-use ignored::Ignored;
-
-struct Checks;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Met {
@@ -36,69 +29,55 @@ impl<Value> From<&Result<Value, FileFailure>> for Met {
     }
 }
 
-impl Checks {
-    fn kept(files: &(impl Files + Sync), root: &Location) -> Result<Passed, Failed> {
-        let contract = root.join("contract");
-        files.create_directories(&contract)?;
-        files.create_directories(&root.join("batch"))?;
-        let at = |name: &str| contract.join(name);
-        let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_ne!(files.write(&at("note.txt"), Bytes::from("longer than before"))?, note);
-        assert_eq!(files.write(&at("note.txt"), Bytes::from("written"))?, note);
-        assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
-        assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
-        assert_eq!(files.read_text(&at("note.txt"))?, Text::from("written"));
-        files.append(&at("log.txt"), &Bytes::from("one "))?;
-        files.append(&at("log.txt"), &Bytes::from("two"))?;
-        assert_eq!(files.read_text(&at("log.txt"))?, Text::new("one two".to_owned()));
-        files.write(&at("from.txt"), Bytes::from("copied"))?;
-        files.copy(&at("from.txt"), &at("to.txt"))?;
-        assert_eq!(files.read_text(&at("to.txt"))?, Text::new("copied".to_owned()));
-        files.create_directories(&at("outer/inner"))?;
-        files.write(&at("outer/inner/b.txt"), Bytes::from("b"))?;
-        files.write(&at("outer/a.txt"), Bytes::from("a"))?;
-        assert_eq!(files.kind(&at("outer/inner")), Kind::Directory);
-        let mut entries = files.entries(&at("outer"))?;
-        entries.sort();
-        assert_eq!(entries, vec![at("outer/a.txt"), at("outer/inner")]);
-        let resolved = || {
-            let real = files.canonical(&at("outer/a.txt"))?;
-            let dotted = files.canonical(&at("outer/./inner/../a.txt"))?;
-            assert_eq!(Met::from(&files.read(&at("outer"))), Met::Failed);
-            Ok([real, dotted])
-        };
-        let [real, dotted] = thread::scope(|scope| scope.spawn(resolved).join())
-            .ignoring(Ignored::Panicked)
-            .unwrap_or_else(|| Err(FileFailure::from(io::ErrorKind::Other)))?;
-        assert_eq!(dotted, real);
-        let absent = at("absent.txt");
-        let missing = [
-            Met::from(&files.read(&absent)),
-            Met::from(&files.read_text(&absent)),
-            Met::from(&files.entries(&absent)),
-            Met::from(&files.canonical(&absent)),
-            Met::from(&files.copy(&absent, &at("copy.txt"))),
-            Met::from(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
-        ];
-        assert_eq!((missing, files.kind(&absent)), ([Met::Missing; 6], Kind::Missing));
-        let binary = files.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
-        assert_eq!(Met::from(&binary.and_then(|_filed| files.read_text(&at("binary")))), Met::Failed);
-        let blocker = files.write(&at("blocker"), Bytes::from(""));
-        assert_eq!(Met::from(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), Met::Failed);
-        files.write(&at("here.txt"), Bytes::from("here"))?;
-        assert_eq!(files.kind(&at("here.txt")), Kind::File);
-        let here = files.canonical(&at("here.txt"))?;
-        Passed::all([
-            Passed::equal(&here.name(Naming::Whole), &Some(Location::from("here.txt"))),
-            Batches::on(files, &root.join("batch")),
-        ])
-    }
+#[test]
+fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<Passed, Failed> {
+    let scratch = Scratch::made()?;
+    let at = |name: &str| scratch.root().join(name);
+    let note = Disk.write(&at("note.txt"), Bytes::from("written"))?;
+    assert_ne!(Disk.write(&at("note.txt"), Bytes::from("longer than before"))?, note);
+    assert_eq!(Disk.write(&at("note.txt"), Bytes::from("written"))?, note);
+    assert_eq!(Disk.size(&at("note.txt"))?, Size::new(7));
+    assert_eq!(Disk.read(&at("note.txt"))?, Bytes::from("written"));
+    assert_eq!(Disk.read_text(&at("note.txt"))?, Text::from("written"));
+    Disk.append(&at("log.txt"), &Bytes::from("one "))?;
+    Disk.append(&at("log.txt"), &Bytes::from("two"))?;
+    assert_eq!(Disk.read_text(&at("log.txt"))?, Text::new("one two".to_owned()));
+    Disk.write(&at("from.txt"), Bytes::from("copied"))?;
+    Disk.copy(&at("from.txt"), &at("to.txt"))?;
+    assert_eq!(Disk.read_text(&at("to.txt"))?, Text::new("copied".to_owned()));
+    Disk.create_directories(&at("outer/inner"))?;
+    Disk.write(&at("outer/inner/b.txt"), Bytes::from("b"))?;
+    Disk.write(&at("outer/a.txt"), Bytes::from("a"))?;
+    assert_eq!(Disk.kind(&at("outer/inner")), Kind::Directory);
+    let mut entries = Disk.entries(&at("outer"))?;
+    entries.sort();
+    assert_eq!(entries, vec![at("outer/a.txt"), at("outer/inner")]);
+    assert_eq!(Disk.canonical(&at("outer/./inner/../a.txt"))?, Disk.canonical(&at("outer/a.txt"))?);
+    assert_eq!(Met::from(&Disk.read(&at("outer"))), Met::Failed);
+    let binary = Disk.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
+    assert_eq!(Met::from(&binary.and_then(|_filed| Disk.read_text(&at("binary")))), Met::Failed);
+    let blocker = Disk.write(&at("blocker"), Bytes::from(""));
+    assert_eq!(Met::from(&blocker.and_then(|_filed| Disk.create_directories(&at("blocker/inner")))), Met::Failed);
+    Disk.write(&at("here.txt"), Bytes::from("here"))?;
+    assert_eq!(Disk.kind(&at("here.txt")), Kind::File);
+    Passed::equal(&Disk.canonical(&at("here.txt"))?.name(Naming::Whole), &Some(Location::from("here.txt")))
 }
 
 #[test]
-fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<Passed, Failed> {
-    let disk = Scratch::made()?;
-    Checks::kept(&Disk, &disk.root())
+fn disk_misses_every_question_about_an_absent_file() -> Result<Passed, Failed> {
+    let scratch = Scratch::made()?;
+    let at = |name: &str| scratch.root().join(name);
+    let absent = at("absent.txt");
+    let missing = [
+        Met::from(&Disk.read(&absent)),
+        Met::from(&Disk.read_text(&absent)),
+        Met::from(&Disk.entries(&absent)),
+        Met::from(&Disk.canonical(&absent)),
+        Met::from(&Disk.size(&absent)),
+        Met::from(&Disk.copy(&absent, &at("copy.txt"))),
+        Met::from(&Disk.write(&at("absent/inside.txt"), Bytes::from("x"))),
+    ];
+    Passed::equal(&(missing, Disk.kind(&absent)), &([Met::Missing; 7], Kind::Missing))
 }
 
 #[test]
@@ -288,26 +267,6 @@ fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<Pa
     ])
 }
 
-struct Batches;
-
-impl Batches {
-    fn on(files: &impl Files, root: &Location) -> Result<Passed, Failed> {
-        files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
-        assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
-        Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
-    }
-}
-
-struct Written;
-
-impl Written {
-    const AFTER: Duration = Duration::from_hours(490_896);
-
-    fn after() -> Moment {
-        Moment::from(SystemTime::UNIX_EPOCH + Written::AFTER)
-    }
-}
-
 #[test]
 fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
@@ -315,16 +274,9 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     Disk.write(&written, Bytes::from("now"))?;
     let stamps = Disk.stamps(&written)?;
     let absent = Met::from(&Disk.stamps(&scratch.root().join("absent.txt")));
-    let dated = [stamps.born, stamps.touched].map(|moment| moment > Written::after());
+    let after = Moment::from(SystemTime::UNIX_EPOCH + Duration::from_hours(490_896));
+    let dated = [stamps.born, stamps.touched].map(|moment| moment > after);
     Passed::equal(&(dated, absent), &([true, true], Met::Missing))
-}
-
-struct Tails;
-
-impl Tails {
-    fn of(files: &impl Files, path: &Location, offset: Size) -> Option<Bytes> {
-        files.read_from(path, offset).ignoring(Ignored::Failing)
-    }
 }
 
 #[test]
@@ -332,10 +284,9 @@ fn read_from_returns_the_bytes_after_the_offset() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let path = scratch.root().join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &path, Size::new(at))).collect();
-    let wanted: Vec<Option<Bytes>> =
-        (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
-    Passed::equal(&tails, &wanted)
+    let tails = (0..16).map(|at| Disk.read_from(&path, Size::new(at)));
+    let wanted: Vec<Bytes> = (0..16_usize).map(|at| Bytes::from("0123456789".get(at..).unwrap_or_default())).collect();
+    Passed::equal(&tails.collect::<Result<Vec<Bytes>, FileFailure>>()?, &wanted)
 }
 
 #[test]
@@ -344,14 +295,11 @@ fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Re
     let path = scratch.root().join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
     let tailed = |length: u64| Disk.tail(&path, Size::new(length));
-    let tails = [3, 10, 16].map(|length| tailed(length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
+    let [short, whole, long] = [tailed(3)?, tailed(10)?, tailed(16)?].map(|trailing| trailing.bytes);
     let stamps = tailed(0)?.stamps;
     let absent = Met::from(&Disk.tail(&scratch.root().join("absent.txt"), Size::new(1)));
     Passed::all([
-        Passed::equal(
-            &tails,
-            &[Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))],
-        ),
+        Passed::equal(&[short, whole, long], &["789", "0123456789", "0123456789"].map(Bytes::from)),
         Passed::equal(&(stamps, absent), &(Disk.stamps(&path)?, Met::Missing)),
     ])
 }
