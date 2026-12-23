@@ -479,7 +479,7 @@ impl Request for Spawn {
 
     fn asked(&self, _: Wall) -> Asked {
         let Spawn { program, arguments, directory: File(directory) } = self.clone();
-        let call = Call::new(program, arguments, directory, Timeout::new(u32::MAX));
+        let call = Call::new(program, arguments, directory, Timeout::longest());
         Asked::Ran(vec![call.printing(Output::Inherited)])
     }
 

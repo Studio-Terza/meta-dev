@@ -19,3 +19,5 @@ core/src/lib.rs:24: nested names bool, a type we do not own; take or give one of
 core/src/lib.rs:34: measured names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 word-ports/src/lib.rs:5: Pair names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 word-ports/src/lib.rs:14: spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+core/src/lib.rs:35: u32 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive

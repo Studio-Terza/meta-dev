@@ -4,20 +4,20 @@ Failed
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000002","words":"this file is a mess","path":"src/held.rs","item":null,"fixed":null},"shown":"src/held.rs","standing":{"flagged":["no_dyn"]}}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000004","words":"the missing thing smells","path":"src/plain.rs","item":"Missing","fixed":null},"shown":"src/plain.rs","standing":"unplaced"}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000005","words":"this module should go","path":"src/gone.rs","item":"Gone","fixed":null},"shown":"src/gone.rs","standing":"gone"}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000010","words":"a limit as a number is sus","path":"src/kinds.rs","item":"LIMIT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000010","words":"a limit as a number is sus","path":"src/kinds.rs","item":"LIMIT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["written_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000011","words":"one choice is no choice","path":"src/kinds.rs","item":"Choice","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000012","words":"free fns are banned","path":"src/kinds.rs","item":"chosen","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["no_free_fns"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000013","words":"macros hide code","path":"src/kinds.rs","item":"made","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["public_surface"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["written_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["hidden_types","foreign_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["foreign_leaves"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["written_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000019","words":"associated types hide the type","path":"src/kinds.rs","item":"Unit","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["foreign_leaves"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000023","words":"four is a magic number","path":"src/impls.rs","item":"SIDES","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves","written_leaves"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves","written_leaves"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000023","words":"four is a magic number","path":"src/impls.rs","item":"SIDES","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["written_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000006","words":"tests duping prod flow","path":"src/lib.rs","item":"whole","fixed":752},"shown":"src/lib.rs","standing":{"fixed":752}}
 --- err
@@ -48,3 +48,11 @@ src/kinds.rs:26: Both names u8, a type we do not own; take or give one of our ow
 src/kinds.rs:27: Both names u16, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/kinds.rs:37: sides names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/plain.rs:1: Plain names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/impls.rs:4: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+src/impls.rs:4: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/kinds.rs:1: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+src/kinds.rs:1: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/kinds.rs:21: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+src/kinds.rs:21: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/kinds.rs:33: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

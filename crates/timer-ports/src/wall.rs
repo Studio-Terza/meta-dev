@@ -19,6 +19,13 @@ pub struct Wall(i64);
 #[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
+impl Timeout {
+    #[must_use]
+    pub fn longest() -> Timeout {
+        Timeout(u32::MAX)
+    }
+}
+
 #[derive(Newtype, Arbitrary, Deserialize, Display, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Wall)]
 pub struct Pause(u32);

@@ -91,6 +91,19 @@ tests/forged.rs:10: zeroed names ExitCode, a type we do not own; take or give on
 tests/forged.rs:10: zeroed names Error, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 tests/forged.rs:15: failing names ExitCode, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 tests/forged.rs:15: failing names Error, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/lib.rs:15: a truth value is written in code; say what was found with a variant of an enum
+src/lib.rs:16: a truth value is written in code; say what was found with a variant of an enum
+src/lib.rs:20: a truth value is written in code; say what was found with a variant of an enum
+src/lib.rs:27: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:28: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:30: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:30: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:36: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:38: a truth value is written in code; say what was found with a variant of an enum
+src/lib.rs:46: a truth value is written in code; say what was found with a variant of an enum
+src/lib.rs:54: a truth value is written in code; say what was found with a variant of an enum
+src/trait_impl.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 a check parses: no affordance gives back the type it was given behind an Option or a Result:
 src/lib.rs:27: found gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value
 src/lib.rs:28: witnessed gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

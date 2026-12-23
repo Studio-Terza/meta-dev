@@ -1,0 +1,10 @@
+[package]
+name = "word-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::string"]
+
+[lib]
+test = false
+doctest = false
+bench = false

@@ -28,6 +28,21 @@ src/lib.rs:11: Area names u32, a type we do not own; take or give one of our own
 src/lib.rs:27: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/lib.rs:29: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:41: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:45: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:51: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:55: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:61: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:67: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:71: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:77: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:105: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:109: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:113: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:127: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:131: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 src/lib.rs:34: as_ref hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 src/lib.rs:40: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

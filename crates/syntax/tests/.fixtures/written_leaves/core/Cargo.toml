@@ -1,0 +1,10 @@
+[package]
+name = "core"
+
+[dependencies]
+word-ports = { path = "../word-ports" }
+
+[lib]
+test = false
+doctest = false
+bench = false

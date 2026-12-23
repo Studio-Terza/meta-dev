@@ -104,13 +104,14 @@ impl<Key: Ord, Value: Measure> Measure for BTreeMap<Key, Value> {
     fn total(all: impl IntoIterator<Item = BTreeMap<Key, Value>>) -> BTreeMap<Key, Value> {
         let mut held: Vec<(Key, Value)> = all.into_iter().flatten().collect();
         held.sort_by(|one, two| one.0.cmp(&two.0));
-        let runs: Vec<usize> = held.chunk_by(|one, two| one.0 == two.0).map(<[(Key, Value)]>::len).collect();
-        let grouped = runs.into_iter().scan(held.into_iter(), |pairs, run| {
-            let mut group: Vec<(Key, Value)> = pairs.take(run).collect();
-            let (key, last) = group.pop()?;
-            let earlier: Value = Measure::total(group.into_iter().map(|pair| pair.1));
-            Some((key, earlier.joined(last)))
-        });
-        grouped.collect()
+        let mut pairs = held.into_iter().peekable();
+        let mut run = || {
+            let first = pairs.next()?;
+            let second = pairs.next_if(|pair| pair.0 == first.0);
+            let same: Vec<(Key, Value)> =
+                iter::successors(second, |last| pairs.next_if(|pair| pair.0 == last.0)).collect();
+            Some((first.0, Measure::total(iter::once(first.1).chain(same.into_iter().map(|pair| pair.1)))))
+        };
+        iter::successors(run(), |_earlier| run()).collect()
     }
 }

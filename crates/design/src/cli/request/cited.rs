@@ -86,9 +86,9 @@ impl Delivered {
 
 impl MessageRef {
     pub fn found<'said>(&self, owners: &'said [Said]) -> Option<&'said Said> {
-        let short: &str = self.0.as_ref();
-        let prefixed = |uuid: &Uuid| uuid.said(|whole| whole.as_ref().get(..short.len()) == Some(short));
-        owners.iter().find(|said| said.made(|uuid, _at, _body| prefixed(uuid)))
+        let shortened = |whole: &Text| Short::read(whole).is_some_and(|short| short.head == self.0);
+        let named = |uuid: &Uuid| uuid.said(|whole| *whole == self.0 || shortened(whole));
+        owners.iter().find(|said| said.made(|uuid, _at, _body| named(uuid)))
     }
 }
 

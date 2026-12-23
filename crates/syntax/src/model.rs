@@ -129,6 +129,14 @@ struct Branch {
 struct Branches(Vec<Branch>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Written {
+    Constant,
+    Flag,
+    Number,
+    Text,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Assigned {
     Local,
     Held,
@@ -403,6 +411,16 @@ impl IntoIterator for Imports {
 
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+
+impl From<&Lit> for Written {
+    fn from(literal: &Lit) -> Written {
+        match literal {
+            Lit::Bool(_) => Written::Flag,
+            Lit::Int(_) | Lit::Float(_) | Lit::Byte(_) => Written::Number,
+            _ => Written::Text,
+        }
     }
 }
 

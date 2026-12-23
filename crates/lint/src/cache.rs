@@ -17,7 +17,7 @@ pub enum Recording {
     Recorded,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 enum Placed {
     #[strum(serialize = ".sqlx")]
     Queries,
@@ -66,7 +66,7 @@ pub enum Drift {
 
 impl From<Placed> for Location {
     fn from(placed: Placed) -> Location {
-        Location::from(<&str>::from(placed))
+        Location::from(&Text::told(&placed))
     }
 }
 

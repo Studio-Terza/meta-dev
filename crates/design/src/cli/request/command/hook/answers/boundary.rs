@@ -8,7 +8,7 @@ use file_ports::{Joint, Location, Text};
 use invariants::Ignoring;
 use json_derive::Ours;
 use newtype_derive::{Display, Measure, Newtype};
-use number_ports::Count;
+use number_ports::{Count, Ordinal};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 
@@ -202,14 +202,16 @@ impl Answers {
 
     pub fn shown(self) -> Option<Shown> {
         self.quotes.first()?;
-        let home =
-            |quote: &Quote| quote.made(|uuid, _at| self.shelves.iter().position(|shelf| shelf.quotes.contains(uuid)));
-        let section = |at: Option<usize>, titled: &Heading| {
+        let placed = || Ordinal::every().zip(&self.shelves);
+        let home = |quote: &Quote| {
+            quote.made(|uuid, _when| placed().find(|(_at, shelf)| shelf.quotes.contains(uuid)).map(|(at, _shelf)| at))
+        };
+        let section = |at: Option<Ordinal>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
             let cited: Vec<Cited> = lines.map(|quote| Cited(Text::told(&quote.cited()))).collect();
             cited.first().map(|_first| Text::told(&Section { titled, lines: Joint::Lines.joining(&cited) }))
         };
-        let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
+        let shelved = placed().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
         let unfiled = section(None, &Heading::new(Text::told(&Unfiled)));
         Some(Shown::said(Shelved(Joint::Run.joining(shelved.chain(unfiled)))))
     }

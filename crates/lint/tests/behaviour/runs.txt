@@ -42,6 +42,8 @@ workspace/app/src/lib.rs:1: nested is exported but no other crate names it; expo
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
 workspace/app/tests/suite/ports.rs:2: names std::process::Command, which store-ports claims; keep each foreign interface in one port crate, and have the others use that port
+no primitive is written in a body outside a port, and no constant or static anywhere:
+workspace/app/tools/run.rs:2: a truth value is written in code; say what was found with a variant of an enum
 $ design lint nowhere bad_manifest/notes
 Failed
 --- out
@@ -88,6 +90,8 @@ workspace/app/Cargo.toml:1: 26 of 69 lines are tests, at most 180 in a thousand 
 a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
+no primitive is written in a body outside a port, and no constant or static anywhere:
+workspace/app/tools/run.rs:2: a truth value is written in code; say what was found with a variant of an enum
 $ design lint queries
 Failed
 --- out

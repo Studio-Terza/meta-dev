@@ -48,3 +48,21 @@ src/reassigned.rs:6: g names u8, a type we do not own; take or give one of our o
 src/tail.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/tail.rs:1: f names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/traited.rs:2: total names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/dropped.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/early.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/early.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/early.rs:5: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/loops.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/loops.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/loops.rs:3: a truth value is written in code; say what was found with a variant of an enum
+src/loops.rs:7: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/mutated.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/reassigned.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/reassigned.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/reassigned.rs:7: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/reassigned.rs:8: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/tail.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/tail.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/traited.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/traited.rs:4: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

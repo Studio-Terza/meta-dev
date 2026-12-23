@@ -14,6 +14,36 @@ pub(crate) enum Standard {
     Flag,
     #[strum(serialize = "primitive::str")]
     Str,
+    #[strum(serialize = "primitive::char")]
+    Char,
+    #[strum(serialize = "primitive::f32")]
+    F32,
+    #[strum(serialize = "primitive::f64")]
+    F64,
+    #[strum(serialize = "primitive::i8")]
+    I8,
+    #[strum(serialize = "primitive::i16")]
+    I16,
+    #[strum(serialize = "primitive::i32")]
+    I32,
+    #[strum(serialize = "primitive::i64")]
+    I64,
+    #[strum(serialize = "primitive::i128")]
+    I128,
+    #[strum(serialize = "primitive::isize")]
+    Isize,
+    #[strum(serialize = "primitive::u8")]
+    U8,
+    #[strum(serialize = "primitive::u16")]
+    U16,
+    #[strum(serialize = "primitive::u32")]
+    U32,
+    #[strum(serialize = "primitive::u64")]
+    U64,
+    #[strum(serialize = "primitive::u128")]
+    U128,
+    #[strum(serialize = "primitive::usize")]
+    Usize,
     #[strum(serialize = "primitive::tuple")]
     Tuple,
     #[strum(serialize = "primitive::unit")]
@@ -103,7 +133,8 @@ pub(crate) enum Standard {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Seen {
+pub(crate) enum Seen {
+    Primitive,
     Preluded,
     Imported,
 }
@@ -117,7 +148,7 @@ enum Library {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct Prelude(BTreeMap<Named, Vec<Named>>);
+pub(crate) struct Prelude(BTreeMap<Named, Standard>);
 
 impl Standard {
     fn path(self) -> Vec<Named> {
@@ -129,8 +160,26 @@ impl Standard {
         Item::standard().below(kind, &self.path())
     }
 
-    fn seen(self) -> Seen {
+    pub(crate) fn seen(self) -> Seen {
         match self {
+            Standard::Flag
+            | Standard::Str
+            | Standard::Text
+            | Standard::Char
+            | Standard::F32
+            | Standard::F64
+            | Standard::I8
+            | Standard::I16
+            | Standard::I32
+            | Standard::I64
+            | Standard::I128
+            | Standard::Isize
+            | Standard::U8
+            | Standard::U16
+            | Standard::U32
+            | Standard::U64
+            | Standard::U128
+            | Standard::Usize => Seen::Primitive,
             Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure | Standard::Never => {
                 Seen::Imported
             }
@@ -141,18 +190,26 @@ impl Standard {
 
 impl Prelude {
     pub(crate) fn read() -> Prelude {
-        let paths = Standard::every().into_iter().filter(|known| known.seen() == Seen::Preluded).map(Standard::path);
-        Prelude(paths.filter_map(|path| Some((path.last()?.clone(), path))).collect())
+        let seen = Standard::every().into_iter().filter(|known| known.seen() != Seen::Imported);
+        Prelude(seen.filter_map(|known| Some((known.path().last()?.clone(), known))).collect())
     }
 
     pub(crate) fn item(&self, kind: Kind, krate: &Named, names: &[Named]) -> Item {
         let library: Option<Library> = krate.as_ref().parse().ignoring(Ignored::Unknown);
         let foreign = || library.map_or_else(|| Item::krate(krate), |_std| Item::standard());
-        let lone = names.is_empty().then_some(kind).filter(|spoken| matches!(spoken, Kind::Type | Kind::Trait));
-        let known = |spoken: Kind| {
-            let homed = self.0.get(krate).map(|path| Item::standard().below(spoken, path));
-            homed.unwrap_or_else(|| Item::preluded(Step::of(spoken, krate)))
-        };
-        lone.map_or_else(|| foreign().below(kind, names), known)
+        let known = self.0.get(krate).copied();
+        match (names.split_last(), kind) {
+            (None, Kind::Type | Kind::Trait) => {
+                known.map_or_else(|| Item::preluded(Step::of(kind, krate)), |held| held.item(kind))
+            }
+            (Some((last, _above)), _) => {
+                let primitive = known.filter(|held| held.seen() == Seen::Primitive);
+                primitive.map_or_else(
+                    || foreign().below(kind, names),
+                    |held| held.item(Kind::Type).stepping([Step::of(kind, last)]),
+                )
+            }
+            (None, _) => foreign().below(kind, names),
+        }
     }
 }

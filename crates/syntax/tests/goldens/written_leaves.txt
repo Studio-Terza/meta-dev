@@ -1,0 +1,23 @@
+Failed
+--- out
+--- err
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+core/src/lib.rs:54: names std::string, which word-ports claims; keep each foreign interface in one port crate, and have the others use that port
+one edge between two nodes: a type has at most one method of each shape:
+core/src/lib.rs:33: Report has 4 edges of one shape: inherent formatted at core/src/lib.rs:33, inherent joined at core/src/lib.rs:53, inherent longest at core/src/lib.rs:48, inherent titled at core/src/lib.rs:29; keep one method per shape: merge them, or name what differs in a type or a trait
+no primitive is written in a body outside a port, and no constant or static anywhere:
+core/src/lib.rs:3: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+core/src/lib.rs:5: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+core/src/lib.rs:8: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+core/src/lib.rs:25: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+core/src/lib.rs:30: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+core/src/lib.rs:34: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+core/src/lib.rs:39: a truth value is written in code; say what was found with a variant of an enum
+core/src/lib.rs:40: a truth value is written in code; say what was found with a variant of an enum
+core/src/lib.rs:45: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+core/src/lib.rs:49: usize is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+core/src/lib.rs:50: u32 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+core/src/lib.rs:54: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+word-ports/src/lib.rs:7: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+core/src/lib.rs:57: whole hands out Vec, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

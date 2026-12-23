@@ -1,7 +1,7 @@
 use std::{iter, mem, vec};
 
 use crate::measure::Measure;
-use crate::walk::{Frontier, Walk, Walked};
+use crate::walk::{Frontier, Stepping, Walk, Walked};
 
 #[derive(Debug)]
 struct Carrying<Item> {
@@ -57,11 +57,16 @@ impl<Item> Gathered<Item> {
 
 impl<Item> Measure for Gathered<Item> {
     fn joined(self, other: Gathered<Item>) -> Gathered<Item> {
-        let mut held = self;
-        let later = other.0.into_iter().rev().flatten();
-        let gathered = later.map(|chunk| held.gathering(chunk));
-        let _settled: usize = gathered.count();
-        held
+        Walk::stepped(self, other.0.into_iter().rev().flatten())
+    }
+}
+
+impl<Item> Stepping for Gathered<Item> {
+    type Item = Vec<Item>;
+
+    fn stepped(mut self, chunk: Vec<Item>) -> Gathered<Item> {
+        self.gathering(chunk);
+        self
     }
 }
 

@@ -10,6 +10,9 @@ one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:16: Label has 2 edges of one shape: inherent counted at src/lib.rs:16, AsRef as_ref at src/lib.rs:50; keep one method per shape: merge them, or name what differs in a type or a trait
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/lib.rs:1: Count names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/lib.rs:21: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:45: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 src/lib.rs:16: counted hands out Count, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 src/lib.rs:26: stock hands out Vec, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

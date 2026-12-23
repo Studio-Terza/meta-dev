@@ -13,3 +13,5 @@ provider/src/inner.rs:9: own is exported but no other crate names it; export it 
 provider/src/shapes.rs:1: Shape is exported but no other crate names it; export it when a user appears
 provider/src/shapes.rs:2: deeper is exported but no other crate names it; export it when a user appears
 unused/src/lib.rs:1: Nobody is exported but no other crate names it; export it when a user appears
+no primitive is written in a body outside a port, and no constant or static anywhere:
+consumer/src/lib.rs:7: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

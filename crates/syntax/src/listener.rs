@@ -8,10 +8,10 @@ use pipeline::{Gathered, Measure};
 use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute as RawAttribute, BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprWhile,
-    ImplItem, ImplItemFn, Item as RawItem, ItemEnum, ItemFn, ItemImpl, ItemMacro, ItemMod, ItemStruct, ItemTrait,
-    ItemTraitAlias, ItemType, ItemUnion, ItemUse, LifetimeParam, Macro, Path, Stmt, TraitItem, TraitItemFn,
-    TypeTraitObject, VisRestricted,
+    Attribute as RawAttribute, BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLit, ExprLoop,
+    ExprWhile, ImplItem, ImplItemConst, ImplItemFn, Item as RawItem, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMacro,
+    ItemMod, ItemStatic, ItemStruct, ItemTrait, ItemTraitAlias, ItemType, ItemUnion, ItemUse, LifetimeParam, Macro,
+    Path, Stmt, TraitItem, TraitItemConst, TraitItemFn, TypePath, TypeTraitObject, VisRestricted,
 };
 
 use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Writing, Written as Reached};
@@ -22,7 +22,7 @@ use crate::ignored::Ignored;
 use crate::known::Known;
 use crate::model::{
     Assigned, Attribute, Attributes, Bound, Constructor, Field, Generics, Header, Import, Imports, Leaf, Leaves, Reach,
-    Signature, Word,
+    Signature, Word, Written,
 };
 use crate::named::Named;
 use crate::parsed::Parsed;
@@ -581,6 +581,30 @@ impl<'ast> Visit<'ast> for Listener {
         visit::visit_trait_item_fn(self, function);
     }
 
+    fn visit_item_const(&mut self, item: &'ast ItemConst) {
+        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        visit::visit_item_const(self, item);
+    }
+
+    fn visit_item_static(&mut self, item: &'ast ItemStatic) {
+        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        visit::visit_item_static(self, item);
+    }
+
+    fn visit_impl_item_const(&mut self, item: &'ast ImplItemConst) {
+        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        visit::visit_impl_item_const(self, item);
+    }
+
+    fn visit_trait_item_const(&mut self, item: &'ast TraitItemConst) {
+        self.uttered(Said::Wrote(Written::Constant), Line::from(item.ident.span()));
+        visit::visit_trait_item_const(self, item);
+    }
+
+    fn visit_expr_lit(&mut self, literal: &'ast ExprLit) {
+        self.uttered(Said::Wrote(Written::from(&literal.lit)), Line::of(literal));
+    }
+
     fn visit_block(&mut self, block: &'ast Block) {
         let last = block.stmts.len().checked_sub(1);
         let dropped = block.stmts.iter().enumerate().filter_map(|(at, statement)| match statement {
@@ -653,6 +677,17 @@ impl<'ast> Visit<'ast> for Listener {
     fn visit_type_trait_object(&mut self, object: &'ast TypeTraitObject) {
         object.dyn_token.map_or_default(|keyword| self.uttered(Said::Erased, Line::from(keyword.span)));
         visit::visit_type_trait_object(self, object);
+    }
+
+    fn visit_type_path(&mut self, typed: &'ast TypePath) {
+        let spelling = match (self.part, self.reading) {
+            (Part::Body, Reading::Written) => Some(Spelling::from(&typed.path)),
+            (Part::Signature, _) | (Part::Body, Reading::Quoted) => None,
+        };
+        let lone = spelling.filter(|spelled| spelled.names.len() == 1);
+        let named = lone.and_then(|spelled| self.naming(&spelled, Kind::Type, self.module(), Relation::Names));
+        self.told(Vec::from_iter(named));
+        visit::visit_type_path(self, typed);
     }
 
     fn visit_path(&mut self, path: &'ast Path) {

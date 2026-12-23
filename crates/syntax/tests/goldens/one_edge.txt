@@ -41,6 +41,19 @@ src/lib.rs:88: one names u8, a type we do not own; take or give one of our own t
 src/lib.rs:97: Told names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:107: Told names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:116: Keeper names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/lib.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:16: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:28: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:34: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:40: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:48: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:54: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:63: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:72: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:79: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:120: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:124: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 src/lib.rs:19: total hands out usize, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 src/lib.rs:23: into_total hands out usize, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

@@ -18,3 +18,8 @@ clock-ports/src/lib.rs:1: impl Ask by hand; derive it, or implement it in the cr
 clock-ports/src/lib.rs:17: impl Real by hand; derive it, or implement it in the crate that defines the trait
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 store-ports/src/lib.rs:5: FileStore names File, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+app/src/lib.rs:3: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+app/src/lib.rs:5: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+expander/src/lib.rs:3: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+expander/src/reading.rs:1: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

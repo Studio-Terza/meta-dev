@@ -16,3 +16,5 @@ exporter/src/inner.rs:16: try_from names u8, a type we do not own; take or give 
 exporter/src/lib.rs:9: derive_used names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 exporter/src/lib.rs:9: derive_used names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 user/src/lib.rs:6: expansion names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+exporter/src/inner.rs:38: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

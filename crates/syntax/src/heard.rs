@@ -10,7 +10,7 @@ use crate::claims::{Claim, Item, Kind, Step};
 use crate::finding::Line;
 use crate::ignored::Ignored;
 use crate::known::Known;
-use crate::model::Reach;
+use crate::model::{Reach, Written};
 use crate::named::Named;
 use crate::tree::Filed;
 use crate::workspace::{CrateKind, Folder, Package};
@@ -67,6 +67,7 @@ pub(crate) enum Said {
     Looped(Looping),
     Nested,
     Unanswered,
+    Wrote(Written),
 }
 
 #[derive(Clone, Debug)]

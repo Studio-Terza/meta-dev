@@ -30,5 +30,9 @@ src/untyped.rs:8: Loose names Value, a type we do not own; take or give one of o
 src/untyped.rs:12: absent names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/untyped.rs:18: Kept names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/untyped.rs:21: After names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+no primitive is written in a body outside a port, and no constant or static anywhere:
+src/erased.rs:11: u8 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+src/erased.rs:15: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+src/erased.rs:15: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 src/untyped.rs:12: absent hands out Value, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
