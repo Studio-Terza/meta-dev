@@ -3,24 +3,25 @@ use std::sync::Arc;
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Step};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{
-    Alias, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Signature, Spoken, Struct, Trait, Type,
+    Alias, Constructor, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Path, Signature, Spoken,
+    Struct, Trait, Tuple, Type,
 };
 use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
 use crate::source::{Opened, Source};
+use crate::standard::Standard;
 use crate::workspace::Package;
 
 #[derive(Clone, Debug)]
 struct Naming {
     item: Item,
     anchor: Anchor,
-    marks: Vec<Step>,
-    applied: Option<Mark>,
+    address: Vec<Step>,
 }
 
 #[derive(Clone, Debug)]
@@ -57,57 +58,79 @@ impl OneEdge<'_> {
     fn owning(&self, ty: Type<'_>) -> Option<Item> {
         let leaves = ty.bare().leaves();
         let (head, arguments) = leaves.split_first()?;
-        let node = self.opened.reached(Kind::Type, &self.opened.spelling(head.path.rooting(), &head.path.spelled())?);
-        let given = arguments.iter().filter_map(|leaf| leaf.path.spelled().pop());
+        let node = match head.made {
+            Constructor::Named(path) => {
+                self.opened.reached(Kind::Type, &self.opened.spelling(path.rooting(), &path.spelled())?)
+            }
+            Constructor::Tupled(tuple) => OneEdge::tupled(tuple),
+        };
+        let given = arguments.iter().filter_map(|leaf| match leaf.made {
+            Constructor::Named(path) => path.spelled().pop(),
+            Constructor::Tupled(tuple) => Some(OneEdge::tupled(tuple).naming(Named::clone)),
+        });
         Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
     }
 
-    fn naming(&self, kind: Kind, scoped: &Scoped, leaf: &Leaf<'_>) -> Option<Naming> {
-        let spelled = leaf.path.spelled();
+    fn tupled(tuple: Tuple<'_>) -> Item {
+        let known = match tuple.width() {
+            0 => Standard::Unit,
+            _several => Standard::Tuple,
+        };
+        known.item(Kind::Type)
+    }
+
+    fn naming(&self, scoped: &Scoped, leaf: &Leaf<'_>) -> Option<Naming> {
+        let kind = match leaf.spoken {
+            Spoken::Trait => Kind::Trait,
+            Spoken::Type => Kind::Type,
+        };
+        let marks = leaf.borrows.iter().map(|borrowed| Step::Marked(borrowed.mark()));
+        let address: Vec<Step> = leaf.at.iter().copied().map(Step::Spot).chain(marks).collect();
+        match leaf.made {
+            Constructor::Named(path) => self.reaching(kind, scoped, path, address),
+            Constructor::Tupled(tuple) => Some(Naming { item: OneEdge::tupled(tuple), anchor: Anchor::Known, address }),
+        }
+    }
+
+    fn reaching(&self, kind: Kind, scoped: &Scoped, path: Path<'_>, address: Vec<Step>) -> Option<Naming> {
+        let spelled = path.spelled();
         let (first, rest) = spelled.split_first()?;
-        let marks: Vec<Step> = leaf.borrows.iter().map(|borrowed| Step::Marked(borrowed.mark())).collect();
-        let applied = leaf.path.applied().map(|_argument| Mark::Applied);
         let own = Some(first.read()).filter(|written| *written == OneEdge::SELF);
         let grown = scoped.parameters.iter().position(|parameter| parameter == first);
         let bound = own.map(|_own| scoped.owner.clone()).or_else(|| grown.map(Item::parameter));
         let within = bound.map(|held| {
             let deeper = rest.iter().map(|named| Step::of(kind, named));
-            Naming { item: held.stepping(deeper), anchor: Anchor::Known, marks: marks.clone(), applied }
+            Naming { item: held.stepping(deeper), anchor: Anchor::Known, address: address.clone() }
         });
         let reached = || {
-            let path = self.opened.spelling(leaf.path.rooting(), &spelled)?;
-            let item = self.source.item(kind, &path.names);
-            Some(Naming { item, anchor: Anchor::Written(path.writing), marks, applied })
+            let written = self.opened.spelling(path.rooting(), &spelled)?;
+            let item = self.source.item(kind, &written.names);
+            Some(Naming { item, anchor: Anchor::Written(written.writing), address })
         };
         within.map_or_else(reached, Some)
     }
 
     fn written(&self, scoped: &Scoped, leaves: &[Leaf<'_>]) -> Vec<Naming> {
-        let kinds = leaves.iter().map(|leaf| match leaf.spoken {
-            Spoken::Trait => (Kind::Trait, leaf),
-            Spoken::Type => (Kind::Type, leaf),
-        });
-        kinds.filter_map(|(kind, leaf)| self.naming(kind, scoped, leaf)).collect()
+        leaves.iter().filter_map(|leaf| self.naming(scoped, leaf)).collect()
     }
 
     fn taking(held: &Item, leaves: &[Naming], line: Line) -> Vec<Claim> {
-        let spotted = leaves.iter().enumerate();
-        spotted
-            .flat_map(|(at, leaf)| {
-                let spot = held.stepping([Step::spot(at)].into_iter().chain(leaf.marks.iter().cloned()));
-                let grown = Claim::new(held.clone(), Relation::Declares, spot.clone(), line);
-                let applied = leaf.applied.map(|mark| {
-                    let filled = held.crated(Grain::Whole).marking(mark);
-                    Claim::new(spot.clone(), Relation::Holds, filled, line)
-                });
-                let named = Claim::new(spot, Relation::Names(leaf.anchor), leaf.item.clone(), line);
-                [grown, named].into_iter().chain(applied)
-            })
-            .collect()
+        let spotted = leaves.iter().flat_map(|leaf| {
+            let spot = held.stepping(leaf.address.iter().cloned());
+            let grown = Claim::new(held.clone(), Relation::Declares, spot.clone(), line);
+            [grown, Claim::new(spot, Relation::Names(leaf.anchor), leaf.item.clone(), line)]
+        });
+        spotted.collect()
+    }
+
+    fn slotted(above: &Item, held: &Item, leaves: &[Naming], line: Line) -> Vec<Claim> {
+        let grown = Claim::new(above.clone(), Relation::Declares, held.clone(), line);
+        [grown].into_iter().chain(OneEdge::taking(held, leaves, line)).collect()
     }
 
     fn apart(&self, scoped: &Scoped, leaves: &[Leaf<'_>], line: Line) -> Vec<Claim> {
-        OneEdge::taking(&scoped.owner.marking(Mark::Bounded), &self.written(scoped, leaves), line)
+        let bounded = scoped.owner.marking(Mark::Bounded);
+        OneEdge::slotted(&scoped.owner, &bounded, &self.written(scoped, leaves), line)
     }
 
     fn declaring(&self, kind: Kind, header: Header<'_>) -> Declaring {
@@ -115,7 +138,7 @@ impl OneEdge<'_> {
         let module = self.opened.item(Kind::Module, &[]);
         let declared = Claim::new(module, Relation::Declares, owner.clone(), header.name.line());
         let scoped = Scoped { owner, parameters: header.generics.names() };
-        let bounds = self.apart(&scoped, &header.generics.leaves(), header.generics.line());
+        let bounds = self.apart(&scoped, &header.generics.leaves(), header.name.line());
         Declaring { stated: [declared].into_iter().chain(bounds).collect(), scoped }
     }
 
@@ -123,10 +146,9 @@ impl OneEdge<'_> {
         let Declaring { scoped, stated } = &self.declaring(Kind::Type, header);
         let spotted = fields.enumerate();
         let held = spotted.flat_map(|(at, field)| {
-            let held = scoped.owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
-            let grown = Claim::new(scoped.owner.clone(), Relation::Declares, held.clone(), field.line());
+            let held = scoped.owner.stepping([Step::Spot(at), Step::Marked(Mark::Held)]);
             let leaves = self.written(scoped, &field.ty().leaves());
-            [grown].into_iter().chain(OneEdge::taking(&held, &leaves, field.line()))
+            OneEdge::slotted(&scoped.owner, &held, &leaves, field.line())
         });
         stated.iter().cloned().chain(held).collect()
     }
@@ -136,7 +158,6 @@ impl OneEdge<'_> {
         let generics = signature.generics();
         let parameters = within.scoped.parameters.iter().cloned().chain(generics.names()).collect();
         let scoped = &Scoped { owner: owner.clone(), parameters };
-        let bounds = self.apart(scoped, &generics.leaves(), generics.line());
         let coloured = within.colour.iter().enumerate().map(|(at, leaf)| match at {
             0 => leaf.item.naming(|named| Step::of(Kind::Trait, named)),
             _argument => leaf.item.naming(|named| Step::of(Kind::Type, named)),
@@ -146,27 +167,24 @@ impl OneEdge<'_> {
         let declared = Claim::new(owner.clone(), Relation::Declares, method.clone(), name.line());
         let borne = self.source.item(Kind::Crate, &[]).marking(signature.receiver().mark());
         let holds = Claim::new(method.clone(), Relation::Holds, borne, name.line());
-        let colour = within.colour.first().map(|_held| {
-            let worn = method.marking(Mark::Coloured);
-            let grown = Claim::new(method.clone(), Relation::Declares, worn.clone(), name.line());
-            [grown].into_iter().chain(OneEdge::taking(&worn, &within.colour, name.line()))
-        });
-        let gives = method.marking(Mark::Returned);
+        let slotted = |held: &Item, leaves: &[Naming], line: Line| OneEdge::slotted(&method, held, leaves, line);
+        let colour =
+            within.colour.first().map(|_held| slotted(&method.marking(Mark::Coloured), &within.colour, name.line()));
         let returned = signature.output().map(|ty| {
-            let grown = Claim::new(method.clone(), Relation::Declares, gives.clone(), name.line());
             let leaves = self.written(scoped, &ty.leaves());
-            [grown].into_iter().chain(OneEdge::taking(&gives, &leaves, name.line()))
+            slotted(&method.marking(Mark::Returned), &leaves, name.line())
         });
+        let written = generics.leaves();
+        let bounds = written
+            .first()
+            .map(|_bound| slotted(&method.marking(Mark::Bounded), &self.written(scoped, &written), name.line()));
         let taken = signature.parameters().enumerate().flat_map(|(at, parameter)| {
             let bound = parameter.binding().map(|named| Step::of(Kind::Local, &named.text()));
-            let taken = method.stepping([Step::spot(at)].into_iter().chain(bound));
-            let line = parameter.line();
-            let leaves = self.written(scoped, &parameter.ty().leaves());
-            let grown = Claim::new(method.clone(), Relation::Declares, taken.clone(), line);
-            [grown].into_iter().chain(OneEdge::taking(&taken, &leaves, line))
+            let taken = method.stepping([Step::Spot(at)].into_iter().chain(bound));
+            slotted(&taken, &self.written(scoped, &parameter.ty().leaves()), parameter.line())
         });
-        let shown = colour.into_iter().flatten().chain(returned.into_iter().flatten());
-        [declared, holds].into_iter().chain(shown).chain(taken).chain(bounds).collect()
+        let apart = [colour, returned, bounds].into_iter().flatten().flatten();
+        [declared, holds].into_iter().chain(apart).chain(taken).collect()
     }
 }
 
@@ -205,8 +223,10 @@ impl Hooks for OneEdge<'_> {
 
     fn alias(&mut self, item: Alias<'_>) -> Descent {
         let Declaring { scoped, stated } = self.declaring(Kind::Type, item.header());
+        let held = scoped.owner.marking(Mark::Held);
+        let named = self.written(&scoped, &item.ty().leaves());
         self.claims.gathering(stated);
-        self.claims.gathering(self.apart(&scoped, &item.ty().leaves(), item.ty().line()));
+        self.claims.gathering(OneEdge::slotted(&scoped.owner, &held, &named, item.ty().line()));
         Descent::Into
     }
 
@@ -227,11 +247,14 @@ impl Hooks for OneEdge<'_> {
             Within { colour, scoped }
         });
         let apart = within.as_ref().map_or_default(|open| {
-            let associated = item.associated().flat_map(Type::leaves);
-            let written: Vec<Leaf<'_>> = generics.leaves().into_iter().chain(associated).collect();
-            let worn = open.scoped.owner.marking(Mark::Bounded);
-            let coloured = OneEdge::taking(&worn, &open.colour, item.line());
-            self.apart(&open.scoped, &written, item.line()).into_iter().chain(coloured).collect::<Vec<Claim>>()
+            let owner = &open.scoped.owner;
+            let associated = item.associated().enumerate().flat_map(|(at, ty)| {
+                let held = owner.stepping([Step::Spot(at), Step::Marked(Mark::Bounded)]);
+                OneEdge::slotted(owner, &held, &self.written(&open.scoped, &ty.leaves()), ty.line())
+            });
+            let coloured = OneEdge::slotted(owner, &owner.marking(Mark::Coloured), &open.colour, item.line());
+            let bounds = self.apart(&open.scoped, &generics.leaves(), item.line());
+            bounds.into_iter().chain(coloured).chain(associated).collect::<Vec<Claim>>()
         });
         self.claims.gathering(apart);
         self.within = within;

@@ -23,7 +23,6 @@ mod target_optouts;
 mod test_paths;
 mod trait_bound_params;
 mod type_shape;
-mod vec_out_params;
 
 pub(crate) use bare_outcomes::BareOutcomes;
 pub(crate) use bare_values::BareValues;
@@ -50,4 +49,3 @@ pub(crate) use target_optouts::TargetOptouts;
 pub(crate) use test_paths::TestPaths;
 pub(crate) use trait_bound_params::TraitBoundParams;
 pub(crate) use type_shape::TypeShape;
-pub(crate) use vec_out_params::VecOutParams;

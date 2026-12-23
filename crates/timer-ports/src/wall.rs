@@ -3,17 +3,14 @@ use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use invariants::Ignoring;
-use newtype_derive::{Arbitrary, Deserialize, Display, Newtype};
+use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Parsed};
 use port_derive::{Ask, Op};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(
-    Newtype, Arbitrary, derive_more::Display, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
-)]
+#[derive(Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[display("{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))]
-#[serde(try_from = "String")]
 pub struct Wall(i64);
 
 #[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -78,14 +75,6 @@ impl FromStr for Wall {
 
     fn from_str(text: &str) -> Result<Wall, Unstamped> {
         Wall::read(text).ok_or(Unstamped)
-    }
-}
-
-impl TryFrom<String> for Wall {
-    type Error = Unstamped;
-
-    fn try_from(text: String) -> Result<Wall, Unstamped> {
-        text.parse()
     }
 }
 

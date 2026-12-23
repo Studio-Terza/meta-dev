@@ -50,7 +50,6 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
     assert_eq!(named.as_ref().map(Branch::to_string), Some(String::from("architecture/own-tests")));
     assert_eq!(Branch::read("architecture/own-tests\n"), named);
     assert_eq!(spelled("architecture/own-tests".parse::<Branch>()), topic());
-    assert_eq!(spelled(Branch::try_from(String::from("architecture/own-tests"))), topic());
     assert_eq!(spelled(Branch::parsed("architecture/own-tests\nanother/branch\n")), topic());
     assert_eq!(spelled(Branch::parsed("main")), unbranched());
     assert_eq!(spelled(Branch::parsed("")), unbranched());

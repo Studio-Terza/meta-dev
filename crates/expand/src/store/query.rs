@@ -1,8 +1,6 @@
 mod bound;
 mod typed;
 
-pub use typed::ColumnName;
-
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
@@ -49,10 +47,10 @@ impl Statement {
         }
     }
 
-    pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> Read<TokenStream> {
+    pub fn expanded(self, found: Result<Entry, Unexpanded>) -> Read<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = found.map_err(failed)?;
+        let entry = found.map_err(failed)?;
         entry.bound(bounds.len()).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let quoted: Vec<Quoted> = bounds.iter().map(Bound::quoted).collect();

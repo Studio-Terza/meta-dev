@@ -32,7 +32,7 @@ use crate::cli::request::{
 };
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
-use state::{Carrying, Heads, Heard, Unlocking};
+use state::{Carrying, Heads, Heard, Installed, Unlocking};
 pub use state::{Escalations, Ledger, Merges, Reconciled, Reconciles, Seat, Site, Unmade};
 
 #[derive(Debug)]
@@ -134,7 +134,7 @@ impl Reconciling {
 
     fn run(listed: &Workflowed, now: Wall) -> Option<Run> {
         listed.made(|id, headed, head, workflow, attempt, updated, status| {
-            let branch = Branch::try_from(headed.as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+            let branch = headed.as_ref().parse::<Branch>().ignoring(Ignored::Unbranched)?;
             let since = now.since(updated);
             Some(Run { id, branch, head, workflow, attempt: Attempt::new(attempt), status, since })
         })
@@ -142,7 +142,7 @@ impl Reconciling {
 
     fn landed(closed: &Closed, now: Wall) -> Option<Landed> {
         closed.made(|number, headed, head, merged| {
-            let branch = Branch::try_from(headed.as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
+            let branch = headed.as_ref().parse::<Branch>().ignoring(Ignored::Unbranched)?;
             Some(Landed { number, branch, head, merged: merged.map(|at| now.since(at)) })
         })
     }
@@ -217,7 +217,7 @@ where
             vec![WorktreeList { directory: directory.clone() }],
         );
         let heads = Heads::default();
-        let (unmade, missed, churned) = (None, Vec::new(), Vec::new());
+        let (missed, churned) = (Vec::new(), Vec::new());
         let unlock = None;
         let reconciles = Reconciles {
             origin,
@@ -229,7 +229,7 @@ where
             installs,
             escalations,
             heads,
-            unmade,
+            installed: Ok(Installed),
             missed,
             churned,
             then,
@@ -239,7 +239,7 @@ where
     }
 
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
-        let unread = main.iter().any(Result::is_err).then(|| Unmade::from(InstallStep::Observe));
+        let observed = main.iter().all(Result::is_ok).then_some(Installed);
         let Seen { installed, closed: read_closed, worktrees: read_worktrees } = seen;
         let closed = read_closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
         let worktrees = read_worktrees.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved));
@@ -252,7 +252,7 @@ where
             landed: closed.filter_map(|landed| Reconciling::landed(&landed, self.now)).collect(),
             checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
         };
-        Reconciles { heads, unmade: unread, ..self }
+        Reconciles { heads, installed: observed.ok_or_else(|| Unmade::from(InstallStep::Observe)), ..self }
     }
 
     fn judged(self, pulls: Vec<Pull>, runs: Vec<Run>, held: Vec<PullNumber>) -> Judged<K> {
@@ -766,7 +766,7 @@ impl Telling {
     fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
         let Telling(persistence) = self;
         Ended(reconciled.map(|done| {
-            let refused = done.completed().is_err() || done.installed().is_err();
+            let refused = done.completed().is_err() || done.installed.is_err();
             let ended = match (persistence, refused) {
                 (Persistence::File, true) => Err(Failure::Unemitted),
                 (Persistence::File, false) | (Persistence::DryRun, true | false) => Ok(Outcome::Reconciled),

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use crate::claims::Mark;
 use crate::finding::Finding;
 use crate::resolved::{Id, Member, Resolved};
 use crate::workspace::Package;
@@ -16,12 +17,12 @@ impl NoSpills {
 
     pub(crate) fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         let spilled = graph.owners().flat_map(|owned| {
-            let held: Vec<&BTreeSet<Id>> = graph.held(owned.owner).collect();
-            let members = owned.members.iter();
-            let given = members.filter_map(|member| Some((graph.given(member.method)?, member)));
-            let spilling = given.filter(|(written, _member)| held.contains(&written));
-            let found = spilling
-                .filter_map(|(_written, member)| Some(NoSpills::finding(graph, graph.giving(member.method)?, member)));
+            let declared = graph.declared(owned.owner).into_iter();
+            let fields = declared.flat_map(|above| graph.bearing(above, Some(Mark::Held)));
+            let held: Vec<BTreeSet<Id>> = fields.map(|slot| slot.named().collect()).collect();
+            let given = owned.members.iter().filter_map(|member| Some((graph.given(member.method)?, member)));
+            let spilling = given.filter(|(slot, _member)| held.contains(&slot.named().collect()));
+            let found = spilling.filter_map(|(slot, member)| Some(NoSpills::finding(graph, slot.head()?, member)));
             found.collect::<Vec<Finding>>()
         });
         spilled.collect()

@@ -26,6 +26,7 @@ mod resolving;
 mod smells;
 mod source;
 mod spent;
+mod standard;
 mod tokens;
 mod told;
 mod tree;

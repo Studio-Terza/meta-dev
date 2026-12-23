@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
@@ -9,10 +10,11 @@ use pipeline::Measure;
 use rayon::join;
 use rayon::prelude::*;
 
-use crate::claims::{Anchor, Claim, Filed, Item, Kind, Mark, Place, Relation, Trim};
+use crate::claims::{Anchor, Claim, Filed, Item, Kind, Mark, Place, Relation, Step, Trim};
 use crate::finding::Line;
 use crate::resolving::Resolving;
 use crate::spent::{Spent, Stage};
+use crate::standard::Standard;
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(usize);
@@ -61,17 +63,35 @@ pub(crate) struct Owned<'held> {
     pub members: &'held Vec<Member>,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Taking {
-    pub taken: Id,
+#[derive(Debug)]
+pub(crate) struct Slot {
+    pub above: Id,
+    pub held: Id,
     pub file: Id,
     pub line: Line,
+    pub written: Vec<Typed>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Typed {
+    pub leaf: Leafed<Id>,
+    pub within: Vec<Typed>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Spotted {
+    above: Id,
+    held: Id,
+    file: Id,
+    line: Line,
+    spot: Id,
+    named: Id,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
 pub(crate) struct Leafed<Held> {
-    marks: Vec<Mark>,
-    held: BTreeSet<Held>,
+    pub marks: Vec<Mark>,
+    pub held: BTreeSet<Held>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
@@ -86,24 +106,12 @@ pub(crate) struct Shaped<Held> {
     taken: Vec<Taken<Held>>,
 }
 
-#[derive(newtype_derive::Measure, Debug, Default)]
-struct Edge {
-    borne: BTreeSet<Id>,
-    taken: BTreeMap<Id, BTreeMap<Id, BTreeSet<Id>>>,
-}
-
-#[derive(newtype_derive::Measure, Debug, Default)]
-struct Edges(BTreeMap<Id, Edge>);
-
-#[derive(newtype_derive::Measure, Debug, Default)]
-struct Fields(BTreeMap<Item, BTreeSet<BTreeSet<Id>>>);
-
 #[derive(Debug, Default)]
 struct Affordances {
     owners: BTreeMap<Id, Vec<Member>>,
-    edges: Edges,
-    taking: BTreeMap<Id, Vec<Taking>>,
-    fields: Fields,
+    borne: BTreeMap<Id, Id>,
+    slots: Vec<Slot>,
+    standard: BTreeMap<Id, Standard>,
 }
 
 impl Filing {
@@ -151,71 +159,88 @@ impl Affordances {
             let held = Member { method: row.object, file: row.file, line: row.line };
             BTreeMap::from([(row.subject, vec![held])])
         });
-        let (owners, fields): (BTreeMap<Id, Vec<Member>>, Fields) =
-            join(|| Measure::total(members), || Fields::of(resolved));
-        let methods: BTreeSet<Id> = owners.values().flatten().map(|member| member.method).collect();
-        let grown: Vec<&Row> =
-            declares().filter(|row| resolved.item(row.subject).kinded(Kind::Type).is_none()).collect();
-        let parameters = grown.iter().filter(|row| methods.contains(&row.subject)).filter_map(|row| {
-            let taken = resolved.item(row.object).marks().is_empty().then_some(row.object)?;
-            Some(BTreeMap::from([(row.subject, vec![Taking { taken, file: row.file, line: row.line }])]))
-        });
-        let (taking, edges) = join(|| Measure::total(parameters), || Edges::of(resolved, &grown, &methods));
-        Affordances { owners, edges, taking, fields }
+        let (owners, slots) = join(|| Measure::total(members), || Slot::every(resolved));
+        let holds = resolved.stated(Relation::Holds);
+        let borne = holds.filter(|row| resolved.item(row.subject).kinded(Kind::Term).is_some());
+        let spoken =
+            Standard::every().flat_map(|known| [Kind::Type, Kind::Trait].map(|kind| (known.item(kind), known)));
+        Affordances {
+            owners,
+            borne: borne.map(|row| (row.subject, row.object)).collect(),
+            slots,
+            standard: spoken.filter_map(|(item, known)| Some((resolved.numbered(&item)?, known))).collect(),
+        }
     }
 }
 
-impl Edges {
-    fn of(resolved: &Resolved, grown: &[&Row], methods: &BTreeSet<Id>) -> Edges {
-        let within: BTreeMap<Id, Id> = grown.iter().map(|row| (row.object, row.subject)).collect();
-        let holds = resolved.stated(Relation::Holds);
-        let borne = holds.filter(|row| methods.contains(&row.subject)).map(|row| {
-            let held = Edge { borne: BTreeSet::from([row.object]), ..Edge::default() };
-            Edges(BTreeMap::from([(row.subject, held)]))
-        });
+impl Slot {
+    fn every(resolved: &Resolved) -> Vec<Slot> {
+        let shaping = resolved.stated(Relation::Declares).filter(|row| resolved.item(row.object).shaping().is_some());
+        let within: BTreeMap<Id, Id> = shaping.map(|row| (row.object, row.subject)).collect();
         let names = resolved.stated(Relation::Names(Anchor::Known));
         let written = names.filter_map(|row| {
-            let spot = within.get(&row.subject).copied()?;
-            let method = within.get(&spot).copied()?;
-            let leaves = BTreeMap::from([(row.subject, BTreeSet::from([row.object]))]);
-            let taken = Edge { taken: BTreeMap::from([(spot, leaves)]), ..Edge::default() };
-            Some(Edges(BTreeMap::from([(method, taken)])))
+            let held = within.get(&row.subject).copied()?;
+            let above = within.get(&held).copied()?;
+            Some(Spotted { above, held, file: row.file, line: row.line, spot: row.subject, named: row.object })
         });
-        Measure::total(borne.chain(written))
+        let mut spotted: Vec<Spotted> = written.collect();
+        spotted.par_sort_unstable();
+        let slots =
+            spotted.par_chunk_by(|one, two| one.held == two.held && one.file == two.file && one.line == two.line);
+        slots.filter_map(|leaves| Slot::of(resolved, leaves)).collect()
+    }
+
+    fn of(resolved: &Resolved, spotted: &[Spotted]) -> Option<Slot> {
+        let first = spotted.first()?;
+        let written = Spotted::typed(resolved, resolved.item(first.held).steps().len(), spotted);
+        Some(Slot { above: first.above, held: first.held, file: first.file, line: first.line, written })
+    }
+
+    pub(crate) fn types(&self) -> impl Iterator<Item = &Typed> {
+        self.written.iter().flat_map(Typed::types)
+    }
+
+    pub(crate) fn named(&self) -> impl Iterator<Item = Id> {
+        self.types().flat_map(|typed| typed.leaf.held.iter().copied())
+    }
+
+    pub(crate) fn head(&self) -> Option<Id> {
+        self.named().next()
     }
 }
 
-impl Fields {
-    fn of(resolved: &Resolved) -> Fields {
-        let declares = || resolved.stated(Relation::Declares);
-        let held = declares()
-            .filter_map(|row| resolved.item(row.object).holds(Mark::Held).map(|_held| (row.object, row.subject)));
-        let spots: BTreeMap<Id, Id> = held.collect();
-        let grown = declares().filter(|row| spots.contains_key(&row.subject));
-        let leaves: BTreeMap<Id, Id> = grown.map(|row| (row.object, row.subject)).collect();
-        let written = resolved.stated(Relation::Names(Anchor::Known)).filter_map(|row| {
-            let spot = leaves.get(&row.subject)?;
-            Some(BTreeMap::from([(*spot, BTreeSet::from([row.object]))]))
+impl Spotted {
+    fn typed(resolved: &Resolved, above: usize, spotted: &[Spotted]) -> Vec<Typed> {
+        let address = |spot: Id| resolved.item(spot).steps().get(above..).unwrap_or_default();
+        let deep = |leaf: &Spotted| address(leaf.spot).iter().filter(|step| step.mark().is_none()).count();
+        let top = spotted.first().map(deep);
+        let chunks = spotted.chunk_by(|one, two| one.spot == two.spot || Some(deep(two)) > top);
+        let leaves = chunks.filter_map(|chunk| {
+            let spot = chunk.first()?.spot;
+            let (own, inside) = chunk.split_at_checked(chunk.partition_point(|leaf| leaf.spot <= spot))?;
+            let marks = address(spot).iter().filter_map(Step::mark).collect();
+            let leaf = Leafed { marks, held: own.iter().map(|leaf| leaf.named).collect() };
+            Some(Typed { leaf, within: Spotted::typed(resolved, above, inside) })
         });
-        let typed: BTreeMap<Id, BTreeSet<Id>> = Measure::total(written);
-        Measure::total(typed.into_iter().filter_map(|(spot, types)| {
-            let owner = resolved.item(*spots.get(&spot)?).trimmed(Trim::Declared);
-            Some(Fields(BTreeMap::from([(owner, BTreeSet::from([types]))])))
-        }))
+        leaves.collect()
     }
 }
 
-impl Edge {
-    fn grown(&self, graph: &Resolved, mark: Mark) -> Option<Id> {
-        self.taken.keys().copied().find(|grown| graph.item(*grown).holds(mark).is_some())
+impl Typed {
+    pub(crate) fn types(&self) -> impl Iterator<Item = &Typed> {
+        let levels = iter::successors(Some(vec![self]), |level| {
+            let inside: Vec<&Typed> = level.iter().flat_map(|typed| &typed.within).collect();
+            Some(inside).filter(|deeper| !deeper.is_empty())
+        });
+        levels.flatten()
     }
 
-    fn heading(&self, taken: Id) -> Option<Id> {
-        self.taken.get(&taken)?.values().next()?.iter().next().copied()
+    pub(crate) fn known(&self, graph: &Resolved) -> Option<Standard> {
+        self.leaf.held.iter().find_map(|held| graph.standard(*held))
     }
 
-    fn leaves(&self, taken: Id) -> impl Iterator<Item = Id> {
-        self.taken.get(&taken).into_iter().flat_map(BTreeMap::values).flatten().copied()
+    pub(crate) fn second(&self) -> Option<&Typed> {
+        self.within.split_first().and_then(|(_first, rest)| rest.last())
     }
 }
 
@@ -266,41 +291,48 @@ impl Resolved {
         self.affordances.owners.iter().map(|(owner, members)| Owned { owner: *owner, members })
     }
 
-    pub(crate) fn held(&self, owner: Id) -> impl Iterator<Item = &BTreeSet<Id>> {
-        self.affordances.fields.0.get(&self.item(owner).trimmed(Trim::Declared)).into_iter().flatten()
+    pub(crate) fn slots(&self) -> &[Slot] {
+        &self.affordances.slots
     }
 
-    pub(crate) fn given(&self, method: Id) -> Option<BTreeSet<Id>> {
-        let edge = self.affordances.edges.0.get(&method)?;
-        edge.grown(self, Mark::Returned).map(|grown| edge.leaves(grown).collect())
+    pub(crate) fn standard(&self, held: Id) -> Option<Standard> {
+        self.affordances.standard.get(&held).copied()
     }
 
-    pub(crate) fn giving(&self, method: Id) -> Option<Id> {
-        let edge = self.affordances.edges.0.get(&method)?;
-        edge.grown(self, Mark::Returned).and_then(|grown| edge.heading(grown))
+    fn numbered(&self, item: &Item) -> Option<Id> {
+        let at = self.names.partition_point(|name| name < item);
+        self.names.get(at).filter(|name| *name == item).map(|_name| Id::new(at))
+    }
+
+    fn below(&self, above: Id) -> &[Slot] {
+        let first = self.affordances.slots.partition_point(|slot| slot.above < above);
+        let past = self.affordances.slots.partition_point(|slot| slot.above <= above);
+        self.affordances.slots.get(first..past).unwrap_or_default()
+    }
+
+    pub(crate) fn bearing(&self, above: Id, worn: Option<Mark>) -> impl Iterator<Item = &Slot> {
+        self.below(above).iter().filter(move |slot| self.item(slot.held).marks().last().copied() == worn)
+    }
+
+    pub(crate) fn declared(&self, owner: Id) -> Option<Id> {
+        self.numbered(&self.item(owner).trimmed(Trim::Declared))
+    }
+
+    pub(crate) fn given(&self, method: Id) -> Option<&Slot> {
+        self.bearing(method, Some(Mark::Returned)).next()
     }
 
     pub(crate) fn colour(&self, method: Id) -> Option<Vec<Id>> {
-        let edge = self.affordances.edges.0.get(&method)?;
-        edge.grown(self, Mark::Coloured).map(|grown| edge.leaves(grown).collect())
+        self.bearing(method, Some(Mark::Coloured)).next().map(|slot| slot.named().collect())
     }
 
     pub(crate) fn shaped(&self, method: Id) -> Shaped<Id> {
-        let stated = self.affordances.edges.0.get(&method);
-        let taken = stated.map_or_default(|edge| {
-            let shown = edge.taken.iter().filter(|(grown, _leaves)| self.item(**grown).holds(Mark::Coloured).is_none());
-            shown
-                .map(|(grown, leaves)| Taken {
-                    marks: self.item(*grown).marks(),
-                    leaves: leaves
-                        .iter()
-                        .map(|(leaf, types)| Leafed { marks: self.item(*leaf).marks(), held: types.clone() })
-                        .collect(),
-                })
-                .collect::<Vec<Taken<Id>>>()
+        let shown = self.below(method).iter().filter_map(|slot| {
+            let marks = self.item(slot.held).marks();
+            let apart = marks.iter().any(|mark| matches!(mark, Mark::Coloured | Mark::Bounded));
+            (!apart).then(|| Taken { marks, leaves: slot.types().map(|typed| typed.leaf.clone()).collect() })
         });
-        let borne = stated.map_or_default(|edge| edge.borne.clone());
-        Shaped { borne, taken }
+        Shaped { borne: self.affordances.borne.get(&method).copied().into_iter().collect(), taken: shown.collect() }
     }
 
     pub(crate) fn worn(&self, method: Id) -> Option<&Item> {
@@ -309,20 +341,11 @@ impl Resolved {
     }
 
     pub(crate) fn receiver(&self, method: Id) -> Option<Mark> {
-        let borne = self.affordances.edges.0.get(&method)?.borne.iter().next()?;
-        self.item(*borne).sole()
-    }
-
-    pub(crate) fn taking(&self, method: Id) -> impl Iterator<Item = &Taking> {
-        self.affordances.taking.get(&method).into_iter().flatten()
-    }
-
-    pub(crate) fn heading(&self, method: Id, taken: Id) -> Option<Id> {
-        self.affordances.edges.0.get(&method)?.heading(taken)
+        self.affordances.borne.get(&method).and_then(|borne| self.item(*borne).sole())
     }
 
     pub(crate) fn spanned(&self, member: &Member) -> RangeInclusive<Line> {
-        let lines = || self.taking(member.method).map(|held| held.line).chain([member.line]);
+        let lines = || self.bearing(member.method, None).map(|held| held.line).chain([member.line]);
         lines().min().unwrap_or(member.line)..=lines().max().unwrap_or(member.line)
     }
 }

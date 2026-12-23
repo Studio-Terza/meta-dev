@@ -4,7 +4,7 @@ use std::str::FromStr;
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
 use newtype::{Checked, Passed};
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize};
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
@@ -20,9 +20,8 @@ pub struct CheckName(String);
 #[error("a check name is blank or holds a control character")]
 pub struct Unnamed;
 
-#[derive(derive_more::Display, serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(derive_more::Display, Parsed, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[display("{owner}/{name}")]
-#[serde(try_from = "String")]
 pub struct Repository {
     owner: Owner,
     name: Named,
@@ -58,14 +57,6 @@ impl Repository {
 impl From<Slug<'_>> for Repository {
     fn from(slug: Slug<'_>) -> Repository {
         Repository { owner: Owner(slug.owner.to_owned()), name: Named(slug.name.to_owned()) }
-    }
-}
-
-impl TryFrom<String> for Repository {
-    type Error = Unowned;
-
-    fn try_from(text: String) -> Result<Repository, Unowned> {
-        text.parse()
     }
 }
 

@@ -6,9 +6,8 @@ use syn::{Error, Result, Token, Type, parse_quote, parse_str};
 
 use crate::store::cache::Described;
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(try_from = "String")]
-pub struct ColumnName {
+#[derive(Debug)]
+struct ColumnName {
     ident: Ident,
     nullability: Nullability,
     overridden: Option<Type>,
@@ -38,17 +37,17 @@ pub struct Typed {
 struct Unmapped(Ident);
 
 impl Typed {
-    pub fn described(described: &Described<ColumnName>, span: Span) -> Result<Typed> {
-        let ColumnName { ident, nullability, overridden } = described.as_ref();
+    pub fn described(described: &Described, span: Span) -> Result<Typed> {
+        let read = parse_str::<ColumnName>(described.as_ref().read());
+        let ColumnName { ident, nullability, overridden } = read.map_err(|why| Error::new(span, why))?;
         let spelled = described.storage().spelled().map(parse_str::<Type>).transpose()?;
-        let base = overridden.clone().or(spelled).ok_or_else(|| Error::new(span, Unmapped(ident.clone())))?;
-        let presence = nullability.presence(described);
-        Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
+        let base = overridden.or(spelled).ok_or_else(|| Error::new(span, Unmapped(ident.clone())))?;
+        Ok(Typed { ident, column: nullability.presence(described).wrapped(base) })
     }
 }
 
 impl Nullability {
-    fn presence(self, described: &Described<ColumnName>) -> Presence {
+    fn presence(self, described: &Described) -> Presence {
         match self {
             Nullability::Present => Presence::Always,
             Nullability::Nullable => Presence::Maybe,
@@ -71,14 +70,6 @@ impl Parse for ColumnName {
         let nullability = Nullability::parsed(input)?;
         let overridden = input.parse::<Option<Token![:]>>()?.map(|_colon| input.parse::<Type>()).transpose()?;
         Ok(ColumnName { ident, nullability, overridden })
-    }
-}
-
-impl TryFrom<String> for ColumnName {
-    type Error = Error;
-
-    fn try_from(name: String) -> Result<ColumnName> {
-        parse_str(&name)
     }
 }
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::claims::{Kind, Mark, Step};
 use crate::finding::Finding;
-use crate::resolved::{Id, Member, Resolved, Taking};
+use crate::resolved::{Id, Member, Resolved, Slot};
 use crate::workspace::Package;
 
 #[derive(Debug, Default)]
@@ -50,17 +50,16 @@ impl<'held> Bound<'held> {
     }
 
     fn taking(&self, member: &Member) -> Vec<Finding> {
-        let taken = self.graph.taking(member.method);
-        let only = taken.filter_map(|taking| {
-            let head = self.graph.heading(member.method, taking.taken)?;
-            let colour = self.sole.get(&head)?;
-            Some(self.finding(taking.taken, head, *colour, taking))
+        let taken = self.graph.bearing(member.method, None);
+        let only = taken.filter_map(|slot| {
+            let head = slot.head()?;
+            Some(self.finding(head, *self.sole.get(&head)?, slot))
         });
         only.collect()
     }
 
-    fn finding(&self, taken: Id, head: Id, colour: Id, taking: &Taking) -> Finding {
-        let item = self.graph.item(taken);
+    fn finding(&self, head: Id, colour: Id, slot: &Slot) -> Finding {
+        let item = self.graph.item(slot.held);
         let local = item.steps().iter().find_map(|step| step.kinded(Kind::Local));
         let named = local.map_or(item.shown(), Step::shown);
         let problem = format_args!(
@@ -68,7 +67,7 @@ impl<'held> Bound<'held> {
             self.graph.item(head).shown(),
             self.graph.item(colour).shown()
         );
-        let found = taking.line.found(problem, TraitBoundParams::FIX);
-        found.in_file(TraitBoundParams::HEADLINE, &self.graph.filing(taking.file).path)
+        let found = slot.line.found(problem, TraitBoundParams::FIX);
+        found.in_file(TraitBoundParams::HEADLINE, &self.graph.filing(slot.file).path)
     }
 }

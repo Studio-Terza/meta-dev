@@ -9,17 +9,13 @@ src/macros.rs:1: fn f; make it an associated function or a method
 src/spellings.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:1: fn f; make it an associated function or a method
 src/tuples.rs:2: fn g; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
-src/errors.rs:1: Result with a String error; errors are an enum with thiserror
+types carry their meaning: no primitive leaves outside newtypes and ports:
 src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
 src/errors.rs:1: primitive leaf in signature; wrap it in a newtype
-src/fields.rs:4: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/fields.rs:4: primitive leaf in field; wrap it in a newtype
 src/fine.rs:1: primitive leaf in field; wrap it in a newtype
 src/fine.rs:2: primitive leaf in signature; wrap it in a newtype
-src/fine.rs:6: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/fine.rs:6: primitive leaf in field; wrap it in a newtype
-src/macros.rs:1: tuple in a signature or field; values that travel together are a struct
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
 src/primitives.rs:1: primitive leaf in field; wrap it in a newtype
@@ -27,33 +23,39 @@ src/primitives.rs:6: primitive leaf in bound; wrap it in a newtype
 src/primitives.rs:8: primitive leaf in type-argument; wrap it in a newtype
 src/primitives.rs:10: primitive leaf in associated; wrap it in a newtype
 src/primitives.rs:11: primitive leaf in signature; wrap it in a newtype
-src/real.rs:3: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/real.rs:3: primitive leaf in field; wrap it in a newtype
-src/spellings.rs:1: Result with a String error; errors are an enum with thiserror
 src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
 src/spellings.rs:1: primitive leaf in signature; wrap it in a newtype
-src/spellings.rs:2: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/spellings.rs:2: primitive leaf in field; wrap it in a newtype
-src/spellings.rs:3: Result with a String error; errors are an enum with thiserror
 src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
 src/spellings.rs:3: primitive leaf in alias; wrap it in a newtype
-src/spellings.rs:4: tuple in a signature or field; values that travel together are a struct
 src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
 src/spellings.rs:4: primitive leaf in alias; wrap it in a newtype
-src/tuples.rs:1: tuple in a signature or field; values that travel together are a struct
 src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
 src/tuples.rs:1: primitive leaf in signature; wrap it in a newtype
-src/tuples.rs:2: tuple in a signature or field; values that travel together are a struct
 src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
 src/tuples.rs:2: primitive leaf in signature; wrap it in a newtype
-src/variants.rs:2: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/variants.rs:2: primitive leaf in field; wrap it in a newtype
-src/variants.rs:3: tuple in a signature or field; values that travel together are a struct
 src/variants.rs:3: primitive leaf in field; wrap it in a newtype
 src/variants.rs:3: primitive leaf in field; wrap it in a newtype
-src/variants.rs:4: Result with a String error; errors are an enum with thiserror
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
 src/variants.rs:4: primitive leaf in field; wrap it in a newtype
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/errors.rs:1: f holds a Result with a string error; errors are an enum with thiserror
+src/fields.rs:4: A holds a bool; an enum names both cases, and one port reads the bool into it
+src/fine.rs:6: B holds a bool; an enum names both cases, and one port reads the bool into it
+src/macros.rs:1: f holds a tuple; values that travel together are a struct
+src/primitives.rs:5: Flagged holds a bool; an enum names both cases, and one port reads the bool into it
+src/real.rs:3: S holds a bool; an enum names both cases, and one port reads the bool into it
+src/spellings.rs:1: f holds a Result with a string error; errors are an enum with thiserror
+src/spellings.rs:2: A holds a bool; an enum names both cases, and one port reads the bool into it
+src/spellings.rs:3: R holds a Result with a string error; errors are an enum with thiserror
+src/spellings.rs:4: P holds a tuple; values that travel together are a struct
+src/tuples.rs:1: f holds a tuple; values that travel together are a struct
+src/tuples.rs:2: g holds a tuple; values that travel together are a struct
+src/variants.rs:2: Cmd holds a bool; an enum names both cases, and one port reads the bool into it
+src/variants.rs:3: Cmd holds a tuple; values that travel together are a struct
+src/variants.rs:4: Cmd holds a Result with a string error; errors are an enum with thiserror
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/spellings.rs:3: type R renames a type; name the type itself, or make the alias a newtype
 src/spellings.rs:4: type P renames a type; name the type itself, or make the alias a newtype

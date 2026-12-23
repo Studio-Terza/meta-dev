@@ -41,7 +41,6 @@ pub(crate) enum Mark {
     AdmitsEverything,
     AdmitsOwn,
     AdmitsNothing,
-    Failure,
     UsedWhole,
     Exported,
     Consumed,
@@ -53,7 +52,6 @@ pub(crate) enum Mark {
     Returned,
     Coloured,
     Held,
-    Applied,
     Bounded,
     Prelude,
 }
@@ -62,6 +60,7 @@ pub(crate) enum Mark {
 pub(crate) enum Step {
     Named { kind: Kind, name: Named },
     Marked(Mark),
+    Spot(usize),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -105,7 +104,6 @@ pub(crate) enum Relation {
     Implements(Anchor),
     Fills(Anchor),
     Builds,
-    Returns,
     Holds,
     Situates,
     Names(Anchor),
@@ -132,18 +130,16 @@ pub(crate) struct Claims {
 }
 
 impl Step {
+    const UNNAMED: &'static str = "a pattern";
+
     pub(crate) fn of(kind: Kind, name: &Named) -> Step {
         Step::Named { kind, name: name.clone() }
-    }
-
-    pub(crate) fn spot(at: usize) -> Step {
-        Step::Named { kind: Kind::Shape, name: Named::from(at.to_string().as_str()) }
     }
 
     pub(crate) fn mark(&self) -> Option<Mark> {
         match self {
             Step::Marked(held) => Some(*held),
-            Step::Named { .. } => None,
+            Step::Named { .. } | Step::Spot(_) => None,
         }
     }
 
@@ -151,27 +147,26 @@ impl Step {
         Some(self).filter(|step| match step {
             Step::Named { kind: own, .. } => *own == kind,
             Step::Marked(_) => kind == Kind::Meta,
+            Step::Spot(_) => kind == Kind::Shape,
         })
     }
 
     pub(crate) fn marked(&self, mark: Mark) -> Option<Mark> {
-        match self {
-            Step::Marked(held) => Some(*held).filter(|found| *found == mark),
-            Step::Named { .. } => None,
-        }
+        self.mark().filter(|found| *found == mark)
     }
 
     pub(crate) fn shown(&self) -> &str {
         match self {
             Step::Named { name, .. } => name.read(),
             Step::Marked(mark) => (*mark).into(),
+            Step::Spot(_) => Step::UNNAMED,
         }
     }
 
     fn naming<Made>(&self, made: impl FnOnce(&Named) -> Made) -> Made {
         match self {
             Step::Named { name, .. } => made(name),
-            Step::Marked(_mark) => made(&Named::from(self.shown())),
+            Step::Marked(_) | Step::Spot(_) => made(&Named::from(self.shown())),
         }
     }
 }
@@ -184,8 +179,12 @@ impl Item {
         Item { krate: Named::from(spelled.as_str()), path: iter::empty().collect() }
     }
 
+    pub(crate) fn standard() -> Item {
+        Item::krate(Item::STANDARD)
+    }
+
     pub(crate) fn preluded(kind: Kind, name: &Named) -> Item {
-        Item::krate(Item::STANDARD).stepping([Step::Marked(Mark::Prelude), Step::of(kind, name)])
+        Item::standard().stepping([Step::Marked(Mark::Prelude), Step::of(kind, name)])
     }
 
     pub(crate) fn parameter(at: usize) -> Item {
@@ -202,6 +201,10 @@ impl Item {
 
     pub(crate) fn holds(&self, mark: Mark) -> Option<Mark> {
         self.path.last().and_then(|last| last.marked(mark))
+    }
+
+    pub(crate) fn shaping(&self) -> Option<&Step> {
+        self.path.iter().rev().take(2).find(|step| matches!(step, Step::Spot(_) | Step::Marked(_)))
     }
 
     pub(crate) fn sole(&self) -> Option<Mark> {
@@ -227,6 +230,7 @@ impl Item {
         match self.path.last() {
             Some(Step::Named { kind, .. }) => *kind,
             Some(Step::Marked(_)) => Kind::Meta,
+            Some(Step::Spot(_)) => Kind::Shape,
             None => Kind::Crate,
         }
     }
@@ -382,7 +386,6 @@ impl Relation {
             | Relation::Mentions
             | Relation::Calls
             | Relation::Builds
-            | Relation::Returns
             | Relation::Holds
             | Relation::Situates => self,
         }
@@ -399,7 +402,6 @@ impl Relation {
             | Relation::Mentions
             | Relation::Calls
             | Relation::Builds
-            | Relation::Returns
             | Relation::Holds
             | Relation::Situates => self,
         }
@@ -416,7 +418,6 @@ impl Relation {
             | Relation::Mentions
             | Relation::Calls
             | Relation::Builds
-            | Relation::Returns
             | Relation::Holds
             | Relation::Situates => None,
         }

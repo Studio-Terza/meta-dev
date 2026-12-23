@@ -102,7 +102,7 @@ fn a_repository_is_an_owner_and_a_name_however_it_is_read_and_it_shows_both() {
         assert_eq!(read.as_ref().map(named), Some(String::from("Studio-Terza/meta-dev")));
         assert_eq!(spelled("Studio-Terza/meta-dev"), Ok(String::from("Studio-Terza/meta-dev")));
         assert_eq!(
-            Repository::try_from(String::from("o/n.rs")).map_err(|why| why.to_string()),
+            "o/n.rs".parse::<Repository>().map_err(|why| why.to_string()),
             Ok(Repository::remote("https://github.com/o/n.rs").ok_or(Unread::Absent("slug of a remote url"))?)
         );
         assert_eq!(spelled("no-slash"), unowned);
@@ -157,9 +157,9 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         let branched = head.made(|branch, sha| format!("{branch} {sha}"));
         assert_eq!(branched, format!("architecture/own-tests {HEAD}"));
         assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{HEAD} spec: architecture#D10"));
-        assert_eq!(viewed.net(|path| path.contains("crates/")), 7);
-        assert_eq!(viewed.net(|_every| true), 8);
-        assert_eq!(viewed.net(|_none| false), 0);
+        assert_eq!(viewed.net(|path| path.contains("crates/").then_some(path.len())), 7);
+        assert_eq!(viewed.net(|every| Some(every.len())), 8);
+        assert_eq!(viewed.net(|none| none.contains("no such path").then_some(none.len())), 0);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

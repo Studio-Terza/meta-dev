@@ -17,7 +17,7 @@ pub struct Emitted {
 struct Rewrite {
     write: Option<Write>,
     unlock: Option<Unlock>,
-    patched: Result<(), Failure>,
+    patched: Result<Vec<Written>, Failure>,
 }
 
 #[derive(Debug)]
@@ -40,8 +40,8 @@ pub struct Patched {
 
 #[derive(Debug)]
 pub struct Applied {
-    pub queued: Result<(), Failure>,
-    pub stored: Result<(), Refusal>,
+    pub queued: Result<Vec<Written>, Failure>,
+    pub stored: Result<Vec<Stored>, Refusal>,
 }
 
 #[derive(Driven, Debug)]
@@ -65,7 +65,8 @@ impl Locked {
         let written = (after != before).then(|| Toml::written(after)).transpose();
         let rewrite = match written {
             Ok(text) => {
-                Rewrite { write: text.map(|toml| Write(file.file(), Text::new(toml))), unlock, patched: Ok(()) }
+                let write = text.map(|toml| Write(file.file(), Text::new(toml)));
+                Rewrite { write, unlock, patched: Ok(Vec::new()) }
             }
             Err(failure) => Rewrite { write: None, unlock, patched: Err(Failure::Unwritten(failure)) },
         };
@@ -73,7 +74,7 @@ impl Locked {
     }
 
     pub fn released(held: Option<Locked>) -> Emitted {
-        let rewrite = held.map(|Locked { unlock, .. }| Rewrite { write: None, unlock, patched: Ok(()) });
+        let rewrite = held.map(|Locked { unlock, .. }| Rewrite { write: None, unlock, patched: Ok(Vec::new()) });
         Emitted { rewrite, commits: Vec::new() }
     }
 }
@@ -106,7 +107,7 @@ where
     unlock: Option<Unlock>,
     #[asks]
     commits: Vec<Commit>,
-    patched: Result<(), Failure>,
+    patched: Result<Vec<Written>, Failure>,
     then: K,
 }
 
@@ -135,7 +136,7 @@ impl Emitted {
         let Emitted { rewrite, commits } = self;
         match rewrite {
             Some(Rewrite { write, unlock, patched }) => Rewriting { write, unlock, commits, patched, then },
-            None => Rewriting { write: None, unlock: None, commits, patched: Ok(()), then },
+            None => Rewriting { write: None, unlock: None, commits, patched: Ok(Vec::new()), then },
         }
     }
 
@@ -169,8 +170,7 @@ impl Emitted {
     {
         let Rewriting { patched, then, .. } = state;
         let released = wrote.into_iter().chain(unlocked).collect::<Result<Vec<Written>, Refusal>>();
-        let queued = patched.and(released.map(|_released| ()).map_err(Failure::Unqueued));
-        let stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>().map(|_stored| ());
-        then.take(Applied { queued, stored })
+        let queued = patched.and(released.map_err(Failure::Unqueued));
+        then.take(Applied { queued, stored: committed.into_iter().collect() })
     }
 }

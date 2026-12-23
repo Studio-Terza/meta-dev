@@ -423,7 +423,7 @@ impl Settings {
 
 impl Clearing {
     fn cleared(self, applied: Applied) -> Cleared {
-        match self.saved.and_then(|launch| applied.queued.map(|()| launch)) {
+        match self.saved.and_then(|launch| applied.queued.map(|_written| launch)) {
             Ok(Launch { agent, directory }) => {
                 let unload = AgentUnload { agent: agent.clone(), directory: directory.clone() };
                 Cleared::Unloading(Unloading { unload, load: AgentLoad { agent, directory } })

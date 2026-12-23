@@ -317,16 +317,6 @@ views! {
             RawType::Path(written) if written.qself.is_none() => Some(Path(&written.path)),
             _ => None,
         };
-        last -> Option<Segment<'node>> = Type(ty).path().and_then(|path| path.0.segments.last().map(Segment));
-        tuple -> Option<Tuple<'node>> = match ty {
-            RawType::Tuple(tuple) => Some(Tuple(tuple)),
-            _ => None,
-        };
-        mutable -> Option<Type<'node>> = match ty {
-            RawType::Reference(reference) => reference.mutability.map(|_mutable| Type(&reference.elem)),
-            _ => None,
-        };
-        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_type(ty)).found;
         line -> Line = Line::from(ty.span());
         tokens -> Stream = Stream(ty.to_token_stream());
     }
@@ -338,8 +328,6 @@ views! {
         last -> Option<Segment<'node>> = path.segments.last().map(Segment);
         single -> Option<Name<'node>> = path.get_ident().map(Name);
         spelled -> Vec<Named> = path.segments.iter().map(|segment| Named::from(&segment.ident)).collect();
-        applied -> Option<Type<'node>> =
-            path.segments.iter().flat_map(|segment| Segment(segment).types()).next();
         line -> Line = Line::from(path.span());
         rooting -> Rooting = Rooting::of(path.leading_colon);
     }
@@ -475,8 +463,15 @@ pub(crate) struct Header<'node> {
 #[derive(Clone, Debug)]
 pub(crate) struct Leaf<'node> {
     pub borrows: Vec<Mutability>,
-    pub path: Path<'node>,
+    pub at: Vec<usize>,
+    pub made: Constructor<'node>,
     pub spoken: Spoken,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Constructor<'node> {
+    Named(Path<'node>),
+    Tupled(Tuple<'node>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -697,6 +692,8 @@ impl Receiver {
 struct Pathing<'node> {
     spoken: Spoken,
     borrows: Vec<Mutability>,
+    above: Vec<usize>,
+    beside: usize,
     found: Vec<Leaf<'node>>,
 }
 
@@ -706,19 +703,32 @@ impl<'node> Pathing<'node> {
         walk(&mut written);
         written
     }
+
+    fn entered(&mut self, made: Constructor<'node>, within: impl FnOnce(&mut Pathing<'node>)) {
+        let spoken = mem::take(&mut self.spoken);
+        let borrows = mem::take(&mut self.borrows);
+        let beside = mem::take(&mut self.beside);
+        self.above.joining(vec![beside]);
+        self.found.joining(vec![Leaf { borrows, at: self.above.clone(), made, spoken }]);
+        within(self);
+        self.above.pop();
+        self.beside = beside + 1;
+    }
 }
 
 impl<'node> Visit<'node> for Pathing<'node> {
     fn visit_type_reference(&mut self, borrowed: &'node TypeReference) {
         self.borrows.joining(vec![Mutability::of(borrowed.mutability)]);
         visit::visit_type_reference(self, borrowed);
-        self.borrows.pop();
+        self.borrows = Vec::new();
     }
 
     fn visit_path(&mut self, written: &'node RawPath) {
-        let spoken = mem::replace(&mut self.spoken, Spoken::Type);
-        self.found.joining(vec![Leaf { borrows: self.borrows.clone(), path: Path(written), spoken }]);
-        visit::visit_path(self, written);
+        self.entered(Constructor::Named(Path(written)), |within| visit::visit_path(within, written));
+    }
+
+    fn visit_type_tuple(&mut self, written: &'node TypeTuple) {
+        self.entered(Constructor::Tupled(Tuple(written)), |within| visit::visit_type_tuple(within, written));
     }
 
     fn visit_trait_bound(&mut self, bound: &'node TraitBound) {
@@ -952,8 +962,8 @@ impl<'node> From<&'node VisRestricted> for Restricted<'node> {
 }
 
 impl<'node> Type<'node> {
-    pub(crate) fn named(self, name: &str) -> Option<Segment<'node>> {
-        self.last().filter(|segment| segment.name() == name)
+    pub(crate) fn leaves(self) -> Vec<Leaf<'node>> {
+        Pathing::of(|written| written.visit_type(self.0)).found
     }
 }
 

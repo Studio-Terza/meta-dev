@@ -16,7 +16,7 @@ use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HiddenTypes, MarkerHomes, ModuleCycles,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi, OneEdge, PortClaims, PortModel,
     PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape, VecOutParams,
+    TraitBoundParams, TypeShape,
 };
 use crate::model::Invoked;
 use crate::program::Program;
@@ -437,7 +437,6 @@ nodes!(walker {
     lints [
         no_comments: NoComments => Findings,
         no_free_fns: NoFreeFns => Findings,
-        vec_out_params: VecOutParams => Findings,
         named_lifetimes: NamedLifetimes => Findings,
         type_shape: TypeShape => Findings,
         expression_flow: ExpressionFlow => Findings,
@@ -452,7 +451,6 @@ nodes!(walker {
     ]
     graph [
         public_api_tests: PublicApiTests<'file> => Findings,
-        bare_outcomes: BareOutcomes<'file> => Findings,
     ]
     stating [
         public_surface: PublicSurface<'file>,
@@ -467,6 +465,7 @@ nodes!(walker {
         bodies: Bodies<'file> => Claimed,
     ]
     judges [
+        BareOutcomes,
         TraitBoundParams,
         NoSpills,
         TargetOptouts,

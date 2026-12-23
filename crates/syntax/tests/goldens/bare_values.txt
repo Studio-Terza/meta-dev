@@ -1,7 +1,7 @@
 Violations
 --- out
 --- err
-a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
 src/lib.rs:5: Some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 src/lib.rs:9: then_some(()) builds an Option<()>; carry the thing that was found: the matched node, the value that passed, or an enum naming the case
 tests/forged.rs:7: ExitCode::SUCCESS written in a test; a test's exit code comes only from a check: Passed::equal, when, succeeded or all

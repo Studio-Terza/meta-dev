@@ -8,7 +8,7 @@ lifetimes are named with a word, never a letter:
 src/accented.rs:1: 'é; name the lifetime with a word that says what it borrows from
 src/short.rs:1: 'a; name the lifetime with a word that says what it borrows from
 src/short.rs:2: 'b; name the lifetime with a word that says what it borrows from
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 src/accented.rs:1: primitive leaf in field; wrap it in a newtype
 src/named.rs:1: primitive leaf in field; wrap it in a newtype
 src/named.rs:2: primitive leaf in signature; wrap it in a newtype

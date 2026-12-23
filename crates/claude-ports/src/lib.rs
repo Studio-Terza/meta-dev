@@ -4,7 +4,7 @@ use std::fmt;
 
 use file_ports::Location;
 use json_derive::Foreign;
-use json_ports::{Grammar, Json, JsonFailure};
+use json_ports::{Grammar, Json, JsonFailure, Switch};
 use machine_derive::Request;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
@@ -102,22 +102,8 @@ pub enum Unreplied {
 struct Envelope {
     subtype: Subtype,
     #[serde(default)]
-    is_error: Flagged,
+    is_error: Switch,
     result: Option<String>,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
-enum Flagged {
-    Error,
-    #[default]
-    Result,
-}
-
-impl From<bool> for Flagged {
-    fn from(is_error: bool) -> Flagged {
-        if is_error { Flagged::Error } else { Flagged::Result }
-    }
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,11 +152,9 @@ impl Grammar<'_> for Reply {
     fn parsed(printed: &str) -> Result<Reply, Unreplied> {
         let envelope: Envelope = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype, envelope.result) {
-            (Flagged::Error, _subtype, _result) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success, Some(result)) => Ok(Reply(result)),
-            (Flagged::Result, Subtype::Success, None) | (Flagged::Result, Subtype::Other, _) => {
-                Err(Unreplied::Unsucceeded)
-            }
+            (Switch::On, _subtype, _result) => Err(Unreplied::Errored),
+            (Switch::Off, Subtype::Success, Some(result)) => Ok(Reply(result)),
+            (Switch::Off, Subtype::Success, None) | (Switch::Off, Subtype::Other, _) => Err(Unreplied::Unsucceeded),
         }
     }
 }

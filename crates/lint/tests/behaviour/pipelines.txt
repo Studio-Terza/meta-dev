@@ -3,7 +3,7 @@ Refused
 --- out
 --- err
 no Rust sources found under pipelines/gold.toml
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 pipelines/checkouts/joined/src/lib.rs:8: primitive leaf in signature; wrap it in a newtype
 pipelines/checkouts/joined/src/lib.rs:20: primitive leaf in signature; wrap it in a newtype
 pipelines/checkouts/joined/src/lib.rs:26: primitive leaf in signature; wrap it in a newtype
@@ -26,7 +26,7 @@ Refused
 --- out
 --- err
 no Rust sources found under pipelines/gold.toml
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 pipelines/checkouts/joined/src/lib.rs:8: primitive leaf in signature; wrap it in a newtype
 pipelines/checkouts/joined/src/lib.rs:20: primitive leaf in signature; wrap it in a newtype
 pipelines/checkouts/joined/src/lib.rs:26: primitive leaf in signature; wrap it in a newtype

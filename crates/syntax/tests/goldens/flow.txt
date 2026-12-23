@@ -7,11 +7,9 @@ src/lib.rs:119: fn boxed; make it an associated function or a method
 src/lib.rs:123: fn inner_flag; make it an associated function or a method
 src/lib.rs:132: fn gathered; make it an associated function or a method
 src/lib.rs:142: fn short; make it an associated function or a method
-a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
-src/lib.rs:123: fn inner_flag; give the collection a type that owns its rules
 lifetimes are named with a word, never a letter:
 src/lib.rs:142: 'q; name the lifetime with a word that says what it borrows from
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 src/lib.rs:2: primitive leaf in field; wrap it in a newtype
 src/lib.rs:3: primitive leaf in field; wrap it in a newtype
 src/lib.rs:6: primitive leaf in signature; wrap it in a newtype
@@ -20,12 +18,10 @@ src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:78: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:101: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:101: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:109: tuple in a signature or field; values that travel together are a struct
 src/lib.rs:115: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:119: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:123: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:123: primitive leaf in signature; wrap it in a newtype
-src/lib.rs:128: tuple in a signature or field; values that travel together are a struct
 src/lib.rs:128: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:128: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:132: primitive leaf in signature; wrap it in a newtype
@@ -58,10 +54,12 @@ src/lib.rs:136: for loop; drive an iterator with combinators
 src/lib.rs:143: for loop; drive an iterator with combinators
 src/lib.rs:152: for loop; drive an iterator with combinators
 src/lib.rs:160: assignment to a local; build the value in one expression or give its type an updater method
-a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>, no Option of a failure:
-src/lib.rs:115: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-src/lib.rs:123: fn inner_flag -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
-src/lib.rs:150: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/lib.rs:115: probe holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:123: inner_flag holds a bool; an enum names both cases, and one port reads the bool into it
+src/lib.rs:123: inner_flag holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/lib.rs:128: paired holds a tuple; values that travel together are a struct
+src/lib.rs:150: probe holds a bool; an enum names both cases, and one port reads the bool into it
 no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
 src/lib.rs:120: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 shipped code has no test-only API:

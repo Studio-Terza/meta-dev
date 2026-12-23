@@ -10,10 +10,9 @@ beta/src/lib.rs:79: fn tidy; make it an associated function or a method
 lifetimes are named with a word, never a letter:
 alpha/src/lib.rs:39: 'a; name the lifetime with a word that says what it borrows from
 alpha/src/lib.rs:73: 'b; name the lifetime with a word that says what it borrows from
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:15: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
@@ -23,7 +22,6 @@ alpha/src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:53: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
@@ -48,7 +46,6 @@ alpha/src/lib.rs:208: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:16: Result with a String error; errors are an enum with thiserror
 alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
@@ -71,6 +68,10 @@ beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+alpha/src/lib.rs:15: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/lib.rs:53: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/nested.rs:16: load holds a Result with a string error; errors are an enum with thiserror
 tests go through public APIs:
 alpha/src/lib.rs:148: test code in src; move it to the package's tests directory and call the public API from there
 beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there

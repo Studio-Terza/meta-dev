@@ -3,7 +3,7 @@ Violations
 --- err
 free functions are not allowed; make them associated functions or methods:
 corpus/tests/reads.rs:18: fn texted; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 corpus/tests/reads.rs:18: primitive leaf in signature; wrap it in a newtype
 no test reads the workspace: a test path never climbs out of its crate:
 corpus/tests/deep/mod.rs:2: test path "../../../../other/src/lib.rs" leaves its crate; a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture

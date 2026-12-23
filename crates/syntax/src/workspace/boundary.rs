@@ -62,7 +62,7 @@ impl Workspace {
             manifest: tree.shown(manifest),
             features: cargo.features(text),
             dependencies: cargo.dependencies(text),
-            built: cargo.built(),
+            proc_macro: cargo.proc_macro(),
             claims: cargo.claims(text),
             expands_with: cargo.local(Requires::Dependencies),
             unopted: Lined { cargo: &cargo, text }.unopted(tree, Read { directory: &directory, named }),

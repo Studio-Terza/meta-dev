@@ -1,7 +1,7 @@
 use grammar::Grammar;
 use grammar::opening::Harnessed;
 use invariants::Ignoring;
-use json_ports::{Json, JsonFailure, Lenient};
+use json_ports::{Json, JsonFailure, Lenient, Switch};
 
 use super::classified::Classified;
 use super::said::{Block, Said, Spoken};
@@ -31,9 +31,9 @@ struct Spoke {
     #[serde(rename = "turnOrigin")]
     turn: Option<Lenient<TurnOrigin>>,
     #[serde(rename = "isMeta")]
-    meta: Option<Meta>,
+    meta: Option<Switch>,
     #[serde(rename = "isCompactSummary")]
-    compacted: Option<Compacted>,
+    compacted: Option<Switch>,
     message: Voiced,
 }
 
@@ -41,17 +41,6 @@ struct Spoke {
 struct Voiced {
     content: Wording,
 }
-
-#[derive(Clone, Copy, Debug)]
-struct Injected;
-
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
-#[serde(from = "bool")]
-struct Meta(Option<Injected>);
-
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
-#[serde(from = "bool")]
-struct Compacted(Option<Injected>);
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -71,8 +60,8 @@ pub(crate) struct User {
     stamp: Stamp,
     origin: Option<Block<Source>>,
     turn: Option<TurnOrigin>,
-    meta: Meta,
-    compacted: Compacted,
+    meta: Switch,
+    compacted: Switch,
     content: Wording,
 }
 
@@ -92,43 +81,30 @@ impl User {
     pub fn step(&self) -> Option<Step> {
         let opening = self.content.opening()?;
         let rooted = self.stamp.rooted().is_some();
-        let trigger = match (self.compacted.0, Harnessed::read(opening), self.turn) {
-            (Some(Injected), _, _) => Trigger::Compacted,
-            (None, Some(Harnessed::Continuation), _) => Trigger::Restarted,
-            (None, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
-            (None, None, Some(TurnOrigin::Sdk)) if rooted => Trigger::Spawned,
-            (None, Some(Harnessed::PeerMessage), _) | (None, None, Some(TurnOrigin::Peer | TurnOrigin::Sdk)) => {
-                Trigger::Peer
-            }
-            (None, None, Some(TurnOrigin::Human)) => Trigger::Owner,
-            (None, None, Some(TurnOrigin::TaskNotification)) => Trigger::Notification,
-            (None, None, Some(TurnOrigin::Scheduled)) => Trigger::Tick,
-            (None, None, Some(TurnOrigin::AutoContinuation)) => Trigger::Continued,
-            (None, None, Some(TurnOrigin::Other)) => Trigger::Unclassified,
-            (None, None, None) => self.fallen(),
+        let trigger = match (self.compacted, Harnessed::read(opening), self.turn) {
+            (Switch::On, _, _) => Trigger::Compacted,
+            (Switch::Off, Some(Harnessed::Continuation), _) => Trigger::Restarted,
+            (Switch::Off, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
+            (Switch::Off, None, Some(TurnOrigin::Sdk)) if rooted => Trigger::Spawned,
+            (Switch::Off, Some(Harnessed::PeerMessage), _)
+            | (Switch::Off, None, Some(TurnOrigin::Peer | TurnOrigin::Sdk)) => Trigger::Peer,
+            (Switch::Off, None, Some(TurnOrigin::Human)) => Trigger::Owner,
+            (Switch::Off, None, Some(TurnOrigin::TaskNotification)) => Trigger::Notification,
+            (Switch::Off, None, Some(TurnOrigin::Scheduled)) => Trigger::Tick,
+            (Switch::Off, None, Some(TurnOrigin::AutoContinuation)) => Trigger::Continued,
+            (Switch::Off, None, Some(TurnOrigin::Other)) => Trigger::Unclassified,
+            (Switch::Off, None, None) => self.fallen(),
         };
         Some(Step::Opened(self.stamp.opened(trigger)))
     }
 
     fn fallen(&self) -> Trigger {
-        match (&self.origin, self.meta.0, self.stamp.rooted()) {
+        match (&self.origin, self.meta, self.stamp.rooted()) {
             (Some(origin), _, _) => origin.trigger(),
-            (None, Some(Injected), _) => Trigger::Tick,
-            (None, None, Some(_rooted)) => Trigger::Spawned,
-            (None, None, None) => Trigger::Owner,
+            (None, Switch::On, _) => Trigger::Tick,
+            (None, Switch::Off, Some(_rooted)) => Trigger::Spawned,
+            (None, Switch::Off, None) => Trigger::Owner,
         }
-    }
-}
-
-impl From<bool> for Meta {
-    fn from(injected: bool) -> Meta {
-        Meta(injected.then_some(Injected))
-    }
-}
-
-impl From<bool> for Compacted {
-    fn from(compacted: bool) -> Compacted {
-        Compacted(compacted.then_some(Injected))
     }
 }
 

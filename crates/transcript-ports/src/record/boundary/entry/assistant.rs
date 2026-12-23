@@ -1,5 +1,5 @@
 use invariants::Ignoring;
-use json_ports::{Json, JsonFailure, Lenient};
+use json_ports::{Json, JsonFailure, Lenient, Switch};
 
 use super::classified::Classified;
 use super::closing::Closing;
@@ -9,14 +9,7 @@ use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Trigger
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(Clone, Copy, Debug)]
-struct Failed;
-
-#[derive(Clone, Copy, Debug)]
 struct Synthetic;
-
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
-#[serde(from = "bool")]
-struct Delivery(Option<Failed>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(from = "String")]
@@ -74,7 +67,7 @@ struct Stopping {
 #[derive(Debug, serde::Deserialize)]
 struct Answered {
     #[serde(rename = "isApiErrorMessage")]
-    delivery: Option<Delivery>,
+    failed: Option<Switch>,
     cwd: Option<Lenient<WorkingDirectory>>,
     message: Sent,
 }
@@ -109,7 +102,7 @@ struct Message {
 #[derive(Debug)]
 pub(crate) struct Assistant {
     stamp: Stamp,
-    delivery: Delivery,
+    failed: Switch,
     place: Option<WorkingDirectory>,
     message: Message,
 }
@@ -117,22 +110,22 @@ pub(crate) struct Assistant {
 #[derive(Debug)]
 struct Answer {
     stamp: Stamp,
-    delivery: Delivery,
+    failed: Switch,
     model: Model,
     stopped: Option<TaskId>,
 }
 
 impl Assistant {
     pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
-        let Answered { delivery, cwd, message } = Json::read(line)?;
+        let Answered { failed, cwd, message } = Json::read(line)?;
         let place = cwd.and_then(|read| read.ignoring(Ignored::Unplaced));
         let stamp = Json::read(line)?;
-        Ok(Assistant { stamp, delivery: delivery.unwrap_or_default(), place, message: Message::from(message) })
+        Ok(Assistant { stamp, failed: failed.unwrap_or_default(), place, message: Message::from(message) })
     }
 
     pub fn steps(&self) -> Vec<Step> {
         let Message { id, model, usage, content, .. } = &self.message;
-        let real = model.synthetic.is_none() && self.delivery.0.is_none();
+        let real = model.synthetic.is_none() && self.failed == Switch::Off;
         let tools = content.iter().filter_map(Block::tool).collect();
         let called = |(message, spent): (&MessageId, &Usage)| {
             self.stamp.called(message.clone(), model.name.clone(), *spent, tools, self.place.clone())
@@ -209,12 +202,6 @@ impl Block<Written> {
     }
 }
 
-impl From<bool> for Delivery {
-    fn from(failed: bool) -> Delivery {
-        Delivery(failed.then_some(Failed))
-    }
-}
-
 impl From<String> for Model {
     fn from(name: String) -> Model {
         let synthetic = (name == Model::SYNTHETIC).then_some(Synthetic);
@@ -233,18 +220,12 @@ impl Model {
     }
 }
 
-impl Delivery {
-    fn spoke(self, model: Model, stamp: Stamp, text: Body) -> Line {
-        match self.0 {
-            None => model.spoke(stamp, text),
-            Some(Failed) => Line::Skipped(Skipped::from(stamp)),
-        }
-    }
-}
-
 impl Hears for Answer {
     fn text(self, text: Body) -> Line {
-        self.delivery.spoke(self.model, self.stamp, text)
+        match self.failed {
+            Switch::Off => self.model.spoke(self.stamp, text),
+            Switch::On => Line::Skipped(Skipped::from(self.stamp)),
+        }
     }
 
     fn silence(self) -> Line {
@@ -258,15 +239,15 @@ impl Hears for Answer {
 }
 
 impl Message {
-    fn heard(self, stamp: Stamp, delivery: Delivery) -> Line {
+    fn heard(self, stamp: Stamp, failed: Switch) -> Line {
         let stopped = self.content.iter().find_map(Block::stopped);
         let said: Said = self.content.into_iter().map(Said::from).collect();
-        said.heard(Answer { stamp, delivery, model: self.model, stopped })
+        said.heard(Answer { stamp, failed, model: self.model, stopped })
     }
 }
 
 impl Classified for Assistant {
     fn line(self) -> Line {
-        self.message.heard(self.stamp, self.delivery)
+        self.message.heard(self.stamp, self.failed)
     }
 }

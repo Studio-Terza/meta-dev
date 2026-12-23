@@ -8,7 +8,7 @@ use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
-use expand::store::{ColumnName, Columns, Entry, Nullable, Statement};
+use expand::store::{Columns, Entry, Nullable, Statement};
 use expand::{Expansion, tree};
 use failure_derive::Embedded;
 use file_ports::{Absent, Location};
@@ -55,11 +55,11 @@ struct Derived {
 
 #[test]
 fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<Passed, Failed> {
-    let entry: Entry<String> = from_str(TWO_PARAMETERS)?;
+    let entry: Entry = from_str(TWO_PARAMETERS)?;
     let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
     let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
     assert_eq!(refused, [unbound(1), Ok(2), unbound(3)]);
-    let described: Entry<String> = from_str(COLUMNS)?;
+    let described: Entry = from_str(COLUMNS)?;
     let columns: Vec<String> = described
         .columns()
         .iter()
@@ -117,7 +117,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<Passed, Failed>
         }))
         .chain(derived.cached.iter().map(|item| {
             let held = |tokens: TokenStream| -> Result<TokenStream, Failed> {
-                let entry: Entry<ColumnName> = from_str(ONE_PARAMETER)?;
+                let entry: Entry = from_str(ONE_PARAMETER)?;
                 let read = parse2::<Statement>(tokens).and_then(|statement| statement.expanded(Ok(entry)));
                 Ok(match read {
                     Ok(expansion) => expansion,

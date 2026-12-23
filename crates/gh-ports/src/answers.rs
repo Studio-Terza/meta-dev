@@ -321,8 +321,8 @@ impl Viewed {
     }
 
     #[must_use]
-    pub fn net(&self, under: impl Fn(&str) -> bool) -> i64 {
-        let changed = self.files.iter().filter(|file| under(&file.path));
+    pub fn net<Under>(&self, under: impl Fn(&str) -> Option<Under>) -> i64 {
+        let changed = self.files.iter().filter(|file| under(&file.path).is_some());
         changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
     }
 }

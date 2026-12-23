@@ -97,7 +97,7 @@ impl<'held> Pipelines<'held> {
     fn of(graph: &'held Resolved) -> Pipelines<'held> {
         let stepped = graph.owners().flat_map(|owned| {
             owned.members.iter().filter_map(move |member| {
-                let gives = graph.giving(member.method)?;
+                let gives = graph.given(member.method)?.head()?;
                 let joint = Joint { member: *member, owner: owned.owner, gives };
                 Some(BTreeMap::from([(owned.owner, vec![joint])]))
             })

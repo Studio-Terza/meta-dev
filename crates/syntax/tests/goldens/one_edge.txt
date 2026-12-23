@@ -1,7 +1,7 @@
 Violations
 --- out
 --- err
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 src/lib.rs:3: primitive leaf in field; wrap it in a newtype
 src/lib.rs:19: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
@@ -11,6 +11,8 @@ src/lib.rs:68: primitive leaf in field; wrap it in a newtype
 src/lib.rs:85: primitive leaf in field; wrap it in a newtype
 src/lib.rs:88: primitive leaf in signature; wrap it in a newtype
 src/lib.rs:96: primitive leaf in field; wrap it in a newtype
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/lib.rs:27: fmt holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
 a crate exports exactly what another crate uses:
 src/lib.rs:3: Count is exported but no other crate names it; export it when a user appears
 src/lib.rs:44: Gauge is exported but no other crate names it; export it when a user appears

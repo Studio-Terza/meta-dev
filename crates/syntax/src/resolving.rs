@@ -6,6 +6,7 @@ use rayon::prelude::*;
 
 use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kind, Mark, Relation, Trim, Writing, Written};
 use crate::named::Named;
+use crate::standard::Prelude;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Keying {
@@ -84,6 +85,7 @@ struct Declared {
 pub(crate) struct Resolving {
     bindings: Bindings,
     declared: Arc<Declared>,
+    prelude: Arc<Prelude>,
 }
 
 #[derive(Debug)]
@@ -248,14 +250,15 @@ impl Homes {
 
 impl Resolving {
     pub(crate) fn of(files: &[Filed<'_>]) -> Resolving {
-        let named = Resolving { bindings: Bindings::of(files), declared: Arc::new(Declared::of(files)) };
+        let (declared, prelude) = (Arc::new(Declared::of(files)), Arc::new(Prelude::read()));
+        let named = Resolving { bindings: Bindings::of(files), declared, prelude };
         let globs = named.globbed(files);
-        Resolving { bindings: named.bindings.widened(globs), declared: named.declared }
+        Resolving { bindings: named.bindings.widened(globs), ..named }
     }
 
     pub(crate) fn within(&self, bodies: &[Filed<'_>]) -> Resolving {
         let bindings = self.bindings.widened(Bindings::of(bodies).scoped);
-        Resolving { bindings, declared: Arc::clone(&self.declared) }
+        Resolving { bindings, declared: Arc::clone(&self.declared), prelude: Arc::clone(&self.prelude) }
     }
 
     pub(crate) fn stated(&self, filed: &Filed<'_>) -> Vec<Claim> {
@@ -392,12 +395,7 @@ impl Resolving {
                 let within = names.get(modules.len()..)?;
                 Some(object.reaching(&root, &modules, within))
             }
-            Reached::Foreign { krate, names } => {
-                let lone = names.is_empty().then(|| object.kind());
-                let spoken = lone.filter(|kind| matches!(kind, Kind::Type | Kind::Trait));
-                let below = || Item::krate(krate.read()).below(object.kind(), names);
-                Some(spoken.map_or_else(below, |kind| Item::preluded(kind, krate)))
-            }
+            Reached::Foreign { krate, names } => Some(self.prelude.item(object.kind(), krate, names)),
         }
     }
 }

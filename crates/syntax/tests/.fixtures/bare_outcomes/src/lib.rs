@@ -1,3 +1,9 @@
+pub mod in_macro;
+pub mod optional;
+pub mod out;
+pub mod renamed;
+pub mod trait_impl;
+
 pub struct Switch;
 pub struct Refusal;
 pub struct Reading;

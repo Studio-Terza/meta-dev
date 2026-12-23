@@ -1,14 +1,17 @@
 Violations
 --- out
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::0"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":31,"end":31},{"path":"alpha/src/lib.rs","start":65,"end":65}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"threaded":1}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":172,"end":172},{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":184,"end":184},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":202,"end":202},{"path":"alpha/src/lib.rs","start":208,"end":208}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"std::prelude::Result"}]},{"marks":["returned"],"held":[{"named":"beta::Ledger"}]},{"marks":["returned"],"held":[{"named":"std::prelude::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":15,"end":15},{"path":"alpha/src/lib.rs","start":53,"end":53},{"path":"alpha/src/nested.rs","start":16,"end":16}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::Cursor"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::Vec"}]},{"marks":[],"held":[{"named":"std::prelude::u8"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":39,"end":39},{"path":"alpha/src/lib.rs","start":73,"end":73}]}
-{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
-{"shape":[{"worn":[{"named":"serde::Serialize"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::str"}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"named":"std::prelude::String"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":126,"end":126},{"path":"beta/src/lib.rs","start":45,"end":45}]}
-{"shape":[{"worn":[{"named":"std::ops::Add"}],"shaped":{"borne":[{"borne":"consumed"}],"taken":[{"marks":[],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":["returned"],"leaves":[{"marks":["returned"],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":108,"end":108},{"path":"beta/src/lib.rs","start":59,"end":59}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":31,"end":31},{"path":"alpha/src/lib.rs","start":65,"end":65}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":172,"end":172},{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":184,"end":184},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":190,"end":190}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::0"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":43,"end":43},{"path":"alpha/src/lib.rs","start":77,"end":77}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":202,"end":202},{"path":"alpha/src/lib.rs","start":208,"end":208}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::prelude::Cursor"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::vec::Vec"}]},{"marks":[],"held":[{"named":"std::prelude::u8"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":39,"end":39},{"path":"alpha/src/lib.rs","start":73,"end":73}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::option::Option"}]},{"marks":[],"held":[{"named":"std::prelude::0"}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"named":"std::prelude::0"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":19,"end":19},{"path":"alpha/src/lib.rs","start":57,"end":57}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::result::Result"}]},{"marks":[],"held":[{"named":"beta::Ledger"}]},{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":15,"end":15},{"path":"alpha/src/lib.rs","start":53,"end":53},{"path":"alpha/src/nested.rs","start":16,"end":16}]}
+{"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":81,"end":81},{"path":"alpha/src/nested.rs","start":24,"end":24},{"path":"beta/src/lib.rs","start":19,"end":19},{"path":"beta/src/lib.rs","start":31,"end":31}]}
+{"shape":[{"worn":[{"named":"serde::Serialize"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"std::string::String"}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::primitive::str"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":126,"end":126},{"path":"beta/src/lib.rs","start":45,"end":45}]}
+{"shape":[{"worn":[{"named":"std::clone::Clone"}],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":114,"end":114},{"path":"beta/src/lib.rs","start":51,"end":51}]}
+{"shape":[{"worn":[{"named":"std::ops::Add"}],"shaped":{"borne":[{"borne":"consumed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":[],"held":[{"threaded":0}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":108,"end":108},{"path":"beta/src/lib.rs","start":59,"end":59}]}
 --- err
 free functions are not allowed; make them associated functions or methods:
 alpha/src/lib.rs:48: fn opened; make it an associated function or a method
@@ -19,10 +22,9 @@ beta/src/lib.rs:79: fn tidy; make it an associated function or a method
 lifetimes are named with a word, never a letter:
 alpha/src/lib.rs:39: 'a; name the lifetime with a word that says what it borrows from
 alpha/src/lib.rs:73: 'b; name the lifetime with a word that says what it borrows from
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 alpha/src/lib.rs:12: primitive leaf in field; wrap it in a newtype
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:15: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:15: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:23: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:31: primitive leaf in signature; wrap it in a newtype
@@ -32,7 +34,6 @@ alpha/src/lib.rs:39: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:43: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:48: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
-alpha/src/lib.rs:53: Result with a String error; errors are an enum with thiserror
 alpha/src/lib.rs:53: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:61: primitive leaf in signature; wrap it in a newtype
 alpha/src/lib.rs:65: primitive leaf in signature; wrap it in a newtype
@@ -57,7 +58,6 @@ alpha/src/lib.rs:208: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:6: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
-alpha/src/nested.rs:16: Result with a String error; errors are an enum with thiserror
 alpha/src/nested.rs:16: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
 alpha/src/nested.rs:24: primitive leaf in signature; wrap it in a newtype
@@ -80,6 +80,10 @@ beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:75: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
 beta/src/lib.rs:79: primitive leaf in signature; wrap it in a newtype
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+alpha/src/lib.rs:15: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/lib.rs:53: load holds a Result with a string error; errors are an enum with thiserror
+alpha/src/nested.rs:16: load holds a Result with a string error; errors are an enum with thiserror
 tests go through public APIs:
 alpha/src/lib.rs:148: test code in src; move it to the package's tests directory and call the public API from there
 beta/src/lib.rs:75: test code in src; move it to the package's tests directory and call the public API from there

@@ -65,7 +65,7 @@ pub struct Reconciles<K> {
     pub installs: Site,
     pub escalations: Escalations,
     pub heads: Heads,
-    pub unmade: Option<Unmade>,
+    pub installed: Result<Installed, Unmade>,
     pub missed: Vec<Misses>,
     pub churned: Vec<Churned>,
     pub then: K,
@@ -73,8 +73,8 @@ pub struct Reconciles<K> {
 
 #[derive(Debug)]
 pub struct Reconciled {
-    carrying: Carrying,
-    unmade: Option<Unmade>,
+    pub carrying: Carrying,
+    pub installed: Result<Installed, Unmade>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -299,7 +299,7 @@ impl Carrying {
 
     pub(super) fn queued(self, applied: Applied) -> Carrying {
         let outcome = match applied.queued {
-            Ok(()) => Queued::Done,
+            Ok(_written) => Queued::Done,
             Err(_unqueued) => Queued::Refused,
         };
         Carrying { escalations: Carried::settled(self.escalations, outcome), ..self }
@@ -398,20 +398,20 @@ where
     K::Next: Driven,
 {
     pub(super) fn ended(self, reconciled: Result<Carrying, Failure>) -> Unlocking<K> {
-        let Reconciles { unlock, unmade, then, .. } = self;
-        Unlocking { unlock, reconciled: reconciled.map(|carrying| Reconciled { carrying, unmade }), then }
+        let Reconciles { unlock, installed, then, .. } = self;
+        Unlocking { unlock, reconciled: reconciled.map(|carrying| Reconciled { carrying, installed }), then }
     }
 
     pub(super) fn yielded(self) -> K::Next {
-        self.then.take(Ok(Reconciled { carrying: Carrying::default(), unmade: None }))
+        self.then.take(Ok(Reconciled { carrying: Carrying::default(), installed: Ok(Installed) }))
     }
 
-    pub(super) fn installed(self, planned: Carrying, made: Result<Installed, Unmade>) -> Unlocking<K> {
-        let (outcome, unmade) = match made {
-            Ok(Installed) => (Made::Done, None),
-            Err(failed) => (Made::Refused, Some(failed)),
+    pub(super) fn installed(self, planned: Carrying, installed: Result<Installed, Unmade>) -> Unlocking<K> {
+        let outcome = match installed {
+            Ok(Installed) => Made::Done,
+            Err(_) => Made::Refused,
         };
-        Reconciles { unmade, ..self }.ended(Ok(planned.installed(outcome)))
+        Reconciles { installed, ..self }.ended(Ok(planned.installed(outcome)))
     }
 }
 
@@ -421,18 +421,17 @@ impl Reconciled {
     }
 
     pub fn said(&self) -> Option<Shown> {
-        (!self.carrying.told().is_empty() || self.unmade.is_some()).then(|| self.shown())
+        (!self.carrying.told().is_empty() || self.installed.is_err()).then(|| self.shown())
     }
 
     pub fn shown(&self) -> Shown {
-        let unmade = self.unmade.iter().map(|failed| Told::Unmade { step: failed.step, said: failed.said.clone() });
+        let unmade = match &self.installed {
+            Ok(_installed) => None,
+            Err(failed) => Some(Told::Unmade { step: failed.step, said: failed.said.clone() }),
+        };
         let told = self.carrying.told().into_iter().chain(unmade);
         let lines = told.flat_map(|step| [Encoded::lines([&step]).read().to_owned(), String::from("\n")]);
         Shown::said(lines.collect::<String>())
-    }
-
-    pub fn installed(&self) -> Result<Installed, Unmade> {
-        self.unmade.clone().map_or(Ok(Installed), Err)
     }
 }
 

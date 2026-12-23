@@ -5,8 +5,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{
-    Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
-    TypePath,
+    Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Type, TypePath,
 };
 use crate::source::Source;
 use crate::workspace::Charter;
@@ -22,12 +21,6 @@ pub(crate) struct TypeShape {
 enum Implementing {
     Inherent,
     Trait,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Shape {
-    problem: &'static str,
-    fix: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,15 +44,7 @@ enum Position {
 #[derive(Debug)]
 struct Shapes {
     leaves: Leaves,
-    found: Vec<Shape>,
     primitives: Vec<Position>,
-}
-
-impl Shape {
-    const TUPLE: Shape =
-        Shape { problem: "tuple in a signature or field", fix: "values that travel together are a struct" };
-    const STRING_ERROR: Shape =
-        Shape { problem: "Result with a String error", fix: "errors are an enum with thiserror" };
 }
 
 impl Shapes {
@@ -92,25 +77,17 @@ impl Shapes {
     const FIX: &'static str = "wrap it in a newtype";
 
     fn of(leaves: Leaves, walk: impl FnOnce(&mut Shapes)) -> Shapes {
-        let mut shapes = Shapes { leaves, found: Vec::new(), primitives: Vec::new() };
+        let mut shapes = Shapes { leaves, primitives: Vec::new() };
         walk(&mut shapes);
         shapes
     }
 }
 
 impl Hooks for Shapes {
-    const READS: Nodes = Nodes::of(&[Node::Tuple, Node::TypePath]);
-
-    fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
-        self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
-        Descent::Into
-    }
+    const READS: Nodes = Nodes::of(&[Node::TypePath]);
 
     fn type_path(&mut self, path: TypePath<'_>) -> Descent {
         let last = path.path().last();
-        let result = last.filter(|segment| segment.name() == "Result");
-        let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
-        self.found.joining(Vec::from_iter(error.map(|_string| Shape::STRING_ERROR)));
         let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
         let position = match self.leaves {
             Leaves::Refused(position) => Some(position),
@@ -122,11 +99,9 @@ impl Hooks for Shapes {
 }
 
 impl TypeShape {
-    const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
     fn take(&mut self, line: Line, leaves: Leaves, walk: impl FnOnce(&mut Shapes)) {
         let shapes = Shapes::of(leaves, walk);
-        self.found.gathering(shapes.found.into_iter().map(|shape| line.found(shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.charter == Charter::Plain);
         let flagged = refused.map(|position| {
@@ -139,19 +114,6 @@ impl TypeShape {
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
         let _taken: usize = roots.map(|root| self.take(root.line(), leaves, |shapes| shapes.walked(root))).count();
         Descent::Into
-    }
-
-    fn fielded<'field>(&mut self, fields: impl Iterator<Item = Field<'field>>, leaves: Leaves) -> Descent {
-        let listed: Vec<Field<'field>> = fields.collect();
-        let flagged = match leaves {
-            Leaves::Wrapped => Vec::new(),
-            Leaves::Refused(_) => listed.clone(),
-        };
-        let flags = flagged.into_iter().filter_map(|field| {
-            field.ty().named("bool").map(|_flag| field.line().found("bool field", TypeShape::BOOL_FIX))
-        });
-        self.found.gathering(flags.collect());
-        self.rooted(listed.into_iter().map(Field::ty), leaves)
     }
 
     fn wrapping(attributes: Attributes<'_>) -> Leaves {
@@ -188,11 +150,11 @@ impl Hooks for TypeShape {
     }
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.fielded(item.fields(), TypeShape::wrapping(item.attributes()))
+        self.rooted(item.fields().map(Field::ty), TypeShape::wrapping(item.attributes()))
     }
 
     fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.fielded(item.fields(), Leaves::Refused(Position::Field))
+        self.rooted(item.fields().map(Field::ty), Leaves::Refused(Position::Field))
     }
 
     fn alias(&mut self, item: Alias<'_>) -> Descent {
@@ -211,7 +173,7 @@ impl Hooks for TypeShape {
 }
 
 impl<'file> Lint<'file> for TypeShape {
-    const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
+    const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports";
 
     fn new(source: &'file Source) -> TypeShape {
         TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.charter() }

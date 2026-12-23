@@ -7,7 +7,7 @@ use toml_ports::Placed;
 use variant_ports::Enumerated;
 
 use super::super::{
-    Built, Claim, Claimed, CrateKind, Dependency, Feature, Fixed, Folder, Requires, Section, Target, Workspace,
+    Claim, Claimed, CrateKind, Dependency, Feature, Fixed, Folder, Requires, Section, Target, Workspace,
 };
 use crate::claims::Item;
 use crate::finding::Line;
@@ -92,7 +92,7 @@ pub(super) struct Targeted {
     name: Option<String>,
     path: Option<String>,
     #[serde(default)]
-    proc_macro: Built,
+    proc_macro: Switch,
     test: Option<Switch>,
     doctest: Option<Switch>,
     bench: Option<Switch>,
@@ -107,8 +107,8 @@ impl Cargo {
         built(self.package.as_ref(), self.members.as_ref())
     }
 
-    pub(super) fn built(&self) -> Built {
-        self.lib.as_ref().map_or(Built::Plain, |lib| lib.read().proc_macro)
+    pub(super) fn proc_macro(&self) -> Switch {
+        self.lib.as_ref().map_or_default(|lib| lib.read().proc_macro)
     }
 
     pub(super) fn targets(&self, section: Section) -> &[Placed<Targeted>] {

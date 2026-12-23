@@ -1,12 +1,12 @@
 Violations
 --- out
 {"half":"test","smell":{"owner":"f434952e-0000-4000-8000-000000000001","words":"the shape trait is sus","path":"src/held.rs","item":"Shape","fixed":null},"shown":"src/held.rs","standing":{"flagged":[]}}
-{"half":"test","smell":{"owner":"f434952e-0000-4000-8000-000000000003","words":"a newtype over a byte is sus","path":"src/plain.rs","item":"Plain","fixed":null},"shown":"src/plain.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"]}}
+{"half":"test","smell":{"owner":"f434952e-0000-4000-8000-000000000003","words":"a newtype over a byte is sus","path":"src/plain.rs","item":"Plain","fixed":null},"shown":"src/plain.rs","standing":{"flagged":["types carry their meaning: no primitive leaves outside newtypes and ports"]}}
 {"half":"test","smell":{"owner":"b434952e-0000-4000-8000-000000000025","words":"sides again","path":"src/impls.rs","item":"sides","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
 --- err
 free functions are not allowed; make them associated functions or methods:
 src/kinds.rs:7: fn chosen; make it an associated function or a method
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+types carry their meaning: no primitive leaves outside newtypes and ports:
 src/impls.rs:6: primitive leaf in associated; wrap it in a newtype
 src/kinds.rs:23: primitive leaf in alias; wrap it in a newtype
 src/kinds.rs:37: primitive leaf in signature; wrap it in a newtype

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
+use json_ports::Switch;
 use variant_ports::Enumerated;
 
 use crate::claims::Item;
@@ -27,20 +28,6 @@ pub(crate) enum CrateKind {
 pub(crate) struct Feature {
     pub name: String,
     pub line: Line,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
-pub(crate) enum Built {
-    #[default]
-    Plain,
-    ProcMacro,
-}
-
-impl From<bool> for Built {
-    fn from(expands: bool) -> Built {
-        if expands { Built::ProcMacro } else { Built::Plain }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +118,7 @@ pub(crate) struct Target {
 pub(crate) struct Package {
     pub directory: Location,
     pub manifest: Arc<Location>,
-    pub built: Built,
+    pub proc_macro: Switch,
     pub expands_with: Vec<String>,
     pub declared: Vec<Target>,
     pub name: String,
@@ -148,7 +135,7 @@ impl Package {
     }
 
     pub(crate) fn expander(&self) -> Option<&Package> {
-        Some(self).filter(|package| package.built == Built::ProcMacro)
+        Some(self).filter(|package| package.proc_macro == Switch::On)
     }
 
     pub(crate) fn flagged(&self, headline: &'static str, found: Found) -> Finding {

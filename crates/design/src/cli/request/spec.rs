@@ -257,7 +257,7 @@ impl Bar {
             }
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
-                let within = |path: &str| under.iter().any(|given| given.holds(&Location::from(path)).is_some());
+                let within = |path: &str| under.iter().find(|given| given.holds(&Location::from(path)).is_some());
                 let measured = Delta(viewed.net(within));
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }

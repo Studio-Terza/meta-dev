@@ -1,11 +1,14 @@
+use file_ports::Text;
+use json_ports::Switch;
+
 #[derive(Debug, serde::Deserialize)]
-pub struct Column<Name> {
-    name: Name,
+pub struct Column {
+    name: Text,
     type_info: Storage,
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
-#[serde(from = "Option<bool>")]
+#[serde(from = "Option<Switch>")]
 pub enum Nullable {
     Never,
     Possible,
@@ -25,18 +28,18 @@ pub enum Storage {
 }
 
 #[derive(Debug)]
-pub struct Described<Name> {
-    column: Column<Name>,
+pub struct Described {
+    column: Column,
     nullable: Nullable,
 }
 
-impl<Name> Column<Name> {
-    pub(super) fn described(self, nullable: Nullable) -> Described<Name> {
+impl Column {
+    pub(super) fn described(self, nullable: Nullable) -> Described {
         Described { column: self, nullable }
     }
 }
 
-impl<Name> Described<Name> {
+impl Described {
     #[must_use]
     pub fn storage(&self) -> Storage {
         self.column.type_info
@@ -47,8 +50,8 @@ impl<Name> Described<Name> {
     }
 }
 
-impl<Name> AsRef<Name> for Described<Name> {
-    fn as_ref(&self) -> &Name {
+impl AsRef<Text> for Described {
+    fn as_ref(&self) -> &Text {
         &self.column.name
     }
 }
@@ -76,10 +79,11 @@ impl Storage {
     }
 }
 
-impl From<Option<bool>> for Nullable {
-    fn from(described: Option<bool>) -> Nullable {
-        described
-            .and_then(|nullable| nullable.then_some(Nullable::Possible).or(Some(Nullable::Never)))
-            .unwrap_or(Nullable::Possible)
+impl From<Option<Switch>> for Nullable {
+    fn from(described: Option<Switch>) -> Nullable {
+        match described {
+            Some(Switch::Off) => Nullable::Never,
+            Some(Switch::On) | None => Nullable::Possible,
+        }
     }
 }

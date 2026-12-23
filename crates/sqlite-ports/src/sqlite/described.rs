@@ -1,4 +1,5 @@
 use json_derive::Ours;
+use json_ports::Switch;
 use newtype_derive::{Newtype, Serialize};
 use rusqlite::{Connection, Error, Statement};
 use store_ports::StoreFailure;
@@ -18,7 +19,7 @@ struct Sql(String);
 struct Description {
     columns: Vec<Column>,
     parameters: Parameters,
-    nullable: Vec<Nullable>,
+    nullable: Vec<Option<Switch>>,
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -29,9 +30,6 @@ struct Column {
 
 #[derive(Newtype, Serialize, Debug)]
 struct Name(String);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Nullable(Option<bool>);
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Count(usize);
@@ -73,10 +71,10 @@ impl Description {
                 let origin = statement.column_metadata(at)?;
                 let declared = origin.and_then(|(_, _, _, declared, _, _, _, _)| declared);
                 let type_info = declared.map_or(Storage::Null, |spelled| Storage::of(spelled.to_bytes()));
-                let nullable = Nullable::new(origin.map(|(_, _, _, _, _, not_null, _, _)| !not_null));
+                let nullable = origin.map(|(_, _, _, _, _, not_null, _, _)| Switch::from(!not_null));
                 Ok((Column { name, type_info }, nullable))
             })
-            .collect::<Result<Vec<(Column, Nullable)>, Error>>()?;
+            .collect::<Result<Vec<(Column, Option<Switch>)>, Error>>()?;
         let (columns, nullable) = described.into_iter().unzip();
         Ok(Description { columns, parameters: Parameters::Right(Count::new(statement.parameter_count())), nullable })
     }

@@ -1,12 +1,7 @@
+use json_ports::Switch;
+
 use crate::step::{Call, MessageId, ModelName, Opening, Tool, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Fed, Instant, Line, Record, SessionId, Skipped, Unrecognised, Uuid};
-
-#[derive(Clone, Copy, Debug)]
-struct Side;
-
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
-#[serde(from = "bool")]
-struct Chain(Option<Side>);
 
 #[derive(Debug, serde::Deserialize)]
 pub(crate) struct Stamp {
@@ -17,7 +12,7 @@ pub(crate) struct Stamp {
     session: SessionId,
     timestamp: Instant,
     #[serde(rename = "isSidechain", default)]
-    chain: Chain,
+    side: Switch,
 }
 
 #[derive(Debug)]
@@ -30,12 +25,6 @@ pub(crate) struct Passing {
     parent: Option<Uuid>,
 }
 
-impl From<bool> for Chain {
-    fn from(side: bool) -> Chain {
-        Chain(side.then_some(Side))
-    }
-}
-
 impl From<Stamp> for Skipped {
     fn from(stamp: Stamp) -> Skipped {
         Skipped::new(stamp.uuid, stamp.parent)
@@ -44,19 +33,19 @@ impl From<Stamp> for Skipped {
 
 impl Stamp {
     pub fn said(self, author: Authorship, text: Body) -> Line {
-        match self.chain.0 {
-            None => Line::Said(Main(self).voiced(author, text)),
-            Some(Side) => Line::Skipped(Skipped::from(self)),
+        match self.side {
+            Switch::Off => Line::Said(Main(self).voiced(author, text)),
+            Switch::On => Line::Skipped(Skipped::from(self)),
         }
     }
 
     pub fn fed(self, text: Body) -> Line {
-        match self.chain.0 {
-            None => {
+        match self.side {
+            Switch::Off => {
                 let at = self.timestamp.clone();
                 Line::Fed(Fed::new(Skipped::from(self), at, text))
             }
-            Some(Side) => Line::Skipped(Skipped::from(self)),
+            Switch::On => Line::Skipped(Skipped::from(self)),
         }
     }
 
@@ -76,9 +65,9 @@ impl Stamp {
     }
 
     pub fn opened(&self, trigger: Trigger) -> Opening {
-        let delegated = match (self.chain.0, trigger) {
-            (Some(Side), Trigger::Spawned) => Trigger::Delegated,
-            (Some(Side) | None, other) => other,
+        let delegated = match (self.side, trigger) {
+            (Switch::On, Trigger::Spawned) => Trigger::Delegated,
+            (Switch::On | Switch::Off, other) => other,
         };
         Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
     }

@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::str::FromStr;
 
-#[derive(derive_more::Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, derive_more::Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
 
 impl Text {

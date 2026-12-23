@@ -106,7 +106,7 @@ impl Fixtures {
         let marked = |mark: char| -> Result<Lanes<CommitSha>, Failed> {
             Ok(Lanes { one: sha(format!("{mark}{:039x}", 1_u8))?, two: sha(format!("{mark}{:039x}", 2_u8))? })
         };
-        let branch = |named: &str| Branch::try_from(named.to_owned());
+        let branch = |named: &str| named.parse::<Branch>();
         Ok(Fixtures {
             heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
             main: sha(format!("a{:039x}", 1_u8))?,
