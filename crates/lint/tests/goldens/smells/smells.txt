@@ -30,15 +30,15 @@ src/kinds.rs:23: type Alias renames a type; name the type itself, or make the al
 a crate exports exactly what another crate uses:
 src/kinds.rs:18: Inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Both is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Choice is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Plainer is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Shaped is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
+src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/impls.rs:6: Plainer names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

@@ -26,7 +26,6 @@ a primitive or foreign type appears only in a port crate, in the one constructor
 src/bans.rs:10: flagged names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/bans.rs:39: Kept names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/bans.rs:42: try_from names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/bans.rs:42: try_from names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/edges.rs:6: first names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/edges.rs:10: second names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/edges.rs:14: counted names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
@@ -66,15 +65,12 @@ src/edges.rs:63: a number is written in code; ask the type that holds the number
 src/leaves.rs:23: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/leaves.rs:31: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/leaves.rs:39: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/macros.rs:5: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/macros.rs:5: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/macros.rs:5: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/macros.rs:5: a truth value is written in code; say what was found with a variant of an enum
-src/macros.rs:5: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-src/macros.rs:5: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/macros.rs:10: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-src/macros.rs:11: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/macros.rs:11: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+src/macros.rs:11: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/macros.rs:17: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 a check parses: no affordance gives back the type it was given behind an Option or a Result:
 src/bans.rs:34: validated gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

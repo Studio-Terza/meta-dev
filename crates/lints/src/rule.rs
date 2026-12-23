@@ -1,6 +1,8 @@
 use json_derive::Ours;
 
-#[derive(strum::Display, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     #[strum(to_string = "comments are not allowed in this repository")]

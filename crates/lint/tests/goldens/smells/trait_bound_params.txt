@@ -30,7 +30,6 @@ a primitive or foreign type appears only in a port crate, in the one constructor
 src/lib.rs:19: Area names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:35: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:36: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:36: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/lib.rs:37: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:49: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

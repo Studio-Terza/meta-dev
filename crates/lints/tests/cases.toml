@@ -1,0 +1,892 @@
+[packages]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+'''
+"file-ports/Cargo.toml" = '''
+[package]
+name = "file-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::fs"]
+'''
+"mark/Cargo.toml" = '''
+[package]
+name = "mark"
+
+[lib]
+proc-macro = true
+'''
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Kept;
+struct Refusal;
+impl Kept {
+    fn on(&self) -> bool {}
+    fn saved(&self) -> Result<(), Refusal> {}
+    fn told(&self) -> Result<Kept, String> {}
+    fn spelled(&self) -> Result<Kept, &str> {}
+    fn present(&self) -> Option<()> {}
+    fn refused(&self) -> Option<Refusal> {}
+    fn paired(&self) -> Option<(Kept, Refusal)> {}
+    fn filled(&self, into: &mut Vec<Kept>) {}
+    fn written(&self) -> std::io::Result<()> {}
+    fn shown(&self) -> std::fmt::Result {}
+    fn read(&self) -> Result<Kept, Refusal> {}
+    fn found(&self) -> Option<Kept> {}
+    fn listed(&self, from: &Vec<Kept>) -> Vec<Refusal> {}
+}
+impl TryFrom<String> for Kept {
+    type Error = Refusal;
+    fn try_from(text: String) -> Result<Kept, Refusal> {}
+}
+impl TryFrom<Refusal> for Kept {
+    type Error = Refusal;
+    fn try_from(refusal: Refusal) -> Result<Kept, Refusal> {}
+}
+impl PartialEq for Kept {
+    fn eq(&self, other: &Kept) -> bool {}
+}
+impl From<bool> for Kept {
+    fn from(on: bool) -> Kept {}
+}
+fn free(on: bool) {}
+'''
+"file-ports/src/lib.rs" = '''
+struct Switch(Side);
+enum Side {}
+impl From<bool> for Switch {
+    fn from(on: bool) -> Switch {}
+}
+impl From<Option<bool>> for Side {
+    fn from(on: Option<bool>) -> Side {}
+}
+impl AsRef<bool> for Side {
+    fn as_ref(&self) -> &bool {}
+}
+'''
+[cases.flagged.bare_outcomes]
+"one/src/lib.rs" = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 29, 32]
+"file-ports/src/lib.rs" = [6, 9]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Word(String);
+struct Pair {
+    first: String,
+    second: Word,
+}
+impl Word {
+    fn new(text: String) -> Word {}
+    fn same(&self) -> &Word {}
+}
+impl From<u8> for Word {
+    fn from(code: u8) -> Word {}
+}
+'''
+"file-ports/src/lib.rs" = '''
+struct Word(String);
+struct Pair {
+    first: String,
+    second: Word,
+}
+impl Word {
+    fn new(text: String) -> Word {}
+    fn spelled(&self) -> String {}
+    fn read(text: String) -> Pair {}
+    fn joined(&self, by: String) -> Word {}
+}
+impl Pair {
+    fn new(text: String) -> Pair {}
+}
+impl From<&str> for Word {
+    fn from(text: &str) -> Word {}
+}
+impl From<&str> for Pair {
+    fn from(text: &str) -> Pair {}
+}
+fn free(text: String) -> Word {}
+trait Say {
+    fn say(&self) -> String;
+}
+impl Say for Word {
+    fn say(&self) -> String {}
+}
+'''
+[cases.flagged.foreign_leaves]
+"one/src/lib.rs" = [1, 3, 7, 10, 11]
+"file-ports/src/lib.rs" = [3, 8, 9, 10, 13, 23, 26]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Word;
+impl Word {
+    fn new() -> Word {
+        Word::told("a")
+    }
+    fn count(&self) -> Word {
+        Word::told(1)
+    }
+    fn held(&self) -> Word {
+        Word::told(true)
+    }
+    fn many(&self) -> Word {
+        Word::told(self.iter().collect::<String>())
+    }
+    fn plain(&self) -> Word {
+        Word::told(self)
+    }
+}
+const LIMIT: Word = Word;
+'''
+"file-ports/src/lib.rs" = '''
+struct Word(String);
+struct Pair {
+    first: Word,
+    second: Word,
+}
+impl Word {
+    fn new(text: &Pair) -> Word {
+        Word::told("a")
+    }
+    fn told(&self, by: &Pair) -> Word {
+        Word::told("a")
+    }
+    fn paired(text: &Word) -> Pair {
+        Pair::told("a")
+    }
+}
+impl Pair {
+    fn new(text: &Word) -> Pair {
+        Pair::told("a")
+    }
+}
+impl From<Word> for Pair {
+    fn from(text: Word) -> Pair {
+        Pair::told("a")
+    }
+}
+fn free() -> Word {
+    Word::told("a")
+}
+'''
+[cases.flagged.written_leaves]
+"one/src/lib.rs" = [4, 7, 10, 13, 19]
+"file-ports/src/lib.rs" = [11, 14, 19]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+// said
+struct Lent<'a>(&'a Held);
+struct Held;
+impl Held {
+    fn told(&self) -> Held {
+        for held in self {}
+        self.answer()
+    }
+    fn boxed(&self) -> Box<dyn Say> {
+        struct Inner;
+        Box::new(self)
+    }
+}
+#[cfg(unix)]
+struct Gated;
+#[doc(hidden)]
+struct Hidden;
+#[path = "far.rs"]
+mod near;
+#[test]
+fn tested() {}
+#[allow(dead_code)]
+struct Excused;
+#[derive(Debug)]
+struct Derived;
+'''
+"one/tests/story.rs" = '''
+#[test]
+fn tested() {}
+#[cfg(unix)]
+struct Gated;
+'''
+[cases.flagged.no_comments]
+"one/src/lib.rs" = [1]
+[cases.flagged.named_lifetimes]
+"one/src/lib.rs" = [2]
+[cases.flagged.expression_flow]
+"one/src/lib.rs" = [6]
+[cases.flagged.no_dyn]
+"one/src/lib.rs" = [9]
+[cases.flagged.hidden_types]
+"one/src/lib.rs" = [10]
+[cases.flagged.one_build]
+"one/src/lib.rs" = [14, 16, 18, 20]
+"one/tests/story.rs" = [3]
+[cases.flagged.no_excuses]
+"one/src/lib.rs" = [22]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+fn free() {}
+fn main() {}
+struct Held;
+impl Held {
+    fn main() {}
+    fn held() {}
+}
+type Kept = Held;
+'''
+"one/tests/story.rs" = '''
+#[test]
+fn tested() {}
+fn helper() {}
+'''
+"mark/src/lib.rs" = '''
+#[proc_macro_derive(Held)]
+fn derive(input: Tokens) -> Tokens {}
+#[proc_macro]
+fn listed(input: Tokens) -> Tokens {}
+'''
+[cases.flagged.no_free_fns]
+"one/src/lib.rs" = [1]
+"one/tests/story.rs" = [3]
+[cases.flagged.derives_only]
+"mark/src/lib.rs" = [4]
+[cases.flagged.hidden_types]
+"one/src/lib.rs" = [8]
+
+[[cases]]
+files = { "one/src/lib.rs" = "struct Held;\n", "one/tests/story.rs" = "struct Told;\n" }
+[cases.flagged.test_budget]
+"file-ports/Cargo.toml" = [1]
+
+[[cases]]
+[cases.files]
+"one/tests/story.rs" = '''
+struct A;
+struct B;
+struct C;
+struct D;
+struct E;
+struct F;
+struct G;
+struct H;
+struct I;
+'''
+"one/src/lib.rs" = '''
+struct A;
+struct B;
+struct C;
+struct D;
+struct E;
+struct F;
+struct G;
+struct H;
+struct I;
+struct J;
+struct K;
+struct L;
+struct M;
+struct N;
+struct O;
+struct P;
+struct Q;
+struct R;
+struct S;
+struct T;
+struct U;
+struct V;
+struct W;
+struct X;
+struct Y;
+struct Z;
+struct Aa;
+struct Ab;
+struct Ac;
+struct Ad;
+struct Ae;
+struct Af;
+struct Ag;
+struct Ah;
+struct Ai;
+struct Aj;
+struct Ak;
+struct Al;
+struct Am;
+struct An;
+struct Ao;
+'''
+[cases.flagged.test_budget]
+
+[[cases]]
+[cases.files]
+"file-ports/src/lib.rs" = '''
+mod apart;
+mod boundary;
+mod judging;
+mod lines;
+mod reporting;
+'''
+"file-ports/src/apart.rs" = '''
+struct Lone;
+struct Alone;
+'''
+"file-ports/src/boundary.rs" = '''
+use crate::lines::Lines;
+struct Opened(std::fs::File, Lines);
+'''
+"file-ports/src/judging.rs" = '''
+use crate::boundary::Opened;
+struct Judged(Opened);
+'''
+"file-ports/src/lines.rs" = '''
+struct Lines;
+'''
+"file-ports/src/reporting.rs" = '''
+use crate::judging::Judged;
+trait Reporting {
+    fn reported(&self) -> Judged;
+}
+'''
+[cases.flagged.crate_splits]
+"file-ports/Cargo.toml" = [5]
+
+[[cases]]
+[cases.files]
+"file-ports/src/lib.rs" = '''
+mod boundary;
+mod judging;
+mod lines;
+'''
+"file-ports/src/boundary.rs" = '''
+use crate::lines::Lines;
+struct Opened(std::fs::File, Lines);
+'''
+"file-ports/src/judging.rs" = '''
+use crate::boundary::Opened;
+struct Judged(Opened);
+'''
+"file-ports/src/lines.rs" = '''
+struct Lines;
+struct Line;
+'''
+"file-ports/tests/story.rs" = '''
+use file_ports::boundary::Opened;
+struct Told(Opened);
+struct Held(Opened);
+'''
+"one/src/lib.rs" = '''
+struct Judged;
+struct Reported(Judged);
+'''
+[cases.flagged.crate_splits]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+pub trait Tagged {
+    type Origin;
+}
+pub trait Acting {
+    fn acted(&self);
+}
+pub trait Joining {
+    fn joined(&self);
+}
+impl Tagged for String {
+    type Origin = String;
+}
+'''
+"two/src/lib.rs" = '''
+use one::{Acting, Joining, Tagged};
+struct Hand;
+impl Tagged for Hand {
+    type Origin = Hand;
+}
+impl Acting for Hand {
+    fn acted(&self) {}
+}
+impl Joining for Hand {
+    fn joined(&self) {}
+}
+#[derive(one::Joining)]
+struct Written;
+'''
+[cases.flagged.marker_homes]
+"two/src/lib.rs" = [3, 9]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+mod left;
+mod right;
+mod under;
+'''
+"one/src/left.rs" = '''
+struct Left;
+struct Told(crate::right::Right);
+'''
+"one/src/right.rs" = '''
+use crate::under::Under;
+use crate::left::Left;
+struct Right;
+'''
+"one/src/under.rs" = '''
+use std::fmt;
+struct Under(two::left::Left);
+struct Held(Under);
+'''
+"two/src/lib.rs" = '''
+mod left;
+'''
+"two/src/left.rs" = '''
+struct Left(one::under::Under);
+'''
+[cases.flagged.module_cycles]
+"one/src/left.rs" = [2]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Count;
+struct Label(Count);
+impl Label {
+    fn counted(&self) -> &Count {}
+    fn labelled(&self) -> Label {}
+}
+'''
+[cases.flagged.no_spills]
+"one/src/lib.rs" = [4]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Count;
+struct Gauge;
+impl Count {
+    fn made() -> Count {}
+    fn new() -> Count {}
+    fn gauged(&self) -> Gauge {}
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {}
+}
+impl std::fmt::Display for Count {
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {}
+}
+impl std::fmt::Display for Gauge {
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {}
+}
+impl std::fmt::Debug for Gauge {
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {}
+}
+'''
+[cases.flagged.one_edge]
+"one/src/lib.rs" = [4, 7]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Raw;
+struct Parsed;
+impl Raw {
+    fn fresh(self) -> Option<Raw> {}
+    fn vetted(&self) -> Result<&Raw, Parsed> {}
+    fn changed(&mut self) -> std::io::Result<&mut Raw> {}
+    fn copied(&self) -> Option<Raw> {}
+    fn parsed(self) -> Option<Parsed> {}
+    fn mended(self) -> Raw {}
+    fn listed(self) -> Vec<Raw> {}
+}
+impl Parsed {
+    fn checked(raw: Raw) -> Option<Raw> {}
+    fn read(raw: Raw) -> Option<Parsed> {}
+}
+impl Iterator for Raw {
+    type Item = Raw;
+    fn nth(self, _: Raw) -> Option<Raw> {}
+}
+'''
+[cases.flagged.parsed_values]
+"one/src/lib.rs" = [4, 5, 6, 13]
+
+[[cases]]
+[cases.files]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
+[package.metadata.port.owns]
+crates = ["serde", "toml", "kept"]
+programs = ["gh", "git"]
+protocols = ["std::io::stdin", "text-format"]
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+
+[package.metadata.port.owns]
+crates = ["toml", "git"]
+protocols = ["std::io"]
+'''
+"one/src/lib.rs" = '''
+use std::fs::*;
+use std::io::stdin;
+#[derive(Request)]
+#[request(program = "gh")]
+struct Auth(toml::Value);
+#[derive(Protocol)]
+#[protocol(name = "text-format")]
+struct Written;
+mod kept {
+    struct Kept;
+}
+struct Keeping(kept::Kept);
+'''
+"one/tests/story.rs" = '''
+struct Told(serde::Value);
+'''
+"two/src/lib.rs" = '''
+struct Pulls(toml::Value, git::Repository, std::io::Empty);
+#[derive(Request)]
+#[request(program = "gh")]
+struct Auth(serde::Value);
+struct Started(std::process::ExitCode);
+impl Started {
+    fn started(&self) -> Started {
+        std::process::Command::new(self)
+    }
+}
+'''
+[cases.flagged.port_claims]
+"file-ports/Cargo.toml" = [5]
+"one/Cargo.toml" = [5, 6, 7]
+"two/Cargo.toml" = [5, 6]
+"one/src/lib.rs" = [1, 2]
+"two/src/lib.rs" = [3, 8]
+
+[[cases]]
+[cases.files]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
+[package.metadata.port.owns]
+programs = ["gh"]
+protocols = ["std::process"]
+'''
+"one/src/lib.rs" = '''
+#[derive(Request)]
+#[request(program = "gh")]
+struct Auth(std::process::Command);
+'''
+"file-ports/src/lib.rs" = '''
+struct Held(std::fs::File);
+'''
+[cases.flagged.port_claims]
+
+[[cases]]
+[cases.files]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
+[dependencies]
+serde = "1"
+toml = "1"
+quote = "1"
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+
+[dependencies]
+serde = "1"
+anyhow = "1"
+'''
+"mark/Cargo.toml" = '''
+[package]
+name = "mark"
+
+[dependencies]
+quote = "1"
+
+[lib]
+proc-macro = true
+'''
+"one/src/lib.rs" = '''
+pub use toml::Value;
+struct Held(serde::Value, quote::Tokens, anyhow::Error);
+'''
+"two/src/lib.rs" = '''
+struct Kept;
+impl Kept {
+    fn kept(&self) -> Kept {
+        serde::read(self)
+    }
+}
+'''
+"mark/src/lib.rs" = '''
+struct Quoted(quote::Tokens);
+'''
+[cases.flagged.port_model]
+"one/Cargo.toml" = [5]
+"two/Cargo.toml" = [5]
+"one/src/lib.rs" = [1]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+mod inner;
+pub use inner::{Below, Lonely, Told, Unused, Used};
+pub mod whole;
+pub struct Rooted;
+pub struct Tried;
+pub struct Quoted;
+'''
+"one/src/inner.rs" = '''
+pub struct Used {
+    pub held: Below,
+    kept: Lonely,
+}
+pub struct Below;
+pub struct Lonely;
+pub struct Unused;
+pub struct Told;
+impl Used {
+    pub fn told(&self) -> Told {}
+    fn hidden(&self) -> Unused {}
+}
+'''
+"one/src/whole.rs" = '''
+pub struct Globbed;
+'''
+"one/src/main.rs" = '''
+use one::Rooted;
+'''
+"one/tests/story.rs" = '''
+use one::Tried;
+'''
+"two/src/lib.rs" = '''
+use one::inner::Used;
+use one::whole::*;
+struct Held(one::Used);
+impl Held {
+    fn quoted(&self) -> Tokens {
+        quote::quote!(::one::Quoted)
+    }
+}
+'''
+[cases.flagged.public_surface]
+"one/src/lib.rs" = [2]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+pub struct Tested;
+pub struct Shipped;
+'''
+"two/src/lib.rs" = '''
+struct Held(one::Shipped);
+'''
+"two/tests/story.rs" = '''
+struct Held(one::Tested);
+'''
+[cases.flagged.public_surface]
+"one/src/lib.rs" = [1]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+pub struct Tested;
+pub struct Unused;
+'''
+"two/tests/story.rs" = '''
+struct Held(one::Tested);
+'''
+[cases.flagged.public_surface]
+"one/src/lib.rs" = [2]
+
+[[cases]]
+[cases.files]
+"clock-ports/Cargo.toml" = '''
+[package]
+name = "clock-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::time"]
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+'''
+"file-ports/src/lib.rs" = '''
+#[derive(port_core::Ask)]
+pub struct Read;
+#[derive(port_core::Real)]
+pub struct Disk;
+pub struct Fake;
+pub trait Files {}
+'''
+"clock-ports/src/lib.rs" = '''
+#[derive(port_core::Real)]
+pub struct Clock(file_ports::Fake);
+'''
+"clock-ports/tests/story.rs" = '''
+use file_ports::Disk;
+impl port_core::Serve<file_ports::Read> for Stepped {}
+'''
+"file-ports/tests/story.rs" = '''
+use file_ports::Disk;
+use clock_ports::Clock;
+impl port_core::Serve<file_ports::Read> for Stepped {}
+'''
+"one/src/lib.rs" = '''
+use file_ports::{Disk, Fake};
+struct Held;
+impl Held {
+    fn held(&self) -> Held {
+        file_ports::Disk::held()
+    }
+}
+impl file_ports::Files for Held {}
+#[derive(port_core::Real)]
+struct Own;
+trait Say {}
+'''
+"one/src/main.rs" = '''
+use file_ports::Disk;
+'''
+"one/tests/story.rs" = '''
+use file_ports::Fake;
+use file_ports::Disk;
+use one::Own;
+impl port_core::Serve<file_ports::Read> for Stepped {}
+impl file_ports::Files for Stepped {}
+impl one::Say for Stepped {}
+impl std::fmt::Debug for Stepped {}
+fn asked(files: impl file_ports::Files) {}
+'''
+[cases.flagged.real_adapters]
+"file-ports/tests/story.rs" = [2]
+"one/src/lib.rs" = [1, 5]
+"one/tests/story.rs" = [2, 4, 5]
+
+[[cases]]
+[cases.files]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
+[lib]
+test = false
+doctest = false
+bench = false
+'''
+"one/src/lib.rs" = '''
+struct Held;
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+
+[lib]
+test = false
+'''
+"two/src/lib.rs" = '''
+struct Held;
+'''
+[cases.flagged.target_optouts]
+"mark/Cargo.toml" = [4]
+"two/Cargo.toml" = [4]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+struct Area;
+struct Square;
+struct Both;
+struct Made;
+struct Read;
+trait Shape {
+    fn area(&self) -> Area;
+}
+trait Drawn {
+    fn drawn(&self) -> Area;
+}
+impl Shape for Square {
+    fn area(&self) -> Area {}
+}
+impl From<Area> for Square {
+    fn from(area: Area) -> Square {}
+}
+impl Shape for Both {
+    fn area(&self) -> Area {}
+}
+impl Drawn for Both {
+    fn drawn(&self) -> Area {}
+}
+impl From<Area> for Made {
+    fn from(area: Area) -> Made {}
+}
+impl AsRef<str> for Read {
+    fn as_ref(&self) -> &str {}
+}
+impl Area {
+    fn shaped(square: &Square) -> Area {}
+    fn both(both: &Both) -> Area {}
+    fn made(made: &Made) -> Area {}
+    fn read(read: &Read) -> Area {}
+    fn given(&self) -> Square {}
+    fn bound(shape: &impl Shape) -> Area {}
+}
+impl PartialEq<Square> for Area {
+    fn eq(&self, square: &Square) -> bool {}
+}
+'''
+[cases.flagged.trait_bound_params]
+"one/src/lib.rs" = [31]
+
+[[cases]]
+[cases.files]
+"one/src/lib.rs" = '''
+mod held;
+'''
+"one/src/held.rs" = '''
+struct Held;
+'''
+"one/src/stray.rs" = '''
+struct Stray;
+'''
+"one/named.rs" = '''
+struct Named;
+'''
+"one/tests/story.rs" = '''
+#[derive(Embedded)]
+#[embedded(".data", "../named.rs")]
+struct Data;
+'''
+"one/tests/.data/deep/held.rs" = '''
+struct Held;
+'''
+"one/tests/.other/held.rs" = '''
+struct Held;
+'''
+[cases.flagged.unread_sources]
+"one/src/stray.rs" = [1]
+"one/tests/.other/held.rs" = [1]
+
+[listed]
+places = [["one/src/lib.rs", "1"], ["one/src/lib.rs", "2"]]
+rules = ["no_free_fns", "hidden_types"]
+[listed.files]
+"one/src/lib.rs" = '''
+fn first() {}
+type Held = Kept;
+'''

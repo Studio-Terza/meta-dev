@@ -985,6 +985,7 @@ dependencies = [
  "pipeline",
  "serde",
  "strum",
+ "syntax",
  "test-failure",
  "thread-ports",
  "toml-derive",

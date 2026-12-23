@@ -28,8 +28,8 @@ core/src/lib.rs:54: String is named in code; ask one of our own types for what i
 core/tests/told.rs:1: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 core/tests/told.rs:1: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 core/tests/told.rs:5: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-word-ports/src/lib.rs:7: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 word-ports/src/lib.rs:7: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+word-ports/src/lib.rs:7: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 word-ports/src/lib.rs:18: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 word-ports/src/lib.rs:22: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 word-ports/src/lib.rs:22: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

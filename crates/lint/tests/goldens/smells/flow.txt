@@ -53,8 +53,8 @@ one edge between two nodes: a type has at most one method of each shape:
 src/lib.rs:37: Flow has 2 edges of one shape: inherent gated at src/lib.rs:37, inherent hidden at src/lib.rs:85; keep one method per shape: merge them, or name what differs in a type or a trait
 a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
 src/lib.rs:115: probe holds a bool; an enum names both cases, and one port reads the bool into it
-src/lib.rs:123: inner_flag holds a bool; an enum names both cases, and one port reads the bool into it
 src/lib.rs:123: inner_flag holds a &mut Vec any caller can push to; give it a type that owns its rules
+src/lib.rs:123: inner_flag holds a bool; an enum names both cases, and one port reads the bool into it
 src/lib.rs:128: paired holds a tuple; values that travel together are a struct
 src/lib.rs:150: probe holds a bool; an enum names both cases, and one port reads the bool into it
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
@@ -65,38 +65,31 @@ src/lib.rs:33: constant names u8, a type we do not own; take or give one of our 
 src/lib.rs:48: accumulating names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:78: shaped names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:101: borrowed names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:101: borrowed names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:106: eq names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:109: ne names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:109: ne names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:115: probe names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:119: boxed names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:123: inner_flag names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:123: inner_flag names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:128: paired names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:128: paired names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:132: gathered names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:132: gathered names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:150: probe names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:151: gather names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/lib.rs:7: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
-src/lib.rs:8: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:8: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:8: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:9: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:11: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:13: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:15: u8 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 src/lib.rs:15: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:15: u8 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 src/lib.rs:16: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:17: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:17: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:18: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:19: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:19: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:20: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:21: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:21: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:22: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:23: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
@@ -115,10 +108,8 @@ src/lib.rs:73: a constant is written by hand; name each instance as an enum vari
 src/lib.rs:97: a truth value is written in code; say what was found with a variant of an enum
 src/lib.rs:107: a truth value is written in code; say what was found with a variant of an enum
 src/lib.rs:110: a truth value is written in code; say what was found with a variant of an enum
-src/lib.rs:110: a truth value is written in code; say what was found with a variant of an enum
 src/lib.rs:116: a truth value is written in code; say what was found with a variant of an enum
 src/lib.rs:120: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:129: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:129: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:152: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:159: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

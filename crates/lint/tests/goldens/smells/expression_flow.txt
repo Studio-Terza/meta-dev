@@ -40,20 +40,18 @@ src/tail.rs:1: f holds a bool; an enum names both cases, and one port reads the 
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/dropped.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/early.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/early.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lonely.rs:1: f names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/mutated.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/reassigned.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/reassigned.rs:6: g names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/tail.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/tail.rs:1: f names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/tail.rs:1: f names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/traited.rs:2: total names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/dropped.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/early.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/early.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/early.rs:5: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/loops.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/loops.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/loops.rs:3: a truth value is written in code; say what was found with a variant of an enum
 src/loops.rs:7: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
@@ -62,7 +60,6 @@ src/reassigned.rs:2: a number is written in code; ask the type that holds the nu
 src/reassigned.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/reassigned.rs:7: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/reassigned.rs:8: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/tail.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/tail.rs:2: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/traited.rs:3: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/traited.rs:4: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

@@ -14,13 +14,13 @@ named-ports/src/starts.rs:3: Started is exported but no other crate names it; ex
 named-ports/src/starts.rs:26: Command is exported but no other crate names it; export it when a user appears
 rival/src/lib.rs:3: Pulls is exported but no other crate names it; export it when a user appears
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+claimed/Cargo.toml:5: claims crates holding but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:5: claims crates serde but never names it; name what the port claims in its shipped code, or drop the claim
 claimed/Cargo.toml:5: crates serde-json is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
-claimed/Cargo.toml:5: claims crates holding but never names it; name what the port claims in its shipped code, or drop the claim
-claimed/Cargo.toml:6: programs gh is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:6: claims programs git but never names it; name what the port claims in its shipped code, or drop the claim
-claimed/Cargo.toml:7: protocols std::io::stdin is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
+claimed/Cargo.toml:6: programs gh is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/Cargo.toml:7: claims protocols other-format but never names it; name what the port claims in its shipped code, or drop the claim
+claimed/Cargo.toml:7: protocols std::io::stdin is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 claimed/src/lib.rs:2: names std::io, which rival claims; keep each foreign interface in one port crate, and have the others use that port
 claimed/src/lib.rs:5: names gh, which rival claims; keep each foreign interface in one port crate, and have the others use that port
 claimed/src/lib.rs:21: names std::io, which rival claims; keep each foreign interface in one port crate, and have the others use that port
@@ -39,8 +39,8 @@ named-ports/src/starts.rs:16: Started has 3 edges of one shape: inherent in_a_ma
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 named-ports/src/lib.rs:2: Spawned names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 named-ports/src/starts.rs:21: ended names ExitCode, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-rival/src/lib.rs:3: Pulls names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:3: Pulls names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+rival/src/lib.rs:3: Pulls names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:6: heard names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:8: serialized names Serialized, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
