@@ -118,6 +118,7 @@ dependencies = [
  "cargo-ports",
  "console-ports",
  "derive_more",
+ "dispatch-derive",
  "dispatch-ports",
  "failure-derive",
  "file-ports",
@@ -422,6 +423,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispatch-derive"
+version = "0.1.0"
+dependencies = [
+ "expand",
+]
+
+[[package]]
 name = "dispatch-ports"
 version = "0.1.0"
 dependencies = [
@@ -675,13 +683,13 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "derive_more",
+ "dispatch-derive",
  "dispatch-ports",
  "file-ports",
  "grammar",
  "json-derive",
  "json-ports",
  "number-ports",
- "port-core",
  "scratch-ports",
  "serde",
  "test-failure",
@@ -897,6 +905,7 @@ dependencies = [
  "design",
  "detectors",
  "digest-ports",
+ "dispatch-derive",
  "dispatch-ports",
  "failure-derive",
  "file-ports",
@@ -908,7 +917,6 @@ dependencies = [
  "newtype-derive",
  "number-ports",
  "pipeline",
- "port-core",
  "scratch-ports",
  "serde",
  "sqlite-ports",

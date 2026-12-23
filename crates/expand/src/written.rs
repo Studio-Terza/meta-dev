@@ -10,7 +10,7 @@ use syn::{Error, Expr, Token, Type, parse2};
 
 use crate::refused::Refused;
 
-#[derive(derive_more::Display, Clone, Debug, Default)]
+#[derive(derive_more::Display, Clone, Debug)]
 pub struct Written(TokenStream);
 
 impl Written {

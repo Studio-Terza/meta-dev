@@ -7,7 +7,7 @@ use crate::measured::Measured;
 use crate::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
-use crate::port::{Ask, Protocol, Real, Request};
+use crate::port::{Ask, Built, Protocol, Real, Request};
 use crate::provenance::{Foreign, Ours};
 use crate::store::{Columns, Schema, Statement};
 use crate::tree::Embedded;
@@ -17,6 +17,7 @@ use crate::written::Written;
 #[strum(serialize_all = "kebab-case")]
 pub enum Derive {
     Ask,
+    Built,
     CheckedDeserializing,
     Columns,
     Constructors,
@@ -52,6 +53,7 @@ impl Derive {
     pub fn derived(self, written: &Written) -> Written {
         let expansion = match self {
             Derive::Ask => Ask::expansion,
+            Derive::Built => Built::expansion,
             Derive::CheckedDeserializing => CheckedDeserializing::expansion,
             Derive::Columns => Columns::expansion,
             Derive::Constructors => Constructors::expansion,

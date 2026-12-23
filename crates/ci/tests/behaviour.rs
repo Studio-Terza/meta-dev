@@ -3,19 +3,23 @@ use std::ffi::OsString;
 
 use ci::Cli;
 use console_ports::{Argument, Exit, Shown};
-use dispatch_ports::{Call, OwnProgram, Ran};
+use dispatch_derive::Built;
+use dispatch_ports::{Built, Call, Ran};
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Played};
 use newtype_derive::{Deserialize, Newtype};
 use number_ports::Count;
-use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Timeout, Wall};
 
 #[derive(Embedded)]
 #[embedded("cases.toml")]
 struct Goldens;
+
+#[derive(Built)]
+#[built("ci")]
+struct Ci;
 
 #[derive(Debug, serde::Deserialize)]
 struct Fixture {
@@ -65,7 +69,7 @@ fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> 
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let call = Call::new(Text::from("ci"), vec![Text::from("unknown")], here, Timeout::new(60));
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    let refused = match OwnProgram.ask(call)? {
+    let refused = match Ci.ran(call)? {
         Ran::Failed(_printed, complained) => complained.as_ref().get(..usage.len()) == Some(usage),
         Ran::Succeeded(_) | Ran::Overdue => false,
     };

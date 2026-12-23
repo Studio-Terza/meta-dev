@@ -20,6 +20,7 @@ pub(crate) struct Marks(Vec<Attribute>);
 pub(crate) enum Marker {
     Ask,
     Asks,
+    Built,
     Configured,
     Edge,
     Embedded,

@@ -138,10 +138,9 @@ where
     fn refused(failure: DispatchFailure) -> Refusal {
         match failure {
             DispatchFailure::Spawn(source) => Refusal::said(source),
-            DispatchFailure::Collect(_)
-            | DispatchFailure::Foreign(_)
-            | DispatchFailure::Unjoined
-            | DispatchFailure::Unpaced(_) => Refusal::said(failure),
+            DispatchFailure::Collect(_) | DispatchFailure::Unjoined | DispatchFailure::Unpaced(_) => {
+                Refusal::said(failure)
+            }
         }
     }
 }

@@ -42,6 +42,7 @@ toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+dispatch-derive = { path = "../dispatch-derive" }
 failure-derive = { path = "../failure-derive" }
 test-failure = { path = "../test-failure" }
 

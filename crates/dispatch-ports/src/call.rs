@@ -1,4 +1,5 @@
-use std::env::var_os;
+pub(crate) mod built;
+
 use std::fmt::Display;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
@@ -21,10 +22,6 @@ pub struct Call {
     home: Option<Location>,
     output: Output,
 }
-
-#[derive(derive_more::Display, Newtype, Debug)]
-#[display("CARGO_BIN_EXE_{}", _0.program)]
-pub(crate) struct Own(Call);
 
 #[derive(Newtype, Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Vec<Result<Ran, DispatchFailure>>)]
@@ -107,19 +104,6 @@ impl Call {
             words: Joint::Words.joining([self.program.clone()].into_iter().chain(words)),
             place: within.map_or(Aside::Unsaid, Aside::Place),
             fed: self.fed.clone().map_or(Aside::Unsaid, Aside::Fed),
-        }
-    }
-}
-
-impl TryFrom<Own> for Call {
-    type Error = DispatchFailure;
-
-    fn try_from(own: Own) -> Result<Call, DispatchFailure> {
-        let built = var_os(own.to_string()).map(|path| Text::told(&Location::from(path)));
-        let Own(call) = own;
-        match built {
-            Some(program) => Ok(Call { program, ..call }),
-            None => Err(DispatchFailure::Foreign(call.program)),
         }
     }
 }

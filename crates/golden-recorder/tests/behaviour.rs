@@ -1,11 +1,15 @@
-use dispatch_ports::{Call, OwnProgram, Ran};
+use dispatch_derive::Built;
+use dispatch_ports::{Built, Call, Ran};
 use file_ports::{Location, Text};
 use golden_recorder::{Record, Records};
 use json_ports::Json;
-use port_core::Serve;
 use scratch_ports::Scratch;
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
+
+#[derive(Built)]
+#[built("golden-recorder")]
+struct Recorder;
 
 #[test]
 fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Result<Passed, Failed> {
@@ -20,7 +24,7 @@ fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Res
     };
     let recorded = |logged: &Record| -> Result<Ran, Failed> {
         let call = Call::new(Text::from("golden-recorder"), Vec::new(), scratch.root(), Timeout::new(60));
-        Ok(OwnProgram.ask(call.fed(told(logged)?))?)
+        Ok(Recorder.ran(call.fed(told(logged)?))?)
     };
     let refused = matches!(recorded(&stray)?, Ran::Failed(printed, _complained) if printed == Text::default());
     Passed::equal(

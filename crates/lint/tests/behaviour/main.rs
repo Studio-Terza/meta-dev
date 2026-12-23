@@ -3,13 +3,13 @@ use std::ffi::OsString;
 use std::fmt::Display;
 
 use console_ports::{Answer, Argument, Exit};
-use dispatch_ports::{Call, OwnProgram, Ran as Spoke};
+use dispatch_derive::Built;
+use dispatch_ports::{Built, Call, Ran as Spoke};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Held, Joint, Location, Text};
 use json_ports::{Json, JsonFailure};
 use lint::{Lint, Root};
 use number_ports::Count;
-use port_core::Serve;
 use scratch_ports::Scratch;
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::Timeout;
@@ -49,7 +49,8 @@ struct Placed {
     transcripts: Location,
 }
 
-#[derive(Debug)]
+#[derive(Built, Debug)]
+#[built("design")]
 struct Design;
 
 #[test]
@@ -213,6 +214,6 @@ impl Design {
     ) -> Result<Spoke, Failed> {
         let spoken = words.into_iter().map(|word| Text::told(&word)).collect();
         let call = Call::new(Text::from("design"), spoken, at.clone(), Timeout::new(300));
-        Ok(OwnProgram.ask(call.homed(home.clone()).fed(input))?)
+        Ok(Design.ran(call.homed(home.clone()).fed(input))?)
     }
 }
