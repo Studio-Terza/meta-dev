@@ -8,6 +8,14 @@ pub trait Drawn {
     fn drawn(&self) -> Area;
 }
 
+pub trait Weighed {
+    type Load;
+
+    fn declared(&self, square: &Square) -> Area;
+
+    fn loaded(&self, load: &Self::Load) -> Area;
+}
+
 pub struct Area(u32);
 
 pub struct Square(Area);
@@ -119,6 +127,18 @@ impl Report {
 
     fn hidden(square: &Square) -> Area {
         square.area()
+    }
+}
+
+impl Weighed for Report {
+    type Load = Square;
+
+    fn declared(&self, square: &Square) -> Area {
+        square.area()
+    }
+
+    fn loaded(&self, load: &Square) -> Area {
+        load.area()
     }
 }
 

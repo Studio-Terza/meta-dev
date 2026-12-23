@@ -43,14 +43,9 @@ impl<'held> TraitBoundParams<'held> {
     }
 
     fn found(&self) -> Vec<Finding> {
-        let inherent = self.graph.owners().flat_map(|owned| owned.members.iter());
-        let shown = inherent.filter(|member| self.graph.colour(member.method).is_none());
-        shown.flat_map(|member| self.taking(member)).collect()
-    }
-
-    fn taking(&self, member: &Member) -> Vec<Finding> {
-        let taken = self.graph.bearing(member.method, None);
-        let only = taken.filter_map(|slot| {
+        let taken = self.graph.slots().iter().filter(|slot| self.graph.item(slot.held).marks().is_empty());
+        let declared = taken.filter(|slot| self.graph.colour(slot.above).is_none());
+        let only = declared.filter_map(|slot| {
             let head = slot.head()?;
             Some(self.finding(head, *self.sole.get(&head)?, slot))
         });

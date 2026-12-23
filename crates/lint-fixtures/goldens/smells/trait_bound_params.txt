@@ -4,52 +4,55 @@ Failed
 a crate exports exactly what another crate uses:
 src/lib.rs:1: Shape is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: Drawn is exported but no other crate names it; export it when a user appears
-src/lib.rs:11: Area is exported but no other crate names it; export it when a user appears
-src/lib.rs:13: Square is exported but no other crate names it; export it when a user appears
-src/lib.rs:15: Boxed is exported but no other crate names it; export it when a user appears
-src/lib.rs:17: Both is exported but no other crate names it; export it when a user appears
-src/lib.rs:19: Made is exported but no other crate names it; export it when a user appears
-src/lib.rs:21: Spelled is exported but no other crate names it; export it when a user appears
-src/lib.rs:23: Measured is exported but no other crate names it; export it when a user appears
-src/lib.rs:25: Report is exported but no other crate names it; export it when a user appears
+src/lib.rs:11: Weighed is exported but no other crate names it; export it when a user appears
+src/lib.rs:19: Area is exported but no other crate names it; export it when a user appears
+src/lib.rs:21: Square is exported but no other crate names it; export it when a user appears
+src/lib.rs:23: Boxed is exported but no other crate names it; export it when a user appears
+src/lib.rs:25: Both is exported but no other crate names it; export it when a user appears
+src/lib.rs:27: Made is exported but no other crate names it; export it when a user appears
+src/lib.rs:29: Spelled is exported but no other crate names it; export it when a user appears
+src/lib.rs:31: Measured is exported but no other crate names it; export it when a user appears
+src/lib.rs:33: Report is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:40: Square has 2 edges of one shape: Shape area at src/lib.rs:40, Shape sides at src/lib.rs:44; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:60: Boxed has 3 edges of one shape: inherent side at src/lib.rs:60, Shape area at src/lib.rs:50, Shape sides at src/lib.rs:54; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:76: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:76, Shape area at src/lib.rs:66, Shape sides at src/lib.rs:70; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:120: Report has 2 edges of one shape: inherent hidden at src/lib.rs:120, inherent traited at src/lib.rs:88; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:126: Report has 2 edges of one shape: Shape area at src/lib.rs:126, Shape sides at src/lib.rs:130; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:48: Square has 2 edges of one shape: Shape area at src/lib.rs:48, Shape sides at src/lib.rs:52; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:68: Boxed has 3 edges of one shape: inherent side at src/lib.rs:68, Shape area at src/lib.rs:58, Shape sides at src/lib.rs:62; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:84: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:84, Shape area at src/lib.rs:74, Shape sides at src/lib.rs:78; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:128: Report has 2 edges of one shape: inherent hidden at src/lib.rs:128, inherent traited at src/lib.rs:96; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:136: Report has 2 edges of one shape: Weighed declared at src/lib.rs:136, Weighed loaded at src/lib.rs:140; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:146: Report has 2 edges of one shape: Shape area at src/lib.rs:146, Shape sides at src/lib.rs:150; keep one method per shape: merge them, or name what differs in a type or a trait
 an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait, when the bound names no type we do not own:
-src/lib.rs:88: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:92: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:108: measured: Measured offers only AsRef's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:120: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:14: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:96: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:100: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:116: measured: Measured offers only AsRef's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:128: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
-src/lib.rs:11: Area names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:27: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:19: Area names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:35: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:36: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:36: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
-src/lib.rs:29: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-src/lib.rs:41: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:45: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:51: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:55: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:61: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:67: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:71: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:77: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:105: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:109: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:37: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/lib.rs:49: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:53: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:59: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:63: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:69: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:75: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:79: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:85: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:113: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:127: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:131: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:117: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:121: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:147: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:151: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
-src/lib.rs:34: as_ref hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:40: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:44: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:50: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:54: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:60: side hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:66: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:70: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:76: drawn hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:42: as_ref hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:48: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:52: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:58: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:62: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:68: side hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:74: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:78: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:84: drawn hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
