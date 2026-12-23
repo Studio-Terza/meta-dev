@@ -9,7 +9,8 @@ use crate::known::Known;
 use crate::line::Line;
 use crate::named::Named;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
 pub enum Kind {
     Crate,
     Module,

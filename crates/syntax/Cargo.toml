@@ -34,7 +34,10 @@ thread-ports = { path = "../thread-ports" }
 workspace = { path = "../workspace" }
 
 [dev-dependencies]
+serde.workspace = true
 test-failure = { path = "../test-failure" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 
 [lints]
 workspace = true

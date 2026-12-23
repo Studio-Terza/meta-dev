@@ -1611,11 +1611,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "ra-ap-rustc_lexer",
+ "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
  "thread-ports",
+ "toml-derive",
+ "toml-ports",
  "workspace",
 ]
 

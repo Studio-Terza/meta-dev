@@ -1,0 +1,628 @@
+library = "l.rs"
+
+[package]
+"Cargo.toml" = '''
+[package]
+name = "app"
+
+[lib]
+path = "l.rs"
+'''
+
+[[states]]
+source = '''
+#[derive(Clone)]
+pub struct Held<Each: Ord> {
+    pub one: Each,
+    two: &'static mut (u8, [u16; 4], [String], ()),
+}
+'''
+gives = [
+  ["app::l.rs", "declares", "type", "app::l.rs::Held", 2],
+  ["app::l.rs", "exports", "type", "app::l.rs::Held", 2],
+  ["app::l.rs::Held", { implements = { below = 1 } }, "macro", "app::Clone", 1],
+  ["app::l.rs::Held::bounded::1", { names = { below = 1 } }, "trait", "app::Ord", 2],
+  ["app::l.rs::Held", "exports", "meta", "app::l.rs::Held::1::held", 3],
+  ["app::l.rs::Held::1::held::1", { names = "known" }, "local", "std::prelude::1", 3],
+  ["app::l.rs::Held", "declares", "meta", "app::l.rs::Held::2::held", 4],
+  ["app::l.rs::Held::2::held::1::mutated", { names = "known" }, "type", "std::primitive::tuple", 4],
+  ["app::l.rs::Held::2::held::1::1", { names = { below = 1 } }, "type", "app::u8", 4],
+  ["app::l.rs::Held::2::held::1::2", { names = "known" }, "type", "std::primitive::array", 4],
+  ["app::l.rs::Held::2::held::1::2::1", { names = { below = 1 } }, "type", "app::u16", 4],
+  ["app::l.rs::Held::2::held::1::3", { names = "known" }, "type", "std::primitive::slice", 4],
+  ["app::l.rs::Held::2::held::1::3::1", { names = { below = 1 } }, "type", "app::String", 4],
+  ["app::l.rs::Held::2::held::1::4", { names = "known" }, "type", "std::primitive::unit", 4],
+]
+lacks = [["app::l.rs::Held", "exports", "meta", "app::l.rs::Held::2::held", 4]]
+
+[[states]]
+source = '''
+enum Kept {
+    One(u8),
+    Two { deep: u16 },
+}
+
+pub union Both {
+    one: u8,
+}
+'''
+gives = [
+  ["app::l.rs", "declares", "type", "app::l.rs::Kept", 1],
+  ["app::l.rs::Kept", "exports", "meta", "app::l.rs::Kept::1::held", 2],
+  ["app::l.rs::Kept::2::held::1", { names = { below = 1 } }, "type", "app::u16", 3],
+  ["app::l.rs", "exports", "type", "app::l.rs::Both", 6],
+  ["app::l.rs::Both::1::held::1", { names = { below = 1 } }, "type", "app::u8", 7],
+]
+lacks = [["app::l.rs", "exports", "type", "app::l.rs::Kept", 1]]
+
+[[states]]
+source = '''
+pub trait Acts {
+    fn act(&self);
+}
+
+trait Bare {}
+
+trait Fixed {
+    const SIZE: usize;
+}
+
+trait Short = Clone;
+
+type Named<Each> = Vec<Each>;
+'''
+gives = [
+  ["app::l.rs", "exports", "trait", "app::l.rs::Acts", 1],
+  ["app::l.rs::Acts", "declares", "term", "app::l.rs::Acts::act", 2],
+  ["app::l.rs::Acts", "exports", "term", "app::l.rs::Acts::act", 2],
+  ["app::l.rs::Acts::act", "holds", "meta", "app::observed", 2],
+  ["app::l.rs::Bare", "holds", "meta", "app::marker", 5],
+  ["app::l.rs", "declares", "trait", "app::l.rs::Short", 11],
+  ["app::l.rs::Short", "holds", "meta", "app::renaming", 11],
+  ["app::l.rs::Named", "holds", "meta", "app::renaming", 13],
+  ["app::l.rs::Named::held::1", { names = { below = 1 } }, "type", "app::Vec", 13],
+  ["app::l.rs::Named::held::1::1", { names = "known" }, "local", "std::prelude::1", 13],
+]
+lacks = [
+  ["app::l.rs::Acts", "holds", "meta", "app::marker", 1],
+  ["app::l.rs::Fixed", "holds", "meta", "app::marker", 7],
+]
+
+[[states]]
+source = '''
+struct Held;
+
+impl Held {
+    pub fn made(kept: u8, (one, two): Pair) -> Self {}
+    fn taken(self) {}
+    fn seen(&self) {}
+    fn moved<Each: Into<u8>>(&mut self, each: Each) -> &Each {}
+}
+'''
+gives = [
+  ["app::l.rs::Held", "declares", "term", "app::l.rs::Held::made", 4],
+  ["app::l.rs::Held", "exports", "term", "app::l.rs::Held::made", 4],
+  ["app::l.rs::Held::made", "holds", "meta", "app::detached", 4],
+  ["app::l.rs::Held::made::1::kept::1", { names = { below = 1 } }, "type", "app::u8", 4],
+  ["app::l.rs::Held::made::2::1", { names = { below = 1 } }, "type", "app::Pair", 4],
+  ["app::l.rs::Held::made::returned::1", { names = "known" }, "type", "app::l.rs::Held", 4],
+  ["app::l.rs::Held::taken", "holds", "meta", "app::consumed", 5],
+  ["app::l.rs::Held::seen", "holds", "meta", "app::observed", 6],
+  ["app::l.rs::Held::moved", "holds", "meta", "app::transitioned", 7],
+  ["app::l.rs::Held::moved::bounded::1", { names = { below = 1 } }, "trait", "app::Into", 7],
+  ["app::l.rs::Held::moved::bounded::1::1", { names = { below = 1 } }, "type", "app::u8", 7],
+  ["app::l.rs::Held::moved::1::each::1", { names = "known" }, "local", "std::prelude::1", 7],
+  ["app::l.rs::Held::moved::returned::1::borrowed", { names = "known" }, "local", "std::prelude::1", 7],
+]
+lacks = [["app::l.rs::Held", "exports", "term", "app::l.rs::Held::taken", 5]]
+
+[[states]]
+source = '''
+struct Held;
+
+#[marked]
+impl<Each: Ord> Wears<Each> for Held {
+    type Out = u16;
+    fn worn(&self) -> Self::Out {}
+}
+
+impl Wears for (u8,) {}
+
+impl crate::net::Held {
+    fn made() {}
+}
+'''
+gives = [
+  ["app::l.rs::Held", { implements = { below = 1 } }, "trait", "app::Wears", 3],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each", "declares", "meta", "app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured::1", { names = { below = 1 } }, "trait", "app::Wears", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured::1::1", { names = "known" }, "local", "std::prelude::1", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::bounded::1", { names = { below = 1 } }, "trait", "app::Ord", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::1::bounded::1", { names = { below = 1 } }, "type", "app::u16", 5],
+  ["app::l.rs::Held", "exports", "term", "app::l.rs::Held::l.rs::Wears::l.rs::Each::worn", 6],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::worn::coloured::1", { names = { below = 1 } }, "trait", "app::Wears", 6],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::worn::returned::1", { names = "known" }, "type", "app::l.rs::Held::Out", 6],
+  ["std::primitive::tuple::l.rs::u8", { implements = { below = 1 } }, "trait", "app::Wears", 9],
+  ["app::l.rs::net::Held", "declares", "term", "app::l.rs::net::Held::made", 12],
+]
+
+[[states]]
+source = '''
+pub fn free(kept: std::fmt::Error) -> u16 {}
+
+#[test]
+fn checked() {}
+
+#[proc_macro_derive(Shown, attributes(shown))]
+pub fn derived() {}
+
+#[proc_macro]
+pub fn expanded() {}
+'''
+gives = [
+  ["app::l.rs", "exports", "term", "app::l.rs::free", 1],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::std::fmt::Error", 1],
+  ["app::l.rs::free::returned::1", { names = { below = 1 } }, "type", "app::u16", 1],
+  ["app::l.rs::checked", "holds", "meta", "app::tested", 4],
+  ["app::l.rs::derived", "holds", "meta", "app::deriving", 7],
+  ["app::l.rs", "exports", "macro", "app::l.rs::Shown", 6],
+  ["app::l.rs::expanded", "holds", "meta", "app::expanding", 10],
+]
+lacks = [
+  ["app::l.rs", "exports", "term", "app::l.rs::checked", 4],
+  ["app::l.rs", "exports", "term", "app::l.rs::derived", 7],
+]
+
+[[states]]
+source = '''
+use std::fmt::{self, Display as Shown};
+use crate::net::Held;
+use super::Above;
+pub use self::inner::*;
+pub use ::std::io;
+
+mod deep {
+    use self::near::Close;
+    use super::Near;
+    use super::super::Far;
+}
+'''
+gives = [
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::std::fmt", 1],
+  ["app::l.rs::fmt", { binds = { below = 1 } }, "term", "app::std::fmt", 1],
+  ["app::l.rs::Shown", { binds = { below = 1 } }, "term", "app::std::fmt::Display", 1],
+  ["app::l.rs", { names = { rooted = 1 } }, "term", "app::net::Held", 2],
+  ["app::l.rs::used-whole", { binds = { rooted = 1 } }, "term", "app::inner", 4],
+  ["app::l.rs::used-whole::exported", { names = { rooted = 1 } }, "term", "app::inner", 4],
+  ["app::l.rs::exported", { names = { global = 1 } }, "term", "app::std::io", 5],
+  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::deep::near::Close", 8],
+  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::Near", 9],
+]
+lacks = [
+  ["app::l.rs::exported", { names = { rooted = 1 } }, "term", "app::net::Held", 2],
+  ["app::l.rs", { names = { rooted = 1 } }, "term", "app::Above", 3],
+  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::Far", 10],
+]
+
+[[states]]
+source = '''
+pub mod open {
+    mod shut {
+        struct Held;
+
+        #[macro_export]
+        macro_rules! shown {
+            () => {};
+        }
+
+        macro_rules! kept {
+            () => {};
+        }
+    }
+}
+
+mod filed;
+'''
+gives = [
+  ["app::l.rs", "declares", "module", "app::l.rs", 1],
+  ["app::l.rs", "declares", "module", "app::l.rs::open", 1],
+  ["app::l.rs", "exports", "module", "app::l.rs::open", 1],
+  ["app::l.rs::open", "declares", "module", "app::l.rs::open::shut", 2],
+  ["app::l.rs::open::shut", "declares", "type", "app::l.rs::open::shut::Held", 3],
+  ["app::l.rs", "declares", "macro", "app::l.rs::shown", 6],
+  ["app::l.rs", "exports", "macro", "app::l.rs::shown", 6],
+  ["app::l.rs::open::shut", "declares", "macro", "app::l.rs::open::shut::kept", 10],
+]
+lacks = [
+  ["app::l.rs::open", "exports", "module", "app::l.rs::open::shut", 2],
+  ["app::l.rs::open::shut", "exports", "macro", "app::l.rs::open::shut::kept", 10],
+  ["app::l.rs", "declares", "module", "app::l.rs::filed", 15],
+]
+
+[[states]]
+source = '''
+#[request(program = "git", other = "hub")]
+#[protocol(name = "http")]
+#[statement("select 1")]
+#[embedded("one.txt")]
+#[configured("two.toml")]
+#[schema("three.sql")]
+#[unheard("four.txt")]
+struct Held;
+'''
+gives = [
+  ["app::l.rs", { names = "known" }, "program", "app::git", 1],
+  ["app::l.rs", { names = "known" }, "protocol", "app::http", 2],
+  ["app::l.rs", { names = "known" }, "query", "app::select 1", 3],
+  ["app::l.rs", { names = "known" }, "data", "app::one.txt", 4],
+  ["app::l.rs", { names = "known" }, "data", "app::two.toml", 5],
+  ["app::l.rs", { names = "known" }, "data", "app::three.sql", 6],
+]
+lacks = [
+  ["app::l.rs", { names = "known" }, "program", "app::hub", 1],
+  ["app::l.rs", { names = "known" }, "data", "app::four.txt", 7],
+]
+
+[[speaks]]
+source = '''
+const SIZE: usize = 7;
+
+fn told() {
+    (b'a', 1.5, 'c', "text", true, b"raw");
+}
+'''
+gives = [
+  ["app::l.rs", { names = "known" }, "meta", "std::primitive::usize::written", 1],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::usize::written", 4],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::f64::written", 4],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::char::written", 4],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::str::written", 4],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::bool::written", 4],
+]
+
+[[speaks]]
+source = '''
+struct Held;
+
+impl Shown for Held {
+    fn told(&self) {
+        let one: Kept = std::fs::read(Held);
+        lone();
+        <Other as Shown>::shown(one);
+        use deep::Used;
+    }
+}
+'''
+gives = [
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "type", "app::Kept", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::std::fs::read", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "type", "app::Other", 7],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::Shown::shown", 7],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::deep::Used", 8],
+]
+lacks = [
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::Held", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::lone", 6],
+]
+
+[[speaks]]
+source = '''
+trait Told {
+    fn told() {
+        one::said();
+    }
+}
+
+struct Sized([u8; two::SIZE]);
+
+enum Counted {
+    One = three::FIRST,
+}
+
+union Both {
+    one: [u8; four::SIZE],
+}
+'''
+gives = [
+  ["app::l.rs::Told::told", { names = { below = 1 } }, "term", "app::one::said", 3],
+  ["app::l.rs::Sized", { names = { below = 1 } }, "term", "app::two::SIZE", 7],
+  ["app::l.rs::Counted", { names = { below = 1 } }, "term", "app::three::FIRST", 10],
+  ["app::l.rs::Both", { names = { below = 1 } }, "term", "app::four::SIZE", 14],
+]
+
+[[speaks]]
+source = '''
+fn told() {
+    shown!(::std::fs::read, deep(one::two), #[hidden] Kept);
+    std::vec![3];
+    chosen! {
+        got = first::come() => { second::come(got) }
+        _ = later(9) => third::come(),
+    }
+    short!(::one, one : :two::three::four);
+}
+'''
+gives = [
+  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::std::fs::read", 2],
+  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::one::two", 2],
+  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::std::vec", 3],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::usize::written", 3],
+  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::first::come", 5],
+  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::second::come", 5],
+  ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::usize::written", 6],
+  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::third::come", 6],
+]
+lacks = [
+  ["app::l.rs::told", { names = { global = 1 } }, "term", "app::std::fs::read", 2],
+  ["app::l.rs::told", { names = { below = 1 } }, "type", "app::Kept", 2],
+  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::one", 8],
+  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::two::three::four", 8],
+]
+
+[[speaks]]
+source = '''
+macro_rules! made {
+    (odd::path($($name:ident),+)) => {
+        $(one::$name::held();)+
+        two::far($($name),*);
+        $(three::come())?;
+        four::come(&[$($name)|+]);
+        $(five::come();)* six::come();
+        seven::come(8 + $size * 9);
+    };
+}
+'''
+gives = [
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::one::name::held", 3],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::two::far", 4],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::three::come", 5],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::four::come", 6],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::five::come", 7],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::six::come", 7],
+  ["app::l.rs", { names = { below = 1 } }, "term", "app::seven::come", 8],
+]
+lacks = [["app::l.rs", { names = { below = 1 } }, "term", "app::odd::path", 2]]
+
+[[utters]]
+source = '''
+#!/usr/bin/env run
+// one
+struct Held; /* two
+three */ // four
+/// five
+fn told() {}
+'''
+said = [["commented", 2], ["commented", 3], ["commented", 4], ["commented", 5]]
+
+[[utters]]
+source = '''
+const ONE: u8 = 1;
+
+static TWO: u8 = 2;
+
+impl Held {
+    const THREE: u8 = 3;
+}
+
+trait Fixed {
+    const FOUR: u8;
+}
+'''
+said = [["constant", 1], ["constant", 3], ["constant", 6], ["constant", 10]]
+
+[[utters]]
+source = '''
+fn told() {
+    loop {}
+    for one in two {}
+    while one {}
+}
+'''
+said = [[{ looped = "loop" }, 2], [{ looped = "for loop" }, 3], [{ looped = "while loop" }, 4]]
+
+[[utters]]
+source = '''
+fn told() {
+    if one {}
+    if one {} else {}
+    match one {}
+    match one {};
+    kept(if one {} else {});
+    match one {}
+}
+'''
+said = [["unanswered", 2], ["dropped", 2], ["dropped", 3], ["dropped", 4], ["dropped", 5]]
+
+[[utters]]
+source = '''
+fn told() {
+    match one {};
+}
+'''
+said = [["dropped", 2]]
+
+[[utters]]
+source = '''
+fn told() {
+    one = 1;
+    one.held = 1;
+    one[0] = 1;
+    (one) = 1;
+    self.one = 1;
+    self::one = 1;
+    *one = 1;
+    one += 1;
+    one -= 1;
+    one *= 1;
+    one /= 1;
+    one %= 1;
+    one ^= 1;
+    one &= 1;
+    one |= 1;
+    one <<= 1;
+    one >>= 1;
+    self.one += 1;
+    one + 1;
+}
+'''
+said = [
+  ["assigned", 2],
+  ["assigned", 3],
+  ["assigned", 4],
+  ["assigned", 5],
+  ["compounded", 9],
+  ["compounded", 10],
+  ["compounded", 11],
+  ["compounded", 12],
+  ["compounded", 13],
+  ["compounded", 14],
+  ["compounded", 15],
+  ["compounded", 16],
+  ["compounded", 17],
+  ["compounded", 18],
+]
+
+[[utters]]
+source = '''
+struct Held<'a, 'long>(&'a u8, &'long u8);
+
+fn told(shown: &dyn Shown) {
+    struct Within;
+}
+'''
+said = [[{ lettered = "a" }, 1], ["erased", 3], ["nested", 4]]
+
+[[utters]]
+source = '''
+#[cfg(unix)]
+#[doc(hidden)]
+#[doc = "shown"]
+#[unheard]
+#[allow(dead_code)]
+fn told() {
+    cfg!(unix);
+    shown!(#[expect(unused)] cfg!(unix));
+}
+'''
+said = [
+  [{ attributed = "cfg" }, 1],
+  [{ attributed = "hidden" }, 2],
+  [{ attributed = "allow" }, 5],
+  [{ attributed = "cfg" }, 7],
+  [{ attributed = "expect" }, 8],
+  [{ attributed = "cfg" }, 8],
+]
+
+[[spans]]
+source = '''
+const One: u8 =
+    1;
+enum Two {
+}
+fn three() {
+}
+macro_rules! four {
+    () => {};
+}
+mod five {
+}
+static Six: u8 =
+    6;
+struct Seven {
+}
+trait Eight {
+    const Nine: u8;
+    fn ten();
+    type Eleven;
+}
+type Twelve =
+    u8;
+union Thirteen {
+}
+impl net::Fourteen for net::Fifteen {
+    const Sixteen: u8 = 1;
+    fn seventeen() {
+    }
+    type Eighteen = u8;
+}
+impl (u8,) {
+}
+'''
+extents = [
+  ["Eight", 16, 20],
+  ["Eighteen", 29, 29],
+  ["Eleven", 19, 19],
+  ["Fifteen", 25, 30],
+  ["Fourteen", 25, 30],
+  ["Nine", 17, 17],
+  ["One", 1, 2],
+  ["Seven", 14, 15],
+  ["Six", 12, 13],
+  ["Sixteen", 26, 26],
+  ["Thirteen", 23, 24],
+  ["Twelve", 21, 22],
+  ["Two", 3, 4],
+  ["five", 10, 11],
+  ["four", 7, 9],
+  ["seventeen", 27, 28],
+  ["ten", 18, 18],
+  ["three", 5, 6],
+]
+
+[[reads]]
+unreached = ["src/left.rs"]
+failures = []
+heard = [
+  { path = "build.rs", module = "app::build.rs", place = "shipped", start = "beside", compiled = "app", lines = 1 },
+  { path = "src/bin/tool/main.rs", module = "app::src/bin/tool/main.rs", place = "shipped", start = "program", lines = 1 },
+  { path = "src/bin/lone.rs", module = "app::src/bin/lone.rs", place = "shipped", start = "beside", lines = 1 },
+  { path = "src/deep/far/mod.rs", module = "app::src/lib.rs::deep::far", place = "shipped", start = "beside", compiled = "app", lines = 1 },
+  { path = "src/deep/far/last.rs", module = "app::src/lib.rs::deep::far::last", place = "shipped", start = "beside", compiled = "app", lines = 0 },
+  { path = "src/deep.rs", module = "app::src/lib.rs::deep", place = "shipped", start = "beside", compiled = "app", lines = 3 },
+  { path = "src/deep/inside/kept.rs", module = "app::src/lib.rs::deep::inside::kept", place = "shipped", start = "beside", compiled = "app", lines = 0 },
+  { path = "src/lib.rs", module = "app::src/lib.rs", place = "shipped", start = "beside", compiled = "app", lines = 1 },
+  { path = "src/main.rs", module = "app::src/main.rs", place = "shipped", start = "program", lines = 1 },
+  { path = "tests/one.rs", module = "app::tests/one.rs", place = "tests", start = "beside", lines = 1 },
+]
+
+[reads.files]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"build.rs" = "struct Built;\n"
+"src/lib.rs" = "mod deep;\n"
+"src/deep.rs" = '''
+mod far;
+
+mod inside { mod kept; }
+'''
+"src/deep/far/mod.rs" = "mod last;\n"
+"src/deep/far/last.rs" = ""
+"src/deep/inside/kept.rs" = ""
+"src/main.rs" = "mod deep;\n"
+"src/bin/lone.rs" = "struct Lone;\n"
+"src/bin/tool/main.rs" = "struct Tool;\n"
+"src/left.rs" = "struct Left;\n"
+"tests/one.rs" = "struct Checked;\n"
+
+[[reads]]
+unreached = []
+failures = [{ parse = "src/broken.rs" }, { found = "src/gone.rs" }]
+heard = [
+  { path = "src/lib.rs", module = "derived::src/lib.rs", place = "shipped", start = "program", compiled = "derived", lines = 2 },
+]
+
+[reads.files]
+"Cargo.toml" = '''
+[package]
+name = "derived"
+
+[lib]
+proc-macro = true
+'''
+"src/lib.rs" = '''
+mod broken;
+mod gone;
+'''
+"src/broken.rs" = "struct"
