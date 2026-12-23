@@ -1,6 +1,5 @@
 use std::convert::Infallible;
 use std::fmt;
-use std::num::{NonZeroU32, NonZeroU64};
 
 use git_ports::{Branch, CommitSha};
 use grammar::Grammar;
@@ -9,6 +8,8 @@ use grammar::lines::Lines;
 use grammar::report::JobLink;
 use json_derive::Foreign;
 use newtype_derive::{Display, Newtype};
+use number_ports::{Amount, Count, Ordinal};
+use pipeline::Measure;
 use timer_ports::Wall;
 
 use crate::names::{CheckName, PullNumber, RunId};
@@ -35,8 +36,8 @@ pub struct Viewed {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Changed {
     path: String,
-    additions: u32,
-    deletions: u32,
+    additions: Count,
+    deletions: Count,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +59,7 @@ pub enum PullState {
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Opened {
-    number: NonZeroU32,
+    number: Ordinal,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -104,7 +105,7 @@ pub struct Workflowed {
     head: CommitSha,
     #[serde(rename = "workflowName")]
     workflow: Workflow,
-    attempt: NonZeroU32,
+    attempt: Ordinal,
     status: Progress,
     conclusion: Conclusion,
     #[serde(rename = "updatedAt")]
@@ -266,13 +267,13 @@ pub enum State {
 struct Link(Option<JobId>);
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct JobId(NonZeroU64);
+pub struct JobId(Ordinal);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Run {
     #[serde(rename = "databaseId")]
-    id: NonZeroU64,
-    attempt: NonZeroU32,
+    id: RunId,
+    attempt: Ordinal,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -321,9 +322,10 @@ impl Viewed {
     }
 
     #[must_use]
-    pub fn net<Under>(&self, under: impl Fn(&str) -> Option<Under>) -> i64 {
-        let changed = self.files.iter().filter(|file| under(&file.path).is_some());
-        changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
+    pub fn net<Under>(&self, under: impl Fn(&str) -> Option<Under>) -> Amount {
+        let changed = || self.files.iter().filter(|file| under(&file.path).is_some());
+        let gained = Count::total(changed().map(|file| file.additions));
+        Amount::net(gained, Count::total(changed().map(|file| file.deletions)))
     }
 }
 
@@ -376,7 +378,7 @@ impl Closed {
 impl Workflowed {
     pub fn made<Held>(
         &self,
-        built: impl FnOnce(RunId, &HeadName, CommitSha, Workflow, NonZeroU32, Wall, RunStatus) -> Held,
+        built: impl FnOnce(RunId, &HeadName, CommitSha, Workflow, Ordinal, Wall, RunStatus) -> Held,
     ) -> Held {
         built(self.id, &self.branch, self.head, self.workflow, self.attempt, self.updated, self.status())
     }
@@ -458,7 +460,7 @@ impl From<String> for Link {
 }
 
 impl Run {
-    pub(crate) fn made<Held>(&self, built: impl FnOnce(NonZeroU64, NonZeroU32) -> Held) -> Held {
+    pub(crate) fn made<Held>(&self, built: impl FnOnce(RunId, Ordinal) -> Held) -> Held {
         built(self.id, self.attempt)
     }
 }

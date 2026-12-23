@@ -6,7 +6,8 @@ use machine_derive::State;
 
 use crate::failure::Failure;
 use crate::mutants::{Census, Listed, Shards};
-use crate::named::{Count, File};
+use crate::named::File;
+use number_ports::Count;
 
 #[derive(Clone, Debug)]
 pub struct Sweep {

@@ -6,6 +6,7 @@ use design_messages::{
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
+use number_ports::{Count, Unnumbered};
 use store_ports::{Batch, Query, Value};
 use test_failure::Embedded;
 use timer_ports::Wall;
@@ -27,6 +28,8 @@ enum Unheld {
     Body(#[from] Malformed),
     #[error(transparent)]
     Dated(#[from] Undated),
+    #[error(transparent)]
+    Numbered(#[from] Unnumbered),
     #[error(transparent)]
     Offset(#[from] Negative),
     #[error(transparent)]
@@ -242,9 +245,8 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
             vec![vec![text("m1"), text("Bash"), text("git worktree add")], vec![text("m2"), text("Read"), Value::Null]],
         )?;
         let shown = |call: &CallSpent| {
-            let tokens = call.spending(|fresh, written, read, output| {
-                [fresh, written, read, output].map(|held| format!("{held:?}"))
-            });
+            let tokens = call
+                .spending(|fresh, written, read, output| [fresh, written, read, output].map(|held| held.to_string()));
             let placed = call.placed(|place, opening, trigger, elapsed| {
                 format!(
                     "{:?} {:?} {:?} {elapsed:?}",
@@ -262,11 +264,9 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
             spent.iter().map(shown).collect::<Vec<String>>(),
             vec![
                 format!(
-                    "m1 {SESSION} {AT} claude-opus-5 [\"Tokens(11)\", \"Tokens(22)\", \"Tokens(33)\", \"Tokens(44)\"] Some(\"/w\") Some(\"o1\") Some(\"owner\") Some(Millis(5000))"
+                    "m1 {SESSION} {AT} claude-opus-5 [\"11\", \"22\", \"33\", \"44\"] Some(\"/w\") Some(\"o1\") Some(\"owner\") Some(Millis(Count(5000)))"
                 ),
-                format!(
-                    "m2 {SESSION} {AT} claude-opus-5 [\"Tokens(1)\", \"Tokens(2)\", \"Tokens(3)\", \"Tokens(4)\"] None None None None"
-                ),
+                format!("m2 {SESSION} {AT} claude-opus-5 [\"1\", \"2\", \"3\", \"4\"] None None None None"),
             ]
         );
         assert_eq!(
@@ -278,7 +278,6 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
         assert!(Day::try_new(String::from("not a day")).is_err());
         assert!(Day::try_new(String::from("2026-13-41")).is_err());
         assert_eq!(day.to_string(), String::from("2026-12-11"));
-        assert_eq!(Millis::default(), Millis::new(0));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -286,11 +285,12 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
 
 #[test]
 fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() {
-    let spent = Millis::new(900);
-    assert_eq!(spent.after(&[]), Millis::new(900));
-    assert_eq!(spent.after(&[Millis::new(100), Millis::new(400), Millis::new(250)]), Millis::new(500));
-    assert_eq!(spent.after(&[Millis::new(900)]), Millis::new(0));
-    assert_eq!(spent.after(&[Millis::new(1500)]), Millis::new(0));
+    let spanned = |held: usize| Millis::new(Count::new(held));
+    let spent = spanned(900);
+    assert_eq!(spent.after(&[]), spanned(900));
+    assert_eq!(spent.after(&[100, 400, 250].map(spanned)), spanned(500));
+    assert_eq!(spent.after(&[spanned(900)]), Millis::default());
+    assert_eq!(spent.after(&[spanned(1500)]), Millis::default());
 }
 
 #[test]
@@ -388,9 +388,11 @@ fn a_pull_an_overrun_and_a_detail_are_written_with_the_arguments_their_rows_hold
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
         let body = |said: &str| Body::try_new(String::from(said));
+        let pull = PullId::new("851".parse()?);
+        let detail = DetailId::new("10".parse()?);
         let worked = Worked::new(
-            vec![PullRow::new(PullId::new(851), Headed::new(String::from("architecture/own-tests")), Standing::Open)],
-            vec![PullDetail::new(PullId::new(851), ProjectName::new(String::from("architecture")), DetailId::new(10))],
+            vec![PullRow::new(pull, Headed::new(String::from("architecture/own-tests")), Standing::Open)],
+            vec![PullDetail::new(pull, ProjectName::new(String::from("architecture")), detail)],
         );
         let overran = Overran::from(vec![body("one task")?, body("another task")?]);
         let written = stored.committed(worked)?;

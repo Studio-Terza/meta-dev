@@ -1,4 +1,5 @@
-use newtype_derive::{Display, Newtype, Serialize, Spelled};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
+use number_ports::Ordinal;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
@@ -8,13 +9,13 @@ use transcript_ports::{Body, Instant, WorkingDirectory};
 pub struct Headed(String);
 
 #[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct PullId(i64);
+pub struct PullId(Ordinal);
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProjectName(String);
 
-#[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DetailId(i64);
+#[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DetailId(Ordinal);
 
 #[derive(
     Spelled,
@@ -145,6 +146,12 @@ impl Worked {
     #[must_use]
     pub fn new(pulls: Vec<PullRow>, details: Vec<PullDetail>) -> Worked {
         Worked { pulls, details }
+    }
+}
+
+impl DetailId {
+    pub fn counted<Held>(self, built: impl FnOnce(Ordinal) -> Held) -> Held {
+        built(self.0)
     }
 }
 

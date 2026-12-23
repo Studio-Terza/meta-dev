@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use number_ports::Count;
 use pipeline::Measure;
-use port_core::{Calls, Run};
+use port_core::Run;
 use test_failure::{Drawn, Failed, Passed};
-use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};
+use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Unspanned, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -13,7 +14,8 @@ fn walls_measure_never_negative_spans_that_add() {
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
     assert_eq!(spans.map(Duration::from), [3000, 0, 3040].map(Duration::from_millis));
-    assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
+    assert_eq!("2.5".parse::<Elapsed>().map(|span| Wall::default().after(span)), Ok(Wall::new(5 * SECOND / 2)));
+    assert_eq!("-1".parse::<Elapsed>(), Err(Unspanned));
 }
 
 #[test]
@@ -76,5 +78,5 @@ fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     };
     assert_eq!(forward, [true, true]);
     let snapshot = run.finish();
-    assert_eq!([snapshot.calls::<Now>(), snapshot.calls::<Pause>()], [2, 1].map(Calls::new));
+    assert_eq!([snapshot.calls::<Now>(), snapshot.calls::<Pause>()], [2, 1].map(Count::new));
 }

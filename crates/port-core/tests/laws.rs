@@ -5,8 +5,7 @@ use failure_derive::Embedded;
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype_derive::{Display, Newtype};
 use port_core::{
-    Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
-    Snapshot,
+    Ask, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve, Snapshot,
 };
 use test_failure::{Embedded, Failed, Location, Passed};
 
@@ -303,8 +302,8 @@ impl Scenario {
         let said = (self.2)(&port);
         drop(port);
         let snapshot: Snapshot = run.finish();
-        let counted: Vec<String> = snapshot.iter().map(|counted: Counted| counted.shown().to_string()).collect();
-        let sessions: Calls = snapshot.calls::<Sessions>();
+        let counted: Vec<String> = snapshot.iter().map(|counted: Counted| counted.to_string()).collect();
+        let sessions = snapshot.calls::<Sessions>();
         Said(format!("{}: {}; {sessions} sessions in [{}]\n", self.0.0, said.0, counted.join(", ")))
     }
 }

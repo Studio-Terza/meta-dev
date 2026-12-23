@@ -7,7 +7,7 @@ use grammar::lines::{Fields, Lines};
 use json_derive::Ours;
 use json_ports::Json;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
-use pipeline::{Measure, Stepping, Walk};
+use pipeline::{Frontier, Measure, Walk, Walked};
 
 use crate::failure::Failure;
 use crate::named::{File, Row};
@@ -76,17 +76,14 @@ struct Reaching {
 }
 
 #[derive(Debug)]
-struct Edges<Walked>(BTreeMap<Walked, BTreeSet<Walked>>);
+struct Edges<Node>(BTreeMap<Node, BTreeSet<Node>>);
 
 #[derive(Debug)]
-struct Walking<Walked: Ord> {
-    seen: BTreeSet<Walked>,
-    next: BTreeSet<Walked>,
-    edges: BTreeMap<Walked, BTreeSet<Walked>>,
+struct Walking<Node> {
+    seen: BTreeSet<Node>,
+    next: BTreeSet<Node>,
+    edges: BTreeMap<Node, BTreeSet<Node>>,
 }
-
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Depth(usize);
 
 impl Transform for Cone {
     type Texts = [Text; 3];
@@ -157,7 +154,7 @@ impl Metadata {
             .into_iter()
             .map(|line| match Fields::from(line.as_str()).as_ref() {
                 [_, _, path] => Ok(self.workspace_root.join(path.as_str())),
-                _ => Err(Failure::Numstat(Row::new(line))),
+                _ => Err(Failure::Numstat(Row::new(Text::new(line)))),
             })
             .collect::<Result<Vec<Location>, Failure>>()?;
         Ok(paths
@@ -216,20 +213,24 @@ impl Metadata {
     }
 }
 
-impl<Walked: Clone + Ord> Edges<Walked> {
-    fn reached(&self, start: BTreeSet<Walked>) -> BTreeSet<Walked> {
-        let levels: Vec<Depth> = (0..self.0.len()).map(Depth).collect();
-        Walk::stepped(Walking { seen: start.clone(), next: start, edges: self.0.clone() }, levels).seen
+impl<Node: Clone + Ord> Edges<Node> {
+    fn reached(&self, start: BTreeSet<Node>) -> BTreeSet<Node> {
+        Walk::walked(Walking { seen: start.clone(), next: start, edges: self.0.clone() })
     }
 }
 
-impl<Walked: Clone + Ord> Stepping for Walking<Walked> {
-    type Item = Depth;
+impl<Node: Clone + Ord> Frontier for Walking<Node> {
+    type Reached = BTreeSet<Node>;
 
-    fn stepped(mut self, _depth: Depth) -> Walking<Walked> {
-        let next: BTreeSet<Walked> = self.next.iter().filter_map(|item| self.edges.remove(item)).flatten().collect();
-        let seen = self.seen.joined(next.clone());
-        Walking { seen, next, edges: self.edges }
+    fn stepped(mut self) -> Walked<Walking<Node>, BTreeSet<Node>> {
+        let next: BTreeSet<Node> = self.next.iter().filter_map(|item| self.edges.remove(item)).flatten().collect();
+        match next.first() {
+            Some(_ahead) => {
+                let seen = self.seen.joined(next.clone());
+                Walked::Going(Walking { seen, next, edges: self.edges })
+            }
+            None => Walked::Reached(self.seen),
+        }
     }
 }
 

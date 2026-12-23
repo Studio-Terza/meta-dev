@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
 
 use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
 use file_ports::Location;
@@ -8,12 +7,12 @@ use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
 use newtype_derive::Newtype;
+use number_ports::Count;
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
 
-use crate::cli::Count;
 use crate::cli::request::Given;
-use crate::cli::request::cited::{Detail, DetailNumber, Project};
+use crate::cli::request::cited::{Detail, Project};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::{Entry, Lane, Spec, Status};
 
@@ -95,9 +94,7 @@ impl Worktrees {
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             row.made(|pull, project, number| {
                 let named = Project::try_new(project.to_string()).ignoring(Ignored::Unclassed);
-                let counted = number.to_string().parse::<NonZeroU32>().ignoring(Ignored::Unclassed);
-                let id = counted.map(DetailNumber::new);
-                let detail = named.zip(id).map(|(held, numbered)| Detail::new(held, numbered));
+                let detail = named.map(|held| Detail::new(held, number));
                 BTreeMap::from([(pull, detail.into_iter().collect())])
             })
         }));
@@ -115,8 +112,7 @@ impl Worktrees {
             run.made(|_id, branch, _head, workflow, attempt, _updated, _status| {
                 Some(workflow).filter(|ran| *ran == Workflow::Ci)?;
                 let pull = self.pulls.get(&Headed::new(branch.as_ref().to_owned()))?;
-                let attempts = usize::try_from(attempt.get()).ignoring(Ignored::Unsized)?;
-                Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
+                Some(BTreeMap::from([(pull.number, Count::from(attempt))]))
             })
         }))
     }

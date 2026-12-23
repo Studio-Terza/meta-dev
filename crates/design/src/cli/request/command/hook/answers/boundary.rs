@@ -13,10 +13,11 @@ use claude_ports::{Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
+use crate::cli::Missed;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::{Count, Missed};
 use invariants::Ignoring;
+use number_ports::Count;
 
 #[derive(Debug)]
 pub struct Asked {
@@ -205,7 +206,7 @@ impl Answers {
     }
 
     pub fn bearing(&self, reply: &Reply) -> Option<Count> {
-        self.bearers(reply).map(|bearing| Count::new(bearing.len()))
+        self.bearers(reply).map(Count::of)
     }
 
     pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {

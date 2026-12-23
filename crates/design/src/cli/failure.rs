@@ -8,7 +8,8 @@ use toml_ports::TomlFailure;
 
 use file_ports::Location;
 
-use super::count::{Axis, Missed, Permille};
+use super::missed::{Axis, Missed};
+use number_ports::Permille;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {

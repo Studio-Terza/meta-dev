@@ -17,11 +17,11 @@ use invariants::Ignoring;
 use super::hook::answers::{Answers, Unread};
 use super::hook::tree::{Grove, Looked, Looking, Tree};
 use crate::Outcome;
-use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use boundary::{Record, Scored, Verdict};
+use number_ports::Count;
 use slice::{Log, Stop};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,7 +193,7 @@ impl Pending {
     fn scored(self, answers: Answers) -> Scoring {
         match self.stop.made(|said| answers.judge(said, &self.run.scratch)) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
-            None => self.judged(answers, Count::new(0), Unread::default()),
+            None => self.judged(answers, Count::default(), Unread::default()),
         }
     }
 
@@ -207,6 +207,6 @@ impl Pending {
         let Judging { answers, pending, .. } = state;
         let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
         let unread = Unread::heard(judge, bearing.as_ref());
-        pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
+        pending.judged(answers, bearing.unwrap_or_default(), unread)
     }
 }

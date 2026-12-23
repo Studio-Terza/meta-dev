@@ -9,9 +9,9 @@ use std::collections::BTreeSet;
 use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, TaskId, Turn};
 
-use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use number_ports::Count;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Halt {
@@ -214,7 +214,7 @@ impl Tasks {
     #[must_use]
     pub fn halted(&self) -> Halt {
         let running = self.shells.joined(self.agents);
-        Some(running).filter(|held| *held != Count::new(0)).map_or(Halt::Stalled, |_running| Halt::Live)
+        if running == Count::default() { Halt::Stalled } else { Halt::Live }
     }
 
     pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held BTreeSet<Body>) -> Held) -> Held {

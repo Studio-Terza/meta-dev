@@ -58,7 +58,7 @@ err = "cannot start absent-program: No such file or directory"
 arguments = ["timed", "limits.toml", "lint", "true"]
 heard = [{ Read = "[lint]\nwarn = -1\nblock = 0\n" }, { Succeeded = "" }]
 code = 1
-err = "a limit is not a number of seconds: "
+err = "cannot read the limits: "
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]

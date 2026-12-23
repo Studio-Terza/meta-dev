@@ -1,4 +1,3 @@
-use std::num::{NonZeroU32, NonZeroU64};
 use std::time::Duration;
 
 use design_ports::Versioned;
@@ -6,9 +5,8 @@ use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use grammar::Grammar;
-use reconcile::{
-    Attempt, Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run,
-};
+use number_ports::Ordinal;
+use reconcile::{Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
 use test_failure::{Drawn, Failed, Passed, Pattern};
 use timer_ports::Elapsed;
 use variant_ports::Enumerated;
@@ -37,7 +35,7 @@ struct Ran {
     lane: Lane,
     head: Head,
     workflow: Workflow,
-    attempt: Attempt,
+    attempt: Ordinal,
     status: Status,
     since: Elapsed,
 }
@@ -73,8 +71,8 @@ impl<T> Lanes<T> {
 impl Lane {
     fn number(self) -> PullNumber {
         PullNumber::new(match self {
-            Lane::One => NonZeroU32::MIN,
-            Lane::Two => NonZeroU32::MIN.saturating_add(1),
+            Lane::One => Ordinal::default(),
+            Lane::Two => Ordinal::default().next(),
         })
     }
 
@@ -85,18 +83,11 @@ impl Lane {
 
 impl Ran {
     fn first(head: Head, workflow: Workflow, status: Status) -> Ran {
-        Ran {
-            lane: Lane::One,
-            head,
-            workflow,
-            attempt: Attempt::new(NonZeroU32::MIN),
-            status,
-            since: Elapsed::default(),
-        }
+        Ran { lane: Lane::One, head, workflow, attempt: Ordinal::default(), status, since: Elapsed::default() }
     }
 
     fn rerun(self) -> Ran {
-        Ran { attempt: Attempt::new(NonZeroU32::MIN.saturating_add(1)), ..self }
+        Ran { attempt: self.attempt.next(), ..self }
     }
 }
 
@@ -131,9 +122,13 @@ impl Fixtures {
         self.placed(lane, at, |number, branch, head| Pull { number, branch, head, merge })
     }
 
+    fn ids() -> impl Iterator<Item = RunId> {
+        Ordinal::every().map(RunId::new)
+    }
+
     fn observed(&self, openings: &[Opening], ran: &[Ran]) -> Observed {
         let pulls = Lane::VARIANTS.iter().zip(openings).map(|(lane, opening)| self.pull(*lane, *opening));
-        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
+        let ids = Fixtures::ids();
         let runs = ids.zip(ran).map(|(id, seeded)| {
             let Ran { lane, head: at, workflow, attempt, status, since } = *seeded;
             self.placed(lane, at, |_number, branch, head| Run { id, branch, head, workflow, attempt, status, since })
@@ -166,10 +161,10 @@ impl Fixtures {
 
     fn applied(&self, observed: Observed, plan: &Plan) -> Observed {
         let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts } = observed;
-        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new).skip(runs.len());
+        let ids = Fixtures::ids().skip(runs.len());
         let started = plan.dispatches.iter().zip(ids).filter_map(|(Dispatch { pull, branch }, id)| {
             let head = pulls.iter().find(|open| open.number == *pull).map(|open| open.head)?;
-            let (attempt, since) = (Attempt::new(NonZeroU32::MIN), Elapsed::default());
+            let (attempt, since) = (Ordinal::default(), Elapsed::default());
             let workflow = Workflow::Mutants;
             Some(Run { id, branch: branch.clone(), head, workflow, attempt, status: Status::Active, since })
         });
@@ -249,7 +244,7 @@ impl Plans {
 
 impl Ran {
     fn any() -> Drawn<Ran> {
-        let attempts = [NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Attempt::new);
+        let attempts = [Ordinal::default(), Ordinal::default().next()];
         Drawn::of((
             Drawn::chosen(Lane::VARIANTS.to_vec()),
             Drawn::chosen(Head::VARIANTS.to_vec()),
@@ -349,7 +344,7 @@ fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own_onc
     let stale = Ran::first(Head::Old, Workflow::Mutants, Status::Active);
     let running = [stale, Ran::first(Head::New, Workflow::Ci, Status::Active)];
     let green = [stale, Ran::first(Head::New, Workflow::Ci, Status::Passed)];
-    let cancels = vec![RunId::new(NonZeroU64::MIN)];
+    let cancels = vec![RunId::new(Ordinal::default())];
     Passed::equal(
         &[fixtures.reconciled(Mergeable::Clean, &running), fixtures.reconciled(Mergeable::Clean, &green)],
         &[Plan { cancels: cancels.clone(), ..Plans::none() }, Plan { cancels, ..fixtures.dispatched() }],

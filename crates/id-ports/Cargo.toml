@@ -21,6 +21,7 @@ file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 thiserror.workspace = true

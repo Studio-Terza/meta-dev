@@ -10,7 +10,8 @@ use machine::{
     Write, Written,
 };
 use newtype_derive::Newtype;
-use port_core::{Calls, Run};
+use number_ports::Count;
+use port_core::Run;
 use store_ports::{Argument, Prepared, Read as Fetching, Value, Write as Writing, Written as Stored};
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
@@ -151,7 +152,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
         Passed::equal(&committed, &Err(unopened)),
-        Passed::equal(&asking.calls::<Statement>(), &Calls::new(1)),
+        Passed::equal(&asking.calls::<Statement>(), &Count::new(1)),
     ])
 }
 
@@ -288,7 +289,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&Commit::of(Commit::from(statements)).statements().len(), &1),
         Passed::equal(&Fetch(statement.clone()).heard(&Answered::Rows(Ok(rows.clone())), at), &Ok(rows)),
         Passed::equal(&Fetch(statement).heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
-        Passed::equal(&commit.heard(&answers.committed, at), &Ok(Stored::new(2))),
+        Passed::equal(&commit.heard(&answers.committed, at), &Ok(Stored::new(Count::new(2)))),
         Passed::equal(&Commit::from(Vec::new()).statements().len(), &0),
     ])
 }

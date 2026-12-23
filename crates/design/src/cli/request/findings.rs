@@ -1,10 +1,9 @@
-use std::num::NonZeroU32;
-
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
 use json_derive::Ours;
 use newtype::{Checked, Passed};
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
+use number_ports::{Count, Ordinal};
 
 use super::cited::{Detail, MessageRef};
 
@@ -31,7 +30,7 @@ pub(crate) struct Finding {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     commit: Option<Commit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,7 +45,7 @@ struct Spelled {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default)]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default)]
     commit: Option<Commit>,
     #[serde(default)]
@@ -77,18 +76,18 @@ pub(crate) enum Kind {
 #[serde(try_from = "Spanned")]
 pub(crate) struct Site {
     path: WorkPath,
-    from: LineNumber,
+    from: Ordinal,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    to: Option<LineNumber>,
+    to: Option<Ordinal>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Spanned {
     path: WorkPath,
-    from: LineNumber,
+    from: Ordinal,
     #[serde(default)]
-    to: Option<LineNumber>,
+    to: Option<Ordinal>,
 }
 
 #[derive(Clone, Copy, Debug, thiserror::Error)]
@@ -106,9 +105,6 @@ pub(crate) struct WorkPath(String);
 )]
 pub(crate) struct Unpathed;
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct LineNumber(NonZeroU32);
-
 #[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub(crate) struct Commit(String);
@@ -116,9 +112,6 @@ pub(crate) struct Commit(String);
 #[derive(Debug, thiserror::Error)]
 #[error("a commit is forty hexadecimal digits")]
 pub(crate) struct Unhashed;
-
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Tally(u32);
 
 impl TryFrom<Spelled> for Finding {
     type Error = Siteless;

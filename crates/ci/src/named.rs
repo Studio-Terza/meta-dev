@@ -1,19 +1,17 @@
 use console_ports::Shown;
-use file_ports::{Location, Outside};
+use file_ports::{Location, Outside, Text};
 use machine::File as Asked;
-use newtype_derive::{Deserialize, Display, Measure, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype};
+use number_ports::Count;
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct File(Location);
 
 #[derive(Newtype, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct StageName(String);
-
-#[derive(Newtype, Measure, Serialize, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Count(usize);
+pub(crate) struct StageName(Text);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Row(String);
+pub(crate) struct Row(Text);
 
 impl File {
     pub(crate) fn joined(&self, below: &File) -> File {
@@ -34,27 +32,5 @@ impl File {
 
     pub(crate) fn shown(&self) -> Shown {
         Shown::said(self.0.display())
-    }
-}
-
-impl Count {
-    pub(crate) fn of<Held>(held: &[Held]) -> Count {
-        Count(held.len())
-    }
-
-    pub(crate) fn shared(self, over: Count) -> Count {
-        Count(self.0.div_ceil(over.0.max(1)).max(1))
-    }
-
-    pub(crate) fn each(self) -> Vec<Count> {
-        (0..self.0).map(Count).collect()
-    }
-
-    pub(crate) fn held<Held>(self, among: &[Held]) -> Option<&Held> {
-        among.get(self.0)
-    }
-
-    pub(crate) fn blank<Held: Clone>(self, held: &Held) -> Vec<Held> {
-        vec![held.clone(); self.0]
     }
 }

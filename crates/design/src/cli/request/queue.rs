@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
+use design_messages::DetailId;
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
@@ -17,7 +18,7 @@ use toml_ports::Toml;
 
 use super::bars::Misses;
 use super::cited::Delivered;
-pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
+pub(crate) use super::cited::{Detail, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
 use super::spec::{Entry, Heading, Lane, Missed, Spec};
@@ -45,7 +46,7 @@ pub(crate) struct Queue {
 #[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Awaited {
     project: Project,
-    detail: DetailNumber,
+    detail: DetailId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     landed: Option<Vec<PullNumber>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

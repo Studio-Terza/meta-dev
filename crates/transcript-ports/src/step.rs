@@ -1,6 +1,6 @@
 use json_derive::Ours;
-use newtype::{Checked, Passed};
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize, Spelled};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
+use number_ports::Count;
 
 use crate::{Body, Instant, SessionId, Uuid};
 
@@ -20,14 +20,9 @@ pub struct ToolName(String);
 pub struct WorkingDirectory(String);
 
 #[derive(
-    Newtype, Display, Serialize, CheckedDeserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+    Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
-#[newtype(checked)]
-pub struct Tokens(i64);
-
-#[derive(Debug, thiserror::Error)]
-#[error("a count of tokens is never negative, not {0}")]
-pub struct Overdrawn(i64);
+pub struct Tokens(Count);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ours)]
 pub struct Usage {
@@ -126,14 +121,6 @@ impl Opening {
     }
 }
 
-impl Checked for Tokens {
-    type Error = Overdrawn;
-
-    fn checked(inner: &Self::Inner) -> Result<Passed, Overdrawn> {
-        u64::try_from(*inner).map(|_unsigned| Passed).map_err(|_signed| Overdrawn(*inner))
-    }
-}
-
 impl Usage {
     pub fn made<Held>(&self, built: impl FnOnce(Tokens, Tokens, Tokens, Tokens) -> Held) -> Held {
         built(self.fresh, self.written, self.read, self.output)
@@ -141,7 +128,7 @@ impl Usage {
 }
 
 impl Tokens {
-    pub fn counted<Held>(self, built: impl FnOnce(i64) -> Held) -> Held {
+    pub fn counted<Held>(self, built: impl FnOnce(Count) -> Held) -> Held {
         built(self.0)
     }
 }

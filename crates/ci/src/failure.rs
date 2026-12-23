@@ -1,11 +1,10 @@
-use std::time::TryFromFloatSecsError;
-
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
 use machine::{Program, Refusal};
+use number_ports::Count;
 use toml_ports::TomlFailure;
 
-use crate::named::{Count, File, Row, StageName};
+use crate::named::{File, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -27,8 +26,6 @@ pub(crate) enum Failure {
     Looped(StageName),
     #[error("the stages within {0} block above its own block; a child's budget is a part of its parent's")]
     Overspent(StageName),
-    #[error("a limit is not a number of seconds: {0}")]
-    Seconds(#[from] TryFromFloatSecsError),
     #[error("{} does not hold a start time in seconds since 1970, before now", .0.shown().read())]
     Unmarked(File),
     #[error("cannot start {program}: {said}")]

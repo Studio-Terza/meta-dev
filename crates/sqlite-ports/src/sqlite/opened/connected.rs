@@ -1,3 +1,4 @@
+use number_ports::Count;
 use rusqlite::types::{Value as Stored, ValueRef};
 use rusqlite::{Connection, Error, Row, params_from_iter};
 use store_ports::{Argument, Bind, ColumnFailure, Execute, Fetches, StoreFailure, Value, Written};
@@ -73,6 +74,6 @@ impl Execute for Connected<'_> {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
         let changed = statement.execute(params_from_iter(Bound::arguments(arguments))).map_err(Unexecuted::from)?;
-        Ok(Written::new(changed))
+        Ok(Written::new(Count::new(changed)))
     }
 }

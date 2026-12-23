@@ -1,5 +1,3 @@
-use std::num::ParseIntError;
-
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
 use gh_ports::{
@@ -11,6 +9,7 @@ use gh_ports::{
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
 use machine::{Answered, Asked, Request};
+use number_ports::{Amount, Unnumbered};
 use timer_ports::{Elapsed, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -27,7 +26,7 @@ enum Unread {
     #[error(transparent)]
     Branch(#[from] Unbranched),
     #[error(transparent)]
-    Number(#[from] ParseIntError),
+    Number(#[from] Unnumbered),
     #[error(transparent)]
     Answer(#[from] Unanswered<JsonFailure>),
     #[error("the fixtures name no {0}")]
@@ -157,9 +156,9 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         let branched = head.made(|branch, sha| format!("{branch} {sha}"));
         assert_eq!(branched, format!("architecture/own-tests {HEAD}"));
         assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{HEAD} spec: architecture#D10"));
-        assert_eq!(viewed.net(|path| path.contains("crates/").then_some(path.len())), 7);
-        assert_eq!(viewed.net(|every| Some(every.len())), 8);
-        assert_eq!(viewed.net(|none| none.contains("no such path").then_some(none.len())), 0);
+        assert_eq!(viewed.net(|path| path.contains("crates/").then_some(path.len())), Amount::new(7));
+        assert_eq!(viewed.net(|every| Some(every.len())), Amount::new(8));
+        assert_eq!(viewed.net(|none| none.contains("no such path").then_some(none.len())), Amount::default());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

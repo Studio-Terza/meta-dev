@@ -10,12 +10,13 @@ use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::{Count, File};
+use crate::named::File;
 use crate::shard::{Bearing, Shard};
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
 use crate::transform::Transform;
+use number_ports::Count;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
@@ -109,10 +110,7 @@ impl Cli {
     }
 
     fn count(argument: &Argument) -> Option<Count> {
-        match argument.lossy().parse() {
-            Ok(held) => Some(Count::new(held)),
-            Err(_unread) => None,
-        }
+        argument.lossy().parse().into_iter().next()
     }
 
     pub fn answer(

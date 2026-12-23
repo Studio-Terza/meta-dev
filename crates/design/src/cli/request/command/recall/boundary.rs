@@ -5,7 +5,8 @@ use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};
 use super::slice::Stop;
-use crate::cli::{Count, Missed, Permille};
+use crate::cli::Missed;
+use number_ports::{Count, Permille};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Scored {
@@ -37,9 +38,9 @@ impl Scored {
         let Parts { kept, unread } = answers.parts();
         let gold = stop.gold(history);
         Scored {
-            gold: Count::new(gold.len()),
-            kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
-            injected: Count::new(kept.len()),
+            gold: Count::of(&gold),
+            kept: Count::of(gold.iter().filter(|uuid| kept.contains(**uuid))),
+            injected: Count::of(&kept),
             bearing,
             unread: unread.joined(judging),
         }
@@ -50,7 +51,7 @@ impl Record {
     pub fn of(scored: &[Scored]) -> Record {
         let sum = |part: fn(&Scored) -> Count| Count::total(scored.iter().map(part));
         Record {
-            cases: Count::new(scored.len()),
+            cases: Count::of(scored),
             injected: sum(|each| each.injected),
             bearing: sum(|each| each.bearing),
             gold: sum(|each| each.gold),

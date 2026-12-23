@@ -1,13 +1,12 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::num::ParseIntError;
-
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use machine_derive::Request;
 use newtype_derive::{Display, Newtype};
+use number_ports::{Count, Unnumbered};
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "id", words("-u"), timeout = 60, answer = heard(Uid))]
@@ -16,14 +15,14 @@ pub struct UserId {
 }
 
 #[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Uid(u32);
+pub struct Uid(Count);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unidentified {
     #[error("id -u printed nothing")]
     Empty,
     #[error("id -u printed no number")]
-    Unnumbered(#[from] ParseIntError),
+    Unnumbered(#[from] Unnumbered),
 }
 
 impl Grammar<'_> for Uid {

@@ -1,12 +1,12 @@
 use std::fmt;
-use std::time::Duration;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Bytes, FileFailure, Kind, Location, LockFailure, Size, Text};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use number_ports::Count;
 use store_ports::{Value, Written as Stored};
-use timer_ports::{Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Elapsed, Minutes, Pause, Timeout, Wall};
 
 use crate::statement::{Cell, Statement};
 
@@ -85,12 +85,6 @@ pub struct Word(String);
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Recording(String);
 
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Seconds(u64);
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Minutes(u64);
-
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     #[error("{0}")]
@@ -106,13 +100,13 @@ pub enum Refusal {
 #[derive(Debug, serde::Deserialize)]
 enum Recorded {
     Succeeded(Recording),
-    SucceededAfter(Seconds),
+    SucceededAfter(Elapsed),
     Failed(Recording),
     Refused(Recording),
     Overdue,
     Unrun,
     Unstarted(Recording),
-    Paused(Seconds),
+    Paused(Elapsed),
     Said,
     Read(Recording),
     Unreadable(Recording),
@@ -124,12 +118,9 @@ enum Recorded {
     Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
-    Committed(Changed),
+    Committed(Count),
     All(Vec<Answered>),
 }
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Changed(usize);
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -248,8 +239,7 @@ impl Aged {
     }
 
     fn recorded(born: Minutes, touched: Minutes) -> Aged {
-        let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
-        Aged::new(aged(born), aged(touched))
+        Aged::new(born.into(), touched.into())
     }
 
     pub fn made<Held>(self, built: impl FnOnce(Elapsed, Elapsed) -> Held) -> Held {
@@ -533,16 +523,13 @@ impl From<Recorded> for Answered {
         let ran = |ran: Result<Ran, Refusal>| Answered::Ran(Elapsed::default(), vec![ran]);
         match recorded {
             Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
-            Recorded::SucceededAfter(seconds) => Answered::Ran(
-                Elapsed::from(Duration::from_secs(seconds.0)),
-                vec![Ok(Ran::Succeeded(Printed::default()))],
-            ),
+            Recorded::SucceededAfter(took) => Answered::Ran(took, vec![Ok(Ran::Succeeded(Printed::default()))]),
             Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
             Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
             Recorded::Unrun => ran(Err(Refusal::Unrecorded)),
             Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),
-            Recorded::Paused(seconds) => Answered::Waited(Elapsed::from(Duration::from_secs(seconds.0))),
+            Recorded::Paused(waited) => Answered::Waited(waited),
             Recorded::Said => Answered::Waited(Elapsed::default()),
             Recorded::Read(text) => Answered::Filed(Ok(Bytes::new(text.0.into_bytes()))),
             Recorded::Unreadable(said) | Recorded::Unwritable(said) => {
@@ -562,7 +549,7 @@ impl From<Recorded> for Answered {
             Recorded::Rows(rows) => {
                 Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
             }
-            Recorded::Committed(rows) => Answered::Committed(Ok(Stored::new(rows.0))),
+            Recorded::Committed(rows) => Answered::Committed(Ok(Stored::new(rows))),
             Recorded::All(each) => Answered::All(each),
         }
     }

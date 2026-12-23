@@ -258,13 +258,13 @@ impl Spending {
             .map(|detail| {
                 detail.made(|project, held| {
                     let named = ProjectName::new(project.to_string());
-                    PullDetail::new(Spending::numbered(listed), named, held.id())
+                    PullDetail::new(Spending::numbered(listed), named, held)
                 })
             })
             .collect()
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        listed.made(|number, _state, _headed| number.counted(|held| PullId::new(i64::from(held.get()))))
+        listed.made(|number, _state, _headed| number.counted(PullId::new))
     }
 }

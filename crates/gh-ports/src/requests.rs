@@ -1,8 +1,7 @@
-use std::num::NonZeroU64;
-
 use file_ports::Location;
 use git_ports::{Branch, CommitSha};
 use machine_derive::Request;
+use number_ports::Ordinal;
 
 use crate::answers::{
     Attempted, Check, Closed, Compared, Described, Diff, Found, Head, Listed, Open, Opened, PullBody, Run, Viewed,
@@ -299,8 +298,8 @@ pub struct MutantsDispatch {
     answer = json(Attempted),
 )]
 pub struct RunAttempt {
-    run: NonZeroU64,
-    number: u32,
+    run: RunId,
+    number: Ordinal,
     repository: Repository,
     directory: Location,
 }
@@ -312,7 +311,7 @@ impl Run {
         directory: &'run Location,
     ) -> impl Iterator<Item = RunAttempt> + use<'run> {
         self.made(|run, attempt| {
-            (1..attempt.get()).map(move |number| RunAttempt {
+            attempt.earlier().map(move |number| RunAttempt {
                 run,
                 number,
                 repository: repository.clone(),

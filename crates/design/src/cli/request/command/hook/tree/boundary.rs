@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::ops::Not;
 
@@ -16,13 +16,13 @@ use machine::Refusal;
 use pipeline::{Measure, Stepping, Walk};
 
 use super::super::answers::{Asked, Heading, Replied, Shelf, Unread};
-use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
+use number_ports::{Count, Ordinal};
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct NodeId(u32);
+pub struct NodeId(Count);
 
 #[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
@@ -66,7 +66,7 @@ struct Grown {
     level: Level,
     under: Option<NodeId>,
     label: Label,
-    quotes: Vec<Number>,
+    quotes: Vec<Count>,
 }
 
 #[derive(Debug)]
@@ -92,12 +92,9 @@ struct Outlined {
     label: Label,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Number(usize);
-
 #[derive(Ours, Debug, serde::Serialize)]
 struct Entry {
-    n: Number,
+    n: Ordinal,
     body: Body,
 }
 
@@ -183,8 +180,8 @@ impl Entry {
     fn numbered(messages: &[Said]) -> Vec<Entry> {
         messages
             .iter()
-            .zip(1..)
-            .map(|(said, n)| Entry { n: Number(n), body: said.made(|_uuid, _at, body| body.clone()) })
+            .zip(Ordinal::every())
+            .map(|(said, n)| Entry { n, body: said.made(|_uuid, _at, body| body.clone()) })
             .collect()
     }
 }
@@ -255,8 +252,8 @@ impl Tree {
     }
 
     pub fn census(&self) -> Census {
-        let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal).count();
-        Census { ideals: Count::new(ideals), nodes: Count::new(self.nodes.len()) }
+        let ideals = Count::of(self.nodes.iter().filter(|node| node.level == Level::Ideal));
+        Census { ideals, nodes: Count::of(&self.nodes) }
     }
 
     pub fn planted(&self) -> Option<&Node> {
@@ -312,7 +309,8 @@ impl Tree {
     }
 
     fn grafted(self, grown: Grown, messages: &[Said]) -> Tree {
-        let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
+        let numbered: BTreeMap<Count, &Said> = Ordinal::every().map(Count::from).zip(messages).collect();
+        let named = grown.quotes.iter().filter_map(|n| numbered.get(n));
         let quotes: Vec<Uuid> = named.map(|said| said.made(|uuid, _at, _body| uuid.clone())).collect();
         let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
             self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()

@@ -1,39 +1,29 @@
 use std::collections::BTreeMap;
 use std::mem;
 
-use newtype_derive::{Display, Newtype};
+use number_ports::Count;
 use pipeline::Measure;
 
-use super::calls::Calls;
 use super::op::{Op, OpName};
 
 #[derive(newtype_derive::Measure, Clone, Debug, Default, PartialEq, Eq)]
-pub struct Snapshot(BTreeMap<OpName, Calls>);
+pub struct Snapshot(BTreeMap<OpName, Count>);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[display("{name} {calls}")]
 pub struct Counted {
     name: OpName,
-    calls: Calls,
-}
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Shown(String);
-
-impl Counted {
-    #[must_use]
-    pub fn shown(&self) -> Shown {
-        Shown(format!("{} {}", self.name, self.calls))
-    }
+    calls: Count,
 }
 
 impl Snapshot {
     #[must_use]
-    pub fn calls<O: Op>(&self) -> Calls {
+    pub fn calls<O: Op>(&self) -> Count {
         self.named(O::NAME)
     }
 
     #[must_use]
-    pub fn named(&self, name: OpName) -> Calls {
+    pub fn named(&self, name: OpName) -> Count {
         self.0.get(&name).copied().unwrap_or_default()
     }
 
@@ -42,7 +32,6 @@ impl Snapshot {
     }
 
     pub(crate) fn count(&mut self, name: OpName) {
-        let called = Snapshot(BTreeMap::from([(name, Calls::new(1))]));
-        *self = mem::take(self).joined(called);
+        *self = mem::take(self).joined(Snapshot(Count::grouped([name])));
     }
 }

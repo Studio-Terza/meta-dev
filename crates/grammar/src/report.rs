@@ -1,8 +1,7 @@
-use std::num::NonZeroU64;
-
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
+use number_ports::Ordinal;
 
 use crate::{Grammar, Unlexed, Unread, Whole};
 
@@ -15,7 +14,7 @@ enum Branched<'text> {
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Linked {
     #[regex("/job/[0-9]+", |lexer| lexer.slice().get(5..).and_then(Linked::numbered))]
-    Job(NonZeroU64),
+    Job(Ordinal),
     #[regex("[^/]+")]
     Text,
     #[token("/")]
@@ -26,7 +25,7 @@ enum Linked {
 pub struct BranchName<'text>(&'text str);
 
 #[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct JobLink(NonZeroU64);
+pub struct JobLink(Ordinal);
 
 impl<'text> Grammar<'text> for BranchName<'text> {
     type Unread = Unread;
@@ -37,8 +36,8 @@ impl<'text> Grammar<'text> for BranchName<'text> {
 }
 
 impl Linked {
-    fn numbered(digits: &str) -> Option<NonZeroU64> {
-        digits.parse::<NonZeroU64>().ignoring(Unlexed::OutOfRange)
+    fn numbered(digits: &str) -> Option<Ordinal> {
+        digits.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)
     }
 }
 
@@ -58,7 +57,7 @@ impl Grammar<'_> for JobLink {
 }
 
 impl JobLink {
-    pub fn made<Held>(self, built: impl FnOnce(NonZeroU64) -> Held) -> Held {
+    pub fn made<Held>(self, built: impl FnOnce(Ordinal) -> Held) -> Held {
         built(self.0)
     }
 }

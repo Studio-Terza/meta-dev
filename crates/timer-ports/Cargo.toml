@@ -20,6 +20,7 @@ derive_more.workspace = true
 invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }

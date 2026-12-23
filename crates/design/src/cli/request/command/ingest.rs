@@ -14,12 +14,12 @@ use transcript_ports::{Authorship, Cursor, Kind, Read, SessionId};
 use super::super::persistence::Persistence;
 use super::super::{Ground, Transcripts};
 use crate::Outcome;
-use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::Encoded;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use invariants::Ignoring;
+use number_ports::Count;
 
 #[derive(Debug)]
 struct Lifted {
@@ -290,7 +290,7 @@ impl Ingest {
         match persistence {
             Persistence::File => Committing { commits, tally: Ok(tally), rest, persistence, then },
             Persistence::DryRun => {
-                let counted = Written::new(commits.iter().map(|commit| commit.statements().len()).sum());
+                let counted = Written::new(Count::of(commits.iter().flat_map(Commit::statements)));
                 let written = Written::total([tally.written, counted]);
                 Committing { commits: Vec::new(), tally: Ok(Tally { written, ..tally }), rest, persistence, then }
             }
@@ -342,9 +342,8 @@ impl Resumed {
 
 impl Tally {
     fn read(end: &ReadTo, records: &SessionRecords) -> Tally {
-        let authorship = BTreeMap::total(records.authors().map(|author| BTreeMap::from([(author, Count::new(1))])));
-        let unrecognised =
-            BTreeMap::total(records.unrecognised().iter().map(|kind| BTreeMap::from([(kind.clone(), Count::new(1))])));
+        let authorship = Count::grouped(records.authors());
+        let unrecognised = Count::grouped(records.unrecognised().iter().cloned());
         let ends = vec![ReadTo { session: end.session.clone(), cursor: end.cursor }];
         Tally { ends, authorship, unrecognised, written: Written::default() }
     }
@@ -373,7 +372,7 @@ impl Tally {
                 .iter()
                 .map(|(kind, count)| counted(Named(kind.to_string()), count))
                 .collect(),
-            written: self.written.counted(Count::new),
+            written: self.written.counted(|count| count),
         };
         Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
     }

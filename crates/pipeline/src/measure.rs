@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
-use std::time::Duration;
 
 pub trait Measure: Default {
     #[must_use]
@@ -28,30 +27,6 @@ pub trait Measure: Default {
 
     fn joining(&mut self, other: Self) {
         *self = mem::take(self).joined(other);
-    }
-}
-
-impl Measure for usize {
-    fn joined(self, other: usize) -> usize {
-        self.saturating_add(other)
-    }
-}
-
-impl Measure for i64 {
-    fn joined(self, other: i64) -> i64 {
-        self.saturating_add(other)
-    }
-}
-
-impl Measure for u64 {
-    fn joined(self, other: u64) -> u64 {
-        self.saturating_add(other)
-    }
-}
-
-impl Measure for Duration {
-    fn joined(self, other: Duration) -> Duration {
-        self.saturating_add(other)
     }
 }
 

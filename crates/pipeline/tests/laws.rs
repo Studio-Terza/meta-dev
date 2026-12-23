@@ -1,22 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
-use std::time::Duration;
 
+use number_ports::Count;
 use pipeline::{Edges, Gathered, Limit, Measure, Stepping, Verdict, Walk};
 use test_failure::{Drawn, Failed, Passed};
 
 #[test]
 fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<Passed, Failed> {
-    let unsaturated =
-        Drawn::of((0..1_000_i64, 0..1_000_i64, 0..1_000_i64)).mapped(|(first, second, third)| [first, second, third]);
-    let whole = Passed::always(&unsaturated, Laws::held);
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Laws::held);
-    let sizes = Passed::always(&Drawn::<[u64; 3]>::any(), Laws::held);
-    let spans = Passed::always(&Drawn::<[Duration; 3]>::any(), Laws::held);
+    let counts = Passed::always(&Drawn::<[Count; 3]>::any(), Laws::held);
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Laws::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Laws::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Laws::held);
-    Passed::all([whole, counts, sizes, spans, lists, sets, maps])
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Count>; 3]>::any(), Laws::held);
+    Passed::all([counts, lists, sets, maps])
 }
 
 #[test]
@@ -59,18 +54,22 @@ fn a_tree_of_parents_names_every_ancestor_and_every_node_a_start_reaches() -> Re
 #[test]
 fn a_limit_passes_each_level_and_judges_only_what_lies_beyond_it() -> Result<Passed, Failed> {
     Passed::always(&Drawn::of((0..100_u8, 1..100_u8)), |(warn, gap)| {
-        let limit = Limit::warned(warn, warn + gap);
-        let judged = [warn, warn + 1, warn + gap, warn + gap + 1].map(|measured| limit.judged(&measured));
-        Passed::equal(&judged, &[Verdict::Within, Verdict::Warned, Verdict::Warned, Verdict::Over])
+        let measures = [warn, warn + 1, warn + gap, warn + gap + 1];
+        let judged = [Some(warn + gap), None].map(|block| {
+            let limit = Limit::warned(warn, block);
+            measures.map(|measured| limit.judged(&measured))
+        });
+        let [within, warned, over] = [Verdict::Within, Verdict::Warned, Verdict::Over];
+        Passed::equal(&judged, &[[within, warned, warned, over], [within, warned, warned, warned]])
     })
 }
 
 #[test]
 fn a_measure_totals_a_sequence_as_joining_it_from_the_left_does() -> Result<Passed, Failed> {
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Totals::held);
+    let counts = Passed::always(&Drawn::<[Count; 3]>::any(), Totals::held);
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Totals::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Totals::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Totals::held);
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Count>; 3]>::any(), Totals::held);
     let chosen = Passed::always(&Drawn::<[Option<u8>; 3]>::any(), Totals::held);
     Passed::all([counts, lists, sets, maps, chosen])
 }
@@ -109,7 +108,7 @@ fn gathering_a_chunk_reads_as_joining_the_sequence_it_holds() -> Result<Passed, 
 
 #[test]
 fn a_walk_steps_its_state_over_every_item_in_order() -> Result<Passed, Failed> {
-    Passed::always(&Drawn::<Vec<Duration>>::any(), |items| {
+    Passed::always(&Drawn::<Vec<Count>>::any(), |items| {
         let walked = Walk::stepped(Reading::default(), items.clone());
         Passed::equal(&walked.read, &items)
     })
@@ -117,13 +116,13 @@ fn a_walk_steps_its_state_over_every_item_in_order() -> Result<Passed, Failed> {
 
 #[derive(Debug, Default, PartialEq)]
 struct Reading {
-    read: Vec<Duration>,
+    read: Vec<Count>,
 }
 
 impl Stepping for Reading {
-    type Item = Duration;
+    type Item = Count;
 
-    fn stepped(self, item: Duration) -> Reading {
+    fn stepped(self, item: Count) -> Reading {
         Reading { read: self.read.into_iter().chain([item]).collect() }
     }
 }

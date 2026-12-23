@@ -36,7 +36,7 @@ workspace/app/src/lib.rs:8: code compiled only under a condition; compile it alw
 workspace/app/src/lib.rs:11: code compiled only under a condition; compile it always, so every reader sees the same code
 workspace/app/src/lib.rs:13: a test outside the tests directory; move it to the package's tests directory and call the public API from there
 test budget:
-workspace/app/Cargo.toml:1: 26 of 77 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+workspace/app/Cargo.toml:1: 26 of 77 lines are tests, at most 180 in a thousand may be; cut test lines or test through fewer, table-driven cases
 a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
@@ -85,7 +85,7 @@ workspace/app/src/lib.rs:8: code compiled only under a condition; compile it alw
 workspace/app/src/lib.rs:11: code compiled only under a condition; compile it always, so every reader sees the same code
 workspace/app/src/lib.rs:13: a test outside the tests directory; move it to the package's tests directory and call the public API from there
 test budget:
-workspace/app/Cargo.toml:1: 26 of 69 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+workspace/app/Cargo.toml:1: 26 of 69 lines are tests, at most 180 in a thousand may be; cut test lines or test through fewer, table-driven cases
 a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears

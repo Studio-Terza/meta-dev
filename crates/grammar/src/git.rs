@@ -1,8 +1,7 @@
-use std::num::NonZeroU32;
-
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::{Logos, skip};
+use number_ports::Ordinal;
 use pipeline::{Stepping, Walk};
 
 use crate::report::BranchName;
@@ -53,7 +52,7 @@ enum Diffed {
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Ranged {
     #[regex("[0-9]+", |lexer| Reading::counted(lexer.slice()))]
-    Count(NonZeroU32),
+    Count(Ordinal),
     #[token(",")]
     Comma,
     #[token("+")]
@@ -85,8 +84,8 @@ pub struct Hunk<'text> {
 #[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[display("{from},+{lines}")]
 pub struct Range {
-    from: NonZeroU32,
-    lines: NonZeroU32,
+    from: Ordinal,
+    lines: Ordinal,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,14 +201,14 @@ impl<'text> Stepping for Reading<'text> {
 }
 
 impl Reading<'_> {
-    fn counted(digits: &str) -> Option<NonZeroU32> {
-        digits.parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange)
+    fn counted(digits: &str) -> Option<Ordinal> {
+        digits.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)
     }
 
     fn ranged(range: &str) -> Option<Range> {
         match Whole::tokens::<Ranged>(range)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
-            [Ranged::Count(from)] => Some(Range { from: *from, lines: NonZeroU32::MIN }),
+            [Ranged::Count(from)] => Some(Range { from: *from, lines: Ordinal::default() }),
             _unranged => None,
         }
     }

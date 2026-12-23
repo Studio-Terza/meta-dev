@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::mem;
-use std::time::Duration;
 
 use json_derive::Ours;
 use json_ports::Json;
 use newtype_derive::{Newtype, Serialize};
+use number_ports::Count;
 use pipeline::Measure;
-use timer_ports::Wall;
+use timer_ports::{Elapsed, Unit, Wall};
 use variant_ports::Meaning;
 
 #[derive(
@@ -57,26 +57,23 @@ pub(crate) enum Stage {
     Reduce,
 }
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Micros(u128);
-
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Said(String);
 
 #[derive(Debug, serde::Serialize, Ours)]
 pub(crate) struct Timing {
     stage: Stage,
-    micros: Micros,
+    micros: Count,
     said: Said,
 }
 
 #[derive(newtype_derive::Measure, Debug, Default)]
-pub(crate) struct Spent(BTreeMap<Stage, Duration>);
+pub(crate) struct Spent(BTreeMap<Stage, Elapsed>);
 
 impl Timing {
-    fn of(stage: Stage, spent: Duration) -> Timing {
+    fn of(stage: Stage, spent: Elapsed) -> Timing {
         let said = Said::new(stage.meaning().to_string());
-        Timing { stage, micros: Micros::new(spent.as_micros()), said }
+        Timing { stage, micros: spent.whole(Unit::Micros), said }
     }
 }
 
@@ -84,7 +81,7 @@ impl Spent {
     pub(crate) fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
         let start = Wall::now();
         let made = work();
-        let spent = Spent(BTreeMap::from([(stage, Duration::from(Wall::now().since(start)))]));
+        let spent = Spent(BTreeMap::from([(stage, Wall::now().since(start))]));
         *self = mem::take(self).joined(spent);
         made
     }

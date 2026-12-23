@@ -1,7 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::num::NonZeroU32;
-
 use failure_derive::Embedded;
 use file_ports::Location;
 use grammar::Grammar;
@@ -22,6 +20,7 @@ use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
+use number_ports::Ordinal;
 use test_failure::{Drawn, Embedded, Failed, Passed, Pattern, Text};
 
 #[derive(Embedded)]
@@ -52,12 +51,12 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
 #[test]
 fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<Passed, Failed> {
     let verbed = |line: &str| match Plain::read(line, Reach::Plain) {
-        Ok(plain) => plain.ran().first().and_then(Ran::verbed::<NonZeroU32>),
+        Ok(plain) => plain.ran().first().and_then(Ran::verbed::<Ordinal>),
         Err(_unreadable) => None,
     };
     Passed::all([
-        Passed::equal(&verbed("git 5"), &NonZeroU32::new(5)),
-        Passed::equal(&verbed("git 7 now"), &NonZeroU32::new(7)),
+        Passed::equal(&verbed("git 1"), &Some(Ordinal::default())),
+        Passed::equal(&verbed("git 2 now"), &Some(Ordinal::default().next())),
         Passed::equal(&verbed("git now 7"), &None),
         Passed::equal(&verbed("git"), &None),
     ])
@@ -67,7 +66,7 @@ fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() ->
 fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, Failed> {
     let names = Drawn::of("[a-z0-9-]{1,12}");
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|");
-    Passed::always(&Drawn::of((names, misnames, Drawn::<NonZeroU32>::any())), |(named, misnamed, detail)| {
+    Passed::always(&Drawn::of((names, misnames, Drawn::<Ordinal>::any())), |(named, misnamed, detail)| {
         let cited = |project: &str| Cited::new(project, detail, Delivery::Complete).is_some();
         Passed::equal(&[cited(&named), cited(&misnamed)], &[true, false])
     })
@@ -75,7 +74,7 @@ fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, F
 
 #[test]
 fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed> {
-    Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), Drawn::<NonZeroU32>::any())), |(project, detail)| {
+    Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), Drawn::<Ordinal>::any())), |(project, detail)| {
         let cited = Cited::new(&project, detail, Delivery::Partial);
         let line = SpecLine::new(cited.into_iter().collect());
         Passed::equal(&line.to_string(), &format!("spec: {project}#D{detail} (part)"))

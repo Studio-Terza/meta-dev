@@ -6,10 +6,10 @@ use grammar::lines::Lines;
 use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Step, Tape, Word};
 use machine_derive::{Driven, State};
 use pipeline::Verdict;
-use timer_ports::Wall;
+use timer_ports::{Elapsed, Wall};
 
 use crate::failure::Failure;
-use crate::limits::{Stage, Took};
+use crate::limits::Stage;
 use crate::named::{File, StageName};
 
 #[derive(Clone, Debug)]
@@ -26,7 +26,7 @@ pub(crate) struct Judged<'timed> {
     stage: &'timed StageName,
     limit: &'timed Stage,
     verdict: Verdict,
-    spent: Took,
+    spent: Elapsed,
 }
 
 #[derive(Debug)]
@@ -78,7 +78,7 @@ impl Timed {
     ) -> Timed {
         Timed {
             limits: File::new(limits.path()),
-            stage: StageName::new(stage.lossy()),
+            stage: StageName::new(Text::new(stage.lossy())),
             since: since.map(|mark| File::new(mark.path())),
             program: Program::new(program.lossy()),
             arguments: arguments.iter().map(|argument| Word::new(argument.lossy())).collect(),
@@ -89,8 +89,8 @@ impl Timed {
         Limiting { limits: Read(self.limits.asked()), timed: self }.driven(tape)
     }
 
-    fn judged(&self, limit: &Stage, ran: &Ran, spent: Took) -> Result<Answer, Failure> {
-        let verdict = limit.judged(spent)?;
+    fn judged(&self, limit: &Stage, ran: &Ran, spent: Elapsed) -> Answer {
+        let verdict = limit.judged(spent);
         let unfinished = match ran {
             Ran::Succeeded(_) => None,
             Ran::Failed(..) | Ran::Overdue => Some(Unfinished(&self.stage)),
@@ -105,7 +105,7 @@ impl Timed {
             Some(failed) => opened.showing(failed.annotation()),
             None => opened,
         };
-        Ok(told.showing(judged.annotation()))
+        told.showing(judged.annotation())
     }
 
     fn limiting(state: Limiting, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
@@ -134,7 +134,7 @@ impl Timed {
             (Ok(ran), Some(mark)) => {
                 Finished::Marking(Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended })
             }
-            (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
+            (Ok(ran), None) => Finished::Ended(Ended(Ok(timed.judged(&limit, &ran, took)))),
         }
     }
 
@@ -143,10 +143,11 @@ impl Timed {
         let unmarked = || Failure::Unmarked(file.clone());
         let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
             let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
-            let seconds = first.parse::<f64>().map_err(|_unparsed| unmarked())?;
-            Wall::from_seconds(seconds).filter(|start| *start <= ended).ok_or_else(unmarked)
+            let marked = first.parse::<Elapsed>().map_err(|_unspanned| unmarked())?;
+            let start = Wall::default().after(marked);
+            (start <= ended).then_some(start).ok_or_else(unmarked)
         });
-        Ended(started.and_then(|start| timed.judged(&limit, &ran, Took::from(ended.since(start)))))
+        Ended(started.map(|start| timed.judged(&limit, &ran, ended.since(start))))
     }
 }
 
@@ -165,14 +166,14 @@ impl Judged<'_> {
         stage: &'timed StageName,
         limit: &'timed Stage,
         verdict: Verdict,
-        spent: Took,
+        spent: Elapsed,
     ) -> Judged<'timed> {
         Judged { stage, limit, verdict, spent }
     }
 
     pub(crate) fn annotation(&self) -> Annotation {
         let Judged { stage, limit, verdict, spent } = self;
-        let (warn, took) = (limit.warn, spent.seconds());
+        let (warn, took) = (limit.warn, spent);
         let block = limit.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
         match verdict {
             Verdict::Within => Annotation::new(

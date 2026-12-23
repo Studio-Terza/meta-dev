@@ -19,6 +19,7 @@ git-ports = { path = "../git-ports" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 serde.workspace = true
 strum.workspace = true
 timer-ports = { path = "../timer-ports" }

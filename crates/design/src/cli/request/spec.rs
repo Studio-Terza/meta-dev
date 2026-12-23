@@ -1,11 +1,11 @@
-use std::num::NonZeroU32;
-
+use design_messages::DetailId;
 use file_ports::Location;
 use gh_ports::{CheckName, Viewed};
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use number_ports::{Amount, Ordinal};
 
-use super::cited::{Detail, DetailNumber, MessageRef, Project};
+use super::cited::{Detail, MessageRef, Project};
 use super::place::Given;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
@@ -22,11 +22,11 @@ pub(crate) struct Spec {
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(try_from = "Spelled")]
 pub(crate) struct Entry {
-    id: DetailNumber,
+    id: DetailId,
     title: Heading,
     status: Status,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    after: Vec<DetailNumber>,
+    after: Vec<DetailId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     said: Vec<Said>,
     #[serde(flatten)]
@@ -40,11 +40,11 @@ pub(crate) struct Entry {
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Spelled {
-    id: DetailNumber,
+    id: DetailId,
     title: Heading,
     status: Status,
     #[serde(default)]
-    after: Vec<DetailNumber>,
+    after: Vec<DetailId>,
     #[serde(default)]
     said: Vec<Said>,
     #[serde(default)]
@@ -93,7 +93,7 @@ pub(crate) enum Bar {
     NetLines {
         under: Vec<Given>,
         #[serde(rename = "at-most")]
-        at_most: Delta,
+        at_most: Amount,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ruled: Option<MessageRef>,
     },
@@ -104,9 +104,6 @@ pub(crate) enum Bar {
     },
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Delta(i64);
-
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Missed {
@@ -116,9 +113,9 @@ pub(crate) enum Missed {
     },
     NetLines {
         detail: Detail,
-        measured: Delta,
+        measured: Amount,
         #[serde(rename = "at-most")]
-        at_most: Delta,
+        at_most: Amount,
     },
     Unjudged {
         detail: Detail,
@@ -163,7 +160,7 @@ pub(crate) struct Question {
     asked: Prose,
     options: Vec<Prose>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    recommends: Option<Choice>,
+    recommends: Option<Ordinal>,
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
@@ -172,9 +169,6 @@ pub(crate) enum Asker {
     Work,
     Lead,
 }
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Choice(NonZeroU32);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prose(String);
@@ -200,7 +194,7 @@ impl Spec {
     pub fn ready(&self, detail: &Detail) -> Option<Lane> {
         let entry = self.entry(detail).filter(|entry| entry.status == Status::Open)?;
         let finished =
-            |id: &DetailNumber| self.details.iter().any(|before| before.id == *id && before.status != Status::Open);
+            |id: &DetailId| self.details.iter().any(|before| before.id == *id && before.status != Status::Open);
         entry.after.iter().all(finished).then(|| entry.lane())
     }
 }
@@ -251,7 +245,7 @@ impl Bar {
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
                 let within = |path: &str| under.iter().find_map(|given| given.inside(&Location::from(path)));
-                let measured = Delta(viewed.net(within));
+                let measured = viewed.net(within);
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }
             Bar::Judged { ruled: None, .. } => Some(Missed::Unjudged { detail }),

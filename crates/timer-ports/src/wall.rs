@@ -9,7 +9,9 @@ use port_derive::{Ask, Op};
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
+)]
 #[display("{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 pub struct Wall(i64);
 
@@ -39,13 +41,6 @@ impl Wall {
     #[must_use]
     pub fn now() -> Wall {
         Wall::from(Wall::CLOCK())
-    }
-
-    #[must_use]
-    pub fn from_seconds(seconds: f64) -> Option<Wall> {
-        let span = Duration::try_from_secs_f64(seconds).ignoring(Ignored::Unnamed)?;
-        let since = TimeDelta::from_std(span).ignoring(Ignored::Unnamed)?;
-        DateTime::UNIX_EPOCH.checked_add_signed(since).map(Wall::from)
     }
 
     #[must_use]
@@ -99,6 +94,16 @@ impl From<Wall> for SystemTime {
 impl From<Timeout> for Elapsed {
     fn from(timeout: Timeout) -> Elapsed {
         Elapsed::from(Duration::from_secs(u64::from(timeout.0)))
+    }
+}
+
+impl Pause {
+    #[must_use]
+    pub fn within(left: Elapsed, slice: Timeout) -> Pause {
+        match u32::try_from(Duration::from(left).as_secs()) {
+            Ok(seconds) => Pause(seconds.clamp(1, slice.0)),
+            Err(_beyond) => Pause(slice.0),
+        }
     }
 }
 

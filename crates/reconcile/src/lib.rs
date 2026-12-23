@@ -1,11 +1,10 @@
 use std::iter;
-use std::num::NonZeroU32;
 
 use design_ports::Versioned;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
-use newtype_derive::{Newtype, Serialize};
+use number_ports::Ordinal;
 use timer_ports::Elapsed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,7 +48,7 @@ pub struct Run {
     pub branch: Branch,
     pub head: CommitSha,
     pub workflow: Workflow,
-    pub attempt: Attempt,
+    pub attempt: Ordinal,
     pub status: Status,
     pub since: Elapsed,
 }
@@ -60,9 +59,6 @@ pub struct Raised {
     pub head: CommitSha,
     pub cause: Cause,
 }
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Attempt(NonZeroU32);
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mergeable {
@@ -199,7 +195,7 @@ impl Observed {
         let gating = || self.gating(pull, workflow);
         self.latest(pull, workflow).map_or(Gate::Missing, |run| match run.status {
             Status::Active => Gate::Waiting,
-            Status::Passed if run.attempt == Attempt::new(NonZeroU32::MIN) => Gate::Green,
+            Status::Passed if run.attempt == Ordinal::default() => Gate::Green,
             Status::Passed => Gate::Raised(Cause::Rerun(workflow)),
             Status::Failed => {
                 let earlier = gating().filter(|before| before.id < run.id);

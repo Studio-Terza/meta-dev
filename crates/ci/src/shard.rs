@@ -1,6 +1,6 @@
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards};
-use crate::named::{Count, File};
+use crate::named::File;
 use console_ports::{Answer, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
@@ -9,6 +9,7 @@ use machine::{
     Answerer, Driven, Ended, Make, Played, Program, Read, Refusal, Spawn, Spawned, Tape, Word, Write, Written,
 };
 use machine_derive::{Driven, State};
+use number_ports::Count;
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]

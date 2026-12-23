@@ -2,7 +2,8 @@ use std::ffi::{OsStr, OsString};
 use std::process::{ExitCode, Termination};
 
 use console_ports::{Answer, Argument, Environment, Exit, Flushed, Inherited, Process, Shown, Variable, Variables};
-use port_core::{Calls, Run};
+use number_ports::Count;
+use port_core::Run;
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
@@ -34,7 +35,7 @@ fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let said = run.port(Process).ask(Shown::said("a progress line"));
     let snapshot = run.finish();
     assert!(said.is_ok_and(|flushed| flushed == Flushed));
-    assert_eq!(snapshot.calls::<Shown>(), Calls::new(1));
+    assert_eq!(snapshot.calls::<Shown>(), Count::new(1));
 }
 
 #[test]

@@ -2,7 +2,8 @@ use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, 
 use failure_derive::Embedded;
 use file_ports::Location;
 use json_ports::Grammar;
-use port_core::{Calls, Run};
+use number_ports::Count;
+use port_core::Run;
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::Timeout;
 
@@ -92,7 +93,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     };
     let snapshot = run.finish();
     let counted = [snapshot.calls::<Fan>(), snapshot.calls::<Call>()];
-    assert_eq!(counted, [Calls::new(1); 2]);
+    assert_eq!(counted, [Count::new(1); 2]);
     Goldens::tree().golden(&Location::from("ran.txt")).checked(shown)
 }
 

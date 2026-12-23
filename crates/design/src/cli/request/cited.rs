@@ -1,16 +1,15 @@
-use std::num::NonZeroU32;
-
 use design_messages::{DetailId, Said};
 use grammar::detail::{Cited, Citing, Delivery};
 use json_derive::Ours;
 use newtype::{Checked, Passed};
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
+use number_ports::Ordinal;
 use transcript_ports::Uuid;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Detail {
     project: Project,
-    detail: DetailNumber,
+    detail: DetailId,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,9 +17,6 @@ pub(crate) struct Delivered {
     pub detail: Detail,
     pub delivery: Delivery,
 }
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct DetailNumber(NonZeroU32);
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
@@ -39,34 +35,27 @@ pub(crate) struct MessageRef(String);
 pub(crate) struct Unreferenced;
 
 impl Detail {
-    pub fn new(project: Project, detail: DetailNumber) -> Detail {
+    pub fn new(project: Project, detail: DetailId) -> Detail {
         Detail { project, detail }
     }
 
-    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Project, DetailNumber) -> Held) -> Held {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Project, DetailId) -> Held) -> Held {
         built(&self.project, self.detail)
     }
 
     pub fn cited(&self, delivery: Delivery) -> Option<Cited<'_>> {
-        Cited::new(&self.project.0, self.detail.0, delivery)
-    }
-}
-
-impl DetailNumber {
-    #[must_use]
-    pub fn id(self) -> DetailId {
-        DetailId::new(i64::from(self.0.get()))
+        self.detail.counted(|detail| Cited::new(&self.project.0, detail, delivery))
     }
 }
 
 impl Citing<'_> for Detail {
-    fn cited(project: &str, detail: NonZeroU32, _delivery: Delivery) -> Detail {
-        Detail { project: Project(project.to_owned()), detail: DetailNumber(detail) }
+    fn cited(project: &str, detail: Ordinal, _delivery: Delivery) -> Detail {
+        Detail { project: Project(project.to_owned()), detail: DetailId::new(detail) }
     }
 }
 
 impl Citing<'_> for Delivered {
-    fn cited(project: &str, detail: NonZeroU32, delivery: Delivery) -> Delivered {
+    fn cited(project: &str, detail: Ordinal, delivery: Delivery) -> Delivered {
         Delivered { detail: <Detail as Citing<'_>>::cited(project, detail, delivery), delivery }
     }
 }
@@ -111,6 +100,6 @@ impl Checked for Project {
     type Error = Unprojected;
 
     fn checked(text: &Self::Inner) -> Result<Passed, Unprojected> {
-        Cited::new(text, NonZeroU32::MIN, Delivery::Complete).map(|_cited| Passed).ok_or(Unprojected)
+        Cited::new(text, Ordinal::default(), Delivery::Complete).map(|_cited| Passed).ok_or(Unprojected)
     }
 }

@@ -2,4 +2,4 @@ Violations
 --- out
 --- err
 test budget:
-Cargo.toml:1: 10 of 50 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+Cargo.toml:1: 10 of 50 lines are tests, at most 180 in a thousand may be; cut test lines or test through fewer, table-driven cases

@@ -35,7 +35,7 @@ pub fn derive_serialize(input: TokenStream) -> TokenStream {
     Serializing::derived(input.into()).into()
 }
 
-#[proc_macro_derive(Measure)]
+#[proc_macro_derive(Measure, attributes(measure))]
 pub fn derive_measure(input: TokenStream) -> TokenStream {
     Measured::derived(input.into()).into()
 }

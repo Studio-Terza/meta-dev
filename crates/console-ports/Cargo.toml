@@ -33,6 +33,7 @@ serde.workspace = true
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+number-ports = { path = "../number-ports" }
 strum.workspace = true
 
 [lints]

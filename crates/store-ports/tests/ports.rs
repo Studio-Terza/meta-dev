@@ -1,10 +1,10 @@
 use std::mem;
-use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
 use newtype::{Checked, Passed};
 use newtype_derive::{Newtype, Spelled};
+use number_ports::{Count, Ordinal};
 use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
     Prepared, StoreFailure, StoreLock, Value, Values, Written,
@@ -23,7 +23,7 @@ struct Name(String);
 struct Tally(i64);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Slots(NonZeroU32);
+struct Slots(Ordinal);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
@@ -159,7 +159,7 @@ impl Fetches for Store {
 impl Execute for Store {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.heard(sql, arguments);
-        Ok(Written::new(1))
+        Ok(Written::new(Count::new(1)))
     }
 }
 
@@ -264,14 +264,8 @@ fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason()
         assert_eq!(read(swapped(1, &Value::Text(String::from("seven")))), unread(mistyped));
         assert_eq!(read(swapped(0, &Value::Null)), unread(absent));
         assert_eq!(read(short), unread(absent));
-        assert_eq!(
-            read(swapped(2, &Value::Integer(0))),
-            unread("a stored number does not fit its column's type: number would be zero for non-zero type")
-        );
-        assert_eq!(
-            read(swapped(2, &Value::Integer(-3))),
-            unread("a stored number does not fit its column's type: number too small to fit in target type")
-        );
+        let unfit = "a stored number does not fit its column's type: not a number in range";
+        assert_eq!([0, -3].map(|raw| read(swapped(2, &Value::Integer(raw)))), [unfit, unfit].map(unread));
         assert_eq!(
             read(swapped(3, &Value::Text(String::from("not one word")))),
             unread("a stored value fails its column type's check: an area is one word of letters")
@@ -293,7 +287,7 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
         let batches = [Prepared::written(INSERT, held.arguments()), Prepared::written(INSERT, Vec::new())];
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
         let asked = [Asked::said(INSERT, held.arguments()), Asked::said(INSERT, Vec::new())];
-        assert_eq!(written, Ok(Written::new(2)));
+        assert_eq!(written, Ok(Written::new(Count::new(2))));
         assert_eq!(store.asked(), asked.as_slice());
         Ok(())
     };

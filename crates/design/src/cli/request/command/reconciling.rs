@@ -18,7 +18,7 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
 use machine_derive::{Driven, Edge, State};
-use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
 
 use super::super::Ground;
@@ -136,7 +136,7 @@ impl Reconciling {
         listed.made(|id, headed, head, workflow, attempt, updated, status| {
             let branch = headed.as_ref().parse::<Branch>().ignoring(Ignored::Unbranched)?;
             let since = now.since(updated);
-            Some(Run { id, branch, head, workflow, attempt: Attempt::new(attempt), status, since })
+            Some(Run { id, branch, head, workflow, attempt, status, since })
         })
     }
 

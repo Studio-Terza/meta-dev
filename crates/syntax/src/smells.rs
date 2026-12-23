@@ -1,8 +1,7 @@
-use std::num::NonZeroU32;
-
 use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
+use number_ports::Ordinal;
 
 use crate::cited::Named;
 use crate::finding::Findings;
@@ -24,7 +23,7 @@ struct Smell {
     words: Said,
     path: Placed,
     item: Option<Named>,
-    fixed: Option<Pull>,
+    fixed: Option<Ordinal>,
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
@@ -35,9 +34,6 @@ impl Said {
         &self.0
     }
 }
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Pull(NonZeroU32);
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display, serde::Serialize, serde::Deserialize, Ours,
@@ -52,7 +48,7 @@ pub enum Half {
 #[derive(Debug, serde::Serialize, Ours)]
 #[serde(rename_all = "kebab-case")]
 enum Standing {
-    Fixed(Pull),
+    Fixed(Ordinal),
     Gone,
     Unplaced,
     Flagged(Vec<Rule>),

@@ -1,5 +1,4 @@
 use std::ffi::OsStr;
-use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
 use design_ports::Label;
@@ -8,6 +7,7 @@ use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
 use machine::{File, List};
+use number_ports::Ordinal;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
@@ -185,7 +185,7 @@ impl Ground {
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
         let written = self.expanded(merged.pull.as_ref()?)?.shown();
-        written.read().parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        written.read().parse::<Ordinal>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {

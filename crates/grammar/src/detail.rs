@@ -1,8 +1,7 @@
-use std::num::NonZeroU32;
-
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
+use number_ports::Ordinal;
 
 use crate::{Grammar, Unlexed, Unread, Whole};
 
@@ -11,7 +10,7 @@ enum Cite<'text> {
     #[regex("[a-z0-9-]+", |lexer| lexer.slice())]
     Project(&'text str),
     #[regex("#D[0-9]+", |lexer| lexer.slice().get(2..).and_then(Cited::numbered))]
-    Detail(NonZeroU32),
+    Detail(Ordinal),
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,7 +34,7 @@ pub enum Delivery {
 #[display("{project}#D{detail}{delivery}")]
 pub struct Cited<'text> {
     project: &'text str,
-    detail: NonZeroU32,
+    detail: Ordinal,
     delivery: Delivery,
 }
 
@@ -54,7 +53,7 @@ impl<'text> Grammar<'text> for Cited<'text> {
 
 impl<'text> Cited<'text> {
     #[must_use]
-    pub fn new(project: &'text str, detail: NonZeroU32, delivery: Delivery) -> Option<Cited<'text>> {
+    pub fn new(project: &'text str, detail: Ordinal, delivery: Delivery) -> Option<Cited<'text>> {
         match Whole::exactly(project)? {
             [Cite::Project(_)] => Some(Cited { project, detail, delivery }),
             [Cite::Detail(_)] => None,
@@ -86,11 +85,11 @@ impl<'text> Cited<'text> {
         Held::cited(self.project, self.detail, self.delivery)
     }
 
-    fn numbered(digits: &str) -> Option<NonZeroU32> {
-        digits.parse::<NonZeroU32>().ignoring(Unlexed::OutOfRange)
+    fn numbered(digits: &str) -> Option<Ordinal> {
+        digits.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)
     }
 }
 
 pub trait Citing<'text>: Sized {
-    fn cited(project: &'text str, detail: NonZeroU32, delivery: Delivery) -> Self;
+    fn cited(project: &'text str, detail: Ordinal, delivery: Delivery) -> Self;
 }

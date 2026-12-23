@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use console_ports::{Answer, Exit};
 use file_ports::Text;
@@ -7,10 +6,11 @@ use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_ports::Json;
 use pipeline::{Measure, Stepping, Verdict, Walk};
+use timer_ports::Elapsed;
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Seconds, Stage, Took};
+use crate::limits::Stage;
 use crate::named::{File, StageName};
 use crate::timed::Judged;
 use crate::transform::{Outputs, Transform};
@@ -36,7 +36,7 @@ impl Stepping for Showing {
 #[derive(Debug, serde::Deserialize)]
 struct Unit {
     name: Crate,
-    duration: Seconds,
+    duration: Elapsed,
 }
 
 #[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -79,45 +79,33 @@ impl Budgets {
     fn budgeted([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
         let stages = Stage::read_all(&limits)?;
         let members = Metadata::read(&metadata)?.members();
-        let timed = Budgets::units(&timings)?
-            .into_iter()
-            .filter(|unit| members.contains(&unit.name))
-            .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
-            .collect::<Result<Vec<(Crate, Duration)>, Failure>>()?;
-        let spent: BTreeMap<Crate, Duration> =
-            BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));
-        Budgets::answered(&stages, Measured::Compile, spent, Vec::new())
+        let timed = Budgets::units(&timings)?.into_iter().filter(|unit| members.contains(&unit.name));
+        let spent = BTreeMap::total(timed.map(|unit| BTreeMap::from([(unit.name, unit.duration)])));
+        Ok(Budgets::answered(&stages, Measured::Compile, spent, Vec::new()))
     }
 
     pub(crate) fn answered(
         stages: &BTreeMap<StageName, Stage>,
         measured: Measured,
-        spent: BTreeMap<Crate, Duration>,
+        spent: BTreeMap<Crate, Elapsed>,
         unfinished: Vec<Annotation>,
-    ) -> Result<Answer, Failure> {
-        let named: Vec<(StageName, Took)> =
-            spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
-        let judged = named.iter().map(|(stage, took)| {
-            let within = stages.get(&measured.within());
-            match stages.get(stage).or(within) {
-                Some(limit) => {
-                    let verdict = limit.judged(*took)?;
-                    Ok((verdict, Judged::new(stage, limit, verdict, *took).annotation()))
-                }
-                None => Ok((
-                    Verdict::Over,
-                    Annotation::new(
-                        Level::Error,
-                        Message::new(format!("{stage}: the limits hold no budget for it, took {} s", took.seconds())),
-                    ),
-                )),
-            }
+    ) -> Answer {
+        let judged = spent.into_iter().map(|(name, took)| {
+            let stage = measured.stage(&name);
+            let unlimited = || {
+                let said = Message::new(format!("{stage}: the limits hold no budget for it, took {took} s"));
+                (Verdict::Over, Annotation::new(Level::Error, said))
+            };
+            stages.get(&stage).or_else(|| stages.get(&measured.within())).map_or_else(unlimited, |limit| {
+                let verdict = limit.judged(took);
+                (verdict, Judged::new(&stage, limit, verdict, took).annotation())
+            })
         });
-        let annotated = judged.collect::<Result<Vec<(Verdict, Annotation)>, Failure>>()?;
+        let annotated: Vec<(Verdict, Annotation)> = judged.collect();
         let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
         let code = if over || !unfinished.is_empty() { Exit::Failed } else { Exit::Clean };
         let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
-        Ok(Walk::stepped(Showing(Answer::from(code)), shown).0)
+        Walk::stepped(Showing(Answer::from(code)), shown).0
     }
 }
 
@@ -127,11 +115,11 @@ impl Measured {
 
     pub(crate) fn stage(self, name: &Crate) -> StageName {
         let measured: &'static str = self.into();
-        StageName::new(format!("{measured} {name}"))
+        StageName::new(Text::told(&format_args!("{measured} {name}")))
     }
 
     fn within(self) -> StageName {
-        StageName::new(String::from(match self {
+        StageName::new(Text::told(match self {
             Measured::Compile => Measured::COMPILING,
             Measured::Test => Measured::RUNNING,
         }))

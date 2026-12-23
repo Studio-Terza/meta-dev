@@ -2,6 +2,7 @@ use grammar::Grammar;
 use grammar::day::Day as Dated;
 use newtype::{Checked, Passed};
 use newtype_derive::{Display, Measure, Newtype, Serialize};
+use number_ports::Count;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
@@ -18,7 +19,7 @@ pub struct Day(String);
 pub struct Undated;
 
 #[derive(Newtype, Measure, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Millis(i64);
+pub struct Millis(Count);
 
 #[derive(Clone, Debug, Op, Statement)]
 #[statement(
@@ -165,8 +166,7 @@ impl CallSpent {
 impl Millis {
     #[must_use]
     pub fn after(self, before: &[Millis]) -> Millis {
-        let latest = before.iter().copied().max().unwrap_or_default();
-        Millis(self.0.saturating_sub(latest.0).max(0))
+        Millis(self.0.beyond(before.iter().map(|earlier| earlier.0)))
     }
 }
 

@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
 
 use console_ports::Answer;
 use dispatch_ports::Ran;
@@ -9,6 +8,7 @@ use json_ports::{Json, Switch};
 use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Tape};
 use machine_derive::{Driven, State};
 use pipeline::Measure;
+use timer_ports::Elapsed;
 
 use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
@@ -56,7 +56,7 @@ struct Suite {
 struct Running {
     stages: BTreeMap<StageName, Stage>,
     suites: Vec<Suite>,
-    spent: BTreeMap<Crate, Duration>,
+    spent: BTreeMap<Crate, Elapsed>,
     failed: Vec<StageName>,
 }
 
@@ -130,7 +130,7 @@ impl Suites {
         let Spawned { ran, took, .. } = spawned;
         let program = Program::new(suite.executable.display().to_string());
         match ran {
-            Ok(finished) => running.ran(&suite, &finished, Duration::from(took)).following(),
+            Ok(finished) => running.ran(&suite, &finished, took).following(),
             Err(said) => Gathered::Ended(Ended(Err(Failure::Unstarted { program, said }))),
         }
     }
@@ -141,7 +141,7 @@ impl Running {
         let Running { stages, mut suites, spent, failed } = self;
         let Some(suite) = suites.pop() else {
             let unfinished = failed.iter().map(|stage| Unfinished::new(stage).annotation()).collect();
-            return Gathered::Ended(Ended(Budgets::answered(&stages, Measured::Test, spent, unfinished)));
+            return Gathered::Ended(Ended(Ok(Budgets::answered(&stages, Measured::Test, spent, unfinished))));
         };
         let spawn = Spawn {
             program: Program::new(suite.executable.display().to_string()),
@@ -151,7 +151,7 @@ impl Running {
         Gathered::Spawning(Spawning { spawn, suite, running: Running { stages, suites, spent, failed } })
     }
 
-    fn ran(self, suite: &Suite, ran: &Ran, took: Duration) -> Running {
+    fn ran(self, suite: &Suite, ran: &Ran, took: Elapsed) -> Running {
         let Running { stages, suites, spent: earlier, failed: before } = self;
         let spent = earlier.joined(BTreeMap::from([(suite.name.clone(), took)]));
         let failed = match ran {

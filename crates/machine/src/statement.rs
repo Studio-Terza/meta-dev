@@ -94,7 +94,7 @@ impl Fetches for Capture {
 impl Execute for Capture {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
-        Ok(Written::new(0))
+        Ok(Written::default())
     }
 }
 

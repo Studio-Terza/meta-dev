@@ -1,16 +1,16 @@
-use std::num::{NonZeroU32, NonZeroU64};
 use std::str::FromStr;
 
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
 use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize};
+use number_ports::Ordinal;
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PullNumber(NonZeroU32);
+pub struct PullNumber(Ordinal);
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct RunId(NonZeroU64);
+pub struct RunId(Ordinal);
 
 #[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
@@ -38,7 +38,7 @@ pub struct Named(String);
 pub struct Unowned;
 
 impl PullNumber {
-    pub fn counted<Held>(self, built: impl FnOnce(NonZeroU32) -> Held) -> Held {
+    pub fn counted<Held>(self, built: impl FnOnce(Ordinal) -> Held) -> Held {
         built(self.0)
     }
 }

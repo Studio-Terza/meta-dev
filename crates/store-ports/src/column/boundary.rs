@@ -1,16 +1,16 @@
 use std::error::Error;
 use std::fmt::Display;
-use std::num::{NonZeroU32, TryFromIntError};
 use std::str::FromStr;
 
-use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated};
+use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated, Wrapping};
+use number_ports::{Count, Ordinal, Unnumbered};
 
 use crate::Cause;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ColumnFailure {
     #[error("a stored number does not fit its column's type: {0}")]
-    Unfit(#[source] TryFromIntError),
+    Unfit(#[source] Unnumbered),
     #[error("a stored spelling names nothing of its column's type: {0}")]
     Misspelled(#[source] Cause),
     #[error("a stored column its row needs is null")]
@@ -112,15 +112,27 @@ impl Primitive for String {
     }
 }
 
-impl Primitive for NonZeroU32 {
+impl Primitive for Ordinal {
     type Raw = i64;
 
     fn into_raw(self) -> i64 {
-        i64::from(self.get())
+        Count::from(self).into_raw()
     }
 
-    fn read<Made>(raw: i64, made: impl FnOnce(NonZeroU32) -> Made) -> Result<Made, ColumnFailure> {
-        u32::try_from(raw).and_then(NonZeroU32::try_from).map(made).map_err(ColumnFailure::Unfit)
+    fn read<Made>(raw: i64, made: impl FnOnce(Ordinal) -> Made) -> Result<Made, ColumnFailure> {
+        Count::read(raw, Ordinal::try_from)?.map(made).map_err(ColumnFailure::Unfit)
+    }
+}
+
+impl Primitive for Count {
+    type Raw = i64;
+
+    fn into_raw(self) -> i64 {
+        i64::try_from(self.taken()).into_iter().next().unwrap_or(i64::MAX)
+    }
+
+    fn read<Made>(raw: i64, made: impl FnOnce(Count) -> Made) -> Result<Made, ColumnFailure> {
+        usize::try_from(raw).map(Count::new).map(made).map_err(|_unfit| ColumnFailure::Unfit(Unnumbered))
     }
 }
 

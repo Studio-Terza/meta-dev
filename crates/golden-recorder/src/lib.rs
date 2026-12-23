@@ -3,6 +3,7 @@ use file_ports::{Bytes, FileFailure, Files, Location};
 use json_derive::Ours;
 use json_ports::{Json, JsonFailure};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use number_ports::Count;
 
 #[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
 pub struct Record {
@@ -26,7 +27,7 @@ impl From<Vec<Record>> for Records {
 }
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Recorded(usize);
+pub struct Recorded(Count);
 
 impl Record {
     const MARK: &'static str = "golden-record ";
@@ -60,6 +61,6 @@ impl Records {
             })
             .find(Result::is_err);
         refused.transpose()?;
-        Ok(Recorded(self.0.len()))
+        Ok(Recorded(Count::of(&self.0)))
     }
 }

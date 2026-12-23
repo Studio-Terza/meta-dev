@@ -21,6 +21,7 @@ json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 rusqlite = { version = "0.37.0", default-features = false, features = ["column_metadata", "serialize"] }

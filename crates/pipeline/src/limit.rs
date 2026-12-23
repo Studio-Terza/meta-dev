@@ -8,20 +8,16 @@ pub enum Verdict {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limit<Measured: PartialOrd> {
     warn: Measured,
-    block: Measured,
+    block: Option<Measured>,
 }
 
-impl<Measured: PartialOrd + Copy> Limit<Measured> {
-    pub const fn at(most: Measured) -> Limit<Measured> {
-        Limit { warn: most, block: most }
-    }
-
-    pub const fn warned(warn: Measured, block: Measured) -> Limit<Measured> {
+impl<Measured: PartialOrd> Limit<Measured> {
+    pub fn warned(warn: Measured, block: Option<Measured>) -> Limit<Measured> {
         Limit { warn, block }
     }
 
     pub fn judged(&self, measured: &Measured) -> Verdict {
-        if *measured > self.block {
+        if self.block.as_ref().is_some_and(|block| measured > block) {
             Verdict::Over
         } else if *measured > self.warn {
             Verdict::Warned
