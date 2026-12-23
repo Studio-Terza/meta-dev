@@ -234,8 +234,9 @@ impl Spotted {
 impl Typed {
     pub fn types(&self) -> impl Iterator<Item = &Typed> {
         let levels = iter::successors(Some(vec![self]), |level| {
-            let inside: Vec<&Typed> = level.iter().flat_map(|typed| &typed.within).collect();
-            Some(inside).filter(|deeper| !deeper.is_empty())
+            let mut inside = level.iter().flat_map(|typed: &&Typed| &typed.within);
+            let first = inside.next()?;
+            Some(iter::once(first).chain(inside).collect())
         });
         levels.flatten()
     }

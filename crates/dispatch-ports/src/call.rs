@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use file_ports::{Joint, Location, Text};
 use newtype_derive::Newtype;
 use port_derive::Ask;
-use timer_ports::{Deadline, Elapsed, Timeout, Wall};
+use timer_ports::{Deadline, Elapsed, Pause, Timeout, Wall};
 
 use crate::DispatchFailure;
 
@@ -125,10 +125,10 @@ impl Call {
 }
 
 impl Awaited {
-    pub(crate) fn slice(self, now: Wall, slice: Timeout) -> Option<Elapsed> {
+    pub(crate) fn slice(self, now: Wall, slice: Timeout) -> Option<Pause> {
         match self {
             Awaited::Until(deadline) => deadline.slice(now, slice),
-            Awaited::Ending => Some(Elapsed::from(slice)),
+            Awaited::Ending => Some(Pause::within(Elapsed::from(slice), slice)),
             Awaited::Never => None,
         }
     }

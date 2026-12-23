@@ -1,5 +1,4 @@
 use std::io::{self, Read, Write};
-use std::iter;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
@@ -7,9 +6,10 @@ use std::time::Duration;
 
 use file_ports::{Fault, Text};
 use invariants::Ignoring;
+use pipeline::{Frontier, Walk, Walked};
 use port_core::Serve;
 use port_derive::Real;
-use timer_ports::{Elapsed, Timeout, Wall};
+use timer_ports::{Timeout, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
 
@@ -36,6 +36,12 @@ struct Running {
     awaited: Awaited,
     reading: Option<JoinHandle<Result<Text, Fault>>>,
     complaining: Option<JoinHandle<Result<Text, Fault>>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Waiting<'held> {
+    running: &'held Running,
+    slice: Timeout,
 }
 
 #[derive(Debug)]
@@ -98,7 +104,8 @@ impl SystemShell {
 
 impl Running {
     fn exited(mut self) -> Result<Ran, DispatchFailure> {
-        match self.waited()? {
+        let Pace { slice } = Pace::configured()?;
+        match Walk::walked(Waiting { running: &self, slice })? {
             Waited::Exited(Exited(status)) => {
                 let printed = SystemShell::collected(self.reading.take())?;
                 let complained = SystemShell::collected(self.complaining.take())?;
@@ -107,21 +114,19 @@ impl Running {
             Waited::Overdue => Ok(Ran::Overdue),
         }
     }
+}
 
-    fn waited(&self) -> Result<Waited, DispatchFailure> {
-        let pace = Pace::configured()?;
-        let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
-            .map_while(|now| self.awaited.slice(now, pace.slice))
-            .find_map(|slice| self.sliced(slice).transpose());
-        heard.unwrap_or(Ok(Waited::Overdue))
-    }
+impl Frontier for Waiting<'_> {
+    type Reached = Result<Waited, DispatchFailure>;
 
-    fn sliced(&self, slice: Elapsed) -> Result<Option<Waited>, DispatchFailure> {
-        match self.waiting.recv_timeout(Duration::from(slice)) {
-            Ok(Ok(exited)) => Ok(Some(Waited::Exited(exited))),
-            Ok(Err(failure)) => Err(DispatchFailure::Collect(failure)),
-            Err(RecvTimeoutError::Timeout) => Ok(None),
-            Err(RecvTimeoutError::Disconnected) => Err(DispatchFailure::Unjoined),
+    fn stepped(self) -> Walked<Self, Result<Waited, DispatchFailure>> {
+        let Running { waiting, awaited, .. } = self.running;
+        let pause = awaited.slice(Wall::now(), self.slice);
+        match pause.map(|slice| waiting.recv_timeout(Duration::from(slice))) {
+            Some(Ok(exited)) => Walked::Reached(exited.map(Waited::Exited).map_err(DispatchFailure::Collect)),
+            Some(Err(RecvTimeoutError::Timeout)) => Walked::Going(self),
+            Some(Err(RecvTimeoutError::Disconnected)) => Walked::Reached(Err(DispatchFailure::Unjoined)),
+            None => Walked::Reached(Ok(Waited::Overdue)),
         }
     }
 }

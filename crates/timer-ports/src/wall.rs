@@ -143,9 +143,9 @@ impl Deadline {
     }
 
     #[must_use]
-    pub fn slice(self, now: Wall, slice: Timeout) -> Option<Elapsed> {
+    pub fn slice(self, now: Wall, slice: Timeout) -> Option<Pause> {
         match self.due(now) {
-            Due::Pending => Some(self.left(now).min(Elapsed::from(slice))),
+            Due::Pending => Some(Pause::within(self.left(now), slice)),
             Due::Passed => None,
         }
     }

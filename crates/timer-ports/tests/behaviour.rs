@@ -70,10 +70,8 @@ fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_p
     let deadline = Deadline::after(start, Timeout::new(90));
     let cut =
         [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * second), Timeout::new(60)));
-    assert_eq!(
-        cut.map(|slice| slice.map(|span| Duration::from(span).as_secs())),
-        [Some(60), Some(60), Some(59), Some(1), None, None]
-    );
+    let expected = [Some(60), Some(60), Some(59), Some(1), None, None];
+    assert_eq!(cut, expected.map(|slice| slice.map(Pause::new)));
 }
 
 #[test]
