@@ -50,7 +50,7 @@ pub(crate) enum Rule {
     )]
     BareOutcomes,
     #[strum(
-        to_string = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait"
+        to_string = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait, when the bound names no type we do not own"
     )]
     TraitBoundParams,
     #[strum(

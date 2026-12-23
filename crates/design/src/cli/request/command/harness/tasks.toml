@@ -1,0 +1,8 @@
+# Seconds a task may write nothing before it counts as hung, and before it counts as gone.
+quiet = 1200
+gone = 3600
+
+# Bytes read from the end of a task's file, enough to hold what its runner writes when it ends.
+[tail]
+shell = 256
+agent = 1048576

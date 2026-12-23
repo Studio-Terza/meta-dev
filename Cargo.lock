@@ -150,6 +150,7 @@ dependencies = [
  "machine",
  "machine-derive",
  "newtype",
+ "number-ports",
  "serde",
  "strum",
  "thiserror",
@@ -284,6 +285,7 @@ dependencies = [
  "cargo-ports",
  "claude-ports",
  "console-ports",
+ "derive_more",
  "design-messages",
  "design-ports",
  "digest-ports",
@@ -312,6 +314,7 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "toml-derive",
  "toml-ports",
  "transcript-ports",
 ]
@@ -545,7 +548,6 @@ dependencies = [
  "number-ports",
  "pipeline",
  "proptest",
- "strum",
  "test-failure",
  "timer-ports",
 ]
@@ -802,6 +804,7 @@ dependencies = [
 name = "json-ports"
 version = "0.1.0"
 dependencies = [
+ "digest-ports",
  "file-ports",
  "invariants",
  "serde",
@@ -1577,6 +1580,17 @@ dependencies = [
  "toml_parser",
  "toml_writer",
  "winnow",
+]
+
+[[package]]
+name = "toml-derive"
+version = "0.1.0"
+dependencies = [
+ "expand",
+ "file-ports",
+ "number-ports",
+ "serde",
+ "toml-ports",
 ]
 
 [[package]]

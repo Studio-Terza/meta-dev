@@ -25,6 +25,7 @@ newtype = { path = "../newtype" }
 serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true
+number-ports = { path = "../number-ports" }
 timer-ports = { path = "../timer-ports" }
 transcript-ports = { path = "../transcript-ports" }
 

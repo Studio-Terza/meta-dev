@@ -9,7 +9,7 @@ use machine_derive::{Driven, State};
 
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Complaint, Given, InstallStep, Place};
+use crate::cli::request::{Complaint, Given, InstallStep, Place, Spot};
 
 #[derive(Debug)]
 pub struct Installer;
@@ -51,8 +51,6 @@ where
 }
 
 impl Installer {
-    const PACKAGE: &'static str = "crates/lint";
-
     fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Text, Unmade> {
         match ran {
             Some(Ran::Succeeded(printed)) => Ok(printed),
@@ -70,7 +68,7 @@ where
 {
     pub fn started(reconciles: Reconciles<K>, planned: Carrying, head: CommitSha, site: Site) -> Begun<K> {
         let Site { scratch, workspace } = site;
-        let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
+        let checkout = scratch.joined(&Given::told(&Spot::Install(head)));
         let fetch = reconciles.origin.checkout.at(|directory| Fetch { directory });
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }
     }
@@ -174,8 +172,9 @@ impl Installer {
         let steps = state.steps;
         match Installer::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
-                let package = Location::from(Installer::PACKAGE);
-                let install = steps.checkout.at(|directory| Install { package, head: steps.head, directory });
+                let install = steps.checkout.at(|directory| {
+                    Given::told(&Spot::Installed).at(|package| Install { package, head: steps.head, directory })
+                });
                 Added::Building(Boxed::new(Building { install, steps }))
             }
             Err(unmade) => Added::Done(steps.failed(unmade)),

@@ -2,8 +2,9 @@
 
 use file_ports::{Location, Text};
 use json_derive::Foreign;
-use json_ports::{Grammar, Json, JsonFailure, Switch};
+use json_ports::{Decode, Grammar, Json, JsonFailure, Switch};
 use machine_derive::Request;
+use number_ports::Count;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
@@ -125,7 +126,18 @@ impl Grammar for Reply {
 }
 
 impl Reply {
-    pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
-        built(&self.0)
+    pub fn listed<Each: Decode>(&self) -> Result<Vec<Each>, JsonFailure> {
+        let letters: Vec<char> = self.0.as_ref().chars().collect();
+        let opened = letters.iter().position(|letter| *letter == '[');
+        let closed = letters.iter().rposition(|letter| *letter == ']');
+        let list = opened.zip(closed).and_then(|(start, end)| letters.get(start..=end));
+        Json::read(&Text::new(list.unwrap_or_default().iter().collect()))
+    }
+}
+
+impl Prompt {
+    #[must_use]
+    pub fn calls(said: &Text) -> Count {
+        Count::shared(Count::of(said.as_ref().bytes()), Count::new(2_000_000))
     }
 }

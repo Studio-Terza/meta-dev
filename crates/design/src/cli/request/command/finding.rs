@@ -1,5 +1,4 @@
-use console_ports::Shown;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use machine::{Ended, Read, Refusal};
 use machine_derive::State;
 use toml_ports::Toml;
@@ -27,9 +26,6 @@ impl Found {
     pub fn reading(_state: Reading, read: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
         let typed =
             read.map_err(Failure::Unfound).and_then(|text| Toml::read::<Findings>(&text).map_err(Failure::Unfindable));
-        Ended(typed.map(|findings| {
-            let shown = Shown::said(format_args!("{}\n", Encoded::lines([&findings])));
-            Uttered::new(shown, Ok(Outcome::Found))
-        }))
+        Ended(typed.map(|findings| Uttered::new(Encoded::of(&findings).shown(Joint::Lines), Ok(Outcome::Found))))
     }
 }

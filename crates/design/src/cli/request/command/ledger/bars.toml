@@ -1,0 +1,10 @@
+turns_per_pull = 100
+ci_runs_per_pull = 3
+
+# Per mille of all tokens.
+opus = 500
+primary = 100
+
+# Per mille of turns with no trigger, and of calls with no activity.
+untriggered = 0
+unclassed = 7

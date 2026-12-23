@@ -1,4 +1,5 @@
 use file_ports::Text;
+use gh_ports::CommitSha;
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
 use json_derive::Ours;
@@ -33,7 +34,7 @@ pub(crate) struct Finding {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     count: Option<Count>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    commit: Option<Commit>,
+    commit: Option<CommitSha>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     said: Option<MessageRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -48,7 +49,7 @@ struct Spelled {
     #[serde(default)]
     count: Option<Count>,
     #[serde(default)]
-    commit: Option<Commit>,
+    commit: Option<CommitSha>,
     #[serde(default)]
     said: Option<MessageRef>,
     #[serde(default)]
@@ -106,14 +107,6 @@ pub(crate) struct WorkPath(Text);
 )]
 pub(crate) struct Unpathed;
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
-pub(crate) struct Commit(Text);
-
-#[derive(Debug, thiserror::Error)]
-#[error("a commit is forty hexadecimal digits")]
-pub(crate) struct Unhashed;
-
 impl TryFrom<Spelled> for Finding {
     type Error = Siteless;
 
@@ -139,19 +132,5 @@ impl Checked for WorkPath {
 
     fn checked(text: &Self::Inner) -> Result<Passed, Unpathed> {
         Stepped::read(text).map(|_steps| Passed).ok_or(Unpathed)
-    }
-}
-
-impl Commit {
-    const DIGITS: usize = 40;
-}
-
-impl Checked for Commit {
-    type Error = Unhashed;
-
-    fn checked(text: &Self::Inner) -> Result<Passed, Unhashed> {
-        let spelled: &str = text.as_ref();
-        let hexadecimal = spelled.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && spelled.len() == Commit::DIGITS).then_some(Passed).ok_or(Unhashed)
     }
 }

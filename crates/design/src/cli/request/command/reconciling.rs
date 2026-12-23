@@ -264,8 +264,8 @@ where
         let observed = Observed { pulls, runs, escalated, held, main, installed, landed, checkouts };
         let planned = Carrying::new(observed.reconciled(), &self.merges, &self.escalations);
         let merging: Vec<PullNumber> = planned.merges().map(|merge| merge.pull).collect();
-        match (&self.merges, merging.is_empty()) {
-            (Merges::Taken { specs: Some(specs) }, false) => {
+        match (&self.merges, merging.as_slice()) {
+            (Merges::Taken { specs: Some(specs) }, [_, ..]) => {
                 let Origin { checkout, repository } = &self.origin;
                 let viewed = |at: Location| {
                     let views = merging
@@ -769,10 +769,9 @@ impl Telling {
     fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
         let Telling(persistence) = self;
         Ended(reconciled.map(|done| {
-            let refused = done.completed().is_err() || done.installed.is_err();
-            let ended = match (persistence, refused) {
-                (Persistence::File, true) => Err(Failure::Unemitted),
-                (Persistence::File, false) | (Persistence::DryRun, true | false) => Ok(Outcome::Reconciled),
+            let ended = match (persistence, done.completed(), &done.installed) {
+                (Persistence::File, Err(_), _) | (Persistence::File, _, Err(_)) => Err(Failure::Unemitted),
+                (Persistence::File, Ok(_), Ok(_)) | (Persistence::DryRun, _, _) => Ok(Outcome::Reconciled),
             };
             Uttered::new(done.shown(), ended)
         }))

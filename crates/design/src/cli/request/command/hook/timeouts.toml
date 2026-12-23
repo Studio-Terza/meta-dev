@@ -1,0 +1,5 @@
+# Seconds the harness gives each hook to answer: the stop hook, a check of one tool call, and the
+# reconcile that follows a merge.
+stop = 3600
+gate = 30
+release = 1800

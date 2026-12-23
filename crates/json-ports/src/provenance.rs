@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use digest_ports::Hexed;
 use file_ports::{Location, Text};
 
 pub trait Provenance {
@@ -17,6 +18,10 @@ impl Provenance for Text {
 }
 
 impl Provenance for Location {
+    type Origin = Ours;
+}
+
+impl Provenance for Hexed {
     type Origin = Ours;
 }
 

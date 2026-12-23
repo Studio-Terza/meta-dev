@@ -19,6 +19,8 @@ pub enum Failure {
     Homeless,
     #[error("the environment does not name \"PWD\"")]
     Unwhere,
+    #[error("a limit design was built with does not read as its type: {0}")]
+    Unconfigured(#[source] Unread),
     #[error("cannot reach the transcripts or the design store: {0}")]
     Refused(#[source] Refusal),
     #[error("cannot hear the hook input: {0}")]

@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::{Decode, Json};
@@ -117,6 +117,6 @@ impl Reply {
 impl Envelope<'_> {
     fn uttered(&self, outcome: Outcome) -> Result<Uttered, Failure> {
         let json = Json::Compact.written(self).map_err(Failure::Render)?;
-        Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(outcome)))
+        Ok(Uttered::new(Shown::said(Joint::Lines.joining([json])), Ok(outcome)))
     }
 }

@@ -2,10 +2,23 @@ use std::collections::BTreeSet;
 
 use design_messages::Said;
 use file_ports::{Bytes, Text};
+use number_ports::Count;
 use pipeline::{Stepping, Walk};
-use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, Uuid};
+use toml_derive::Configured;
+use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, SessionId, Uuid};
 
-#[derive(Debug)]
+use crate::cli::request::{Ground, Place};
+
+#[derive(Configured, serde::Deserialize, Debug)]
+#[configured("sample.toml")]
+pub struct Sample {
+    session: SessionId,
+    after: Instant,
+    every: Count,
+    offset: Count,
+}
+
+#[derive(Clone, Debug)]
 pub struct Stop {
     said: Body,
     at: Instant,
@@ -18,24 +31,35 @@ pub struct Log {
     stops: Vec<Stop>,
 }
 
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Injected<'said> {
+    #[display("Earlier owner words bearing on this:\n")]
+    Heading,
+    #[display("\n{_0} ")]
+    Quote(&'said Uuid),
+}
+
+impl Sample {
+    pub fn transcript(&self, ground: &Ground) -> Place {
+        ground.transcript(&self.session)
+    }
+
+    pub fn preceding(&self, history: Vec<Said>) -> Vec<Said> {
+        history.into_iter().filter(|said| said.made(|_uuid, at, _body| at < &self.after)).collect()
+    }
+
+    pub fn chosen(&self, log: &Text) -> Vec<Stop> {
+        let read = Walk::stepped(Log::default(), Read::complete(&Bytes::from(log), Cursor::default()));
+        let placed: Vec<Stop> = read.stops.into_iter().filter(|stop| stop.at > self.after).collect();
+        self.every.chunked(&placed).iter().filter_map(|stops| self.offset.held(stops).cloned()).collect()
+    }
+}
+
 impl Log {
-    const INJECTED: &'static str = "Earlier owner words bearing on this:\n";
-    const EVERY: usize = 20;
-    const OFFSET: usize = 1;
-
-    pub fn read(log: &Text) -> Log {
-        Walk::stepped(Log::default(), Read::complete(&Bytes::from(log), Cursor::default()))
-    }
-
-    pub fn held_out(self, after: &Instant) -> impl Iterator<Item = Stop> {
-        let placed = self.stops.into_iter().filter(|stop| stop.at > *after);
-        let chosen = placed.enumerate().filter(|(index, _stop)| index.checked_rem(Log::EVERY) == Some(Log::OFFSET));
-        chosen.map(|(_index, stop)| stop)
-    }
-
     fn injected(self, fed: &Fed) -> Log {
+        let heading = Text::told(&Injected::Heading);
         let stop = fed.made(|_placed, at, text| {
-            let injected = Some(text).filter(|said| said.said(|read| read.as_ref().contains(Log::INJECTED)));
+            let injected = Some(text).filter(|said| said.said(|read| read.as_ref().contains(heading.as_ref())));
             self.last.clone().zip(injected).map(|(said, quotes)| Stop {
                 said,
                 at: at.clone(),
@@ -72,8 +96,8 @@ impl Stop {
 
     pub fn gold<'history>(&self, history: &'history [Said]) -> BTreeSet<&'history Uuid> {
         let named = history.iter().map(|said| said.made(|uuid, _at, _body| uuid));
-        self.injected.said(|quotes| {
-            named.filter(|uuid| quotes.as_ref().contains(Text::told(&format_args!("\n{uuid} ")).as_ref())).collect()
+        self.injected.said(|read| {
+            named.filter(|uuid| read.as_ref().contains(Text::told(&Injected::Quote(uuid)).as_ref())).collect()
         })
     }
 }

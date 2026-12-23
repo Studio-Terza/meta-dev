@@ -1,22 +1,21 @@
-use std::collections::BTreeSet;
-
-use design_messages::{Quote, Said};
-use file_ports::{Location, Text};
-use json_derive::Ours;
-use json_ports::{Decode, Json};
-use newtype_derive::{Display, Newtype};
-use pipeline::Measure;
-use transcript_ports::{Body, Uuid};
+use std::collections::{BTreeMap, BTreeSet};
 
 use claude_ports::{Model, Prompt, Reply, Unreplied};
 use console_ports::Shown;
+use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
+use file_ports::{Joint, Location, Text};
+use invariants::Ignoring;
+use json_derive::Ours;
+use newtype_derive::{Display, Measure, Newtype};
+use number_ports::Count;
+use pipeline::Measure;
+use transcript_ports::{Body, Uuid};
 
+use super::super::asking::{Asking, Stopped, Task};
 use crate::cli::Missed;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Place};
-use invariants::Ignoring;
-use number_ports::Count;
 
 #[derive(Debug)]
 pub struct Asked {
@@ -52,47 +51,56 @@ pub struct Shelf {
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Heading(Text);
 
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+#[display("unfiled")]
+struct Unfiled;
+
+#[derive(derive_more::Display, Debug)]
+#[display("  {_0}")]
+struct Cited(Text);
+
+#[derive(derive_more::Display, Debug)]
+#[display("{titled}\n{lines}")]
+struct Section<'shelf> {
+    titled: &'shelf Heading,
+    lines: Text,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display(
+    "Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was \
+     said and the words verbatim:\n{_0}"
+)]
+struct Shelved(Text);
+
 #[derive(Debug)]
 pub struct Parts {
     pub kept: BTreeSet<Uuid>,
     pub unread: Unread,
 }
 
-#[derive(
-    newtype_derive::Measure, Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize,
-)]
-pub struct Unread {
-    unrun: Count,
-    malformed: Count,
-    errored: Count,
-    unsucceeded: Count,
-    unlisted: Count,
+#[derive(Ours, serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+enum Loss {
+    Unrun,
+    Malformed,
+    Errored,
+    Unsucceeded,
+    Unlisted,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Replied<'reply>(&'reply Reply);
+#[derive(Measure, Ours, serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct Unread(BTreeMap<Loss, Count>);
 
 impl Asked {
-    pub(crate) const STOPPED: &'static str = "An AI agent just ended its turn with this message to its owner:";
-    const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
-                                     its timestamp, its body and, when it replied to the lead, the lead's message \
-                                     it answered.\nList every passage that bears on the message: an earlier answer \
-                                     to anything it asks, a decision, rule, preference or instruction it should \
-                                     follow, or the next step the owner set. A missed passage costs far more than \
-                                     an extra one, so when unsure, include it.\nReply with JSON only, no prose and \
-                                     no code fence: a list of {\"uuid\": the full uuid of the message, \"quote\": an \
-                                     excerpt of its body copied exactly, character for character, one or two \
-                                     sentences}. Reply [] if none bear on it.";
-
     pub fn new(said: &Body) -> Asked {
         Asked { question: said.clone() }
     }
 
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
-        let whole = self.said(history);
-        let shards = whole.as_ref().len().div_ceil(Reading::FITS).max(1);
-        let size = history.len().div_ceil(shards).max(1);
-        let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
+        let shards = Prompt::calls(&self.said(history));
+        let chunks = Count::shared(Count::of(history), shards).chunked(history);
         let asked = |at: Location| {
             let prompted =
                 |chunk: &Vec<Said>| Prompt { said: self.said(chunk), model: Model::Haiku, directory: at.clone() };
@@ -103,16 +111,11 @@ impl Asked {
     }
 
     fn said(&self, history: &[Said]) -> Text {
-        let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Text::told(&format_args!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
+        Text::told(&Stopped { said: &self.question, asking: Task::Selecting.over(history) })
     }
 }
 
 impl Reading {
-    const WINDOW: usize = 1_000_000;
-    const BYTES_PER_TOKEN: usize = 2;
-    const FITS: usize = Reading::WINDOW * Reading::BYTES_PER_TOKEN;
-
     pub fn prompts(&self) -> &[Prompt] {
         &self.prompts
     }
@@ -122,56 +125,40 @@ impl Reading {
     }
 }
 
+impl From<Unanswered<Unreplied>> for Loss {
+    fn from(unanswered: Unanswered<Unreplied>) -> Loss {
+        match unanswered {
+            Unanswered::Unrun => Loss::Unrun,
+            Unanswered::Unheard(Unreplied::Malformed(_malformed)) => Loss::Malformed,
+            Unanswered::Unheard(Unreplied::Errored) => Loss::Errored,
+            Unanswered::Unheard(Unreplied::Unsucceeded) => Loss::Unsucceeded,
+        }
+    }
+}
+
 impl Unread {
     pub fn of<T>(heard: Vec<Result<Reply, Unanswered<Unreplied>>>, read: &[Option<T>]) -> Unread {
         Unread::total(heard.into_iter().zip(read).map(|(reply, listed)| Unread::heard(reply, listed.as_ref())))
     }
 
     pub fn heard<T>(reply: Result<Reply, Unanswered<Unreplied>>, listed: Option<&T>) -> Unread {
-        let one = Count::new(1);
-        match (reply, listed) {
-            (Ok(_reply), Some(_listed)) => Unread::default(),
-            (Ok(_reply), None) => Unread { unlisted: one, ..Unread::default() },
-            (Err(Unanswered::Unrun), _listed) => Unread { unrun: one, ..Unread::default() },
-            (Err(Unanswered::Unheard(Unreplied::Malformed(_malformed))), _listed) => {
-                Unread { malformed: one, ..Unread::default() }
-            }
-            (Err(Unanswered::Unheard(Unreplied::Errored)), _listed) => Unread { errored: one, ..Unread::default() },
-            (Err(Unanswered::Unheard(Unreplied::Unsucceeded)), _listed) => {
-                Unread { unsucceeded: one, ..Unread::default() }
-            }
-        }
+        let lost = match (reply, listed) {
+            (Ok(_reply), Some(_listed)) => None,
+            (Ok(_reply), None) => Some(Loss::Unlisted),
+            (Err(unanswered), _listed) => Some(Loss::from(unanswered)),
+        };
+        Unread(Count::grouped(lost))
     }
 
     pub fn missed(&self) -> Option<Missed> {
-        let missed = Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted]);
+        let missed = Count::total(self.0.values().copied());
         (missed != Count::default()).then(|| Missed::new(missed))
-    }
-}
-
-impl Replied<'_> {
-    const OPEN: char = '[';
-    const CLOSE: char = ']';
-
-    pub fn new(reply: &Reply) -> Replied<'_> {
-        Replied(reply)
-    }
-
-    pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
-        Json::read(&self.0.said(Self::braced)).ignoring(Ignored::Unpicked)
-    }
-
-    fn braced(said: &Text) -> Text {
-        let letters: Vec<char> = said.as_ref().chars().collect();
-        let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
-        let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
-        Text::default().separating(letters.get(start..end).unwrap_or_default())
     }
 }
 
 impl Answers {
     pub fn quoted(reply: &Reply, candidates: &[Said]) -> Option<Vec<Quote>> {
-        let picked: Vec<Picked> = Replied(reply).listed()?;
+        let picked: Vec<Picked> = reply.listed().ignoring(Ignored::Unpicked)?;
         let quoted =
             picked.iter().filter_map(|pick| candidates.iter().find_map(|said| said.quoted(&pick.uuid, &pick.quote)));
         Some(quoted.collect())
@@ -189,21 +176,11 @@ impl Answers {
         let kept = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
         Parts { kept, unread: self.unread }
     }
-}
-
-impl Answers {
-    const JUDGING: &'static str = "Below, as JSON lines, are excerpts of the owner's earlier messages that a search \
-                                   showed the agent beside its message.\nJudge each excerpt on its own: does it \
-                                   bear on the message, as an earlier answer to anything it asks, a decision, rule, \
-                                   preference or instruction it should follow, or the next step the owner set?\nReply \
-                                   with JSON only, no prose and no code fence: the list of the uuids of the excerpts \
-                                   that bear on it, such as [\"uuid\"]. Reply [] if none do.";
 
     pub fn judge(&self, message: &Body, scratch: &Place) -> Option<Prompt> {
         self.quotes.first().map(|_first| {
-            let excerpts = Encoded::lines(&self.quotes);
-            let said =
-                Text::told(&format_args!("{}\n{message}\n\n{}\n\n{excerpts}\n", Asked::STOPPED, Answers::JUDGING));
+            let excerpts = self.quotes.iter().collect::<Encoded>().shown(Joint::Lines);
+            let said = Text::told(&Stopped { said: message, asking: Asking::judging(Text::told(&excerpts)) });
             scratch.at(|directory| Prompt { said, model: Model::Opus, directory })
         })
     }
@@ -213,16 +190,10 @@ impl Answers {
     }
 
     pub fn bearers(&self, reply: &Reply) -> Option<BTreeSet<Uuid>> {
-        let named: Vec<Uuid> = Replied(reply).listed()?;
+        let named: Vec<Uuid> = reply.listed().ignoring(Ignored::Unpicked)?;
         let shown: BTreeSet<Uuid> = self.quotes.iter().map(|quote| quote.made(|uuid, _at| uuid.clone())).collect();
         Some(named.into_iter().filter(|uuid| shown.contains(uuid)).collect())
     }
-}
-
-impl Answers {
-    const HEADING: &'static str = "Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it \
-         was said and the words verbatim:";
-    const UNFILED: &'static str = "unfiled";
 
     #[must_use]
     pub fn shelved(self, shelves: Vec<Shelf>) -> Answers {
@@ -235,13 +206,12 @@ impl Answers {
             |quote: &Quote| quote.made(|uuid, _at| self.shelves.iter().position(|shelf| shelf.quotes.contains(uuid)));
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
-            let cited: Vec<Text> = lines.map(|quote| Text::told(&format_args!("  {}\n", quote.cited()))).collect();
-            cited.first().map(|_first| Text::told(&format_args!("{titled}\n{}", Text::default().separating(&cited))))
+            let cited: Vec<Cited> = lines.map(|quote| Cited(Text::told(&quote.cited()))).collect();
+            cited.first().map(|_first| Text::told(&Section { titled, lines: Joint::Lines.joining(&cited) }))
         };
         let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
-        let unfiled = section(None, &Heading::new(Text::from(Answers::UNFILED)));
-        let sections = Text::default().separating(shelved.chain(unfiled));
-        Some(Shown::said(format_args!("{}\n{sections}", Answers::HEADING)))
+        let unfiled = section(None, &Heading::new(Text::told(&Unfiled)));
+        Some(Shown::said(Shelved(Joint::Run.joining(shelved.chain(unfiled)))))
     }
 }
 

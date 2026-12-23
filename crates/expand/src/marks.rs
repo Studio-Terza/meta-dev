@@ -1,6 +1,6 @@
 use std::fmt;
 
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use proc_macro2::TokenStream;
 use quote::ToTokens;
 use syn::parse::{Parse, ParseStream};
@@ -20,6 +20,7 @@ pub(crate) struct Marks(Vec<Attribute>);
 pub(crate) enum Marker {
     Ask,
     Asks,
+    Configured,
     Edge,
     Embedded,
     Keyed,
@@ -128,7 +129,7 @@ impl<Key: Enumerated + Copy + fmt::Display> Parse for Settings<Key> {
 impl<Key: Enumerated + Copy + fmt::Display> Parse for Said<Key> {
     fn parse(input: ParseStream<'_>) -> Result<Said<Key>, Error> {
         let name: Named = input.parse()?;
-        let known = || Refusal::Unknown(Text::from(", ").separating(Key::every()));
+        let known = || Refusal::Unknown(Joint::Listed.joining(Key::every()));
         let key = name.among().ok_or_else(|| Refused::at(&name, known()))?;
         if input.peek(Token![=]) {
             input.parse::<Token![=]>()?;

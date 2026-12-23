@@ -1,0 +1,6 @@
+# The stops the recall measure replays: one of every so many of this session's stops after the
+# moment the ruling tree was planted from.
+session = "800f3fae-9070-4428-8bf1-c7b62215cee6"
+after = "2026-11-28T08:27:00Z"
+every = 20
+offset = 1

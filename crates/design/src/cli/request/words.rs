@@ -1,7 +1,8 @@
 use std::error::Error;
+use std::fmt::Display;
 
 use console_ports::Shown;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use grammar::shell::{Plain, Reach, Unreadable};
 use invariants::Ignoring;
 use json_ports::{Encode, Json};
@@ -21,8 +22,8 @@ pub struct Line(Text);
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Reason(Text);
 
-#[derive(Clone, Copy, Debug)]
-pub struct Encoded;
+#[derive(Debug)]
+pub struct Encoded(Vec<Text>);
 
 impl Reason {
     pub fn of(failure: &impl Error) -> Reason {
@@ -36,13 +37,24 @@ impl ShellLine {
     }
 }
 
+impl<'value, E: Encode + 'value> FromIterator<&'value E> for Encoded {
+    fn from_iter<Values: IntoIterator<Item = &'value E>>(values: Values) -> Encoded {
+        let encoded = values.into_iter().filter_map(|value| Json::Compact.written(value).ignoring(Ignored::Unencoded));
+        Encoded(encoded.collect())
+    }
+}
+
 impl Encoded {
-    pub fn told<'value, E: Encode + 'value>(told: &Shown, values: impl IntoIterator<Item = &'value E>) -> Shown {
-        Shown::said(format_args!("{told}\n{}", Encoded::lines(values)))
+    pub fn of<E: Encode>(value: &E) -> Encoded {
+        [value].into_iter().collect()
     }
 
-    pub fn lines<'value, E: Encode + 'value>(values: impl IntoIterator<Item = &'value E>) -> Shown {
-        let encoded = values.into_iter().filter_map(|value| Json::Compact.written(value).ignoring(Ignored::Unencoded));
-        Shown::said(Text::from("\n").separating(encoded))
+    pub fn shown(self, joint: Joint) -> Shown {
+        Shown::said(joint.joining(self.0))
+    }
+
+    pub fn under(self, told: &impl Display) -> Shown {
+        let headed = [Text::told(told)].into_iter().chain(self.0);
+        Shown::said(Joint::Rows.joining(headed))
     }
 }

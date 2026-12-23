@@ -2,13 +2,15 @@ use std::collections::BTreeMap;
 
 use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
-use file_ports::{Bytes, Size, Text};
+use file_ports::{Bytes, Joint, Size, Text};
 use json_derive::Ours;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal};
 use machine_derive::{Driven, Edge, State};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use store_ports::Written;
+use toml_derive::Configured;
+use toml_ports::Configured;
 use transcript_ports::{Authorship, Cursor, Kind, Read, SessionId};
 
 use super::super::persistence::Persistence;
@@ -56,7 +58,13 @@ struct Ingested {
     written: Count,
 }
 
-#[derive(Debug)]
+#[derive(Configured, serde::Deserialize, Debug)]
+#[configured("ingest.toml")]
+struct Batch {
+    sessions: Count,
+}
+
+#[derive(Clone, Debug)]
 pub struct Resumed {
     session: SessionId,
     cursor: Cursor,
@@ -145,7 +153,7 @@ where
     #[asks]
     reads: Vec<ReadFrom>,
     sessions: Result<Vec<Resumed>, Failure>,
-    rest: Vec<Resumed>,
+    rest: Vec<Vec<Resumed>>,
     held: Tally,
     persistence: Persistence,
     then: K,
@@ -160,7 +168,7 @@ where
     #[asks]
     commits: Vec<Commit>,
     tally: Result<Tally, Failure>,
-    rest: Vec<Resumed>,
+    rest: Vec<Vec<Resumed>>,
     persistence: Persistence,
     then: K,
 }
@@ -236,12 +244,15 @@ impl Ingest {
             .filter_map(|files| files.ignoring(Ignored::Unnested))
             .flatten()
             .filter_map(move |file| Resumed::of(&known, file, Reach::Foreign));
-        let every = sessions.map(|top| top.into_iter().chain(nested).collect());
-        Ingest::chunked(every, Tally::default(), persistence, then)
+        let batches = sessions.and_then(|top| {
+            let every: Vec<Resumed> = top.into_iter().chain(nested).collect();
+            Ok(Batch::configured().map_err(Failure::Unconfigured)?.sessions.chunked(&every))
+        });
+        Ingest::batched(batches, Tally::default(), persistence, then)
     }
 
-    fn chunked<K: Edge<Result<Tally, Failure>>>(
-        sessions: Result<Vec<Resumed>, Failure>,
+    fn batched<K: Edge<Result<Tally, Failure>>>(
+        batches: Result<Vec<Vec<Resumed>>, Failure>,
         held: Tally,
         persistence: Persistence,
         then: K,
@@ -249,15 +260,16 @@ impl Ingest {
     where
         K::Next: Driven,
     {
-        let (taken, rest) = match sessions {
-            Ok(mut all) => {
-                let later = all.split_off(Ingest::CHUNK.min(all.len()));
-                (Ok(all), later)
-            }
-            Err(failure) => (Err(failure), Vec::new()),
-        };
-        let reads = taken.iter().flatten().map(Resumed::read).collect();
-        Reading { reads, sessions: taken, rest, held, persistence, then }
+        let (sessions, rest) =
+            match batches.map(|each| each.split_first().map(|(first, rest)| (first.clone(), rest.to_vec()))) {
+                Ok(parted) => {
+                    let (taken, later) = parted.unwrap_or_default();
+                    (Ok(taken), later)
+                }
+                Err(failure) => (Err(failure), Vec::new()),
+            };
+        let reads = sessions.iter().flatten().map(Resumed::read).collect();
+        Reading { reads, sessions, rest, held, persistence, then }
     }
 
     pub fn reading<K: Edge<Result<Tally, Failure>>>(
@@ -312,15 +324,11 @@ impl Ingest {
         });
         match summed {
             Ok(held) if !rest.is_empty() => {
-                Chunked::Reading(Boxed::new(Ingest::chunked(Ok(rest), held, persistence, then)))
+                Chunked::Reading(Boxed::new(Ingest::batched(Ok(rest), held, persistence, then)))
             }
             Ok(_) | Err(_) => Chunked::Ended(then.take(summed)),
         }
     }
-}
-
-impl Ingest {
-    const CHUNK: usize = 64;
 }
 
 impl Resumed {
@@ -369,6 +377,6 @@ impl Tally {
                 .collect(),
             written: self.written.counted(|count| count),
         };
-        Shown::said(format_args!("{}\n", Encoded::lines([&ingested])))
+        Encoded::of(&ingested).shown(Joint::Lines)
     }
 }

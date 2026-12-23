@@ -46,6 +46,15 @@ impl Count {
         Count(self.0.saturating_sub(earlier.max().unwrap_or_default().0))
     }
 
+    #[must_use]
+    pub fn half(self) -> Count {
+        Count(self.0.div_ceil(2))
+    }
+
+    pub fn chunked<Held: Clone>(self, whole: &[Held]) -> Vec<Vec<Held>> {
+        whole.chunks(self.0.max(1)).map(<[Held]>::to_vec).collect()
+    }
+
     pub fn each(self) -> impl Iterator<Item = Count> {
         (0..self.0).map(Count)
     }

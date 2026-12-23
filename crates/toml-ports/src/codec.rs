@@ -5,6 +5,10 @@ use toml::{de, from_str, ser, to_string};
 #[derive(Debug)]
 pub struct Toml;
 
+pub trait Configured: Decode {
+    fn configured() -> Result<Self, Unread>;
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub struct Unread(#[from] de::Error);

@@ -6,7 +6,7 @@ use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 
-use file_ports::{Kind, Location, Text};
+use file_ports::{Kind, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Stat, Tape};
@@ -16,7 +16,7 @@ use super::super::Ground;
 use super::reply::{Hook, Reply};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
+use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine, Spot};
 use crate::{HookEvent, Outcome};
 use rerun::{Gate, Merging};
 
@@ -52,7 +52,7 @@ enum Spawner {
     Claude,
 }
 
-#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::Display, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Denial {
     #[strum(serialize = "Refused: this is not a plain command, so the harness cannot read it and would stall waiting \
@@ -185,8 +185,6 @@ impl<'ground> Judging<'ground> {
         Gate::begun(checkout.at(|directory| Merging { pull, repository, directory, specs, queue, from }))
     }
 
-    const REPOSITORY: &'static str = ".git";
-
     fn spawner(ran: &Ran) -> Option<Denial> {
         let _spawner: Spawner = ran.program.as_ref().parse().ignoring(Ignored::Unplain)?;
         Some(Denial::Unspawned(Line::new(ran.program.clone())))
@@ -197,7 +195,7 @@ impl<'ground> Judging<'ground> {
     }
 
     fn markers(&self, plain: &Plain) -> Vec<Place> {
-        let marker = Given::new(Location::from(Self::REPOSITORY));
+        let marker = Given::told(&Spot::Repository);
         let written = plain.edits().iter().flat_map(|edited| {
             edited.made(|edit, directory| {
                 let targets = match edit {
@@ -282,7 +280,7 @@ impl<'ground> Judging<'ground> {
     }
 
     fn repository(&self, path: &Place) -> Option<Place> {
-        let marker = Given::new(Location::from(Self::REPOSITORY));
+        let marker = Given::told(&Spot::Repository);
         let found =
             |directory: &Place| self.markers.get(&directory.joined(&marker)).is_some_and(|kind| *kind != Kind::Missing);
         path.ancestors().into_iter().find(found)
@@ -291,6 +289,6 @@ impl<'ground> Judging<'ground> {
 
 impl Denial {
     fn shown(&self) -> Shown {
-        Encoded::told(&Shown::said(<&'static str>::from(self)), [self])
+        Encoded::of(self).under(self)
     }
 }

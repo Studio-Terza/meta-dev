@@ -2655,7 +2655,7 @@ stat work/agent/s/gold.txt/.git
 
 ## a ruling whose message id is not eight or more hexadecimal digits does not parse
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 20\n  |\n2 | ruling = { asked = \"4c37\" }\n  |                    ^^^^^^\na message id is eight or more hexadecimal digits\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nthe queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 20\n  |\n2 | ruling = { asked = \"4c37\" }\n  |                    ^^^^^^\na message id is its first eight hexadecimal digits, or the whole id\n"}
 Ok(Blocked) Clean ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -2924,11 +2924,6 @@ gold = 2
 kept = 1
 
 [unread]
-unrun = 0
-malformed = 0
-errored = 0
-unsucceeded = 0
-unlisted = 0
 Ok(Recalled) Clean ""
 read .claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -3212,7 +3207,7 @@ $ findings audit.toml <
 Err("the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 4, column 8\n  |\n4 | kind = \"whatever\"\n  |        ^^^^^^^^^^\nunknown variant `whatever`, expected one of `wrong`, `unsound`, `exception`, `prose`, `duplicate`, `dead`, `survivor`, `untested`, `slow`\n") Failed "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 4, column 8\n  |\n4 | kind = \"whatever\"\n  |        ^^^^^^^^^^\nunknown variant `whatever`, expected one of `wrong`, `unsound`, `exception`, `prose`, `duplicate`, `dead`, `survivor`, `untested`, `slow`\n\n"
 read audit.toml
 $ findings audit.toml < 
-Err("the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 6, column 10\n  |\n6 | commit = \"0123456\"\n  |          ^^^^^^^^^\na commit is forty hexadecimal digits\n") Failed "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 6, column 10\n  |\n6 | commit = \"0123456\"\n  |          ^^^^^^^^^\na commit is forty hexadecimal digits\n\n"
+Err("the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 6, column 10\n  |\n6 | commit = \"0123456\"\n  |          ^^^^^^^^^\na git object is named by forty hexadecimal digits: Odd number of digits\n") Failed "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 6, column 10\n  |\n6 | commit = \"0123456\"\n  |          ^^^^^^^^^\na git object is named by forty hexadecimal digits: Odd number of digits\n\n"
 read audit.toml
 $ findings audit.toml < 
 Err("the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 5, column 51\n  |\n5 | at = [{ path = \"crates/design/src/cli.rs\", from = 0 }]\n  |                                                   ^\ninvalid value: integer `0`, expected a nonzero u64\n") Failed "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and a spec detail: TOML parse error at line 5, column 51\n  |\n5 | at = [{ path = \"crates/design/src/cli.rs\", from = 0 }]\n  |                                                   ^\ninvalid value: integer `0`, expected a nonzero u64\n\n"

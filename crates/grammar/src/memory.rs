@@ -28,7 +28,9 @@ enum Mention {
     Short(Text),
     #[regex("[A-Za-z0-9_]+", priority = 6)]
     Word,
-    #[regex("\"[^\"\n]+\"", |lexer| lexer.slice().get(1..lexer.slice().len().saturating_sub(1)).map(Text::from), priority = 6)]
+    #[regex("\"[^\"\n]{1,19}\"", priority = 7)]
+    Phrase,
+    #[regex("\"[^\"\n]{20,}\"", |lexer| lexer.slice().get(1..lexer.slice().len().saturating_sub(1)).map(Text::from), priority = 6)]
     Quoted(Text),
     #[regex(".", priority = 1)]
     Other,
@@ -36,11 +38,20 @@ enum Mention {
     Break,
 }
 
+#[derive(strum::EnumString, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+pub enum Kind {
+    User,
+    Feedback,
+    Project,
+    Reference,
+}
+
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Memory {
     pub name: Text,
     pub description: Text,
-    pub kind: Text,
+    pub kind: Kind,
     pub body: Text,
 }
 
@@ -69,7 +80,7 @@ impl Grammar for Memory {
         Ok(Memory {
             name: last(Key::Name)?,
             description: last(Key::Description)?,
-            kind: last(Key::Kind)?,
+            kind: last(Key::Kind)?.as_ref().parse().map_err(|_unknown| Unread)?,
             body: Text::new(body.concat()),
         })
     }
@@ -83,11 +94,11 @@ impl Grammar for Citations {
             Mention::lexer(text.as_ref()).filter_map(|lexed| lexed.ignoring(Unlexed::NotThisGrammar)).collect();
         let shorts = mentions.iter().filter_map(|mention| match mention {
             Mention::Short(short) => Some(short.clone()),
-            Mention::Word | Mention::Quoted(_) | Mention::Other | Mention::Break => None,
+            Mention::Word | Mention::Phrase | Mention::Quoted(_) | Mention::Other | Mention::Break => None,
         });
         let quoted = mentions.iter().filter_map(|mention| match mention {
             Mention::Quoted(quoted) => Some(quoted.clone()),
-            Mention::Short(_) | Mention::Word | Mention::Other | Mention::Break => None,
+            Mention::Short(_) | Mention::Word | Mention::Phrase | Mention::Other | Mention::Break => None,
         });
         Ok(Citations { shorts: shorts.collect(), quoted: quoted.collect() })
     }

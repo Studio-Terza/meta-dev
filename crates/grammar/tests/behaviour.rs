@@ -3,7 +3,7 @@
 use std::fmt::Display;
 
 use failure_derive::Embedded;
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::detail::{Cited, Delivery};
@@ -11,7 +11,7 @@ use grammar::git::{Blames, Hunks, Range, Worktree, Worktrees};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
-use grammar::notice::{TaskFile, TaskNotice};
+use grammar::notice::{Exited, Runner, TaskFile, TaskNotice};
 use grammar::path::WorkPath;
 use grammar::prose::{Length, Prose};
 use grammar::report::{BranchName, JobLink};
@@ -91,6 +91,7 @@ struct Texts {
     spec_lines: Vec<Text>,
     lines: Vec<Text>,
     notices: Vec<Text>,
+    exits: Vec<Text>,
     stems: Vec<Text>,
     served: Vec<Text>,
     shell: Vec<Text>,
@@ -179,8 +180,9 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         )
         .chain(Lexed("stem", &texts.stems).shown(|text| {
             let file = TaskFile::read(text);
-            format!("{:?}", file.as_ref().map(TaskFile::ids))
+            format!("{:?} {:?}", file.as_ref().map(TaskFile::ids), Runner::read(text))
         }))
+        .chain(Lexed("exit", &texts.exits).shown(|text| format!("{:?}", Exited::read(text))))
         .chain(Lexed("served", &texts.served).shown(|text| format!("{:?}", Served::read(text))))
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Compound))))
@@ -239,5 +241,5 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
                 .shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.made(Location::clone)))),
         )
         .collect();
-    Goldens::tree().golden(&Location::from("lexed.txt")).checked(Text::from("\n").separating(shown))
+    Goldens::tree().golden(&Location::from("lexed.txt")).checked(Joint::Rows.joining(shown))
 }

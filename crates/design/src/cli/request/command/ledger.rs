@@ -233,8 +233,10 @@ impl Spending {
     pub fn valuing(state: Valuing, read: Vec<Result<Text, Refusal>>) -> Ended<Result<Uttered, Failure>> {
         let Spent { calls, tools, worktrees, runs } = state.spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
-        let shown = ledger.shown();
-        Ended(Ok(ledger.made(|ended| Uttered::new(shown, ended))))
+        Ended(ledger.map(|told| {
+            let shown = told.shown();
+            told.made(|ended| Uttered::new(shown, ended))
+        }))
     }
 
     fn row(listed: &Listed) -> PullRow {

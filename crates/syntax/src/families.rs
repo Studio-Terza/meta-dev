@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;
@@ -52,7 +52,7 @@ pub(crate) struct Family {
 pub struct Families(Vec<Family>);
 
 #[derive(Clone, Copy, Debug)]
-struct Joint {
+struct Link {
     member: Member,
     owner: Id,
     gives: Id,
@@ -67,13 +67,13 @@ pub(crate) enum Standing {
 }
 
 #[derive(Clone, Debug)]
-struct Chain(Vec<Joint>);
+struct Chain(Vec<Link>);
 
 #[derive(Debug)]
 struct Pipelines<'held> {
     graph: &'held Resolved,
     read: BTreeSet<Location>,
-    joints: BTreeMap<Id, Vec<Joint>>,
+    joints: BTreeMap<Id, Vec<Link>>,
 }
 
 impl Families {
@@ -91,7 +91,7 @@ impl<'held> Pipelines<'held> {
         let stepped = graph.owners().flat_map(|owned| {
             owned.members.iter().filter_map(move |member| {
                 let gives = graph.given(member.method)?.head()?;
-                let joint = Joint { member: *member, owner: owned.owner, gives };
+                let joint = Link { member: *member, owner: owned.owner, gives };
                 Some(BTreeMap::from([(owned.owner, vec![joint])]))
             })
         });
@@ -183,7 +183,7 @@ impl<'held> Pipelines<'held> {
         let item = self.graph.item(held);
         let krate = Named::from(&item.crated(Grain::Whole));
         let names = item.spelled(self.rooted(item).map_or(Grain::Whole, |_root| Grain::Rooted));
-        Spelling::new(Text::from("::").separating([krate].into_iter().chain(names)))
+        Spelling::new(Joint::Path.joining([krate].into_iter().chain(names)))
     }
 
     fn rooted<'item>(&self, item: &'item Item) -> Option<&'item Step> {

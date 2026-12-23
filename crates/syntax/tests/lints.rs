@@ -5,7 +5,7 @@ use std::{io, slice};
 
 use console_ports::{Answer, Argument, Exit};
 use failure_derive::Embedded;
-use file_ports::{Bytes, Location, Naming, Text};
+use file_ports::{Bytes, Joint, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
 use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown};
@@ -182,7 +182,7 @@ fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names
     let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
     let said = shown.collect::<Result<Vec<Text>, Failed>>()?;
     let expected = Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt")));
-    expected.checked(Text::default().separating(said))
+    expected.checked(Joint::Run.joining(said))
 }
 
 impl Scoring {

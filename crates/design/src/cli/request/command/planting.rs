@@ -1,12 +1,13 @@
+use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
-use file_ports::Text;
 use json_ports::Json;
 use machine::{Boxed, Ended, Fetch, Make, Refusal, Write, Written};
 use machine_derive::{Driven, Edge, State};
-use transcript_ports::Instant;
+use toml_ports::Configured;
 
 use super::super::{Ground, Kept, Place};
 use super::hook::tree::{Building, Census, Grove, Planted};
+use super::recall::Sample;
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
@@ -34,8 +35,6 @@ pub enum Rooting {
 }
 
 impl Plant {
-    const CUTOFF: &'static str = "2026-11-28T08:27:00Z";
-
     pub fn begun(ground: &Ground, rooting: Rooting) -> Gathering {
         let place = ground.kept(Kept::Agents);
         let file = match rooting {
@@ -43,15 +42,6 @@ impl Plant {
             Rooting::Measured => ground.kept(Kept::Sapling),
         };
         Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting }
-    }
-}
-
-impl Rooting {
-    fn cutoff(self) -> Result<Option<Instant>, Failure> {
-        match self {
-            Rooting::Live => Ok(None),
-            Rooting::Measured => Instant::try_new(Text::from(Plant::CUTOFF)).map(Some).map_err(|_bad| Failure::Usage),
-        }
     }
 }
 
@@ -78,10 +68,11 @@ pub struct Writing {
 impl Plant {
     pub fn gathering(state: Gathering, owners: Result<Vec<Said>, Refusal>, made: Result<Written, Refusal>) -> Planting {
         let Gathering { place, file, rooting, .. } = state;
-        let rooted = owners.map_err(Failure::Refused).and_then(|read| {
-            let cutoff = rooting.cutoff()?;
-            let before = |said: &Said| said.made(|_uuid, at, _body| cutoff.as_ref().is_none_or(|end| at < end));
-            Ok(read.into_iter().filter(before).collect::<Vec<Said>>())
+        let rooted = owners.map_err(Failure::Refused).and_then(|read| match rooting {
+            Rooting::Live => Ok(read),
+            Rooting::Measured => {
+                Sample::configured().map(|sample| sample.preceding(read)).map_err(Failure::Unconfigured)
+            }
         });
         match (rooted, made) {
             (Ok(history), Ok(_made)) => {
@@ -96,7 +87,8 @@ impl Plant {
         Writing { census, .. }: Writing,
         written: Result<Written, Refusal>,
     ) -> Ended<Result<Uttered, Failure>> {
-        Ended(written.map_err(Failure::Refused).map(|_written| Uttered::new(census.shown(), Ok(Outcome::Planted))))
+        let planted = written.map_err(Failure::Refused);
+        Ended(planted.map(|_written| Uttered::new(Shown::said(census), Ok(Outcome::Planted))))
     }
 }
 

@@ -6,7 +6,7 @@ use file_ports::Text;
 use crate::claims::{Kind, Mark};
 use crate::finding::Finding;
 use crate::program::Program;
-use crate::resolved::{Id, Member, Resolved, Slot};
+use crate::resolved::{Author, Id, Member, Resolved, Slot};
 use crate::rule::Rule;
 use crate::workspace::Package;
 
@@ -42,7 +42,9 @@ impl<'held> TraitBoundParams<'held> {
             1 => offered.into_iter().next(),
             _mixed => None,
         }?;
-        worn?.first().copied()
+        let bound = worn?;
+        let (sole, named) = bound.split_first()?;
+        named.iter().all(|held| graph.author(*held) == Author::Ours).then_some(*sole)
     }
 
     fn found(&self) -> Vec<Finding> {

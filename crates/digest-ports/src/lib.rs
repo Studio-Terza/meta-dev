@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 pub struct Hexed([u8; 20]);
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
-#[error(transparent)]
+#[error("a git object is named by forty hexadecimal digits: {0}")]
 pub struct Unhexed(#[from] FromHexError);
 
 #[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]

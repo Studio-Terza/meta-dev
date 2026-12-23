@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use number_ports::Count;
 use pipeline::Measure;
 
@@ -65,7 +65,7 @@ impl OneEdge {
             let doubled = Doubled::Edges {
                 held: Text::from(graph.item(owner)),
                 count: Count::of(&ordered),
-                sites: Text::from(", ").separating(sites),
+                sites: Joint::Listed.joining(sites),
             };
             first.line.found(&doubled).in_file(Rule::OneEdge, &graph.filing(first.file).path)
         })

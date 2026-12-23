@@ -9,25 +9,32 @@ src/lib.rs:13: Square is exported but no other crate names it; export it when a 
 src/lib.rs:15: Boxed is exported but no other crate names it; export it when a user appears
 src/lib.rs:17: Both is exported but no other crate names it; export it when a user appears
 src/lib.rs:19: Made is exported but no other crate names it; export it when a user appears
-src/lib.rs:21: Report is exported but no other crate names it; export it when a user appears
+src/lib.rs:21: Spelled is exported but no other crate names it; export it when a user appears
+src/lib.rs:23: Measured is exported but no other crate names it; export it when a user appears
+src/lib.rs:25: Report is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
-src/lib.rs:24: Square has 2 edges of one shape: Shape area at src/lib.rs:24, Shape sides at src/lib.rs:28; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:44: Boxed has 3 edges of one shape: inherent side at src/lib.rs:44, Shape area at src/lib.rs:34, Shape sides at src/lib.rs:38; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:60: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:60, Shape area at src/lib.rs:50, Shape sides at src/lib.rs:54; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:96: Report has 2 edges of one shape: inherent hidden at src/lib.rs:96, inherent traited at src/lib.rs:72; keep one method per shape: merge them, or name what differs in a type or a trait
-src/lib.rs:102: Report has 2 edges of one shape: Shape area at src/lib.rs:102, Shape sides at src/lib.rs:106; keep one method per shape: merge them, or name what differs in a type or a trait
-an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait:
-src/lib.rs:72: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:76: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
-src/lib.rs:96: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:40: Square has 2 edges of one shape: Shape area at src/lib.rs:40, Shape sides at src/lib.rs:44; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:60: Boxed has 3 edges of one shape: inherent side at src/lib.rs:60, Shape area at src/lib.rs:50, Shape sides at src/lib.rs:54; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:76: Both has 3 edges of one shape: Drawn drawn at src/lib.rs:76, Shape area at src/lib.rs:66, Shape sides at src/lib.rs:70; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:120: Report has 2 edges of one shape: inherent hidden at src/lib.rs:120, inherent traited at src/lib.rs:88; keep one method per shape: merge them, or name what differs in a type or a trait
+src/lib.rs:126: Report has 2 edges of one shape: Shape area at src/lib.rs:126, Shape sides at src/lib.rs:130; keep one method per shape: merge them, or name what differs in a type or a trait
+an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait, when the bound names no type we do not own:
+src/lib.rs:88: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:92: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:108: measured: Measured offers only AsRef's methods; take impl Trait or T: Trait, so the edge is the trait
+src/lib.rs:120: square: Square offers only Shape's methods; take impl Trait or T: Trait, so the edge is the trait
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/lib.rs:11: Area names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:27: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
-src/lib.rs:24: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:28: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:34: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:38: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:44: side hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:34: as_ref hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:40: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:44: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 src/lib.rs:50: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 src/lib.rs:54: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
-src/lib.rs:60: drawn hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:60: side hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:66: area hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:70: sides hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+src/lib.rs:76: drawn hands out Area, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

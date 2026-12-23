@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use digest_ports::Unhexed;
 use dispatch_ports::Ran;
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use git_ports::{Blame, Branch, CommitSha, Log, OriginRemote, Unbranched, WorktreeList};
 use grammar::Grammar;
 use grammar::git::{Hunks, Worktree};
@@ -153,7 +153,7 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
         let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
         assert_eq!(git.spoken(&blame), spoken.map(Text::from));
         let printed = format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\n");
-        let blamed = git.heard(&blame, &printed).map(|heard| Text::from(" ").separating(heard.listed()));
+        let blamed = git.heard(&blame, &printed).map(|heard| Joint::Words.joining(heard.listed()));
         assert_eq!(blamed.map_err(|unheard| unheard.to_string()), Ok(Text::new(format!("{HEAD} {BASE} {HEAD}"))));
         Ok(())
     };

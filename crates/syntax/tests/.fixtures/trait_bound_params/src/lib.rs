@@ -18,7 +18,23 @@ pub struct Both(Area);
 
 pub struct Made(Area);
 
+pub struct Spelled(Area);
+
+pub struct Measured(Area);
+
 pub struct Report;
+
+impl AsRef<str> for Spelled {
+    fn as_ref(&self) -> &str {
+        ""
+    }
+}
+
+impl AsRef<Area> for Measured {
+    fn as_ref(&self) -> &Area {
+        &self.0
+    }
+}
 
 impl Shape for Square {
     fn area(&self) -> Area {
@@ -83,6 +99,14 @@ impl Report {
 
     pub fn two(both: &Both) -> Area {
         both.drawn()
+    }
+
+    pub fn spelled(spelled: &Spelled) -> Area {
+        Area(0)
+    }
+
+    pub fn measured(measured: &Measured) -> Area {
+        Area(0)
     }
 
     pub fn made(made: &Made) -> Area {

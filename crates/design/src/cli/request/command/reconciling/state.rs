@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use design_ports::Versioned;
 use dispatch_ports::Ran;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use gh_ports::{CommitSha, PullNumber, RunId};
 use invariants::Ignoring;
 use machine::{Driven, Edge, Refusal, Unlock, Written};
@@ -94,20 +94,20 @@ pub struct Unmade {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Carried<E, O> {
+pub struct Carried<E, Stay> {
     effect: E,
-    outcome: O,
+    outcome: Outcome<Stay>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Carrying {
-    install: Option<Carried<CommitSha, Made>>,
-    cancels: Vec<Carried<RunId, Attempted>>,
-    updates: Vec<Carried<PullNumber, Attempted>>,
-    dispatches: Vec<Carried<Dispatch, Attempted>>,
+    installs: Vec<Carried<CommitSha, Never>>,
+    cancels: Vec<Carried<RunId, Never>>,
+    updates: Vec<Carried<PullNumber, Never>>,
+    dispatches: Vec<Carried<Dispatch, Never>>,
     escalations: Vec<Carried<Raised, Queued>>,
     merges: Vec<Carried<Merge, Merged>>,
-    removals: Vec<Carried<Removal, Made>>,
+    removals: Vec<Carried<Removal, Never>>,
 }
 
 #[derive(Debug)]
@@ -119,144 +119,102 @@ pub(super) enum Heard {
 
 #[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-pub enum Attempted {
+pub enum Outcome<Stay> {
     Planned,
     Done,
     Refused,
+    #[serde(untagged)]
+    Stayed(Stay),
+}
+
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Never {}
+
+#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Queued {
+    Withheld,
 }
 
 #[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Merged {
-    Planned,
-    Done,
-    Refused,
     Withheld,
     Barred,
-}
-
-#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Queued {
-    Planned,
-    Done,
-    Refused,
-    Withheld,
-}
-
-#[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Made {
-    Planned,
-    Done,
-    Refused,
-}
-
-pub(super) trait Outcome: Copy + PartialEq {
-    const PLANNED: Self;
-    const DONE: Self;
-    const REFUSED: Self;
 }
 
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
 #[serde(rename_all = "kebab-case")]
 enum Told {
-    Install { head: Sha, carried: Made },
-    Cancel { run: RunId, carried: Attempted },
-    Update { pull: PullNumber, carried: Attempted },
-    Dispatch { pull: PullNumber, branch: BranchName, carried: Attempted },
-    Escalate { pull: PullNumber, cause: Cause, carried: Queued },
-    Merge { pull: PullNumber, head: Sha, carried: Merged },
-    Remove { pull: PullNumber, checkout: Given, carried: Made },
+    Install { head: Sha, carried: Outcome<Never> },
+    Cancel { run: RunId, carried: Outcome<Never> },
+    Update { pull: PullNumber, carried: Outcome<Never> },
+    Dispatch { pull: PullNumber, branch: BranchName, carried: Outcome<Never> },
+    Escalate { pull: PullNumber, cause: Cause, carried: Outcome<Queued> },
+    Merge { pull: PullNumber, head: Sha, carried: Outcome<Merged> },
+    Remove { pull: PullNumber, checkout: Given, carried: Outcome<Never> },
     Unmade { step: InstallStep, said: Option<Complaint> },
 }
 
-impl Outcome for Attempted {
-    const PLANNED: Attempted = Attempted::Planned;
-    const DONE: Attempted = Attempted::Done;
-    const REFUSED: Attempted = Attempted::Refused;
-}
-
-impl Outcome for Merged {
-    const PLANNED: Merged = Merged::Planned;
-    const DONE: Merged = Merged::Done;
-    const REFUSED: Merged = Merged::Refused;
-}
-
-impl Outcome for Queued {
-    const PLANNED: Queued = Queued::Planned;
-    const DONE: Queued = Queued::Done;
-    const REFUSED: Queued = Queued::Refused;
-}
-
-impl Outcome for Made {
-    const PLANNED: Made = Made::Planned;
-    const DONE: Made = Made::Done;
-    const REFUSED: Made = Made::Refused;
-}
-
-impl<E, O: Outcome> Carried<E, O> {
-    fn planned(effect: E, outcome: O) -> Carried<E, O> {
-        Carried { effect, outcome }
-    }
-
-    fn all(effects: Vec<E>, outcome: O) -> Vec<Carried<E, O>> {
+impl<E, Stay: Copy> Carried<E, Stay> {
+    fn all<Held: FromIterator<Carried<E, Stay>>>(effects: impl IntoIterator<Item = E>, outcome: Outcome<Stay>) -> Held {
         effects.into_iter().map(|effect| Carried { effect, outcome }).collect()
     }
 
-    fn pending(items: &[Carried<E, O>]) -> impl Iterator<Item = &E> {
-        items.iter().filter(|item| item.outcome == O::PLANNED).map(|item| &item.effect)
+    fn pending(items: &[Carried<E, Stay>]) -> impl Iterator<Item = &E> {
+        items.iter().filter(|item| matches!(item.outcome, Outcome::Planned)).map(|item| &item.effect)
     }
 
-    fn answered(items: Vec<Carried<E, O>>, heard: Vec<Option<Ran>>) -> Vec<Carried<E, O>> {
+    fn answered(items: Vec<Carried<E, Stay>>, heard: Vec<Option<Ran>>) -> Vec<Carried<E, Stay>> {
         let answers = heard.into_iter().map(|answer| match answer.as_ref().and_then(Ran::succeeded) {
-            Some(_printed) => O::DONE,
-            None => O::REFUSED,
+            Some(_printed) => Outcome::Done,
+            None => Outcome::Refused,
         });
         Carried::marked(items, answers)
     }
 
-    fn settled(items: Vec<Carried<E, O>>, outcome: O) -> Vec<Carried<E, O>> {
-        let answers = vec![outcome; items.len()];
-        Carried::marked(items, answers.into_iter())
-    }
-
-    fn marked(items: Vec<Carried<E, O>>, answers: impl Iterator<Item = O>) -> Vec<Carried<E, O>> {
+    fn marked(items: Vec<Carried<E, Stay>>, answers: impl Iterator<Item = Outcome<Stay>>) -> Vec<Carried<E, Stay>> {
         let marked = items.into_iter().scan(answers, |pending, item| {
-            let outcome = if item.outcome == O::PLANNED { pending.next().unwrap_or(O::REFUSED) } else { item.outcome };
+            let outcome = match item.outcome {
+                Outcome::Planned => pending.next().unwrap_or(Outcome::Refused),
+                settled @ (Outcome::Done | Outcome::Refused | Outcome::Stayed(_)) => settled,
+            };
             Some(Carried { outcome, ..item })
         });
         marked.collect()
     }
 
-    fn refused(&self) -> Option<&E> {
-        (self.outcome == O::REFUSED).then_some(&self.effect)
+    fn completed(items: &[Carried<E, Stay>]) -> Result<Completed, Refused> {
+        match items.iter().find(|item| matches!(item.outcome, Outcome::Refused)) {
+            Some(_refused) => Err(Refused),
+            None => Ok(Completed),
+        }
     }
 }
 
 impl Carrying {
     pub(super) fn new(plan: Plan, merges: &Merges, escalations: &Escalations) -> Carrying {
         let landing = match merges {
-            Merges::Taken { .. } => Merged::Planned,
-            Merges::Withheld => Merged::Withheld,
+            Merges::Taken { .. } => Outcome::Planned,
+            Merges::Withheld => Outcome::Stayed(Merged::Withheld),
         };
         let ledger = match escalations {
-            Escalations::Taken(_) => Queued::Planned,
-            Escalations::Withheld => Queued::Withheld,
+            Escalations::Taken(_) => Outcome::Planned,
+            Escalations::Withheld => Outcome::Stayed(Queued::Withheld),
         };
         Carrying {
-            install: plan.install.map(|head| Carried::planned(head, Made::Planned)),
-            cancels: Carried::all(plan.cancels, Attempted::Planned),
-            updates: Carried::all(plan.updates, Attempted::Planned),
-            dispatches: Carried::all(plan.dispatches, Attempted::Planned),
+            installs: Carried::all(plan.install, Outcome::Planned),
+            cancels: Carried::all(plan.cancels, Outcome::Planned),
+            updates: Carried::all(plan.updates, Outcome::Planned),
+            dispatches: Carried::all(plan.dispatches, Outcome::Planned),
             escalations: Carried::all(plan.escalations, ledger),
             merges: Carried::all(plan.merges, landing),
-            removals: Carried::all(plan.removals, Made::Planned),
+            removals: Carried::all(plan.removals, Outcome::Planned),
         }
     }
 
     pub(super) fn install(&self) -> Option<CommitSha> {
-        self.install.as_ref().filter(|install| install.outcome == Made::Planned).map(|install| install.effect)
+        Carried::pending(&self.installs).next().copied()
     }
 
     pub(super) fn cancels(&self) -> impl Iterator<Item = &RunId> {
@@ -300,32 +258,31 @@ impl Carrying {
 
     pub(super) fn queued(self, applied: Applied) -> Carrying {
         let outcome = match applied.queued {
-            Ok(_written) => Queued::Done,
-            Err(_unqueued) => Queued::Refused,
+            Ok(_written) => Outcome::Done,
+            Err(_unqueued) => Outcome::Refused,
         };
-        Carrying { escalations: Carried::settled(self.escalations, outcome), ..self }
+        let answers = vec![outcome; self.escalations.len()];
+        Carrying { escalations: Carried::marked(self.escalations, answers.into_iter()), ..self }
     }
 
     pub(super) fn barred(self, pulls: &[PullNumber]) -> Carrying {
-        let merges = self.merges.into_iter().map(|carried| match carried.outcome {
-            Merged::Planned if pulls.contains(&carried.effect.pull) => Carried { outcome: Merged::Barred, ..carried },
-            Merged::Planned | Merged::Done | Merged::Refused | Merged::Withheld | Merged::Barred => carried,
+        let judged = self.merges.into_iter().map(|carried| match carried.outcome {
+            Outcome::Planned if pulls.contains(&carried.effect.pull) => {
+                Carried { outcome: Outcome::Stayed(Merged::Barred), ..carried }
+            }
+            Outcome::Planned | Outcome::Done | Outcome::Refused | Outcome::Stayed(_) => carried,
         });
-        Carrying { merges: merges.collect(), ..self }
+        Carrying { merges: judged.collect(), ..self }
     }
 
-    fn installed(self, outcome: Made) -> Carrying {
-        let install = self.install.map(|carried| match carried.outcome {
-            Made::Planned => Carried { outcome, ..carried },
-            Made::Done | Made::Refused => carried,
-        });
-        Carrying { install, ..self }
+    fn installed(self, outcome: Outcome<Never>) -> Carrying {
+        Carrying { installs: Carried::marked(self.installs, [outcome].into_iter()), ..self }
     }
 
     fn told(&self) -> Vec<Told> {
         let sha = |head: &CommitSha| Sha::new(Text::told(head));
         let install =
-            self.install.iter().map(|carried| Told::Install { head: sha(&carried.effect), carried: carried.outcome });
+            self.installs.iter().map(|carried| Told::Install { head: sha(&carried.effect), carried: carried.outcome });
         let cancels = self.cancels.iter().map(|carried| Told::Cancel { run: carried.effect, carried: carried.outcome });
         let updates =
             self.updates.iter().map(|carried| Told::Update { pull: carried.effect, carried: carried.outcome });
@@ -360,15 +317,13 @@ impl Carrying {
     }
 
     fn completed(&self) -> Result<Completed, Refused> {
-        let install = self.install.iter().any(|carried| carried.refused().is_some());
-        let refused = install
-            || self.cancels.iter().any(|carried| carried.refused().is_some())
-            || self.updates.iter().any(|carried| carried.refused().is_some())
-            || self.dispatches.iter().any(|carried| carried.refused().is_some())
-            || self.escalations.iter().any(|carried| carried.refused().is_some())
-            || self.merges.iter().any(|carried| carried.refused().is_some())
-            || self.removals.iter().any(|carried| carried.refused().is_some());
-        if refused { Err(Refused) } else { Ok(Completed) }
+        Carried::completed(&self.installs)?;
+        Carried::completed(&self.cancels)?;
+        Carried::completed(&self.updates)?;
+        Carried::completed(&self.dispatches)?;
+        Carried::completed(&self.escalations)?;
+        Carried::completed(&self.merges)?;
+        Carried::completed(&self.removals)
     }
 }
 
@@ -409,8 +364,8 @@ where
 
     pub(super) fn installed(self, planned: Carrying, installed: Result<Installed, Unmade>) -> Unlocking<K> {
         let outcome = match installed {
-            Ok(Installed) => Made::Done,
-            Err(_) => Made::Refused,
+            Ok(Installed) => Outcome::Done,
+            Err(_) => Outcome::Refused,
         };
         Reconciles { installed, ..self }.ended(Ok(planned.installed(outcome)))
     }
@@ -431,7 +386,7 @@ impl Reconciled {
             Err(failed) => Some(Told::Unmade { step: failed.step, said: failed.said.clone() }),
         };
         let told: Vec<Told> = self.carrying.told().into_iter().chain(unmade).collect();
-        told.first().map_or_default(|_first| Shown::said(format_args!("{}\n", Encoded::lines(&told))))
+        told.iter().collect::<Encoded>().shown(Joint::Lines)
     }
 }
 

@@ -1,4 +1,3 @@
-use console_ports::Shown;
 use design_messages::Said;
 use json_derive::Ours;
 use pipeline::Measure;
@@ -8,7 +7,7 @@ use super::slice::Stop;
 use crate::cli::Missed;
 use number_ports::{Count, Permille};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 pub struct Scored {
     gold: Count,
     kept: Count,
@@ -25,6 +24,18 @@ pub struct Record {
     gold: Count,
     kept: Count,
     unread: Unread,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display(
+    "judged precision {precision} per mille: {} of {} passages shown over {} stops bear on their stop; kept recall \
+     {kept} per mille of the old hook's {} injected passages, heuristic evidence only",
+    record.bearing, record.injected, record.cases, record.gold
+)]
+pub struct Measures<'record> {
+    precision: Permille,
+    kept: Permille,
+    record: &'record Record,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -56,18 +67,13 @@ impl Record {
             bearing: sum(|each| each.bearing),
             gold: sum(|each| each.gold),
             kept: sum(|each| each.kept),
-            unread: Unread::total(scored.iter().map(|each| each.unread)),
+            unread: Unread::total(scored.iter().map(|each| each.unread.clone())),
         }
     }
 
-    pub fn measures(&self) -> Shown {
+    pub fn measures(&self) -> Measures<'_> {
         let precision = Permille::of(self.bearing, self.injected);
-        let kept = Permille::of(self.kept, self.gold);
-        Shown::said(format!(
-            "judged precision {precision} per mille: {} of {} passages shown over {} stops bear on their stop; kept \
-             recall {kept} per mille of the old hook's {} injected passages, heuristic evidence only",
-            self.bearing, self.injected, self.cases, self.gold
-        ))
+        Measures { precision, kept: Permille::of(self.kept, self.gold), record: self }
     }
 
     pub fn judged(&self) -> Verdict {

@@ -3,13 +3,13 @@ mod slice;
 
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
-use file_ports::{Location, Text};
+use file_ports::{Joint, Text};
 use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
 use machine_derive::{Driven, Edge, State};
-use toml_ports::Toml;
-use transcript_ports::{Body, Instant, SessionId};
+use toml_ports::{Configured, Toml};
+use transcript_ports::Body;
 
-use super::super::{Given, Ground, Kept, Place};
+use super::super::{Given, Ground, Kept, Place, Spot};
 use claude_ports::{Prompt, Reply, Unreplied};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
@@ -22,7 +22,8 @@ use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use boundary::{Record, Scored, Verdict};
 use number_ports::Count;
-use slice::{Log, Stop};
+pub use slice::Sample;
+use slice::Stop;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recall {
@@ -55,18 +56,15 @@ pub struct Pending {
 }
 
 impl Recall {
-    const SESSION: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6";
-    const AFTER: &'static str = "2026-11-28T08:27:00Z";
-    const RECORD: &'static str = "crates/design/recall.toml";
-
     pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
         match self {
             Recall::Measured => {
-                let session = SessionId::try_new(Text::from(Recall::SESSION)).map_err(|_bad| Failure::Usage)?;
+                let sample = Sample::configured().map_err(Failure::Unconfigured)?;
                 let place = ground.kept(Kept::Agents);
                 let file = ground.kept(Kept::Sapling);
                 Ok(Recalling::Gathering(Gathering {
-                    log: Read(ground.transcript(&session).file()),
+                    log: Read(sample.transcript(ground).file()),
+                    sample,
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
                     planted: Read(file.file()),
@@ -75,7 +73,7 @@ impl Recall {
                 }))
             }
             Recall::Checked => {
-                let record = ground.workspace().joined(&Given::new(Location::from(Recall::RECORD)));
+                let record = ground.workspace().joined(&Given::told(&Spot::Recall));
                 Ok(Recalling::Checking(Checking { record: Read(record.file()) }))
             }
         }
@@ -99,6 +97,7 @@ pub struct Gathering {
     scratch: Make,
     #[asks]
     planted: Read,
+    sample: Sample,
     place: Place,
     file: Place,
 }
@@ -135,22 +134,19 @@ impl Recall {
         made: Result<Written, Refusal>,
         planted: Result<Text, Refusal>,
     ) -> Scoring {
-        let Gathering { place, file, .. } = state;
-        let after = Instant::try_new(Text::from(Recall::AFTER)).map_err(|_bad| Failure::Usage);
-        match (log, owners, made, after) {
-            (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
+        let Gathering { sample, place, file, .. } = state;
+        match (log, owners, made) {
+            (Ok(text), Ok(history), Ok(_made)) => match Tree::read(planted) {
                 Some(_rooted) => {
-                    let mut rest: Vec<Stop> = Log::read(&text).held_out(&cutoff).collect();
-                    rest.reverse();
+                    let rest = sample.chosen(&text).into_iter().rev().collect();
                     let run = Run { rest, history, scored: Vec::new(), scratch: place, file };
                     run.next()
                 }
                 None => Scoring::Ended(Ended(Err(Failure::Unrooted))),
             },
-            (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
+            (Err(refused), _, _) | (_, Err(refused), _) | (_, _, Err(refused)) => {
                 Scoring::Ended(Ended(Err(Failure::Refused(refused))))
             }
-            (Ok(_text), Ok(_history), Ok(_made), Err(failure)) => Scoring::Ended(Ended(Err(failure))),
         }
     }
 
@@ -159,7 +155,7 @@ impl Recall {
             record.map_err(Failure::Unfiled).and_then(|text| Toml::read::<Record>(&text).map_err(Failure::Unrecorded));
         Ended(read.and_then(|measured| match measured.judged() {
             Verdict::Held => {
-                let shown = Shown::said(format_args!("{}\n", measured.measures()));
+                let shown = Shown::said(Joint::Lines.joining([measured.measures()]));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),

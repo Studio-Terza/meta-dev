@@ -1,7 +1,7 @@
 use std::fmt::Display;
 use std::io::Write;
 
-use file_ports::{Fault, Text};
+use file_ports::{Fault, Joint, Text};
 use newtype_derive::{Display, Measure, Serialize};
 use port_derive::Ask;
 
@@ -35,9 +35,9 @@ impl From<Exit> for Answer {
 
 impl From<Told> for Answer {
     fn from(told: Told) -> Answer {
-        let ended = |lines: &[Text]| Text::default().separating(lines.iter().flat_map(|line| [line.as_ref(), "\n"]));
-        let code = if told.complaints.is_empty() { Exit::Clean } else { Exit::Failed };
-        Answer { shown: Shown(ended(&told.shown)), complaint: ended(&told.complaints), code }
+        let Told { shown, complaints } = told;
+        let code = if complaints.is_empty() { Exit::Clean } else { Exit::Failed };
+        Answer { shown: Shown(Joint::Lines.joining(shown)), complaint: Joint::Lines.joining(complaints), code }
     }
 }
 

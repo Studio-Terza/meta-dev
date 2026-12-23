@@ -1,0 +1,2 @@
+# Transcripts read and written in one step, so a first ingest never holds every transcript in memory.
+sessions = 64

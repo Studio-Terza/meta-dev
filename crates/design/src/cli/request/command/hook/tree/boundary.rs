@@ -4,18 +4,18 @@ use std::ops::Not;
 
 use design_messages::{Cited, Said};
 use json_derive::Ours;
-use json_ports::{Encode, Json};
+use json_ports::Json;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 
 use claude_ports::{Long, Model, Prompt, Reply, Unreplied};
-use console_ports::Shown;
 use dispatch_ports::Unanswered;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use machine::Refusal;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Asked, Heading, Replied, Shelf, Unread};
+use super::super::answers::{Heading, Shelf, Unread};
+use super::super::asking::{Stopped, Task};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
@@ -39,7 +39,8 @@ pub enum Level {
     Impl,
 }
 
-#[derive(Ours, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Ours, derive_more::Display, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[display("{level}: {label}")]
 pub struct Node {
     id: NodeId,
     level: Level,
@@ -74,7 +75,7 @@ pub struct Growth(Vec<Grown>);
 
 impl Growth {
     pub fn heard(reply: &Reply) -> Option<Growth> {
-        Replied::new(reply).listed().map(Growth)
+        reply.listed().ignoring(Ignored::Unpicked).map(Growth)
     }
 }
 
@@ -104,16 +105,11 @@ struct Attaching {
     messages: Vec<Entry>,
 }
 
-#[derive(Ours, Clone, Copy, Debug, serde::Serialize)]
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+#[display("planted {nodes} rulings, {ideals} of them ideals\n")]
 pub struct Census {
     ideals: Count,
     nodes: Count,
-}
-
-impl Census {
-    pub fn shown(self) -> Shown {
-        Shown::said(format!("planted {} rulings, {} of them ideals\n", self.nodes, self.ideals))
-    }
 }
 
 #[derive(Debug)]
@@ -122,57 +118,12 @@ pub struct Planted {
     unread: Unread,
 }
 
-#[derive(Clone, Copy, Debug, strum::IntoStaticStr)]
-enum Task {
-    #[strum(
-        serialize = "Below is a JSON list of every message the owner has written to their AI agents, in time order, \
-                     each with its number n and its body.\nBuild one tree of the owner's rulings from them. A ruling \
-                     is a decision, rule, preference, instruction or answer that later work should follow; chatter, \
-                     thanks and one-off replies are not rulings. Each node is one ruling and lists the number of \
-                     every message that states or restates it, so the restatements of one ruling collapse into one \
-                     node. A message stating several rulings is listed in each of their nodes. The levels are:\n- \
-                     ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short \
-                     list an agent should always carry.\n- high: a project or broad area of work, holding the rulings \
-                     that govern it as a whole.\n- feature: a spec detail or feature within a high node, named as \
-                     project#Dn when the messages name the detail, holding the rulings about it as a whole.\n- impl: \
-                     one ruling about how a feature is built, under its feature.\nReply with JSON only, no prose and \
-                     no code fence: a list of nodes, each {\"id\": a number, \"level\": \"ideal\", \"high\", \
-                     \"feature\" or \"impl\", \"under\": the id of its parent or null, \"label\": a few words naming \
-                     it, for finding it, \"quotes\": [message numbers]}. Ideals and high nodes have under null, a \
-                     feature is under a high node, and an impl is under a feature. Every message that states a \
-                     ruling is in some node's quotes."
-    )]
-    Building,
-    #[strum(
-        serialize = "Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and \
-                     label, and the owner's new messages, each with its number n and its body.\nFile each new \
-                     message that states a ruling: a decision, rule, preference, instruction or answer that later \
-                     work should follow. A message restating or refining a node's ruling goes into that node; a \
-                     message stating a new ruling makes a new node, under the node it belongs to, with an id above \
-                     every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), \
-                     feature (a spec detail or feature, under a high node) and impl (how a feature is built, under \
-                     its feature). Chatter, thanks and one-off replies are filed nowhere.\nReply with JSON only, no \
-                     prose and no code fence: a list of the nodes that gain messages, each {\"id\", \"level\", \
-                     \"under\", \"label\", \"quotes\": [new message numbers]}, giving an existing node's level, \
-                     parent and label as they are. Reply [] if no new message states a ruling."
-    )]
-    Attaching,
-    #[strum(
-        serialize = "Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, \
-                     feature or impl), parent and label.\nList the nodes whose rulings bear on the message above: an \
-                     earlier answer to anything it asks, or a decision, rule, preference or instruction that governs \
-                     what it says it did or will do. Prefer the deepest node that bears on it over its parent, and \
-                     list at most eight, most bearing first.\nReply with JSON only, no prose and no code fence: a \
-                     list of node ids, such as [12, 3]. Reply [] if none bear on it."
-    )]
-    Searching,
-}
-
-impl Task {
-    fn said(self, listed: &impl Encode) -> Text {
-        let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Text::told(&format_args!("{}\n\n{json}", <&'static str>::from(self)))
-    }
+#[derive(derive_more::Display, Debug)]
+enum Summit<'tree> {
+    #[display("- {node} ({short}, {day})")]
+    Cited { node: &'tree Node, short: Text, day: Text },
+    #[display("- {_0}")]
+    Uncited(&'tree Node),
 }
 
 impl Entry {
@@ -187,25 +138,24 @@ impl Entry {
 
 impl Tree {
     pub fn building(history: &[Said], scratch: &Place) -> Long {
-        let said = Task::Building.said(&Entry::numbered(history));
+        let said = Text::told(&Task::Building.over(&Entry::numbered(history)));
         scratch.at(|directory| Long { said, model: Model::Sonnet, directory })
     }
 
     pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        let said = Task::Attaching.said(&attaching);
+        let said = Text::told(&Task::Attaching.over(&attaching));
         scratch.at(|directory| Long { said, model: Model::Sonnet, directory })
     }
 
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        let said = Task::Attaching.said(&attaching);
+        let said = Text::told(&Task::Attaching.over(&attaching));
         scratch.at(|directory| Prompt { said, model: Model::Haiku, directory })
     }
 
     pub fn searching(&self, message: &Body, scratch: &Place) -> Prompt {
-        let searching = Task::Searching.said(&self.outline());
-        let said = Text::told(&format_args!("{}\n{message}\n\n{searching}", Asked::STOPPED));
+        let said = Text::told(&Stopped { said: message, asking: Task::Searching.over(&self.outline()) });
         scratch.at(|directory| Prompt { said, model: Model::Haiku, directory })
     }
 
@@ -237,7 +187,7 @@ impl Tree {
     }
 
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
-        let listed = Replied::new(reply).listed::<NodeId>()?;
+        let listed: Vec<NodeId> = reply.listed().ignoring(Ignored::Unpicked)?;
         let reached: Vec<NodeId> = listed.into_iter().flat_map(|id| self.under(id)).collect();
         let mut distinct: Vec<&Node> = reached
             .iter()
@@ -264,7 +214,7 @@ impl Tree {
         self.nodes.iter().flat_map(|node| node.quotes.iter()).collect()
     }
 
-    pub fn summits(&self, history: &[Said]) -> Shown {
+    pub fn summits(&self, history: &[Said]) -> Text {
         let mut tops: Vec<&Node> =
             self.nodes.iter().filter(|node| matches!(node.level, Level::Ideal | Level::High)).collect();
         tops.sort_by_key(|node| node.level);
@@ -276,12 +226,17 @@ impl Tree {
                 .iter()
                 .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
                 .max_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
-            let cited = newest.map_or_default(|said| {
-                said.made(|uuid, at, _body| Text::told(&format_args!(" ({}, {})", Cited::short(uuid), Cited::day(at))))
-            });
-            Text::told(&format_args!("- {}: {}{cited}\n", node.level, node.label))
+            newest.map_or_else(
+                || Text::told(&Summit::Uncited(node)),
+                |said| {
+                    said.made(|uuid, at, _body| {
+                        let (short, day) = (Cited::short(uuid), Cited::day(at));
+                        Text::told(&Summit::Cited { node, short, day })
+                    })
+                },
+            )
         });
-        Shown::said(Text::default().separating(lines))
+        Joint::Lines.joining(lines)
     }
 
     fn under(&self, id: NodeId) -> Vec<NodeId> {
@@ -371,8 +326,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(Text::told(&format_args!("{}: {}", self.level, self.label)));
-        Shelf::new(heading, self.quotes.clone())
+        Shelf::new(Heading::new(Text::told(self)), self.quotes.clone())
     }
 
     fn outlined(&self) -> Outlined {

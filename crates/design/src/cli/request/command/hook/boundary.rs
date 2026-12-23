@@ -6,7 +6,7 @@ use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use design_ports::{Agent, AgentLoad, AgentUnload};
 use dispatch_ports::{Ran, Unanswered};
-use file_ports::{Kind, Location, Text};
+use file_ports::{Joint, Kind, Location, Text};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
 use id_ports::{Uid, Unidentified, UserId};
@@ -21,12 +21,13 @@ use machine_derive::{Driven, Edge, State};
 use newtype::Enumerated;
 use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;
-use toml_ports::Toml;
+use toml_derive::Configured;
+use toml_ports::{Configured, Toml};
 use transcript_ports::{Body, SessionId, TaskId};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
-use super::super::harness::{Halt, Harness, Output, Stopped, Task, Tasks};
+use super::super::harness::{Halt, Harness, Output, Patience, Stopped, Tasks};
 use super::super::ingest::{Ingest, Tally};
 use super::answers::Answers;
 use super::reply::{Hook, Reply};
@@ -34,7 +35,9 @@ use super::tree::{Grove, Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
+use crate::cli::request::{
+    Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec, Spot,
+};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -76,10 +79,44 @@ enum Handling {
 #[derive(Newtype, Serialize, Debug)]
 struct Command(Text);
 
+#[derive(derive_more::Display, Debug)]
+#[display("design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{harness}\" hook {event}")]
+struct Hooking<'ground> {
+    harness: &'ground Given,
+    event: HookEvent,
+}
+
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("timeouts.toml")]
+struct Timeouts {
+    stop: Count,
+    gate: Count,
+    release: Count,
+}
+
+#[derive(strum::Display, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
+enum Key {
+    Hooks,
+}
+
+#[derive(derive_more::Display, Clone, Debug)]
+enum Lead {
+    #[display("Nothing is running: no background shell or agent will wake you, so the turn has stalled.")]
+    Stalled,
+    #[display(
+        "OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them: \
+         {_0}"
+    )]
+    Overrun(Text),
+    #[display("Open items in the queue, then the scheduler's next detail, as JSON lines:")]
+    Queued,
+}
+
 #[derive(Debug, serde::Deserialize)]
 pub struct Stopping {
     #[serde(rename = "stop_hook_active")]
-    continuation: Continuation,
+    continuation: Switch,
     #[serde(rename = "last_assistant_message", default)]
     said: Option<Body>,
     #[serde(rename = "session_id", default)]
@@ -202,13 +239,6 @@ struct Loading {
     load: AgentLoad,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Continuing;
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "Switch")]
-struct Continuation(Option<Continuing>);
-
 #[derive(State, Debug)]
 #[state(Next = Rewriting<Clearing>, by = Settings::saving)]
 struct Saving {
@@ -285,6 +315,7 @@ struct Tailing<'ground> {
     #[asks]
     tree: Read,
     outputs: Option<Vec<Output>>,
+    patience: Patience,
     stopped: Stopped,
     stop: Stop<'ground>,
 }
@@ -323,11 +354,23 @@ struct Settling<'ground> {
     landed: Vec<Listed>,
 }
 
-impl Settings {
-    const HOOKS: &'static str = "hooks";
-    const TEMPORARY: &'static str = "/private/tmp";
-    const HARNESS: &'static str = "claude-";
+impl Timeouts {
+    fn matchers(&self, hooking: &Hooking<'_>) -> Vec<Matcher> {
+        let matched = |matcher: Option<Tool>, timeout: Count| Matcher {
+            matcher,
+            hooks: vec![Handler { kind: Handling::Command, command: Command(Text::told(hooking)), timeout }],
+        };
+        match hooking.event {
+            HookEvent::Stop => vec![matched(None, self.stop)],
+            HookEvent::PreToolUse => vec![matched(Some(Tool::Bash), self.gate)],
+            HookEvent::PostToolUse => {
+                vec![matched(Some(Tool::Bash), self.release), matched(Some(Tool::Edits), self.gate)]
+            }
+        }
+    }
+}
 
+impl Settings {
     pub fn installed<A: Answerer>(ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let user = ground.workspace().at(|directory| UserId { directory });
         match ground.harness() {
@@ -336,52 +379,10 @@ impl Settings {
         }
     }
 
-    fn listed(events: &[HookEvent], harness: &Given, rest: Fields) -> Settings {
-        Settings {
-            rest,
-            hooks: events
-                .iter()
-                .map(|event| {
-                    let matchers = Settings::matchers(*event)
-                        .iter()
-                        .map(|matcher| Matcher {
-                            matcher: *matcher,
-                            hooks: vec![Settings::handler(*event, *matcher, harness)],
-                        })
-                        .collect();
-                    (*event, matchers)
-                })
-                .collect(),
-        }
-    }
-
-    const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
-        match event {
-            HookEvent::Stop => &[None],
-            HookEvent::PreToolUse => &[Some(Tool::Bash)],
-            HookEvent::PostToolUse => &[Some(Tool::Bash), Some(Tool::Edits)],
-        }
-    }
-
-    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Given) -> Handler {
-        Handler {
-            kind: Handling::Command,
-            command: Command(Text::told(&format_args!(
-                "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{harness}\" hook {event}"
-            ))),
-            timeout: Settings::seconds(event, matcher),
-        }
-    }
-
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Count {
-        Count::new(match event {
-            HookEvent::Stop => 3600,
-            HookEvent::PreToolUse => 30,
-            HookEvent::PostToolUse => match matcher {
-                Some(Tool::Edits) => 30,
-                Some(Tool::Bash) | None => 1800,
-            },
-        })
+    fn listed(harness: &Given, rest: Fields) -> Result<Settings, Failure> {
+        let timeouts = Timeouts::configured().map_err(Failure::Unconfigured)?;
+        let hooks = HookEvent::every().into_iter().map(|event| (event, timeouts.matchers(&Hooking { harness, event })));
+        Ok(Settings { hooks: hooks.collect(), rest })
     }
 
     fn begun(ground: &Ground, harness: Given) -> Locating<'_> {
@@ -458,8 +459,7 @@ impl<'ground> Identified<'ground> {
         ground.workspace().at(|workspace| {
             let rendered = before.and_then(|queue| {
                 let fields = configured?;
-                let listed =
-                    Settings::listed(&HookEvent::every(), &harness, fields.without(&Text::from(Settings::HOOKS)));
+                let listed = Settings::listed(&harness, fields.without(&Text::told(&Key::Hooks)))?;
                 let path = ground.searched().ok_or(Failure::Pathless)?;
                 let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
                 Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
@@ -483,12 +483,9 @@ impl<'ground> Identified<'ground> {
         Identifying { ground, .. }: Identifying<'ground>,
         answered: Result<Uid, Unanswered<Unidentified>>,
     ) -> Identified<'ground> {
-        let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
-        let harness = user
-            .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
-        match harness {
-            Ok(path) => Identified::Locating(Settings::begun(ground, path)),
-            Err(failure) => Identified::Ended(Ended(Err(failure))),
+        match answered.ignoring(Ignored::Unidentified) {
+            Some(user) => Identified::Locating(Settings::begun(ground, Given::told(&Spot::Harness(user)))),
+            None => Identified::Ended(Ended(Err(Failure::Unidentified))),
         }
     }
 }
@@ -504,37 +501,27 @@ impl Hook for Stopping {
 }
 
 impl Stopping {
-    const STALLED: &'static str =
-        "Nothing is running: no background shell or agent will wake you, so the turn has stalled.";
-    const OVERRUN: &'static str =
-        "OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them:";
-
     fn decided(lines: &[Shown]) -> Reply {
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        let joined = || Text::from("\n").separating(lines);
-        lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
+        lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(Joint::Rows.joining(lines)) })
     }
 
     fn lead(halt: Halt, fresh: &[Body]) -> Option<Shown> {
         match halt {
-            Halt::Overrun => Some(Self::overran(fresh)),
-            Halt::Stalled => Some(Shown::said(Self::STALLED)),
+            Halt::Overrun => Some(Shown::said(Lead::Overrun(Joint::Listed.joining(fresh)))),
+            Halt::Stalled => Some(Shown::said(Lead::Stalled)),
             Halt::Live => None,
         }
-    }
-
-    fn overran(fresh: &[Body]) -> Shown {
-        Shown::said(format_args!("{} {}", Self::OVERRUN, Text::from(", ").separating(fresh)))
     }
 }
 
 impl<'ground> Opening<'ground> {
     fn opened(self, ingested: Result<Tally, Failure>) -> Ingested<'ground> {
         let Opening { stopping, ground } = self;
-        match (ingested, stopping.continuation.0) {
+        match (ingested, stopping.continuation) {
             (Err(failure), _continuing) => Ingested::Ended(Ended(Err(failure))),
-            (Ok(_tally), Some(Continuing)) => Ingested::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::Stop))))),
-            (Ok(_tally), None) => {
+            (Ok(_tally), Switch::On) => Ingested::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::Stop))))),
+            (Ok(_tally), Switch::Off) => {
                 let last = stopping
                     .said
                     .is_none()
@@ -561,8 +548,12 @@ impl<'ground> Measuring<'ground> {
         configured: Result<Text, Refusal>,
         listed: Vec<Result<Vec<File>, Refusal>>,
     ) -> Gathered<'ground> {
-        match finished.map_err(Failure::Refused) {
-            Ok(ended) => {
+        let patient = finished.map_err(Failure::Refused).and_then(|ended| {
+            let patience = Patience::configured().map_err(Failure::Unconfigured)?;
+            Ok((ended, patience))
+        });
+        match patient {
+            Ok((ended, patience)) => {
                 let local = Local::heard(configured);
                 let outputs = stopping.session.as_ref().map(|_session| Harness::outputs(listed));
                 let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
@@ -570,11 +561,12 @@ impl<'ground> Measuring<'ground> {
                 let said = stopping.said.clone().or(last);
                 let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
                 Gathered::Tailing(Boxed::new(Tailing {
-                    tails: outputs.iter().flatten().map(Output::tail).collect(),
+                    tails: outputs.iter().flatten().map(|output| patience.tail(output)).collect(),
                     overruns: Fetch(Overruns),
                     scratch: Make(ground.kept(Kept::Agents).file()),
                     tree: Read(ground.kept(Kept::Tree).file()),
                     outputs,
+                    patience,
                     stopped: Stopped::from(ended),
                     stop,
                 }))
@@ -590,12 +582,12 @@ impl<'ground> Measuring<'ground> {
         made: Result<Written, Refusal>,
         planted: Result<Text, Refusal>,
     ) -> Looked<Measuring<'ground>> {
-        let Tailing { outputs, stopped, stop, .. } = state;
+        let Tailing { outputs, patience, stopped, stop, .. } = state;
         let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
         let tasks = outputs.map(|listed| {
             let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
                 let Tailed { bytes, aged } = tail.ignoring(Ignored::Untasked)?;
-                Some(Task::new(output, &bytes, aged))
+                Some(patience.judged(output, &bytes, aged))
             });
             read.collect::<Tasks>().unstopped(&stopped)
         });
@@ -710,24 +702,11 @@ impl Named for Naming<'_> {
 }
 
 impl Queued<'_> {
-    const HEADER: &'static str = "Open items in the queue, then the scheduler's next detail, as JSON lines:";
-
     fn shown(&self) -> Shown {
         let open = self.queue.listed(self.landed, self.naming);
         let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
         let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
         let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
-        let headed = iter::once(format!("{}\n", Queued::HEADER));
-        let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
-        Shown::said(lines.collect::<Vec<String>>().concat())
-    }
-}
-
-impl From<Switch> for Continuation {
-    fn from(active: Switch) -> Continuation {
-        Continuation(match active {
-            Switch::On => Some(Continuing),
-            Switch::Off => None,
-        })
+        Shown::said(Joint::Lines.joining(iter::once(Text::told(&Lead::Queued)).chain(items).chain(next)))
     }
 }

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use pipeline::Measure;
 
 use crate::claims::{Anchor, Item, Mark, Relation};
@@ -54,7 +54,7 @@ impl PortModel {
         let namers: BTreeMap<(Item, Stage), BTreeSet<&Item>> = Measure::total(grouped);
         let crowded = namers.iter().filter(|(_foreign, holders)| holders.len() > 1);
         let shared = crowded.flat_map(|((named, _stage), holding)| {
-            let holders = Text::from(", ").separating(holding.iter().map(|krate| Text::from(*krate)));
+            let holders = Joint::Listed.joining(holding.iter().map(|krate| Text::from(*krate)));
             let twice = Foreign::Shared { named: Text::from(named), holders };
             let declaring = holding.iter().filter_map(|name| by_name.get(name));
             let found = declaring.filter_map(|package| {

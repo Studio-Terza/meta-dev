@@ -5,7 +5,7 @@ use invariants::Ignoring;
 use crate::Bytes;
 use crate::ignored::Ignored;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Size(u64);
 
 impl Size {

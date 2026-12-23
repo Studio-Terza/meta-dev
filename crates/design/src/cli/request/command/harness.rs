@@ -5,25 +5,22 @@ use invariants::Ignoring;
 use machine::{File, List, Refusal};
 
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Given, Place};
-pub use boundary::{Halt, Output, Stopped, Task, Tasks};
+use crate::cli::request::{Given, Place, Spot};
+pub use boundary::{Halt, Output, Patience, Stopped, Tasks};
 
 #[derive(Debug)]
 pub struct Harness;
 
 impl Harness {
-    const TASKS: &'static str = "tasks";
-    const SUBAGENTS: &'static str = "subagents";
-
     pub fn folders(root: Option<&Place>, transcript: &Place) -> Vec<List> {
         let folded = |written: Location| {
             let stem = written.name(Naming::Stem);
             let slug = written.parent().and_then(|folder| folder.name(Naming::Whole));
             let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
-                harness.joined(&Given::new(project.join(session).join(Self::TASKS)))
+                harness.joined(&Given::new(project.join(session))).joined(&Given::told(&Spot::Tasks))
             });
-            let bare = written.renamed(&Renaming::Extension(Text::default()));
-            let subagents = Place::new(bare.join(Self::SUBAGENTS));
+            let bare = Place::new(written.renamed(&Renaming::Extension(Text::default())));
+            let subagents = bare.joined(&Given::told(&Spot::Subagents));
             tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()
         };
         transcript.at(folded)

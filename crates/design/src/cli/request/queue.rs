@@ -424,15 +424,11 @@ impl Stepping for Churning<'_> {
         let queue = Queue { specs: held.specs.into_iter().map(recorded).collect(), ..held };
         let pulls = queue.specs.get(&area).map_or_default(|awaited| awaited.churn.clone());
         let raised = queue.escalations.contains_key(&Scope::Churn(area.clone()));
-        let discussed = pulls.len() >= Churn::DISCUSSED && !raised;
+        let discussed = matches!(pulls.as_slice(), [_, _, ..]) && !raised;
         let escalated =
             if discussed { queue.escalated(None, Cause::Churn(Churn { area, pulls }), from) } else { queue };
         Churning { queue: escalated, from }
     }
-}
-
-impl Churn {
-    const DISCUSSED: usize = 2;
 }
 
 #[derive(Debug)]
@@ -576,10 +572,10 @@ impl Detail {
 }
 
 impl Scope {
-    fn landed(listed: &Listed) -> [Scope; 2] {
+    fn landed(listed: &Listed) -> Vec<Scope> {
         listed.made(|number, _state, _title, headed| {
             let branch = BranchName(headed.clone());
-            [Scope::Target(Target::Pull(number)), Scope::Target(Target::Branch(branch))]
+            vec![Scope::Target(Target::Pull(number)), Scope::Target(Target::Branch(branch))]
         })
     }
 }

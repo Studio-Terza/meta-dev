@@ -1,0 +1,4 @@
+# Seconds between two looks at the clock and the watched file.
+slice = 60
+# Seconds between two progress lines, and the longest a watched file may stay unwritten.
+progress = 1200

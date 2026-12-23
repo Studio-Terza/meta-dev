@@ -33,6 +33,8 @@ notices = [
     "no notice here",
     "",
 ]
+# What a background shell's output file ends with once its command is over.
+exits = ["built\n[exited with code 0]\n", "[killed]", "a [table] and an [open", ""]
 stems = [
     "bjjcy92fd",
     "a26ca09f4c3ef4cfd",

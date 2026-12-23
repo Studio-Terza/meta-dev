@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use file_ports::Text;
+use file_ports::{Joint, Text};
 
 use crate::claims::{Along, Anchor, Item, Kin, Kind, Mark, Relation};
 use crate::finding::{Finding, Line};
@@ -112,11 +112,8 @@ impl PortClaims {
             let (kind, name) = (claim.claimed, &claim.name);
             let sharing = claiming.iter().filter(|other| Overlap::of(other.claim, claim) == Overlap::Shared);
             let holders: BTreeSet<&Text> = sharing.map(|other| &other.package.name).collect();
-            let shared = (holders.len() > 1).then(|| Owned::Shared {
-                kind,
-                name,
-                holders: Text::from(", ").separating(&holders),
-            });
+            let shared =
+                (holders.len() > 1).then(|| Owned::Shared { kind, name, holders: Joint::Listed.joining(&holders) });
             let unnamed = (!named.contains(&Stake::from(*held))).then_some(Owned::Unnamed { kind, name });
             let found = [shared, unnamed].into_iter().flatten().map(|owned| claim.line.found(&owned));
             found.map(|each| package.flagged(Rule::PortClaims, each)).collect::<Vec<Finding>>()

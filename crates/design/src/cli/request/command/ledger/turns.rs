@@ -1,12 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use claude_ports::Model;
 use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use json_derive::Ours;
 use newtype_derive::Measure;
 use number_ports::{Count, Permille};
 use pipeline::{Measure, Pipeline};
+use toml_derive::Configured;
+use toml_ports::Configured;
 use transcript_ports::{MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::Activity;
@@ -98,14 +101,22 @@ struct Unclassified {
     turns_by_trigger: Count,
 }
 
-impl Unclassified {
-    const BY_TRIGGER: Permille = Permille::new(0);
-    const BY_ACTIVITY: Permille = Permille::new(7);
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("bars.toml")]
+struct Bars {
+    turns_per_pull: Count,
+    ci_runs_per_pull: Count,
+    opus: Permille,
+    primary: Permille,
+    untriggered: Permille,
+    unclassed: Permille,
+}
 
-    fn judged(self, turns: Count, calls: Count) -> Result<Outcome, Failure> {
+impl Unclassified {
+    fn judged(self, turns: Count, calls: Count, bars: Bars) -> Result<Outcome, Failure> {
         let shares = [
-            (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), Unclassified::BY_TRIGGER),
-            (Axis::Activity, Permille::of(self.calls_by_activity, calls), Unclassified::BY_ACTIVITY),
+            (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), bars.untriggered),
+            (Axis::Activity, Permille::of(self.calls_by_activity, calls), bars.unclassed),
         ];
         let over = shares.into_iter().find(|(_axis, measured, at_most)| measured > at_most);
         over.map_or(Ok(Outcome::Ledgered), |(axis, measured, at_most)| {
@@ -170,6 +181,7 @@ struct Accounting<'call> {
     worktrees: &'call Worktrees,
     specs: &'call [Spec],
     ran: &'call BTreeMap<PullId, Count>,
+    bars: Bars,
 }
 
 #[derive(Debug)]
@@ -208,7 +220,8 @@ impl Ledger {
         worktrees: &Worktrees,
         specs: &[Spec],
         ran: &BTreeMap<PullId, Count>,
-    ) -> Ledger {
+    ) -> Result<Ledger, Failure> {
+        let bars = Bars::configured().map_err(Failure::Unconfigured)?;
         let used: BTreeMap<&MessageId, Vec<&ToolSpent>> =
             Totals::grouped(tools, |tool| tool.made(|message, _name, _target| message));
         let charged: Vec<Charged<'_>> = calls
@@ -226,7 +239,7 @@ impl Ledger {
         let opening = |charge: &Charged<'_>| charge.call.placed(|_place, held, _trigger, _elapsed| held.cloned());
         let turns =
             charged.chunk_by(|earlier, later| session(earlier) == session(later) && opening(earlier) == opening(later));
-        Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
+        Ok(Accounting { calls, worktrees, specs, ran, bars }.run(turns.map(<[Charged<'_>]>::to_vec)))
     }
 
     pub fn made<Held>(self, built: impl FnOnce(Result<Outcome, Failure>) -> Held) -> Held {
@@ -234,7 +247,7 @@ impl Ledger {
     }
 
     pub fn shown(&self) -> Shown {
-        Shown::said(format_args!("{}\n", Encoded::lines(&self.rows)))
+        self.rows.iter().collect::<Encoded>().shown(Joint::Lines)
     }
 }
 
@@ -252,8 +265,8 @@ impl<'call> Pipeline for Accounting<'call> {
         let turns: Vec<Turn> = billed.iter().filter_map(|turn| Turn::of(turn)).collect();
         let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
         let totals = Totals::of(self.calls, &turns, &every, self.specs);
-        let judged = totals.unclassified.judged(Count::of(&turns), Count::of(self.calls));
-        let targets = Targets::of(&turns, &billed, self.ran);
+        let judged = totals.unclassified.judged(Count::of(&turns), Count::of(self.calls), self.bars);
+        let targets = Targets::of(&turns, &billed, self.ran, self.bars);
         Accounted { turns, totals, targets, judged }
     }
 
@@ -361,20 +374,14 @@ impl Bound<Permille> {
 }
 
 impl Targets {
-    const TURNS_PER_PULL: Count = Count::new(100);
-    const CI_RUNS_PER_PULL: Count = Count::new(3);
-    const OPUS: Permille = Permille::new(500);
-    const PRIMARY: Permille = Permille::new(100);
-    const OPUS_NAMED: &'static str = "opus";
-
-    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>) -> Targets {
+    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>, bars: Bars) -> Targets {
         let primary: BTreeSet<&SessionId> =
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
         let whole = Usage::spent(every.iter().copied());
-        let named = |call: &CallSpent| {
-            call.made(|_message, _session, _at, model| model.to_string().contains(Targets::OPUS_NAMED))
-        };
+        let family = Model::Opus.to_string();
+        let named =
+            |call: &CallSpent| call.made(|_message, _session, _at, model| model.to_string().contains(family.as_str()));
         let led = |call: &CallSpent| call.made(|_message, session, _at, _model| primary.contains(session));
         let opus = Usage::spent(every.iter().copied().filter(|call| named(call)));
         let own = Usage::spent(every.iter().copied().filter(|call| led(call)));
@@ -403,15 +410,15 @@ impl Targets {
                 let ci_runs = ran.get(&pull).copied().unwrap_or_default();
                 PullCost {
                     pull,
-                    turns: Bound::of(taken, Targets::TURNS_PER_PULL),
-                    ci_runs: Bound::of(ci_runs, Targets::CI_RUNS_PER_PULL),
+                    turns: Bound::of(taken, bars.turns_per_pull),
+                    ci_runs: Bound::of(ci_runs, bars.ci_runs_per_pull),
                 }
             })
             .collect();
         Targets {
             pulls,
-            opus: Bound::share(opus, whole, Targets::OPUS),
-            primary: Bound::share(own, whole, Targets::PRIMARY),
+            opus: Bound::share(opus, whole, bars.opus),
+            primary: Bound::share(own, whole, bars.primary),
             context_per_agent_turn: per_turn,
         }
     }

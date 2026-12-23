@@ -60,10 +60,10 @@ impl Barred {
             self.cited.iter().filter_map(|detail| specs.iter().find_map(|spec| spec.entry(detail)).zip(Some(detail)));
         let missed: Vec<Missed> =
             entries.flat_map(|(entry, detail)| entry.missed(detail, &self.viewed, &self.passed)).collect();
-        match (missed.iter().find_map(Missed::unpassed), missed.is_empty()) {
+        match (missed.iter().find_map(Missed::unpassed), missed.as_slice()) {
             (Some(_unpassed), _) => Judgment::Refused(missed),
-            (None, true) => Judgment::Clear,
-            (None, false) => Judgment::Signalled(missed),
+            (None, []) => Judgment::Clear,
+            (None, [_, ..]) => Judgment::Signalled(missed),
         }
     }
 

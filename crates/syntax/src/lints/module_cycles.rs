@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use pipeline::{Edges, Measure};
 
 use crate::claims::{Anchor, Grain, Item, Kin, Kind, Relation};
@@ -109,7 +109,7 @@ impl Crossings<'_> {
     fn finding(&self, cycle: &[&Vec<Named>]) -> Option<Finding> {
         let shown = |module: &[Named]| {
             let steps = [Text::told(&Known::Crate)].into_iter().chain(module.iter().map(Text::from));
-            Text::from("::").separating(steps)
+            Joint::Path.joining(steps)
         };
         let closing = |edge: &Edge| cycle.contains(&&edge.from) && cycle.contains(&&edge.to);
         let first = self.0.iter().filter_map(|(edge, spots)| Some((edge, spots.first()?)));
@@ -120,10 +120,9 @@ impl Crossings<'_> {
             path: spot.path,
             line: spot.line,
         });
-        let listed = Text::from(", ");
         let cyclic = Cyclic::Modules {
-            modules: listed.separating(cycle.iter().map(|module| shown(module))),
-            uses: listed.separating(uses),
+            modules: Joint::Listed.joining(cycle.iter().map(|module| shown(module))),
+            uses: Joint::Listed.joining(uses),
         };
         inside().next().map(|(_edge, spot)| spot.line.found(&cyclic).in_file(Rule::ModuleCycles, spot.path))
     }

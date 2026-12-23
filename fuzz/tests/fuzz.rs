@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::time::Duration;
 
 use console_ports::Argument;
-use file_ports::{Bytes, Location, Text};
+use file_ports::{Bytes, Joint, Location, Text};
 use invariants::{Ignoring, ignored};
 use lint::{Holding, Lint, Root};
 use newtype_derive::Arbitrary;
@@ -217,22 +217,8 @@ impl Input {
 
 impl Syntax {
     fn list(each: Drawn<Text>) -> Drawn<Text> {
-        each.many(LISTED).mapped(|parts| Syntax::joined(&parts, Between::Comma))
+        each.many(LISTED).mapped(|parts| Joint::Listed.joining(parts))
     }
-
-    fn joined(parts: &[Text], between: Between) -> Text {
-        Text::from(<&str>::from(between)).separating(parts)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-enum Between {
-    #[strum(serialize = ", ")]
-    Comma,
-    #[strum(serialize = " ")]
-    Space,
-    #[strum(serialize = "\n")]
-    Line,
 }
 
 impl Rule for Name {
@@ -279,7 +265,7 @@ impl Rule for Function {
             Drawn::of((Name::strategy(), Expression::strategy()))
                 .mapped(|(name, value)| Text::new(format!("let {name} = {value};"))),
         ]);
-        let statements = statement.many(LISTED).mapped(|parts| Syntax::joined(&parts, Between::Space));
+        let statements = statement.many(LISTED).mapped(|parts| Joint::Words.joining(parts));
         let picked = Drawn::of((picked!(ATTRIBUTES), picked!(VISIBILITY)));
         Drawn::of((picked, Name::strategy(), Ty::strategy(), Ty::strategy(), statements)).mapped(
             |((attribute, vis), name, taken, given, body)| {
@@ -304,8 +290,8 @@ impl Rule for Item {
                 .mapped(|(name, ty, value)| Text::new(format!("pub const {name}: {ty} = {value};"))),
         ]);
         Drawn::either(vec![Function::strategy(), declaration, picked!(FLAT)]).nested(NESTING, |inner| {
-            let items = inner.many(LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
-            let members = Function::strategy().many(LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
+            let items = inner.many(LISTED).mapped(|parts| Joint::Rows.joining(parts));
+            let members = Function::strategy().many(LISTED).mapped(|parts| Joint::Rows.joining(parts));
             Drawn::either(vec![
                 Drawn::of((Name::strategy(), items.clone()))
                     .mapped(|(name, body)| Text::new(format!("mod {name} {{ {body} }}"))),
@@ -321,6 +307,6 @@ impl Rule for Item {
 
 impl Rule for File {
     fn strategy() -> Drawn<Text> {
-        Item::strategy().many(ITEMS).mapped(|items| Syntax::joined(&items, Between::Line))
+        Item::strategy().many(ITEMS).mapped(|items| Joint::Rows.joining(items))
     }
 }

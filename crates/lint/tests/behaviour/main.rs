@@ -5,7 +5,7 @@ use std::fmt::Display;
 use console_ports::{Answer, Argument, Exit};
 use dispatch_ports::{Call, Ran as Spoke, SystemShell};
 use failure_derive::Embedded;
-use file_ports::{Bytes, Directory, Disk, Files, Location, Text};
+use file_ports::{Bytes, Directory, Disk, Files, Joint, Location, Text};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root};
 use number_ports::Count;
@@ -81,7 +81,7 @@ fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output(
 #[test]
 fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<Passed, Failed> {
     let shown = SCORED.iter().map(|said| Linted::shown(*said)).collect::<Result<Vec<Text>, Failed>>()?;
-    Goldens::tree().golden(&Location::from("pipelines.txt")).checked(Text::default().separating(shown))
+    Goldens::tree().golden(&Location::from("pipelines.txt")).checked(Joint::Run.joining(shown))
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> R
     let ran = whole.iter().find(|stage| stage.stage == Text::from("run")).map(|stage| stage.micros > Count::default());
     let found = refused.iter().any(|stage| stage.stage == Text::from("find"));
     Passed::all([
-        Goldens::tree().golden(&Location::from("runs.txt")).checked(Text::default().separating(shown)),
+        Goldens::tree().golden(&Location::from("runs.txt")).checked(Joint::Run.joining(shown)),
         Passed::equal(&(ran, found), &(Some(true), true)),
         Passed::equal(&(timing.code, timing.complaint), &(untimed.code, untimed.complaint)),
     ])
@@ -202,7 +202,7 @@ impl Linted {
 
     fn shown(words: impl IntoIterator<Item: Display> + Clone) -> Result<Text, Failed> {
         let Answer { shown, complaint, code } = Linted::ran(words.clone())?;
-        let asked = Text::from(" ").separating(words);
+        let asked = Joint::Words.joining(words);
         Ok(Text::told(&format_args!("$ design lint {asked}\n{code:?}\n--- out\n{shown}--- err\n{complaint}")))
     }
 }

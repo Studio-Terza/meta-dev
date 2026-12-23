@@ -48,6 +48,28 @@ enum Unstepped {
     Stem(Text),
 }
 
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Output {
+    #[token("[exited with code")]
+    #[token("[killed]")]
+    Trailer,
+    #[regex(r"[^\[]+")]
+    Printed,
+    #[token("[")]
+    Open,
+}
+
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runner {
+    #[regex("b.*", allow_greedy = true)]
+    Shell,
+    #[regex("a.*", allow_greedy = true)]
+    Agent,
+}
+
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Exited;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Named {
     id: Text,
@@ -77,6 +99,23 @@ impl Grammar for TaskNotice {
 impl TaskNotice {
     pub fn made<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
         built(&self.0)
+    }
+}
+
+impl Grammar for Runner {
+    type Unread = Unread;
+
+    fn parsed(file: &Text) -> Result<Runner, Unread> {
+        Whole::sole(file).ok_or(Unread)
+    }
+}
+
+impl Grammar for Exited {
+    type Unread = Unread;
+
+    fn parsed(printed: &Text) -> Result<Exited, Unread> {
+        let mut pieces = Output::lexer(printed.as_ref());
+        pieces.any(|piece| piece == Ok(Output::Trailer)).then_some(Exited).ok_or(Unread)
     }
 }
 

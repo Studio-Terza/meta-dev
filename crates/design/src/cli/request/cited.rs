@@ -1,6 +1,8 @@
 use design_messages::{DetailId, Said};
 use file_ports::Text;
+use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
+use grammar::stamp::Short;
 use json_derive::Ours;
 use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
@@ -32,7 +34,7 @@ pub(crate) struct Unprojected;
 pub(crate) struct MessageRef(Text);
 
 #[derive(Debug, thiserror::Error)]
-#[error("a message id is eight or more hexadecimal digits")]
+#[error("a message id is its first eight hexadecimal digits, or the whole id")]
 pub(crate) struct Unreferenced;
 
 impl Detail {
@@ -83,8 +85,6 @@ impl Delivered {
 }
 
 impl MessageRef {
-    const SHORTEST: usize = 8;
-
     pub fn found<'said>(&self, owners: &'said [Said]) -> Option<&'said Said> {
         let short: &str = self.0.as_ref();
         let prefixed = |uuid: &Uuid| uuid.said(|whole| whole.as_ref().get(..short.len()) == Some(short));
@@ -96,9 +96,7 @@ impl Checked for MessageRef {
     type Error = Unreferenced;
 
     fn checked(text: &Self::Inner) -> Result<Passed, Unreferenced> {
-        let spelled: &str = text.as_ref();
-        let hexadecimal = spelled.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && spelled.len() >= MessageRef::SHORTEST).then_some(Passed).ok_or(Unreferenced)
+        Short::read(text).map(|_short| Passed).ok_or(Unreferenced)
     }
 }
 

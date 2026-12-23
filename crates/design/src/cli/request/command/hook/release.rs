@@ -2,7 +2,7 @@ mod boundary;
 mod follow;
 
 use console_ports::Shown;
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use gh_ports::PullNumber;
 use machine::{Answerer, Boxed, Driven, Ended, Played, Read, Refusal, Tape};
 use machine_derive::{Driven, Edge, State};
@@ -42,7 +42,11 @@ enum Started {
 #[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Reply, Failure>>, by = Released::told)]
 struct Released(PullNumber);
 
-#[derive(json_derive::Ours, serde::Serialize, Debug)]
+#[derive(json_derive::Ours, serde::Serialize, derive_more::Display, Debug)]
+#[display(
+    "The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed \
+     outright, otherwise the plan's steps follow, each with how it was carried."
+)]
 struct Unsettled {
     merged: PullNumber,
     failed: Option<Reason>,
@@ -105,19 +109,16 @@ impl Released {
                 None => Reply::Pass(Outcome::Released),
             },
             Ok(done) => Unsettled { merged: pull, failed: None }.blocked(&done.shown()),
-            Err(failure) => Unsettled { merged: pull, failed: Some(Reason::of(&failure)) }.blocked(&Shown::said("")),
+            Err(failure) => Unsettled { merged: pull, failed: Some(Reason::of(&failure)) }.blocked(&Shown::default()),
         }))
     }
 }
 
 impl Unsettled {
     fn blocked(&self, steps: &Shown) -> Reply {
-        let told = Encoded::told(&Shown::said(Unsettled::TOLD), [self]);
-        Reply::Block { reason: Shown::said(format_args!("{told}\n{steps}")) }
+        let told = [Encoded::of(self).under(self), steps.clone()];
+        Reply::Block { reason: Shown::said(Joint::Rows.joining(told)) }
     }
-
-    const TOLD: &'static str = "The reconcile after merging the pull request below did not carry out its plan: \
-         failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.";
 }
 
 #[derive(State, Debug)]
@@ -152,7 +153,7 @@ impl<'ground> Merging<'ground> {
             Some((typed, Err(read))) => {
                 let misread =
                     Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Reason::of(&read) };
-                Reply::Block { reason: Encoded::lines([&misread]) }
+                Reply::Block { reason: Encoded::of(&misread).shown(Joint::Rows) }
             }
             Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),
         }))

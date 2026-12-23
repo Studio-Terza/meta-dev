@@ -12,7 +12,7 @@ use transcript_ports::{ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
-use super::place::{Format, Given, Place, Root};
+use super::place::{Format, Given, Place, Root, Spot};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
@@ -49,34 +49,25 @@ pub enum Homed {
     Agent,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kept {
+    #[strum(serialize = ".meta/design.sqlite")]
     Store,
+    #[strum(serialize = ".meta/agents")]
     Agents,
+    #[strum(serialize = ".meta/local.toml")]
     Local,
+    #[strum(serialize = ".claude/settings.local.json")]
     Settings,
+    #[strum(serialize = ".meta/rulings.json")]
     Tree,
+    #[strum(serialize = ".meta/agents/recall-rulings.json")]
     Sapling,
+    #[strum(serialize = ".meta/reconcile.lock")]
     Reconcile,
 }
 
 impl Ground {
-    const META: &'static str = ".meta";
-    const STORE: &'static str = "design.sqlite";
-    const AGENTS: &'static str = "agents";
-    const LOCAL: &'static str = "local.toml";
-    const TREE: &'static str = "rulings.json";
-    const SAPLING: &'static str = "agents/recall-rulings.json";
-    const RECONCILE: &'static str = "reconcile.lock";
-    const CLAUDE: &'static str = ".claude";
-    const PROJECTS: &'static str = "projects";
-    const SETTINGS: &'static str = "settings.local.json";
-    const TRANSCRIPT: &'static str = "jsonl";
-    const SUBAGENTS: &'static str = "subagents";
-    const MEMORY: &'static str = "memory";
-    const AGENTS_FOLDER: &'static str = "Library/LaunchAgents";
-    const LISTED: &'static str = "plist";
-
     pub fn new(
         variables: Variables,
         now: Wall,
@@ -92,9 +83,8 @@ impl Ground {
         }?;
         let root = chosen.normalised();
         let slug = root.at(|at| ProjectSlug::from(&at));
-        let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(&Text::told(&slug));
         Ok(Ground {
-            transcripts: Root::of(&home.joined(&Given::new(projects))),
+            transcripts: Root::of(&home.joined(&Given::told(&Spot::Project(&slug)))),
             workspace: Root::of(&root),
             harness: harness.map(|given| Root::of(&home.joined(given))),
             home: Root::of(&home),
@@ -115,7 +105,7 @@ impl Ground {
         let file = self.resolved(given);
         let queue = local.queue.as_ref().map(|queue| self.resolved(queue));
         let specs = local.specs.as_ref().map(|specs| self.resolved(specs));
-        let spec = specs.filter(|folder| file.parent().as_ref() == Some(folder) && file.format() == Format::Toml);
+        let spec = specs.filter(|folder| file.parent().as_ref() == Some(folder) && file.format() == Some(Format::Toml));
         if file == self.kept(Kept::Local) {
             Some(Typed::Local)
         } else if queue.as_ref() == Some(&file) {
@@ -128,36 +118,30 @@ impl Ground {
     pub fn listing(&self, transcripts: Transcripts) -> List {
         match transcripts {
             Transcripts::Workspace => List(self.transcripts.placed().file()),
-            Transcripts::Every => {
-                let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
-                List(self.home.joined(&Given::new(projects)).file())
-            }
+            Transcripts::Every => List(self.home.joined(&Given::told(&Spot::Projects)).file()),
         }
     }
 
     pub fn subagents(entry: &File) -> Option<List> {
         entry.at(|at| {
             let folded = at.name(Naming::Extension).is_none();
-            folded.then(|| List(File::new(at.join(Ground::SUBAGENTS))))
+            folded.then(|| List(Place::new(at).joined(&Given::told(&Spot::Subagents)).file()))
         })
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
-        self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
+        self.transcripts.joined(&Given::told(&Spot::Transcript(session)))
     }
 
     pub fn homed(&self, homed: Homed) -> Place {
         match homed {
-            Homed::Memory => self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY))),
-            Homed::Agent => {
-                let file = format!("{}.{}", Label::Reconcile, Ground::LISTED);
-                self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
-            }
+            Homed::Memory => self.transcripts.joined(&Given::told(&Spot::Memory)),
+            Homed::Agent => self.home.joined(&Given::told(&Spot::LaunchAgent(Label::Reconcile))),
         }
     }
 
     pub fn kept(&self, kept: Kept) -> Place {
-        self.workspace.joined(&kept.within())
+        self.workspace.joined(&Given::told(&kept))
     }
 
     pub fn workspace(&self) -> Place {
@@ -208,20 +192,5 @@ impl Stepping for Joining {
 
     fn stepped(self, step: Given) -> Joining {
         Joining(self.0.joined(&step))
-    }
-}
-
-impl Kept {
-    pub fn within(self) -> Given {
-        let (folder, name) = match self {
-            Kept::Store => (Ground::META, Ground::STORE),
-            Kept::Agents => (Ground::META, Ground::AGENTS),
-            Kept::Local => (Ground::META, Ground::LOCAL),
-            Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
-            Kept::Tree => (Ground::META, Ground::TREE),
-            Kept::Sapling => (Ground::META, Ground::SAPLING),
-            Kept::Reconcile => (Ground::META, Ground::RECONCILE),
-        };
-        Given::new(Location::from(folder).join(name))
     }
 }

@@ -43,14 +43,18 @@ notice "<task-id></task-id>": None
 notice "<task-id>open": None
 notice "no notice here": None
 notice "": None
-stem "bjjcy92fd": Some([Some("bjjcy92fd"), None])
-stem "a26ca09f4c3ef4cfd": Some([Some("a26ca09f4c3ef4cfd"), None])
-stem "agent-a26ca09f4c3ef4cfd": Some([Some("a26ca09f4c3ef4cfd"), None])
-stem "agent-anoskip-0bb9aacb9e503d6c": Some([Some("anoskip-0bb9aacb9e503d6c"), Some("noskip")])
-stem "agent-ab0-sample-83f6552a698d193e": Some([Some("ab0-sample-83f6552a698d193e"), Some("b0-sample")])
-stem "agent-abusy": Some([Some("agent-abusy"), None])
-stem "a/b": None
-stem "": None
+stem "bjjcy92fd": Some([Some("bjjcy92fd"), None]) Some(Shell)
+stem "a26ca09f4c3ef4cfd": Some([Some("a26ca09f4c3ef4cfd"), None]) Some(Agent)
+stem "agent-a26ca09f4c3ef4cfd": Some([Some("a26ca09f4c3ef4cfd"), None]) Some(Agent)
+stem "agent-anoskip-0bb9aacb9e503d6c": Some([Some("anoskip-0bb9aacb9e503d6c"), Some("noskip")]) Some(Agent)
+stem "agent-ab0-sample-83f6552a698d193e": Some([Some("ab0-sample-83f6552a698d193e"), Some("b0-sample")]) Some(Agent)
+stem "agent-abusy": Some([Some("agent-abusy"), None]) Some(Agent)
+stem "a/b": None Some(Agent)
+stem "": None None
+exit "built\n[exited with code 0]\n": Some(Exited)
+exit "[killed]": Some(Exited)
+exit "a [table] and an [open": None
+exit "": None
 served "mcp__tempo-prod__traceql-search": Some(Served { verb: "traceql" })
 served "mcp__claude_ai_Linear__save_issue": Some(Served { verb: "save" })
 served "mcp__far__get": Some(Served { verb: "get" })
@@ -534,15 +538,15 @@ remote "Studio-Terza/basho": None
 remote "https://github.com/Studio-Terza/basho.git/extra": None
 remote "https://github.com/Studio-Terza\n": None
 remote "": None
-memory "---\nname: raw-urls\ndescription: Write raw URLs\nmetadata:\n  node_type: memory\n  type: feedback\n---\n\nOwner: \"never hyperlink\".\n": Some(Memory { name: "raw-urls", description: "Write raw URLs", kind: "feedback", body: "\nOwner: \"never hyperlink\".\n" })
-memory "---\nname: kit\ndescription: Camera\nmetadata:\n  type: reference\n---\nbody": Some(Memory { name: "kit", description: "Camera", kind: "reference", body: "body\n" })
+memory "---\nname: raw-urls\ndescription: Write raw URLs\nmetadata:\n  node_type: memory\n  type: feedback\n---\n\nOwner: \"never hyperlink\".\n": Some(Memory { name: "raw-urls", description: "Write raw URLs", kind: Feedback, body: "\nOwner: \"never hyperlink\".\n" })
+memory "---\nname: kit\ndescription: Camera\nmetadata:\n  type: reference\n---\nbody": Some(Memory { name: "kit", description: "Camera", kind: Reference, body: "body\n" })
 memory "---\nname: no-type\ndescription: d\n---\nbody\n": None
 memory "---\nname: open\ndescription: d\n  type: feedback\n": None
 memory "name: unfenced\ndescription: d\n  type: feedback\n---\n": None
 memory "": None
 citations "Owner 2026-11-16 (5cac85ba): \"never hyperlink, always write the raw url\".": Some(Citations { shorts: ["5cac85ba"], quoted: ["never hyperlink, always write the raw url"] })
 citations "Session 800f3fae-9070-4428 and deadbeef12 and abcdef0 and \"open quote\nnext line\"": Some(Citations { shorts: ["800f3fae"], quoted: [] })
-citations "\"a\" \"\" 0123abcd": Some(Citations { shorts: ["0123abcd"], quoted: ["a"] })
+citations "\"a\" \"\" 0123abcd": Some(Citations { shorts: ["0123abcd"], quoted: [] })
 citations "": Some(Citations { shorts: [], quoted: [] })
 stamp "2026-12-07T08:27:00Z": Some("2026-12-07")
 stamp "2026-12-07T08:27:00.123Z": Some("2026-12-07")

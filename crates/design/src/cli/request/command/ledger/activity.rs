@@ -396,11 +396,11 @@ impl Activity {
     pub fn of(tools: &[&ToolSpent]) -> Activity {
         let kinds: BTreeSet<Activity> = tools.iter().flat_map(|tool| Activity::used(tool)).collect();
         let unclassified = kinds.iter().find(|kind| matches!(kind, Activity::Unclassified(_)));
-        match (unclassified, kinds.first(), kinds.len()) {
-            (Some(unknown), _, _) => unknown.clone(),
-            (None, None, _) => Activity::Reason,
-            (None, Some(one), 1) => one.clone(),
-            (None, Some(_), _) => Activity::Mixed,
+        match (unclassified, kinds.iter().collect::<Vec<&Activity>>().as_slice()) {
+            (Some(unknown), _) => unknown.clone(),
+            (None, []) => Activity::Reason,
+            (None, [one]) => (*one).clone(),
+            (None, [_, _, ..]) => Activity::Mixed,
         }
     }
 

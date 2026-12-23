@@ -3,7 +3,7 @@
 use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use failure_derive::Embedded;
-use file_ports::{Bytes, Location, Text};
+use file_ports::{Bytes, Joint, Location, Text};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
@@ -108,7 +108,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Fai
     let fixture = Goldens::read(&Location::from("lines.jsonl"))?;
     let read = Read::complete(&Bytes::from(&fixture), Cursor::default());
     let shown = read.into_iter().flat_map(Transcript::shown).map(|class| format!("{class}\n"));
-    Goldens::tree().golden(&Location::from("lines.txt")).checked(Text::default().separating(shown))
+    Goldens::tree().golden(&Location::from("lines.txt")).checked(Joint::Run.joining(shown))
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
     );
     let trailing = format!("{{\"type\":\"attachment\",{head},\"attachment\":{{\"type\":\"prompt_snapshot\"}}}}\n");
     let asked = format!("{{\"type\":\"user\",{head},\"message\":{{\"content\":\"and again\"}}}}\n");
-    let turn = |entries: &[&String]| Turn::from(&Text::default().separating(entries));
+    let turn = |entries: &[&String]| Turn::from(&Joint::Run.joining(entries));
     Passed::all([
         Passed::equal(&turn(&[&ended]), &Turn::Ended),
         Passed::equal(&turn(&[&ended, &trailing, &trailing]), &Turn::Ended),
@@ -171,7 +171,7 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
 
 #[test]
 fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<Passed, Failed> {
-    let said = |words: usize| Body::try_new(Text::from(" ").separating(["yes"; 16].iter().take(words)));
+    let said = |words: usize| Body::try_new(Joint::Words.joining(["yes"; 16].iter().take(words)));
     let lead = Body::try_new(Text::from("The sweep is green. Shall I merge it now?"))?;
     let answered = |words: usize| {
         said(words).and_then(|reply| reply.answered(Some(&lead))).map(|asked| asked.map(|body| body.to_string()))

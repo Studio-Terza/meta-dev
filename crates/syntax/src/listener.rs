@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::{mem, slice};
 
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use invariants::Ignoring;
 use number_ports::{Count, Ordinal};
 use pipeline::{Gathered, Measure};
@@ -230,7 +230,7 @@ impl Listener {
                 Constructor::Named(spelling) => self.module().below(leaf.spoken, &spelling.names),
                 Constructor::Builtin(built) => built.item(leaf.spoken),
             };
-            let spelled = Text::from("::").separating(item.spelled(Grain::Whole));
+            let spelled = Joint::Path.joining(item.spelled(Grain::Whole));
             Step::of(leaf.spoken, &Named::from(spelled.as_ref()))
         });
         node.stepping(argued)

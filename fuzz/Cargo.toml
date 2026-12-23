@@ -27,7 +27,6 @@ newtype-derive = { path = "../crates/newtype-derive" }
 number-ports = { path = "../crates/number-ports" }
 pipeline = { path = "../crates/pipeline" }
 proptest.workspace = true
-strum.workspace = true
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }
 

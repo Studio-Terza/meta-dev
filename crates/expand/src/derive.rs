@@ -1,5 +1,6 @@
 use file_ports::{Files, Location};
 
+use crate::configured::Configured;
 use crate::expansion::{Embedding, Expansion};
 use crate::machine::{Edge, Keyed, Next, Patch, Step};
 use crate::measured::Measured;
@@ -40,6 +41,7 @@ pub enum Derive {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Embed {
+    Configured,
     Schema,
     Statement,
     Tree,
@@ -79,6 +81,7 @@ impl Embed {
     #[must_use]
     pub fn embedded(self, written: &Written, files: &impl Files, base: &Location) -> Written {
         Written::from(written.read().and_then(|item| match self {
+            Embed::Configured => Configured::embedding(item, files, base),
             Embed::Schema => Schema::embedding(item, files, base),
             Embed::Statement => Statement::embedding(item, files, base),
             Embed::Tree => Embedded::embedding(item, files, base),

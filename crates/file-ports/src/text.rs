@@ -23,6 +23,9 @@ pub struct Text(String);
 pub enum Joint {
     Run,
     Words,
+    Listed,
+    Path,
+    Rows,
     Lines,
 }
 
@@ -33,6 +36,9 @@ impl Joint {
         Text(match self {
             Joint::Run => told.concat(),
             Joint::Words => told.join(" "),
+            Joint::Listed => told.join(", "),
+            Joint::Path => told.join("::"),
+            Joint::Rows => told.join("\n"),
             Joint::Lines => told.iter().map(|line| format!("{line}\n")).collect::<Vec<String>>().concat(),
         })
     }
@@ -47,12 +53,6 @@ impl Text {
     #[must_use]
     pub fn told(said: &(impl Display + ?Sized)) -> Text {
         Text(said.to_string())
-    }
-
-    #[must_use]
-    pub fn separating(&self, parts: impl IntoIterator<Item: Display>) -> Text {
-        let spelled: Vec<String> = parts.into_iter().map(|part| part.to_string()).collect();
-        Text(spelled.join(&self.0))
     }
 }
 

@@ -5,7 +5,7 @@ mod walk;
 
 use std::str::FromStr;
 
-use file_ports::{Location, Rooting, Text};
+use file_ports::{Joint, Location, Rooting, Text};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
 
@@ -207,7 +207,7 @@ impl Plain {
 
 impl Ran {
     pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
-        built(&Text::from(" ").separating([&self.program].into_iter().chain(self.spoken.first())))
+        built(&Joint::Words.joining([&self.program].into_iter().chain(self.spoken.first())))
     }
 
     #[must_use]

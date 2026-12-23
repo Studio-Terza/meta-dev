@@ -1,10 +1,11 @@
-use console_ports::Shown;
-use file_ports::Size;
+use file_ports::{Joint, Size};
 use json_derive::Ours;
 use machine::{Answerer, Driven, Ended, Played, Refusal, Say, Tail, Tailed, Tape};
 use machine_derive::{Driven, State};
 use number_ports::Count;
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Unit, Wall};
+use toml_derive::Configured;
+use toml_ports::Configured;
 
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -24,8 +25,16 @@ pub struct Growing {
     log: Given,
 }
 
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("wait.toml")]
+struct Pace {
+    slice: Timeout,
+    progress: Timeout,
+}
+
 #[derive(Clone, Debug)]
 struct Watch {
+    pace: Pace,
     deadline: Deadline,
     told: Wall,
     start: Wall,
@@ -59,15 +68,19 @@ impl Growing {
 impl Waiting {
     pub fn waited<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let start = tape.made(|now| now);
-        let watch = match self {
-            Waiting::Until(wall) => Watch { deadline: Deadline::new(wall), told: start, start, log: None },
-            Waiting::For(span) => Watch { deadline: Deadline::after(start, span), told: start, start, log: None },
-            Waiting::Growing(Growing { span, log }) => {
-                let watched = ground.resolved(&log);
-                Watch { deadline: Deadline::after(start, span), told: start, start, log: Some(watched) }
+        match Pace::configured() {
+            Ok(pace) => {
+                let (deadline, log) = match self {
+                    Waiting::Until(wall) => (Deadline::new(wall), None),
+                    Waiting::For(span) => (Deadline::after(start, span), None),
+                    Waiting::Growing(Growing { span, log }) => {
+                        (Deadline::after(start, span), Some(ground.resolved(&log)))
+                    }
+                };
+                Watch { pace, deadline, told: start, start, log }.watched(start).driven(tape)
             }
-        };
-        watch.watched(start).driven(tape)
+            Err(unread) => Ended(Err(Failure::Unconfigured(unread))).driven(tape),
+        }
     }
 }
 
@@ -92,23 +105,20 @@ struct Pausing {
 }
 
 impl Watch {
-    const SLICE: Timeout = Timeout::new(60);
-    const PROGRESS: Timeout = Timeout::new(20 * 60);
-
     fn watched(self, now: Wall) -> Watched {
         match self.deadline.due(now) {
             Due::Passed => {
                 let waited = Waited { waited: now.since(self.start).whole(Unit::Seconds) };
-                let said = Shown::said(format_args!("{}\n", Encoded::lines([&waited])));
+                let said = Encoded::of(&waited).shown(Joint::Lines);
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
                 let left = self.deadline.left(now);
-                let pause = Pause::within(left, Watch::SLICE);
-                let tails = self.log.iter().map(|log| Tail(log.file(), Size::new(0), Watch::PROGRESS)).collect();
+                let pause = Pause::within(left, self.pace.slice);
+                let tails = self.log.iter().map(|log| Tail(log.file(), Size::default(), self.pace.progress)).collect();
                 match Deadline::new(self.told).due(now) {
                     Due::Passed => {
-                        let said = Say(Encoded::lines([&Left { left: left.whole(Unit::Seconds) }]));
+                        let said = Say(Encoded::of(&Left { left: left.whole(Unit::Seconds) }).shown(Joint::Rows));
                         Watched::Telling(Telling { said, pause, tails, watch: self })
                     }
                     Due::Pending => Watched::Pausing(Pausing { pause, tails, watch: self }),
@@ -118,15 +128,14 @@ impl Watch {
     }
 
     fn telling(Telling { pause, tails, watch, .. }: Telling, now: Wall) -> Pausing {
-        let told = Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch };
+        let told = Watch { told: now.after(Elapsed::from(watch.pace.progress)), ..watch };
         Pausing { pause, tails, watch: told }
     }
 
     fn pausing(Pausing { watch, .. }: Pausing, now: Wall, read: Vec<Result<Tailed, Refusal>>) -> Watched {
-        let quiet = Elapsed::from(Watch::PROGRESS);
-        let silent = |heard: Result<Tailed, Refusal>| match heard {
-            Ok(tailed) => tailed.aged.touched >= quiet,
-            Err(_gone) => true,
+        let silent = |heard: Result<Tailed, Refusal>| {
+            let touched = heard.map(|tailed| Due::within(tailed.aged.touched, watch.pace.progress));
+            matches!(touched, Ok(Due::Passed) | Err(_))
         };
         let stalled = read.into_iter().any(silent).then(|| watch.log.clone()).flatten();
         match stalled {

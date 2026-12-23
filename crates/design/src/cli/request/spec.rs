@@ -266,12 +266,10 @@ impl Missed {
 impl Lane {
     #[must_use]
     pub fn turn(last: Option<Lane>, ready: &[Lane]) -> Option<Lane> {
-        let core = ready.contains(&Lane::Core);
-        let thesis = ready.contains(&Lane::Thesis);
-        match (last, core, thesis) {
-            (Some(Lane::Core), _, true) | (_, false, true) => Some(Lane::Thesis),
-            (_, true, _) => Some(Lane::Core),
-            (_, false, false) => ready.contains(&Lane::Secondary).then_some(Lane::Secondary),
-        }
+        let preferred = match last {
+            Some(Lane::Core) => [Lane::Thesis, Lane::Core, Lane::Secondary],
+            Some(Lane::Thesis | Lane::Secondary) | None => [Lane::Core, Lane::Thesis, Lane::Secondary],
+        };
+        preferred.into_iter().find(|lane| ready.contains(lane))
     }
 }

@@ -7,7 +7,7 @@ use test_failure::{Embedded, Failed, Passed};
 
 use console_ports::{Answer, Argument, Exit, Rehearsed, Variable};
 use design::{Built, Cli, Failure};
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use machine::{Answered, Asked, File};
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
@@ -62,7 +62,7 @@ impl Home {
         let built = Built::new(step.built.as_ref().and_then(|head| head.to_string().parse().into_iter().next()));
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
-        let calls = Text::default().separating(leaves.map(|leaf| Home::leaf(&leaf)));
+        let calls = Joint::Run.joining(leaves.map(|leaf| Home::leaf(&leaf)));
         uttered.made(|shown, outcome| {
             let ended = outcome.map_err(|failure: Failure| failure.to_string());
             let answer = Answer::from(ended.clone().map(|_done| Answer::from(Exit::Clean)));
@@ -113,10 +113,10 @@ impl Story {
     fn shown(&self, home: &Home) -> impl Display {
         fmt::from_fn(|shown| {
             let steps = self.step.iter().map(|step| {
-                let words = Text::from(" ").separating(&step.words);
+                let words = Joint::Words.joining(&step.words);
                 format!("$ {words} < {}\n{}", step.input, home.heard(step))
             });
-            writeln!(shown, "## {}\n{}", self.name, Text::default().separating(steps))
+            writeln!(shown, "## {}\n{}", self.name, Joint::Run.joining(steps))
         })
     }
 }
@@ -127,5 +127,5 @@ fn every_story_says_what_its_golden_says() -> Result<Passed, Failed> {
     let home = Home { at: START.parse()? };
     let Stories { story } = goldens.cases(&Location::from("stories.toml"))?;
     let shown = story.iter().map(|told| told.shown(&home));
-    goldens.golden(&Location::from("stories.txt")).checked(Text::default().separating(shown))
+    goldens.golden(&Location::from("stories.txt")).checked(Joint::Run.joining(shown))
 }

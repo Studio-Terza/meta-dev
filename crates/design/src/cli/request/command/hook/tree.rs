@@ -1,7 +1,5 @@
 mod boundary;
 
-use std::ops::Not;
-
 use claude_ports::{Long, Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
@@ -9,6 +7,7 @@ use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Refusal, Write, Written};
 use machine_derive::{Driven, State};
+use number_ports::Count;
 use pipeline::Measure;
 use transcript_ports::Body;
 
@@ -152,10 +151,10 @@ impl Grove {
         K::Next: Driven,
     {
         let Building { planted, slice, rest, scratch, then, .. } = state;
-        let halves = slice.split_at_checked(slice.len() / 2).filter(|(front, _back)| front.is_empty().not());
-        match (planted.grown(&built, &slice), halves) {
-            (None, Some((front, back))) => {
-                let slices: Vec<Vec<Said>> = [front.to_vec(), back.to_vec()].into_iter().chain(rest).collect();
+        let halves = Count::of(&slice).half().chunked(&slice);
+        match (planted.grown(&built, &slice), halves.as_slice()) {
+            (None, [_front, _back]) => {
+                let slices: Vec<Vec<Said>> = halves.into_iter().chain(rest).collect();
                 Grove::grown(planted, &slices, &scratch, then)
             }
             (grown, _halves) => Grove::grown(planted.kept(built, grown), &rest, &scratch, then),
@@ -207,7 +206,8 @@ impl Grove {
             .and_then(Growth::heard)
             .map(|growth| tree.clone().grown(growth, fresh));
         let searching = Unread::heard(searched, picked.as_ref());
-        let unread = attached.map_or(searching, |reply| searching.joined(Unread::heard(reply, grown.as_ref())));
+        let attaching = attached.map(|reply| Unread::heard(reply, grown.as_ref()));
+        let unread = Unread::total([searching].into_iter().chain(attaching));
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
         let reading = asked.reading(&Tree::among(said, fresh), scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));

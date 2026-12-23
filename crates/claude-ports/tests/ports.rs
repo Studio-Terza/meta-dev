@@ -1,37 +1,39 @@
-use claude_ports::Reply;
+use claude_ports::{Prompt, Reply};
 use dispatch_ports::Started;
 use file_ports::Text;
-use json_ports::Grammar;
-
-struct Printed;
-
-impl Printed {
-    const RESULT: &'static str = r#"{"subtype":"success","result":"the reply claude printed"}"#;
-
-    fn read(printed: &Text) -> Text {
-        match Reply::parsed(printed) {
-            Ok(reply) => reply.said(|said| Text::told(&format_args!("said: {said}"))),
-            Err(why) => Text::told(&format_args!("refused: {why}")),
-        }
-    }
-}
+use json_ports::{Grammar, Json};
+use number_ports::Count;
 
 #[test]
-fn a_reply_is_the_result_of_a_run_that_succeeded_and_was_not_an_error() {
-    let read = |printed: &str| Printed::read(&Text::from(printed));
-    assert_eq!(read(Printed::RESULT), Text::from("said: the reply claude printed"));
-    assert_eq!(read(r#"{"subtype":"success","is_error":false,"result":""}"#), Text::from("said: "));
+fn a_reply_lists_what_the_json_list_in_its_result_holds_whatever_prose_surrounds_it() {
+    let listed = |result: &str| {
+        let json = Json::Compact.written(&Text::from(result)).into_iter().next().unwrap_or_default();
+        let printed = Text::new(format!(r#"{{"subtype":"success","is_error":false,"result":{json}}}"#));
+        let reply = Reply::parsed(&printed).into_iter().next();
+        reply.and_then(|heard| heard.listed::<Count>().into_iter().next())
+    };
+    let numbers = |numbers: [usize; 2]| Some(numbers.map(Count::new).to_vec());
+    assert_eq!(listed("[1, 2]"), numbers([1, 2]));
+    assert_eq!(listed("Here:\n```json\n[3, 4]\n```"), numbers([3, 4]));
+    assert_eq!(listed("[]"), Some(vec![]));
+    assert_eq!(["", "none", "[1", "1]", "] [", "[one]"].map(listed), [(); 6].map(|()| None));
 }
 
 #[test]
 fn a_run_that_errored_said_nothing_or_printed_no_result_replies_with_why() {
-    let read = |printed: &str| Printed::read(&Text::from(printed));
-    let errored = Text::from("refused: claude's result is an error");
-    let unsucceeded = Text::from("refused: claude's result is not a success");
-    assert_eq!(read(r#"{"subtype":"success","is_error":true,"result":"said"}"#), errored);
-    assert_eq!(read(r#"{"subtype":"success"}"#), unsucceeded);
-    assert_eq!(read(r#"{"subtype":"error_during_execution","result":"said"}"#), unsucceeded);
-    assert_eq!(read("not the result json"), Text::from("refused: claude's output is not its JSON result"));
+    let refused = |printed: &str| Reply::parsed(&Text::from(printed)).map(|_reply| ()).map_err(|why| why.to_string());
+    let errored = Err("claude's result is an error".to_owned());
+    let unsucceeded = Err("claude's result is not a success".to_owned());
+    assert_eq!(refused(r#"{"subtype":"success","is_error":true,"result":"[1]"}"#), errored);
+    assert_eq!(refused(r#"{"subtype":"success"}"#), unsucceeded);
+    assert_eq!(refused(r#"{"subtype":"error_during_execution","result":"[1]"}"#), unsucceeded);
+    assert_eq!(refused("not the result json"), Err("claude's output is not its JSON result".to_owned()));
+}
+
+#[test]
+fn a_text_past_what_the_model_can_read_takes_one_call_more() {
+    let calls = |letters: usize| Prompt::calls(&Text::new("a".repeat(letters)));
+    assert_eq!([1, 2_000_000, 2_000_001].map(calls), [1, 1, 2].map(Count::new));
 }
 
 #[test]

@@ -341,11 +341,12 @@ impl Resolved {
         colour.first().map(|held| self.item(*held))
     }
 
-    pub(crate) fn author(&self, above: Id) -> Author {
-        match self.worn(above).map(|item| self.affordances.own.contains(&item.crated(Grain::Whole))) {
-            Some(false) => Author::Theirs,
-            Some(true) | None => Author::Ours,
-        }
+    pub(crate) fn author(&self, held: Id) -> Author {
+        let item = self.worn(held).unwrap_or_else(|| self.item(held));
+        let shapes = matches!(self.standard(held), Some(Standard::Unit | Standard::Never));
+        let projected = item.steps().iter().any(|step| Kind::from(step) == Kind::Local);
+        let owned = self.affordances.own.contains(&item.crated(Grain::Whole));
+        if shapes || projected || owned { Author::Ours } else { Author::Theirs }
     }
 
     pub(crate) fn receiver(&self, method: Id) -> Option<Mark> {
