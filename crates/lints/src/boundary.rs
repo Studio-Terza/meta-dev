@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use claims::{Item, Kind, Mark};
+use claims::{Item, Kind, Mark, Trim};
 use graph::{Author, Id, Resolved, Slot};
 use workspace::{Charter, Package};
 
@@ -37,11 +37,13 @@ impl<'held> Boundary<'held> {
     pub(crate) fn of(graph: &'held Resolved, packages: &'held [Arc<Package>]) -> Boundary<'held> {
         let wrapping = graph.owners().filter(|owned| Wrapping::of(graph, owned.owner) == Wrapping::Newtype);
         let constructing = wrapping.flat_map(|owned| {
+            let declared = graph.item(owned.owner).node(Trim::Declared);
             let detached = owned.members.iter().map(|member| member.method);
             detached.filter(move |method| {
                 let given = graph.given(*method);
                 graph.receiver(*method) == Some(Mark::Detached)
-                    && given.is_some_and(|slot| slot.named().any(|held| held == owned.owner))
+                    && given
+                        .is_some_and(|slot| slot.named().any(|held| graph.item(held).node(Trim::Declared) == declared))
             })
         });
         Boundary {

@@ -1,4 +1,7 @@
+use std::str::FromStr;
+
 use file_ports::Text;
+use golden::Marker;
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
@@ -47,10 +50,8 @@ pub enum Verdict {
     Ignored,
 }
 
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Phrase {
-    #[strum(serialize = "golden-differs")]
-    Differed,
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+enum Phrase {
     #[strum(serialize = "----")]
     Rule,
     #[strum(serialize = "stdout")]
@@ -92,10 +93,10 @@ impl Ran {
                 ruled.then(|| TestLine::Failing { name: name.clone() })
             }
             [Ran::Word(errored), Ran::Space, Ran::Word(differed)] => {
-                let marked = [errored, differed].map(Phrase::said) == [Phrase::Error, Phrase::Differed].map(Some);
-                marked.then_some(TestLine::Differed)
+                let opened = Phrase::said(errored).filter(|phrase| *phrase == Phrase::Error);
+                opened.zip(Phrase::said(differed)).map(|(_error, marker): (Phrase, Marker)| TestLine::from(marker))
             }
-            [Ran::Word(differed)] => (Phrase::said(differed)? == Phrase::Differed).then_some(TestLine::Differed),
+            [Ran::Word(differed)] => Phrase::said(differed).map(|marker: Marker| TestLine::from(marker)),
             [..] => None,
         }
     }
@@ -123,8 +124,14 @@ impl Running {
 }
 
 impl Phrase {
-    fn said(word: &Text) -> Option<Phrase> {
-        word.as_ref().parse::<Phrase>().ignoring(Unlexed::NotThisGrammar)
+    fn said<Word: FromStr>(word: &Text) -> Option<Word> {
+        word.as_ref().parse::<Word>().ignoring(Unlexed::NotThisGrammar)
+    }
+}
+
+impl From<Marker> for TestLine {
+    fn from(Marker::Differed: Marker) -> TestLine {
+        TestLine::Differed
     }
 }
 

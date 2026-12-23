@@ -552,12 +552,8 @@ version = "0.1.0"
 dependencies = [
  "derive_more",
  "invariants",
- "json-ports",
  "pipeline",
- "proptest",
- "scratch-ports",
  "serde",
- "test-failure",
  "thiserror",
 ]
 
@@ -707,6 +703,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "golden"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "json-derive",
+ "json-ports",
+ "serde",
+ "strum",
+]
+
+[[package]]
 name = "golden-recorder"
 version = "0.1.0"
 dependencies = [
@@ -715,8 +722,8 @@ dependencies = [
  "dispatch-derive",
  "dispatch-ports",
  "file-ports",
+ "golden",
  "grammar",
- "json-derive",
  "json-ports",
  "number-ports",
  "scratch-ports",
@@ -734,6 +741,7 @@ dependencies = [
  "derive_more",
  "failure-derive",
  "file-ports",
+ "golden",
  "invariants",
  "json-derive",
  "json-ports",
@@ -863,11 +871,6 @@ dependencies = [
 name = "invariants"
 version = "0.1.0"
 dependencies = [
- "console-ports",
- "newtype",
- "newtype-derive",
- "number-ports",
- "pipeline",
  "thiserror",
 ]
 
@@ -908,10 +911,7 @@ dependencies = [
  "invariants",
  "serde",
  "serde_json",
- "test-failure",
  "thiserror",
- "toml-derive",
- "toml-ports",
 ]
 
 [[package]]
@@ -1109,7 +1109,6 @@ dependencies = [
  "newtype",
  "proptest",
  "serde",
- "test-failure",
  "thiserror",
 ]
 
@@ -1138,7 +1137,6 @@ dependencies = [
  "pipeline",
  "proptest",
  "serde",
- "test-failure",
  "thiserror",
 ]
 
@@ -1159,8 +1157,6 @@ name = "pipeline"
 version = "0.1.0"
 dependencies = [
  "invariants",
- "number-ports",
- "test-failure",
  "thiserror",
 ]
 
@@ -1647,8 +1643,7 @@ dependencies = [
  "console-ports",
  "derive_more",
  "file-ports",
- "golden-recorder",
- "grammar",
+ "golden",
  "json-ports",
  "newtype",
  "newtype-derive",

@@ -5,8 +5,7 @@ use std::str::FromStr;
 
 use console_ports::Exit;
 use file_ports::{Joint, Location, Text};
-use golden_recorder::Record;
-use grammar::test_log::Phrase;
+use golden::{Marker, Record};
 use json_ports::{Decode, Json};
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype};
@@ -141,11 +140,11 @@ impl Failed {
         let recording =
             option_env!("RECORD_GOLDENS").map(|_recording| Record { path: path.clone(), text: rendered.clone() });
         match recording.map(|record| Json::Compact.written(&record)) {
-            Some(Ok(record)) => Failed(Joint::Lines.joining([Text::told(&Phrase::Differed), record])),
+            Some(Ok(record)) => Failed(Joint::Lines.joining([Text::told(&Marker::Differed), record])),
             Some(Err(unwritten)) => Failed::from(unwritten),
             None => Failed::from(format_args!(
                 "{}\n{path} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{rendered}",
-                Phrase::Differed,
+                Marker::Differed,
             )),
         }
     }

@@ -1,11 +1,7 @@
 use std::sync::{Arc, Mutex};
 use std::{fmt, panic, thread};
 
-use console_ports::Shown;
 use invariants::{Holding, Ignoring, Rejoined, Unpoisoned};
-use newtype_derive::Newtype;
-use number_ports::{Count, Ordinal};
-use pipeline::Measure;
 
 #[derive(thiserror::Error, Debug)]
 enum Invariant {
@@ -21,64 +17,68 @@ enum Ignored {
     Nothing,
 }
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Panicked(Shown);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Number {
+    One,
+    Two,
+}
+
+#[derive(Debug)]
+struct Unnumbered;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Panicked(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Ended {
-    Gave(Count),
+    Gave(Number),
     Broke(Panicked),
     Silent,
 }
 
-struct Caught(Arc<Mutex<Vec<Panicked>>>);
+struct Caught(Arc<Mutex<Option<Panicked>>>);
 
 impl Caught {
     fn heard() -> Caught {
-        let heard: Arc<Mutex<Vec<Panicked>>> = Arc::default();
+        let heard: Arc<Mutex<Option<Panicked>>> = Arc::default();
         let kept = Arc::clone(&heard);
         panic::set_hook(Box::new(move |panicked| {
-            let said = panicked.payload_as_str().map(|said| Panicked(Shown::said(said)));
-            kept.lock().unpoisoned().joining(Vec::from_iter(said));
+            *kept.lock().unpoisoned() = panicked.payload_as_str().map(|said| Panicked(said.to_owned()));
         }));
         Caught(heard)
     }
 
-    fn numbered(count: Count) -> Count {
-        Count::from(Ordinal::try_from(count).holding(Invariant::Numbered))
-    }
-
-    fn said(&self, outcome: thread::Result<Count>) -> Ended {
+    fn said(&self, outcome: thread::Result<Number>) -> Ended {
         match outcome {
             Ok(value) => Ended::Gave(value),
-            Err(_panicked) => self.0.lock().unpoisoned().pop().map_or(Ended::Silent, Ended::Broke),
+            Err(_panicked) => self.0.lock().unpoisoned().take().map_or(Ended::Silent, Ended::Broke),
         }
     }
 }
 
 impl Ended {
     fn broke(said: impl fmt::Display) -> Ended {
-        Ended::Broke(Panicked(Shown::said(said)))
+        Ended::Broke(Panicked(said.to_string()))
     }
 }
 
 #[test]
 fn invariants_hold_quietly_and_break_loudly_with_their_text() {
     let caught = Caught::heard();
-    let lock = Mutex::new(Count::new(7));
-    let cases: [fn() -> Count; 4] = [
-        || Caught::numbered(Count::new(30)),
-        || Caught::numbered(Count::new(0)),
-        || Some(Count::new(4)).holding(Invariant::Positive),
+    let lock = Mutex::new(Number::One);
+    let cases: [fn() -> Number; 4] = [
+        || Ok::<Number, Unnumbered>(Number::Two).holding(Invariant::Numbered),
+        || Err::<Number, Unnumbered>(Unnumbered).holding(Invariant::Numbered),
+        || Some(Number::One).holding(Invariant::Positive),
         || None.holding(Invariant::Positive),
     ];
     let said: Vec<Ended> = cases.iter().map(|run| caught.said(panic::catch_unwind(run))).collect();
     assert_eq!(
         said,
         [
-            Ended::Gave(Count::new(30)),
+            Ended::Gave(Number::Two),
             Ended::broke("broken invariant: the count numbers a thing"),
-            Ended::Gave(Count::new(4)),
+            Ended::Gave(Number::One),
             Ended::broke("broken invariant: the count is positive"),
         ]
     );
@@ -87,7 +87,7 @@ fn invariants_hold_quietly_and_break_loudly_with_their_text() {
         None.holding(Invariant::Positive)
     }));
     let poisoned = caught.said(panic::catch_unwind(|| *lock.lock().unpoisoned()));
-    let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Count::new(5)).join().rejoined()));
+    let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Number::Two).join().rejoined()));
     let carried =
         caught.said(panic::catch_unwind(|| thread::spawn(|| None.holding(Invariant::Numbered)).join().rejoined()));
     assert_eq!(
@@ -97,13 +97,10 @@ fn invariants_hold_quietly_and_break_loudly_with_their_text() {
             Ended::broke(
                 "broken invariant: no thread panics while it holds a lock, so no lock is poisoned; were one, its state may be half-written",
             ),
-            Ended::Gave(Count::new(5)),
+            Ended::Gave(Number::Two),
             Ended::broke("broken invariant: the count numbers a thing"),
         ]
     );
-    assert_eq!(
-        [0, 30].map(|count| Ordinal::try_from(Count::new(count)).ignoring(Ignored::Nothing).map(Count::from)),
-        [None, Some(Count::new(30))]
-    );
-    assert_eq!(Shown::said(Ignored::Nothing), Shown::said("a count of nothing numbers nothing"));
+    let ignored = [Err(Unnumbered), Ok(Number::Two)].map(|read| read.ignoring(Ignored::Nothing));
+    assert_eq!(ignored, [None, Some(Number::Two)]);
 }

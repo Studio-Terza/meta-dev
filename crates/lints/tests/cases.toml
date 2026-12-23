@@ -119,6 +119,23 @@ trait Say {
 impl Say for Word {
     fn say(&self) -> String {}
 }
+struct Many<Held>(Vec<Held>);
+impl<Held: Copy> Many<Held> {
+    fn drawn() -> Result<Many<Held>, String> {}
+    fn same() -> Result<Self, String> {}
+}
+'''
+"mark/src/lib.rs" = '''
+struct Word(String);
+impl Word {
+    fn new(text: String) -> Word {}
+}
+'''
+"mark/tests/story.rs" = '''
+struct Word(String);
+impl Word {
+    fn new(text: String) -> Word {}
+}
 '''
 [cases.flagged.foreign_leaves]
 "one/src/lib.rs" = [1, 3, 7, 10, 11]

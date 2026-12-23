@@ -20,7 +20,6 @@ json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 proptest.workspace = true
 serde.workspace = true
-test-failure = { path = "../test-failure" }
 thiserror.workspace = true
 
 [lints]

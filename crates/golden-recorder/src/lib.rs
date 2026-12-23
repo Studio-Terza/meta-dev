@@ -1,15 +1,8 @@
-use file_ports::{Bytes, FileFailure, Files, Location, Text};
+use file_ports::{Bytes, FileFailure, Files, Text};
+use golden::Record;
 use grammar::lines::Lines;
-use json_derive::Ours;
 use json_ports::Json;
 use number_ports::Count;
-
-#[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct Record {
-    pub path: Location,
-    pub text: Text,
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Records(Vec<Record>);

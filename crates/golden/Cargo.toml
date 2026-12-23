@@ -1,0 +1,21 @@
+[package]
+name = "golden"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+serde.workspace = true
+strum.workspace = true
+
+[lints]
+workspace = true

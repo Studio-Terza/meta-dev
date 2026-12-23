@@ -20,16 +20,16 @@ bench = false
 console-ports = { path = "../console-ports" }
 derive_more.workspace = true
 file-ports = { path = "../file-ports" }
+golden = { path = "../golden" }
 grammar = { path = "../grammar" }
-json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 number-ports = { path = "../number-ports" }
-serde.workspace = true
 
 [dev-dependencies]
 dispatch-derive = { path = "../dispatch-derive" }
 dispatch-ports = { path = "../dispatch-ports" }
 scratch-ports = { path = "../scratch-ports" }
+serde.workspace = true
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 toml-derive = { path = "../toml-derive" }

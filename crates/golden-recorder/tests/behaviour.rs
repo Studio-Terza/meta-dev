@@ -1,7 +1,8 @@
 use dispatch_derive::Built;
 use dispatch_ports::{Built, Call, Lasting, Ran};
 use file_ports::{Joint, Text};
-use golden_recorder::{Record, Records};
+use golden::Record;
+use golden_recorder::Records;
 use json_ports::Json;
 use scratch_ports::Scratch;
 use test_failure::{Failed, Passed};

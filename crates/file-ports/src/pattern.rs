@@ -6,7 +6,7 @@ use pipeline::{Stepping, Walk};
 use crate::{Location, Part};
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(transparent)]
+#[serde(from = "Location")]
 pub struct Pattern(Location);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +41,12 @@ impl Matching<'_> {
             [pattern, text].map(|part| part.to_string().chars().map(Glyph::from).collect::<Vec<Glyph>>());
         let reached = Walk::stepped(Matching::from_iter([wanted.as_slice()]), found);
         if reached.0.iter().any(|rest| rest.is_empty()) { Fit::Whole } else { Fit::Broken }
+    }
+}
+
+impl From<Location> for Pattern {
+    fn from(spelled: Location) -> Pattern {
+        Pattern(spelled)
     }
 }
 

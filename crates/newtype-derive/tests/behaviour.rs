@@ -5,9 +5,10 @@ use file_ports::Text;
 use json_ports::{Decode, Encode, Json, JsonFailure};
 use newtype::{Checked, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
-use proptest::arbitrary::any;
-use proptest::strategy::{BoxedStrategy, Strategy};
-use test_failure::Drawn;
+use proptest::arbitrary::{Arbitrary, any};
+use proptest::collection::vec;
+use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
+use proptest::test_runner::{Reason, TestRunner};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the value is refused")]
@@ -105,6 +106,16 @@ struct Unbuildable;
 
 #[derive(Debug)]
 struct Spelling;
+
+#[derive(Debug)]
+struct Sampled<Value>(Vec<Value>);
+
+impl<Value: Arbitrary> Sampled<Value> {
+    fn drawn() -> Result<Sampled<Value>, Reason> {
+        let tree = vec(any::<Value>(), 256).new_tree(&mut TestRunner::deterministic())?;
+        Ok(Sampled(tree.current()))
+    }
+}
 
 impl Checked for Said {
     type Error = Refusal;
@@ -247,43 +258,39 @@ fn a_derived_spelled_type_is_stored_as_the_word_it_spells() {
 
 #[test]
 fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
-    let rounds = Drawn::<Rounds>::any().samples().map(|drawn| drawn.len());
-    let labels = Drawn::<Label>::any().samples().map(|drawn| drawn.len());
-    let wrapped = Drawn::<Wrapper<u16>>::any().samples().map(|drawn| drawn.len());
-    let many = Drawn::<Many<u8>>::any().samples().map(|drawn| drawn.len());
-    let plain = Drawn::<u8>::any().samples().map(|drawn| drawn.len());
-    assert!(plain.as_ref().is_ok_and(|drawn| *drawn > 0));
-    assert_eq!([&rounds, &labels, &wrapped, &many], [&plain; 4]);
+    let rounds = Sampled::<Rounds>::drawn().map(|drawn| drawn.0.into_iter().map(Rounds::taken).collect());
+    let labels = Sampled::<Label>::drawn().map(|drawn| drawn.0.into_iter().map(Label::taken).collect());
+    let wrapped = Sampled::<Wrapper<u16>>::drawn().map(|drawn| drawn.0.into_iter().map(Wrapper::taken).collect());
+    let many = Sampled::<Many<u8>>::drawn().map(|drawn| drawn.0.into_iter().map(Many::taken).collect());
+    assert_eq!(rounds, Sampled::<usize>::drawn().map(|drawn| drawn.0));
+    assert_eq!(labels, Sampled::<String>::drawn().map(|drawn| drawn.0));
+    assert_eq!(wrapped, Sampled::<u16>::drawn().map(|drawn| drawn.0));
+    assert_eq!(many, Sampled::<Vec<u8>>::drawn().map(|drawn| drawn.0));
 }
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
     let checked = |word: &Said| Said::checked(word.clone().taken()).is_ok();
     let hashed = |text: &Digest| text.clone().taken().len() == 40;
-    let said = Drawn::<Said>::any().samples().map(|drawn| drawn.iter().all(checked));
-    let small = Drawn::<Small>::any().samples().map(|drawn| drawn.iter().all(|number| number.taken() < 1000));
-    let digest = Drawn::<Digest>::any().samples().map(|drawn| drawn.iter().all(hashed));
-    let even = Drawn::<Even>::any().samples().map(|drawn| drawn.iter().all(|number| number.taken().is_multiple_of(2)));
-    assert_eq!(said, Ok(true));
-    assert_eq!(small, Ok(true));
-    assert_eq!(digest, Ok(true));
-    assert_eq!(even, Ok(true));
+    let halved = |number: &Even| number.taken().is_multiple_of(2);
+    assert!(Sampled::<Said>::drawn().is_ok_and(|drawn| drawn.0.iter().all(checked)));
+    assert!(Sampled::<Small>::drawn().is_ok_and(|drawn| drawn.0.iter().all(|number| number.taken() < 1000)));
+    assert!(Sampled::<Digest>::drawn().is_ok_and(|drawn| drawn.0.iter().all(hashed)));
+    assert!(Sampled::<Even>::drawn().is_ok_and(|drawn| drawn.0.iter().all(halved)));
 }
 
 #[test]
 fn a_derived_arbitrary_builds_a_struct_through_the_constructor_it_names() {
-    let spans = Drawn::<Span>::any().samples().map(|drawn| drawn.iter().all(|span| span.start <= span.end));
-    let ratios = Drawn::<Ratio>::any().samples().map(|drawn| drawn.iter().all(|ratio| ratio.below != Edge::default()));
-    let parities = Drawn::<Parity>::any().samples().map(|drawn| drawn.iter().all(|parity| parity.rebuilt() == *parity));
-    assert_eq!(spans, Ok(true));
-    assert_eq!(ratios, Ok(true));
-    assert_eq!(parities, Ok(true));
+    let divided = |ratio: &Ratio| ratio.below != Edge::default();
+    assert!(Sampled::<Span>::drawn().is_ok_and(|drawn| drawn.0.iter().all(|span| span.start <= span.end)));
+    assert!(Sampled::<Ratio>::drawn().is_ok_and(|drawn| drawn.0.iter().all(divided)));
+    assert!(Sampled::<Parity>::drawn().is_ok_and(|drawn| drawn.0.iter().all(|parity| parity.rebuilt() == *parity)));
 }
 
 #[test]
 fn a_derived_arbitrary_on_an_enum_generates_every_variant_and_refuses_what_cannot_be_built() {
-    let shapes = Drawn::<Shape<char>>::any().samples();
-    let kinds = shapes.map(|drawn| drawn.iter().map(Shape::kind).collect::<BTreeSet<Kind>>());
-    assert_eq!(kinds.map(|found| found.len()), Ok(3));
-    assert!(Drawn::<Unbuildable>::any().samples().is_err());
+    let shapes = Sampled::<Shape<char>>::drawn();
+    let kinds = shapes.map(|drawn| drawn.0.iter().map(Shape::kind).collect::<BTreeSet<Kind>>());
+    assert_eq!(kinds, Ok(BTreeSet::from([Kind::Dot, Kind::Line, Kind::Box])));
+    assert!(Sampled::<Unbuildable>::drawn().is_err());
 }

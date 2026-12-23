@@ -14,9 +14,5 @@ bench = false
 invariants = { path = "../invariants" }
 thiserror.workspace = true
 
-[dev-dependencies]
-number-ports = { path = "../number-ports" }
-test-failure = { path = "../test-failure" }
-
 [lints]
 workspace = true

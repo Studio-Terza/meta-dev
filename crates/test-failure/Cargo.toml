@@ -17,8 +17,7 @@ bench = false
 console-ports = { path = "../console-ports" }
 derive_more.workspace = true
 file-ports = { path = "../file-ports" }
-golden-recorder = { path = "../golden-recorder" }
-grammar = { path = "../grammar" }
+golden = { path = "../golden" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }

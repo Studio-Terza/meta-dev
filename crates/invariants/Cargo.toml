@@ -16,12 +16,5 @@ bench = false
 [dependencies]
 thiserror.workspace = true
 
-[dev-dependencies]
-console-ports = { path = "../console-ports" }
-newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
-number-ports = { path = "../number-ports" }
-pipeline = { path = "../pipeline" }
-
 [lints]
 workspace = true
