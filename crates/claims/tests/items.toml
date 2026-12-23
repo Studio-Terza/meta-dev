@@ -1,0 +1,102 @@
+[[told]]
+said = "app"
+last = "app"
+item = { krate = "app", steps = [] }
+marks = []
+inside = []
+whole = []
+rooted = []
+unmarked = []
+declared = []
+crated = []
+
+[[told]]
+said = "inner"
+last = "inner"
+item = { krate = "app", steps = [{ module = "lib.rs" }, { module = "outer" }, { module = "inner" }] }
+marks = []
+inside = ["outer", "inner"]
+whole = ["lib.rs", "outer", "inner"]
+rooted = ["outer", "inner"]
+unmarked = [{ module = "lib.rs" }, { module = "outer" }, { module = "inner" }]
+declared = [{ module = "lib.rs" }, { module = "outer" }, { module = "inner" }]
+crated = [{ module = "lib.rs" }]
+
+[[told]]
+said = "spent"
+last = "spent"
+item = { krate = "app", steps = [{ module = "lib.rs" }, { module = "outer" }, { type = "Held" }, { term = "spent" }] }
+marks = []
+inside = ["outer"]
+whole = ["lib.rs", "outer", "Held", "spent"]
+rooted = ["outer", "Held", "spent"]
+unmarked = [{ module = "lib.rs" }, { module = "outer" }, { type = "Held" }, { term = "spent" }]
+declared = [{ module = "lib.rs" }, { module = "outer" }, { type = "Held" }]
+crated = [{ module = "lib.rs" }]
+
+[[told]]
+said = "Held"
+last = "returned"
+item = { krate = "app", steps = [{ module = "lib.rs" }, { type = "Held" }, { term = "spent" }, { marked = "held" }, { marked = "returned" }] }
+mark = "returned"
+shaping = "returned"
+marks = ["held", "returned"]
+inside = []
+whole = ["lib.rs", "Held", "spent", "held", "returned"]
+rooted = ["Held", "spent", "held", "returned"]
+unmarked = [{ module = "lib.rs" }, { type = "Held" }, { term = "spent" }]
+declared = [{ module = "lib.rs" }, { type = "Held" }]
+crated = [{ module = "lib.rs" }]
+
+[[told]]
+said = "bound"
+last = "bound"
+item = { krate = "app", steps = [{ module = "lib.rs" }, { type = "Held" }, { spot = 2 }, { term = "bound" }] }
+shaping = "a pattern"
+marks = []
+inside = []
+whole = ["lib.rs", "Held", "a pattern", "bound"]
+rooted = ["Held", "a pattern", "bound"]
+unmarked = [{ module = "lib.rs" }, { type = "Held" }, { spot = 2 }, { term = "bound" }]
+declared = [{ module = "lib.rs" }, { type = "Held" }]
+crated = [{ module = "lib.rs" }]
+
+[along]
+item = { krate = "app", steps = [{ module = "net" }, { type = "Held" }] }
+above = [["app", "net", "Held", "spent"]]
+within = [["app"], ["app", "net"], ["app", "net", "Held"]]
+apart = [[], ["other"], ["other", "net"], ["app", "file"], ["app", "net", "Other"], ["app", "file", "Held", "spent"]]
+
+[housed]
+item = { krate = "app", steps = [{ module = "lib.rs" }, { type = "Held" }, { term = "spent" }] }
+home = { krate = "std", steps = [{ type = "Host" }] }
+moved = { krate = "std", steps = [{ type = "Host" }, { term = "spent" }] }
+
+[below]
+item = { krate = "app", steps = [{ module = "lib.rs" }] }
+path = ["outer", "Held"]
+found = { krate = "app", steps = [{ module = "lib.rs" }, { module = "outer" }, { type = "Held" }] }
+
+[packaged]
+name = "file-ports"
+item = { krate = "file_ports", steps = [] }
+
+[preluded]
+step = { type = "Held" }
+item = { krate = "std", steps = [{ marked = "prelude" }, { type = "Held" }] }
+
+[modules]
+krate = "app"
+shown = "src/lib.rs"
+child = "inner"
+root = { krate = "app", steps = [{ module = "src/lib.rs" }] }
+own = { krate = "app", steps = [{ module = "src/lib.rs" }, { module = "inner" }] }
+
+[standard]
+primitive = { krate = "std", steps = [{ module = "primitive" }, { type = "str" }] }
+imported = { krate = "std", steps = [{ module = "process" }, { type = "Command" }] }
+preluded = { krate = "std", steps = [{ module = "option" }, { type = "Option" }] }
+
+[names]
+known = "cfg_attr"
+unknown = "attr"

@@ -24,5 +24,10 @@ strum.workspace = true
 thiserror.workspace = true
 variant-ports = { path = "../variant-ports" }
 
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
+
 [lints]
 workspace = true

@@ -156,7 +156,10 @@ dependencies = [
  "pipeline",
  "serde",
  "strum",
+ "test-failure",
  "thiserror",
+ "toml-derive",
+ "toml-ports",
  "variant-ports",
 ]
 
