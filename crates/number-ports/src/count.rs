@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::str::FromStr;
 
 use newtype_derive::{Arbitrary, Deserialize, Display, Measure, Newtype, Serialize};
@@ -47,16 +48,22 @@ impl Count {
     }
 
     #[must_use]
-    pub fn half(self) -> Count {
-        Count(self.0.div_ceil(2))
+    pub fn half(whole: Count) -> Count {
+        Count(whole.0.div_ceil(2))
+    }
+
+    #[must_use]
+    pub fn capped(held: u128) -> Count {
+        Count(usize::try_from(held).into_iter().next().unwrap_or(usize::MAX))
     }
 
     pub fn chunked<Held: Clone>(self, whole: &[Held]) -> Vec<Vec<Held>> {
-        whole.chunks(self.0.max(1)).map(<[Held]>::to_vec).collect()
+        let size = NonZeroUsize::new(self.0).unwrap_or(NonZeroUsize::MIN);
+        whole.chunks(size.get()).map(<[Held]>::to_vec).collect()
     }
 
     pub fn each(self) -> impl Iterator<Item = Count> {
-        (0..self.0).map(Count)
+        (Count::default().0..self.0).map(Count)
     }
 
     pub fn held<Held>(self, among: &[Held]) -> Option<&Held> {

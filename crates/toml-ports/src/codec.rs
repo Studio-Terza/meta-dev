@@ -9,7 +9,7 @@ pub trait Configured: Decode {
     fn configured() -> Result<Self, Unread>;
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 #[error(transparent)]
 pub struct Unread(#[from] de::Error);
 

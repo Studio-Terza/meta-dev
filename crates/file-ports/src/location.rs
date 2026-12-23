@@ -85,12 +85,6 @@ impl Location {
     }
 
     #[must_use]
-    pub fn sight(&self) -> Sight {
-        let first = self.0.file_name().and_then(|name| name.as_encoded_bytes().first());
-        if first == Some(&b'.') { Sight::Dotted } else { Sight::Plain }
-    }
-
-    #[must_use]
     pub fn renamed(&self, renaming: &Renaming) -> Location {
         match renaming {
             Renaming::Extension(extension) => Location(self.0.with_extension(extension.as_ref())),
@@ -135,6 +129,13 @@ impl Stepping for Location {
             (up @ Part::Up, Some(Part::Up | Part::Current) | None) => self.join(up),
             (named @ (Part::Root | Part::Named(_)), _) => self.join(named),
         }
+    }
+}
+
+impl From<&Location> for Sight {
+    fn from(path: &Location) -> Sight {
+        let first = path.0.file_name().and_then(|name| name.as_encoded_bytes().first());
+        if first == Some(&b'.') { Sight::Dotted } else { Sight::Plain }
     }
 }
 

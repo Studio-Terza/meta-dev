@@ -33,7 +33,8 @@ fn a_run_that_errored_said_nothing_or_printed_no_result_replies_with_why() {
 #[test]
 fn a_text_past_what_the_model_can_read_takes_one_call_more() {
     let calls = |letters: usize| Prompt::calls(&Text::new("a".repeat(letters)));
-    assert_eq!([1, 2_000_000, 2_000_001].map(calls), [1, 1, 2].map(Count::new));
+    let counted = [1, 2_000_000, 2_000_001].map(|letters| calls(letters).map_err(|unread| unread.to_string()));
+    assert_eq!(counted, [1, 1, 2].map(|made| Ok(Count::new(made))));
 }
 
 #[test]

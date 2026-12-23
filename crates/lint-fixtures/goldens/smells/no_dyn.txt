@@ -13,6 +13,6 @@ src/shapes.rs:1: Shape is exported but no other crate names it; export it when a
 src/shapes.rs:3: Shapes is exported but no other crate names it; export it when a user appears
 a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
 src/checks.rs:4: shapes_start_empty holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/shapes.rs:7: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 src/shapes.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

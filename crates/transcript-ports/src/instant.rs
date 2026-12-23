@@ -1,5 +1,5 @@
 use file_ports::Text;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;
@@ -17,7 +17,7 @@ impl Instant {
 impl Checked for Instant {
     type Error = Blank;
 
-    fn checked(text: &Text) -> Result<Passed, Blank> {
-        Blank::none(text)
+    fn checked(text: Text) -> Result<Instant, Blank> {
+        Blank::unless(text, Instant)
     }
 }

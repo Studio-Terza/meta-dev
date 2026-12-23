@@ -461,8 +461,9 @@ impl<'ground> Identified<'ground> {
                 let fields = configured?;
                 let listed = Settings::listed(&harness, fields.without(&Text::told(&Key::Hooks)))?;
                 let path = ground.searched().ok_or(Failure::Pathless)?;
-                let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
-                Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
+                let agent = Agent::reconciling(workspace.clone(), path).map_err(Failure::Unconfigured)?;
+                let written = Json::Pretty.written(&listed).map_err(Failure::Render)?;
+                Ok((queue, written, agent.listed().map_err(Failure::Unlisted)?))
             });
             match rendered {
                 Ok((queue, written, listed)) => {

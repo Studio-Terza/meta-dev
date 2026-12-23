@@ -48,6 +48,7 @@ pub enum Mark {
     Expanding,
     Deriving,
     Quoted,
+    Written,
 }
 
 #[derive(strum::Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -172,7 +173,7 @@ impl Item {
 
     #[must_use]
     pub fn packaged(name: &Text) -> Item {
-        Item::krate(Named::told(&name.identifier()))
+        Item::krate(Named::told(&Text::identifier(name)))
     }
 
     #[must_use]

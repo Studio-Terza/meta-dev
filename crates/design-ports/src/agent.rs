@@ -1,7 +1,8 @@
 use file_ports::{Bytes, Location, Text, Untexted};
 use machine_derive::Request;
-use newtype_derive::{Newtype, Serialize};
 use plist::{Error, to_writer_xml};
+use toml_derive::Configured;
+use toml_ports::{Configured, Unread};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]
@@ -33,8 +34,15 @@ enum Fixed {
     Reconcile,
 }
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(transparent)]
 struct Interval(u32);
+
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("agent.toml")]
+struct Pace {
+    interval: Interval,
+}
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(untagged)]
@@ -76,17 +84,16 @@ pub struct AgentLoad {
 }
 
 impl Agent {
-    #[must_use]
-    pub fn reconciling(workspace: Location, path: Location) -> Agent {
+    pub fn reconciling(workspace: Location, path: Location) -> Result<Agent, Unread> {
         let words = [Word::Fixed(Fixed::Env), Word::Fixed(Fixed::Design), Word::Fixed(Fixed::Workspace)];
         let arguments = words.into_iter().chain([Word::Placed(workspace.clone()), Word::Fixed(Fixed::Reconcile)]);
-        Agent {
+        Ok(Agent {
             label: Label::Reconcile,
             program_arguments: arguments.collect(),
-            start_interval: Interval(60),
+            start_interval: Pace::configured()?.interval,
             working_directory: workspace,
             environment_variables: Searched { path },
-        }
+        })
     }
 
     pub fn listed(&self) -> Result<Text, Unlisted> {

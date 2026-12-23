@@ -4,7 +4,7 @@ use std::process::{ExitCode, Termination};
 use std::str::FromStr;
 
 use console_ports::Exit;
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::Phrase;
 use json_ports::{Decode, Json};
@@ -45,6 +45,17 @@ pub struct Nesting {
 #[derive(derive_more::Debug, PartialEq, Eq)]
 #[debug("{_0}")]
 pub struct Failed(Text);
+
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Missing {
+    #[display("the evidence the check looked for was not found")]
+    Evidence,
+    #[display("no check ran, so nothing passed")]
+    Check,
+}
+
+#[derive(derive_more::Display, Debug)]
+struct Leaked(Location);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -114,21 +125,44 @@ impl Golden {
     pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
         let rendered = Text::told(&shown);
         Golden::unleaked(&self.path, &rendered)?;
-        match (self.held == rendered, option_env!("RECORD_GOLDENS")) {
-            (true, _) => Ok(Passed),
-            (false, Some(_recording)) => {
-                let record = Record { path: self.path.clone(), text: rendered };
-                Err(Failed(Text::told(&format_args!("{}\n{}\n", Phrase::Differed, Json::Compact.written(&record)?))))
-            }
-            (false, None) => Err(Failed::from(format_args!(
-                "{}\n{} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{rendered}",
-                Phrase::Differed,
-                self.path
-            ))),
-        }
+        if self.held == rendered { Ok(Passed) } else { Err(Failed::differing(&self.path, &rendered)) }
     }
 
     fn unleaked(named: &Location, shown: &Text) -> Result<Passed, Failed> {
+        match Leaked::among(shown) {
+            None => Ok(Passed),
+            Some(leaked) => Err(Failed::leaking(named, &leaked)),
+        }
+    }
+}
+
+impl Failed {
+    fn differing(path: &Location, rendered: &Text) -> Failed {
+        let recording =
+            option_env!("RECORD_GOLDENS").map(|_recording| Record { path: path.clone(), text: rendered.clone() });
+        match recording.map(|record| Json::Compact.written(&record)) {
+            Some(Ok(record)) => Failed(Joint::Lines.joining([Text::told(&Phrase::Differed), record])),
+            Some(Err(unwritten)) => Failed::from(unwritten),
+            None => Failed::from(format_args!(
+                "{}\n{path} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{rendered}",
+                Phrase::Differed,
+            )),
+        }
+    }
+
+    fn leaking(named: &Location, leaked: &Leaked) -> Failed {
+        Failed::from(format_args!(
+            "{named} shows {leaked}, a directory of the machine running the test; show paths relative to the test's own root"
+        ))
+    }
+
+    fn unequal(actual: &(impl fmt::Debug + ?Sized), expected: &(impl fmt::Debug + ?Sized)) -> Failed {
+        Failed::from(format_args!("{actual:?} is not {expected:?}"))
+    }
+}
+
+impl Leaked {
+    fn among(shown: &Text) -> Option<Leaked> {
         let text: &str = shown.as_ref();
         let continued = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
         let machine = [option_env!("HOME"), option_env!("TMPDIR")];
@@ -141,12 +175,7 @@ impl Golden {
                 !before.is_some_and(continued) && !after.is_some_and(continued)
             })
         });
-        match leaked {
-            None => Ok(Passed),
-            Some(root) => Err(Failed::from(format_args!(
-                "{named} shows {root}, a directory of the machine running the test; show paths relative to the test's own root"
-            ))),
-        }
+        leaked.map(Leaked)
     }
 }
 
@@ -158,13 +187,11 @@ impl Termination for Passed {
 
 impl Passed {
     pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Passed, Failed> {
-        (actual == expected)
-            .then_some(Passed)
-            .ok_or_else(|| Failed::from(format_args!("{actual:?} is not {expected:?}")))
+        (actual == expected).then_some(Passed).ok_or_else(|| Failed::unequal(actual, expected))
     }
 
     pub fn found<Value>(evidence: Option<Value>) -> Result<Passed, Failed> {
-        evidence.map(|_value| Passed).ok_or_else(|| Failed::from("the evidence the check looked for was not found"))
+        evidence.map(|_value| Passed).ok_or_else(|| Failed::from(Missing::Evidence))
     }
 
     pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Passed, Failed> {
@@ -211,17 +238,17 @@ impl Passed {
 
     pub fn all(checks: impl IntoIterator<Item = Result<Passed, Failed>>) -> Result<Passed, Failed> {
         let checked: Vec<Result<Passed, Failed>> = checks.into_iter().collect();
-        let faults: Vec<&str> = checked
+        let faults: Vec<&Text> = checked
             .iter()
             .filter_map(|check| match check {
                 Ok(_passed) => None,
-                Err(Failed(shown)) => Some(shown.as_ref()),
+                Err(Failed(shown)) => Some(shown),
             })
             .collect();
         match (checked.as_slice(), faults.as_slice()) {
-            ([], _) => Err(Failed::from("no check ran, so nothing passed")),
+            ([], _) => Err(Failed::from(Missing::Check)),
             (_, []) => Ok(Passed),
-            (_, [..]) => Err(Failed(Text::new(faults.concat()))),
+            (_, [..]) => Err(Failed(Joint::Run.joining(&faults))),
         }
     }
 }
@@ -258,7 +285,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
     #[must_use]
     pub fn many(self, most: Count) -> Drawn<Vec<Value>> {
-        Drawn::of(vec(self.0, 0..=most.taken()))
+        Drawn::of(vec(self.0, ..=most.taken()))
     }
 
     #[must_use]
@@ -275,13 +302,13 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
     pub fn samples(&self) -> Result<Vec<Value>, Failed> {
         let mut seeded = TestRunner::from(Trials::Seeded);
-        let cases = seeded.config().cases;
+        let cases = Count::capped(seeded.config().cases.into());
         let draw = |_case| self.0.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
-        (0..cases).map(draw).collect()
+        cases.each().map(draw).collect()
     }
 
     pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<Passed, Failed>) -> Result<Passed, Failed> {
-        let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
+        let held = |value| holds(value).map(drop).map_err(|Failed(shown)| TestCaseError::fail(shown.to_string()));
         Passed::succeeded(TestRunner::from(trials).run(&self.0, held))
     }
 }

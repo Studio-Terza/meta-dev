@@ -21,5 +21,5 @@ src/required.rs:1: Foo is exported but no other crate names it; export it when a
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/required.rs:2: foo names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/required.rs:2: foo names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/nested.rs:8: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

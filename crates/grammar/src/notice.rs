@@ -134,10 +134,10 @@ impl Grammar for TaskFile {
 
 impl TaskFile {
     #[must_use]
-    pub fn ids(&self) -> [Option<&Text>; 2] {
+    pub fn ids(&self) -> Vec<&Text> {
         match &self.0 {
-            Stem::Background(id) | Stem::Plain(id) => [Some(id), None],
-            Stem::Teammate(Named { id, name }) => [Some(id), Some(name)],
+            Stem::Background(id) | Stem::Plain(id) => vec![id],
+            Stem::Teammate(Named { id, name }) => vec![id, name],
         }
     }
 }

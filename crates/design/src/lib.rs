@@ -5,5 +5,5 @@ mod hook_event;
 
 pub use cli::outcome::Outcome;
 pub use cli::uttered::Uttered;
-pub use cli::{Agents, Axis, Built, Cli, Failure, Missed};
+pub use cli::{Agents, Axis, Cli, Failure, Missed};
 pub use hook_event::HookEvent;

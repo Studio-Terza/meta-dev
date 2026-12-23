@@ -97,8 +97,7 @@ impl Expansion for Constructors {
                 };
                 let guarded = quote! {
                     fn try_new(inner: #inner) -> #made {
-                        <Self as ::newtype::Checked>::checked(&inner)?;
-                        ::core::result::Result::Ok(Self { #member: inner })
+                        <Self as ::newtype::Checked>::checked(inner)
                     }
                 };
                 let entries = [
@@ -133,7 +132,7 @@ impl Expansion for Strategy {
                 quote! {
                     ::proptest::strategy::Strategy::prop_filter_map(
                         inner,
-                        "the check refuses this value",
+                        ::std::string::ToString::to_string(&::newtype::Ignored::Refused),
                         |value| ::newtype::Ignoring::ignoring(Self::try_new(value), ::newtype::Ignored::Refused),
                     )
                 }

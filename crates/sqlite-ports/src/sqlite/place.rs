@@ -1,7 +1,10 @@
 use file_ports::{Files, Location, Naming, Renaming, Text};
 use invariants::Ignoring;
+use number_ports::Count;
 use store_ports::StoreFailure;
 use timer_ports::{Due, Timeout, Wall};
+use toml_derive::Configured;
+use toml_ports::Configured;
 
 use super::ignored::Ignored;
 use super::opened::{Opened, Stamped};
@@ -19,6 +22,20 @@ pub(super) struct Filed<F> {
     own: Location,
     store: Location,
     files: F,
+}
+
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Sibling {
+    #[display("-wal")]
+    Journal,
+    #[display("-shm")]
+    Shared,
+}
+
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("place.toml")]
+struct Patience {
+    unused: Timeout,
 }
 
 impl<F: Files> Place<F> {
@@ -44,16 +61,15 @@ impl<F: Files> Filed<F> {
 
     fn pruned(&self, now: Wall) {
         let others = self.listed(&self.shelf).into_iter().filter(|other| *other != self.own);
-        let siblings = ["-wal", "-shm"].map(|suffix| self.named.renamed(&Renaming::Suffix(Text::from(suffix))));
+        let suffixed = |beside: Sibling| self.named.renamed(&Renaming::Suffix(Text::told(&beside)));
+        let siblings = [Sibling::Journal, Sibling::Shared].map(suffixed);
         let unshelved: Vec<Location> = [self.named.clone()].into_iter().chain(siblings).collect();
         let beside = match self.unused(&unshelved, now) {
             Due::Passed => unshelved,
             Due::Pending => Vec::new(),
         };
         let stale = others.filter(|other| self.unused(&self.listed(other), now) == Due::Passed).chain(beside);
-        let _pruned: usize = stale
-            .map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()))
-            .count();
+        let _pruned: Count = Count::of(stale.map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned)));
     }
 
     fn listed(&self, folder: &Location) -> Vec<Location> {
@@ -63,6 +79,8 @@ impl<F: Files> Filed<F> {
     fn unused(&self, files: &[Location], now: Wall) -> Due {
         let stamps = files.iter().filter_map(|file| self.files.stamps(file).ignoring(Ignored::Unshelved));
         let last = stamps.map(|stamped| Wall::from(stamped.touched)).max();
-        last.map_or(Due::Pending, |touched| Due::within(now.since(touched), Timeout::new(24 * 60 * 60)))
+        let patience = Patience::configured().ignoring(Ignored::Unlimited);
+        last.zip(patience)
+            .map_or(Due::Pending, |(touched, Patience { unused })| Due::within(now.since(touched), unused))
     }
 }

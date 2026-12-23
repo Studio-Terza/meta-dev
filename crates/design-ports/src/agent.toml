@@ -1,0 +1,2 @@
+# Seconds between two starts of the reconcile agent.
+interval = 60

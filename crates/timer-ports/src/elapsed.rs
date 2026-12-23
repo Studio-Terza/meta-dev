@@ -31,13 +31,9 @@ pub enum Unit {
 impl Elapsed {
     #[must_use]
     pub fn whole(self, unit: Unit) -> Count {
-        let units = match unit {
-            Unit::Micros => self.0.as_micros(),
-            Unit::Seconds => u128::from(self.0.as_secs()),
-        };
-        match usize::try_from(units) {
-            Ok(held) => Count::new(held),
-            Err(_beyond) => Count::new(usize::MAX),
+        match unit {
+            Unit::Micros => Count::capped(self.0.as_micros()),
+            Unit::Seconds => Count::capped(self.0.as_secs().into()),
         }
     }
 }

@@ -27,6 +27,8 @@ strum.workspace = true
 thiserror.workspace = true
 number-ports = { path = "../number-ports" }
 timer-ports = { path = "../timer-ports" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 transcript-ports = { path = "../transcript-ports" }
 
 [lints]

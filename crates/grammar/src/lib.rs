@@ -79,7 +79,8 @@ impl Whole {
     where
         Tokens<Token>: TryFrom<&'text Text>,
     {
-        let [token] = <[Token; 1]>::try_from(Whole::tokens(text)?).ignoring(Unlexed::OtherShape)?;
-        Some(token)
+        let mut tokens = Whole::tokens(text)?.into_iter();
+        let only = tokens.next()?;
+        tokens.next().is_none().then_some(only)
     }
 }

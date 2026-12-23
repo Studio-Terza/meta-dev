@@ -32,5 +32,6 @@ rival/src/lib.rs:3: Pulls names Value, a type we do not own; take or give one of
 rival/src/lib.rs:3: Pulls names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:6: heard names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 rival/src/lib.rs:8: serialized names Serialized, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 claimed/src/lib.rs:9: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
+claimed/src/lib.rs:9: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

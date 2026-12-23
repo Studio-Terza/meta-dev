@@ -28,6 +28,8 @@ port-derive = { path = "../port-derive" }
 serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]
 failure-derive = { path = "../failure-derive" }

@@ -65,7 +65,8 @@ impl Cited {
     pub fn each(text: &Text) -> Vec<Cited> {
         let listed: Vec<Listed> =
             Listed::lexer(text.as_ref()).filter_map(|token| token.ignoring(Unlexed::NotThisGrammar)).collect();
-        let following = listed.iter().skip(1).map(Some).chain([None]);
+        let later: &[Listed] = listed.split_first().map_or_default(|(_first, rest)| rest);
+        let following = later.iter().map(Some).chain([None]);
         listed
             .iter()
             .zip(following)

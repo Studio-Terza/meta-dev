@@ -1,18 +1,39 @@
 use std::fmt;
 
 use proc_macro2::{Ident, Span, TokenStream};
-use quote::{IdentFragment, ToTokens};
+use quote::{IdentFragment, ToTokens, format_ident};
 use syn::parse::{Parse, ParseStream};
 use syn::{Member, Result};
 use variant_ports::Enumerated;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("{}", _0.to_token_stream())]
 pub(crate) struct Named(Member);
 
 impl Named {
     pub(crate) fn among<Known: Enumerated + Copy + fmt::Display>(&self) -> Option<Known> {
-        let spelled = self.0.to_token_stream().to_string();
+        let spelled = self.to_string();
         Known::every().into_iter().find(|known| known.to_string() == spelled)
+    }
+}
+
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+pub(crate) enum Made<Part> {
+    #[display("drawn{_0}")]
+    Drawn(Part),
+    #[display("Held{_0}")]
+    Held(Part),
+    #[display("heard_{_0}")]
+    Heard(Part),
+    #[display("{_0}Patch")]
+    Patch(Part),
+    #[display("{_0}Raw")]
+    Raw(Part),
+}
+
+impl<Part: fmt::Display> From<Made<Part>> for Named {
+    fn from(made: Made<Part>) -> Named {
+        Named(Member::Named(format_ident!("{}", made.to_string())))
     }
 }
 

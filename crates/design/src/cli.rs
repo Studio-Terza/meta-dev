@@ -1,10 +1,10 @@
-mod built;
 mod failure;
 mod missed;
 pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
+use cargo_ports::Built;
 use console_ports::{Argument, Environment, Shown};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
@@ -14,7 +14,6 @@ use port_core::{Real, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
 
-pub use built::Built;
 pub use failure::Failure;
 pub use missed::{Axis, Missed};
 use request::{Ground, Kept, Request};

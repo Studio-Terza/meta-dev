@@ -13,7 +13,26 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
 
+#[derive(Clone, Copy, Debug)]
+enum Opening {
+    Appending,
+    Touching,
+    Locking,
+}
+
 impl Real for Disk {}
+
+impl From<Opening> for OpenOptions {
+    fn from(opening: Opening) -> OpenOptions {
+        let mut options = OpenOptions::new();
+        let opened = match opening {
+            Opening::Appending => options.append(true).create(true),
+            Opening::Touching => options.write(true),
+            Opening::Locking => options.write(true).create(true).truncate(false),
+        };
+        opened.clone()
+    }
+}
 
 impl Files for Disk {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure> {
@@ -44,7 +63,7 @@ impl Files for Disk {
     }
 
     fn append(&self, path: &Location, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.as_ref())?;
+        OpenOptions::from(Opening::Appending).open(path)?.write_all(bytes.as_ref())?;
         Ok(Filed::sized(path, Size::from(bytes)))
     }
 
@@ -82,7 +101,7 @@ impl Files for Disk {
     }
 
     fn retouch(&self, path: &Location, at: Moment) -> Result<Filed, FileFailure> {
-        let file = File::options().write(true).open(path)?;
+        let file = OpenOptions::from(Opening::Touching).open(path)?;
         file.set_modified(at.into())?;
         Ok(Filed::sized(path, Size::new(file.metadata()?.len())))
     }
@@ -97,8 +116,7 @@ impl Files for Disk {
     }
 
     fn lock(&self, path: &Location) -> Result<Locked, LockFailure> {
-        let opened = OpenOptions::new().create(true).truncate(false).write(true).open(path);
-        let file = opened.map_err(FileFailure::from)?;
+        let file = OpenOptions::from(Opening::Locking).open(path).map_err(FileFailure::from)?;
         file.try_lock()?;
         Ok(Locked::holding(Lock::from(file), path))
     }

@@ -198,6 +198,18 @@ pub(super) enum Pathed {
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Rooted {
+    #[regex(r"[/~][^\x00]*", allow_greedy = true)]
+    Rooted,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Globbed {
+    #[regex(r"[^*?\[\x00]*[*?\[][^\x00]*", allow_greedy = true)]
+    Globbed,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum SedInPlace {
     #[regex(r"-[A-Za-z]*i[^\x00]*|--in-place[^\x00]*", allow_greedy = true)]
     InPlace,
@@ -274,6 +286,18 @@ impl Spelling {
             | Spelling::Gh => Home::File,
             Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Cd => Home::Shell,
         }
+    }
+}
+
+impl Rooted {
+    pub(super) fn of(text: &Text) -> Option<Rooted> {
+        Whole::sole(text)
+    }
+}
+
+impl Globbed {
+    pub(super) fn of(text: &Text) -> Option<Globbed> {
+        Whole::sole(text)
     }
 }
 

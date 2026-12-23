@@ -2,7 +2,7 @@ mod ignored;
 
 use file_ports::{Location, Naming, Text};
 use invariants::Ignoring;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;
@@ -23,7 +23,7 @@ impl SessionId {
 impl Checked for SessionId {
     type Error = Blank;
 
-    fn checked(text: &Text) -> Result<Passed, Blank> {
-        Blank::none(text)
+    fn checked(text: Text) -> Result<SessionId, Blank> {
+        Blank::unless(text, SessionId)
     }
 }

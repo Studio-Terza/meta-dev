@@ -12,7 +12,8 @@ use connected::Connected;
 #[derive(Debug)]
 pub(super) struct Opened(Connection);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[display("{_0:08x}")]
 struct Stamp(i32);
 
 #[derive(Clone, Copy, Debug)]
@@ -33,7 +34,7 @@ impl Stamped {
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {
-        directory.join(format!("{:08x}", self.stamp.0))
+        directory.join(self.stamp.to_string())
     }
 }
 

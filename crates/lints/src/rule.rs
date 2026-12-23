@@ -57,7 +57,9 @@ pub enum Rule {
         to_string = "a primitive or foreign type appears only in a port crate, in the one constructor of its newtype"
     )]
     ForeignLeaves,
-    #[strum(to_string = "no primitive is written in a body outside a port, and no constant or static anywhere")]
+    #[strum(
+        to_string = "a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere"
+    )]
     WrittenLeaves,
     #[strum(to_string = "no type spills its fields: no affordance of a type returns the type one of its fields holds")]
     NoSpills,

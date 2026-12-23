@@ -1,0 +1,2 @@
+# Seconds a store of another schema may go untouched before it counts as abandoned and is deleted.
+unused = 86400

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::{fmt, panic, thread};
 
 use console_ports::Shown;
-use invariants::{Ignoring, Rejoined, Unpoisoned, ignored, invariant, invariants};
+use invariants::{Holding, Ignoring, Rejoined, Unpoisoned, ignored, invariants};
 use newtype_derive::Newtype;
 use number_ports::{Count, Ordinal};
 use pipeline::Measure;
@@ -47,10 +47,7 @@ impl Caught {
     }
 
     fn numbered(count: Count) -> Count {
-        match Ordinal::try_from(count) {
-            Ok(last) => Count::from(last),
-            Err(unnumbered) => invariant!(broken Invariant::Numbered, unnumbered),
-        }
+        Count::from(Ordinal::try_from(count).holding(Invariant::Numbered))
     }
 
     fn said(&self, outcome: thread::Result<Count>) -> Ended {
@@ -68,47 +65,36 @@ impl Ended {
 }
 
 #[test]
-fn invariants_hold_quietly_and_break_loudly_with_their_text_and_detail() {
+fn invariants_hold_quietly_and_break_loudly_with_their_text() {
     let caught = Caught::heard();
     let lock = Mutex::new(Count::new(7));
-    let numbered = |count| Count::from(invariant!(holding Ordinal::try_from(count), Invariant::Numbered));
     let cases: [fn() -> Count; 4] = [
         || Caught::numbered(Count::new(30)),
         || Caught::numbered(Count::new(0)),
-        || Count::from(invariant!(holding Ordinal::try_from(Count::new(0)), Invariant::Numbered)),
-        || Count::from(invariant!(holding Ordinal::try_from(Count::new(0)), Invariant::Numbered, detailed)),
+        || Some(Count::new(4)).holding(Invariant::Positive),
+        || None.holding(Invariant::Positive),
     ];
     let said: Vec<Ended> = cases.iter().map(|run| caught.said(panic::catch_unwind(run))).collect();
-    let detailed = "broken invariant: the count numbers a thing: not a number in range";
     assert_eq!(
         said,
         [
             Ended::Gave(Count::new(30)),
-            Ended::broke(detailed),
             Ended::broke("broken invariant: the count numbers a thing"),
-            Ended::broke(detailed),
+            Ended::Gave(Count::new(4)),
+            Ended::broke("broken invariant: the count is positive"),
         ]
     );
-    let checked = [2_u8 > 1, 1_u8 > 2].map(|holds| {
-        caught.said(panic::catch_unwind(|| {
-            invariant!(holds, Invariant::Positive);
-            Count::new(1)
-        }))
-    });
-    assert_eq!(checked, [Ended::Gave(Count::new(1)), Ended::broke("broken invariant: the count is positive")]);
-    let held = caught.said(panic::catch_unwind(|| numbered(Count::new(30))));
     let poisoning = caught.said(panic::catch_unwind(|| {
         let _held = lock.lock().unpoisoned();
-        invariant!(broken Invariant::Positive)
+        None.holding(Invariant::Positive)
     }));
     let poisoned = caught.said(panic::catch_unwind(|| *lock.lock().unpoisoned()));
     let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Count::new(5)).join().rejoined()));
     let carried =
-        caught.said(panic::catch_unwind(|| thread::spawn(|| invariant!(broken Invariant::Numbered)).join().rejoined()));
+        caught.said(panic::catch_unwind(|| thread::spawn(|| None.holding(Invariant::Numbered)).join().rejoined()));
     assert_eq!(
-        [held, poisoning, poisoned, joined, carried],
+        [poisoning, poisoned, joined, carried],
         [
-            Ended::Gave(Count::new(30)),
             Ended::broke("broken invariant: the count is positive"),
             Ended::broke(format_args!("broken invariant: {POISONED}")),
             Ended::Gave(Count::new(5)),

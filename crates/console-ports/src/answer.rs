@@ -53,12 +53,12 @@ impl<Failure: Display> From<Result<Answer, Failure>> for Answer {
 impl Answer {
     #[must_use]
     pub fn showing(self, text: impl Display) -> Answer {
-        Answer { shown: Shown::said(format_args!("{}{text}", self.shown)), ..self }
+        Answer { shown: Shown(Joint::Run.joining([self.shown.0, Text::told(&text)])), ..self }
     }
 
     pub fn written(&self, out: &mut impl Write, err: &mut impl Write) -> Result<Flushed, Fault> {
-        write!(out, "{}", self.shown)?;
-        write!(err, "{}", self.complaint)?;
+        out.write_all(self.shown.0.as_ref().as_bytes())?;
+        err.write_all(self.complaint.as_ref().as_bytes())?;
         Ok(Flushed)
     }
 }

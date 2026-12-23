@@ -16,7 +16,7 @@ use crate::ignored::Ignored;
 #[display("{}", DateTime::<Utc>::from(*self).to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
 impl Timeout {
@@ -59,7 +59,7 @@ impl Wall {
     pub fn after(self, span: Elapsed) -> Wall {
         let delta = TimeDelta::from_std(span.into()).ignoring(Ignored::Unbounded);
         let later = delta.and_then(|ahead| DateTime::<Utc>::from(self).checked_add_signed(ahead));
-        later.map_or(Wall(i64::MAX), Wall::from)
+        Wall::from(later.unwrap_or(DateTime::<Utc>::MAX_UTC))
     }
 }
 

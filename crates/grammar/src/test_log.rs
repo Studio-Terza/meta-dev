@@ -57,11 +57,21 @@ pub enum Phrase {
     Stdout,
     #[strum(serialize = "Error:")]
     Error,
+    #[strum(serialize = "build")]
+    Build,
+    #[strum(serialize = "out")]
+    Out,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display("{binary}-{hash}")]
+struct Hashed<'log> {
+    binary: &'log Text,
+    hash: &'log Text,
 }
 
 impl Ran {
     fn read(line: &Text) -> Option<TestLine> {
-        let said = |word: &Text| word.as_ref().parse::<Phrase>().ignoring(Unlexed::NotThisGrammar);
         match Whole::tokens(line)?.as_slice() {
             [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word(ended), rest @ ..] => {
                 let verdict = ended.as_ref().parse::<Verdict>().ignoring(Unlexed::NotThisGrammar)?;
@@ -77,15 +87,15 @@ impl Ran {
                 Ran::Space,
                 Ran::Word(closed),
             ] => {
-                let ruled =
-                    [opened, stream, closed].map(said) == [Phrase::Rule, Phrase::Stdout, Phrase::Rule].map(Some);
+                let ruled = [opened, stream, closed].map(Phrase::said)
+                    == [Phrase::Rule, Phrase::Stdout, Phrase::Rule].map(Some);
                 ruled.then(|| TestLine::Failing { name: name.clone() })
             }
             [Ran::Word(errored), Ran::Space, Ran::Word(differed)] => {
-                let marked = [errored, differed].map(said) == [Phrase::Error, Phrase::Differed].map(Some);
+                let marked = [errored, differed].map(Phrase::said) == [Phrase::Error, Phrase::Differed].map(Some);
                 marked.then_some(TestLine::Differed)
             }
-            [Ran::Word(differed)] => (said(differed)? == Phrase::Differed).then_some(TestLine::Differed),
+            [Ran::Word(differed)] => (Phrase::said(differed)? == Phrase::Differed).then_some(TestLine::Differed),
             [..] => None,
         }
     }
@@ -95,17 +105,26 @@ impl Running {
     fn read(line: &Text) -> Option<TestLine> {
         let tokens = Whole::tokens(line)?;
         let [Running::Open, path @ .., Running::Close] = tokens.as_slice() else { return None };
-        let segments: Vec<&str> = path
+        let segments: Vec<&Text> = path
             .iter()
             .filter_map(|token| match token {
-                Running::Segment(segment) => Some(segment.as_ref()),
+                Running::Segment(segment) => Some(segment),
                 Running::Open | Running::Slash | Running::Close => None,
             })
             .collect();
-        let [.., "build", package, hash, "out", file] = segments.as_slice() else { return None };
-        let binary = file.get(..file.len().checked_sub("-0123456789abcdef".len())?)?;
-        let hashed = *file == format!("{binary}-{hash}");
-        hashed.then(|| TestLine::Running { package: Text::from(*package), binary: Text::from(binary) })
+        let [.., build, package, hash, out, file] = segments.as_slice() else { return None };
+        let placed = [build, out].map(|folder| Phrase::said(folder)) == [Phrase::Build, Phrase::Out].map(Some);
+        let hashed = Hashed { binary: &Text::default(), hash }.to_string();
+        let kept = file.as_ref().len().checked_sub(hashed.len()).and_then(|end| file.as_ref().get(..end))?;
+        let binary = Text::from(kept);
+        let whole = Text::told(&Hashed { binary: &binary, hash }) == **file;
+        (placed && whole).then(|| TestLine::Running { package: Text::clone(package), binary })
+    }
+}
+
+impl Phrase {
+    fn said(word: &Text) -> Option<Phrase> {
+        word.as_ref().parse::<Phrase>().ignoring(Unlexed::NotThisGrammar)
     }
 }
 

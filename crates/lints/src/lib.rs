@@ -1,4 +1,5 @@
 mod bare_outcomes;
+mod boundary;
 mod finding;
 mod foreign_leaves;
 mod functions;

@@ -48,7 +48,7 @@ src/kinds.rs:26: Both names u8, a type we do not own; take or give one of our ow
 src/kinds.rs:27: Both names u16, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/kinds.rs:37: sides names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/plain.rs:1: Plain names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/impls.rs:4: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 src/impls.rs:4: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/kinds.rs:1: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

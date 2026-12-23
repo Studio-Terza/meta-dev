@@ -4,6 +4,7 @@ use file_ports::Text;
 use grammar::lines::Lines;
 use invariants::Ignoring;
 
+use crate::kind::Lost;
 use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
 
@@ -43,7 +44,7 @@ impl Line {
 
     fn read(line: &Text) -> Entered {
         Entry::read(line).ignoring(Ignored::Unparsed).map_or_else(
-            || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), steps: Vec::new() },
+            || Entered { line: Some(Line::Unrecognised(Unrecognised::from(Lost::Unreadable))), steps: Vec::new() },
             |entry| {
                 let steps = entry.steps();
                 Entered { line: Option::<Line>::from(entry), steps }

@@ -1,9 +1,9 @@
-use quote::{format_ident, quote};
+use quote::quote;
 
 use crate::expansion::Expansion;
 use crate::item::{Field, Fields, Item, Shape};
 use crate::marks::{Marker, Settings, Worded};
-use crate::named::Named;
+use crate::named::{Made, Named};
 use crate::refused::Refused;
 use crate::typed::{Mapped, Typed};
 use crate::written::Written;
@@ -60,7 +60,7 @@ impl Expansion for Keyed {
             Shape::Enum(_) | Shape::Union(_) => Err(Refused::at(&name, Refusal::Unmapped)),
         }?;
         let maps: Vec<Map> = fields.iter().map(Map::try_from).collect::<Result<_, _>>()?;
-        let variants: Vec<Named> = (0..maps.len()).map(|at| Named::from(format_ident!("Held{at}"))).collect();
+        let variants: Vec<Named> = maps.iter().enumerate().map(|(at, _map)| Named::from(Made::Held(at))).collect();
         let named: Vec<&Named> = maps.iter().map(|map| &map.field).collect();
         let tags = maps.iter().map(|map| &map.tag);
         let keys: Vec<&Typed> = maps.iter().map(|map| &map.key).collect();

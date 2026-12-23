@@ -57,6 +57,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 name = "cargo-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
@@ -64,6 +65,8 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
+ "newtype",
+ "newtype-derive",
  "number-ports",
  "serde",
  "strum",
@@ -155,6 +158,8 @@ dependencies = [
  "strum",
  "thiserror",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
  "transcript-ports",
 ]
 
@@ -367,6 +372,8 @@ dependencies = [
  "strum",
  "thiserror",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -434,6 +441,8 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -815,6 +824,7 @@ name = "invariants"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive_more",
  "newtype",
  "newtype-derive",
  "number-ports",
@@ -1443,6 +1453,7 @@ checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 name = "sqlite-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "design-messages",
  "digest-ports",
  "failure-derive",
@@ -1465,6 +1476,8 @@ dependencies = [
  "store-ports",
  "test-failure",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
  "transcript-ports",
 ]
 
@@ -1618,8 +1631,14 @@ dependencies = [
 name = "thread-ports"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
+ "newtype",
+ "number-ports",
  "rayon",
+ "serde",
  "thiserror",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -1755,6 +1774,8 @@ dependencies = [
  "strum",
  "test-failure",
  "thiserror",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]

@@ -147,7 +147,7 @@ impl Cargo {
             names.iter().map(move |name| Claim {
                 claimed: *claimed.read(),
                 name: name.clone(),
-                path: name.identifier().segments().iter().map(Named::told).collect(),
+                path: Text::segments(&Text::identifier(name)).iter().map(Named::told).collect(),
                 line,
             })
         })

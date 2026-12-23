@@ -1,0 +1,2 @@
+# Seconds one wait on a program lasts before the wall clock is read again, so a laptop's sleep counts.
+slice = 60

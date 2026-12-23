@@ -1,5 +1,4 @@
-mod boundary;
-
+use crate::kind::Lost;
 use crate::{Kind, Skipped, Uuid};
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -9,6 +8,12 @@ pub struct Unrecognised {
     uuid: Option<Uuid>,
     #[serde(rename = "parentUuid")]
     parent: Option<Uuid>,
+}
+
+impl From<Lost> for Unrecognised {
+    fn from(lost: Lost) -> Unrecognised {
+        Unrecognised { kind: Kind::from(lost), uuid: None, parent: None }
+    }
 }
 
 impl Unrecognised {

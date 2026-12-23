@@ -1,7 +1,7 @@
 use file_ports::Text;
 use grammar::Grammar;
 use grammar::day::Day as Dated;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{Display, Measure, Newtype, Serialize};
 use number_ports::Count;
 use store_derive::{Columns, Statement};
@@ -109,8 +109,8 @@ pub struct ToolSpent {
 impl Checked for Day {
     type Error = Undated;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Undated> {
-        Dated::read(text).map(|_day| Passed).ok_or(Undated)
+    fn checked(text: Self::Inner) -> Result<Day, Undated> {
+        Dated::read(&text).map(|_day| Day(text)).ok_or(Undated)
     }
 }
 

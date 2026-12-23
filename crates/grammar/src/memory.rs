@@ -1,4 +1,4 @@
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
@@ -76,12 +76,12 @@ impl Grammar for Memory {
             let said = keyed.iter().rev().find(|prefixed| prefixed.token == key);
             said.map(|prefixed| prefixed.rest.clone()).ok_or(Unread)
         };
-        let body: Vec<String> = below.iter().skip(1).map(|line| format!("{line}\n")).collect();
+        let body: &[Text] = below.split_first().map_or_default(|(_closing, after)| after);
         Ok(Memory {
             name: last(Key::Name)?,
             description: last(Key::Description)?,
             kind: last(Key::Kind)?.as_ref().parse().map_err(|_unknown| Unread)?,
-            body: Text::new(body.concat()),
+            body: Joint::Lines.joining(body),
         })
     }
 }

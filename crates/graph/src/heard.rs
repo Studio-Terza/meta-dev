@@ -56,27 +56,19 @@ pub enum Looping {
     While,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Literal {
-    Constant,
-    Flag,
-    Number,
-    Text,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
     Assigned,
     Attributed(Known),
     Commented,
     Compounded,
+    Constant,
     Dropped,
     Erased,
     Lettered(Named),
     Looped(Looping),
     Nested,
     Unanswered,
-    Wrote(Literal),
 }
 
 #[derive(Clone, Debug)]

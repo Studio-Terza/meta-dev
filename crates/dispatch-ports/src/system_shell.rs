@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::iter;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -10,12 +10,20 @@ use invariants::Ignoring;
 use port_core::Serve;
 use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
+use toml_derive::Configured;
+use toml_ports::Configured;
 
 use crate::ignored::Ignored;
 use crate::{Call, DispatchFailure, Fan, Ran};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemShell;
+
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("system_shell.toml")]
+struct Pace {
+    slice: Timeout,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Exited(ExitStatus);
@@ -62,12 +70,8 @@ impl SystemShell {
         }
     }
 
-    fn read(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Text, Fault>> {
-        thread::spawn(move || {
-            let mut text = String::new();
-            stream.read_to_string(&mut text)?;
-            Ok(Text::new(text))
-        })
+    fn read(stream: impl Read + Send + 'static) -> JoinHandle<Result<Text, Fault>> {
+        thread::spawn(move || Ok(Text::new(io::read_to_string(stream)?)))
     }
 
     fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
@@ -104,8 +108,9 @@ impl Running {
     }
 
     fn waited(&self) -> Result<Waited, DispatchFailure> {
+        let pace = Pace::configured()?;
         let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
-            .map_while(|now| self.deadline.slice(now, Timeout::new(60)))
+            .map_while(|now| self.deadline.slice(now, pace.slice))
             .find_map(|slice| self.sliced(slice).transpose());
         heard.unwrap_or(Ok(Waited::Overdue))
     }

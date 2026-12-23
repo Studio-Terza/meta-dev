@@ -1,8 +1,8 @@
-use std::fmt::{self, Display};
+use std::fmt::Display;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
-use file_ports::{Location, Text};
+use file_ports::{Joint, Location, Text};
 use newtype_derive::Newtype;
 use port_derive::Ask;
 use timer_ports::{Deadline, Timeout, Wall};
@@ -29,6 +29,25 @@ pub enum Output {
     Captured,
     Inherited,
     Detached,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display("+{timeout} {words}{place}{fed}\n")]
+struct Spoken {
+    timeout: Timeout,
+    words: Text,
+    place: Aside,
+    fed: Aside,
+}
+
+#[derive(derive_more::Display, Debug)]
+enum Aside {
+    #[display("")]
+    Unsaid,
+    #[display(" in {_0}")]
+    Place(Location),
+    #[display(" fed:\n{_0}\n")]
+    Fed(Text),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,14 +89,14 @@ impl Call {
     }
 
     pub fn shown(&self, placed: impl Fn(&Location) -> Location) -> impl Display {
-        fmt::from_fn(move |shown| {
-            let words = self.arguments.iter().map(|word| placed(&Location::from(word)).to_string());
-            let spoken: Vec<String> = [self.program.to_string()].into_iter().chain(words).collect();
-            let within = Some(placed(&self.directory)).filter(|directory| *directory != Location::default());
-            let place = within.map_or_else(String::new, |directory| format!(" in {directory}"));
-            let fed = self.fed.as_ref().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-            writeln!(shown, "+{} {}{place}{fed}", self.timeout, spoken.join(" "))
-        })
+        let words = self.arguments.iter().map(|word| Text::told(&placed(&Location::from(word))));
+        let within = Some(placed(&self.directory)).filter(|directory| *directory != Location::default());
+        Spoken {
+            timeout: self.timeout,
+            words: Joint::Words.joining([self.program.clone()].into_iter().chain(words)),
+            place: within.map_or(Aside::Unsaid, Aside::Place),
+            fed: self.fed.clone().map_or(Aside::Unsaid, Aside::Fed),
+        }
     }
 }
 

@@ -13,7 +13,7 @@ typed/src/lib.rs:1: names std::process::Command, which shell-ports claims; keep 
 typed/src/lib.rs:3: names std::process::Command, which shell-ports claims; keep each foreign interface in one port crate, and have the others use that port
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 typed/src/lib.rs:3: Typed names Command, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 foreign/src/lib.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 foreign/src/lib.rs:8: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 globbed/src/lib.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

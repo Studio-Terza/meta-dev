@@ -1,0 +1,2 @@
+# Bytes of text one prompt may hold and still fit what the model can read.
+bytes = 2000000

@@ -4,7 +4,7 @@ use grammar::Grammar;
 use grammar::detail::{Cited, Delivery};
 use grammar::stamp::Short;
 use json_derive::Ours;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 use number_ports::Ordinal;
 use transcript_ports::Uuid;
@@ -95,15 +95,15 @@ impl MessageRef {
 impl Checked for MessageRef {
     type Error = Unreferenced;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unreferenced> {
-        Short::read(text).map(|_short| Passed).ok_or(Unreferenced)
+    fn checked(text: Self::Inner) -> Result<MessageRef, Unreferenced> {
+        Short::read(&text).map(|_short| MessageRef(text)).ok_or(Unreferenced)
     }
 }
 
 impl Checked for Project {
     type Error = Unprojected;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unprojected> {
-        Cited::new(text, Ordinal::default(), Delivery::Complete).map(|_cited| Passed).ok_or(Unprojected)
+    fn checked(text: Self::Inner) -> Result<Project, Unprojected> {
+        Cited::new(&text, Ordinal::default(), Delivery::Complete).map(|_cited| Project(text)).ok_or(Unprojected)
     }
 }

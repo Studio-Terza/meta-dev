@@ -11,17 +11,18 @@ mod reconciling;
 mod session;
 mod wait;
 
-use console_ports::{Argument, Environment};
-use file_ports::{Location, Text};
+use cargo_ports::Built;
+use console_ports::{Argument, Environment, Shown};
+use file_ports::{Joint, Location, Text};
 use grammar::Grammar;
 use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
+use newtype::Wrapping;
 use timer_ports::Wall;
 
 use super::persistence::Persistence;
 use super::{Given, Ground};
 use crate::Outcome;
-use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use design_messages::Day;
@@ -193,7 +194,10 @@ impl Command {
             Command::Wait(waiting) => waiting.waited(ground, tape),
             Command::Session(spawning) => spawning.spawned(ground, tape),
             Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
-            Command::Version => Ended(built.uttered()).driven(tape),
+            Command::Version => {
+                let versioned = |head| Uttered::new(Shown::said(Joint::Lines.joining([head])), Ok(Outcome::Versioned));
+                Ended(built.taken().map(versioned).ok_or(Failure::Unversioned)).driven(tape)
+            }
         }
     }
 }

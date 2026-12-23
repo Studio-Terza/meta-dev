@@ -1,9 +1,10 @@
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::ExprPath;
 
 use crate::expansion::Expansion;
 use crate::item::{Field, Fields, Item, Shape};
 use crate::marks::{Bare, Marker, Settings};
+use crate::named::{Made, Named};
 use crate::refused::Refused;
 use crate::typed::Typed;
 use crate::written::Written;
@@ -60,7 +61,7 @@ impl Expansion for Step {
             Ok(asks.first().map(|_asked| field))
         });
         let asked: Vec<&Field> = marked.filter_map(Result::transpose).collect::<Result<_, Refused>>()?;
-        let heard: Vec<_> = asked.iter().map(|field| format_ident!("heard_{}", field.name)).collect();
+        let heard: Vec<Named> = asked.iter().map(|field| Named::from(Made::Heard(&field.name))).collect();
         let each = asked.iter().zip(&heard).rev().map(|(Field { name: field, held, .. }, answer)| Asked {
             asks: quote!(#held).into(),
             asking: quote!(::core::clone::Clone::clone(&self.#field)).into(),

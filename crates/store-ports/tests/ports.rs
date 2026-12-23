@@ -1,7 +1,7 @@
 use std::mem;
 
 use file_ports::Text;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{Newtype, Spelled};
 use number_ports::{Count, Ordinal};
 use store_ports::{
@@ -94,9 +94,9 @@ struct Asked {
 impl Checked for Area {
     type Error = Unareaed;
 
-    fn checked(inner: &Self::Inner) -> Result<Passed, Unareaed> {
+    fn checked(inner: Self::Inner) -> Result<Area, Unareaed> {
         let lettered = inner.as_ref().chars().all(char::is_alphabetic);
-        (lettered && *inner != Text::default()).then_some(Passed).ok_or(Unareaed)
+        (lettered && inner != Text::default()).then_some(Area(inner)).ok_or(Unareaed)
     }
 }
 

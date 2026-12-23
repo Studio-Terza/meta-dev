@@ -5,5 +5,5 @@ a crate exports exactly what another crate uses:
 src/lib.rs:1: Deep is exported but no other crate names it; export it when a user appears
 a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
 src/lib.rs:3: deep names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/lib.rs:54: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

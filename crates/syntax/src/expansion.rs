@@ -1,5 +1,6 @@
 use graph::{Known, Line, Named};
 use invariants::Ignoring;
+use number_ports::Count;
 use proc_macro2::{Group, Spacing, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
 use syn::parse::{Parse, ParseStream, Parser};
@@ -67,7 +68,7 @@ impl Parse for Expansion {
 
 impl Expansion {
     pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
-        let _walked: usize = self.0.iter().map(|statement| visitor.visit_stmt(statement)).count();
+        let _walked: Count = Count::of(self.0.iter().map(|statement| visitor.visit_stmt(statement)));
     }
 }
 

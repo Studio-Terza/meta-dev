@@ -9,11 +9,24 @@ pub struct Unit {
     pub duration: Elapsed,
 }
 
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Edge {
+    #[display("const UNIT_DATA = [")]
+    Opening,
+    #[display("];")]
+    Closing,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display("[{_0}]")]
+struct Listed(Text);
+
 impl Unit {
     pub fn timed(page: &Text) -> Result<Vec<Unit>, JsonFailure> {
-        let [opening, closing] = ["const UNIT_DATA = [", "];"].map(Text::from);
-        let lines = Lines::from(page).into_iter();
-        let data = lines.skip_while(|line| *line != opening).skip(1).take_while(|line| *line != closing);
-        Json::read(&Text::told(&format_args!("[{}]", Joint::Lines.joining(data))))
+        let [opening, closing] = [Edge::Opening, Edge::Closing].map(|edge| Text::told(&edge));
+        let mut data = Lines::from(page).into_iter().skip_while(|line| *line != opening);
+        let _opening: Option<Text> = data.next();
+        let listed = Listed(Joint::Lines.joining(data.take_while(|line| *line != closing)));
+        Json::read(&Text::told(&listed))
     }
 }

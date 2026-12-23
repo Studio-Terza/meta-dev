@@ -80,7 +80,7 @@ src/lib.rs:70: GatedType names u8, a type we do not own; take or give one of our
 src/lib.rs:73: GatedUnion names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:89: Shown names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:91: probe names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/lib.rs:30: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 src/lib.rs:30: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:64: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port

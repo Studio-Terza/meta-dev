@@ -37,7 +37,7 @@ fn a_count_places_what_a_list_holds_there() {
 fn a_list_parts_into_chunks_of_a_count_and_in_two_at_its_half() {
     assert_eq!(Count::new(2).chunked(&["a", "b", "c"]), [vec!["a", "b"], vec!["c"]]);
     assert_eq!(Count::new(0).chunked(&["a", "b"]), [vec!["a"], vec!["b"]]);
-    assert_eq!(Count::new(5).half().chunked(&["a", "b", "c", "d", "e"]), [vec!["a", "b", "c"], vec!["d", "e"]]);
+    assert_eq!(Count::half(Count::new(5)).chunked(&["a", "b", "c", "d", "e"]), [vec!["a", "b", "c"], vec!["d", "e"]]);
 }
 
 #[test]

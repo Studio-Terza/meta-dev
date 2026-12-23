@@ -3,7 +3,7 @@ use std::str::FromStr;
 use file_ports::Text;
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize};
 use number_ports::Ordinal;
 
@@ -67,9 +67,9 @@ impl FromStr for Repository {
 impl Checked for CheckName {
     type Error = Unnamed;
 
-    fn checked(text: &Text) -> Result<Passed, Unnamed> {
+    fn checked(text: Text) -> Result<CheckName, Unnamed> {
         let said = text.as_ref();
         let named = !said.is_empty() && said.chars().all(|letter| !letter.is_control());
-        named.then_some(Passed).ok_or(Unnamed)
+        named.then_some(CheckName(text)).ok_or(Unnamed)
     }
 }

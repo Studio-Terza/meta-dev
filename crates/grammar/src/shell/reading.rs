@@ -6,7 +6,7 @@ use number_ports::Count;
 use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
-use super::spelled::{Listing, Spelling};
+use super::spelled::{Globbed, Listing, Spelling};
 use super::{Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
 
 enum Lexing<'text> {
@@ -374,9 +374,10 @@ impl Words {
                 self.part(&slice, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque)).barely(lexer, closer)
             }
             Lexeme::Literal(text) => {
-                let globbed = text.as_ref().contains(['*', '?', '[']);
-                let expanding = if globbed { Expanding::Expanded } else { Expanding::Literal };
-                let part = if globbed { Part::Opaque } else { Part::Text(text.clone()) };
+                let (expanding, part) = match Globbed::of(&text) {
+                    Some(Globbed::Globbed) => (Expanding::Expanded, Part::Opaque),
+                    None => (Expanding::Literal, Part::Text(text.clone())),
+                };
                 self.part(&text, Quoting::Plain, expanding, Some(part)).barely(lexer, closer)
             }
             Lexeme::Tilde(text) => {

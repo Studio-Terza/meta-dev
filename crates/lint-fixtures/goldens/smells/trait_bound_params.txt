@@ -28,7 +28,7 @@ src/lib.rs:11: Area names u32, a type we do not own; take or give one of our own
 src/lib.rs:27: Spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:28: as_ref names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 src/lib.rs:29: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:41: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:45: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

@@ -31,7 +31,7 @@ impl Ordinal {
 
     #[must_use]
     pub fn next(self) -> Ordinal {
-        Ordinal(self.0.saturating_add(1))
+        Ordinal::past(Count::from(self))
     }
 }
 

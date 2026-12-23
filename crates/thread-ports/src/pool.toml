@@ -1,0 +1,2 @@
+# Bytes of stack each thread of the pool has, enough to walk the deepest syntax tree the lint reads.
+stack = 268435456

@@ -1,4 +1,4 @@
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use json_derive::Foreign;
 use logos::Logos;
 
@@ -52,13 +52,13 @@ impl Grammar for Remote {
 impl Slug {
     fn of(pieces: &[Piece]) -> Option<Slug> {
         let named = |each: &Piece| match each {
-            Piece::Word(text) | Piece::Dot(text) | Piece::Git(text) => Some(text.to_string()),
+            Piece::Word(text) | Piece::Dot(text) | Piece::Git(text) => Some(text.clone()),
             Piece::Host | Piece::Slash | Piece::Space => None,
         };
         match pieces {
             [Piece::Word(owner), Piece::Slash, first, rest @ ..] => {
-                let name: String = [first].into_iter().chain(rest).map(named).collect::<Option<_>>()?;
-                Some(Slug { owner: owner.clone(), name: Text::new(name) })
+                let name: Vec<Text> = [first].into_iter().chain(rest).map(named).collect::<Option<_>>()?;
+                Some(Slug { owner: owner.clone(), name: Joint::Run.joining(name) })
             }
             [..] => None,
         }

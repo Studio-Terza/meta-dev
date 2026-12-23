@@ -1,7 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{Arbitrary, Newtype};
 use port_derive::Protocol;
 
@@ -35,19 +35,19 @@ pub struct StepOutput {
 impl Checked for OutputName {
     type Error = Unassignable;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unassignable> {
+    fn checked(text: String) -> Result<OutputName, Unassignable> {
         let named = text.chars().enumerate().all(|(at, letter)| {
             letter.is_ascii_alphabetic() || letter == '_' || (at > 0 && (letter.is_ascii_digit() || letter == '-'))
         });
-        (named && !text.is_empty()).then_some(Passed).ok_or(Unassignable::Name)
+        (named && !text.is_empty()).then_some(OutputName(text)).ok_or(Unassignable::Name)
     }
 }
 
 impl Checked for OutputValue {
     type Error = Unassignable;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unassignable> {
-        text.contains('\n').then_some(Unassignable::Value).map_or(Ok(Passed), Err)
+    fn checked(text: String) -> Result<OutputValue, Unassignable> {
+        if text.contains('\n') { Err(Unassignable::Value) } else { Ok(OutputValue(text)) }
     }
 }
 

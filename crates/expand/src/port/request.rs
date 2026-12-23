@@ -102,7 +102,7 @@ impl Settings<Setting> {
                     |held| quote!(::core::clone::Clone::clone(#held)),
                 )
             }
-            (None, Some(_)) => quote!(::timer_ports::Timeout::new(0)),
+            (None, Some(_)) => quote!(<::timer_ports::Timeout as ::core::default::Default>::default()),
             (None, None) => return Err(Refused::at(name, Refusal::Untimed)),
         };
         named

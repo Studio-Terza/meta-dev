@@ -1,4 +1,5 @@
 use file_ports::Fault;
+use toml_ports::Unread;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unanswered<Unheard> {
@@ -16,4 +17,6 @@ pub enum DispatchFailure {
     Collect(#[source] Fault),
     #[error("a thread exchanging input and output with the program ended abnormally")]
     Unjoined,
+    #[error("the pace of waiting on a program does not read as seconds: {0}")]
+    Unpaced(#[from] Unread),
 }

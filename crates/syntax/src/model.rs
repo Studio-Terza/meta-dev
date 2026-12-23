@@ -1,6 +1,6 @@
 use std::{mem, vec};
 
-use graph::{Kind, Known, Line, Literal, Mark, Named, Reach, Standard, Step};
+use graph::{Kind, Known, Line, Mark, Named, Reach, Standard, Step};
 use invariants::Ignoring;
 use number_ports::Ordinal;
 use pipeline::Measure;
@@ -150,13 +150,15 @@ impl Stated for Visibility {
 }
 
 impl Stated for Lit {
-    type Fact = Literal;
+    type Fact = Standard;
 
-    fn stated(&self) -> Literal {
+    fn stated(&self) -> Standard {
         match self {
-            Lit::Bool(_) => Literal::Flag,
-            Lit::Int(_) | Lit::Float(_) | Lit::Byte(_) => Literal::Number,
-            _ => Literal::Text,
+            Lit::Bool(_) => Standard::Flag,
+            Lit::Int(_) | Lit::Byte(_) => Standard::Usize,
+            Lit::Float(_) => Standard::F64,
+            Lit::Char(_) => Standard::Char,
+            _ => Standard::Str,
         }
     }
 }

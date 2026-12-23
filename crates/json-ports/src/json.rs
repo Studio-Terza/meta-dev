@@ -1,4 +1,4 @@
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use serde_json::{Deserializer, Error, from_str, to_string, to_string_pretty};
 
 use crate::{Decode, Encode};
@@ -23,9 +23,9 @@ impl Json {
     }
 
     pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<Text, JsonFailure> {
-        Ok(Text::new(match self {
-            Json::Compact => to_string(value)?,
-            Json::Pretty => format!("{}\n", to_string_pretty(value)?),
-        }))
+        Ok(match self {
+            Json::Compact => Text::new(to_string(value)?),
+            Json::Pretty => Joint::Lines.joining([to_string_pretty(value)?]),
+        })
     }
 }

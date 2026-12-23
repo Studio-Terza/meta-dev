@@ -1,3 +1,4 @@
+use std::borrow::Borrow;
 use std::convert::Infallible;
 use std::fmt::Display;
 use std::str::FromStr;
@@ -19,28 +20,36 @@ use std::str::FromStr;
 #[debug("{_0:?}")]
 pub struct Text(String);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(derive_more::Display, Clone, Copy, Debug)]
 pub enum Joint {
+    #[display("")]
     Run,
+    #[display(" ")]
     Words,
+    #[display(", ")]
     Listed,
+    #[display("::")]
     Path,
+    #[display("\n")]
     Rows,
+    #[display("\n")]
     Lines,
 }
 
 impl Joint {
     #[must_use]
     pub fn joining(self, parts: impl IntoIterator<Item: Display>) -> Text {
-        let told: Vec<String> = parts.into_iter().map(|part| part.to_string()).collect();
-        Text(match self {
-            Joint::Run => told.concat(),
-            Joint::Words => told.join(" "),
-            Joint::Listed => told.join(", "),
-            Joint::Path => told.join("::"),
-            Joint::Rows => told.join("\n"),
-            Joint::Lines => told.iter().map(|line| format!("{line}\n")).collect::<Vec<String>>().concat(),
-        })
+        let ending = match self {
+            Joint::Lines => Some(Text::default()),
+            Joint::Run | Joint::Words | Joint::Listed | Joint::Path | Joint::Rows => None,
+        };
+        let told: Vec<Text> = parts.into_iter().map(|part| Text::told(&part)).chain(ending).collect();
+        Text(told.join(self.to_string().as_str()))
+    }
+
+    #[must_use]
+    pub fn within(self, whole: &Text) -> Vec<Text> {
+        whole.0.matches(self.to_string().as_str()).map(Text::from).collect()
     }
 }
 
@@ -56,15 +65,21 @@ impl Text {
     }
 
     #[must_use]
-    pub fn segments(&self) -> Vec<Text> {
-        let letters: Vec<char> = self.0.chars().collect();
+    pub fn segments(path: &Text) -> Vec<Text> {
+        let letters: Vec<char> = path.0.chars().collect();
         let runs = letters.chunk_by(|one, two| (*one == ':') == (*two == ':'));
         runs.filter(|run| run.first() != Some(&':')).map(|run| Text(run.iter().collect())).collect()
     }
 
     #[must_use]
-    pub fn identifier(&self) -> Text {
-        Text(self.0.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
+    pub fn identifier(name: &Text) -> Text {
+        Text(name.0.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
+    }
+}
+
+impl Borrow<str> for Text {
+    fn borrow(&self) -> &str {
+        &self.0
     }
 }
 

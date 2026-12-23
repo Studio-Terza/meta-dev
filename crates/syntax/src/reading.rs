@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::sync::{Arc, Mutex};
 
-use file_ports::{FileFailure, Location, Naming, Renaming, Text};
+use file_ports::{FileFailure, Joint, Location, Naming, Renaming, Text};
 use graph::{Declared, Filing, Heard, ModulePath, Named, Place, Spent, Stage, Start};
 use invariants::Unpoisoned;
 use json_ports::Switch;
@@ -98,10 +98,15 @@ impl Module {
             CrateKind::Library | CrateKind::Binary | CrateKind::Build => Place::Shipped,
             CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => Place::Tests,
         };
-        let started = match kind {
+        let root = match kind {
             CrateKind::Binary => real.name(Naming::Whole) == Some(Location::from(Filed::Main)),
-            CrateKind::Library => module.own == module.root && package.proc_macro == Switch::On,
-            CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => false,
+            CrateKind::Library | CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => {
+                module.own == module.root
+            }
+        };
+        let start = match (kind, package.proc_macro) {
+            (CrateKind::Binary, _) | (CrateKind::Library, Switch::On) if root => Start::Program,
+            _ => Start::Beside,
         };
         let library = place == Place::Shipped && *kind != CrateKind::Binary;
         Filing {
@@ -110,8 +115,8 @@ impl Module {
             krate: package.krate.clone(),
             compiled: library.then(|| package.krate.clone()),
             place,
-            start: if started { Start::Program } else { Start::Beside },
-            lines: Count::of(text.as_ref().bytes().filter(|byte| *byte == b'\n')),
+            start,
+            lines: Count::of(Joint::Rows.within(text)),
         }
     }
 }

@@ -1,8 +1,8 @@
-use quote::{format_ident, quote};
+use quote::quote;
 
 use crate::expansion::Expansion;
 use crate::item::{Fields, Item, Shape};
-use crate::named::Named;
+use crate::named::{Made, Named};
 use crate::refused::Refused;
 use crate::typed::Typed;
 use crate::written::Written;
@@ -20,7 +20,7 @@ impl Expansion for Columns {
     fn expansion(item: Item) -> Result<Written, Refused> {
         let Item { name: row, visible: shown, shape, .. } = item;
         let Shape::Struct(Fields::Named(fields)) = &shape else { return Err(Refused::at(&row, Refusal::Unnamed)) };
-        let raw = format_ident!("{}Raw", row);
+        let raw = Named::from(Made::Raw(&row));
         let visible = fields.iter().map(|field| &field.visible);
         let names: Vec<&Named> = fields.iter().map(|field| &field.name).collect();
         let columns: Vec<&Typed> = fields.iter().map(|field| &field.held).collect();

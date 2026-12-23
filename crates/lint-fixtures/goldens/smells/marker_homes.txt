@@ -8,7 +8,7 @@ a trait a derive writes, or one with no fns and no consts, is implemented by its
 user/src/lib.rs:8: impl Tagged by hand; derive it, or implement it in the crate that defines the trait
 user/src/lib.rs:12: impl Marked by hand; derive it, or implement it in the crate that defines the trait
 user/src/lib.rs:34: impl Joining by hand; derive it, or implement it in the crate that defines the trait
-no primitive is written in a body outside a port, and no constant or static anywhere:
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
 home/src/lib.rs:8: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 user/src/lib.rs:15: a constant is written by hand; name each instance as an enum variant, derive a table, and read a number from a typed config through a port
 user/src/lib.rs:15: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

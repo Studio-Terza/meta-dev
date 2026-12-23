@@ -11,6 +11,30 @@ pub trait Ignoring<Value, Failure>: Into<Result<Value, Failure>> {
 
 impl<Value, Failure> Ignoring<Value, Failure> for Result<Value, Failure> {}
 
+#[derive(derive_more::Display, Debug)]
+#[display("broken invariant: {_0}")]
+struct Broken<Named>(Named);
+
+macro_rules! broken {
+    ($named:expr) => {
+        panic::panic_any(Broken($named).to_string())
+    };
+}
+
+pub trait Holding<Value>: IntoIterator<Item = Value> + Sized {
+    #[track_caller]
+    fn holding(self, named: impl fmt::Display) -> Value {
+        match self.into_iter().next() {
+            Some(held) => held,
+            None => broken!(named),
+        }
+    }
+}
+
+impl<Value> Holding<Value> for Option<Value> {}
+
+impl<Value, Failure> Holding<Value> for Result<Value, Failure> {}
+
 #[macro_export]
 macro_rules! invariants {
     ($(#[$meta:meta])* $vis:vis enum $name:ident { $($variant:ident => $said:literal),+ $(,)? }) => {
@@ -39,34 +63,6 @@ macro_rules! ignored {
     };
 }
 
-#[macro_export]
-macro_rules! invariant {
-    (broken $named:expr, $detail:expr) => {
-        ::core::panic!("broken invariant: {}: {}", $named, $detail)
-    };
-    (broken $named:expr) => {
-        ::core::panic!("broken invariant: {}", $named)
-    };
-    (holding $result:expr, $named:expr, detailed $(,)?) => {
-        match $result {
-            Ok(value) => value,
-            Err(failure) => $crate::invariant!(broken $named, failure),
-        }
-    };
-    (holding $result:expr, $named:expr $(,)?) => {
-        match $result {
-            Ok(value) => value,
-            Err(_) => $crate::invariant!(broken $named),
-        }
-    };
-    ($holds:expr, $named:expr $(,)?) => {
-        match $holds {
-            true => {}
-            false => $crate::invariant!(broken $named),
-        }
-    };
-}
-
 invariants! {
     enum Invariant {
         LockNotPoisoned =>
@@ -75,8 +71,9 @@ invariants! {
 }
 
 pub trait Unpoisoned<Guard>: Into<Result<Guard, PoisonError<Guard>>> {
+    #[track_caller]
     fn unpoisoned(self) -> Guard {
-        invariant!(holding self.into(), Invariant::LockNotPoisoned)
+        self.into().holding(Invariant::LockNotPoisoned)
     }
 }
 

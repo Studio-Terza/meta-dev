@@ -1,10 +1,10 @@
-use quote::{format_ident, quote};
+use quote::quote;
 use syn::Expr;
 
 use crate::expansion::Expansion;
 use crate::item::{Fields, Item, Shape};
 use crate::marks::{Marker, Settings};
-use crate::named::Named;
+use crate::named::{Made, Named};
 use crate::newtype::wrapped::{Setting, Strategy};
 use crate::refused::Refused;
 use crate::typed::Typed;
@@ -118,7 +118,7 @@ impl From<&Fields> for Drawn {
         });
         Drawn {
             source: source.into(),
-            names: (0..types.len()).map(|index| Named::from(format_ident!("drawn{}", index))).collect(),
+            names: (0..types.len()).map(|index| Named::from(Made::Drawn(index))).collect(),
             required: required.collect(),
         }
     }

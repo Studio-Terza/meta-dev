@@ -6,6 +6,8 @@ use json_ports::{Decode, Grammar, Json, JsonFailure, Switch};
 use machine_derive::Request;
 use number_ports::Count;
 use timer_ports::Timeout;
+use toml_derive::Configured;
+use toml_ports::{Configured, Unread};
 use transcript_ports::SessionId;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -86,6 +88,15 @@ pub enum Model {
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Reply(Text);
 
+#[derive(Debug)]
+struct Bracketed(Text);
+
+#[derive(Configured, serde::Deserialize, Clone, Copy, Debug)]
+#[configured("prompt.toml")]
+struct Readable {
+    bytes: Count,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Unreplied {
     #[error("claude's output is not its JSON result")]
@@ -127,17 +138,22 @@ impl Grammar for Reply {
 
 impl Reply {
     pub fn listed<Each: Decode>(&self) -> Result<Vec<Each>, JsonFailure> {
-        let letters: Vec<char> = self.0.as_ref().chars().collect();
-        let opened = letters.iter().position(|letter| *letter == '[');
-        let closed = letters.iter().rposition(|letter| *letter == ']');
-        let list = opened.zip(closed).and_then(|(start, end)| letters.get(start..=end));
-        Json::read(&Text::new(list.unwrap_or_default().iter().collect()))
+        Json::read(&Bracketed::from(self).0)
+    }
+}
+
+impl From<&Reply> for Bracketed {
+    fn from(reply: &Reply) -> Bracketed {
+        let said = reply.0.as_ref();
+        let opened = said.chars().position(|letter| letter == '[').unwrap_or_default();
+        let closed = said.chars().rev().position(|letter| letter == ']').unwrap_or_default();
+        let kept = said.chars().count().saturating_sub(opened).saturating_sub(closed);
+        Bracketed(Text::new(said.chars().skip(opened).take(kept).collect()))
     }
 }
 
 impl Prompt {
-    #[must_use]
-    pub fn calls(said: &Text) -> Count {
-        Count::shared(Count::of(said.as_ref().bytes()), Count::new(2_000_000))
+    pub fn calls(said: &Text) -> Result<Count, Unread> {
+        Ok(Count::shared(Count::of(said.as_ref().bytes()), Readable::configured()?.bytes))
     }
 }

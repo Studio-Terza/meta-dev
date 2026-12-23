@@ -13,10 +13,20 @@ impl Bytes {
     }
 
     #[must_use]
-    pub fn mended(&self) -> Text {
-        let chunks = self.0.utf8_chunks();
-        let valid = chunks.flat_map(|chunk| [chunk.valid(), if chunk.invalid().is_empty() { "" } else { "\u{FFFD}" }]);
-        Text::new(valid.collect())
+    pub fn ended(bytes: &Bytes) -> Bytes {
+        let last = bytes.0.iter().rposition(|byte| *byte == b'\n');
+        Bytes(last.and_then(|end| bytes.0.get(..=end)).unwrap_or_default().to_vec())
+    }
+}
+
+impl Text {
+    #[must_use]
+    pub fn mended(bytes: &Bytes) -> Text {
+        let mended = bytes.0.utf8_chunks().flat_map(|chunk| {
+            let lost = (!chunk.invalid().is_empty()).then_some(char::REPLACEMENT_CHARACTER);
+            chunk.valid().chars().chain(lost)
+        });
+        Text::new(mended.collect())
     }
 }
 

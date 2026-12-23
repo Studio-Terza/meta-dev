@@ -13,8 +13,9 @@ pub struct Process;
 
 impl Process {
     pub fn tell(answered: impl FnOnce(Vec<Argument>) -> Answer) -> Exit {
-        let arguments = args_os().skip(1).map(Argument::new).collect();
-        let answer = answered(arguments);
+        let mut spoken = args_os().map(Argument::new);
+        let _program: Option<Argument> = spoken.next();
+        let answer = answered(spoken.collect());
         let written = answer.written(&mut stdout(), &mut stderr()).ignoring(Ignored::Unwritable);
         written.map_or(Exit::Failed, |Flushed| answer.code)
     }

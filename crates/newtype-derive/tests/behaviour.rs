@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use file_ports::Text;
 use json_ports::{Decode, Encode, Json, JsonFailure};
-use newtype::{Checked, Passed, Spelled, Stored, Wrapping};
+use newtype::{Checked, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
 use proptest::arbitrary::{Arbitrary as Generated, any};
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
@@ -117,24 +117,24 @@ struct Spelling;
 impl Checked for Said {
     type Error = Refusal;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Refusal> {
-        text.chars().next().map(|_first| Passed).ok_or(Refusal)
+    fn checked(text: Self::Inner) -> Result<Said, Refusal> {
+        if text.is_empty() { Err(Refusal) } else { Ok(Said(text)) }
     }
 }
 
 impl Checked for Small {
     type Error = Refusal;
 
-    fn checked(number: &Self::Inner) -> Result<Passed, Refusal> {
-        Some(number).filter(|candidate| **candidate < 1000).map(|_small| Passed).ok_or(Refusal)
+    fn checked(number: Self::Inner) -> Result<Small, Refusal> {
+        (number < 1000).then_some(Small(number)).ok_or(Refusal)
     }
 }
 
 impl Checked for Digest {
     type Error = Refusal;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Refusal> {
-        Some(text).filter(|candidate| candidate.len() == 40).map(|_digest| Passed).ok_or(Refusal)
+    fn checked(text: Self::Inner) -> Result<Digest, Refusal> {
+        Some(text).filter(|candidate| candidate.len() == 40).map(Digest).ok_or(Refusal)
     }
 }
 
@@ -283,7 +283,7 @@ fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
-    let checked = |word: &Said| Said::checked(&word.clone().taken()).is_ok();
+    let checked = |word: &Said| Said::checked(word.clone().taken()).is_ok();
     let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(checked));
     let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| number.taken() < 1000));
     let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.clone().taken().len() == 40));

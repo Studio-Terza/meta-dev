@@ -151,7 +151,7 @@ impl Grove {
         K::Next: Driven,
     {
         let Building { planted, slice, rest, scratch, then, .. } = state;
-        let halves = Count::of(&slice).half().chunked(&slice);
+        let halves = Count::half(Count::of(&slice)).chunked(&slice);
         match (planted.grown(&built, &slice), halves.as_slice()) {
             (None, [_front, _back]) => {
                 let slices: Vec<Vec<Said>> = halves.into_iter().chain(rest).collect();

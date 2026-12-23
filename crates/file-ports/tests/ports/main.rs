@@ -162,16 +162,16 @@ fn a_pattern_fits_a_path_part_by_part_and_a_star_stands_for_any_run_of_letters()
 
 #[test]
 fn a_location_is_dotted_when_its_last_part_starts_with_a_dot() {
-    let seen = ["src/.hidden", ".git/HEAD", "a.rs", ".."].map(|path| Location::from(path).sight());
+    let seen = ["src/.hidden", ".git/HEAD", "a.rs", ".."].map(|path| Sight::from(&Location::from(path)));
     assert_eq!(seen, [Sight::Dotted, Sight::Plain, Sight::Plain, Sight::Plain]);
 }
 
 #[test]
 fn a_text_gives_the_segments_of_a_path_and_the_identifier_a_package_is_named_by_in_code() -> Result<Passed, Failed> {
     Passed::all([
-        Passed::equal(&Text::from("std::process").segments(), &["std", "process"].map(Text::from).to_vec()),
-        Passed::equal(&Text::from("git").segments(), &vec![Text::from("git")]),
-        Passed::equal(&Text::from("file-ports").identifier(), &Text::from("file_ports")),
+        Passed::equal(&Text::segments(&Text::from("std::process")), &["std", "process"].map(Text::from).to_vec()),
+        Passed::equal(&Text::segments(&Text::from("git")), &vec![Text::from("git")]),
+        Passed::equal(&Text::identifier(&Text::from("file-ports")), &Text::from("file_ports")),
     ])
 }
 

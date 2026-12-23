@@ -86,7 +86,7 @@ impl Patience {
     }
 
     pub fn judged(&self, Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Task {
-        let ending = Ended::read(runner, &tail.mended());
+        let ending = Ended::read(runner, &Text::mended(tail));
         Task { runner, status: Status::of(runner, ending, self.grown(aged)), name }
     }
 
@@ -137,7 +137,7 @@ impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
         let file = name.said(TaskFile::read)?;
         let ids = file.ids();
-        self.0.iter().any(|task| ids.contains(&Some(&Text::told(task)))).then_some(Ended)
+        self.0.iter().any(|task| ids.contains(&&Text::told(task))).then_some(Ended)
     }
 }
 

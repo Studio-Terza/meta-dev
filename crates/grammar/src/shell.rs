@@ -33,7 +33,8 @@ pub struct Branched {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ran {
     pub program: Text,
-    pub spoken: Vec<Text>,
+    pub verb: Option<Text>,
+    pub object: Option<Text>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,14 +208,14 @@ impl Plain {
 
 impl Ran {
     pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
-        built(&Joint::Words.joining([&self.program].into_iter().chain(self.spoken.first())))
+        built(&Joint::Words.joining([&self.program].into_iter().chain(&self.verb)))
     }
 
     #[must_use]
     pub fn verbed<Verb: FromStr>(&self) -> Option<Verb> {
-        let read = |spoken: &str| Verb::from_str(spoken).ignoring(Unlexed::NotThisGrammar);
-        let words: Vec<&str> = self.spoken.iter().map(AsRef::as_ref).collect();
-        read(&words.join(" ")).or_else(|| words.first().and_then(|verb| read(verb)))
+        let read = |spoken: &Text| Verb::from_str(spoken.as_ref()).ignoring(Unlexed::NotThisGrammar);
+        let whole = Joint::Words.joining(self.verb.iter().chain(&self.object));
+        read(&whole).or_else(|| self.verb.as_ref().and_then(read))
     }
 }
 
@@ -248,11 +249,11 @@ impl Target {
     #[must_use]
     pub fn resolved(&self, variable: impl Fn(&Text) -> Option<Text>) -> Option<Text> {
         let read = self.parts.iter().map(|part| match part {
-            Part::Text(text) => Some(text.to_string()),
-            Part::Variable(name) => variable(name).map(String::from),
+            Part::Text(text) => Some(text.clone()),
+            Part::Variable(name) => variable(name),
             Part::Opaque => None,
         });
-        read.collect::<Option<String>>().map(Text::new)
+        read.collect::<Option<Vec<Text>>>().map(|parts| Joint::Run.joining(parts))
     }
 
     fn opaque(&self) -> Option<&Part> {

@@ -16,7 +16,10 @@ pub enum Fit {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Glyph(char);
+enum Glyph {
+    Any,
+    Letter(char),
+}
 
 #[derive(Debug)]
 struct Matching<'pattern>(BTreeSet<&'pattern [Glyph]>);
@@ -34,10 +37,16 @@ impl Pattern {
 
 impl Matching<'_> {
     fn parted(pattern: &Part, text: &Part) -> Fit {
-        let [wanted, found]: [Vec<Glyph>; 2] =
-            [pattern, text].map(|part| part.to_string().chars().map(Glyph).collect());
+        let [wanted, found] =
+            [pattern, text].map(|part| part.to_string().chars().map(Glyph::from).collect::<Vec<Glyph>>());
         let reached = Walk::stepped(Matching::from_iter([wanted.as_slice()]), found);
         if reached.0.iter().any(|rest| rest.is_empty()) { Fit::Whole } else { Fit::Broken }
+    }
+}
+
+impl From<char> for Glyph {
+    fn from(letter: char) -> Glyph {
+        if letter == '*' { Glyph::Any } else { Glyph::Letter(letter) }
     }
 }
 
@@ -45,8 +54,8 @@ impl<'pattern> FromIterator<&'pattern [Glyph]> for Matching<'pattern> {
     fn from_iter<Rests: IntoIterator<Item = &'pattern [Glyph]>>(rests: Rests) -> Matching<'pattern> {
         let widened = rests.into_iter().flat_map(|rest| {
             iter::successors(Some(rest), |unmatched| match unmatched {
-                [Glyph('*'), tail @ ..] => Some(tail),
-                [_, ..] | [] => None,
+                [Glyph::Any, tail @ ..] => Some(tail),
+                [Glyph::Letter(_), ..] | [] => None,
             })
         });
         Matching(widened.collect())
@@ -58,8 +67,8 @@ impl<'pattern> Stepping for Matching<'pattern> {
 
     fn stepped(self, letter: Glyph) -> Matching<'pattern> {
         let stepped = self.0.into_iter().filter_map(|rest| match rest.split_first()? {
-            (Glyph('*'), _tail) => Some(rest),
-            (expected, tail) => (*expected == letter).then_some(tail),
+            (Glyph::Any, _tail) => Some(rest),
+            (expected @ Glyph::Letter(_), tail) => (*expected == letter).then_some(tail),
         });
         stepped.collect()
     }

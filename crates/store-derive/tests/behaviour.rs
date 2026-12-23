@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use file_ports::Text;
-use newtype::{Checked, Passed, Wrapping};
+use newtype::{Checked, Wrapping};
 use newtype_derive::Newtype;
 use store_derive::{Columns, Schema, Statement};
 use store_ports::{ColumnFailure, Columns, Prepared, Schema, Sql, Statement};
@@ -49,8 +49,8 @@ struct Spelled;
 impl Checked for Task {
     type Error = Unnamed;
 
-    fn checked(name: &Self::Inner) -> Result<Passed, Unnamed> {
-        (*name != Text::default()).then_some(Passed).ok_or(Unnamed)
+    fn checked(name: Self::Inner) -> Result<Task, Unnamed> {
+        if name == Text::default() { Err(Unnamed) } else { Ok(Task(name)) }
     }
 }
 

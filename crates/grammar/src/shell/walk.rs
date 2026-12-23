@@ -6,7 +6,8 @@ use pipeline::{Frontier, Stepping, Walk as Stepped, Walked};
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{
-    Argued, Branching, Flag, Flagged, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
+    Argued, Branching, Flag, Flagged, Gitting, Joined, Merging, Pathed, Rooted, SedFlag, Skip, Skipping, Speaking,
+    Spelling,
 };
 use super::{
     Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
@@ -73,7 +74,7 @@ impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
                     going(after, at.changed(changed))
                 }
             },
-            Some(Gitting::Valued) => going(rest.get(1..).unwrap_or_default(), at),
+            Some(Gitting::Valued) => going(rest.split_first().map_or_default(|(_value, after)| after), at),
             Some(Gitting::Flag) => going(rest, at),
         }
     }
@@ -181,13 +182,8 @@ impl Ran {
             Some(Pathed::Directory) | None => named,
         };
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
-        let spoken = Found::unflagged::<Speaking>(&arguments)
-            .iter()
-            .filter(|word| Flag::of(&word.text).is_none())
-            .take(2)
-            .map(|word| word.text.clone())
-            .collect();
-        Some(Ran { program, spoken })
+        let mut spoken = Found::paths(Found::unflagged::<Speaking>(&arguments)).map(|word| word.text.clone());
+        Some(Ran { program, verb: spoken.next(), object: spoken.next() })
     }
 }
 
@@ -258,15 +254,16 @@ impl Walk {
         let pushed = found.pushes.into_iter().chain(inner_pushes).map(|pushes| pushes.beneath(here));
         let inner_branched = scripts.iter().flat_map(|plain| plain.branched.iter().cloned());
         let branched = found.branched.into_iter().chain(inner_branched).map(|made| made.beneath(here));
-        let spelled = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Assignment);
-        let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
+        let run = Found::unassigned(&words);
+        let after = run.split_first().map_or_default(|(_program, after)| after);
+        let arguments = after.iter().copied().chain(&simple.written);
         let rooted = arguments
             .filter(|word| Word::placing(word) == Placing::Rooted)
             .map(|word| Target::of(word, &self.assigned));
         let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
-        let ran = Ran::of(&Found::unassigned(&words), &self.assigned);
+        let ran = Ran::of(&run, &self.assigned);
         let inner_ran = scripts.iter().flat_map(|plain| plain.ran.iter().cloned());
         Ok(Walk {
             directory: next,
@@ -292,17 +289,18 @@ enum Placing {
 impl Word {
     fn placing(&self) -> Placing {
         let variable = matches!(self.parts.first(), Some(Part::Variable(_)));
-        let rooted = matches!(self.text.as_ref().chars().next(), Some('/' | '~'));
-        if variable || rooted { Placing::Rooted } else { Placing::Loose }
+        if variable || Rooted::of(&self.text).is_some() { Placing::Rooted } else { Placing::Loose }
     }
 }
 
 impl Assigned {
     fn recorded(words: &[&Word], earlier: &[Assigned]) -> Vec<Assigned> {
-        let spelled = |word: &&&Word| Spelling::of(&word.text);
-        let exported = words.first().and_then(|first| spelled(&first)) == Some(Spelling::Export);
-        let assignments: Vec<&Word> = words.iter().copied().skip(usize::from(exported)).collect();
-        let only = assignments.iter().all(|word| spelled(&word) == Some(Spelling::Assignment));
+        let spelled = |word: &Word| Spelling::of(&word.text);
+        let assignments = match words.split_first() {
+            Some((first, rest)) if spelled(first) == Some(Spelling::Export) => rest,
+            Some(_) | None => words,
+        };
+        let only = assignments.iter().all(|word| spelled(word) == Some(Spelling::Assignment));
         let read = assignments.iter().filter_map(|word| Assigned::read(word, earlier));
         if only { read.collect() } else { Vec::new() }
     }
@@ -439,13 +437,13 @@ impl Found {
         let sub = arguments
             .iter()
             .find(|word| !matches!(Argued::of(&word.text), Some(Argued::Flag | Argued::Script | Argued::Valued)));
-        let cleaning = sub.and_then(|word| Argued::of(&word.text)) == Some(Argued::Clean);
+        let cleaned = sub.and_then(|word| Argued::of(&word.text)).filter(|argued| *argued == Argued::Clean);
         let deleting = match deletion {
-            Deletion::CargoClean | Deletion::GitClean => cleaning,
-            Deletion::Rm | Deletion::Rmdir | Deletion::FindDelete => true,
+            Deletion::CargoClean | Deletion::GitClean => cleaned.map(|_clean| deletion),
+            Deletion::Rm | Deletion::Rmdir | Deletion::FindDelete => Some(deletion),
         };
         let expanded = arguments.iter().any(|word| word.expanding == Expanding::Expanded);
-        let unruled = (deleting && (depth == Depth::Nested || expanded)).then_some(deletion);
+        let unruled = deleting.filter(|_deletion| depth == Depth::Nested || expanded);
         Found { unruled: unruled.into_iter().collect(), ..Found::default() }
     }
 
@@ -464,7 +462,7 @@ impl Found {
     }
 
     fn repository(arguments: &[&Word], assigned: &[Assigned]) -> Option<Target> {
-        let spaced = arguments.iter().zip(arguments.iter().skip(1)).find_map(|(flag, value)| {
+        let spaced = arguments.array_windows().find_map(|[flag, value]| {
             (Merging::of(&flag.text) == Some(Merging::Repository)).then(|| Target::of(value, assigned))
         });
         spaced.or_else(|| arguments.iter().find_map(|word| Target::joined(word, assigned)))
@@ -478,7 +476,7 @@ impl Found {
         let skipped = iter::successors(Some(arguments), |remaining| {
             let (first, rest) = remaining.split_first()?;
             match Spelled::skip(&first.text)? {
-                Skip::Valued => Some(rest.get(1..).unwrap_or_default()),
+                Skip::Valued => Some(rest.split_first().map_or_default(|(_value, after)| after)),
                 Skip::Flag => Some(rest),
             }
         });
@@ -499,7 +497,7 @@ impl Found {
 
     fn branched(commanded: Option<&Commanded<'_, '_>>, assigned: &[Assigned]) -> Option<Branched> {
         let git = commanded?;
-        let named = git.rest.iter().zip(git.rest.iter().skip(1)).find_map(|(flag, branch)| {
+        let named = git.rest.array_windows().find_map(|[flag, branch]| {
             (Branching::of(&flag.text) == Some(Branching::Named)).then(|| branch.text.clone())
         })?;
         match Branching::of(&git.verb.text) {

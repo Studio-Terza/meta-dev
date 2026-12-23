@@ -1,4 +1,4 @@
-use file_ports::Text;
+use file_ports::{Joint, Text};
 use number_ports::{Count, Ordinal};
 use toml::Spanned;
 
@@ -15,6 +15,6 @@ impl<Read> Placed<Read> {
     #[must_use]
     pub fn line(&self, text: &Text) -> Ordinal {
         let before = text.as_ref().get(..self.0.span().start).unwrap_or_default();
-        Ordinal::past(Count::of(before.matches('\n')))
+        Ordinal::past(Count::of(Joint::Rows.within(&Text::from(before))))
     }
 }

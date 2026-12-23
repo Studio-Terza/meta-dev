@@ -1,6 +1,6 @@
 use std::iter;
 
-use invariants::{invariant, invariants};
+use invariants::{Holding, invariants};
 
 invariants! {
     enum Invariant {
@@ -56,10 +56,7 @@ impl Walk {
             }
             Walked::Reached(reached) => Some(Some(reached)),
         });
-        match stepping.flatten().next() {
-            Some(reached) => reached,
-            None => invariant!(broken Invariant::Reaching),
-        }
+        stepping.flatten().next().holding(Invariant::Reaching)
     }
 
     pub fn stepped<State: Stepping, Items: IntoIterator<Item = State::Item>>(start: State, items: Items) -> State {

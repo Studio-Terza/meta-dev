@@ -5,8 +5,9 @@ use std::ffi::OsString;
 use std::fmt::{self, Display};
 use test_failure::{Embedded, Failed, Passed};
 
+use cargo_ports::Built;
 use console_ports::{Answer, Argument, Exit, Rehearsed, Variable};
-use design::{Built, Cli, Failure};
+use design::{Cli, Failure};
 use file_ports::{Joint, Location, Text};
 use machine::{Answered, Asked, File};
 use timer_ports::Wall;

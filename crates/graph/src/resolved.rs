@@ -307,7 +307,8 @@ impl Resolved {
         self.affordances.standard.get(&held).copied()
     }
 
-    fn numbered(&self, item: &Item) -> Option<Id> {
+    #[must_use]
+    pub fn numbered(&self, item: &Item) -> Option<Id> {
         self.names.binary_search(item).into_iter().next().map(|at| Id(Count::new(at)))
     }
 

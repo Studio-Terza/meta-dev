@@ -1,7 +1,8 @@
-use quote::{format_ident, quote};
+use quote::quote;
 
 use crate::expansion::Expansion;
 use crate::item::{Field, Fields, Item, Shape};
+use crate::named::{Made, Named};
 use crate::refused::Refused;
 use crate::typed::Mapped;
 use crate::written::Written;
@@ -74,7 +75,7 @@ impl Expansion for Patch {
     fn expansion(item: Item) -> Result<Written, Refused> {
         let Item { name, visible, shape, .. } = item;
         let Shape::Struct(Fields::Named(fields)) = &shape else { return Err(Refused::at(&name, Refusal::Unnamed)) };
-        let patch = format_ident!("{}Patch", name);
+        let patch = Named::from(Made::Patch(&name));
         let patched: Vec<Patched> = fields.iter().map(Patched::from).collect();
         let declared = patched.iter().map(|field| &field.declared);
         let between = patched.iter().map(|field| &field.between);

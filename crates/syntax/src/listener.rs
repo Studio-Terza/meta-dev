@@ -3,8 +3,8 @@ use std::{mem, slice};
 
 use file_ports::{Joint, Text};
 use graph::{
-    Anchor, Claim, Declared, Extent, Filing, Grain, Heard, Item, Kind, Known, Line, Literal, Looping, Mark, ModulePath,
-    Named, Reach, Relation, Said, Step, Utterance, Writing,
+    Anchor, Claim, Declared, Extent, Filing, Grain, Heard, Item, Kind, Known, Line, Looping, Mark, ModulePath, Named,
+    Reach, Relation, Said, Step, Utterance, Writing,
 };
 use invariants::Ignoring;
 use number_ports::{Count, Ordinal};
@@ -88,6 +88,7 @@ struct Listener {
     modules: Vec<Opened>,
     latest: Ordinal,
     within: Option<Within>,
+    speakers: Vec<Item>,
     part: Part,
     reading: Reading,
     heard: Heard,
@@ -148,6 +149,7 @@ impl From<Sourced<'_>> for Heard {
             modules: vec![Opened { at: latest, path: module }],
             latest,
             within: None,
+            speakers: Vec::new(),
             part: Part::Signature,
             reading: Reading::Written,
             heard,
@@ -197,6 +199,22 @@ impl Listener {
         let outer = mem::replace(&mut self.within, within);
         walk(self);
         self.within = outer;
+    }
+
+    fn speaking(&self, part: Part) -> &Item {
+        let speaker = match part {
+            Part::Signature => None,
+            Part::Body => self.speakers.last(),
+        };
+        speaker.unwrap_or_else(|| self.module())
+    }
+
+    fn spoken(&mut self, kind: Kind, word: &Word, walk: impl FnOnce(&mut Listener)) {
+        let above = self.within.as_ref().map_or_else(|| self.module(), |within| &within.node);
+        let speaker = above.stepping([Step::of(kind, &word.named)]);
+        self.speakers.joining(vec![speaker]);
+        walk(self);
+        self.speakers.pop();
     }
 
     fn reached(&self, spelling: &Spelling) -> Option<Reached> {
@@ -417,7 +435,7 @@ impl Listener {
         let named =
             spelled.filter_map(|spelling| self.naming(spelling, Kind::Term, &quoting, Relation::Names)).collect();
         self.heard.spoken.gathering(named);
-        let _read: usize = attributes.into_iter().map(|attribute| self.attributed(attribute)).count();
+        let _read: Count = Count::of(attributes.into_iter().map(|attribute| self.attributed(attribute)));
     }
 }
 
@@ -490,7 +508,7 @@ impl<'ast> Visit<'ast> for Listener {
         let worn = Attributes::from(item.attrs.as_slice());
         let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
-        visit::visit_item_struct(self, item);
+        self.spoken(Kind::Type, &header.word, |speaker| visit::visit_item_struct(speaker, item));
     }
 
     fn visit_item_enum(&mut self, item: &'ast ItemEnum) {
@@ -500,7 +518,7 @@ impl<'ast> Visit<'ast> for Listener {
         let worn = Attributes::from(item.attrs.as_slice());
         let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
-        visit::visit_item_enum(self, item);
+        self.spoken(Kind::Type, &header.word, |speaker| visit::visit_item_enum(speaker, item));
     }
 
     fn visit_item_union(&mut self, item: &'ast ItemUnion) {
@@ -509,7 +527,7 @@ impl<'ast> Visit<'ast> for Listener {
         let worn = Attributes::from(item.attrs.as_slice());
         let claims = self.holding(&header, item.vis.stated(), fields, &worn);
         self.told(claims);
-        visit::visit_item_union(self, item);
+        self.spoken(Kind::Type, &header.word, |speaker| visit::visit_item_union(speaker, item));
     }
 
     fn visit_item_trait_alias(&mut self, item: &'ast ItemTraitAlias) {
@@ -584,43 +602,51 @@ impl<'ast> Visit<'ast> for Listener {
         let worn = Attributes::from(function.attrs.as_slice());
         let claims = self.free(&Signature::from(&function.sig), function.vis.stated(), &worn);
         self.told(claims);
-        visit::visit_item_fn(self, function);
+        self.open(None, |module| {
+            let called = Word::from(&function.sig.ident);
+            module.spoken(Kind::Term, &called, |speaker| visit::visit_item_fn(speaker, function));
+        });
     }
 
     fn visit_impl_item_fn(&mut self, function: &'ast ImplItemFn) {
         let claims = self.method(&Signature::from(&function.sig), function.vis.stated());
         self.told(claims);
-        visit::visit_impl_item_fn(self, function);
+        let word = Word::from(&function.sig.ident);
+        self.spoken(Kind::Term, &word, |method| visit::visit_impl_item_fn(method, function));
     }
 
     fn visit_trait_item_fn(&mut self, function: &'ast TraitItemFn) {
         let claims = self.method(&Signature::from(&function.sig), Reach::Exported);
         self.told(claims);
-        visit::visit_trait_item_fn(self, function);
+        let word = Word::from(&function.sig.ident);
+        self.spoken(Kind::Term, &word, |method| visit::visit_trait_item_fn(method, function));
     }
 
     fn visit_item_const(&mut self, item: &'ast ItemConst) {
-        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
+        self.uttered(Said::Constant, item.ident.line());
         visit::visit_item_const(self, item);
     }
 
     fn visit_item_static(&mut self, item: &'ast ItemStatic) {
-        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
+        self.uttered(Said::Constant, item.ident.line());
         visit::visit_item_static(self, item);
     }
 
     fn visit_impl_item_const(&mut self, item: &'ast ImplItemConst) {
-        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
+        self.uttered(Said::Constant, item.ident.line());
         visit::visit_impl_item_const(self, item);
     }
 
     fn visit_trait_item_const(&mut self, item: &'ast TraitItemConst) {
-        self.uttered(Said::Wrote(Literal::Constant), item.ident.line());
+        self.uttered(Said::Constant, item.ident.line());
         visit::visit_trait_item_const(self, item);
     }
 
     fn visit_expr_lit(&mut self, literal: &'ast ExprLit) {
-        self.uttered(Said::Wrote(literal.lit.stated()), literal.line());
+        let written = literal.lit.stated().item(Kind::Type).marking(Mark::Written);
+        let speaker = self.speaking(Part::Body).clone();
+        let stated = Claim::new(speaker, Relation::Names(Anchor::Known), written, literal.line());
+        self.heard.spoken.gathering(vec![stated]);
     }
 
     fn visit_block(&mut self, block: &'ast Block) {
@@ -704,7 +730,8 @@ impl<'ast> Visit<'ast> for Listener {
             (Part::Signature, _) | (Part::Body, Reading::Quoted) => None,
         };
         let lone = spelling.filter(|spelled| spelled.names.len() == 1);
-        let named = lone.and_then(|spelled| self.naming(&spelled, Kind::Type, self.module(), Relation::Names));
+        let speaker = self.speaking(self.part);
+        let named = lone.and_then(|spelled| self.naming(&spelled, Kind::Type, speaker, Relation::Names));
         self.told(Vec::from_iter(named));
         visit::visit_type_path(self, typed);
     }
@@ -714,8 +741,8 @@ impl<'ast> Visit<'ast> for Listener {
             (Reading::Quoted, Rooting::Global) => false,
             (Reading::Written, _) | (Reading::Quoted, Rooting::Relative) => spelling.names.len() > 1,
         });
-        let module = self.module();
-        let named = qualified.and_then(|spelling| self.naming(&spelling, Kind::Term, module, Relation::Names));
+        let speaker = self.speaking(self.part);
+        let named = qualified.and_then(|spelling| self.naming(&spelling, Kind::Term, speaker, Relation::Names));
         self.told(Vec::from_iter(named));
         visit::visit_path(self, path);
     }

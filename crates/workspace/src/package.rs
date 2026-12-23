@@ -208,7 +208,7 @@ impl Folder {
                 [_, Part::Named(file)] => Some(file).filter(|named| **named == main),
                 _deeper => None,
             };
-            let dotted = |part: &Part| matches!(part, Part::Named(named) if named.sight() == Sight::Dotted);
+            let dotted = |part: &Part| matches!(part, Part::Named(named) if Sight::from(named) == Sight::Dotted);
             root.is_some() && !parts.iter().any(dotted)
         };
         tree.below(&inside).filter(rooted).cloned().collect()

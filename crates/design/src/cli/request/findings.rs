@@ -3,7 +3,7 @@ use gh_ports::CommitSha;
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
 use json_derive::Ours;
-use newtype::{Checked, Passed};
+use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 use number_ports::{Count, Ordinal};
 
@@ -130,7 +130,7 @@ impl TryFrom<Spanned> for Site {
 impl Checked for WorkPath {
     type Error = Unpathed;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unpathed> {
-        Stepped::read(text).map(|_steps| Passed).ok_or(Unpathed)
+    fn checked(text: Self::Inner) -> Result<WorkPath, Unpathed> {
+        Stepped::read(&text).map(|_steps| WorkPath(text)).ok_or(Unpathed)
     }
 }

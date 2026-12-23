@@ -123,39 +123,39 @@ beta/src/lib.rs:75: reads names String, a type we do not own; take or give one o
 beta/src/lib.rs:75: reads names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 beta/src/lib.rs:79: tidy names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 beta/src/lib.rs:79: tidy names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
-alpha/src/lib.rs:36: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
+alpha/src/lib.rs:36: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/lib.rs:39: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-alpha/src/lib.rs:40: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:44: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:49: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:70: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/lib.rs:40: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:44: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:49: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:70: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/lib.rs:73: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-alpha/src/lib.rs:74: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:78: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/lib.rs:74: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:78: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/lib.rs:83: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 alpha/src/lib.rs:89: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-alpha/src/lib.rs:94: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:121: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/lib.rs:94: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:121: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/lib.rs:142: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 alpha/src/lib.rs:143: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 alpha/src/lib.rs:149: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-alpha/src/lib.rs:156: str is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:157: u32 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/lib.rs:156: str is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:157: u32 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/lib.rs:159: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-alpha/src/lib.rs:179: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:191: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:203: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/lib.rs:209: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/lib.rs:179: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:191: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:203: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/lib.rs:209: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/nested.rs:26: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-alpha/src/nested.rs:43: str is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-alpha/src/nested.rs:44: u32 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+alpha/src/nested.rs:43: str is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+alpha/src/nested.rs:44: u32 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 alpha/src/nested.rs:46: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 beta/src/lib.rs:21: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 beta/src/lib.rs:28: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
-beta/src/lib.rs:66: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-beta/src/lib.rs:82: str is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
-beta/src/lib.rs:83: u32 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+beta/src/lib.rs:66: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+beta/src/lib.rs:82: str is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+beta/src/lib.rs:83: u32 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 beta/src/lib.rs:85: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 beta/src/lib.rs:19: sweep hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

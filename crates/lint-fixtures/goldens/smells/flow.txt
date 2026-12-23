@@ -79,16 +79,16 @@ src/lib.rs:132: gathered names u8, a type we do not own; take or give one of our
 src/lib.rs:132: gathered names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:150: probe names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 src/lib.rs:151: gather names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
-no primitive is written in a body outside a port, and no constant or static anywhere:
-src/lib.rs:7: String is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
+src/lib.rs:7: String is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 src/lib.rs:8: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 src/lib.rs:8: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:9: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:11: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:13: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:14: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/lib.rs:15: u8 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
 src/lib.rs:15: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
-src/lib.rs:15: u8 is named in code; ask one of our own types for what is needed, or move the code into the port that owns the primitive
 src/lib.rs:16: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:17: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 src/lib.rs:17: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port

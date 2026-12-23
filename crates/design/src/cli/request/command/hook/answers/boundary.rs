@@ -99,7 +99,7 @@ impl Asked {
     }
 
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
-        let shards = Prompt::calls(&self.said(history));
+        let shards = Prompt::calls(&self.said(history)).ignoring(Ignored::Unlimited).unwrap_or_default();
         let chunks = Count::shared(Count::of(history), shards).chunked(history);
         let asked = |at: Location| {
             let prompted =
