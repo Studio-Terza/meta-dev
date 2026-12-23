@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use claims::{Along, Anchor, Filing, Grain, Item, Kin, Kind, Line, Mark, Named, Relation};
+use claims::{Along, Anchor, Filing, Grain, Item, Kind, Line, Mark, Named, Relation};
 use file_ports::{Location, Text};
 use graph::Program;
 use workspace::{Claim, Claimed};
@@ -58,10 +58,9 @@ impl<'held> Use<'held> {
     }
 
     pub(crate) fn crossing(self) -> Option<Crossing> {
-        let within = self.subject.kind() == Kind::Module && self.subject.kin(self.reached) == Kin::Own;
-        let rooted = within && self.subject.steps().first() == self.reached.steps().first();
-        let crossing =
-            rooted.then(|| Crossing { from: self.subject.spelled(Grain::Rooted), to: self.reached.inside() })?;
+        let module = Some(self.subject).filter(|subject| subject.kind() == Kind::Module)?;
+        let rooted = module.steps().first() == self.reached.steps().first();
+        let crossing = rooted.then(|| Crossing { from: module.spelled(Grain::Rooted), to: self.reached.inside() })?;
         Some(crossing).filter(|edge| edge.from != edge.to)
     }
 

@@ -789,11 +789,53 @@ impl file_ports::Files for Stepped {}
 impl one::Say for Stepped {}
 impl std::fmt::Debug for Stepped {}
 fn asked(files: impl file_ports::Files) {}
+struct Over<Held: file_ports::Files>(Held);
+impl file_ports::Files for Over {
+    fn read(&self) {}
+}
+'''
+"two/tests/story.rs" = '''
+use one::Own;
+impl one::Say for Stepped {}
 '''
 [cases.flagged.real_adapters]
 "file-ports/tests/story.rs" = [2]
 "one/src/lib.rs" = [1, 5]
-"one/tests/story.rs" = [2, 4, 5]
+"one/tests/story.rs" = [2, 4, 5, 10]
+
+[[cases]]
+[cases.files]
+"clock-ports/Cargo.toml" = '''
+[package]
+name = "clock-ports"
+autotests = false
+
+[package.metadata.port.owns]
+protocols = ["std::time"]
+
+[[bin]]
+name = "tool"
+path = "tests/tool/main.rs"
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+'''
+"file-ports/src/lib.rs" = '''
+#[derive(port_core::Real)]
+pub struct Disk;
+pub trait Files {}
+'''
+"clock-ports/src/lib.rs" = '''
+#[derive(port_core::Real)]
+pub struct Clock(file_ports::Disk);
+'''
+"clock-ports/tests/tool/main.rs" = '''
+impl file_ports::Files for Stepped {}
+fn main() {}
+'''
+[cases.flagged.real_adapters]
+"clock-ports/src/lib.rs" = [2]
+"clock-ports/tests/tool/main.rs" = [1]
 
 [[cases]]
 [cases.files]

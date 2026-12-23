@@ -8,7 +8,7 @@ use design::{Cli, Failure};
 use failure_derive::Embedded;
 use file_ports::{Joint, Location, Size, Text};
 use machine::{Answered, Asked, File, Statement};
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Failed};
 use timer_ports::{Pause, Timeout, Wall};
 use transcript_ports::ProjectSlug;
 
@@ -197,7 +197,7 @@ impl From<Kept> for Location {
 }
 
 #[test]
-fn every_story_says_what_its_golden_says() -> Result<Passed, Failed> {
+fn every_story_says_what_its_golden_says() -> Result<Exit, Failed> {
     let goldens = Goldens::tree();
     let Stories { home, story } = goldens.cases(&Location::from(Kept::Stories))?;
     let at = home.start.as_ref().parse()?;

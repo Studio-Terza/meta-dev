@@ -229,21 +229,15 @@ impl Declared {
         let stated = files.spread(|heard| {
             let stating =
                 heard.claims.iter().filter(|claim| matches!(claim.relation, Relation::Declares | Relation::Exports));
-            stating.collect::<Vec<&Claim>>()
+            stating.filter(|claim| claim.subject.kind() == Kind::Module).map(|claim| &claim.object).collect::<Vec<_>>()
         });
-        let objects = || stated.iter().flatten().map(|claim| &claim.object);
-        let modules = objects().filter(|item| item.kind() == Kind::Module);
-        let lone = |item: &&Item| {
-            item.steps().split_last().is_some_and(|(last, above)| {
-                let named = matches!(Kind::from(last), Kind::Type | Kind::Trait | Kind::Macro | Kind::Term);
-                named && !above.is_empty() && above.iter().all(|step| Kind::from(step) == Kind::Module)
-            })
-        };
+        let (modules, named): (Vec<&Item>, Vec<&Item>) =
+            stated.into_iter().flatten().partition(|item| item.kind() == Kind::Module);
         let filings = files.iter().map(|heard| &heard.filing);
         let libraries = filings.filter(|filing| filing.compiled.is_some() && filing.module.own == filing.module.root);
         Declared {
-            modules: Paths::of(modules),
-            named: Paths::of(objects().filter(lone)),
+            modules: Paths::of(modules.into_iter()),
+            named: Paths::of(named.into_iter()),
             libraries: libraries.map(|filing| (Named::from(&filing.krate), Scope::from(&**filing))).collect(),
         }
     }

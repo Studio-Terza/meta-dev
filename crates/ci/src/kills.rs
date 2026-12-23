@@ -115,7 +115,6 @@ impl Gathered {
             Err(said) => Err(Failure::Unreadable { path, said }),
         };
         match listed {
-            Ok(outcomes) if outcomes.is_empty() => gathered.following(),
             Ok(outcomes) => {
                 let files: Vec<File> = outcomes.iter().map(|outcome| outcome.logged(&directory)).collect();
                 Followed::Logging(Logging { reads: File::reads(&files), files, outcomes, gathered })

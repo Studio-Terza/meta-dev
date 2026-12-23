@@ -206,6 +206,24 @@ pub mod deep {
 '''
 
 [[resolves]]
+gives = []
+speaks = [
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"type", "one::one/l.rs::net::Held", 5],
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"term", "one::one/l.rs::net::Held::made", 5],
+]
+
+[resolves.files]
+"one/l.rs" = '''
+mod net;
+
+fn told() {
+    use net::*;
+    let held: Held = Held::made();
+}
+'''
+"one/net.rs" = "pub struct Held;\n"
+
+[[resolves]]
 gives = [
   ["one/l.rs", "one::one/l.rs::told::1::turning::1", { names = "known" },"type", "one::one/l.rs::Turning", 3],
 ]

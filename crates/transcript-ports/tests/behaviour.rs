@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use test_failure::{Drawn, Embedded, Failed, Passed};
+use test_failure::{Drawn, Embedded, Exit, Failed, Passed};
 
 use failure_derive::Embedded;
 use file_ports::{Bytes, Joint, Location, Size, Text};
@@ -116,7 +116,7 @@ struct Slugs {
 }
 
 #[test]
-fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passed, Failed> {
+fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Exit, Failed> {
     let slugs: Slugs = Goldens::tree().cases(&Location::from("slugs.toml"))?;
     let shown: Vec<String> = slugs
         .workspaces
@@ -127,7 +127,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
 }
 
 #[test]
-fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
+fn every_fixture_line_reads_as_its_golden_classification() -> Result<Exit, Failed> {
     let fixture = Goldens::read(&Location::from("lines.jsonl"));
     let read = Read::complete(&Bytes::from(&fixture), Cursor::default());
     let shown = read.into_iter().flat_map(Transcript::shown).map(|class| format!("{class}\n"));
@@ -135,7 +135,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Fai
 }
 
 #[test]
-fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
+fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Exit, Failed> {
     let steps = Goldens::read(&Location::from("steps.jsonl"));
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
@@ -143,7 +143,7 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Pass
 }
 
 #[test]
-fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
+fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Exit, Failed> {
     let steps = Goldens::read(&Location::from("steps.jsonl"));
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let called = |step: &Step| match step {
@@ -171,7 +171,7 @@ fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Re
 }
 
 #[test]
-fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<Passed, Failed> {
+fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<Exit, Failed> {
     let head = "\"uuid\":\"9\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:09Z\"";
     let ended = format!(
         "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}}}\n"
@@ -193,7 +193,7 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
 }
 
 #[test]
-fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<Passed, Failed> {
+fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<Exit, Failed> {
     let said = |words: usize| Body::try_new(Joint::Words.joining(["yes"; 16].iter().take(words)));
     let lead = Body::try_new(Text::from("The sweep is green. Shall I merge it now?"))?;
     let answered = |words: usize| {
@@ -221,7 +221,7 @@ fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_n
 }
 
 #[test]
-fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<Passed, Failed> {
+fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<Exit, Failed> {
     let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
     Passed::all([
         Passed::equal(&named("/p/-h-work/a-session.jsonl"), &Some(String::from("a-session"))),
@@ -232,7 +232,7 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 }
 
 #[test]
-fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
+fn a_task_id_reads_back_as_the_text_it_names() -> Result<Exit, Failed> {
     let named = |text: &str| TaskId::try_new(Text::from(text)).map(|task| task.to_string());
     Passed::all([
         Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
@@ -245,7 +245,7 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
 }
 
 #[test]
-fn a_body_gives_the_words_quoted_from_it_and_no_others() -> Result<Passed, Failed> {
+fn a_body_gives_the_words_quoted_from_it_and_no_others() -> Result<Exit, Failed> {
     let said = Body::try_new(Text::from("Shall I merge it now?"))?;
     let [within, beyond, silent] = ["merge it", "merge them", ""].map(|words| Body::try_new(Text::from(words)));
     let quoted = [within?, beyond?, silent?].map(|quote| said.excerpt(&quote).map(|body| body.to_string()));
@@ -253,12 +253,12 @@ fn a_body_gives_the_words_quoted_from_it_and_no_others() -> Result<Passed, Faile
 }
 
 #[test]
-fn a_cursor_is_the_size_already_read() -> Result<Passed, Failed> {
+fn a_cursor_is_the_size_already_read() -> Result<Exit, Failed> {
     Passed::equal(&Size::from(Cursor::new(Count::new(7))), &Size::new(7))
 }
 
 #[test]
-fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
+fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Exit, Failed> {
     let fixture = Goldens::read(&Location::from("lines.jsonl"));
     let bytes: Vec<u8> =
         KeptLines::from(&fixture).into_iter().take(4).flat_map(|line| line.to_string().into_bytes()).collect();
@@ -274,7 +274,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed,
 }
 
 #[test]
-fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<Passed, Failed> {
+fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<Exit, Failed> {
     let cases =
         Drawn::of((Drawn::of("[a-z]{1,8}-unheard"), Drawn::of("[a-z]{1,8}_unheard"), Drawn::of("[a-z0-9:-]{1,16}")));
     Passed::always(&cases, |(kind, block, named)| {

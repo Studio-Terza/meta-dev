@@ -189,13 +189,8 @@ impl Tree {
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed: Vec<NodeId> = reply.listed().ignoring(Ignored::Unpicked)?;
         let reached: Vec<NodeId> = listed.into_iter().flat_map(|id| self.under(id)).collect();
-        let mut distinct: Vec<&Node> = reached
-            .iter()
-            .enumerate()
-            .filter(|(at, id)| !reached.iter().take(*at).any(|earlier| earlier == *id))
-            .filter_map(|(_at, id)| self.node(*id))
-            .collect();
-        distinct.sort_by_key(|node| node.level);
+        let mut distinct: Vec<&Node> = self.nodes.iter().filter(|node| reached.contains(&node.id)).collect();
+        distinct.sort_by_key(|node| (node.level, reached.iter().position(|id| *id == node.id)));
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
         let said = history.iter().filter(|said| said.made(|uuid, _at, _body| filed.contains(uuid))).cloned().collect();
         Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
@@ -241,10 +236,7 @@ impl Tree {
 
     fn under(&self, id: NodeId) -> Vec<NodeId> {
         let below = |above: &Vec<NodeId>| -> Option<Vec<NodeId>> {
-            let children = self
-                .nodes
-                .iter()
-                .filter(|node| above.iter().any(|parent| node.under == Some(*parent) && node.id != *parent));
+            let children = self.nodes.iter().filter(|node| node.under.is_some_and(|parent| above.contains(&parent)));
             let next: Vec<NodeId> = children.map(|node| node.id).collect();
             next.first().map(|_first| next.clone())
         };

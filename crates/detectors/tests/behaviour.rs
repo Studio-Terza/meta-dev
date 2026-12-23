@@ -9,7 +9,7 @@ use json_ports::{Decode, Encode, Json};
 use lints::Judge;
 use number_ports::Count;
 use syntax::{Read, Reader};
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::{Configured, Toml};
 use workspace::{Holding, Package, Tree, Workspace};
@@ -168,7 +168,7 @@ impl From<Told> for Shown {
 }
 
 #[test]
-fn a_family_is_the_types_whose_methods_take_the_same_steps_and_where_each_step_is_written() -> Result<Passed, Failed> {
+fn a_family_is_the_types_whose_methods_take_the_same_steps_and_where_each_step_is_written() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     Passed::all(cases.families.iter().map(|paired| {
         let found = cases.families(&paired.checkout)?;
@@ -177,7 +177,7 @@ fn a_family_is_the_types_whose_methods_take_the_same_steps_and_where_each_step_i
 }
 
 #[test]
-fn a_gold_family_is_missed_kept_or_gone_by_what_is_flagged_before_and_after_it() -> Result<Passed, Failed> {
+fn a_gold_family_is_missed_kept_or_gone_by_what_is_flagged_before_and_after_it() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let gold = Gold::read(&cases.gold)?;
     Passed::all(cases.scored.iter().map(|halved| {
@@ -195,7 +195,7 @@ fn a_gold_family_is_missed_kept_or_gone_by_what_is_flagged_before_and_after_it()
 }
 
 #[test]
-fn a_smell_stands_flagged_by_the_rules_its_place_breaks_or_says_why_it_cannot_be() -> Result<Passed, Failed> {
+fn a_smell_stands_flagged_by_the_rules_its_place_breaks_or_says_why_it_cannot_be() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let smelling = &cases.smelling;
     let Checkout { tree, packages, program } = cases.checkout(&smelling.checkout)?;
@@ -209,7 +209,7 @@ fn a_smell_stands_flagged_by_the_rules_its_place_breaks_or_says_why_it_cannot_be
 }
 
 #[test]
-fn an_audit_is_unsettled_where_it_cites_what_the_program_or_the_audit_does_not_hold() -> Result<Passed, Failed> {
+fn an_audit_is_unsettled_where_it_cites_what_the_program_or_the_audit_does_not_hold() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let Checkout { tree, program, .. } = cases.checkout(&cases.auditing.checkout)?;
     Passed::equal(&cases.auditing.audit.unsettled(&tree, &program), &cases.auditing.unsettled)

@@ -5,7 +5,7 @@ use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use json_ports::Grammar;
 use port_core::Serve;
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Exit, Failed, Passed};
 use timer_ports::Timeout;
 
 #[derive(Embedded)]
@@ -81,7 +81,7 @@ impl Here {
 
 #[test]
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let cases: Fixture = Goldens::tree().cases(&Location::from("calls.toml"))?;
     let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
     let first = calls.first().cloned().ok_or("no calls")?;
@@ -110,20 +110,20 @@ fn a_call_gives_back_what_it_asks_and_shows_it_as_one_line() {
 }
 
 #[test]
-fn a_built_program_runs_in_the_place_of_the_one_its_call_names() -> Result<Passed, Failed> {
+fn a_built_program_runs_in_the_place_of_the_one_its_call_names() -> Result<Exit, Failed> {
     let asked = Call::new(Text::from("false"), vec![Text::from("said")], Here::at(), Lasting::Unbounded);
     Passed::equal(&Echo.ran(asked)?, &Ran::Succeeded(Text::from("said\n")))
 }
 
 #[test]
-fn a_call_given_a_home_runs_in_it() -> Result<Passed, Failed> {
+fn a_call_given_a_home_runs_in_it() -> Result<Exit, Failed> {
     let call = Here::call(["sh", "-c", "printf %s \"$HOME\""], Here::at(), Lasting::Within(Timeout::new(3)));
     let ran = SystemShell.ask(call.homed(Location::from("/nowhere/home")))?;
     Passed::equal(&ran, &Ran::Succeeded(Text::from("/nowhere/home")))
 }
 
 #[test]
-fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on() -> Result<Passed, Failed> {
+fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on() -> Result<Exit, Failed> {
     let sleeping = Here::call(["sleep", "5"], Here::at(), Lasting::Detached);
     let started = SystemShell.ask(sleeping)?;
     let pid = Started::parsed(started.succeeded().ok_or("a detached call answers that it started")?)?.to_string();
@@ -135,7 +135,7 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on() -> Re
 }
 
 #[test]
-fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<Passed, Failed> {
+fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<Exit, Failed> {
     let shelled = |script: &str, directory: Location, timeout: u32| {
         SystemShell.ask(Here::call(["sh", "-c", script], directory, Lasting::Within(Timeout::new(timeout))))
     };

@@ -56,7 +56,7 @@ struct Suite {
 }
 
 #[test]
-fn every_fixture_is_answered_by_the_whole_program_as_its_golden_says() -> Result<Passed, Failed> {
+fn every_fixture_is_answered_by_the_whole_program_as_its_golden_says() -> Result<Exit, Failed> {
     let fixtures = Fixtures::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
     let suite = Suite { holding: Holding::from(texts), fixtures, goldens: Goldens::tree() };
@@ -66,7 +66,7 @@ fn every_fixture_is_answered_by_the_whole_program_as_its_golden_says() -> Result
             let golden = named.renamed(&Renaming::AddedExtension(Text::told(&Kept::Golden)));
             suite.goldens.golden(&golden).checked(suite.said(asked, &Location::from(Kept::Fixtures).join(&case)))
         });
-        checks.collect::<Vec<Result<Passed, Failed>>>()
+        checks.collect::<Vec<Result<Exit, Failed>>>()
     }))
 }
 

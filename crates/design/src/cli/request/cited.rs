@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use design_messages::{DetailId, Said};
 use file_ports::Text;
 use grammar::Grammar;
@@ -7,7 +9,6 @@ use json_derive::Ours;
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 use number_ports::Ordinal;
-use transcript_ports::Uuid;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Detail {
@@ -86,9 +87,10 @@ impl Delivered {
 
 impl MessageRef {
     pub fn found<'said>(&self, owners: &'said [Said]) -> Option<&'said Said> {
-        let shortened = |whole: &Text| Short::read(whole).is_some_and(|short| short.head == self.0);
-        let named = |uuid: &Uuid| uuid.said(|whole| *whole == self.0 || shortened(whole));
-        owners.iter().find(|said| said.made(|uuid, _at, _body| named(uuid)))
+        let names = |whole: &Text| -> BTreeSet<Text> {
+            Short::read(whole).map(|short| short.head).into_iter().chain([whole.clone()]).collect()
+        };
+        owners.iter().find(|said| said.made(|uuid, _at, _body| uuid.said(names).contains(&self.0)))
     }
 }
 

@@ -9,7 +9,7 @@ use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
 use number_ports::{Count, Ordinal};
 use store_ports::{Query, Value};
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Exit, Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -135,7 +135,7 @@ impl Store {
         }
     }
 
-    fn holds(statements: &[Statement], rows: &[Vec<Value>]) -> Result<Passed, Failed> {
+    fn holds(statements: &[Statement], rows: &[Vec<Value>]) -> Result<Exit, Failed> {
         let missing = statements.iter().zip(rows).filter(|(statement, row)| {
             let arguments = Text::told(&Arguments(row));
             !Text::told(&Spoken(statement)).as_ref().contains(arguments.as_ref())
@@ -170,14 +170,14 @@ impl Shown {
         &self,
         query: Asking,
         shown: impl Fn(&Row) -> Text,
-    ) -> Result<Passed, Failed> {
+    ) -> Result<Exit, Failed> {
         let read = Store::read(query, &self.rows)?;
         Passed::equal(&read.iter().map(shown).collect::<Vec<Text>>(), &self.shown)
     }
 }
 
 impl Quoted {
-    fn checked(&self, history: &[Said]) -> Result<Passed, Failed> {
+    fn checked(&self, history: &[Said]) -> Result<Exit, Failed> {
         let quotes = history.iter().filter_map(|said| said.quoted(&self.uuid, &self.excerpt));
         let cited: Vec<Text> = quotes.map(|quote| quote.cited()).collect();
         Passed::equal(&(&self.name, &cited), &(&self.name, &self.cited))
@@ -185,7 +185,7 @@ impl Quoted {
 }
 
 #[test]
-fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Passed, Failed> {
+fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Exit, Failed> {
     let Cases { session, cursors: Resumed { elsewhere, read: Shown { rows, shown } }, .. } = Cases::configured()?;
     let read = Store::read(SessionCursors, &rows)?;
     let none = Store::read(SessionCursors, &[])?;
@@ -198,7 +198,7 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Pa
 }
 
 #[test]
-fn every_row_the_store_holds_reads_back_as_what_it_was_written_from() -> Result<Passed, Failed> {
+fn every_row_the_store_holds_reads_back_as_what_it_was_written_from() -> Result<Exit, Failed> {
     let Cases { ended, overran, history, pulls, details, branchings, .. } = Cases::configured()?;
     let said = |said: &Said| {
         said.made(|uuid, at, body| Joint::Words.joining([Text::told(uuid), Text::told(at), Text::told(body)]))
@@ -225,7 +225,7 @@ fn every_row_the_store_holds_reads_back_as_what_it_was_written_from() -> Result<
 }
 
 #[test]
-fn a_quote_cites_only_the_message_it_is_in_and_the_question_that_message_answered() -> Result<Passed, Failed> {
+fn a_quote_cites_only_the_message_it_is_in_and_the_question_that_message_answered() -> Result<Exit, Failed> {
     let Cases { history, quoted, answered, .. } = Cases::configured()?;
     let said = Store::read(OwnerHistory, &history.rows)?;
     let within = quoted.iter().map(|quote| quote.checked(&said));
@@ -234,7 +234,7 @@ fn a_quote_cites_only_the_message_it_is_in_and_the_question_that_message_answere
 }
 
 #[test]
-fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() -> Result<Passed, Failed> {
+fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() -> Result<Exit, Failed> {
     let Cases { session, last: Last { asked, read }, .. } = Cases::configured()?;
     let last = LastSaid::from(session);
     let said = Store::read(last.clone(), &read.rows)?;
@@ -247,7 +247,7 @@ fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() -> Result<
 }
 
 #[test]
-fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds() -> Result<Passed, Failed> {
+fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds() -> Result<Exit, Failed> {
     let Cases { day: Daily { day, asked, undated, elapsed, calls, tools }, .. } = Cases::configured()?;
     let dated = Day::try_new(day.clone())?;
     let [spent, undated_calls] = [DayCalls::from(Some(dated.clone())), DayCalls::from(None)];
@@ -288,7 +288,7 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
 }
 
 #[test]
-fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() -> Result<Passed, Failed>
+fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() -> Result<Exit, Failed>
 {
     let Cases { span, .. } = Cases::configured()?;
     Passed::all(span.into_iter().map(|Span { spent, before, after }| {
@@ -299,7 +299,7 @@ fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_n
 
 #[test]
 fn a_session_s_records_are_the_rows_its_lines_and_steps_name_and_a_foreign_one_keeps_only_its_ledger()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let Cases { session, records: Recorded { authors, kinds, reached }, .. } = Cases::configured()?;
     let read = Read::complete(&Bytes::from(&Fixtures::text(Kept::Said)?), Cursor::default());
     let kept = SessionRecords::read(&session, &read, Reach::Workspace);
@@ -324,7 +324,7 @@ fn a_session_s_records_are_the_rows_its_lines_and_steps_name_and_a_foreign_one_k
 }
 
 #[test]
-fn a_pull_an_overrun_and_a_detail_are_written_with_the_arguments_their_rows_hold() -> Result<Passed, Failed> {
+fn a_pull_an_overrun_and_a_detail_are_written_with_the_arguments_their_rows_hold() -> Result<Exit, Failed> {
     let Cases { overran, worked: Working { pull, branch, project, detail, written }, .. } = Cases::configured()?;
     let numbered = PullId::new(pull);
     let worked = Worked::new(

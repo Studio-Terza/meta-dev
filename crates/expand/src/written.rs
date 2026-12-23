@@ -23,9 +23,7 @@ impl Parse for Written {
     fn parse(input: ParseStream<'_>) -> Result<Written, Error> {
         let (typing, calling) = (input.fork(), input.fork());
         let typed = typing.parse::<Type>().is_ok_and(|_read| typing.is_empty() || typing.peek(Token![,]));
-        let called = calling.parse::<Ident>().is_ok_and(|_name| {
-            calling.parse::<Group>().is_ok_and(|_given| calling.is_empty() || calling.peek(Token![,]))
-        });
+        let called = calling.parse::<Ident>().and_then(|_name| calling.parse::<Group>()).is_ok();
         if typed {
             input.parse::<Type>().map(|written| Written(written.into_token_stream()))
         } else if called {

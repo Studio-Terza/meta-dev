@@ -1,11 +1,13 @@
 use std::{iter, mem};
 
+use file_ports::{Files, Location, Text};
 use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::{Data, DeriveInput, Error, Fields as Bodied, GenericParam, Generics, LifetimeParam, Member, parse_quote};
 
-use crate::marks::Marks;
+use crate::marks::{Marker, Marks, Worded};
 use crate::named::Named;
+use crate::refused::Refused;
 use crate::typed::Typed;
 use crate::written::Written;
 
@@ -48,6 +50,21 @@ pub(crate) struct Field {
     pub visible: Written,
     pub marks: Marks,
     pub held: Typed,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum Refusal {
+    #[error("the type names the file it is written in: #[{0}(\"file\")]")]
+    Unmarked(Marker),
+}
+
+impl Item {
+    pub(crate) fn filed(&self, marker: Marker, files: &impl Files, base: &Location) -> Result<Written, Refused> {
+        let named: Vec<Worded> = self.marks.read(marker)?;
+        let relative = named.first().ok_or_else(|| Refused::at(&self.name, Refusal::Unmarked(marker)))?;
+        let text = files.read_text(&base.join(&Text::from(relative)));
+        text.map(|read| Written::from(read.as_ref().to_token_stream())).map_err(|unread| Refused::at(relative, unread))
+    }
 }
 
 impl Generic {

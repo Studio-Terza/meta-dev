@@ -1,7 +1,7 @@
 use std::fmt;
 
-use proc_macro2::{Ident, Span, TokenStream};
-use quote::{IdentFragment, ToTokens, format_ident};
+use proc_macro2::{Ident, TokenStream};
+use quote::{ToTokens, format_ident};
 use syn::parse::{Parse, ParseStream};
 use syn::{Member, Result};
 use variant_ports::Enumerated;
@@ -58,15 +58,5 @@ impl Parse for Named {
 impl ToTokens for Named {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         self.0.to_tokens(tokens);
-    }
-}
-
-impl IdentFragment for Named {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        IdentFragment::fmt(&self.0, formatter)
-    }
-
-    fn span(&self) -> Option<Span> {
-        IdentFragment::span(&self.0)
     }
 }

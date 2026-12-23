@@ -8,7 +8,7 @@ use git_ports::Branch;
 use grammar::Grammar;
 use number_ports::{Count, Ordinal};
 use reconcile::{Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
-use test_failure::{Drawn, Failed, Passed, Pattern};
+use test_failure::{Drawn, Exit, Failed, Passed, Pattern};
 use timer_ports::{Elapsed, Minutes};
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -327,7 +327,7 @@ impl Placed {
 }
 
 #[test]
-fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Exit, Failed> {
     let Named { spelled: Spellings { sha, repository, branch }, .. } = Named::configured()?;
     Passed::all([
         Passed::spelled::<CommitSha>(&sha),
@@ -337,7 +337,7 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
 }
 
 #[test]
-fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<Passed, Failed> {
+fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<Exit, Failed> {
     let Named { drawn: Sampled { ages, openings: most, runs: ran, placed: standing }, .. } = Named::configured()?;
     let fixtures = Fixtures::new()?;
     let cases = Drawn::of((
@@ -363,7 +363,7 @@ fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Resu
 
 #[test]
 fn a_head_gets_one_mutants_run_once_its_ci_is_green_though_an_older_head_had_one_and_none_before()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let older = Ran::first(Head::Old, Workflow::Mutants, Status::Passed);
     let ci = |status| [older, Ran::first(Head::New, Workflow::Ci, status)];
@@ -376,7 +376,7 @@ fn a_head_gets_one_mutants_run_once_its_ci_is_green_though_an_older_head_had_one
 
 #[test]
 fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own_once_its_ci_is_green()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let stale = Ran::first(Head::Old, Workflow::Mutants, Status::Active);
     let running = [stale, Ran::first(Head::New, Workflow::Ci, Status::Active)];
@@ -389,7 +389,7 @@ fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own_onc
 }
 
 #[test]
-fn a_green_pull_held_on_an_open_question_or_conflicting_with_main_gets_no_mutants_run() -> Result<Passed, Failed> {
+fn a_green_pull_held_on_an_open_question_or_conflicting_with_main_gets_no_mutants_run() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs = [Ran::first(Head::New, Workflow::Ci, Status::Passed)];
     let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
@@ -402,7 +402,7 @@ fn a_green_pull_held_on_an_open_question_or_conflicting_with_main_gets_no_mutant
 }
 
 #[test]
-fn a_mutants_run_already_on_the_head_is_never_started_twice() -> Result<Passed, Failed> {
+fn a_mutants_run_already_on_the_head_is_never_started_twice() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Mutants, Status::Active), Ran::first(Head::New, Workflow::Ci, Status::Passed)];
@@ -410,7 +410,7 @@ fn a_mutants_run_already_on_the_head_is_never_started_twice() -> Result<Passed, 
 }
 
 #[test]
-fn green_on_an_older_head_merges_nothing_whatever_was_reported_done() -> Result<Passed, Failed> {
+fn green_on_an_older_head_merges_nothing_whatever_was_reported_done() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs = [
         Ran::first(Head::Old, Workflow::Mutants, Status::Passed),
@@ -422,7 +422,7 @@ fn green_on_an_older_head_merges_nothing_whatever_was_reported_done() -> Result<
 }
 
 #[test]
-fn a_failure_on_an_older_head_is_not_judged_against_the_current_one() -> Result<Passed, Failed> {
+fn a_failure_on_an_older_head_is_not_judged_against_the_current_one() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs = [
         Ran::first(Head::Old, Workflow::Ci, Status::Failed),
@@ -433,7 +433,7 @@ fn a_failure_on_an_older_head_is_not_judged_against_the_current_one() -> Result<
 }
 
 #[test]
-fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<Passed, Failed> {
+fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs = [
         Ran::first(Head::New, Workflow::Ci, Status::Passed).rerun(),
@@ -445,7 +445,7 @@ fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<Pass
 
 #[test]
 fn a_failure_is_left_to_its_worker_until_the_previous_head_failed_too_and_an_escalated_pull_is_not_raised_again()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let failed = |head| Ran::first(head, Workflow::Ci, Status::Failed);
     let waiting = Ran::first(Head::New, Workflow::Mutants, Status::Active);
@@ -465,7 +465,7 @@ fn a_failure_is_left_to_its_worker_until_the_previous_head_failed_too_and_an_esc
 }
 
 #[test]
-fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Passed, Failed> {
+fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
@@ -482,7 +482,7 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Pa
 }
 
 #[test]
-fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<Passed, Failed> {
+fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
@@ -493,7 +493,7 @@ fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<Passed, Fai
 
 #[test]
 fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run_even_when_green()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let judged = [Status::Failed, Status::Passed].map(|status| {
         let runs = [Ran::first(Head::New, Workflow::Ci, status)];
@@ -505,7 +505,7 @@ fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run
 
 #[test]
 fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_open_pull_on_its_branch_is_kept()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let observed = Observed {
         landed: vec![fixtures.landed(Lane::One, Head::New), fixtures.landed(Lane::Two, Head::New)],
@@ -530,7 +530,7 @@ fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_o
 
 #[test]
 fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_and_an_unseen_main_installs_nothing()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let fixtures = Fixtures::new()?;
     let observed = fixtures.observed(&[], &[]);
     let stale = Observed { installed: Versioned::read(&Text::told(&fixtures.moved)), ..observed.clone() };

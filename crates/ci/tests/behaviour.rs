@@ -74,14 +74,14 @@ enum Filing {
 }
 
 #[test]
-fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
+fn every_case_exits_prints_and_writes_as_expected() -> Result<Exit, Failed> {
     let cases: Fixture = Goldens::tree().cases(&Location::from(Kept::Cases))?;
     let start = Wall::now();
     Passed::all(cases.case.iter().map(|case| case.held(start)))
 }
 
 #[test]
-fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
+fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Exit, Failed> {
     let Fixture { refused, .. } = Goldens::tree().cases(&Location::from(Kept::Cases))?;
     let lasting = Lasting::Within(refused.timeout);
     let complained = match Ci.ran(Call::new(Ci::built(), refused.arguments, refused.directory, lasting))? {
@@ -98,7 +98,7 @@ impl From<Kept> for Location {
 }
 
 impl Opening {
-    fn opens(&self, said: &Text) -> Result<Passed, Failed> {
+    fn opens(&self, said: &Text) -> Result<Exit, Failed> {
         let opening = self.0.as_ref();
         Passed::found(said.as_ref().get(..opening.len()).filter(|start| *start == opening))
             .or_else(|_unopened| Passed::equal(said, &self.0))
@@ -106,7 +106,7 @@ impl Opening {
 }
 
 impl Case {
-    fn held(&self, start: Wall) -> Result<Passed, Failed> {
+    fn held(&self, start: Wall) -> Result<Exit, Failed> {
         let arguments: Vec<Argument> = self.arguments.iter().map(Argument::from).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
         let ran: Vec<Spoken> = asked.iter().flat_map(Spoken::all).collect();

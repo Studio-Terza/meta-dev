@@ -4,7 +4,7 @@ use claims::{Claim, Extent, Grain, Heard, Item, Kind, Line, Named, Place, Relati
 use file_ports::{Joint, Location, Text};
 use number_ports::Count;
 use syntax::{Read, Reader, Unheard};
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
 use workspace::{Holding, Tree, Unfound, Workspace};
@@ -105,7 +105,7 @@ impl From<&Item> for Pathed {
 }
 
 impl Stating {
-    fn told(&self, claims: impl IntoIterator<Item = Claim>) -> Result<Passed, Failed> {
+    fn told(&self, claims: impl IntoIterator<Item = Claim>) -> Result<Exit, Failed> {
         let told: BTreeSet<Stated> = claims.into_iter().map(Stated::from).collect();
         let missing: BTreeSet<&Stated> = self.gives.difference(&told).collect();
         let wrong: BTreeSet<&Stated> = self.lacks.intersection(&told).collect();
@@ -146,19 +146,19 @@ impl From<Unheard> for Misheard {
 }
 
 #[test]
-fn a_source_states_what_it_declares_exports_holds_and_names() -> Result<Passed, Failed> {
+fn a_source_states_what_it_declares_exports_holds_and_names() -> Result<Exit, Failed> {
     let sources = Sources::configured()?;
     Passed::all(sources.states.iter().map(|stating| stating.told(sources.heard(&stating.source)?.claims)))
 }
 
 #[test]
-fn a_body_speaks_for_the_item_around_it() -> Result<Passed, Failed> {
+fn a_body_speaks_for_the_item_around_it() -> Result<Exit, Failed> {
     let sources = Sources::configured()?;
     Passed::all(sources.speaks.iter().map(|stating| stating.told(sources.heard(&stating.source)?.spoken)))
 }
 
 #[test]
-fn a_source_is_heard_to_say_each_word_a_ban_asks_after_on_its_line() -> Result<Passed, Failed> {
+fn a_source_is_heard_to_say_each_word_a_ban_asks_after_on_its_line() -> Result<Exit, Failed> {
     let sources = Sources::configured()?;
     Passed::all(
         sources.utters.iter().map(|uttering| {
@@ -168,7 +168,7 @@ fn a_source_is_heard_to_say_each_word_a_ban_asks_after_on_its_line() -> Result<P
 }
 
 #[test]
-fn every_named_item_spans_the_lines_it_is_written_on() -> Result<Passed, Failed> {
+fn every_named_item_spans_the_lines_it_is_written_on() -> Result<Exit, Failed> {
     let sources = Sources::configured()?;
     Passed::all(sources.spans.iter().map(|spanning| {
         Passed::equal(&sources.heard(&spanning.source)?.extents.into_iter().collect(), &spanning.extents)
@@ -176,7 +176,7 @@ fn every_named_item_spans_the_lines_it_is_written_on() -> Result<Passed, Failed>
 }
 
 #[test]
-fn a_crate_is_read_from_its_roots_through_every_module_they_declare() -> Result<Passed, Failed> {
+fn a_crate_is_read_from_its_roots_through_every_module_they_declare() -> Result<Exit, Failed> {
     Passed::all(Sources::configured()?.reads.into_iter().map(|reading| {
         let Read { failures, heard, unreached } = Sources::read(reading.files)?;
         Passed::all([

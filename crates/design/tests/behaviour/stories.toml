@@ -946,6 +946,31 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story]]
+name = 'a stop picks a node with every node under it, each once, and files a message that refines a ruling into that ruling alone'
+
+[[story.step]]
+words = ['hook', 'stop']
+input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
+heard = [
+  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
+  { All = [{ Read = '''
+{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
+''' }] },
+  { All = [{ Committed = 2 }] },
+  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-01-01T01:00:00Z', 'owner','Wait for mutants.'], ['s', 'o3', '2026-01-02T00:00:00Z', 'owner','Wait for them on the merge head.']] }, { Read = '''
+queue = "placed/queue.toml"
+specs = "placed/specs"
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' }, 'Missing', 'Missing'] },
+  { All = [{ Rows = [] }, 'Written', { Read = '{"through":"2026-01-01T01:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}' }] },
+  { All = [{ Succeeded = '{"subtype":"success","result":"[2, 1]"}' }, { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [1]}]"}' }] },
+  { All = [{ Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' }, 'Written'] },
+  { All = ['Written', 'Missing'] },
+  { All = ['Written'] },
+]
+
+[[story]]
 name = 'a reply that echoes each message with its whole body in place of a quote still quotes it'
 
 [[story.step]]
@@ -3348,9 +3373,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written', { Read = '{"through":null,"nodes":[]}' }] },
   { Read = '{"through":null,"nodes":[]}' },
   { Failed = '{"type":"result","subtype":"success","is_error":true,"result":"Prompt is too long"}' },
 ]
@@ -3363,9 +3386,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written', { Read = '{"through":null,"nodes":[]}' }] },
   { Read = '{"through":null,"nodes":[]}' },
   'Overdue',
 ]
@@ -3378,9 +3399,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written', { Read = '{"through":null,"nodes":[]}' }] },
   { Read = '{"through":null,"nodes":[]}' },
   { Succeeded = '{"subtype":"error_during_execution"}' },
 ]
@@ -3393,9 +3412,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written', { Read = '{"through":null,"nodes":[]}' }] },
   { Read = '{"through":null,"nodes":[]}' },
   { Succeeded = 'claude crashed before its result' },
 ]
@@ -3408,9 +3425,7 @@ heard = [
 {"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
-''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
-  'Written',
+''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written', { Read = '{"through":null,"nodes":[]}' }] },
   { Read = '{"through":null,"nodes":[]}' },
   { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' },
   { Succeeded = '{"subtype":"success","result":"Both bear on it."}' },

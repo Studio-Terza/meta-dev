@@ -8,7 +8,7 @@ use lint::{Lint, Root};
 use newtype_derive::Arbitrary;
 use number_ports::Count;
 use pipeline::{Frontier, Walk, Walked};
-use test_failure::{Drawn, Failed, Nesting, Passed, Runs, Trials};
+use test_failure::{Drawn, Exit, Failed, Nesting, Passed, Runs, Trials};
 use timer_ports::{Deadline, Due, Timeout, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -106,13 +106,13 @@ struct Batches {
     grammar: Arc<Grammar>,
     deadline: Deadline,
     inputs: Drawn<Input>,
-    ran: Option<Result<Passed, Failed>>,
+    ran: Option<Result<Exit, Failed>>,
 }
 
 impl Frontier for Batches {
-    type Reached = Result<Passed, Failed>;
+    type Reached = Result<Exit, Failed>;
 
-    fn stepped(self) -> Walked<Batches, Result<Passed, Failed>> {
+    fn stepped(self) -> Walked<Batches, Result<Exit, Failed>> {
         let Batches { grammar, deadline, inputs, ran } = self;
         match (ran, deadline.due(Wall::now())) {
             (Some(Err(failed)), _) => Walked::Reached(Err(failed)),
@@ -204,7 +204,7 @@ impl Grammar {
         Drawn::either(choices.collect())
     }
 
-    fn checked(&self, input: Input) -> Result<Passed, Failed> {
+    fn checked(&self, input: Input) -> Result<Exit, Failed> {
         let Input { file, manifest, source } = input;
         let held = [(self.place.join(&self.manifest), manifest), (self.place.join(file), source)];
         let files = Tree::from(BTreeMap::from(held));
@@ -228,7 +228,7 @@ impl Damage {
 }
 
 #[test]
-fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<Passed, Failed> {
+fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<Exit, Failed> {
     let grammar = Arc::new(Grammar::configured()?);
     let deadline = Deadline::after(Wall::now(), grammar.budget);
     let inputs = grammar.inputs();

@@ -4,7 +4,7 @@ use digest_ports::Digested;
 use expand::{Derive, Embed};
 use failure_derive::Embedded;
 use file_ports::{Held, Location, Text};
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Exit, Failed};
 
 #[derive(Embedded)]
 #[embedded("derived.toml", "derived.txt", "cached.json")]
@@ -38,7 +38,7 @@ struct Derived {
 }
 
 #[test]
-fn every_derive_expands_its_items_as_the_golden_says() -> Result<Passed, Failed> {
+fn every_derive_expands_its_items_as_the_golden_says() -> Result<Exit, Failed> {
     let derived: Derived = Goldens::tree().cases(&Location::from("derived.toml"))?;
     let kinds = [
         (Derive::Ours, derived.ours),

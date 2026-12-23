@@ -139,9 +139,7 @@ impl<'run> Reader<'run> {
                 nesting: Nesting::Beside,
             })
             .partition(|module| module.kind == CrateKind::Library);
-        let (binaries, others): (Vec<Module>, Vec<Module>) =
-            rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
-        let read = [libraries, others, binaries].into_iter().flat_map(|phase| {
+        let read = [libraries, rest].into_iter().flat_map(|phase| {
             let pending = phase.into_iter().map(Ok).collect();
             Walk::walked(Round { reader: self, pending, reads: Vec::new() })
         });

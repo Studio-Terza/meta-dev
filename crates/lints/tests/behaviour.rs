@@ -6,7 +6,7 @@ use graph::Program;
 use lints::{Findings, Judge, Rule};
 use number_ports::Ordinal;
 use syntax::{Read, Reader};
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
 use workspace::{Holding, Tree, Workspace};
@@ -55,7 +55,7 @@ impl Judging {
 }
 
 #[test]
-fn a_rule_flags_the_lines_that_break_it_and_no_others() -> Result<Passed, Failed> {
+fn a_rule_flags_the_lines_that_break_it_and_no_others() -> Result<Exit, Failed> {
     let judging = Judging::configured()?;
     Passed::all(judging.cases.iter().flat_map(|case| {
         let judged = case.flagged.iter();
@@ -65,7 +65,7 @@ fn a_rule_flags_the_lines_that_break_it_and_no_others() -> Result<Passed, Failed
 }
 
 #[test]
-fn findings_are_told_by_rule_and_flag_every_line_of_a_place() -> Result<Passed, Failed> {
+fn findings_are_told_by_rule_and_flag_every_line_of_a_place() -> Result<Exit, Failed> {
     let judging = Judging::configured()?;
     let Listed { files, places, rules } = &judging.listed;
     let findings = judging.found(files)?;

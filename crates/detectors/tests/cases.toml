@@ -36,6 +36,15 @@ owner = ["sixth"]
 members = [{ path = "src/lib.rs", line = 10 }, { path = "src/lib.rs", line = 16 }]
 
 [[family]]
+pull = 10
+half = "tune"
+before = "split"
+after = "parted"
+name = "two loaders of which one moved away"
+owner = ["seventh"]
+members = [{ path = "src/lib.rs", line = 10 }, { path = "src/lib.rs", line = 16 }]
+
+[[family]]
 pull = 7
 half = "test"
 before = "moved"
@@ -47,14 +56,15 @@ members = [{ path = "src/other.rs", line = 6 }, { path = "src/other.rs", line = 
 
 [[scored]]
 half = "tune"
-commits = ["joined", "moved", "split"]
+commits = ["joined", "moved", "parted", "split"]
 scores = [
     { covered = 2, standing = "gone" },
     { covered = 2, standing = "kept" },
     { covered = 1, standing = "missed" },
     { covered = 2, standing = "gone" },
+    { covered = 2, standing = "gone" },
 ]
-tally = { families = 4, found = 3, gone = 2 }
+tally = { families = 5, found = 4, gone = 3 }
 
 [[scored]]
 half = "test"
@@ -119,6 +129,36 @@ impl Beta {
 struct Alpha;
 
 struct Beta;
+'''
+
+[checkouts.parted]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+mod other;
+
+struct Ledger;
+
+struct Alpha;
+
+impl Alpha {
+    fn load(&self, at: &std::path::PathBuf) -> Ledger {
+        Ledger
+    }
+}
+'''
+"src/other.rs" = '''
+use crate::Ledger;
+
+struct Beta;
+
+impl Beta {
+    fn load(&self, at: &std::path::PathBuf) -> Ledger {
+        Ledger
+    }
+}
 '''
 
 [checkouts.joined]

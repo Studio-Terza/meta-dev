@@ -3,7 +3,7 @@ use scratch_ports::Scratch;
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
-use test_failure::{Drawn, Embedded, Failed, Passed};
+use test_failure::{Drawn, Embedded, Exit, Failed, Passed};
 
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Moment, Naming, Renaming, Text};
@@ -137,7 +137,7 @@ impl Place {
 }
 
 #[test]
-fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Passed, Failed> {
+fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Exit, Failed> {
     let place = Place::new()?;
     let store = place.opened::<StreamSchema>();
     assert_eq!(Disk.kind(&place.store()), Kind::Missing);
@@ -151,14 +151,14 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Pa
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Failed> {
+fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Exit, Failed> {
     let place = Place::new()?;
     assert_eq!(place.opened::<StreamSchema>().ask(Write(Resumed))?, Written::new(Count::new(1)));
     Passed::equal(&Place::cursor(&place.opened::<StreamSchema>())?, &Cursor::new(Count::new(7)))
 }
 
 #[test]
-fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<Passed, Failed> {
+fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<Exit, Failed> {
     let place = Place::new()?;
     assert_eq!(place.opened::<StreamSchema>().ask(Write(Resumed))?, Written::new(Count::new(1)));
     let altered = place.opened::<Altered>();
@@ -169,8 +169,7 @@ fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -
 }
 
 #[test]
-fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<Passed, Failed>
-{
+fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<Exit, Failed> {
     let place = Place::new()?;
     assert_eq!(place.opened::<Altered>().ask(Write(Resumed))?, Written::new(Count::new(1)));
     let [altered] = <[Location; 1]>::try_from(place.shards()?).map_err(|found| format!("{found:?}"))?;
@@ -192,7 +191,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
 }
 
 #[test]
-fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
+fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Exit, Failed> {
     let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     assert!(store.ask(Write(HalfWritten)).is_err());
     Passed::equal(&Place::cursor(&store)?, &Cursor::default())
@@ -201,14 +200,14 @@ fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
 struct Stored;
 
 impl Stored {
-    fn back<Value: Column<Raw: Clone + Debug + PartialEq>>(raw: Value::Raw) -> Result<Passed, Failed> {
+    fn back<Value: Column<Raw: Clone + Debug + PartialEq>>(raw: Value::Raw) -> Result<Exit, Failed> {
         let read = Value::from_raw(raw.clone()).ignoring(Ignored::Unread);
         Passed::equal(&read.map(|held| held.raw()), &Some(raw))
     }
 }
 
 #[test]
-fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Passed, Failed> {
+fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Exit, Failed> {
     let held = Drawn::of((Drawn::of("[a-z0-9]{1,12}"), Drawn::of("[a-z0-9 ]{0,12}").maybe(), 0..=i64::MAX));
     let read = Passed::always(&held, |(spelled, said, read_to)| {
         let named = Text::new(spelled);
@@ -236,12 +235,12 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Passed, F
 }
 
 #[test]
-fn every_named_column_reads_back_as_its_variant() -> Result<Passed, Failed> {
+fn every_named_column_reads_back_as_its_variant() -> Result<Exit, Failed> {
     Passed::all([Authorship::Owner, Authorship::Lead].map(|author| Stored::back::<Authorship>(author.raw())))
 }
 
 #[test]
-fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Passed, Failed> {
+fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Exit, Failed> {
     Stored::back::<PullNumber>(Integer::new(2))?;
     Stored::back::<CheckName>(Text::from("CI / test (macos)"))?;
     let unfit = [0, -1].map(|raw| PullNumber::from_raw(Integer::new(raw)));
@@ -252,8 +251,7 @@ fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_ch
 }
 
 #[test]
-fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<Passed, Failed>
-{
+fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<Exit, Failed> {
     let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     let at: Wall = "2026-12-03T12:00:00Z".parse()?;
     let forks = [
@@ -294,7 +292,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
 }
 
 #[test]
-fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares() -> Result<Passed, Failed> {
+fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares() -> Result<Exit, Failed> {
     let schema = Text::from(
         "CREATE TABLE held (counted INTEGER NOT NULL, whole INT, measured REAL, said TEXT NOT NULL, \
          held BLOB, anything ANY) STRICT;",
@@ -310,7 +308,7 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 }
 
 #[test]
-fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Passed, Failed> {
+fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Exit, Failed> {
     let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     let at: Wall = "2026-12-02T00:00:00Z".parse()?;
     let task = Body::try_new(Text::from("worker"))?;

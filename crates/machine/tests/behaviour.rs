@@ -13,7 +13,7 @@ use number_ports::{Count, Ordinal};
 use port_core::Serve;
 use store_derive::Statement;
 use store_ports::{Read as Fetching, Statement as Spelled, Value, Write as Writing, Written as Stored};
-use test_failure::{Embedded, Failed, Passed};
+use test_failure::{Embedded, Exit, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
 
 #[derive(Embedded)]
@@ -192,7 +192,7 @@ impl State for Readings {
 }
 
 #[test]
-fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<Passed, Failed> {
+fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let written = answers.overrun();
     let [statement] = written.statements() else { return Passed::found::<Statement>(None) };
@@ -205,7 +205,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
 }
 
 #[test]
-fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<Passed, Failed> {
+fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let file = answers.named();
@@ -230,7 +230,7 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
 }
 
 #[test]
-fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched() -> Result<Passed, Failed> {
+fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let Answers { size, timeout, born, touched, answered, .. } = &answers;
@@ -245,7 +245,7 @@ fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched
 }
 
 #[test]
-fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Passed, Failed> {
+fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let Answers { first, second, answered, .. } = &answers;
@@ -273,7 +273,7 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Pass
 }
 
 #[test]
-fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<Passed, Failed> {
+fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let Answers { text, answered, .. } = &answers;
@@ -294,7 +294,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<Passe
 }
 
 #[test]
-fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<Passed, Failed> {
+fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let commit = answers.overrun();
@@ -314,7 +314,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
 }
 
 #[test]
-fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<Passed, Failed> {
+fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<Exit, Failed> {
     let answers = Answers::of()?;
     let at = answers.at()?;
     let recorded = [&answers.answered.read, &answers.answered.gathered].map(Answered::clone);
@@ -335,7 +335,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 }
 
 #[test]
-fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Passed, Failed> {
+fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Exit, Failed> {
     let Answers { task, text, .. } = Answers::of()?;
     let key = Named::new(task);
     let mut opening = Opening::default();

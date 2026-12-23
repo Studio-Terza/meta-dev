@@ -4,7 +4,7 @@ use claims::{
 };
 use file_ports::{Location, Text};
 use number_ports::Ordinal;
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
 
@@ -136,7 +136,7 @@ impl Written {
 }
 
 #[test]
-fn an_item_says_what_it_is_from_the_steps_that_reach_it() -> Result<Passed, Failed> {
+fn an_item_says_what_it_is_from_the_steps_that_reach_it() -> Result<Exit, Failed> {
     Passed::all(Items::configured()?.told.iter().map(|told| {
         let item = Item::from(&told.item);
         Passed::all([
@@ -154,7 +154,7 @@ fn an_item_says_what_it_is_from_the_steps_that_reach_it() -> Result<Passed, Fail
 }
 
 #[test]
-fn an_item_is_trimmed_to_the_declaration_the_unmarked_part_or_the_root_it_lies_in() -> Result<Passed, Failed> {
+fn an_item_is_trimmed_to_the_declaration_the_unmarked_part_or_the_root_it_lies_in() -> Result<Exit, Failed> {
     Passed::all(Items::configured()?.told.iter().map(|told| {
         let item = Item::from(&told.item);
         Passed::all([
@@ -167,7 +167,7 @@ fn an_item_is_trimmed_to_the_declaration_the_unmarked_part_or_the_root_it_lies_i
 }
 
 #[test]
-fn an_item_lies_within_the_paths_that_lead_to_it_and_above_the_paths_that_go_deeper() -> Result<Passed, Failed> {
+fn an_item_lies_within_the_paths_that_lead_to_it_and_above_the_paths_that_go_deeper() -> Result<Exit, Failed> {
     let Pathed { item: written, above, within, apart } = Items::configured()?.along;
     let item = Item::from(&written);
     let lying = |paths: &[Vec<Named>], along: Along| {
@@ -177,7 +177,7 @@ fn an_item_lies_within_the_paths_that_lead_to_it_and_above_the_paths_that_go_dee
 }
 
 #[test]
-fn an_item_is_kin_to_the_items_of_its_own_crate_only() -> Result<Passed, Failed> {
+fn an_item_is_kin_to_the_items_of_its_own_crate_only() -> Result<Exit, Failed> {
     let housed = Items::configured()?.housed;
     let [item, home, moved] = [&housed.item, &housed.home, &housed.moved].map(Item::from);
     Passed::all([
@@ -191,7 +191,7 @@ fn an_item_is_kin_to_the_items_of_its_own_crate_only() -> Result<Passed, Failed>
 }
 
 #[test]
-fn an_item_is_reached_from_a_crate_a_package_or_the_prelude() -> Result<Passed, Failed> {
+fn an_item_is_reached_from_a_crate_a_package_or_the_prelude() -> Result<Exit, Failed> {
     let Items { below, packaged, preluded, .. } = Items::configured()?;
     let second = Ordinal::default().next();
     let parameter = Item::parameter(second);
@@ -205,7 +205,7 @@ fn an_item_is_reached_from_a_crate_a_package_or_the_prelude() -> Result<Passed, 
 }
 
 #[test]
-fn a_module_is_exported_when_every_module_around_it_is_and_only_then_exports_what_it_holds() -> Result<Passed, Failed> {
+fn a_module_is_exported_when_every_module_around_it_is_and_only_then_exports_what_it_holds() -> Result<Exit, Failed> {
     let modules = Items::configured()?.modules;
     let [root, own] = [&modules.root, &modules.own].map(Item::from);
     let outer = ModulePath::rooted(&Item::krate(modules.krate), &modules.shown);
@@ -224,7 +224,7 @@ fn a_module_is_exported_when_every_module_around_it_is_and_only_then_exports_wha
 }
 
 #[test]
-fn a_relation_that_is_written_somewhere_keeps_where_and_the_others_have_no_place() -> Result<Passed, Failed> {
+fn a_relation_that_is_written_somewhere_keeps_where_and_the_others_have_no_place() -> Result<Exit, Failed> {
     let written = Anchor::Written { writing: Writing::Below, opened: Ordinal::default() };
     let anchored = [Relation::Names, Relation::Binds, Relation::Implements];
     let bare = [Relation::Declares, Relation::Exports, Relation::Holds];
@@ -236,7 +236,7 @@ fn a_relation_that_is_written_somewhere_keeps_where_and_the_others_have_no_place
 }
 
 #[test]
-fn a_standard_type_is_found_where_the_standard_library_keeps_it() -> Result<Passed, Failed> {
+fn a_standard_type_is_found_where_the_standard_library_keeps_it() -> Result<Exit, Failed> {
     let Standing { primitive, imported, preluded } = Items::configured()?.standard;
     let kept = [
         (Standard::Str, primitive, Seen::Primitive),
@@ -249,7 +249,7 @@ fn a_standard_type_is_found_where_the_standard_library_keeps_it() -> Result<Pass
 }
 
 #[test]
-fn a_name_is_known_only_when_the_vocabulary_holds_it() -> Result<Passed, Failed> {
+fn a_name_is_known_only_when_the_vocabulary_holds_it() -> Result<Exit, Failed> {
     let Names { known, unknown, placed } = Items::configured()?.names;
     Passed::all([
         Passed::equal(&[&known, &unknown].map(Named::known), &[Some(Known::CfgAttr), None]),

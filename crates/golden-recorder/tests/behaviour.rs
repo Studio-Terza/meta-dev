@@ -5,7 +5,7 @@ use golden::Record;
 use golden_recorder::Records;
 use json_ports::Json;
 use scratch_ports::Scratch;
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use timer_ports::Timeout;
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -34,7 +34,7 @@ impl Log {
 }
 
 #[test]
-fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Result<Passed, Failed> {
+fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Result<Exit, Failed> {
     let log = Log::configured()?;
     let scratch = Scratch::made()?;
     let _old = scratch.holding(&log.record.path, &log.old)?;

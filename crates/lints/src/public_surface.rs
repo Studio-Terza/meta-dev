@@ -121,8 +121,7 @@ impl<'held> Faces<'held> {
         let shown: BTreeSet<Id> = graph.stated(Relation::Exports).map(|row| row.object).collect();
         let hidden = move |slot: &&Slot| {
             let within = graph.item(slot.held).mark() == Some(Mark::Held);
-            let above = graph.item(slot.above);
-            let acting = above.kind() == Kind::Term && above.node(Trim::Declared).kind() != Kind::Term;
+            let acting = graph.item(slot.above).kind() == Kind::Term;
             (within && !shown.contains(&slot.held)) || (acting && !shown.contains(&slot.above))
         };
         let declares = graph.stated(Relation::Declares).map(|row| graph.item(row.object));

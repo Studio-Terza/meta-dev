@@ -78,11 +78,12 @@ impl BareOutcomes<'_> {
     }
 
     fn found(&self, slot: &Slot) -> Vec<Finding> {
-        let read = self.constructing(slot).filter(|constructed| *constructed == Standard::Flag);
-        let typed = slot.types().filter(|typed| read.is_none() || typed.known(self.graph) != read);
-        let held = typed.flat_map(|refused| self.holding(self.graph.item(slot.above), refused));
+        let held = || slot.types().flat_map(|refused| self.holding(self.graph.item(slot.above), refused));
         let path = &self.graph.filing(slot.file).path;
-        held.map(|holding| Rule::BareOutcomes.found(path, slot.line, &holding)).collect()
+        match self.constructing(slot) {
+            Some(Standard::Flag) => Vec::new(),
+            Some(_) | None => held().map(|holding| Rule::BareOutcomes.found(path, slot.line, &holding)).collect(),
+        }
     }
 
     fn holding(&self, above: &Item, typed: &Typed) -> Vec<Holding> {

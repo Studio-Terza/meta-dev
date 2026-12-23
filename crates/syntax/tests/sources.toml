@@ -340,9 +340,12 @@ fn told() {
         _ = later(9) => third::come(),
     }
     short!(::one, one : :two::three::four);
+    apart!(kept ::five::six, kept<::seven::eight>);
 }
 '''
 gives = [
+  ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::five::six", 9],
+  ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::seven::eight", 9],
   ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::std::fs::read", 2],
   ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::one::two", 2],
   ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::std::vec", 3],
@@ -369,10 +372,13 @@ macro_rules! made {
         four::come(&[$($name)|+]);
         $(five::come();)* six::come();
         seven::come(8 + $size * 9);
+        &(eight::come()) + nine::come();
     };
 }
 '''
 gives = [
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::eight::come", 9],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::nine::come", 9],
   ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::one::name::held", 3],
   ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::two::far", 4],
   ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::three::come", 5],

@@ -5,8 +5,9 @@ use proc_macro2::{Group, Spacing, TokenStream, TokenTree};
 use syn::parse::discouraged::Speculative;
 use syn::parse::{Nothing, Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
+use syn::token::Paren;
 use syn::visit::Visit;
-use syn::{Attribute as RawAttribute, Block, Error, Expr, Item, Macro, Stmt, parse2};
+use syn::{Attribute as RawAttribute, Block, Error, Expr, Item, Macro, Stmt, Token, parse2};
 
 use crate::ignored::Ignored;
 use crate::lined::Lined;
@@ -19,8 +20,14 @@ pub(crate) struct Expansion(Vec<Stmt>);
 #[derive(Debug)]
 struct Piece(Vec<Stmt>);
 
-#[derive(Debug)]
+#[derive(Default, Debug)]
 struct Unvaried(TokenStream);
+
+#[derive(Debug)]
+struct Cut(TokenStream);
+
+#[derive(Debug)]
+struct Repeating;
 
 #[derive(Debug)]
 struct Streams(Vec<TokenStream>);
@@ -117,35 +124,42 @@ impl Expansion {
 
 impl From<TokenStream> for Unvaried {
     fn from(body: TokenStream) -> Unvaried {
-        let trees: Vec<TokenTree> = body.into_iter().collect();
-        let marked = |at: usize, marks: &[char]| match trees.get(at) {
-            Some(TokenTree::Punct(mark)) => marks.contains(&mark.as_char()),
-            Some(TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_)) | None => false,
-        };
-        let repeated = |at: usize| {
-            let grouped = matches!(trees.get(at), Some(TokenTree::Group(_)));
-            grouped && at.checked_sub(1).is_some_and(|before| marked(before, &['$']))
-        };
-        let ending = |at: usize| marked(at, &['*', '+', '?']);
-        let trailing = |at: usize| match (at.checked_sub(1), at.checked_sub(2)) {
-            (Some(one), _) if repeated(one) => ending(at) || ending(at + 1),
-            (Some(one), Some(two)) if repeated(two) => ending(at) && !ending(one),
-            _ => false,
-        };
-        let kept = trees.iter().enumerate().filter(|(at, _tree)| !marked(*at, &['$']) && !trailing(*at));
-        let written = kept.flat_map(|(at, tree)| match tree {
-            TokenTree::Group(group) => {
-                let inner = Unvaried::from(group.stream()).0;
-                let spliced = if repeated(at) {
-                    inner
-                } else {
-                    TokenStream::from(TokenTree::from(Group::new(group.delimiter(), inner)))
-                };
-                spliced.into_iter().collect::<Vec<TokenTree>>()
+        parse2::<Unvaried>(body).ignoring(Ignored::Unparsed).unwrap_or_default()
+    }
+}
+
+impl Parse for Unvaried {
+    fn parse(input: ParseStream) -> Result<Unvaried, Error> {
+        let cuts = Punctuated::<Cut, Nothing>::parse_terminated(input)?;
+        Ok(Unvaried(cuts.into_iter().flat_map(|cut| cut.0).collect()))
+    }
+}
+
+impl Parse for Cut {
+    fn parse(input: ParseStream) -> Result<Cut, Error> {
+        match input.parse::<Option<Token![$]>>()? {
+            Some(_marked) if input.peek(Paren) => {
+                let repeated: Group = input.parse()?;
+                let _repeating: Repeating = input.parse()?;
+                Ok(Cut(Unvaried::from(repeated.stream()).0))
             }
-            TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => vec![tree.clone()],
-        });
-        Unvaried(written.collect())
+            Some(_marked) => Ok(Cut(TokenStream::new())),
+            None => Ok(Cut(match input.parse::<TokenTree>()? {
+                TokenTree::Group(group) => {
+                    TokenTree::from(Group::new(group.delimiter(), Unvaried::from(group.stream()).0)).into()
+                }
+                alone => alone.into(),
+            })),
+        }
+    }
+}
+
+impl Parse for Repeating {
+    fn parse(input: ParseStream) -> Result<Repeating, Error> {
+        match input.parse::<TokenTree>()? {
+            TokenTree::Punct(mark) if matches!(mark.as_char(), '*' | '+' | '?') => Ok(Repeating),
+            _separator => input.parse::<TokenTree>().map(|_mark| Repeating),
+        }
     }
 }
 

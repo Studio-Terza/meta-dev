@@ -3,7 +3,7 @@ use std::time::Duration;
 use number_ports::Count;
 use pipeline::Measure;
 use port_core::Serve;
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Drawn, Exit, Failed, Passed};
 use timer_ports::{Deadline, Due, Elapsed, Minutes, Now, Pause, SystemClock, Timeout, Unit, Unspanned, Wall};
 
 #[test]
@@ -25,7 +25,7 @@ fn a_span_counts_the_whole_units_it_holds_and_a_minute_holds_sixty_seconds() {
 }
 
 #[test]
-fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Exit, Failed> {
     Passed::parsed::<Wall>(&Drawn::any())
 }
 

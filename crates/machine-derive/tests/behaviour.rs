@@ -10,7 +10,7 @@ use machine::{
 use machine_derive::{Driven, Edge, Keyed, Patch, Request, State};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use number_ports::Ordinal;
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use timer_ports::{Elapsed, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -141,7 +141,7 @@ impl Worker {
 }
 
 #[test]
-fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() -> Result<Passed, Failed> {
+fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() -> Result<Exit, Failed> {
     let worker = Worker::configured()?;
     let at = worker.at()?;
     let echoed = Echoed { said: worker.said, directory: worker.folder };
@@ -160,7 +160,7 @@ fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() -> 
 }
 
 #[test]
-fn a_derived_state_asks_the_fields_it_marks_and_steps_by_the_function_it_names() -> Result<Passed, Failed> {
+fn a_derived_state_asks_the_fields_it_marks_and_steps_by_the_function_it_names() -> Result<Exit, Failed> {
     let worker = Worker::configured()?;
     let line = Answered::Filed(Ok(Bytes::from(&worker.line)));
     let played = worker.played(&[line.clone(), line])?;
@@ -174,14 +174,14 @@ fn a_derived_state_asks_the_fields_it_marks_and_steps_by_the_function_it_names()
 }
 
 #[test]
-fn a_derived_edge_takes_its_input_to_the_state_the_edge_names() -> Result<Passed, Failed> {
+fn a_derived_edge_takes_its_input_to_the_state_the_edge_names() -> Result<Exit, Failed> {
     let Worker { turns, turned, .. } = Worker::configured()?;
     let shut = Opened { turns }.take(Turned);
     Passed::all([Passed::equal(&shut, &Shut { turns: turned }), Passed::equal(&shut.take(Cleared), &Absent)])
 }
 
 #[test]
-fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_holds() -> Result<Passed, Failed> {
+fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_holds() -> Result<Exit, Failed> {
     let Worker { key, turns, turned, .. } = Worker::configured()?;
     let mut opening = Opening::default();
     let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns });
@@ -195,7 +195,7 @@ fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_h
 }
 
 #[test]
-fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() -> Result<Passed, Failed> {
+fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() -> Result<Exit, Failed> {
     let Worker { turns, written: expected, .. } = Worker::configured()?;
     let shut = Shut { turns };
     let mut opening = Opening::default();
@@ -205,7 +205,7 @@ fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() -> Result<Pas
 }
 
 #[test]
-fn a_derived_patch_says_what_changed_and_acts_that_change_on_the_collection() -> Result<Passed, Failed> {
+fn a_derived_patch_says_what_changed_and_acts_that_change_on_the_collection() -> Result<Exit, Failed> {
     let Worker { key, turns, .. } = Worker::configured()?;
     let mut after = Opening::default();
     let _placed = <Opening as Keyed<Opened, Named>>::placed(&mut after, key, Opened { turns });

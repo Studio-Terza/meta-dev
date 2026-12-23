@@ -4,7 +4,7 @@ use std::io;
 use claims::{Item, Line};
 use file_ports::{Bytes, Location, Part, Text};
 use json_derive::Ours;
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
 use workspace::{
@@ -197,7 +197,7 @@ impl From<&Claim> for Owned {
 }
 
 #[test]
-fn a_holding_keeps_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<Passed, Failed> {
+fn a_holding_keeps_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<Exit, Failed> {
     let Files { library, gone, said, .. } = Files::configured()?;
     let missing = io::Error::from(io::ErrorKind::NotFound);
     let read = BTreeMap::from([(library.clone(), Ok(said.clone())), (gone.clone(), Err(missing.into()))]);
@@ -211,7 +211,7 @@ fn a_holding_keeps_the_text_of_every_file_it_is_handed_and_passes_over_what_was_
 }
 
 #[test]
-fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<Passed, Failed> {
+fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<Exit, Failed> {
     let Files { library, gone, said, undecoded, root, .. } = Files::configured()?;
     let held = [(library.clone(), Bytes::from(&said)), (gone.clone(), undecoded)];
     let holding = Holding::from(BTreeMap::from(held));
@@ -224,7 +224,7 @@ fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() ->
 }
 
 #[test]
-fn a_tree_is_the_one_at_the_root_the_holding_was_canonicalised_for() -> Result<Passed, Failed> {
+fn a_tree_is_the_one_at_the_root_the_holding_was_canonicalised_for() -> Result<Exit, Failed> {
     let Files { library, said, given, root, .. } = Files::configured()?;
     let working = Location::default();
     let holding = || Holding::from(BTreeMap::from([(library.clone(), said.clone())]));
@@ -237,7 +237,7 @@ fn a_tree_is_the_one_at_the_root_the_holding_was_canonicalised_for() -> Result<P
 }
 
 #[test]
-fn a_walk_reads_manifests_and_sources_and_enters_no_cache_or_repository() -> Result<Passed, Failed> {
+fn a_walk_reads_manifests_and_sources_and_enters_no_cache_or_repository() -> Result<Exit, Failed> {
     let Walking { root, above, entered, passed, read, unread } = Files::configured()?.reads;
     let entering = |every: &[Vec<Location>], reading: Reading| {
         Passed::all(every.iter().map(|entries| Passed::equal(&Reads::entered(entries), &reading)))
@@ -255,7 +255,7 @@ fn a_walk_reads_manifests_and_sources_and_enters_no_cache_or_repository() -> Res
 }
 
 #[test]
-fn a_tree_holds_what_is_under_its_root_and_shows_a_path_as_it_was_given() -> Result<Passed, Failed> {
+fn a_tree_holds_what_is_under_its_root_and_shows_a_path_as_it_was_given() -> Result<Exit, Failed> {
     let Grown { given, sources, below, folder, unheld, spotted, shown, inner, smells, files } =
         Files::configured()?.grown;
     let working = Location::default();
@@ -277,7 +277,7 @@ fn a_tree_holds_what_is_under_its_root_and_shows_a_path_as_it_was_given() -> Res
 }
 
 #[test]
-fn a_workspace_holds_the_packages_a_manifest_lists_or_depends_on_by_path() -> Result<Passed, Failed> {
+fn a_workspace_holds_the_packages_a_manifest_lists_or_depends_on_by_path() -> Result<Exit, Failed> {
     Passed::all(Packages::configured()?.discovered.iter().map(|case| {
         let named = Why::named(&case.files, &case.given);
         Passed::equal(&named, &Ok(case.kept.clone()))
@@ -285,7 +285,7 @@ fn a_workspace_holds_the_packages_a_manifest_lists_or_depends_on_by_path() -> Re
 }
 
 #[test]
-fn a_package_is_read_from_its_manifest_with_every_root_it_builds() -> Result<Passed, Failed> {
+fn a_package_is_read_from_its_manifest_with_every_root_it_builds() -> Result<Exit, Failed> {
     let Described { files, package } = Packages::configured()?.described;
     let found = Workspace::found(&Tree::of(&Holding::from(files), &Location::default(), &Location::default())?)?;
     let told =
@@ -295,7 +295,7 @@ fn a_package_is_read_from_its_manifest_with_every_root_it_builds() -> Result<Pas
 }
 
 #[test]
-fn a_package_places_its_files_by_folder_and_answers_for_the_crates_it_declares() -> Result<Passed, Failed> {
+fn a_package_places_its_files_by_folder_and_answers_for_the_crates_it_declares() -> Result<Exit, Failed> {
     let Packages { described, situated, .. } = Packages::configured()?;
     let Situated { name, declared, undeclared, places, unplaced } = situated;
     let tree = Tree::of(&Holding::from(described.files), &Location::default(), &Location::default())?;
@@ -311,7 +311,7 @@ fn a_package_places_its_files_by_folder_and_answers_for_the_crates_it_declares()
 }
 
 #[test]
-fn a_tree_with_no_source_or_an_unread_manifest_is_no_workspace() -> Result<Passed, Failed> {
+fn a_tree_with_no_source_or_an_unread_manifest_is_no_workspace() -> Result<Exit, Failed> {
     Passed::all(Packages::configured()?.refused.into_iter().map(|refused| {
         let given = Files::configured()?.root;
         Passed::equal(&Why::named(&refused.files, &given), &Err(refused.why))

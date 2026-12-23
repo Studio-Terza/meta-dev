@@ -205,7 +205,7 @@ impl Linted {
 }
 
 #[test]
-fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<Passed, Failed> {
+fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<Exit, Failed> {
     let placed = Placed::made()?;
     let Hooked { words, edit, garbage, unfound, clean } = &placed.cases.hooked;
     let denied = placed.fed(words, edit)?.succeeded().cloned().filter(|printed| *printed != Text::default());
@@ -222,19 +222,19 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
 }
 
 #[test]
-fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<Passed, Failed> {
+fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     Goldens::tree().golden(&Location::from(Kept::Read)).checked(Told::from(cases.ran(&cases.queries)?))
 }
 
 #[test]
-fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<Passed, Failed> {
+fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     Goldens::tree().golden(&Location::from(Kept::Pipelines)).checked(cases.entries(&cases.scored)?)
 }
 
 #[test]
-fn a_timed_run_tells_what_every_stage_of_the_reading_is_and_spent() -> Result<Passed, Failed> {
+fn a_timed_run_tells_what_every_stage_of_the_reading_is_and_spent() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let timed = Timed::told(&cases.ran(&cases.timed)?)?;
     let spent = timed.into_iter().filter(|stage| stage.micros > Count::default());
@@ -244,7 +244,7 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_is_and_spent() -> Result<Pa
 }
 
 #[test]
-fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<Passed, Failed> {
+fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let texts = Linted::texts();
     let bytes: BTreeMap<Location, Bytes> = texts.iter().map(|(path, text)| (path.clone(), Bytes::from(text))).collect();
@@ -261,7 +261,7 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
 }
 
 #[test]
-fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> Result<Passed, Failed> {
+fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> Result<Exit, Failed> {
     let cases = Cases::configured()?;
     let timing = cases.ran(&cases.port.timed)?;
     let untimed = cases.ran(&cases.port.untimed)?;
@@ -276,7 +276,7 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> R
 }
 
 #[test]
-fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<Passed, Failed> {
+fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<Exit, Failed> {
     let placed = Placed::made()?;
     let Ingested { words, transcript, opened, added } = &placed.cases.ingested;
     let read_to = |written: &Text| -> Result<Vec<Text>, Failed> {
@@ -291,7 +291,7 @@ fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_give
 
 #[test]
 fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and_says_what_it_measured()
--> Result<Passed, Failed> {
+-> Result<Exit, Failed> {
     let placed = Placed::made()?;
     let Recalled { words, checked, transcript, record, measured, .. } = &placed.cases.recalled;
     placed.holding(transcript, &Text::default())?;

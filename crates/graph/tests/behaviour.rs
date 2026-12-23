@@ -5,7 +5,7 @@ use claims::{Anchor, Claim, Filing, Grain, Item, Kind, Line, Mark, Named, Relati
 use file_ports::{Joint, Location, Text};
 use graph::{Author, Id, Member, Program, Queries, Resolved, Shaped, Slot};
 use syntax::{Read, Reader};
-use test_failure::{Failed, Passed};
+use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
 use workspace::{Holding, Tree, Workspace};
@@ -156,7 +156,7 @@ impl Method {
 }
 
 #[test]
-fn a_name_written_in_a_file_is_an_edge_to_the_item_it_stands_for() -> Result<Passed, Failed> {
+fn a_name_written_in_a_file_is_an_edge_to_the_item_it_stands_for() -> Result<Exit, Failed> {
     let programs = Programs::configured()?;
     Passed::all(programs.resolves.iter().map(|case| {
         let program = programs.program(&case.files)?;
@@ -167,8 +167,8 @@ fn a_name_written_in_a_file_is_an_edge_to_the_item_it_stands_for() -> Result<Pas
 }
 
 #[test]
-fn every_method_is_an_affordance_with_its_receiver_its_author_and_the_types_it_takes_and_gives()
--> Result<Passed, Failed> {
+fn every_method_is_an_affordance_with_its_receiver_its_author_and_the_types_it_takes_and_gives() -> Result<Exit, Failed>
+{
     let programs = Programs::configured()?;
     let graph = programs.program(&programs.afforded.files)?.graph;
     let owned = graph.owners().flat_map(|owned| owned.members.iter().map(move |member| (owned.owner, member)));
@@ -182,7 +182,7 @@ fn every_method_is_an_affordance_with_its_receiver_its_author_and_the_types_it_t
 }
 
 #[test]
-fn a_type_has_its_fields_and_is_ours_or_theirs() -> Result<Passed, Failed> {
+fn a_type_has_its_fields_and_is_ours_or_theirs() -> Result<Exit, Failed> {
     let programs = Programs::configured()?;
     let Afforded { files, queries, read, unreached, ours, theirs, fields, .. } = &programs.afforded;
     let program = programs.program(files)?;
@@ -213,7 +213,7 @@ fn a_type_has_its_fields_and_is_ours_or_theirs() -> Result<Passed, Failed> {
 }
 
 #[test]
-fn a_name_is_placed_where_the_items_that_bear_it_are_written() -> Result<Passed, Failed> {
+fn a_name_is_placed_where_the_items_that_bear_it_are_written() -> Result<Exit, Failed> {
     let programs = Programs::configured()?;
     let Placed { files, path, elsewhere, named, spans, unnamed } = &programs.placed;
     let program = programs.program(files)?;

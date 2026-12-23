@@ -24,14 +24,14 @@ use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
 use number_ports::{Count, Ordinal};
-use test_failure::{Drawn, Embedded, Failed, Passed, Pattern};
+use test_failure::{Drawn, Embedded, Exit, Failed, Passed, Pattern};
 
 #[derive(Embedded)]
 #[embedded("texts.toml", "lexed.txt")]
 struct Goldens;
 
 #[test]
-fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Exit, Failed> {
     let [lines, cited, branches, ranges] = [
         "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?",
         "[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}",
@@ -48,7 +48,7 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
 }
 
 #[test]
-fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<Passed, Failed> {
+fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<Exit, Failed> {
     let verbed = |line: &str| match Plain::read(&Text::from(line), Reach::Plain) {
         Ok(plain) => plain.ran().first().and_then(Ran::verbed::<Ordinal>),
         Err(_unreadable) => None,
@@ -62,7 +62,14 @@ fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() ->
 }
 
 #[test]
-fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, Failed> {
+fn prose_is_short_until_it_has_as_many_words_as_the_long_kind() -> Result<Exit, Failed> {
+    let prose = Prose::from(&Text::from("Shall I  merge?"));
+    let lengths = [2, 3, 4].map(|long| prose.length(Count::new(long)));
+    Passed::equal(&lengths, &[Length::Long, Length::Long, Length::Short])
+}
+
+#[test]
+fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Exit, Failed> {
     let names = Drawn::of("[a-z0-9-]{1,12}");
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|");
     Passed::always(&Drawn::of((names, misnames, Drawn::<Ordinal>::any())), |(named, misnamed, detail)| {
@@ -72,7 +79,7 @@ fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, F
 }
 
 #[test]
-fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed> {
+fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Exit, Failed> {
     Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), Drawn::<Ordinal>::any())), |(project, detail)| {
         let cited = Cited::new(&Text::told(&project), detail, Delivery::Partial);
         let line = SpecLine::new(cited.into_iter().collect());
@@ -170,7 +177,7 @@ impl<Named: Display> Lexed<'_, Named> {
 }
 
 #[test]
-fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, Failed> {
+fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Exit, Failed> {
     let texts: Texts = Goldens::tree().cases(&Location::from("texts.toml"))?;
     let shown: Vec<Text> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))

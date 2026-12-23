@@ -1,9 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::process::{ExitCode, Termination};
 use std::str::FromStr;
 
-use console_ports::Exit;
+pub use console_ports::Exit;
 use file_ports::{Joint, Location, Text};
 use golden::{Marker, Record};
 use json_ports::{Decode, Json};
@@ -121,15 +120,15 @@ impl Tree {
 }
 
 impl Golden {
-    pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
+    pub fn checked(&self, shown: impl fmt::Display) -> Result<Exit, Failed> {
         let rendered = Text::told(&shown);
         Golden::unleaked(&self.path, &rendered)?;
-        if self.held == rendered { Ok(Passed) } else { Err(Failed::differing(&self.path, &rendered)) }
+        if self.held == rendered { Ok(Exit::Clean) } else { Err(Failed::differing(&self.path, &rendered)) }
     }
 
-    fn unleaked(named: &Location, shown: &Text) -> Result<Passed, Failed> {
+    fn unleaked(named: &Location, shown: &Text) -> Result<Exit, Failed> {
         match Leaked::among(shown) {
-            None => Ok(Passed),
+            None => Ok(Exit::Clean),
             Some(leaked) => Err(Failed::leaking(named, &leaked)),
         }
     }
@@ -178,26 +177,20 @@ impl Leaked {
     }
 }
 
-impl Termination for Passed {
-    fn report(self) -> ExitCode {
-        Exit::Clean.report()
-    }
-}
-
 impl Passed {
-    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Passed, Failed> {
-        (actual == expected).then_some(Passed).ok_or_else(|| Failed::unequal(actual, expected))
+    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Exit, Failed> {
+        (actual == expected).then_some(Exit::Clean).ok_or_else(|| Failed::unequal(actual, expected))
     }
 
-    pub fn found<Value>(evidence: Option<Value>) -> Result<Passed, Failed> {
-        evidence.map(|_value| Passed).ok_or_else(|| Failed::from(Missing::Evidence))
+    pub fn found<Value>(evidence: Option<Value>) -> Result<Exit, Failed> {
+        evidence.map(|_value| Exit::Clean).ok_or_else(|| Failed::from(Missing::Evidence))
     }
 
-    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Passed, Failed> {
-        outcome.map(|_value| Passed).map_err(Failed::from)
+    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Exit, Failed> {
+        outcome.map(|_value| Exit::Clean).map_err(Failed::from)
     }
 
-    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<Passed, Failed>
+    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<Exit, Failed>
     where
         Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug + 'static,
         Spelled::Err: fmt::Display,
@@ -208,7 +201,7 @@ impl Passed {
         }))
     }
 
-    pub fn spelled<Spelled>(texts: &Pattern) -> Result<Passed, Failed>
+    pub fn spelled<Spelled>(texts: &Pattern) -> Result<Exit, Failed>
     where
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
@@ -220,7 +213,7 @@ impl Passed {
         }))
     }
 
-    pub fn read(texts: &Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<Passed, Failed> {
+    pub fn read(texts: &Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<Exit, Failed> {
         Passed::all(Passed::samples(texts)?.into_iter().map(|text| Passed::equal(&reread(&text), &Some(text))))
     }
 
@@ -230,13 +223,13 @@ impl Passed {
 
     pub fn always<Value: fmt::Debug + 'static>(
         values: &Drawn<Value>,
-        holds: impl Fn(Value) -> Result<Passed, Failed>,
-    ) -> Result<Passed, Failed> {
+        holds: impl Fn(Value) -> Result<Exit, Failed>,
+    ) -> Result<Exit, Failed> {
         values.tried(Trials::Seeded, holds)
     }
 
-    pub fn all(checks: impl IntoIterator<Item = Result<Passed, Failed>>) -> Result<Passed, Failed> {
-        let checked: Vec<Result<Passed, Failed>> = checks.into_iter().collect();
+    pub fn all(checks: impl IntoIterator<Item = Result<Exit, Failed>>) -> Result<Exit, Failed> {
+        let checked: Vec<Result<Exit, Failed>> = checks.into_iter().collect();
         let faults: Vec<&Text> = checked
             .iter()
             .filter_map(|check| match check {
@@ -246,7 +239,7 @@ impl Passed {
             .collect();
         match (checked.as_slice(), faults.as_slice()) {
             ([], _) => Err(Failed::from(Missing::Check)),
-            (_, []) => Ok(Passed),
+            (_, []) => Ok(Exit::Clean),
             (_, [..]) => Err(Failed(Joint::Run.joining(&faults))),
         }
     }
@@ -306,7 +299,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
         cases.each().map(draw).collect()
     }
 
-    pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<Passed, Failed>) -> Result<Passed, Failed> {
+    pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<Exit, Failed>) -> Result<Exit, Failed> {
         let held = |value| holds(value).map(drop).map_err(|Failed(shown)| TestCaseError::fail(shown.to_string()));
         Passed::succeeded(TestRunner::from(trials).run(&self.0, held))
     }
