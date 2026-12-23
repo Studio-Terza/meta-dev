@@ -1,17 +1,17 @@
 use std::collections::BTreeMap;
 
-use console_ports::{Answer, Exit};
-use file_ports::Text;
-use github_ports::{Annotation, Level, Message};
-use grammar::lines::Lines;
-use json_ports::Json;
-use pipeline::{Measure, Stepping, Verdict, Walk};
+use cargo_ports::Unit;
+use console_ports::{Answer, Argument, Exit};
+use file_ports::{Joint, Text};
+use github_ports::Annotation;
+use pipeline::Measure;
 use timer_ports::Elapsed;
+use variant_ports::Meaning;
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
 use crate::limits::Stage;
-use crate::named::{File, StageName};
+use crate::named::{Argued, File, StageName};
 use crate::timed::Judged;
 use crate::transform::{Outputs, Transform};
 
@@ -22,104 +22,69 @@ pub struct Budgets {
     timings: File,
 }
 
-#[derive(Debug)]
-struct Showing(Answer);
-
-impl Stepping for Showing {
-    type Item = Annotation;
-
-    fn stepped(self, annotation: Annotation) -> Showing {
-        Showing(self.0.showing(annotation))
-    }
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Unit {
-    name: Crate,
-    duration: Elapsed,
-}
-
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
 #[strum(serialize_all = "lowercase")]
 pub(crate) enum Measured {
+    #[strum(message = "test-compile")]
     Compile,
+    #[strum(message = "test-run")]
     Test,
 }
 
-impl Transform for Budgets {
-    type Texts = [Text; 3];
+#[derive(derive_more::Display, Debug)]
+#[display("{measured} {name}")]
+struct Each<'named> {
+    measured: Measured,
+    name: &'named Crate,
+}
 
-    fn inputs(&self) -> Vec<File> {
-        vec![self.limits.clone(), self.metadata.clone(), self.timings.clone()]
-    }
-
-    fn judged(&self, texts: [Text; 3]) -> Result<Outputs, Failure> {
-        Budgets::budgeted(texts).map(Outputs::new)
+impl Argued for Budgets {
+    fn argued(given: &[Argument]) -> Option<Budgets> {
+        let [limits, metadata, timings] = given else { return None };
+        Some(Budgets { limits: File::from(limits), metadata: File::from(metadata), timings: File::from(timings) })
     }
 }
 
-impl Budgets {
-    const OPENING: &'static str = "const UNIT_DATA = [";
-    const CLOSING: &'static str = "];";
-
-    pub(crate) fn new([limits, metadata, timings]: [File; 3]) -> Budgets {
-        Budgets { limits, metadata, timings }
+impl Transform for Budgets {
+    fn inputs(&self) -> Vec<File> {
+        [&self.limits, &self.metadata, &self.timings].map(File::clone).to_vec()
     }
 
-    fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
-        let [opening, closing] = [Budgets::OPENING, Budgets::CLOSING].map(Text::from);
-        let lines = Lines::from(timings).into_iter();
-        let data = lines.skip_while(|line| *line != opening).skip(1).take_while(|line| *line != closing);
-        let listed = Text::from("\n").separating(data);
-        Json::read(&Text::told(&format_args!("[{listed}]"))).map_err(Failure::Timings)
-    }
-
-    fn budgeted([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
-        let stages = Stage::read_all(&limits)?;
-        let members = Metadata::read(&metadata)?.members();
-        let timed = Budgets::units(&timings)?.into_iter().filter(|unit| members.contains(&unit.name));
-        let spent = BTreeMap::total(timed.map(|unit| BTreeMap::from([(unit.name, unit.duration)])));
-        Ok(Budgets::answered(&stages, Measured::Compile, spent, Vec::new()))
-    }
-
-    pub(crate) fn answered(
-        stages: &BTreeMap<StageName, Stage>,
-        measured: Measured,
-        spent: BTreeMap<Crate, Elapsed>,
-        unfinished: Vec<Annotation>,
-    ) -> Answer {
-        let judged = spent.into_iter().map(|(name, took)| {
-            let stage = measured.stage(&name);
-            let unlimited = || {
-                let said = Message::new(format!("{stage}: the limits hold no budget for it, took {took} s"));
-                (Verdict::Over, Annotation::new(Level::Error, said))
-            };
-            stages.get(&stage).or_else(|| stages.get(&measured.within())).map_or_else(unlimited, |limit| {
-                let verdict = limit.judged(took);
-                (verdict, Judged::new(&stage, limit, verdict, took).annotation())
-            })
-        });
-        let annotated: Vec<(Verdict, Annotation)> = judged.collect();
-        let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
-        let code = if over || !unfinished.is_empty() { Exit::Failed } else { Exit::Clean };
-        let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
-        Walk::stepped(Showing(Answer::from(code)), shown).0
+    fn judged(&self, texts: &[Text]) -> Result<Outputs, Failure> {
+        let [limits, metadata, timings] = texts else { return Err(Failure::Usage) };
+        let stages = Stage::read_all(limits)?;
+        let members = Metadata::read(metadata)?.members();
+        let units = Unit::timed(timings).map_err(Failure::Timings)?;
+        let timed = units.into_iter().map(|unit| (Crate::new(unit.name), unit.duration));
+        let ours = timed.filter(|(name, _took)| members.contains(name));
+        let spent = BTreeMap::total(ours.map(|unit| BTreeMap::from([unit])));
+        Ok(Outputs::new(Measured::Compile.answered(&stages, spent, Vec::new())))
     }
 }
 
 impl Measured {
-    const COMPILING: &'static str = "test-compile";
-    const RUNNING: &'static str = "test-run";
-
     pub(crate) fn stage(self, name: &Crate) -> StageName {
-        let measured: &'static str = self.into();
-        StageName::new(Text::told(&format_args!("{measured} {name}")))
+        StageName::new(Text::told(&Each { measured: self, name }))
     }
 
-    fn within(self) -> StageName {
-        StageName::new(Text::from(match self {
-            Measured::Compile => Measured::COMPILING,
-            Measured::Test => Measured::RUNNING,
-        }))
+    pub(crate) fn answered(
+        self,
+        stages: &BTreeMap<StageName, Stage>,
+        spent: BTreeMap<Crate, Elapsed>,
+        unfinished: Vec<Annotation>,
+    ) -> Answer {
+        let within = stages.get(&StageName::new(Text::told(&self.meaning())));
+        let judged: Vec<(Exit, Annotation)> = spent
+            .into_iter()
+            .map(|(name, took)| {
+                let stage = self.stage(&name);
+                let each = Judged::new(&stage, stages.get(&stage).or(within), took);
+                (each.exit(), each.annotation())
+            })
+            .collect();
+        let failed = !unfinished.is_empty() || judged.iter().any(|(exit, _annotation)| *exit == Exit::Failed);
+        let exit = if failed { Exit::Failed } else { Exit::Clean };
+        let shown = unfinished.into_iter().chain(judged.into_iter().map(|(_exit, annotation)| annotation));
+        Answer::from(exit).showing(Joint::Run.joining(shown))
     }
 }

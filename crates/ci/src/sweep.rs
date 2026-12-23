@@ -1,12 +1,12 @@
-use console_ports::{Answer, Exit};
-use file_ports::Text;
+use console_ports::{Answer, Argument, Exit};
+use file_ports::{Joint, Text};
 use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
 use machine_derive::State;
 
 use crate::failure::Failure;
 use crate::mutants::{Census, Listed, Shards};
-use crate::named::File;
+use crate::named::{Argued, File};
 use number_ports::Count;
 
 #[derive(Clone, Debug)]
@@ -16,6 +16,13 @@ pub struct Sweep {
     carried: File,
     shards: File,
     output: File,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display("mutants: every one of the workspace swept: {mutants} in {shards} shards")]
+struct Told {
+    mutants: Count,
+    shards: Count,
 }
 
 #[derive(Debug)]
@@ -29,8 +36,7 @@ struct Swept {
 #[state(Next = Step<Filing, Result<Answer, Failure>>, by = Sweep::listing)]
 struct Listing {
     #[asks]
-    reads: Vec<Read>,
-    files: [File; 1],
+    read: Read,
     sweep: Sweep,
 }
 
@@ -63,34 +69,40 @@ struct Telling {
     answer: Answer,
 }
 
+impl Argued for Sweep {
+    fn argued(given: &[Argument]) -> Option<Sweep> {
+        let [workspace, held, carried, shards, output] = given else { return None };
+        held.named().map(|count| Sweep {
+            workspace: File::from(workspace),
+            count,
+            carried: File::from(carried),
+            shards: File::from(shards),
+            output: File::from(output),
+        })
+    }
+}
+
 impl Sweep {
-    const SWEPT: &'static str = "mutants: every one of the workspace swept";
-
-    pub(crate) fn new(workspace: File, count: Count, [carried, shards, output]: [File; 3]) -> Sweep {
-        Sweep { workspace, count, carried, shards, output }
-    }
-
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let files = [self.workspace.clone()];
-        Listing { reads: File::reads(&files), files, sweep: self }.driven(tape)
+        Listing { read: Read(self.workspace.asked()), sweep: self }.driven(tape)
     }
 
-    fn swept([listed]: [Text; 1], count: Count) -> Result<Swept, Failure> {
-        let workspace = Listed::all(&listed)?;
-        let shards = Shards::planned(&workspace, count);
+    fn swept(&self, listed: &Text) -> Result<Swept, Failure> {
+        let workspace = Listed::all(listed)?;
+        let shards = Shards::planned(&workspace, self.count);
         let planned = shards.written()?;
         let output = Text::told(&shards.output()?);
-        let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally());
-        let [told, counted] =
-            [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
-        let answer = Answer::from(Exit::Clean).showing(told).showing(counted);
+        let told = Told { mutants: Count::of(&workspace), shards: shards.tally() };
+        let said = [Message::told(&told), Census::of(&workspace).said()?]
+            .map(|message| Annotation::new(Level::Notice, message));
+        let answer = Answer::from(Exit::Clean).showing(Joint::Run.joining(said));
         Ok(Swept { planned, output, answer })
     }
 
-    fn listing(state: Listing, read: Vec<Result<Text, Refusal>>) -> Step<Filing, Result<Answer, Failure>> {
-        let Listing { files, sweep, .. } = state;
-        let count = sweep.count;
-        match File::texts(files, read).and_then(|texts| Sweep::swept(texts, count)) {
+    fn listing(state: Listing, read: Result<Text, Refusal>) -> Step<Filing, Result<Answer, Failure>> {
+        let Listing { sweep, .. } = state;
+        let listed = read.map_err(|said| Failure::Unreadable { path: sweep.workspace.clone(), said });
+        match listed.and_then(|text| sweep.swept(&text)) {
             Ok(Swept { planned, output, answer }) => {
                 let write = Write(sweep.shards.asked(), planned);
                 let append = Append(sweep.output.asked(), output);

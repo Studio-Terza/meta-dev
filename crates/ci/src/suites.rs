@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use console_ports::Answer;
+use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
@@ -10,11 +10,11 @@ use machine_derive::{Driven, State};
 use pipeline::Measure;
 use timer_ports::Elapsed;
 
-use crate::budgets::{Budgets, Measured};
+use crate::budgets::Measured;
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
 use crate::limits::Stage;
-use crate::named::{File, StageName};
+use crate::named::{Argued, File, StageName};
 use crate::timed::Unfinished;
 
 #[derive(Clone, Debug)]
@@ -71,7 +71,7 @@ enum Gathered {
 struct Reading {
     #[asks]
     reads: Vec<Read>,
-    files: [File; 3],
+    files: Vec<File>,
     suites: Suites,
 }
 
@@ -84,20 +84,29 @@ struct Spawning {
     running: Running,
 }
 
-impl Suites {
-    pub(crate) fn new([limits, metadata, artifacts]: [File; 3], cone: BTreeSet<Crate>) -> Suites {
-        Suites { limits, metadata, artifacts, cone }
+impl Argued for Suites {
+    fn argued(given: &[Argument]) -> Option<Suites> {
+        let [limits, metadata, artifacts, cone @ ..] = given else { return None };
+        Some(Suites {
+            limits: File::from(limits),
+            metadata: File::from(metadata),
+            artifacts: File::from(artifacts),
+            cone: cone.iter().map(|named| Crate::new(Text::told(named))).collect(),
+        })
     }
+}
 
+impl Suites {
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        let files = [self.limits.clone(), self.metadata.clone(), self.artifacts.clone()];
+        let files = [&self.limits, &self.metadata, &self.artifacts].map(File::clone).to_vec();
         Reading { reads: File::reads(&files), files, suites: self }.driven(tape)
     }
 
-    fn running(&self, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
-        let stages = Stage::read_all(&limits)?;
-        let manifests = Metadata::read(&metadata)?.manifests();
-        let messages = Lines::from(&artifacts)
+    fn running(&self, texts: &[Text]) -> Result<Running, Failure> {
+        let [limits, metadata, artifacts] = texts else { return Err(Failure::Usage) };
+        let stages = Stage::read_all(limits)?;
+        let manifests = Metadata::read(metadata)?.manifests();
+        let messages = Lines::from(artifacts)
             .into_iter()
             .map(|line| Json::read(&line))
             .collect::<Result<Vec<Emitted>, _>>()
@@ -119,7 +128,7 @@ impl Suites {
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gathered {
         let Reading { files, suites, .. } = state;
-        match File::texts(files, read).and_then(|texts| suites.running(texts)) {
+        match File::texts(files, read).and_then(|texts| suites.running(&texts)) {
             Ok(running) => running.following(),
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }
@@ -141,7 +150,7 @@ impl Running {
         let Running { stages, mut suites, spent, failed } = self;
         let Some(suite) = suites.pop() else {
             let unfinished = failed.iter().map(|stage| Unfinished::new(stage).annotation()).collect();
-            return Gathered::Ended(Ended(Ok(Budgets::answered(&stages, Measured::Test, spent, unfinished))));
+            return Gathered::Ended(Ended(Ok(Measured::Test.answered(&stages, spent, unfinished))));
         };
         let spawn = Spawn {
             program: Text::told(&suite.executable),

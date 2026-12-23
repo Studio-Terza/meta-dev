@@ -1,3 +1,4 @@
+use console_ports::Argument;
 use file_ports::{Location, Outside, Text};
 use grammar::lines::{Fields, Lines};
 use machine::File as Asked;
@@ -10,9 +11,26 @@ pub(crate) struct File(Location);
 #[derive(Newtype, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct StageName(Text);
 
+#[derive(strum::Display, Clone, Copy, Debug)]
+#[strum(serialize_all = "lowercase")]
+pub(crate) enum Assigned {
+    Crates,
+    Shards,
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
 pub(crate) struct Unsplit(Text);
+
+pub(crate) trait Argued: Sized {
+    fn argued(given: &[Argument]) -> Option<Self>;
+}
+
+impl From<&Argument> for File {
+    fn from(argument: &Argument) -> File {
+        File(Location::from(argument))
+    }
+}
 
 impl Unsplit {
     pub(crate) fn paths(numstat: &Text) -> Result<Vec<Location>, Unsplit> {
@@ -25,12 +43,12 @@ impl Unsplit {
 }
 
 impl File {
-    pub(crate) fn joined(&self, below: &File) -> File {
-        File(self.0.join(&below.0))
+    pub(crate) fn holding(&self, below: impl Into<Location>) -> File {
+        File(self.0.join(below))
     }
 
     pub(crate) fn numbered(&self, at: Count) -> File {
-        File(self.0.join(at.to_string()))
+        self.holding(&Text::told(&at))
     }
 
     pub(crate) fn asked(&self) -> Asked {

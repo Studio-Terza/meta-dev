@@ -1,5 +1,5 @@
-use std::iter;
 use std::str::FromStr;
+use std::{fmt, iter};
 
 use newtype::Enumerated;
 use newtype_derive::{Arbitrary, Newtype};
@@ -40,6 +40,13 @@ enum Escaped {
 pub struct Annotation {
     level: Level,
     message: Message,
+}
+
+impl Message {
+    #[must_use]
+    pub fn told(said: &impl fmt::Display) -> Message {
+        Message(said.to_string())
+    }
 }
 
 impl Annotation {

@@ -1,3 +1,4 @@
+use cargo_ports::Placed;
 use file_ports::{Location, Text};
 use json_ports::Json;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -8,9 +9,6 @@ use crate::named::File;
 
 #[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(Text);
-
-#[derive(Debug)]
-pub(crate) struct Shard;
 
 #[derive(Debug)]
 pub(crate) struct Ran {
@@ -35,7 +33,7 @@ struct Outcomes {
 pub(crate) struct Outcome {
     scenario: Scenario,
     summary: Summary,
-    log_path: File,
+    log_path: Location,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -59,24 +57,20 @@ enum Summary {
     Timeout,
 }
 
-impl Shard {
-    const OUTCOMES: &'static str = "outcomes.json";
-
+impl Outcome {
     pub(crate) fn listing(directory: &File) -> File {
-        directory.joined(&File::new(Location::from(Shard::OUTCOMES)))
+        directory.holding(Placed::Outcomes)
     }
 
-    pub(crate) fn logs(directory: &File, outcomes: &[Outcome]) -> Vec<File> {
-        outcomes.iter().map(|outcome| directory.joined(&outcome.log_path)).collect()
+    pub(crate) fn logged(&self, directory: &File) -> File {
+        directory.holding(self.log_path.clone())
     }
 
-    pub(crate) fn outcomes(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {
+    pub(crate) fn all(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {
         let outcomes: Outcomes = Json::read(text).map_err(|source| Failure::Outcomes { path, source })?;
         Ok(outcomes.outcomes)
     }
-}
 
-impl Outcome {
     pub(crate) fn ran(self, text: &Text) -> Ran {
         let fate = match self.scenario {
             Scenario::Baseline => Fate::Inventory,

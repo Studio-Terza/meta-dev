@@ -19,6 +19,25 @@ use std::str::FromStr;
 #[debug("{_0:?}")]
 pub struct Text(String);
 
+#[derive(Clone, Copy, Debug)]
+pub enum Joint {
+    Run,
+    Words,
+    Lines,
+}
+
+impl Joint {
+    #[must_use]
+    pub fn joining(self, parts: impl IntoIterator<Item: Display>) -> Text {
+        let told: Vec<String> = parts.into_iter().map(|part| part.to_string()).collect();
+        Text(match self {
+            Joint::Run => told.concat(),
+            Joint::Words => told.join(" "),
+            Joint::Lines => told.iter().map(|line| format!("{line}\n")).collect::<Vec<String>>().concat(),
+        })
+    }
+}
+
 impl Text {
     #[must_use]
     pub fn new(text: String) -> Text {
@@ -28,12 +47,6 @@ impl Text {
     #[must_use]
     pub fn told(said: &(impl Display + ?Sized)) -> Text {
         Text(said.to_string())
-    }
-
-    #[must_use]
-    pub fn lined(parts: impl IntoIterator<Item: Display>) -> Text {
-        let ended: Vec<String> = parts.into_iter().map(|part| format!("{part}\n")).collect();
-        Text(ended.concat())
     }
 
     #[must_use]

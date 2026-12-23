@@ -4,17 +4,17 @@ mod report;
 
 pub(crate) use outcomes::Mutant;
 
-use console_ports::{Answer, Exit};
-use file_ports::Text;
+use console_ports::{Answer, Argument, Exit};
+use file_ports::{Joint, Text};
 use json_ports::Json;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, Write, Written};
 use machine_derive::{Driven, State};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
-use crate::kills::outcomes::{Outcome, Ran, Shard};
+use crate::kills::outcomes::{Outcome, Ran};
 use crate::kills::report::{Matrix, Report};
-use crate::named::File;
+use crate::named::{Argued, File};
 
 #[derive(Clone, Debug)]
 pub struct Kills {
@@ -34,7 +34,6 @@ struct Reported {
 #[derive(Debug)]
 struct Gathered {
     kills: Kills,
-    outcomes: Vec<Outcome>,
     ran: Vec<Ran>,
 }
 
@@ -51,7 +50,7 @@ enum Followed {
 struct Opening {
     #[asks]
     read: Read,
-    file: File,
+    directory: File,
     gathered: Gathered,
 }
 
@@ -74,72 +73,63 @@ struct Reporting {
     answer: Answer,
 }
 
-impl Kills {
-    pub(crate) fn new(report: File, shards: Vec<File>) -> Kills {
-        Kills { report, shards }
+impl Argued for Kills {
+    fn argued(given: &[Argument]) -> Option<Kills> {
+        let [report, shards @ ..] = given else { return None };
+        shards.first()?;
+        Some(Kills { report: File::from(report), shards: shards.iter().map(File::from).collect() })
     }
+}
 
+impl Kills {
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Gathered { kills: self, outcomes: Vec::new(), ran: Vec::new() }.following().driven(tape)
+        Gathered { kills: self, ran: Vec::new() }.following().driven(tape)
     }
 }
 
 impl Gathered {
     fn following(self) -> Followed {
-        let Gathered { kills, outcomes, ran } = self;
-        let current = kills.shards.first().cloned();
-        match (outcomes.is_empty(), current) {
-            (false, Some(directory)) => {
-                let files: Vec<File> = Shard::logs(&directory, &outcomes);
-                Followed::Logging(Logging {
-                    reads: File::reads(&files),
-                    files,
-                    outcomes,
-                    gathered: Gathered { kills, outcomes: Vec::new(), ran },
-                })
-            }
-            (true, Some(directory)) => {
-                let file = Shard::listing(&directory);
-                let read = Read(file.asked());
-                Followed::Opening(Opening { read, file, gathered: Gathered { kills, outcomes, ran } })
-            }
-            (_, None) => match KillMatrix.run(ran) {
+        let Gathered { kills: Kills { report, shards }, ran } = self;
+        match shards.split_first() {
+            Some((directory, rest)) => Followed::Opening(Opening {
+                read: Read(Outcome::listing(directory).asked()),
+                directory: directory.clone(),
+                gathered: Gathered { kills: Kills { report, shards: rest.to_vec() }, ran },
+            }),
+            None => match KillMatrix.run(ran) {
                 Ok(Reported { json, summary }) => {
-                    let write = Write(kills.report.asked(), json);
+                    let write = Write(report.asked(), json);
                     let answer = Answer::from(Exit::Clean).showing(summary);
-                    Followed::Reporting(Reporting { write, file: kills.report, answer })
+                    Followed::Reporting(Reporting { write, file: report, answer })
                 }
                 Err(failure) => Followed::Ended(Ended(Err(failure))),
             },
         }
     }
 
-    fn opened(self, outcomes: Vec<Outcome>) -> Followed {
-        let Gathered { kills, ran, .. } = self;
-        let shards = if outcomes.is_empty() { kills.shards.into_iter().skip(1).collect() } else { kills.shards };
-        Gathered { kills: Kills { shards, ..kills }, outcomes, ran }.following()
-    }
-
     fn opening(state: Opening, read: Result<Text, Refusal>) -> Followed {
-        let Opening { file, gathered, .. } = state;
-        let listed = read
-            .map_err(|said| Failure::Unreadable { path: file.clone(), said })
-            .and_then(|text| Shard::outcomes(file, &text));
+        let Opening { directory, gathered, .. } = state;
+        let path = Outcome::listing(&directory);
+        let listed = match read {
+            Ok(text) => Outcome::all(path, &text),
+            Err(said) => Err(Failure::Unreadable { path, said }),
+        };
         match listed {
-            Ok(outcomes) => gathered.opened(outcomes),
+            Ok(outcomes) if outcomes.is_empty() => gathered.following(),
+            Ok(outcomes) => {
+                let files: Vec<File> = outcomes.iter().map(|outcome| outcome.logged(&directory)).collect();
+                Followed::Logging(Logging { reads: File::reads(&files), files, outcomes, gathered })
+            }
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
 
     fn logging(state: Logging, read: Vec<Result<Text, Refusal>>) -> Followed {
         let Logging { files, outcomes, gathered, .. } = state;
-        match File::texts::<Vec<Text>>(files, read) {
+        match File::texts(files, read) {
             Ok(texts) => {
-                let Gathered { kills, ran, .. } = gathered;
                 let told = outcomes.into_iter().zip(texts).map(|(outcome, text)| outcome.ran(&text));
-                let logged = ran.into_iter().chain(told).collect();
-                let shards = kills.shards.into_iter().skip(1).collect();
-                Gathered { kills: Kills { shards, ..kills }, outcomes: Vec::new(), ran: logged }.following()
+                Gathered { ran: gathered.ran.into_iter().chain(told).collect(), ..gathered }.following()
             }
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
@@ -169,6 +159,6 @@ impl Pipeline for KillMatrix {
     fn act(&self, report: Report) -> Result<Reported, Failure> {
         let json = Json::Pretty.written(&report).map_err(Failure::Unserialized)?;
         let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
-        Ok(Reported { json, summary: Text::told(&format_args!("{summary}\n")) })
+        Ok(Reported { json, summary: Joint::Lines.joining([summary]) })
     }
 }

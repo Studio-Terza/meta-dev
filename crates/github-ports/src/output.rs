@@ -1,3 +1,4 @@
+use std::fmt;
 use std::str::FromStr;
 
 use newtype::{Checked, Passed};
@@ -55,6 +56,10 @@ impl StepOutput {
     pub fn new(name: OutputName, value: OutputValue) -> StepOutput {
         StepOutput { name, value }
     }
+
+    pub fn told(name: &impl fmt::Display, value: &impl fmt::Display) -> Result<StepOutput, Unassignable> {
+        Ok(StepOutput { name: OutputName::try_new(name.to_string())?, value: OutputValue::try_new(value.to_string())? })
+    }
 }
 
 impl FromStr for StepOutput {
@@ -67,6 +72,6 @@ impl FromStr for StepOutput {
             Some(['=', value @ .., '\n']) => Ok(value.iter().collect()),
             Some(_) | None => Err(Unassignable::Line),
         }?;
-        Ok(StepOutput { name: OutputName::try_new(name)?, value: OutputValue::try_new(value)? })
+        StepOutput::told(&name, &value)
     }
 }

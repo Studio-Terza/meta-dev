@@ -9,15 +9,11 @@ impl File {
         files.iter().map(|file| Read(file.asked())).collect()
     }
 
-    pub(crate) fn texts<Texts: TryFrom<Vec<Text>>>(
-        files: impl IntoIterator<Item = File>,
-        read: Vec<Result<Text, Refusal>>,
-    ) -> Result<Texts, Failure> {
+    pub(crate) fn texts(files: Vec<File>, read: Vec<Result<Text, Refusal>>) -> Result<Vec<Text>, Failure> {
         let texts = files
             .into_iter()
             .zip(read)
             .map(|(path, answered)| answered.map_err(|said| Failure::Unreadable { path, said }));
-        let gathered: Vec<Text> = texts.collect::<Result<_, _>>()?;
-        Texts::try_from(gathered).map_err(|_unread| Failure::Usage)
+        texts.collect()
     }
 }

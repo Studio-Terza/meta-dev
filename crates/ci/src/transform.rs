@@ -9,11 +9,9 @@ use crate::failure::Failure;
 use crate::named::File;
 
 pub(crate) trait Transform: Debug + Sized {
-    type Texts: TryFrom<Vec<Text>>;
-
     fn inputs(&self) -> Vec<File>;
 
-    fn judged(&self, texts: Self::Texts) -> Result<Outputs, Failure>;
+    fn judged(&self, texts: &[Text]) -> Result<Outputs, Failure>;
 
     fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
         Reading { reads: File::reads(&self.inputs()), transform: self }.driven(tape)
@@ -72,7 +70,7 @@ impl Outputs {
         read: Vec<Result<Text, Refusal>>,
     ) -> Step<Writing, Result<Answer, Failure>> {
         let Reading { transform, .. } = state;
-        match File::texts::<T::Texts>(transform.inputs(), read).and_then(|texts| transform.judged(texts)) {
+        match File::texts(transform.inputs(), read).and_then(|texts| transform.judged(&texts)) {
             Ok(Outputs { written, appended, answer }) => Step::Next(Writing {
                 writes: written.iter().map(|output| Write(output.file.asked(), output.text.clone())).collect(),
                 files: written.into_iter().map(|output| output.file).collect(),

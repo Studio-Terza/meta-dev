@@ -60,8 +60,13 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "gh-ports",
+ "grammar",
+ "json-ports",
  "machine",
  "machine-derive",
+ "number-ports",
+ "serde",
+ "strum",
  "timer-ports",
 ]
 
@@ -107,7 +112,9 @@ dependencies = [
 name = "ci"
 version = "0.1.0"
 dependencies = [
+ "cargo-ports",
  "console-ports",
+ "derive_more",
  "dispatch-ports",
  "failure-derive",
  "file-ports",
@@ -128,6 +135,7 @@ dependencies = [
  "thiserror",
  "timer-ports",
  "toml-ports",
+ "variant-ports",
 ]
 
 [[package]]

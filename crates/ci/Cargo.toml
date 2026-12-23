@@ -18,7 +18,9 @@ doctest = false
 bench = false
 
 [dependencies]
+cargo-ports = { path = "../cargo-ports" }
 console-ports = { path = "../console-ports" }
+derive_more.workspace = true
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 github-ports = { path = "../github-ports" }
@@ -37,6 +39,7 @@ serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
+variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 failure-derive = { path = "../failure-derive" }

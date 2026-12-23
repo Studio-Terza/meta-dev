@@ -1,15 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use console_ports::{Answer, Exit};
-use file_ports::{Location, Text};
-use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
+use console_ports::{Answer, Argument, Exit};
+use file_ports::{Joint, Location, Text};
+use github_ports::{Annotation, Level, Message, StepOutput};
 use json_derive::Ours;
 use json_ports::Json;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
-use pipeline::{Frontier, Measure, Walk, Walked};
+use pipeline::{Edges, Measure};
 
 use crate::failure::Failure;
-use crate::named::{File, Unsplit};
+use crate::named::{Argued, Assigned, File, Unsplit};
 use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Clone, Debug)]
@@ -71,41 +71,32 @@ struct Reaching {
     depended: BTreeMap<Crate, Vec<Id>>,
 }
 
-#[derive(Debug)]
-struct Edges<Node>(BTreeMap<Node, BTreeSet<Node>>);
+#[derive(derive_more::Display, Debug)]
+#[display("cone: the base metadata is unread, so every crate is checked: {_0}")]
+struct Unread<'cone>(&'cone Text);
 
-#[derive(Debug)]
-struct Walking<Node> {
-    seen: BTreeSet<Node>,
-    next: BTreeSet<Node>,
-    edges: BTreeMap<Node, BTreeSet<Node>>,
+impl Argued for Cone {
+    fn argued(given: &[Argument]) -> Option<Cone> {
+        let [base, head, changed, output] = given else { return None };
+        Some(Cone {
+            base: File::from(base),
+            head: File::from(head),
+            changed: File::from(changed),
+            output: File::from(output),
+        })
+    }
 }
 
 impl Transform for Cone {
-    type Texts = [Text; 3];
-
     fn inputs(&self) -> Vec<File> {
-        vec![self.base.clone(), self.head.clone(), self.changed.clone()]
+        [&self.base, &self.head, &self.changed].map(File::clone).to_vec()
     }
 
-    fn judged(&self, [base, head, numstat]: [Text; 3]) -> Result<Outputs, Failure> {
-        let reached = Metadata::read(&head)?.reached(&base, &numstat)?;
-        let output = Cone::outputs(&reached)?;
-        let answer = Answer::from(Exit::Clean).showing(reached.annotation()?);
-        Ok(Outputs::new(answer).filing(Filing::Appended, self.output.clone(), output))
-    }
-}
-
-impl Cone {
-    const CRATES: &'static str = "crates";
-
-    pub(crate) fn new([base, head, changed, output]: [File; 4]) -> Cone {
-        Cone { base, head, changed, output }
-    }
-
-    fn outputs(reached: &Reached) -> Result<Text, Failure> {
-        let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
-        Ok(Text::told(&StepOutput::new(name, reached.spelled()?)))
+    fn judged(&self, texts: &[Text]) -> Result<Outputs, Failure> {
+        let [base, head, numstat] = texts else { return Err(Failure::Usage) };
+        let reached = Metadata::read(head)?.reached(base, numstat)?;
+        let answer = Answer::from(Exit::Clean).showing(Annotation::new(Level::Notice, reached.said()?));
+        Ok(Outputs::new(answer).filing(Filing::Appended, self.output.clone(), Text::told(&reached.output()?)))
     }
 }
 
@@ -115,7 +106,7 @@ impl Metadata {
     }
 
     pub(crate) fn reached(&self, base: &Text, numstat: &Text) -> Result<Reached, Failure> {
-        let changed = self.risen(self.owned(numstat)?);
+        let changed = self.risen(&self.owned(numstat)?);
         match Metadata::read(base) {
             Ok(before) => Ok(Reached::Crates { changed, depended: self.depended(&before) }),
             Err(unread) => Ok(Reached::Every { unread: Text::told(&unread), every: self.members() }),
@@ -160,30 +151,22 @@ impl Metadata {
             .collect())
     }
 
-    fn risen(&self, changed: BTreeSet<Crate>) -> BTreeSet<Crate> {
-        self.upward().reached(changed)
-    }
-
-    fn upward(&self) -> Edges<Crate> {
-        let dependents = self.membered().flat_map(|member| {
-            member
-                .dependencies
-                .iter()
-                .filter(|dependency| dependency.path.is_some())
-                .map(|dependency| (dependency.name.clone(), member.name.clone()))
-        });
-        Edges(Measure::total(
-            dependents.map(|(dependency, dependent)| BTreeMap::from([(dependency, BTreeSet::from([dependent]))])),
-        ))
+    fn risen(&self, changed: &BTreeSet<Crate>) -> BTreeSet<Crate> {
+        let upward: Edges<Crate, Crate> = Edges::total(self.membered().flat_map(|member| {
+            let ours = member.dependencies.iter().filter(|dependency| dependency.path.is_some());
+            ours.map(|dependency| Edges::edge(dependency.name.clone(), member.name.clone()))
+        }));
+        upward.reachable(changed).into_iter().cloned().collect()
     }
 
     fn closures(&self) -> BTreeMap<Crate, BTreeSet<Id>> {
-        let nodes = self.resolve.nodes.iter().map(|node| (node.id.clone(), node.dependencies.clone()));
-        let edges = Edges(nodes.collect());
+        let edges: Edges<Id, Id> = Edges::total(self.resolve.nodes.iter().flat_map(|node| {
+            node.dependencies.iter().map(|dependency| Edges::edge(node.id.clone(), dependency.clone()))
+        }));
         self.membered()
             .map(|member| {
-                let resolved = edges.reached(BTreeSet::from([member.id.clone()]));
-                let outside = resolved.into_iter().filter(|id| !self.workspace_members.contains(id)).collect();
+                let resolved = edges.reachable([&member.id]).into_iter();
+                let outside = resolved.filter(|id| !self.workspace_members.contains(*id)).cloned().collect();
                 (member.name.clone(), outside)
             })
             .collect()
@@ -204,42 +187,18 @@ impl Metadata {
     }
 }
 
-impl<Node: Clone + Ord> Edges<Node> {
-    fn reached(&self, start: BTreeSet<Node>) -> BTreeSet<Node> {
-        Walk::walked(Walking { seen: start.clone(), next: start, edges: self.0.clone() })
-    }
-}
-
-impl<Node: Clone + Ord> Frontier for Walking<Node> {
-    type Reached = BTreeSet<Node>;
-
-    fn stepped(mut self) -> Walked<Walking<Node>, BTreeSet<Node>> {
-        let next: BTreeSet<Node> = self.next.iter().filter_map(|item| self.edges.remove(item)).flatten().collect();
-        match next.first() {
-            Some(_ahead) => {
-                let seen = self.seen.joined(next.clone());
-                Walked::Going(Walking { seen, next, edges: self.edges })
-            }
-            None => Walked::Reached(self.seen),
-        }
-    }
-}
-
 impl Reached {
-    const EVERY: &'static str = "cone: the base metadata is unread, so every crate is checked";
-
-    fn spelled(&self) -> Result<OutputValue, Failure> {
+    fn output(&self) -> Result<StepOutput, Failure> {
         let reached: BTreeSet<&Crate> = match self {
             Reached::Every { every, .. } => every.iter().collect(),
             Reached::Crates { changed, depended } => changed.iter().chain(depended.keys()).collect(),
         };
-        let spelled = reached.into_iter().map(Crate::to_string).collect::<Vec<String>>().join(" ");
-        OutputValue::try_new(spelled).map_err(Failure::Unassigned)
+        StepOutput::told(&Assigned::Crates, &Joint::Words.joining(reached)).map_err(Failure::Unassigned)
     }
 
-    fn annotation(&self) -> Result<Annotation, Failure> {
-        let said = match self {
-            Reached::Every { unread, .. } => Message::new(format!("{}: {unread}", Reached::EVERY)),
+    fn said(&self) -> Result<Message, Failure> {
+        match self {
+            Reached::Every { unread, .. } => Ok(Message::told(&Unread(unread))),
             Reached::Crates { changed, depended } => {
                 let reaching = Reaching {
                     changed: changed.iter().cloned().collect(),
@@ -248,9 +207,8 @@ impl Reached {
                         .map(|(name, ids)| (name.clone(), ids.iter().cloned().collect()))
                         .collect(),
                 };
-                Message::new(String::from(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?))
+                Json::Compact.written(&reaching).map(|said| Message::told(&said)).map_err(Failure::Unserialized)
             }
-        };
-        Ok(Annotation::new(Level::Notice, said))
+        }
     }
 }

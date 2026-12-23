@@ -1,22 +1,21 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
-use file_ports::{Files, Location, Text};
+use file_ports::Files;
 use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::Serve;
 use timer_ports::{Now, Pause, Wall};
 
 use crate::budgets::Budgets;
-use crate::cone::{Cone, Crate};
+use crate::cone::Cone;
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::File;
-use crate::shard::{Bearing, Shard};
+use crate::named::Argued;
+use crate::shard::Shard;
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
 use crate::transform::Transform;
-use number_ports::Count;
 
 #[derive(Clone, Debug)]
 pub enum Cli {
@@ -51,62 +50,26 @@ enum Verb {
     Suites,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
-enum Since {
-    #[strum(serialize = "--since")]
-    Mark,
+impl Argued for Cli {
+    fn argued(arguments: &[Argument]) -> Option<Cli> {
+        let (first, given) = arguments.split_first()?;
+        match first.named()? {
+            Verb::Timed => Timed::argued(given).map(Cli::Timed),
+            Verb::Plan => Plan::argued(given).map(Cli::Plan),
+            Verb::Sweep => Sweep::argued(given).map(Cli::Sweep),
+            Verb::Shard => Shard::argued(given).map(Cli::Shard),
+            Verb::Kills => Kills::argued(given).map(Cli::Kills),
+            Verb::Cone => Cone::argued(given).map(Cli::Cone),
+            Verb::Budgets => Budgets::argued(given).map(Cli::Budgets),
+            Verb::Suites => Suites::argued(given).map(Cli::Suites),
+        }
+    }
 }
 
 impl Cli {
     #[must_use]
     pub fn from_args(arguments: &[Argument]) -> Cli {
-        let [first, given @ ..] = arguments else { return Cli::Usage };
-        match (first.named::<Verb>(), given) {
-            (Some(Verb::Timed), [limits, stage, flag, mark, program, rest @ ..])
-                if flag.named() == Some(Since::Mark) =>
-            {
-                Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
-            }
-            (Some(Verb::Timed), [limits, stage, program, rest @ ..]) => {
-                Cli::Timed(Timed::new([limits, stage], None, program, rest))
-            }
-            (Some(Verb::Plan), [workspace, diff, changed, base, head, unselected, shards, output]) => {
-                let files = [workspace, diff, changed, base, head, unselected, shards, output];
-                Cli::Plan(Plan::new(files.map(Cli::file)))
-            }
-            (Some(Verb::Sweep), [workspace, count, unselected, shards, output]) => match count.named::<Count>() {
-                Some(holding) => {
-                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
-                }
-                None => Cli::Usage,
-            },
-            (Some(Verb::Shard), [bearing, shards, held, carried, output]) => {
-                match (bearing.named::<Bearing>(), held.named::<Count>()) {
-                    (Some(borne), Some(holding)) => {
-                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
-                    }
-                    _unread => Cli::Usage,
-                }
-            }
-            (Some(Verb::Kills), [report, shards @ ..]) if !shards.is_empty() => {
-                Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
-            }
-            (Some(Verb::Cone), [base, head, changed, output]) => {
-                Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
-            }
-            (Some(Verb::Budgets), [limits, metadata, timings]) => {
-                Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
-            }
-            (Some(Verb::Suites), [limits, metadata, artifacts, cone @ ..]) => Cli::Suites(Suites::new(
-                [limits, metadata, artifacts].map(Cli::file),
-                cone.iter().map(|named| Crate::new(Text::told(named))).collect(),
-            )),
-            _ => Cli::Usage,
-        }
-    }
-
-    fn file(argument: &Argument) -> File {
-        File::new(Location::from(argument))
+        Cli::argued(arguments).unwrap_or(Cli::Usage)
     }
 
     pub fn answer(

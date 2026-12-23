@@ -25,4 +25,4 @@ pub use locked::{LockFailure, Locked, Unlocked};
 pub use real::Real;
 pub use size::Size;
 pub use stamps::{Moment, Stamps, Trailing};
-pub use text::Text;
+pub use text::{Joint, Text};
