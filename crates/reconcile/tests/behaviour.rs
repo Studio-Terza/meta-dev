@@ -77,7 +77,7 @@ impl Lane {
     }
 
     fn of(pull: PullNumber) -> Option<Lane> {
-        Lane::VARIANTS.iter().copied().find(|lane| lane.number() == pull)
+        Lane::every().into_iter().find(|lane| lane.number() == pull)
     }
 }
 
@@ -127,7 +127,7 @@ impl Fixtures {
     }
 
     fn observed(&self, openings: &[Opening], ran: &[Ran]) -> Observed {
-        let pulls = Lane::VARIANTS.iter().zip(openings).map(|(lane, opening)| self.pull(*lane, *opening));
+        let pulls = Lane::every().into_iter().zip(openings).map(|(lane, opening)| self.pull(lane, *opening));
         let ids = Fixtures::ids();
         let runs = ids.zip(ran).map(|(id, seeded)| {
             let Ran { lane, head: at, workflow, attempt, status, since } = *seeded;
@@ -246,11 +246,11 @@ impl Ran {
     fn any() -> Drawn<Ran> {
         let attempts = [Ordinal::default(), Ordinal::default().next()];
         Drawn::of((
-            Drawn::chosen(Lane::VARIANTS.to_vec()),
-            Drawn::chosen(Head::VARIANTS.to_vec()),
-            Drawn::chosen(Workflow::VARIANTS.to_vec()),
+            Drawn::chosen(Lane::every()),
+            Drawn::chosen(Head::every()),
+            Drawn::chosen(Workflow::every()),
             Drawn::chosen(attempts.to_vec()),
-            Drawn::chosen(Status::VARIANTS.to_vec()),
+            Drawn::chosen(Status::every()),
             Drawn::chosen(Ran::ages()),
         ))
         .mapped(|(lane, head, workflow, attempt, status, since)| Ran {
@@ -270,7 +270,7 @@ impl Ran {
 
 impl Opening {
     fn any() -> Drawn<Opening> {
-        Drawn::of((Drawn::chosen(Head::VARIANTS.to_vec()), Drawn::chosen(Mergeable::VARIANTS.to_vec())))
+        Drawn::of((Drawn::chosen(Head::every()), Drawn::chosen(Mergeable::every())))
             .mapped(|(head, merge)| Opening { head, merge })
     }
 }
@@ -283,7 +283,7 @@ struct Placed {
 
 impl Placed {
     fn some() -> Drawn<Vec<Placed>> {
-        Drawn::of((Drawn::chosen(Lane::VARIANTS.to_vec()), Drawn::chosen(Head::VARIANTS.to_vec())))
+        Drawn::of((Drawn::chosen(Lane::every()), Drawn::chosen(Head::every())))
             .mapped(|(lane, head)| Placed { lane, head })
             .many(Count::new(2))
     }
@@ -432,7 +432,7 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Pa
     let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
-    let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
+    let landed = Mergeable::every().into_iter().map(|merge| fixtures.reconciled(merge, &runs)).collect::<Vec<_>>();
     let expected = vec![
         Plan {
             merges: vec![fixtures.placed(Lane::One, Head::New, |pull, _branch, head| Merge { pull, head })],

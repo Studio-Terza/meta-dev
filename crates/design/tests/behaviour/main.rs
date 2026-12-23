@@ -59,7 +59,7 @@ impl Home {
         let environment = Rehearsed { variables: variables.into_iter().collect(), input: step.input.clone() };
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS];
         let spoken = rooted.into_iter().chain(step.words.iter().map(AsRef::as_ref)).map(argued);
-        let built = Built::from(step.built.as_ref().map(|head| head.to_string().parse()));
+        let built = Built::new(step.built.as_ref().and_then(|head| head.to_string().parse().into_iter().next()));
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
         let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
         let calls = Text::default().separating(leaves.map(|leaf| Home::leaf(&leaf)));

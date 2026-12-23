@@ -169,7 +169,6 @@ impl Pipeline for KillMatrix {
     fn act(&self, report: Report) -> Result<Reported, Failure> {
         let json = Json::Pretty.written(&report).map_err(Failure::Unserialized)?;
         let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
-        let [ended, told] = [json, summary].map(|written| Text::told(&format_args!("{written}\n")));
-        Ok(Reported { json: ended, summary: told })
+        Ok(Reported { json, summary: Text::told(&format_args!("{summary}\n")) })
     }
 }

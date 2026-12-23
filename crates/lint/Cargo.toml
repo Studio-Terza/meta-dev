@@ -18,7 +18,9 @@ doctest = false
 bench = false
 
 [dependencies]
+cargo-ports = { path = "../cargo-ports" }
 console-ports = { path = "../console-ports" }
+derive_more.workspace = true
 design = { path = "../design" }
 digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }

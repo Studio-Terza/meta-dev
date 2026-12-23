@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter;
 use std::ops::RangeInclusive;
 
 use file_ports::{Location, Text};
@@ -88,10 +87,6 @@ impl Families {
 }
 
 impl<'held> Pipelines<'held> {
-    const DEEP: usize = 2;
-    const LEAST: usize = 2;
-    const JOINT: &'static str = "::";
-
     fn of(graph: &'held Resolved) -> Pipelines<'held> {
         let stepped = graph.owners().flat_map(|owned| {
             owned.members.iter().filter_map(move |member| {
@@ -113,12 +108,9 @@ impl<'held> Pipelines<'held> {
     }
 
     fn chains(&self) -> Vec<Chain> {
-        let shortest: Vec<Chain> = self.joints.values().flatten().map(|joint| Chain(vec![*joint])).collect();
-        let grown = iter::successors(Some(shortest), |held| {
-            let longer: Vec<Chain> = held.iter().flat_map(|chain| self.onward(chain)).collect();
-            Some(longer).filter(|found| !found.is_empty())
-        });
-        grown.take(Pipelines::DEEP).flatten().collect()
+        let single: Vec<Chain> = self.joints.values().flatten().map(|joint| Chain(vec![*joint])).collect();
+        let paired: Vec<Chain> = single.iter().flat_map(|chain| self.onward(chain)).collect();
+        single.into_iter().chain(paired).collect()
     }
 
     fn onward(&self, chain: &Chain) -> Vec<Chain> {
@@ -132,7 +124,7 @@ impl<'held> Pipelines<'held> {
     fn family(&self, shape: &[Stage<Role<Id>>], chains: &[Chain]) -> Option<Family> {
         let told = self.informative(shape).map(|_named| chains)?;
         let owners: BTreeSet<Id> = told.iter().filter_map(|chain| chain.0.first().map(|joint| joint.owner)).collect();
-        let several = (owners.len() >= Pipelines::LEAST).then_some(chains)?;
+        let several = (owners.first() != owners.last()).then_some(chains)?;
         let sites: BTreeSet<Site> =
             several.iter().flat_map(|chain| chain.0.iter()).map(|joint| self.site(&joint.member)).collect();
         let shown = shape.iter().map(|stage| stage.mapped(&|role| self.shown(role)));
@@ -191,7 +183,7 @@ impl<'held> Pipelines<'held> {
         let item = self.graph.item(held);
         let krate = Named::from(&item.crated(Grain::Whole));
         let names = item.spelled(self.rooted(item).map_or(Grain::Whole, |_root| Grain::Rooted));
-        Spelling::new(Text::from(Pipelines::JOINT).separating([krate].into_iter().chain(names)))
+        Spelling::new(Text::from("::").separating([krate].into_iter().chain(names)))
     }
 
     fn rooted<'item>(&self, item: &'item Item) -> Option<&'item Step> {
@@ -226,9 +218,9 @@ impl Family {
         let within = |family: &Family| {
             Count::of(family.sites.iter().filter(|site| files.iter().any(|file| site.holding(file).is_some())))
         };
-        let least = Count::new(Pipelines::LEAST);
-        let kept = || after.iter().any(|later| later.shape == self.shape && within(later) >= least);
-        match covered >= least {
+        let lone = Count::of([self]);
+        let kept = || after.iter().any(|later| later.shape == self.shape && within(later) > lone);
+        match covered > lone {
             true if kept() => Standing::Kept(self.shape.clone()),
             true => Standing::Gone(self.shape.clone()),
             false => Standing::Missed,

@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::mem;
+use std::{iter, mem};
+
+use crate::walk::{Frontier, Walk, Walked};
 
 pub trait Measure: Default {
     #[must_use]
@@ -7,26 +9,36 @@ pub trait Measure: Default {
 
     #[must_use]
     fn total(all: impl IntoIterator<Item = Self>) -> Self {
-        Measure::halved(all.into_iter().collect())
-    }
-
-    #[must_use]
-    fn halved(mut held: Vec<Self>) -> Self
-    where
-        Self: Sized,
-    {
-        match held.len() {
-            0 => Self::default(),
-            1 => held.pop().unwrap_or_default(),
-            many => {
-                let later = held.split_off(many / 2);
-                Measure::halved(held).joined(Measure::halved(later))
-            }
-        }
+        Walk::walked(Pairing(all.into_iter().collect()))
     }
 
     fn joining(&mut self, other: Self) {
         *self = mem::take(self).joined(other);
+    }
+}
+
+#[derive(Debug)]
+struct Pairing<Held>(Vec<Held>);
+
+impl<Held: Measure> Frontier for Pairing<Held> {
+    type Reached = Held;
+
+    fn stepped(self) -> Walked<Pairing<Held>, Held> {
+        let mut held = self.0.into_iter();
+        match (held.next(), held.next()) {
+            (None, _) => Walked::Reached(Held::default()),
+            (Some(only), None) => Walked::Reached(only),
+            (Some(first), Some(second)) => {
+                let later = iter::once(()).cycle().map_while(|()| {
+                    let one = held.next()?;
+                    Some(match held.next() {
+                        Some(two) => one.joined(two),
+                        None => one,
+                    })
+                });
+                Walked::Going(Pairing(iter::once(first.joined(second)).chain(later).collect()))
+            }
+        }
     }
 }
 
@@ -42,10 +54,12 @@ impl<Held> Measure for Option<Held> {
 
 impl<Item> Measure for Vec<Item> {
     fn joined(self, other: Vec<Item>) -> Vec<Item> {
-        match (self.is_empty(), other.is_empty()) {
-            (_, true) => self,
-            (true, false) => other,
-            (false, false) => self.into_iter().chain(other).collect(),
+        if other.is_empty() {
+            self
+        } else if self.is_empty() {
+            other
+        } else {
+            self.into_iter().chain(other).collect()
         }
     }
 
@@ -56,10 +70,12 @@ impl<Item> Measure for Vec<Item> {
 
 impl<Item: Ord> Measure for BTreeSet<Item> {
     fn joined(self, other: BTreeSet<Item>) -> BTreeSet<Item> {
-        match (self.is_empty(), other.is_empty()) {
-            (_, true) => self,
-            (true, false) => other,
-            (false, false) => other.into_iter().chain(self).collect(),
+        if other.is_empty() {
+            self
+        } else if self.is_empty() {
+            other
+        } else {
+            other.into_iter().chain(self).collect()
         }
     }
 

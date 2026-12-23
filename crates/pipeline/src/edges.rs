@@ -51,7 +51,7 @@ impl<From: Ord, To: Ord> Edges<From, To> {
 
     #[must_use]
     pub fn crowded(self) -> Edges<From, To> {
-        Edges(self.0.into_iter().filter(|(_, targets)| targets.len() > 1).collect())
+        Edges(self.0.into_iter().filter(|(_, targets)| targets.first() != targets.last()).collect())
     }
 }
 

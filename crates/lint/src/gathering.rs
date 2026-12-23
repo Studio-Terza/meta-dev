@@ -80,7 +80,7 @@ impl<'files, Held: Files> Stepping for Gathering<'files, Held> {
         let found = files.canonical(&joined);
         let walked: Vec<Location> = match found.as_ref() {
             Ok(canonical) => {
-                let documents = Rooted::VARIANTS.iter().map(|document| canonical.join(*document));
+                let documents = Rooted::every().into_iter().map(|document| canonical.join(document));
                 let below = Gathering::listed(files, canonical).into_iter().chain(documents);
                 Reads::above(canonical).into_iter().chain(below).collect()
             }

@@ -12,6 +12,7 @@ bench = false
 
 [dependencies]
 file-ports = { path = "../file-ports" }
+derive_more.workspace = true
 invariants = { path = "../invariants" }
 grammar = { path = "../grammar" }
 json-derive = { path = "../json-derive" }

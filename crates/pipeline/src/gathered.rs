@@ -23,10 +23,9 @@ impl<Item> Frontier for Carrying<Item> {
     type Reached = Vec<Option<Vec<Item>>>;
 
     fn stepped(self) -> Walked<Carrying<Item>, Vec<Option<Vec<Item>>>> {
-        let Carrying { passed, mut ahead, carried } = self;
-        let taken = ahead.first_mut().and_then(Option::take);
-        let onward = ahead.into_iter().skip(1);
-        match taken {
+        let Carrying { passed, ahead, carried } = self;
+        let mut onward = ahead.into_iter();
+        match onward.next().flatten() {
             Some(older) => {
                 let joined = older.into_iter().chain(carried).collect();
                 let gone = passed.into_iter().chain([None]).collect();

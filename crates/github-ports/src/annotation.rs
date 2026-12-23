@@ -64,7 +64,7 @@ impl FromStr for Annotation {
     type Err = Unannotated;
 
     fn from_str(line: &str) -> Result<Annotation, Unannotated> {
-        let read = Level::VARIANTS.iter().find_map(|level| {
+        let read = Level::every().into_iter().find_map(|level| {
             let command = format!("::{level}::");
             let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
             let letters: Vec<char> = escaped.chars().collect();
@@ -76,7 +76,7 @@ impl FromStr for Annotation {
                 [letter, tail @ ..] => Some((tail, format!("{read}{letter}"))),
             });
             let (_end, read) = walked.last().filter(|(rest, _read)| *rest == ['\n'])?;
-            Some(Annotation { level: *level, message: Message(read) })
+            Some(Annotation { level, message: Message(read) })
         });
         read.ok_or(Unannotated)
     }

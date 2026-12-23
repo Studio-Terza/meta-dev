@@ -459,7 +459,7 @@ impl<'ground> Identified<'ground> {
             let rendered = before.and_then(|queue| {
                 let fields = configured?;
                 let listed =
-                    Settings::listed(HookEvent::VARIANTS, &harness, fields.without(&Text::from(Settings::HOOKS)));
+                    Settings::listed(&HookEvent::every(), &harness, fields.without(&Text::from(Settings::HOOKS)));
                 let path = ground.searched().ok_or(Failure::Pathless)?;
                 let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
                 Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
@@ -467,7 +467,7 @@ impl<'ground> Identified<'ground> {
             match rendered {
                 Ok((queue, written, listed)) => {
                     let folder = file.parent().map(|directory| Make(directory.file()));
-                    let settings = Write(file.file(), Text::told(&format_args!("{written}\n")));
+                    let settings = Write(file.file(), written);
                     let place = ground.homed(Homed::Agent);
                     let agents = place.parent().map(|directory| Make(directory.file()));
                     let agent = Write(place.file(), listed);

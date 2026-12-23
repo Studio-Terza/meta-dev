@@ -16,3 +16,10 @@ pub struct Install {
     pub head: CommitSha,
     pub directory: Location,
 }
+
+impl Install {
+    #[must_use]
+    pub fn built() -> Option<CommitSha> {
+        option_env!("DESIGN_HEAD").and_then(|head| head.parse().into_iter().next())
+    }
+}

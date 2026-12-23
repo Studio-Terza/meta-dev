@@ -25,7 +25,7 @@ impl Json {
     pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<Text, JsonFailure> {
         Ok(Text::new(match self {
             Json::Compact => to_string(value)?,
-            Json::Pretty => to_string_pretty(value)?,
+            Json::Pretty => format!("{}\n", to_string_pretty(value)?),
         }))
     }
 }

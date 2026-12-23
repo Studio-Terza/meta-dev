@@ -1,3 +1,13 @@
+use std::iter;
+
+use invariants::{invariant, invariants};
+
+invariants! {
+    enum Invariant {
+        Reaching => "a frontier walk ends only by reaching",
+    }
+}
+
 #[derive(Debug)]
 pub enum Walked<F, R> {
     Going(F),
@@ -39,7 +49,7 @@ pub struct Walk;
 
 impl Walk {
     pub fn walked<F: Frontier>(start: F) -> F::Reached {
-        let stepping = (0..usize::MAX).scan(Some(start), |frontier, _step| match frontier.take()?.stepped() {
+        let stepping = iter::once(()).cycle().scan(Some(start), |frontier, ()| match frontier.take()?.stepped() {
             Walked::Going(next) => {
                 *frontier = Some(next);
                 Some(None)
@@ -48,7 +58,7 @@ impl Walk {
         });
         match stepping.flatten().next() {
             Some(reached) => reached,
-            None => unreachable!("a frontier walk ends by reaching"),
+            None => invariant!(broken Invariant::Reaching),
         }
     }
 

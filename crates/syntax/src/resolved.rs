@@ -9,6 +9,7 @@ use newtype_derive::Newtype;
 use pipeline::Measure;
 use rayon::join;
 use rayon::prelude::*;
+use variant_ports::Enumerated;
 
 use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Trim};
 use crate::finding::Line;
@@ -160,8 +161,9 @@ impl Affordances {
         let (owners, slots) = join(|| Measure::total(members), || Slot::every(resolved));
         let holds = resolved.stated(Relation::Holds);
         let borne = holds.filter(|row| resolved.item(row.subject).kind() == Kind::Term);
-        let spoken =
-            Standard::every().flat_map(|known| [Kind::Type, Kind::Trait].map(|kind| (known.item(kind), known)));
+        let spoken = Standard::every()
+            .into_iter()
+            .flat_map(|known| [Kind::Type, Kind::Trait].map(|kind| (known.item(kind), known)));
         Affordances {
             owners,
             borne: borne.map(|row| (row.subject, row.object)).collect(),

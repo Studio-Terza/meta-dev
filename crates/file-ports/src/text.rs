@@ -31,6 +31,12 @@ impl Text {
     }
 
     #[must_use]
+    pub fn lined(parts: impl IntoIterator<Item: Display>) -> Text {
+        let ended: Vec<String> = parts.into_iter().map(|part| format!("{part}\n")).collect();
+        Text(ended.concat())
+    }
+
+    #[must_use]
     pub fn separating(&self, parts: impl IntoIterator<Item: Display>) -> Text {
         let spelled: Vec<String> = parts.into_iter().map(|part| part.to_string()).collect();
         Text(spelled.join(&self.0))

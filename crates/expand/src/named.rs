@@ -12,7 +12,7 @@ pub(crate) struct Named(Member);
 impl Named {
     pub(crate) fn among<Known: Enumerated + Copy + fmt::Display>(&self) -> Option<Known> {
         let spelled = self.0.to_token_stream().to_string();
-        Known::VARIANTS.iter().copied().find(|known| known.to_string() == spelled)
+        Known::every().into_iter().find(|known| known.to_string() == spelled)
     }
 }
 

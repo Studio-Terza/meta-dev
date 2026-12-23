@@ -150,10 +150,10 @@ impl Cargo {
     }
 
     pub(super) fn dependencies(&self, text: &Text) -> Vec<Dependency> {
-        Requires::VARIANTS
-            .iter()
+        Requires::every()
+            .into_iter()
             .flat_map(|section| {
-                self.required(*section, |name, requirement| match requirement.path() {
+                self.required(section, |name, requirement| match requirement.path() {
                     Some(_local) => None,
                     None => Some(Dependency { krate: Item::krate(name.read()), line: Line::new(name.line(text)) }),
                 })
@@ -166,11 +166,11 @@ impl Cargo {
     }
 
     pub(super) fn declared(&self, directory: &Location) -> Vec<Target> {
-        Section::VARIANTS
-            .iter()
+        Section::every()
+            .into_iter()
             .flat_map(|section| {
-                let kind = CrateKind::from(*section);
-                let given = self.targets(*section).iter().filter_map(|target| target.read().path.as_ref());
+                let kind = CrateKind::from(section);
+                let given = self.targets(section).iter().filter_map(|target| target.read().path.as_ref());
                 given.map(|path| Target { path: directory.join(path), kind }).collect::<Vec<Target>>()
             })
             .collect()

@@ -61,9 +61,9 @@ pub(crate) enum Judge {
 }
 
 impl Judge {
-    pub(crate) fn every(program: &Program, packages: &[Arc<Package>]) -> Findings {
+    pub(crate) fn found(program: &Program, packages: &[Arc<Package>]) -> Findings {
         let judged: Vec<Vec<Finding>> =
-            Judge::VARIANTS.par_iter().map(|judge| judge.judged(program, packages)).collect();
+            Judge::every().into_par_iter().map(|judge| judge.judged(program, packages)).collect();
         judged.into_iter().flatten().collect()
     }
 

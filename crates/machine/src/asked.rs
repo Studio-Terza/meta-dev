@@ -179,7 +179,7 @@ impl Answered {
     #[must_use]
     pub fn ran(&self) -> Option<&Ran> {
         let Answered::Ran(_, ran) = self else { return None };
-        ran.iter().take(1).flatten().next()
+        ran.first()?.iter().next()
     }
 
     pub(crate) fn ended(&self, now: Wall) -> Wall {
@@ -249,12 +249,10 @@ impl From<LockFailure> for Refusal {
 impl Asked {
     fn parted(asked: &[Asked], answered: &Answered) -> Vec<Answered> {
         let Answered::All(leaves) = answered else { return vec![answered.clone()] };
-        let parted = asked.iter().scan(leaves.as_slice(), |rest, child| {
-            let width = if let Asked::All(each) = child { each.len() } else { 1 };
-            let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
-            *rest = left;
-            let Asked::All(_) = child else { return Some(taken.first().cloned().unwrap_or_else(Answered::idle)) };
-            Some(Answered::All(taken.to_vec()))
+        let mut rest = leaves.iter().cloned();
+        let parted = asked.iter().map(|child| {
+            let Asked::All(each) = child else { return rest.next().unwrap_or_else(Answered::idle) };
+            Answered::All(rest.by_ref().take(each.len()).collect())
         });
         parted.collect()
     }

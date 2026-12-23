@@ -6,10 +6,8 @@ use crate::failure::Failure;
 pub(crate) struct Pool;
 
 impl Pool {
-    const STACK_BYTES: usize = 256 * 1024 * 1024;
-
     pub(crate) fn installed<Made: Send>(work: impl FnOnce() -> Made + Send) -> Result<Made, Failure> {
-        let built = ThreadPoolBuilder::new().stack_size(Pool::STACK_BYTES).build();
+        let built = ThreadPoolBuilder::new().stack_size(256 * 1024 * 1024).build();
         Ok(built.map_err(|unbuilt| Failure::Threads(unbuilt.into()))?.install(work))
     }
 }

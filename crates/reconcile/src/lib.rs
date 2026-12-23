@@ -137,17 +137,11 @@ impl Observed {
         let gates = self.runs.iter().filter(ours).filter(gating);
         let stale = gates.filter(|run| run.head != pull.head && run.status == Status::Active);
         let cancels = stale.map(|run| run.id).collect();
-        let verdicts = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
-        let judged = match pull.merge {
-            Mergeable::Behind => Plan { updates: vec![pull.number], ..Plan::default() },
-            Mergeable::Clean | Mergeable::Conflicting => self.judged(pull, verdicts),
-        };
-        Plan { cancels, ..judged }
-    }
-
-    fn judged(&self, pull: &Pull, [ci, mutants]: [Gate; 2]) -> Plan {
+        let updates: Vec<PullNumber> = (pull.merge == Mergeable::Behind).then_some(pull.number).into_iter().collect();
+        let [ci, mutants] = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
         let conflict = (pull.merge == Mergeable::Conflicting).then_some(Cause::Conflicting);
-        let cause = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).next();
+        let causes = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict);
+        let cause = causes.take_while(|_cause| updates.is_empty()).next();
         let raised = cause.map(|first| Raised { pull: pull.number, head: pull.head, cause: first });
         let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).into_iter().collect();
         let ready = ci == Gate::Green && pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
@@ -159,7 +153,7 @@ impl Observed {
             .then_some(Merge { pull: pull.number, head: pull.head })
             .into_iter()
             .collect();
-        Plan { dispatches, escalations, merges, ..Plan::default() }
+        Plan { cancels, updates, dispatches, escalations, merges, ..Plan::default() }
     }
 }
 

@@ -43,7 +43,7 @@ fn a_value_reads_back_from_the_json_it_is_written_as_compactly_or_prettily() {
     let written = Json::Compact.written(&Line::said()).map_err(|unwritten| unwritten.to_string());
     let pretty = Json::Pretty.written(&Line::said());
     assert_eq!(written, Ok(Text::from(Line::WRITTEN)));
-    assert!(pretty.as_ref().is_ok_and(|shown| shown.as_ref().contains('\n')));
+    assert!(pretty.as_ref().is_ok_and(|shown| matches!(shown.as_ref().as_bytes(), [.., b'\n'])));
     assert!(Line::read(&Text::from(Line::WRITTEN)).is_ok_and(|read| read == Line::said()));
     assert!(pretty.and_then(|shown| Line::read(&shown)).is_ok_and(|read| read == Line::said()));
 }

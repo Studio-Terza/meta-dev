@@ -312,6 +312,7 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "failure-derive",
  "file-ports",
  "grammar",
@@ -820,7 +821,9 @@ dependencies = [
 name = "lint"
 version = "0.1.0"
 dependencies = [
+ "cargo-ports",
  "console-ports",
+ "derive_more",
  "design",
  "digest-ports",
  "dispatch-ports",
@@ -1002,6 +1005,7 @@ checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 name = "pipeline"
 version = "0.1.0"
 dependencies = [
+ "invariants",
  "number-ports",
  "test-failure",
 ]

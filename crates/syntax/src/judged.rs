@@ -80,7 +80,7 @@ impl Judging<'_> {
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
                 let queries = program.graph.queries();
-                let findings = spent.timed(Stage::Judge, || Judge::every(&program, &packages));
+                let findings = spent.timed(Stage::Judge, || Judge::found(&program, &packages));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,

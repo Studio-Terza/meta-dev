@@ -97,6 +97,19 @@ pub struct Quote {
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Asked(Body);
 
+#[derive(derive_more::Display)]
+#[display(" (answering: {_0})")]
+struct Answering<'quote>(&'quote Asked);
+
+#[derive(derive_more::Display)]
+#[display("{short} {day} {excerpt}{answering}")]
+struct Citation<'quote> {
+    short: Text,
+    day: Text,
+    excerpt: &'quote Body,
+    answering: Text,
+}
+
 impl Query for OwnerHistory {
     type Rows = Vec<Said>;
 
@@ -195,9 +208,12 @@ impl Quote {
 impl Quote {
     #[must_use]
     pub fn cited(&self) -> Text {
-        let asked = self.asked.as_ref().map(|asked| Text::told(&format_args!(" (answering: {asked})")));
-        let [short, day] = [Cited::short(&self.uuid), Cited::day(&self.at)];
-        Text::told(&format_args!("{short} {day} {}{}", self.excerpt, asked.unwrap_or_default()))
+        Text::told(&Citation {
+            short: Cited::short(&self.uuid),
+            day: Cited::day(&self.at),
+            excerpt: &self.excerpt,
+            answering: self.asked.as_ref().map_or_default(|asked| Text::told(&Answering(asked))),
+        })
     }
 }
 

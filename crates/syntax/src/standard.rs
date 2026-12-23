@@ -129,10 +129,6 @@ impl Standard {
         Item::standard().below(kind, &self.path())
     }
 
-    pub(crate) fn every() -> impl Iterator<Item = Standard> {
-        Standard::VARIANTS.iter().copied()
-    }
-
     fn seen(self) -> Seen {
         match self {
             Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure | Standard::Never => {
@@ -145,7 +141,7 @@ impl Standard {
 
 impl Prelude {
     pub(crate) fn read() -> Prelude {
-        let paths = Standard::every().filter(|known| known.seen() == Seen::Preluded).map(Standard::path);
+        let paths = Standard::every().into_iter().filter(|known| known.seen() == Seen::Preluded).map(Standard::path);
         Prelude(paths.filter_map(|path| Some((path.last()?.clone(), path))).collect())
     }
 

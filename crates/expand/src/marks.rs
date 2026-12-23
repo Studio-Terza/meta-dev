@@ -128,7 +128,7 @@ impl<Key: Enumerated + Copy + fmt::Display> Parse for Settings<Key> {
 impl<Key: Enumerated + Copy + fmt::Display> Parse for Said<Key> {
     fn parse(input: ParseStream<'_>) -> Result<Said<Key>, Error> {
         let name: Named = input.parse()?;
-        let known = || Refusal::Unknown(Text::from(", ").separating(Key::VARIANTS));
+        let known = || Refusal::Unknown(Text::from(", ").separating(Key::every()));
         let key = name.among().ok_or_else(|| Refused::at(&name, known()))?;
         if input.peek(Token![=]) {
             input.parse::<Token![=]>()?;

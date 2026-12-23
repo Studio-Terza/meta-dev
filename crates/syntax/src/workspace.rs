@@ -179,11 +179,11 @@ impl CrateRoot {
     fn among(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
         let directory = &package.directory;
         let fixed =
-            Fixed::VARIANTS.iter().map(|file| Target { path: directory.join(*file), kind: CrateKind::from(*file) });
-        let targets = Folder::VARIANTS.iter().flat_map(|folder| {
-            let inside = directory.join(*folder);
+            Fixed::every().into_iter().map(|file| Target { path: directory.join(file), kind: CrateKind::from(file) });
+        let targets = Folder::every().into_iter().flat_map(|folder| {
+            let inside = directory.join(folder);
             let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
-            roots.map(|path| Target { path: path.clone(), kind: CrateKind::from(*folder) }).collect::<Vec<Target>>()
+            roots.map(|path| Target { path: path.clone(), kind: CrateKind::from(folder) }).collect::<Vec<Target>>()
         });
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.text(&target.path).is_some())

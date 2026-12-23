@@ -25,6 +25,10 @@ enum Placed {
     Schema,
 }
 
+#[derive(derive_more::Display)]
+#[display("query-{_0}.json")]
+struct Entered(Digested);
+
 #[derive(Debug)]
 pub struct Cache<'run> {
     working: &'run Root,
@@ -110,8 +114,8 @@ impl<'run> Cache<'run> {
             .iter()
             .zip(&described)
             .map(|(query, entry)| {
-                let name = format!("query-{}.json", Digested::of(query));
-                Ok((directory.join(name), Text::new(format!("{}\n", Json::Pretty.written(entry)?))))
+                let entered = Text::told(&Entered(Digested::of(query)));
+                Ok((directory.join(entered.as_ref()), Json::Pretty.written(entry)?))
             })
             .collect()
     }
