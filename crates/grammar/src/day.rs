@@ -17,6 +17,6 @@ impl Grammar for Day {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<Day, Unread> {
-        Whole::exactly(text).map(|[Lexeme::Day(_day)]| Day).ok_or(Unread)
+        Whole::sole(text).map(|Lexeme::Day(_day)| Day).ok_or(Unread)
     }
 }

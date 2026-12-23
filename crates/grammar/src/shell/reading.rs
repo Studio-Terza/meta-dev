@@ -1,7 +1,8 @@
 use std::vec;
 
 use file_ports::Text;
-use logos::{Lexer, Logos, SpannedIter};
+use logos::{Lexer, Logos};
+use number_ports::Count;
 use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
@@ -13,10 +14,35 @@ enum Lexing<'text> {
     Inside(Lexer<'text, Inside>),
 }
 
-impl<'text> Frontier for Reading<'text> {
-    type Reached = Result<Enclosed, Unreadable>;
+#[derive(Clone, Copy, Debug)]
+struct Rest<'text>(&'text str);
 
-    fn stepped(self) -> Walked<Reading<'text>, Result<Enclosed, Unreadable>> {
+impl<'text> From<&'text Text> for Rest<'text> {
+    fn from(text: &'text Text) -> Rest<'text> {
+        Rest(text.as_ref())
+    }
+}
+
+impl<'text, Token: Logos<'text, Source = str>> From<&Lexer<'text, Token>> for Rest<'text> {
+    fn from(lexer: &Lexer<'text, Token>) -> Rest<'text> {
+        Rest(lexer.source().get(lexer.span().end..).unwrap_or_default())
+    }
+}
+
+impl<'text> Rest<'text> {
+    fn until(self, after: Rest<'_>) -> Rest<'text> {
+        Rest(self.0.get(..self.0.len().saturating_sub(after.0.len())).unwrap_or_default())
+    }
+
+    fn spelled(self, opening: &Text, after: Rest<'_>) -> Text {
+        Text::new([opening.as_ref(), self.until(after).0].concat())
+    }
+}
+
+impl<'text> Frontier for Reading<'text> {
+    type Reached = Result<Enclosed<'text>, Unreadable>;
+
+    fn stepped(self) -> Walked<Reading<'text>, Result<Enclosed<'text>, Unreadable>> {
         let Reading { frame, mut waiting } = self;
         match frame.step() {
             Moved::Stayed(next) => Walked::Going(Reading { frame: next, waiting }),
@@ -45,15 +71,15 @@ enum Frame<'text> {
 
 enum Waiting<'text> {
     Script(Script<'text>),
-    Grouped { lexer: Lexer<'text, Lexeme>, words: Words, closer: Closer },
+    Grouped { words: Words, closer: Closer },
     Data(Data<'text>),
-    Fed(Feeds<'text>, usize),
+    Fed(Feeds<'text>, Count),
 }
 
 enum Moved<'text> {
     Stayed(Frame<'text>),
     Opened(Box<Waiting<'text>>, Frame<'text>),
-    Closed(Result<Enclosed, Unreadable>),
+    Closed(Result<Enclosed<'text>, Unreadable>),
 }
 
 struct Script<'text> {
@@ -63,12 +89,10 @@ struct Script<'text> {
 }
 
 struct Feeds<'text> {
-    lexer: Lexer<'text, Lexeme>,
     closer: Closer,
     reach: Reach,
-    rest: &'text str,
+    rest: Rest<'text>,
     read: Vec<Simple>,
-    length: usize,
     pending: vec::IntoIter<Pending>,
 }
 
@@ -80,9 +104,15 @@ enum Closer {
 }
 
 #[derive(Debug)]
-pub(super) struct Enclosed {
+pub(super) struct Enclosed<'text> {
     scripts: Vec<Vec<Simple>>,
-    length: usize,
+    after: Rest<'text>,
+}
+
+#[derive(Debug)]
+struct Arithmetic<'text> {
+    text: Text,
+    after: Rest<'text>,
 }
 
 #[derive(Debug, Default)]
@@ -132,26 +162,26 @@ struct Pending {
     delimiter: Text,
     strip: Strip,
     quoting: Quoting,
-    owner: usize,
+    owner: Count,
     fed: Fed,
 }
 
 #[derive(Debug)]
 struct Bodied<'text> {
-    text: &'text str,
-    length: usize,
+    text: Rest<'text>,
+    after: Rest<'text>,
 }
 
 struct Scanning<'text, 'pending> {
-    scan: Scan,
-    rest: SpannedIter<'text, Line>,
-    text: &'text str,
+    scan: Scan<'text>,
+    lexer: Lexer<'text, Line>,
+    text: Rest<'text>,
     awaited: &'pending Pending,
 }
 
 #[derive(Clone, Debug)]
-struct Scan {
-    start: usize,
+struct Scan<'text> {
+    line: Rest<'text>,
     seen: Seen,
 }
 
@@ -197,7 +227,7 @@ impl From<&Text> for Unreadable {
 
 impl<'text> Reading<'text> {
     pub(super) fn simples(text: &'text Text, reach: Reach) -> Result<Vec<Simple>, Unreadable> {
-        let first = Reading { frame: Frame::script(text.as_ref(), Closer::End, reach), waiting: Vec::new() };
+        let first = Reading { frame: Frame::script(Rest::from(text), Closer::End, reach), waiting: Vec::new() };
         Walk::walked(first).map(|enclosed| enclosed.scripts.concat())
     }
 }
@@ -216,9 +246,9 @@ impl<'text> Moved<'text> {
 }
 
 impl<'text> Frame<'text> {
-    fn script(text: &'text str, closer: Closer, reach: Reach) -> Frame<'text> {
+    fn script(text: Rest<'text>, closer: Closer, reach: Reach) -> Frame<'text> {
         let words = Words { reach, ..Words::default() };
-        Frame::Script(Script { lexing: Lexing::Bare(Lexeme::lexer(text)), words, closer })
+        Frame::Script(Script { lexing: Lexing::Bare(Lexeme::lexer(text.0)), words, closer })
     }
 
     fn step(self) -> Moved<'text> {
@@ -231,31 +261,33 @@ impl<'text> Frame<'text> {
 }
 
 impl<'text> Waiting<'text> {
-    fn resumed(self, enclosed: Enclosed) -> Frame<'text> {
+    fn resumed(self, enclosed: Enclosed<'text>) -> Frame<'text> {
+        let Enclosed { scripts, after } = enclosed;
         match self {
-            Waiting::Script(Script { lexing: Lexing::Bare(mut lexer), words: before, closer }) => {
-                let words = before.substituted(&mut lexer, &enclosed);
-                Frame::Script(Script { lexing: Lexing::Bare(lexer), words, closer })
+            Waiting::Script(Script { lexing, words: before, closer }) => {
+                let text = lexing.rest().spelled(&lexing.slice(), after);
+                let lexer = match lexing {
+                    Lexing::Bare(_) => Lexing::Bare(Lexeme::lexer(after.0)),
+                    Lexing::Inside(_) => Lexing::Inside(Inside::lexer(after.0)),
+                };
+                let parted = before.part(&text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
+                let words = Words { simple: parted.simple.scripted(&scripts), ..parted };
+                Frame::Script(Script { lexing: lexer, words, closer })
             }
-            Waiting::Script(Script { lexing: Lexing::Inside(mut lexer), words: before, closer }) => {
-                let words = before.substituted(&mut lexer, &enclosed);
-                Frame::Script(Script { lexing: Lexing::Inside(lexer), words, closer })
-            }
-            Waiting::Grouped { mut lexer, words: before, closer } => {
-                lexer.bump(enclosed.length);
-                let grouped = Simple { scripts: enclosed.scripts, ..Simple::default() };
+            Waiting::Grouped { words: before, closer } => {
+                let grouped = Simple { scripts, ..Simple::default() };
                 let read = before.read.into_iter().chain([grouped]).collect();
-                Frame::Script(Script { lexing: Lexing::Bare(lexer), words: Words { read, ..before }, closer })
+                let lexing = Lexing::Bare(Lexeme::lexer(after.0));
+                Frame::Script(Script { lexing, words: Words { read, ..before }, closer })
             }
-            Waiting::Data(Data { mut lexer, scripts: before, reach }) => {
-                lexer.bump(enclosed.length);
-                let scripts = before.into_iter().chain(enclosed.scripts).collect();
-                Frame::Data(Data { lexer, scripts, reach })
+            Waiting::Data(Data { lexer: _opened, scripts: before, reach }) => {
+                let held = before.into_iter().chain(scripts).collect();
+                Frame::Data(Data { lexer: Here::lexer(after.0), scripts: held, reach })
             }
             Waiting::Fed(feeds, owner) => {
                 let read = feeds.read.into_iter().enumerate();
                 let fed =
-                    read.map(|(at, simple)| if at == owner { simple.scripted(&enclosed.scripts) } else { simple });
+                    read.map(|(at, simple)| if Count::new(at) == owner { simple.scripted(&scripts) } else { simple });
                 Frame::Feeding(Feeds { read: fed.collect(), ..feeds })
             }
         }
@@ -263,11 +295,18 @@ impl<'text> Waiting<'text> {
 }
 
 impl<'text> Lexing<'text> {
-    fn rest(&self) -> &'text str {
+    fn rest(&self) -> Rest<'text> {
         match self {
-            Lexing::Bare(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
-            Lexing::Inside(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
+            Lexing::Bare(lexer) => Rest::from(lexer),
+            Lexing::Inside(lexer) => Rest::from(lexer),
         }
+    }
+
+    fn slice(&self) -> Text {
+        Text::from(match self {
+            Lexing::Bare(lexer) => lexer.slice(),
+            Lexing::Inside(lexer) => lexer.slice(),
+        })
     }
 }
 
@@ -279,7 +318,7 @@ impl<'text> Script<'text> {
                 Some(Ok(lexeme)) => words.bare(lexeme, lexer, closer),
                 Some(Err(())) => Moved::refused(&Text::from(lexer.slice())),
                 None => match closer {
-                    Closer::End => words.finished(lexer.source().len()),
+                    Closer::End => words.finished(Rest::from(&lexer)),
                     Closer::Paren | Closer::Backtick => Moved::refused(Refused::Unclosed),
                 },
             },
@@ -292,6 +331,16 @@ impl<'text> Script<'text> {
     }
 }
 
+impl<'text> Arithmetic<'text> {
+    fn read(opening: &Text, rest: Rest<'text>) -> Result<Arithmetic<'text>, Unreadable> {
+        let mut lexer = Counted::lexer(rest.0);
+        let closed = lexer.by_ref().find(|counted| *counted == Ok(Counted::Closed));
+        let _closed = closed.ok_or(Refused::Uncounted)?;
+        let after = Rest::from(&lexer);
+        Ok(Arithmetic { text: rest.spelled(opening, after), after })
+    }
+}
+
 impl Words {
     fn bare(self, lexeme: Lexeme, lexer: Lexer<'_, Lexeme>, closer: Closer) -> Moved<'_> {
         let slice = Text::from(lexer.slice());
@@ -300,9 +349,8 @@ impl Words {
             Lexeme::Separator => Moved::going(self.ended().map(Words::from), lexer, closer),
             Lexeme::Newline => match self.ended() {
                 Ok(Ended { read, pending: awaited, reach }) => {
-                    let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
-                    let pending = awaited.into_iter();
-                    Moved::Stayed(Frame::Feeding(Feeds { lexer, closer, reach, rest, read, length: 0, pending }))
+                    let (rest, pending) = (Rest::from(&lexer), awaited.into_iter());
+                    Moved::Stayed(Frame::Feeding(Feeds { closer, reach, rest, read, pending }))
                 }
                 Err(unreadable) => Moved::refused(unreadable),
             },
@@ -337,19 +385,18 @@ impl Words {
             }
             Lexeme::Substitution => self.opened(Lexing::Bare(lexer), closer, Closer::Paren),
             Lexeme::Backtick => match closer {
-                Closer::Backtick => self.finished(lexer.span().end),
+                Closer::Backtick => self.finished(Rest::from(&lexer)),
                 Closer::End | Closer::Paren => self.opened(Lexing::Bare(lexer), closer, Closer::Backtick),
             },
             Lexeme::Close => match closer {
-                Closer::Paren => self.finished(lexer.span().end),
+                Closer::Paren => self.finished(Rest::from(&lexer)),
                 Closer::End | Closer::Backtick => Moved::refused(&slice),
             },
             Lexeme::Group => match self.reach {
                 Reach::Compound => {
-                    let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
-                    let child = Frame::script(rest, Closer::Paren, self.reach);
+                    let child = Frame::script(Rest::from(&lexer), Closer::Paren, self.reach);
                     let words = Words { simple: Simple::default(), ..self.worded() };
-                    Moved::Opened(Box::new(Waiting::Grouped { lexer, words, closer }), child)
+                    Moved::Opened(Box::new(Waiting::Grouped { words, closer }), child)
                 }
                 Reach::Plain => Moved::refused(&slice),
             },
@@ -362,12 +409,12 @@ impl Words {
                 Reach::Plain => Moved::refused(&slice),
             },
             Lexeme::Arithmetic => match self.reach {
-                Reach::Compound => {
-                    let mut counting = lexer;
-                    let counted = Words::counted(&mut counting);
-                    let part = |text| self.part(&text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
-                    Moved::going(counted.map(part), counting, closer)
-                }
+                Reach::Compound => match Arithmetic::read(&slice, Rest::from(&lexer)) {
+                    Ok(Arithmetic { text, after }) => self
+                        .part(&text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque))
+                        .barely(Lexeme::lexer(after.0), closer),
+                    Err(unreadable) => Moved::refused(unreadable),
+                },
                 Reach::Plain => Moved::refused(&slice),
             },
             Lexeme::HereString => match self.reach {
@@ -376,15 +423,6 @@ impl Words {
             },
             Lexeme::Unplain => Moved::refused(&slice),
         }
-    }
-
-    fn counted<'text, Token: Logos<'text, Source = str>>(lexer: &mut Lexer<'text, Token>) -> Result<Text, Unreadable> {
-        let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
-        let closed = Counted::lexer(rest).spanned().find(|(counted, _span)| *counted == Ok(Counted::Closed));
-        let (_closed, span) = closed.ok_or(Refused::Uncounted)?;
-        let opened = lexer.span().start;
-        lexer.bump(span.end);
-        Ok(Text::from(lexer.source().get(opened..lexer.span().end).unwrap_or_default()))
     }
 
     fn inside(self, inside: Inside, lexer: Lexer<'_, Inside>, closer: Closer) -> Moved<'_> {
@@ -405,15 +443,12 @@ impl Words {
             Inside::Substitution => self.opened(Lexing::Inside(lexer), closer, Closer::Paren),
             Inside::Backtick => self.opened(Lexing::Inside(lexer), closer, Closer::Backtick),
             Inside::Arithmetic => match self.reach {
-                Reach::Compound => {
-                    let mut counting = lexer;
-                    match Words::counted(&mut counting) {
-                        Ok(text) => self
-                            .part(&text, Quoting::Quoted, Expanding::Expanded, Some(Part::Opaque))
-                            .inwardly(counting, closer),
-                        Err(unreadable) => Moved::refused(unreadable),
-                    }
-                }
+                Reach::Compound => match Arithmetic::read(&slice, Rest::from(&lexer)) {
+                    Ok(Arithmetic { text, after }) => self
+                        .part(&text, Quoting::Quoted, Expanding::Expanded, Some(Part::Opaque))
+                        .inwardly(Inside::lexer(after.0), closer),
+                    Err(unreadable) => Moved::refused(unreadable),
+                },
                 Reach::Plain => Moved::refused(&slice),
             },
             Inside::Unplain => Moved::refused(&slice),
@@ -431,19 +466,6 @@ impl Words {
     fn opened(self, lexing: Lexing<'_>, closer: Closer, inner: Closer) -> Moved<'_> {
         let child = Frame::script(lexing.rest(), inner, self.reach);
         Moved::Opened(Box::new(Waiting::Script(Script { lexing, words: self, closer })), child)
-    }
-
-    fn substituted<'text, Token: Logos<'text, Source = str>>(
-        self,
-        lexer: &mut Lexer<'text, Token>,
-        enclosed: &Enclosed,
-    ) -> Words {
-        let opened = lexer.span().start;
-        let start = lexer.span().end;
-        lexer.bump(enclosed.length);
-        let text = Text::from(lexer.source().get(opened..start + enclosed.length).unwrap_or_default());
-        let parted = self.part(&text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
-        Words { simple: parted.simple.scripted(&enclosed.scripts), ..parted }
     }
 
     fn part(self, text: &Text, quoting: Quoting, expanding: Expanding, part: Option<Part>) -> Words {
@@ -472,7 +494,7 @@ impl Words {
                     delimiter: delimiter.text,
                     strip,
                     quoting: delimiter.quoting,
-                    owner: read.len(),
+                    owner: Count::of(&read),
                     fed: simple.fed(),
                 };
                 Words {
@@ -503,9 +525,9 @@ impl Words {
         Ok(Ended { read: read.into_iter().chain([unkeyed]).collect(), pending, reach })
     }
 
-    fn finished<'text>(self, length: usize) -> Moved<'text> {
+    fn finished(self, after: Rest<'_>) -> Moved<'_> {
         match self.ended() {
-            Ok(ended) if ended.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![ended.read], length })),
+            Ok(ended) if ended.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![ended.read], after })),
             Ok(_unbodied) => Moved::refused(Refused::Unbodied),
             Err(unreadable) => Moved::refused(unreadable),
         }
@@ -514,22 +536,19 @@ impl Words {
 
 impl<'text> Feeds<'text> {
     fn step(self) -> Moved<'text> {
-        let Feeds { mut lexer, closer, reach, rest, read, length, mut pending } = self;
+        let Feeds { closer, reach, rest, read, mut pending } = self;
         match pending.next() {
-            None => {
-                lexer.bump(length);
-                Words { read, reach, ..Words::default() }.barely(lexer, closer)
-            }
-            Some(awaited) => match Bodied::read(rest.get(length..).unwrap_or_default(), &awaited) {
+            None => Words { read, reach, ..Words::default() }.barely(Lexeme::lexer(rest.0), closer),
+            Some(awaited) => match Bodied::read(rest, &awaited) {
                 None => Moved::refused(Refused::Unbodied),
                 Some(body) => {
-                    let feeds = Feeds { lexer, closer, reach, rest, read, length: length + body.length, pending };
+                    let feeds = Feeds { closer, reach, rest: body.after, read, pending };
                     let child = match (awaited.fed, awaited.quoting) {
                         (Fed::Script, Quoting::Plain | Quoting::Quoted) => {
                             Some(Frame::script(body.text, Closer::End, reach))
                         }
                         (Fed::Data, Quoting::Plain) => {
-                            Some(Frame::Data(Data { lexer: Here::lexer(body.text), scripts: Vec::new(), reach }))
+                            Some(Frame::Data(Data { lexer: Here::lexer(body.text.0), scripts: Vec::new(), reach }))
                         }
                         (Fed::Data, Quoting::Quoted) => None,
                     };
@@ -544,9 +563,9 @@ impl<'text> Feeds<'text> {
 }
 
 impl<'text> Bodied<'text> {
-    fn read(text: &'text str, awaited: &Pending) -> Option<Bodied<'text>> {
-        let first = Scan { start: 0, seen: Seen::Nothing };
-        Walk::walked(Scanning { scan: first, rest: Line::lexer(text).spanned(), text, awaited })
+    fn read(text: Rest<'text>, awaited: &Pending) -> Option<Bodied<'text>> {
+        let first = Scan { line: text, seen: Seen::Nothing };
+        Walk::walked(Scanning { scan: first, lexer: Line::lexer(text.0), text, awaited })
     }
 }
 
@@ -554,30 +573,27 @@ impl<'text> Frontier for Scanning<'text, '_> {
     type Reached = Option<Bodied<'text>>;
 
     fn stepped(self) -> Walked<Self, Option<Bodied<'text>>> {
-        let Scanning { scan, mut rest, text, awaited } = self;
-        let going = |next, left| Walked::Going(Scanning { scan: next, rest: left, text, awaited });
-        let Some((line, span)) = rest.next() else {
-            let unended = Some(scan).filter(|last| last.start < text.len() && last.ends(awaited).is_some());
-            let bodied =
-                unended.map(|last| Bodied { text: text.get(..last.start).unwrap_or_default(), length: text.len() });
-            return Walked::Reached(bodied);
-        };
-        match line {
-            Ok(Line::Tabs) => going(Scan { seen: scan.seen.tabbed(), ..scan }, rest),
-            Ok(Line::Text(read)) => going(Scan { seen: scan.seen.texted(read), ..scan }, rest),
-            Ok(Line::End) => match scan.ends(awaited) {
-                Some(_delimiter) => {
-                    let bodied = Bodied { text: text.get(..scan.start).unwrap_or_default(), length: span.end };
-                    Walked::Reached(Some(bodied))
-                }
-                None => going(Scan { start: span.end, seen: Seen::Nothing }, rest),
+        let Scanning { scan, mut lexer, text, awaited } = self;
+        let read = lexer.next();
+        let after = Rest::from(&lexer);
+        let going = |next| Walked::Going(Scanning { scan: next, lexer, text, awaited });
+        match read {
+            Some(Ok(Line::Tabs)) => going(Scan { seen: scan.seen.tabbed(), ..scan }),
+            Some(Ok(Line::Text(said))) => going(Scan { seen: scan.seen.texted(said), ..scan }),
+            Some(Ok(Line::End)) => match scan.ends(awaited) {
+                Some(_delimiter) => Walked::Reached(Some(Bodied { text: text.until(scan.line), after })),
+                None => going(Scan { line: after, seen: Seen::Nothing }),
             },
-            Err(()) => going(scan, rest),
+            Some(Err(())) => going(scan),
+            None => {
+                let unended = Some(scan).filter(|last| !last.line.0.is_empty() && last.ends(awaited).is_some());
+                Walked::Reached(unended.map(|last| Bodied { text: text.until(last.line), after }))
+            }
         }
     }
 }
 
-impl Scan {
+impl Scan<'_> {
     fn ends(&self, awaited: &Pending) -> Option<Text> {
         let line = match (&self.seen, awaited.strip) {
             (Seen::Nothing, Strip::Tabs | Strip::Kept) | (Seen::Tabs, Strip::Tabs) => Some(Text::default()),
@@ -609,7 +625,7 @@ impl<'text> Data<'text> {
     fn step(self) -> Moved<'text> {
         let Data { mut lexer, scripts, reach } = self;
         match lexer.next() {
-            None => Moved::Closed(Ok(Enclosed { scripts, length: lexer.source().len() })),
+            None => Moved::Closed(Ok(Enclosed { scripts, after: Rest::from(&lexer) })),
             Some(Ok(Here::Text)) => Moved::Stayed(Frame::Data(Data { lexer, scripts, reach })),
             Some(Ok(Here::Substitution)) => Data { lexer, scripts, reach }.enclosing(Closer::Paren),
             Some(Ok(Here::Backtick)) => Data { lexer, scripts, reach }.enclosing(Closer::Backtick),
@@ -618,8 +634,7 @@ impl<'text> Data<'text> {
     }
 
     fn enclosing(self, closer: Closer) -> Moved<'text> {
-        let rest = self.lexer.source().get(self.lexer.span().end..).unwrap_or_default();
-        let reach = self.reach;
+        let (rest, reach) = (Rest::from(&self.lexer), self.reach);
         Moved::Opened(Box::new(Waiting::Data(self)), Frame::script(rest, closer, reach))
     }
 }

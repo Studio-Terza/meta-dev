@@ -54,7 +54,7 @@ impl Grammar for Memory {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<Memory, Unread> {
-        let fenced = |line: &Text| Whole::exactly(line).map(|[Fence::Fence]| Fence::Fence);
+        let fenced = |line: &Text| Whole::sole::<Fence>(line);
         let lines: Vec<Text> = Lines::from(text).into_iter().collect();
         let (opening, rest) = lines.split_first().ok_or(Unread)?;
         fenced(opening).ok_or(Unread)?;

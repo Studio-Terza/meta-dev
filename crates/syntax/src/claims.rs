@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::{fmt, iter};
 
 use file_ports::Text;
@@ -59,6 +58,13 @@ pub(crate) enum Step {
     Marked(Mark),
     #[strum(to_string = "a pattern")]
     Spot(Ordinal),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Along {
+    Above,
+    Within,
+    Apart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -192,14 +198,19 @@ impl Item {
         self.path.iter().rev().take(2).find(|step| matches!(step, Step::Spot(_) | Step::Marked(_)))
     }
 
-    pub(crate) fn along(&self, path: &[Named]) -> Option<Ordering> {
+    pub(crate) fn along(&self, path: &[Named]) -> Along {
         let named = |step: &'_ Step, other: &Named| match step {
             Step::Named { name, .. } => name == other,
             Step::Marked(_) | Step::Spot(_) => false,
         };
-        let (krate, below) = path.split_first()?;
-        let agreeing = self.krate == *krate && self.path.iter().zip(below).all(|(step, other)| named(step, other));
-        agreeing.then(|| self.path.len().cmp(&below.len()))
+        match path.split_first() {
+            Some((krate, below))
+                if self.krate == *krate && self.path.iter().zip(below).all(|(at, to)| named(at, to)) =>
+            {
+                if self.path.len() < below.len() { Along::Above } else { Along::Within }
+            }
+            Some(_) | None => Along::Apart,
+        }
     }
 
     pub(crate) fn parameter(at: Ordinal) -> Item {

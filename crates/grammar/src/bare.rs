@@ -17,6 +17,6 @@ impl Grammar for Bare {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<Bare, Unread> {
-        Whole::exactly(text).map(|[Lexeme::Bare]| Bare).ok_or(Unread)
+        Whole::sole(text).map(|Lexeme::Bare| Bare).ok_or(Unread)
     }
 }

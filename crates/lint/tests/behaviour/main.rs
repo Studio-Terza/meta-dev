@@ -8,7 +8,7 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Directory, Disk, Files, Location, Text};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root};
-use newtype_derive::{Deserialize, Newtype};
+use number_ports::Count;
 use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed, Scratch};
 use timer_ports::Timeout;
@@ -17,13 +17,10 @@ use transcript_ports::ProjectSlug;
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
 
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Spent(u128);
-
 #[derive(Debug, serde::Deserialize)]
 struct Timed {
     stage: Text,
-    micros: Spent,
+    micros: Count,
     said: Text,
 }
 
@@ -90,7 +87,8 @@ fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts()
 #[test]
 fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, Failed> {
     let timed = Timed::told(&Linted::ran(["--timings", "workspace"])?)?;
-    let spent: BTreeSet<&Text> = timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| &stage.stage).collect();
+    let spent: BTreeSet<&Text> =
+        timed.iter().filter(|stage| stage.micros > Count::default()).map(|stage| &stage.stage).collect();
     let walked =
         ["run", "find", "parse", "visit", "read", "resolve", "intern", "afford", "speak", "judge"].map(Text::from);
     let told: Vec<bool> = walked.iter().map(|stage| spent.contains(stage)).collect();
@@ -120,7 +118,7 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> R
     let timing = Linted::ran(["--timings", "workspace/store-ports"])?;
     let untimed = Linted::ran(["workspace/store-ports"])?;
     let [whole, refused] = [Timed::told(&timing)?, Timed::told(&Linted::ran(["--timings", "nowhere"])?)?];
-    let ran = whole.iter().find(|stage| stage.stage == Text::from("run")).map(|stage| stage.micros.0 > 0);
+    let ran = whole.iter().find(|stage| stage.stage == Text::from("run")).map(|stage| stage.micros > Count::default());
     let found = refused.iter().any(|stage| stage.stage == Text::from("find"));
     Passed::all([
         Goldens::tree().golden(&Location::from("runs.txt")).checked(Text::default().separating(shown)),

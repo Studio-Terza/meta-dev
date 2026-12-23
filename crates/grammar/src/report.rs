@@ -32,7 +32,7 @@ impl Grammar for BranchName {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<BranchName, Unread> {
-        Whole::exactly(text).map(|[Branched::Branch(branch)]| BranchName(branch)).ok_or(Unread)
+        Whole::sole(text).map(|Branched::Branch(branch)| BranchName(branch)).ok_or(Unread)
     }
 }
 

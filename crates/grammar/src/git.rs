@@ -114,7 +114,7 @@ impl Stepping for Listing {
                 open.into_iter().chain([begun]).collect()
             }
             (Key::Head, Some(open)) => {
-                let head = Whole::exactly(&rest).map(|[Commit::Sha(sha)]| sha);
+                let head = Whole::sole(&rest).map(|Commit::Sha(sha)| sha);
                 vec![Worktree { head: head.or(open.head), ..open }]
             }
             (Key::Branch, Some(open)) => vec![Worktree { branch: BranchName::read(&rest), ..open }],

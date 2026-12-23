@@ -9,7 +9,7 @@ use machine::{
     Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Write, Written,
 };
 use newtype_derive::Newtype;
-use number_ports::Count;
+use number_ports::{Count, Ordinal};
 use port_core::Serve;
 use store_ports::{Prepared, Read as Fetching, Sql, Value, Write as Writing, Written as Stored};
 use test_failure::{Embedded, Failed, Passed};
@@ -43,7 +43,7 @@ struct Asking;
 struct Reading(Vec<File>);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(String);
+struct Named(Text);
 
 #[derive(Debug, Default)]
 struct Opening {
@@ -51,17 +51,14 @@ struct Opening {
     shut: BTreeMap<Named, Shut>,
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Turns(u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Opened {
-    turns: Turns,
+    turns: Ordinal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Shut {
-    turns: Turns,
+    turns: Ordinal,
 }
 
 impl Answers {
@@ -82,7 +79,7 @@ impl Edge<Text> for Opened {
     type Next = Shut;
 
     fn take(self, _: Text) -> Shut {
-        Shut { turns: Turns::new(self.turns.0.saturating_add(1)) }
+        Shut { turns: self.turns.next() }
     }
 }
 
@@ -307,14 +304,14 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 
 #[test]
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Passed, Failed> {
-    let key = Named::new("a-worker".to_owned());
+    let key = Named::new(Text::from("a-worker"));
     let said = || Text::from("said");
     let mut opening = Opening::default();
     let unheld = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
-    let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns: Turns::new(2) });
+    let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened::default());
     let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
     let absent = <Opening as Keyed<Absent, Named>>::taken(&mut opening, &key);
-    let shut = Shut { turns: Turns::new(3) };
+    let shut = Shut { turns: Ordinal::default().next() };
     Passed::all([
         Passed::equal(&unheld, &None),
         Passed::equal(&placed, &key),

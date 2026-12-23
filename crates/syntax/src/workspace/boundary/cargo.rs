@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 
 use file_ports::{Location, Part, Renaming, Text};
 use invariants::Ignoring;
@@ -212,56 +213,42 @@ pub(super) enum Fit {
     Broken,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Glyph {
-    Any,
-    One(char),
-}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Glyph(char);
 
 #[derive(Debug)]
-struct Matching<'pattern> {
-    positions: BTreeSet<usize>,
-    pattern: &'pattern [Glyph],
-}
+struct Matching<'pattern>(BTreeSet<&'pattern [Glyph]>);
 
-impl From<char> for Glyph {
-    fn from(letter: char) -> Glyph {
-        match letter {
-            '*' => Glyph::Any,
-            other => Glyph::One(other),
-        }
-    }
-}
-
-impl<'pattern> Matching<'pattern> {
+impl Matching<'_> {
     fn fit(pattern: &Part, text: &Part) -> Fit {
-        let glyphs: Vec<Glyph> = pattern.to_string().chars().map(Glyph::from).collect();
-        let first = Matching { positions: BTreeSet::from([0]), pattern: &glyphs }.widened();
-        let reached = Walk::stepped(first, text.to_string().chars());
-        if reached.positions.contains(&glyphs.len()) { Fit::Whole } else { Fit::Broken }
+        let [wanted, found]: [Vec<Glyph>; 2] =
+            [pattern, text].map(|part| part.to_string().chars().map(Glyph).collect());
+        let reached = Walk::stepped(Matching::from_iter([wanted.as_slice()]), found);
+        if reached.0.iter().any(|rest| rest.is_empty()) { Fit::Whole } else { Fit::Broken }
     }
+}
 
-    fn widened(self) -> Matching<'pattern> {
-        let Matching { positions, pattern } = self;
-        let starred = |at: &usize| pattern.get(*at) == Some(&Glyph::Any);
-        let skips: Vec<usize> = positions
-            .iter()
-            .flat_map(|at| (*at..pattern.len()).take_while(|next| starred(next)).map(|star| star + 1))
-            .collect();
-        Matching { positions: positions.iter().copied().chain(skips).collect(), pattern }
+impl<'pattern> FromIterator<&'pattern [Glyph]> for Matching<'pattern> {
+    fn from_iter<Rests: IntoIterator<Item = &'pattern [Glyph]>>(rests: Rests) -> Matching<'pattern> {
+        let widened = rests.into_iter().flat_map(|rest| {
+            iter::successors(Some(rest), |unmatched| match unmatched {
+                [Glyph('*'), tail @ ..] => Some(tail),
+                [_, ..] | [] => None,
+            })
+        });
+        Matching(widened.collect())
     }
 }
 
 impl<'pattern> Stepping for Matching<'pattern> {
-    type Item = char;
+    type Item = Glyph;
 
-    fn stepped(self, letter: char) -> Matching<'pattern> {
-        let Matching { positions, pattern } = self;
-        let stepped = positions.iter().filter_map(|at| match pattern.get(*at)? {
-            Glyph::Any => Some(*at),
-            Glyph::One(expected) => (*expected == letter).then_some(at + 1),
+    fn stepped(self, letter: Glyph) -> Matching<'pattern> {
+        let stepped = self.0.into_iter().filter_map(|rest| match rest.split_first()? {
+            (Glyph('*'), _tail) => Some(rest),
+            (expected, tail) => (*expected == letter).then_some(tail),
         });
-        Matching { positions: stepped.collect(), pattern }.widened()
+        stepped.collect()
     }
 }
 

@@ -401,24 +401,16 @@ impl Listener {
         }
     }
 
-    fn quoted(&mut self, reading: Reading, invocation: &Macro) {
-        match reading {
-            Reading::Written => {
-                let called = invocation.path.get_ident().map(Named::from).and_then(|named| named.known());
-                let conditional = called.filter(|known| *known == Known::Cfg);
-                let line = Line::from(invocation.bang_token.span);
-                conditional.map_or_default(|known| self.uttered(Said::Attributed(known), line));
-                let Quoted { absolutes, attributes } = Quoted::from(invocation);
-                let quoting = self.module().marking(Mark::Quoted);
-                let quoted = absolutes.iter();
-                let named = quoted
-                    .filter_map(|spelling| self.naming(spelling, Kind::Term, &quoting, Relation::Names))
-                    .collect();
-                self.heard.spoken.gathering(named);
-                let _read: usize = attributes.into_iter().map(|attribute| self.attributed(attribute)).count();
-            }
-            Reading::Quoted => {}
-        }
+    fn quoted(&mut self, quoted: Quoted) {
+        let Quoted { line, called, absolutes, attributes } = quoted;
+        let conditional = called.filter(|known| *known == Known::Cfg);
+        conditional.map_or_default(|known| self.uttered(Said::Attributed(known), line));
+        let quoting = self.module().marking(Mark::Quoted);
+        let spelled = absolutes.iter();
+        let named =
+            spelled.filter_map(|spelling| self.naming(spelling, Kind::Term, &quoting, Relation::Names)).collect();
+        self.heard.spoken.gathering(named);
+        let _read: usize = attributes.into_iter().map(|attribute| self.attributed(attribute)).count();
     }
 }
 
@@ -686,7 +678,8 @@ impl<'ast> Visit<'ast> for Listener {
     fn visit_macro(&mut self, invocation: &'ast Macro) {
         self.visit_path(&invocation.path);
         let outer = mem::replace(&mut self.reading, Reading::Quoted);
-        self.quoted(outer, invocation);
+        let quoted = (outer == Reading::Written).then(|| Quoted::from(invocation));
+        quoted.map_or_default(|read| self.quoted(read));
         Expansion::from(invocation).walk(self);
         self.reading = outer;
     }

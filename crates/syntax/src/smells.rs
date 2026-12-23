@@ -1,6 +1,5 @@
-use file_ports::Location;
+use file_ports::{Location, Text};
 use json_derive::Ours;
-use newtype_derive::{Deserialize, Newtype, Serialize};
 use number_ports::Ordinal;
 
 use crate::cited::Named;
@@ -19,20 +18,11 @@ pub(crate) struct Smells {
 #[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(deny_unknown_fields)]
 struct Smell {
-    owner: Said,
-    words: Said,
+    owner: Text,
+    words: Text,
     path: Placed,
     item: Option<Named>,
     fixed: Option<Ordinal>,
-}
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Said(String);
-
-impl Said {
-    fn read(&self) -> &str {
-        &self.0
-    }
 }
 
 #[derive(
@@ -78,19 +68,15 @@ impl Smells {
             };
             Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing }
         };
-        self.smell.into_iter().filter(|smell| Half::of(smell.owner.read()) == half).map(judged).collect()
+        self.smell.into_iter().filter(|smell| Half::from(&smell.owner) == half).map(judged).collect()
     }
 }
 
-impl Half {
-    const TUNED_FIRST_DIGITS: u32 = 11;
-    const HEX: u32 = 16;
-
-    fn of(owner: &str) -> Half {
-        let first = owner.chars().next().and_then(|digit| digit.to_digit(Half::HEX));
-        match first {
-            Some(digit) if digit < Half::TUNED_FIRST_DIGITS => Half::Tune,
-            Some(_) | None => Half::Test,
+impl From<&Text> for Half {
+    fn from(owner: &Text) -> Half {
+        match owner.as_ref().as_bytes() {
+            [b'0'..=b'9' | b'a' | b'A', ..] => Half::Tune,
+            [..] => Half::Test,
         }
     }
 }

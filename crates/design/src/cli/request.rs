@@ -25,9 +25,7 @@ pub(crate) use findings::Findings;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
-pub(crate) use queue::{
-    BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
-};
+pub(crate) use queue::{BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, Target};
 pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;
 pub use words::{Encoded, Line, Reason, Sha, ShellLine};

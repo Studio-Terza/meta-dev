@@ -8,9 +8,11 @@ use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::Phrase;
 use json_ports::{Decode, Json};
+use newtype::Wrapping;
 use newtype_derive::Newtype;
+use number_ports::Count;
 use proptest::arbitrary::{Arbitrary, any};
-use proptest::collection::{SizeRange, vec};
+use proptest::collection::vec;
 use proptest::option;
 use proptest::sample::select;
 use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union, ValueTree};
@@ -269,8 +271,9 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
         Drawn::of(self.0.prop_map(map))
     }
 
-    pub fn many(self, sizes: impl Into<SizeRange>) -> Drawn<Vec<Value>> {
-        Drawn::of(vec(self.0, sizes))
+    #[must_use]
+    pub fn many(self, most: Count) -> Drawn<Vec<Value>> {
+        Drawn::of(vec(self.0, 0..=most.taken()))
     }
 
     #[must_use]
@@ -286,7 +289,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     }
 
     pub fn samples(&self) -> Result<Vec<Value>, Failed> {
-        let mut seeded = Trials::Seeded.runner();
+        let mut seeded = TestRunner::from(Trials::Seeded);
         let cases = seeded.config().cases;
         let draw = |_case| self.0.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
         (0..cases).map(draw).collect()
@@ -294,7 +297,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
     pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<Passed, Failed>) -> Result<Passed, Failed> {
         let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
-        Passed::succeeded(trials.runner().run(&self.0, held))
+        Passed::succeeded(TestRunner::from(trials).run(&self.0, held))
     }
 }
 
@@ -319,10 +322,10 @@ impl<Value: fmt::Debug> Strategy for Drawn<Value> {
     }
 }
 
-impl Trials {
-    fn runner(self) -> TestRunner {
+impl From<Trials> for TestRunner {
+    fn from(trials: Trials) -> TestRunner {
         let config = Config::default();
-        TestRunner::new(match self {
+        TestRunner::new(match trials {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
             Trials::Fresh(runs) => Config { cases: runs.0, ..config },
         })

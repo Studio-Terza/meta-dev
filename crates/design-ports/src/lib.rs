@@ -2,7 +2,7 @@
 
 mod agent;
 
-pub use agent::{Agent, AgentLoad, AgentUnload, Label, Unlisted};
+pub use agent::{Agent, AgentLoad, AgentUnload, Label, Unlisted, Unwritten};
 
 use digest_ports::Unhexed;
 use file_ports::{Location, Text};

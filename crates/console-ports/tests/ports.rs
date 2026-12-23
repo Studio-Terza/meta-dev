@@ -1,5 +1,6 @@
 use std::env;
 use std::ffi::OsString;
+use std::fmt::Display;
 use std::io::{self, Write};
 use std::process::{ExitCode, Termination};
 
@@ -30,8 +31,8 @@ impl Write for Refusing {
 }
 
 impl Spoken {
-    fn word(spoken: &str) -> Argument {
-        Argument::new(OsString::from(spoken))
+    fn word(spoken: impl Display) -> Argument {
+        Argument::new(OsString::from(spoken.to_string()))
     }
 }
 

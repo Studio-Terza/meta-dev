@@ -191,7 +191,7 @@ impl Slot {
 
     fn of(resolved: &Resolved, spotted: &[Spotted]) -> Option<Slot> {
         let first = spotted.first()?;
-        let written = Spotted::typed(resolved, resolved.item(first.held).steps().len(), spotted);
+        let written = Spotted::typed(resolved, resolved.item(first.held), spotted);
         Some(Slot { above: first.above, held: first.held, file: first.file, line: first.line, written })
     }
 
@@ -209,8 +209,8 @@ impl Slot {
 }
 
 impl Spotted {
-    fn typed(resolved: &Resolved, above: usize, spotted: &[Spotted]) -> Vec<Typed> {
-        let address = |spot: Id| resolved.item(spot).steps().get(above..).unwrap_or_default();
+    fn typed(resolved: &Resolved, above: &Item, spotted: &[Spotted]) -> Vec<Typed> {
+        let address = |spot: Id| resolved.item(spot).steps().get(above.steps().len()..).unwrap_or_default();
         let deep = |leaf: &Spotted| address(leaf.spot).iter().filter(|step| step.mark().is_none()).count();
         let top = spotted.first().map(deep);
         let chunks = spotted.chunk_by(|one, two| one.spot == two.spot || Some(deep(two)) > top);

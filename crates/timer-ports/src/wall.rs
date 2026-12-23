@@ -13,7 +13,7 @@ use crate::ignored::Ignored;
 #[derive(
     Newtype, Arbitrary, derive_more::Display, Parsed, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
 )]
-#[display("{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))]
+#[display("{}", DateTime::<Utc>::from(*self).to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 pub struct Wall(i64);
 
 #[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,18 +44,21 @@ impl Wall {
 
     #[must_use]
     pub fn since(self, earlier: Wall) -> Elapsed {
-        Elapsed::from((self.at() - earlier.at()).to_std().ignoring(Ignored::Reversed).unwrap_or_default())
+        let [late, early] = [self, earlier].map(DateTime::<Utc>::from);
+        Elapsed::from((late - early).to_std().ignoring(Ignored::Reversed).unwrap_or_default())
     }
 
     #[must_use]
     pub fn after(self, span: Elapsed) -> Wall {
         let delta = TimeDelta::from_std(span.into()).ignoring(Ignored::Unbounded);
-        let later = delta.and_then(|ahead| self.at().checked_add_signed(ahead));
+        let later = delta.and_then(|ahead| DateTime::<Utc>::from(self).checked_add_signed(ahead));
         later.map_or(Wall(i64::MAX), Wall::from)
     }
+}
 
-    fn at(self) -> DateTime<Utc> {
-        DateTime::from_timestamp_nanos(self.0)
+impl From<Wall> for DateTime<Utc> {
+    fn from(wall: Wall) -> DateTime<Utc> {
+        DateTime::from_timestamp_nanos(wall.0)
     }
 }
 
@@ -87,7 +90,7 @@ impl From<Moment> for Wall {
 
 impl From<Wall> for Moment {
     fn from(wall: Wall) -> Moment {
-        Moment::from(SystemTime::from(wall.at()))
+        Moment::from(SystemTime::from(DateTime::<Utc>::from(wall)))
     }
 }
 

@@ -1,10 +1,9 @@
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::Text;
 
-use crate::claims::{Anchor, Item, Kin, Kind, Mark, Relation};
+use crate::claims::{Along, Anchor, Item, Kin, Kind, Mark, Relation};
 use crate::finding::{Finding, Line};
 use crate::heard::{Filing, Place};
 use crate::program::Program;
@@ -136,9 +135,9 @@ impl PortClaims {
 impl Claim {
     fn meets(&self, subject: &Item, named: &Item) -> Overlap {
         let along = || match named.along(&self.path) {
-            Some(Ordering::Less) => subject.mark() == Some(Mark::UsedWhole),
-            Some(Ordering::Equal | Ordering::Greater) => true,
-            None => false,
+            Along::Above => subject.mark() == Some(Mark::UsedWhole),
+            Along::Within => true,
+            Along::Apart => false,
         };
         let met = match (self.claimed, named.kind(), self.path.as_slice()) {
             (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => {

@@ -1,6 +1,4 @@
-use std::string::FromUtf8Error;
-
-use file_ports::{Location, Text};
+use file_ports::{Bytes, Location, Text, Untexted};
 use machine_derive::Request;
 use newtype_derive::{Newtype, Serialize};
 use plist::{Error, to_writer_xml};
@@ -54,10 +52,14 @@ struct Searched {
 #[derive(Debug, thiserror::Error)]
 pub enum Unlisted {
     #[error("the launch agent does not write as a property list: {0}")]
-    Unwritten(#[from] Error),
+    Unwritten(#[from] Unwritten),
     #[error("the launch agent's property list is not UTF-8: {0}")]
-    Unencoded(#[from] FromUtf8Error),
+    Unencoded(#[from] Untexted),
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub struct Unwritten(#[from] Error);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "launchctl", words("unload", agent), timeout = 30, answer = ran)]
@@ -89,7 +91,7 @@ impl Agent {
 
     pub fn listed(&self) -> Result<Text, Unlisted> {
         let mut written = Vec::new();
-        to_writer_xml(&mut written, self)?;
-        Ok(Text::new(String::from_utf8(written)?))
+        to_writer_xml(&mut written, self).map_err(Unwritten::from)?;
+        Ok(Text::try_from(&Bytes::new(written))?)
     }
 }

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 
 use ci::Cli;
 use console_ports::{Argument, Exit, Shown};
@@ -7,11 +8,10 @@ use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Played};
 use newtype_derive::{Deserialize, Newtype};
+use number_ports::Count;
 use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Timeout, Wall};
-
-use ports::Word;
 
 #[derive(Embedded)]
 #[embedded("cases.toml")]
@@ -24,33 +24,27 @@ struct Fixture {
 
 #[derive(Debug, serde::Deserialize)]
 struct Case {
-    arguments: Vec<Word>,
+    arguments: Vec<Text>,
     #[serde(default)]
     heard: Vec<Answered>,
-    code: Code,
+    code: Count,
     #[serde(default)]
-    out: Contents,
+    out: Text,
     #[serde(default)]
-    err: Contents,
+    err: Text,
     #[serde(default)]
-    written: BTreeMap<Named, Contents>,
+    written: BTreeMap<Named, Text>,
     #[serde(default)]
-    appended: BTreeMap<Named, Contents>,
+    appended: BTreeMap<Named, Text>,
     #[serde(default)]
     ran: Vec<Spoken>,
 }
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Spoken(Vec<Word>);
+struct Spoken(Vec<Text>);
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(Location);
-
-#[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-struct Contents(String);
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Code(u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Filing {
@@ -78,25 +72,10 @@ fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> 
     Passed::equal(&refused, &true)
 }
 
-mod ports {
-    use std::ffi::OsString;
-
-    use console_ports::Argument;
-    use newtype_derive::{Deserialize, Newtype};
-
-    #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-    pub(crate) struct Word(String);
-
-    impl Word {
-        pub(crate) fn argument(&self) -> Argument {
-            Argument::new(OsString::from(self.0.clone()))
-        }
-    }
-}
-
 impl Case {
     fn drifted(&self, start: Wall) -> Option<Shown> {
-        let arguments: Vec<Argument> = self.arguments.iter().map(Word::argument).collect();
+        let arguments: Vec<Argument> =
+            self.arguments.iter().map(|word| Argument::new(OsString::from(word.to_string()))).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
         let leaves: Vec<&Asked> = asked
             .iter()
@@ -105,12 +84,12 @@ impl Case {
                 single => vec![single],
             })
             .collect();
-        let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
+        let filed = |filing: Filing| -> BTreeMap<Named, Text> {
             leaves
                 .iter()
                 .filter_map(|ask| match (*ask, filing) {
                     (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((path.at(Named), Contents(text.to_string())))
+                        Some((path.at(Named), Text::told(text)))
                     }
                     _ => None,
                 })
@@ -123,12 +102,13 @@ impl Case {
         };
         let [out, err] = [answer.shown.to_string(), answer.complaint.to_string()];
         let code = answer.code;
-        let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
+        let kept = |expected: &BTreeMap<Named, Text>, seen: &BTreeMap<Named, Text>| {
             expected.iter().all(|(path, text)| seen.get(path) == Some(text))
         };
-        let held = (code == Exit::Clean) == (self.code == Code(0))
-            && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
-            && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
+        let opens = |said: &str, expected: &Text| said.get(..expected.as_ref().len()) == Some(expected.as_ref());
+        let held = (code == Exit::Clean) == (self.code == Count::default())
+            && opens(&out, &self.out)
+            && opens(&err, &self.err)
             && kept(&self.written, &written)
             && kept(&self.appended, &appended)
             && ran.get(..self.ran.len()) == Some(self.ran.as_slice());
@@ -150,6 +130,6 @@ impl Spoken {
     }
 
     fn said(call: &Call) -> Spoken {
-        Spoken::new(vec![Word::new(call.shown(Location::clone).to_string())])
+        Spoken::new(vec![Text::told(&call.shown(Location::clone))])
     }
 }

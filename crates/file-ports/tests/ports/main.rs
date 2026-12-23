@@ -16,15 +16,24 @@ use ignored::Ignored;
 
 struct Checks;
 
-impl Checks {
-    fn named<Value>(result: &Result<Value, FileFailure>) -> String {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Met {
+    Done,
+    Missing,
+    Failed,
+}
+
+impl<Value> From<&Result<Value, FileFailure>> for Met {
+    fn from(result: &Result<Value, FileFailure>) -> Met {
         match result {
-            Ok(_) => "ok".to_owned(),
-            Err(FileFailure::Missing(_)) => "missing".to_owned(),
-            Err(FileFailure::Failed(_)) => "failed".to_owned(),
+            Ok(_) => Met::Done,
+            Err(FileFailure::Missing(_)) => Met::Missing,
+            Err(FileFailure::Failed(_)) => Met::Failed,
         }
     }
+}
 
+impl Checks {
     fn kept(files: &(impl Files + Sync), root: &Location) -> Result<Passed, Failed> {
         let contract = root.join("contract");
         files.create_directories(&contract)?;
@@ -52,7 +61,7 @@ impl Checks {
         let resolved = || {
             let real = files.canonical(&at("outer/a.txt"))?;
             let dotted = files.canonical(&at("outer/./inner/../a.txt"))?;
-            assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
+            assert_eq!(Met::from(&files.read(&at("outer"))), Met::Failed);
             Ok([real, dotted])
         };
         let [real, dotted] = thread::scope(|scope| scope.spawn(resolved).join())
@@ -61,19 +70,18 @@ impl Checks {
         assert_eq!(dotted, real);
         let absent = at("absent.txt");
         let missing = [
-            Checks::named(&files.read(&absent)),
-            Checks::named(&files.read_text(&absent)),
-            Checks::named(&files.entries(&absent)),
-            Checks::named(&files.canonical(&absent)),
-            Checks::named(&files.copy(&absent, &at("copy.txt"))),
-            Checks::named(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
-            format!("{:?}", files.kind(&absent)),
+            Met::from(&files.read(&absent)),
+            Met::from(&files.read_text(&absent)),
+            Met::from(&files.entries(&absent)),
+            Met::from(&files.canonical(&absent)),
+            Met::from(&files.copy(&absent, &at("copy.txt"))),
+            Met::from(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
         ];
-        assert_eq!(missing, ["missing", "missing", "missing", "missing", "missing", "missing", "Missing"]);
+        assert_eq!((missing, files.kind(&absent)), ([Met::Missing; 6], Kind::Missing));
         let binary = files.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
-        assert_eq!(Checks::named(&binary.and_then(|_filed| files.read_text(&at("binary")))), "failed");
+        assert_eq!(Met::from(&binary.and_then(|_filed| files.read_text(&at("binary")))), Met::Failed);
         let blocker = files.write(&at("blocker"), Bytes::from(""));
-        assert_eq!(Checks::named(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), "failed");
+        assert_eq!(Met::from(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), Met::Failed);
         files.write(&at("here.txt"), Bytes::from("here"))?;
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
         let here = files.canonical(&at("here.txt"))?;
@@ -188,11 +196,11 @@ fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Resu
     Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
     Disk.write(&at("file.txt"), Bytes::from("file"))?;
     symlink(at("tree"), at("link"))?;
-    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
+    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Met::from(&Disk.remove(&at(name))));
     let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
     Passed::equal(
         &(removed, left, Disk.entries(&scratch.root())?),
-        &(["ok", "ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
+        &([Met::Done, Met::Done, Met::Done, Met::Missing], [Kind::Missing; 3], Vec::new()),
     )
 }
 
@@ -203,8 +211,8 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<Passed
     let filed = Disk.write(&written, Bytes::from("aged"))?;
     let then = Moment::from(SystemTime::UNIX_EPOCH + Duration::from_hours(24));
     let retouched = Disk.retouch(&written, then)?;
-    let absent = Checks::named(&Disk.retouch(&scratch.root().join("absent.txt"), then));
-    Passed::equal(&(retouched, Disk.stamps(&written)?.touched, absent.as_str()), &(filed, then, "missing"))
+    let absent = Met::from(&Disk.retouch(&scratch.root().join("absent.txt"), then));
+    Passed::equal(&(retouched, Disk.stamps(&written)?.touched, absent), &(filed, then, Met::Missing))
 }
 
 #[test]
@@ -253,9 +261,9 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let written = scratch.root().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let stamps = Disk.stamps(&written)?;
-    let absent = Checks::named(&Disk.stamps(&scratch.root().join("absent.txt")));
+    let absent = Met::from(&Disk.stamps(&scratch.root().join("absent.txt")));
     let dated = [stamps.born, stamps.touched].map(|moment| moment > Written::after());
-    Passed::equal(&(dated, absent.as_str()), &([true, true], "missing"))
+    Passed::equal(&(dated, absent), &([true, true], Met::Missing))
 }
 
 struct Tails;
@@ -285,12 +293,12 @@ fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Re
     let tailed = |length: u64| Disk.tail(&path, Size::new(length));
     let tails = [3, 10, 16].map(|length| tailed(length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
     let stamps = tailed(0)?.stamps;
-    let absent = Checks::named(&Disk.tail(&scratch.root().join("absent.txt"), Size::new(1)));
+    let absent = Met::from(&Disk.tail(&scratch.root().join("absent.txt"), Size::new(1)));
     Passed::all([
         Passed::equal(
             &tails,
             &[Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))],
         ),
-        Passed::equal(&(stamps, absent.as_str()), &(Disk.stamps(&path)?, "missing")),
+        Passed::equal(&(stamps, absent), &(Disk.stamps(&path)?, Met::Missing)),
     ])
 }

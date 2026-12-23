@@ -84,10 +84,10 @@ impl Grammar for TaskFile {
     type Unread = Unread;
 
     fn parsed(stem: &Text) -> Result<TaskFile, Unread> {
-        let background = Whole::exactly(stem).map(|[Backgrounded::Id(id)]| Stem::Background(id));
+        let background = Whole::sole(stem).map(|Backgrounded::Id(id)| Stem::Background(id));
         background
-            .or_else(|| Whole::exactly(stem).map(|[Teamed::Named(named)]| Stem::Teammate(named)))
-            .or_else(|| Whole::exactly(stem).map(|[Unstepped::Stem(plain)]| Stem::Plain(plain)))
+            .or_else(|| Whole::sole(stem).map(|Teamed::Named(named)| Stem::Teammate(named)))
+            .or_else(|| Whole::sole(stem).map(|Unstepped::Stem(plain)| Stem::Plain(plain)))
             .map(TaskFile)
             .ok_or(Unread)
     }

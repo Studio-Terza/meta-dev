@@ -22,5 +22,9 @@ pub(crate) enum Failure {
     #[error("an audit proposal into {into} covers \"{behaviour}\", which {into} does not list")]
     Uncovered { into: Named, behaviour: Behaviour },
     #[error("cannot start the lint threads: {0}")]
-    Threads(ThreadPoolBuildError),
+    Threads(Unthreaded),
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub(crate) struct Unthreaded(#[from] ThreadPoolBuildError);

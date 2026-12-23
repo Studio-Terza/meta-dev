@@ -23,7 +23,12 @@ struct Unvaried(TokenStream);
 struct Streams(Vec<TokenStream>);
 
 #[derive(Debug)]
+struct Absolutes(Vec<Vec<Named>>);
+
+#[derive(Debug)]
 pub(crate) struct Quoted {
+    pub line: Line,
+    pub called: Option<Known>,
     pub absolutes: Vec<Spelling>,
     pub attributes: Vec<Attribute>,
 }
@@ -111,8 +116,8 @@ impl From<TokenStream> for Streams {
     }
 }
 
-impl Quoted {
-    fn paths(trees: &[TokenTree]) -> impl Iterator<Item = Vec<Named>> {
+impl From<&[TokenTree]> for Absolutes {
+    fn from(trees: &[TokenTree]) -> Absolutes {
         let joined = |one: &TokenTree, two: &TokenTree| match (one, two) {
             (TokenTree::Ident(word), TokenTree::Punct(mark)) => {
                 mark.as_char() == ':' && word.span().end() == mark.span().start()
@@ -126,13 +131,14 @@ impl Quoted {
         let rooted = trees.chunk_by(joined).filter(|written| {
             matches!(written, [TokenTree::Punct(_), TokenTree::Punct(_), TokenTree::Ident(_), _, _, _, ..])
         });
-        rooted.map(|written| {
+        let named = rooted.map(|written| {
             let names = written.iter().filter_map(|tree| match tree {
                 TokenTree::Ident(word) => Some(Named::from(word)),
                 TokenTree::Group(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
             });
             names.collect()
-        })
+        });
+        Absolutes(named.collect())
     }
 }
 
@@ -142,20 +148,21 @@ impl From<&Macro> for Quoted {
         let levels = Streams::from(invocation.tokens.clone()).0.into_iter();
         let read = levels.map(|level| {
             let trees: Vec<TokenTree> = level.into_iter().collect();
-            let absolutes = Quoted::paths(&trees).map(|names| Spelling { names, rooting: Rooting::Global, line });
+            let named = Absolutes::from(trees.as_slice()).0.into_iter();
+            let absolutes = named.map(|names| Spelling { names, rooting: Rooting::Global, line });
             let attributes = trees.array_windows::<2>().filter_map(|pair| {
                 let tokens: TokenStream = pair.iter().cloned().collect();
                 RawAttribute::parse_outer.parse2(tokens).ignoring(Ignored::Unparsed)
             });
-            Quoted {
-                absolutes: absolutes.collect(),
-                attributes: attributes.flatten().map(|each| Attribute::from(&each)).collect(),
-            }
+            let worn = attributes.flatten().map(|each| Attribute::from(&each));
+            (absolutes.collect::<Vec<Spelling>>(), worn.collect::<Vec<Attribute>>())
         });
-        let every: Vec<Quoted> = read.collect();
+        let (absolutes, attributes): (Vec<Vec<Spelling>>, Vec<Vec<Attribute>>) = read.unzip();
         Quoted {
-            absolutes: every.iter().flat_map(|quoted| quoted.absolutes.iter().cloned()).collect(),
-            attributes: every.into_iter().flat_map(|quoted| quoted.attributes).collect(),
+            line,
+            called: invocation.path.get_ident().map(Named::from).and_then(|named| named.known()),
+            absolutes: absolutes.concat(),
+            attributes: attributes.into_iter().flatten().collect(),
         }
     }
 }

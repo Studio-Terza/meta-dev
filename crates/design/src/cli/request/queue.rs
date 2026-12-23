@@ -217,11 +217,17 @@ impl Queue {
         text.map_or(Ok(Queue::default()), |queued| Toml::read(&queued).map_err(Failure::Unparsed))
     }
 
-    pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
+    pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> <Queue as Patch>::Patch {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
-    pub fn raising(&self, raised: &[Raised], missed: &[Misses], churned: &[Churned], from: &Given) -> QueuePatch {
+    pub fn raising(
+        &self,
+        raised: &[Raised],
+        missed: &[Misses],
+        churned: &[Churned],
+        from: &Given,
+    ) -> <Queue as Patch>::Patch {
         let fresh = raised.iter().map(|each| Raising { at: Target::Pull(each.pull), cause: Cause::from(each.cause) });
         let barred = missed
             .iter()

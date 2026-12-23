@@ -33,12 +33,6 @@ enum Escaped {
     Plain(char),
 }
 
-#[derive(Debug)]
-enum Unescaping<'letters> {
-    Going(&'letters [char], String),
-    Done(Option<Message>),
-}
-
 #[derive(Arbitrary, Protocol, derive_more::Display, Clone, Debug, PartialEq, Eq)]
 #[display("::{level}::{message}\n")]
 #[newtype(from = Annotation::new)]
@@ -66,26 +60,6 @@ impl From<char> for Escaped {
     }
 }
 
-impl Message {
-    fn unescaped(letters: &[char]) -> Option<Message> {
-        let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
-            Unescaping::Going(rest, read) => Some(match rest {
-                ['\n'] => Unescaping::Done(Some(Message(read.clone()))),
-                ['%', '2', '5', tail @ ..] => Unescaping::Going(tail, format!("{read}%")),
-                ['%', '0', 'D', tail @ ..] => Unescaping::Going(tail, format!("{read}\r")),
-                ['%', '0', 'A', tail @ ..] => Unescaping::Going(tail, format!("{read}\n")),
-                ['%' | '\n', ..] | [] => Unescaping::Done(None),
-                [letter, tail @ ..] => Unescaping::Going(tail, format!("{read}{letter}")),
-            }),
-            Unescaping::Done(_) => None,
-        });
-        match walked.last()? {
-            Unescaping::Done(message) => message,
-            Unescaping::Going(..) => None,
-        }
-    }
-}
-
 impl FromStr for Annotation {
     type Err = Unannotated;
 
@@ -94,7 +68,15 @@ impl FromStr for Annotation {
             let command = format!("::{level}::");
             let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
             let letters: Vec<char> = escaped.chars().collect();
-            Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
+            let walked = iter::successors(Some((letters.as_slice(), String::new())), |(rest, read)| match rest {
+                ['%', '2', '5', tail @ ..] => Some((tail, format!("{read}%"))),
+                ['%', '0', 'D', tail @ ..] => Some((tail, format!("{read}\r"))),
+                ['%', '0', 'A', tail @ ..] => Some((tail, format!("{read}\n"))),
+                ['%' | '\n', ..] | [] => None,
+                [letter, tail @ ..] => Some((tail, format!("{read}{letter}"))),
+            });
+            let (_end, read) = walked.last().filter(|(rest, _read)| *rest == ['\n'])?;
+            Some(Annotation { level: *level, message: Message(read) })
         });
         read.ok_or(Unannotated)
     }

@@ -4,36 +4,31 @@ use std::{fmt, panic, thread};
 use console_ports::Shown;
 use invariants::{Ignoring, Rejoined, Unpoisoned, ignored, invariant, invariants};
 use newtype_derive::Newtype;
+use number_ports::{Count, Ordinal};
 use pipeline::Measure;
 
 invariants! {
     enum Invariant {
         Positive => "the count is positive",
-        Narrow => "the count fits a byte",
+        Numbered => "the count numbers a thing",
     }
 }
 
 ignored! {
     enum Ignored {
-        Wide => "a count too wide for a byte is not a byte count",
+        Nothing => "a count of nothing numbers nothing",
     }
 }
 
 const POISONED: &str =
     "no thread panics while it holds a lock, so no lock is poisoned; were one, its state may be half-written";
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Wide(u16);
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Narrow(u8);
-
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Panicked(Shown);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Ended {
-    Gave(Narrow),
+    Gave(Count),
     Broke(Panicked),
     Silent,
 }
@@ -51,14 +46,14 @@ impl Caught {
         Caught(heard)
     }
 
-    fn narrowed(count: Wide) -> Narrow {
-        match u8::try_from(count.0) {
-            Ok(narrow) => Narrow(narrow),
-            Err(wide) => invariant!(broken Invariant::Narrow, wide),
+    fn numbered(count: Count) -> Count {
+        match Ordinal::try_from(count) {
+            Ok(last) => Count::from(last),
+            Err(unnumbered) => invariant!(broken Invariant::Numbered, unnumbered),
         }
     }
 
-    fn said(&self, outcome: thread::Result<Narrow>) -> Ended {
+    fn said(&self, outcome: thread::Result<Count>) -> Ended {
         match outcome {
             Ok(value) => Ended::Gave(value),
             Err(_panicked) => self.0.lock().unpoisoned().pop().map_or(Ended::Silent, Ended::Broke),
@@ -75,55 +70,54 @@ impl Ended {
 #[test]
 fn invariants_hold_quietly_and_break_loudly_with_their_text_and_detail() {
     let caught = Caught::heard();
-    let lock = Mutex::new(Narrow(7));
-    let byte = |count| invariant!(holding u8::try_from(count), Invariant::Narrow);
-    let cases: [fn() -> Narrow; 4] = [
-        || Caught::narrowed(Wide(30)),
-        || Caught::narrowed(Wide(300)),
-        || Narrow(invariant!(holding u8::try_from(300_u16), Invariant::Narrow)),
-        || Narrow(invariant!(holding u8::try_from(300_u16), Invariant::Narrow, detailed)),
+    let lock = Mutex::new(Count::new(7));
+    let numbered = |count| Count::from(invariant!(holding Ordinal::try_from(count), Invariant::Numbered));
+    let cases: [fn() -> Count; 4] = [
+        || Caught::numbered(Count::new(30)),
+        || Caught::numbered(Count::new(0)),
+        || Count::from(invariant!(holding Ordinal::try_from(Count::new(0)), Invariant::Numbered)),
+        || Count::from(invariant!(holding Ordinal::try_from(Count::new(0)), Invariant::Numbered, detailed)),
     ];
     let said: Vec<Ended> = cases.iter().map(|run| caught.said(panic::catch_unwind(run))).collect();
-    let detailed = "broken invariant: the count fits a byte: number too large to fit in target type";
+    let detailed = "broken invariant: the count numbers a thing: not a number in range";
     assert_eq!(
         said,
         [
-            Ended::Gave(Narrow(30)),
+            Ended::Gave(Count::new(30)),
             Ended::broke(detailed),
-            Ended::broke("broken invariant: the count fits a byte"),
+            Ended::broke("broken invariant: the count numbers a thing"),
             Ended::broke(detailed),
         ]
     );
     let checked = [2_u8 > 1, 1_u8 > 2].map(|holds| {
         caught.said(panic::catch_unwind(|| {
             invariant!(holds, Invariant::Positive);
-            Narrow(1)
+            Count::new(1)
         }))
     });
-    assert_eq!(checked, [Ended::Gave(Narrow(1)), Ended::broke("broken invariant: the count is positive")]);
-    let held = caught.said(panic::catch_unwind(|| Narrow(byte(30_u16))));
+    assert_eq!(checked, [Ended::Gave(Count::new(1)), Ended::broke("broken invariant: the count is positive")]);
+    let held = caught.said(panic::catch_unwind(|| numbered(Count::new(30))));
     let poisoning = caught.said(panic::catch_unwind(|| {
         let _held = lock.lock().unpoisoned();
         invariant!(broken Invariant::Positive)
     }));
     let poisoned = caught.said(panic::catch_unwind(|| *lock.lock().unpoisoned()));
-    let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Narrow(5)).join().rejoined()));
+    let joined = caught.said(panic::catch_unwind(|| thread::spawn(|| Count::new(5)).join().rejoined()));
     let carried =
-        caught.said(panic::catch_unwind(|| thread::spawn(|| invariant!(broken Invariant::Narrow)).join().rejoined()));
+        caught.said(panic::catch_unwind(|| thread::spawn(|| invariant!(broken Invariant::Numbered)).join().rejoined()));
     assert_eq!(
         [held, poisoning, poisoned, joined, carried],
         [
-            Ended::Gave(Narrow(30)),
+            Ended::Gave(Count::new(30)),
             Ended::broke("broken invariant: the count is positive"),
             Ended::broke(format_args!("broken invariant: {POISONED}")),
-            Ended::Gave(Narrow(5)),
-            Ended::broke("broken invariant: the count fits a byte"),
+            Ended::Gave(Count::new(5)),
+            Ended::broke("broken invariant: the count numbers a thing"),
         ]
     );
     assert_eq!(
-        [u8::try_from(300_u16).ignoring(Ignored::Wide), u8::try_from(30_u16).ignoring(Ignored::Wide)]
-            .map(|fitted| fitted.map(Narrow)),
-        [None, Some(Narrow(30))]
+        [0, 30].map(|count| Ordinal::try_from(Count::new(count)).ignoring(Ignored::Nothing).map(Count::from)),
+        [None, Some(Count::new(30))]
     );
-    assert_eq!(Shown::said(Ignored::Wide), Shown::said("a count too wide for a byte is not a byte count"));
+    assert_eq!(Shown::said(Ignored::Nothing), Shown::said("a count of nothing numbers nothing"));
 }

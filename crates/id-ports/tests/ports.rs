@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use file_ports::Text;
 use grammar::Grammar;
 use id_ports::Uid;
@@ -6,8 +8,8 @@ use number_ports::Count;
 struct Printed;
 
 impl Printed {
-    fn read(printed: &str) -> Option<Uid> {
-        Uid::read(&Text::from(printed))
+    fn read(printed: impl Display) -> Option<Uid> {
+        Uid::read(&Text::told(&printed))
     }
 }
 

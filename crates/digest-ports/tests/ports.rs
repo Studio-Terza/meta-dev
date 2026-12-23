@@ -17,8 +17,8 @@ fn the_leading_int_of_a_digest_spells_the_first_eight_figures_of_its_hex() {
 }
 
 #[test]
-fn hex_of_the_length_asked_reads_back_as_it_is_shown_and_no_other_text_reads() {
-    assert_eq!(NOTHING.parse::<Hexed<32>>().map(|held| held.to_string()), Ok(NOTHING.to_owned()));
-    assert_eq!("01020304".parse::<Hexed<4>>().map(|held| held.to_string()), Ok("01020304".to_owned()));
-    assert!(["not hex at all", "01010101", ""].map(str::parse::<Hexed<32>>).iter().all(Result::is_err));
+fn twenty_bytes_of_hex_read_back_as_they_are_shown_and_no_other_text_reads() {
+    let named = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(named.parse::<Hexed>().map(|held| held.to_string()), Ok(named.to_owned()));
+    assert!(["not hex at all", "01010101", NOTHING, ""].map(str::parse::<Hexed>).iter().all(Result::is_err));
 }

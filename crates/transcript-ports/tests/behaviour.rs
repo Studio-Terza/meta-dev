@@ -23,9 +23,8 @@ ignored! {
 struct Goldens;
 
 impl Goldens {
-    fn read(named: &str) -> Result<Text, Failed> {
-        let at = Location::from(named);
-        let held = Goldens::tree().held().find(|held| held.path == at);
+    fn read(named: &Location) -> Result<Text, Failed> {
+        let held = Goldens::tree().held().find(|held| held.path == *named);
         Ok(held.ok_or_else(|| Failed::from(format!("{named} is not embedded")))?.text)
     }
 }
@@ -33,32 +32,36 @@ impl Goldens {
 struct Transcript;
 
 impl Transcript {
-    fn shown(line: Line) -> Vec<String> {
-        let edge = |skipped: &Skipped| skipped.made(|uuid, parent| parent.map(|above| format!("{uuid} after {above}")));
+    fn shown(line: Line) -> Vec<Text> {
+        let edge = |skipped: &Skipped| {
+            skipped.made(|uuid, parent| parent.map(|above| Text::told(&format_args!("{uuid} after {above}"))))
+        };
         match line {
             Line::Said(record) => vec![Transcript::said(&record)],
             Line::Fed(fed) => fed.made(|placed, at, text| {
                 let shown = edge(placed).map_or_else(String::new, |after| format!(" [{after}]"));
-                vec![format!("fed at {at}{shown}: {text}")]
+                vec![Text::told(&format_args!("fed at {at}{shown}: {text}"))]
             }),
-            Line::Ended(task) => vec![format!("ended {task}")],
+            Line::Ended(task) => vec![Text::told(&format_args!("ended {task}"))],
             Line::Skipped(skipped) => edge(&skipped).into_iter().collect(),
             Line::Unrecognised(unrecognised) => {
                 let unknown: &Unrecognised = &unrecognised;
                 let passing = unknown.passing().as_ref().and_then(edge);
-                unknown.made(|kind| [format!("unrecognised {kind}")].into_iter().chain(passing).collect())
+                unknown.made(|kind| {
+                    [Text::told(&format_args!("unrecognised {kind}"))].into_iter().chain(passing).collect()
+                })
             }
         }
     }
 
-    fn said(record: &Record) -> String {
+    fn said(record: &Record) -> Text {
         record.made(|uuid, parent, session, at, author, text| {
             let above = parent.map(ToString::to_string);
-            format!("{author:?} {text} [{uuid} in {session} after {above:?} at {at}]")
+            Text::told(&format_args!("{author:?} {text} [{uuid} in {session} after {above:?} at {at}]"))
         })
     }
 
-    fn called(call: &Call) -> String {
+    fn called(call: &Call) -> Text {
         let tools: Vec<String> = call
             .tools()
             .iter()
@@ -68,15 +71,15 @@ impl Transcript {
             let spent = usage.made(|fresh, written, read, output| {
                 [fresh, written, read, output].map(|held| held.to_string()).join(", ")
             });
-            format!("{message} [{spent}] {tools:?} {:?}", place.map(ToString::to_string))
+            Text::told(&format_args!("{message} [{spent}] {tools:?} {:?}", place.map(ToString::to_string)))
         })
     }
 
-    fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<String> {
+    fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<Text> {
         read.into_iter()
             .filter_map(|line| match line {
                 Line::Said(record) => {
-                    Some(record.made(|uuid, _parent, _session, _at, _author, _text| uuid.to_string()))
+                    Some(record.made(|uuid, _parent, _session, _at, _author, _text| Text::told(uuid)))
                 }
                 Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
             })
@@ -102,16 +105,15 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
-    let fixture = Goldens::read("lines.jsonl")?;
+    let fixture = Goldens::read(&Location::from("lines.jsonl"))?;
     let read = Read::complete(&Bytes::from(&fixture), Cursor::default());
-    let shown: String =
-        read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    Goldens::tree().golden(&Location::from("lines.txt")).checked(shown)
+    let shown = read.into_iter().flat_map(Transcript::shown).map(|class| format!("{class}\n"));
+    Goldens::tree().golden(&Location::from("lines.txt")).checked(Text::default().separating(shown))
 }
 
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
-    let steps = Goldens::read("steps.jsonl")?;
+    let steps = Goldens::read(&Location::from("steps.jsonl"))?;
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
     Goldens::tree().golden(&Location::from("steps.txt")).checked(shown.collect::<Result<String, Failed>>()?)
@@ -119,27 +121,27 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Pass
 
 #[test]
 fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
-    let steps = Goldens::read("steps.jsonl")?;
+    let steps = Goldens::read(&Location::from("steps.jsonl"))?;
     let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let called = |step: &Step| match step {
         Step::Called(call) => Some(Transcript::called(call)),
         Step::Opened(_) => None,
     };
-    let calls: Vec<String> = read.steps().iter().filter_map(called).collect();
+    let calls: Vec<Text> = read.steps().iter().filter_map(called).collect();
     Passed::all([
         Passed::equal(&read.lines().len(), &34),
         Passed::equal(
             &calls,
             &vec![
-                String::from("msg_1 [3, 200, 1000, 40] [] Some(\"/work/wt-ledger\")"),
-                String::from(
+                Text::from("msg_1 [3, 200, 1000, 40] [] Some(\"/work/wt-ledger\")"),
+                Text::from(
                     "msg_1 [3, 200, 1000, 90] [\"t1 Bash Some(\\\"cargo test --workspace\\\")\"] Some(\"/work/wt-ledger\")",
                 ),
-                String::from(
+                Text::from(
                     "msg_2 [1, 0, 0, 5] [\"t2 Read Some(\\\"/work/wt-ledger/src/lib.rs\\\")\", \"t3 Grep None\", \"t4 TaskList None\"] None",
                 ),
-                String::from("msg_5 [10, 0, 0, 7] [\"t5 Edit Some(\\\"/work/a.rs\\\")\"] Some(\"/work\")"),
-                String::from("msg_26 [0, 1, 0, 7] [] Some(\"/work/wt-ledger\")"),
+                Text::from("msg_5 [10, 0, 0, 7] [\"t5 Edit Some(\\\"/work/a.rs\\\")\"] Some(\"/work\")"),
+                Text::from("msg_26 [0, 1, 0, 7] [] Some(\"/work/wt-ledger\")"),
             ],
         ),
     ])
@@ -221,7 +223,7 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
-    let fixture = Goldens::read("lines.jsonl")?;
+    let fixture = Goldens::read(&Location::from("lines.jsonl"))?;
     let bytes: Vec<u8> =
         KeptLines::from(&fixture).into_iter().take(4).flat_map(|line| line.to_string().into_bytes()).collect();
     let read =
@@ -230,8 +232,8 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed,
         let first = read(bytes.get(..cut), Cursor::default());
         let resumed: usize = first.reached(|cursor| cursor.to_string()).parse()?;
         let second = first.reached(|cursor| read(bytes.get(resumed..), cursor));
-        let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
-        Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
+        let together: Vec<Text> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
+        Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(Text::from).as_slice()))
     }))
 }
 
@@ -247,12 +249,13 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
         );
         let shown = |text: String| {
             let read = Read::complete(&Bytes::from(&text), Cursor::default());
-            read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>()
+            read.into_iter().flat_map(Transcript::shown).collect::<Vec<Text>>()
         };
+        let classed = |class: String| vec![Text::new(format!("unrecognised {class}")), Text::from("8 after 1")];
         let reads = |made: Option<String>| Passed::equal(&made.as_deref(), &Some(named.as_str()));
         Passed::all([
-            Passed::equal(&shown(unknown), &vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]),
-            Passed::equal(&shown(blocked), &vec![format!("unrecognised {block}"), "8 after 1".to_owned()]),
+            Passed::equal(&shown(unknown), &classed(kind)),
+            Passed::equal(&shown(blocked), &classed(block)),
             reads(Instant::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),
             reads(Kind::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),
             reads(SessionId::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),

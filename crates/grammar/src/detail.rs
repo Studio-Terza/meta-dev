@@ -43,11 +43,11 @@ impl Grammar for Cited {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<Cited, Unread> {
-        match Whole::exactly(text).ok_or(Unread)? {
+        match Whole::tokens(text).ok_or(Unread)?.as_slice() {
             [Cite::Project(project), Cite::Detail(detail)] => {
-                Ok(Cited { project, detail, delivery: Delivery::Complete })
+                Ok(Cited { project: project.clone(), detail: *detail, delivery: Delivery::Complete })
             }
-            [Cite::Project(_) | Cite::Detail(_), _] => Err(Unread),
+            [..] => Err(Unread),
         }
     }
 }
@@ -55,9 +55,9 @@ impl Grammar for Cited {
 impl Cited {
     #[must_use]
     pub fn new(named: &Text, detail: Ordinal, delivery: Delivery) -> Option<Cited> {
-        match Whole::exactly(named)? {
-            [Cite::Project(project)] => Some(Cited { project, detail, delivery }),
-            [Cite::Detail(_)] => None,
+        match Whole::sole(named)? {
+            Cite::Project(project) => Some(Cited { project, detail, delivery }),
+            Cite::Detail(_) => None,
         }
     }
 

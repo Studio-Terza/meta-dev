@@ -20,6 +20,7 @@ use machine::{
 use machine_derive::{Driven, Edge, State};
 use newtype::Enumerated;
 use newtype_derive::{Newtype, Serialize};
+use number_ports::Count;
 use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, TaskId};
 
@@ -48,7 +49,7 @@ pub struct Settings {
 struct Matcher {
     #[serde(skip_serializing_if = "Option::is_none")]
     matcher: Option<Tool>,
-    hooks: [Handler; 1],
+    hooks: Vec<Handler>,
 }
 
 #[derive(serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +64,7 @@ struct Handler {
     #[serde(rename = "type")]
     kind: Handling,
     command: Command,
-    timeout: Seconds,
+    timeout: Count,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
@@ -74,9 +75,6 @@ enum Handling {
 
 #[derive(Newtype, Serialize, Debug)]
 struct Command(Text);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Seconds(u32);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Stopping {
@@ -348,7 +346,7 @@ impl Settings {
                         .iter()
                         .map(|matcher| Matcher {
                             matcher: *matcher,
-                            hooks: [Settings::handler(*event, *matcher, harness)],
+                            hooks: vec![Settings::handler(*event, *matcher, harness)],
                         })
                         .collect();
                     (*event, matchers)
@@ -375,8 +373,8 @@ impl Settings {
         }
     }
 
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
-        Seconds(match event {
+    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Count {
+        Count::new(match event {
             HookEvent::Stop => 3600,
             HookEvent::PreToolUse => 30,
             HookEvent::PostToolUse => match matcher {

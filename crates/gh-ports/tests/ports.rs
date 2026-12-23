@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 use digest_ports::Unhexed;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Naming, Text};
@@ -36,7 +38,7 @@ enum Unread {
     #[error(transparent)]
     Unstamped(#[from] Unstamped),
     #[error("the fixtures name no {0}")]
-    Absent(&'static str),
+    Absent(Text),
 }
 
 #[derive(Debug)]
@@ -51,14 +53,14 @@ impl Gh {
         Ok(Gh { repository: "Studio-Terza/meta-dev".parse()?, directory: Location::from("/w"), now: NOW.parse()? })
     }
 
-    fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
-        let ran = Ran::Succeeded(Text::from(printed));
+    fn heard<Asking: Request>(&self, asking: &Asking, printed: impl Display) -> Asking::Answer {
+        let ran = Ran::Succeeded(Text::told(&printed));
         asking.heard(&Answered::Ran(Elapsed::default(), vec![Ok(ran)]), self.now)
     }
 
-    fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
+    fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<Text> {
         match asking.asked(self.now) {
-            Asked::Ran(calls) => calls.iter().map(|call| call.shown(Location::clone).to_string()).collect(),
+            Asked::Ran(calls) => calls.iter().map(|call| Text::told(&call.shown(Location::clone))).collect(),
             Asked::Paused(..)
             | Asked::Said(..)
             | Asked::Read(..)
@@ -122,7 +124,7 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
         let gh = Gh::of()?;
         let asking = PullDiff { pull: Gh::pull()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
         let spoken = "+60 gh pr diff 851 --repo Studio-Terza/meta-dev in /w\n";
-        assert_eq!(gh.spoken(&asking), vec![String::from(spoken)]);
+        assert_eq!(gh.spoken(&asking), vec![Text::from(spoken)]);
         let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
         let read = gh.heard(&asking, printed).map(|hunks: Hunks| {
             hunks.listed().iter().map(|hunk| hunk.made(|path, range| format!("{path} {range}"))).collect()
@@ -363,7 +365,7 @@ fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is
         let gh = Gh::of()?;
         let asking = RunList { commit: Gh::sha()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
         let runs: Vec<Run> = gh.heard(&asking, r#"[{"databaseId":4242,"attempt":3},{"databaseId":99,"attempt":1}]"#)?;
-        let earlier: Vec<Vec<String>> = runs
+        let earlier: Vec<Vec<Text>> = runs
             .iter()
             .flat_map(|run| run.earlier(&gh.repository, &gh.directory))
             .map(|attempt| gh.spoken(&attempt))
@@ -371,17 +373,17 @@ fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is
         let attempted = r#"{"jobs":[{"name":"ci","conclusion":"success"},{"name":"mutants","conclusion":"failure"},{"name":"lint","conclusion":"skipped"}]}"#;
         let clean = r#"{"jobs":[{"name":"ci","conclusion":"success"},{"name":"lint","conclusion":"neutral"}]}"#;
         let gated = |printed: &str| -> Result<Option<String>, Unread> {
-            let run = runs.first().ok_or(Unread::Absent("run to view"))?;
-            let attempt = run.earlier(&gh.repository, &gh.directory).next().ok_or(Unread::Absent("earlier attempt"))?;
+            let absent = |what: &str| Unread::Absent(Text::from(what));
+            let run = runs.first().ok_or_else(|| absent("run to view"))?;
+            let mut attempts = run.earlier(&gh.repository, &gh.directory);
+            let attempt = attempts.next().ok_or_else(|| absent("earlier attempt"))?;
             let read: Attempted = gh.heard(&attempt, printed)?;
             Ok(read.gated().map(|name| name.to_string()))
         };
         assert_eq!(earlier.len(), 2);
         assert_eq!(
             earlier.first().cloned(),
-            Some(vec![String::from(
-                "+60 gh run view 4242 --repo Studio-Terza/meta-dev --attempt 1 --json jobs in /w\n"
-            )])
+            Some(vec![Text::from("+60 gh run view 4242 --repo Studio-Terza/meta-dev --attempt 1 --json jobs in /w\n")])
         );
         assert_eq!(gated(attempted)?, Some(String::from("mutants")));
         assert_eq!(gated(clean)?, None);
@@ -401,7 +403,7 @@ fn a_pull_s_checks_are_watched_for_twenty_minutes_and_an_opened_pull_answers_wit
         let opened: Opened = gh.heard(&branching, r#"{"number":851}"#)?;
         assert_eq!(
             gh.spoken(&watching),
-            vec![String::from("+1200 gh pr checks 851 --repo Studio-Terza/meta-dev --watch --fail-fast in /w\n")]
+            vec![Text::from("+1200 gh pr checks 851 --repo Studio-Terza/meta-dev --watch --fail-fast in /w\n")]
         );
         assert_eq!(opened.pull().to_string(), String::from("851"));
         Ok(())

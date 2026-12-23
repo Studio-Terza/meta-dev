@@ -28,10 +28,6 @@ impl<Item: Provenance<Origin = Ours>> Provenance for [Item] {
     type Origin = Ours;
 }
 
-impl<Item: Provenance<Origin = Ours>, const LENGTH: usize> Provenance for [Item; LENGTH] {
-    type Origin = Ours;
-}
-
 impl<Item: Provenance<Origin = Ours>> Provenance for Vec<Item> {
     type Origin = Ours;
 }

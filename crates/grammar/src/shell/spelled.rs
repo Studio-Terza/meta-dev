@@ -254,7 +254,7 @@ impl Pathed {
 
 impl Spelling {
     pub(super) fn of(text: &Text) -> Option<Spelling> {
-        let assigned = Whole::exactly(text).map(|[Assigned::Assignment]| Spelling::Assignment);
+        let assigned = Whole::sole(text).map(|Assigned::Assignment| Spelling::Assignment);
         let filed = || Pathed::spelled(text).filter(|spelled: &Spelling| spelled.home() == Home::File);
         assigned.or_else(|| Written::spelled(text)).or_else(filed)
     }
@@ -285,14 +285,14 @@ impl Listing {
 
 impl SedFlag {
     pub(super) fn of(text: &Text) -> Option<SedFlag> {
-        let in_place = Whole::exactly(text).map(|[SedInPlace::InPlace]| SedFlag::InPlace);
-        in_place.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]| SedFlag::Other))
+        let in_place = Whole::sole(text).map(|SedInPlace::InPlace| SedFlag::InPlace);
+        in_place.or_else(|| Whole::sole(text).map(|Dashed::Flag| SedFlag::Other))
     }
 }
 
 impl Flag {
     pub(super) fn of(text: &Text) -> Option<Flag> {
-        Whole::exactly(text).map(|[Dashed::Flag]| Flag)
+        Whole::sole(text).map(|Dashed::Flag| Flag)
     }
 }
 
@@ -306,8 +306,8 @@ impl Argued {
     pub(super) fn of(text: &Text) -> Option<Argued> {
         let spelled = Written::spelled(text);
         spelled
-            .or_else(|| Whole::exactly(text).map(|[Scripted::Script]| Argued::Script))
-            .or_else(|| Whole::exactly(text).map(|[Signed::Flag]| Argued::Flag))
+            .or_else(|| Whole::sole(text).map(|Scripted::Script| Argued::Script))
+            .or_else(|| Whole::sole(text).map(|Signed::Flag| Argued::Flag))
     }
 }
 

@@ -103,6 +103,6 @@ fn a_switch_is_on_when_the_json_said_true_and_off_when_it_said_false() {
     let read = |text: &str| Json::read::<Switch>(&Text::from(text)).map_err(|unread| unread.to_string());
     assert_eq!(read("true"), Ok(Switch::On));
     assert_eq!(read("false"), Ok(Switch::Off));
-    let written = Json::Compact.written(&[Switch::On, Switch::Off]).map_err(|unwritten| unwritten.to_string());
+    let written = Json::Compact.written(&vec![Switch::On, Switch::Off]).map_err(|unwritten| unwritten.to_string());
     assert_eq!(written, Ok(Text::from("[true,false]")));
 }

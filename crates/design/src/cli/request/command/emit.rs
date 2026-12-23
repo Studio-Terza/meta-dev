@@ -5,7 +5,7 @@ use store_ports::Written as Stored;
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
-use crate::cli::request::{Place, Queue, QueuePatch};
+use crate::cli::request::{Place, Queue};
 
 #[derive(Debug, Default)]
 pub struct Emitted {
@@ -35,7 +35,7 @@ pub struct Taken {
 #[derive(Debug)]
 pub struct Patched {
     pub file: Place,
-    pub patch: QueuePatch,
+    pub patch: <Queue as Patch>::Patch,
 }
 
 #[derive(Debug)]
@@ -90,7 +90,7 @@ where
     #[asks]
     read: Read,
     file: Place,
-    patch: QueuePatch,
+    patch: <Queue as Patch>::Patch,
     commits: Vec<Commit>,
     then: K,
 }
@@ -120,7 +120,7 @@ impl Emitted {
     where
         K::Next: Driven,
     {
-        match queue.filter(|patched| patched.patch != QueuePatch::default()) {
+        match queue.filter(|patched| patched.patch != <Queue as Patch>::Patch::default()) {
             Some(Patched { file, patch }) => {
                 let (lock, read) = (Lock(file.file()), Read(file.file()));
                 Applying::Rereading(Rereading { lock, read, file, patch, commits, then })

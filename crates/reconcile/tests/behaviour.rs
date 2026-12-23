@@ -5,7 +5,7 @@ use file_ports::{Location, Text};
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::Branch;
 use grammar::Grammar;
-use number_ports::Ordinal;
+use number_ports::{Count, Ordinal};
 use reconcile::{Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
 use test_failure::{Drawn, Failed, Passed, Pattern};
 use timer_ports::Elapsed;
@@ -285,7 +285,7 @@ impl Placed {
     fn some() -> Drawn<Vec<Placed>> {
         Drawn::of((Drawn::chosen(Lane::VARIANTS.to_vec()), Drawn::chosen(Head::VARIANTS.to_vec())))
             .mapped(|(lane, head)| Placed { lane, head })
-            .many(0..=2)
+            .many(Count::new(2))
     }
 }
 
@@ -303,8 +303,8 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
 #[test]
 fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<Passed, Failed> {
     let cases = Drawn::of((
-        Opening::any().many(0..=2),
-        Ran::any().many(0..8),
+        Opening::any().many(Count::new(2)),
+        Ran::any().many(Count::new(7)),
         Drawn::<bool>::any(),
         Placed::some(),
         Placed::some(),

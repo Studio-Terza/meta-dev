@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::fmt::Display;
 use std::{io, slice};
 
 use console_ports::{Answer, Argument, Exit};
@@ -135,8 +136,8 @@ fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_i
     let held = Scoring::holding(&Held::tree());
     let [staged, refused] = [WALKED, NOWHERE].map(|root| Timed::staged(&held, &Location::from(root)));
     Passed::all([
-        Passed::equal(&staged?, &Walked::texts(&STAGES)),
-        Passed::equal(&refused?, &Walked::texts(&[FOUND, RAN])),
+        Passed::equal(&staged?, &Walked::texts(STAGES)),
+        Passed::equal(&refused?, &Walked::texts([FOUND, RAN])),
     ])
 }
 
@@ -144,7 +145,7 @@ fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_i
 fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<Passed, Failed> {
     let held = Scoring::holding(&Held::tree());
     let judged = Judged::read(&held, &Location::from(HERE), &[Location::from(WALKED)], Shown::Gate);
-    Passed::equal(judged.queries(), &Walked::texts(&[COUNTED, NAMED, TAKEN]))
+    Passed::equal(judged.queries(), &Walked::texts([COUNTED, NAMED, TAKEN]))
 }
 
 impl Walked {
@@ -157,8 +158,8 @@ impl Walked {
         Ok(complaint)
     }
 
-    fn texts(said: &[&str]) -> BTreeSet<Text> {
-        said.iter().map(|word| Text::from(*word)).collect()
+    fn texts(said: impl IntoIterator<Item: Display>) -> BTreeSet<Text> {
+        said.into_iter().map(|word| Text::told(&word)).collect()
     }
 }
 
@@ -179,8 +180,9 @@ fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names
     let read = scoring.held().find(|held| held.path == golden).ok_or("the gold is embedded beside its checkouts")?;
     let gold = Gold::read(&read.text)?;
     let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
-    let said = shown.collect::<Result<String, Failed>>()?;
-    Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
+    let said = shown.collect::<Result<Vec<Text>, Failed>>()?;
+    let expected = Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt")));
+    expected.checked(Text::default().separating(said))
 }
 
 impl Scoring {
@@ -188,7 +190,7 @@ impl Scoring {
         Holding::from(tree.held().map(|held| (held.path, held.text)).collect::<BTreeMap<Location, Text>>())
     }
 
-    fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<String, Failed> {
+    fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<Text, Failed> {
         let roots = [Location::from(HERE)];
         let flagged: BTreeMap<&Text, Families> = gold
             .commits(half)
@@ -203,15 +205,15 @@ impl Scoring {
         let tally = Scored::tally(&scored);
         let written = scored.iter().map(|each| Json::Compact.written(each)).chain([Json::Compact.written(&tally)]);
         let lines = written.map(|line| Ok(format!("{}\n", line?))).collect::<Result<String, Failed>>()?;
-        Ok(format!("--- {half}\n{lines}"))
+        Ok(Text::new(format!("--- {half}\n{lines}")))
     }
 }
 
 impl Linted {
-    fn said(holding: &Holding, fixture: &Location, flag: &str) -> String {
-        let lint = Lint::from_args(&[Argument::new(OsString::from(flag))]);
+    fn said(holding: &Holding, fixture: &Location, flag: impl Display) -> Text {
+        let lint = Lint::from_args(&[Argument::new(OsString::from(flag.to_string()))]);
         let told = lint.told(holding, &Root::new(fixture.clone()));
         let Answer { shown, complaint, code } = Answer::from(told.map(Answer::from));
-        format!("{code:?}\n--- out\n{shown}--- err\n{complaint}")
+        Text::told(&format_args!("{code:?}\n--- out\n{shown}--- err\n{complaint}"))
     }
 }

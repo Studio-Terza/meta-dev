@@ -67,8 +67,8 @@ struct Bound<'held> {
 struct Bindings(Arc<BTreeMap<Keyed, Vec<Binding>>>);
 
 #[derive(Clone, Copy, Debug)]
-struct Landed {
-    depth: usize,
+struct Landed<'names> {
+    names: &'names [Named],
     kind: Kind,
 }
 
@@ -253,16 +253,21 @@ impl Paths {
         Paths(grouped.into_iter().map(|(rooted, paths)| (rooted, paths.into_iter().collect())).collect())
     }
 
-    fn reaching(&self, rooted: &Item, names: &[Named], floor: usize, wanted: Space) -> Option<Landed> {
+    fn reaching<'names>(
+        &self,
+        rooted: &Item,
+        names: &'names [Named],
+        above: &[Named],
+        wanted: Space,
+    ) -> Option<Landed<'names>> {
         let known = self.0.get(rooted)?;
         let suits = |kind: &&Kind| match wanted {
             Space::Expanded => **kind == Kind::Macro,
             Space::Typed => **kind != Kind::Macro,
             Space::Either => true,
         };
-        let mut lengths = (floor..=names.len()).rev();
-        let landing = |depth: usize| known.get(names.get(..depth)?).filter(suits);
-        lengths.find_map(|depth| landing(depth).map(|kind| Landed { depth, kind: *kind }))
+        let mut inside = (above.len() + 1..=names.len()).rev().filter_map(|depth| names.get(..depth));
+        inside.find_map(|path| known.get(path).filter(suits).map(|kind| Landed { names: path, kind: *kind }))
     }
 }
 
@@ -398,7 +403,8 @@ impl Resolving {
     }
 
     fn kind(&self, rooted: &Item, names: &[Named], wanted: Space) -> Option<Kind> {
-        self.declared.named.reaching(rooted, names, names.len(), wanted).map(|landed| landed.kind)
+        let (_last, above) = names.split_last()?;
+        self.declared.named.reaching(rooted, names, above, wanted).map(|landed| landed.kind)
     }
 
     fn picked(&self, lookup: Lookup<'_>, wanted: Space) -> Option<Stepped> {
@@ -429,10 +435,9 @@ impl Resolving {
     fn landed(&self, binding: &Binding) -> Option<Vec<Named>> {
         let Binding { scope, written } = binding;
         let candidate: Vec<Named> = scope.modules.iter().chain(&written.names).cloned().collect();
-        let floor = scope.modules.len() + 1;
-        let known = [&self.declared.modules, &self.declared.named].into_iter();
-        let mut inside = known.filter_map(|paths| paths.reaching(&scope.rooted, &candidate, floor, Space::Either));
-        inside.next().map(|_known| candidate)
+        let known = [&self.declared.modules, &self.declared.named];
+        let inside = |paths: &Paths| paths.reaching(&scope.rooted, &candidate, &scope.modules, Space::Either).is_some();
+        known.into_iter().any(inside).then_some(candidate)
     }
 
     fn reached(&self, scope: &Scope, written: Written, wanted: Space) -> Reached {
@@ -451,15 +456,15 @@ impl Resolving {
     fn item(&self, object: &Item, reached: &Reached) -> Item {
         match reached {
             Reached::Inside { rooted, names } => {
-                let modules = self.declared.modules.reaching(rooted, names, 0, Space::Either);
-                let above = modules.map_or(0, |landed| landed.depth);
-                let whole = names.len() == above + 1;
+                let modules = self.declared.modules.reaching(rooted, names, &[], Space::Either);
+                let above = modules.map_or_default(|landed| landed.names);
+                let whole = names.len() == above.len() + 1;
                 let wanted = if whole { Space::from(object.kind()) } else { Space::Typed };
-                let named = self.declared.named.reaching(rooted, names, above + 1, wanted);
+                let named = self.declared.named.reaching(rooted, names, above, wanted);
                 let steps = (1..).zip(names).map(|(at, name)| {
                     let own = if at == names.len() { object.kind() } else { Kind::Term };
-                    let declared = named.filter(|landed| landed.depth == at).map(|landed| landed.kind);
-                    Step::of(if at <= above { Kind::Module } else { declared.unwrap_or(own) }, name)
+                    let declared = named.filter(|landed| landed.names.len() == at).map(|landed| landed.kind);
+                    Step::of(if at <= above.len() { Kind::Module } else { declared.unwrap_or(own) }, name)
                 });
                 rooted.stepping(steps)
             }

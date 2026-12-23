@@ -4,6 +4,7 @@ use file_ports::{Location, Text};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use grammar::test_log::TestLine;
+use number_ports::Count;
 use proptest::strategy::Strategy;
 use test_failure::{Bound, Drawn, Failed, Golden, Nesting, Passed, Pattern, Runs, Tree, Trials};
 
@@ -39,7 +40,7 @@ fn drawn_values_compose_into_every_shape_they_name() -> Result<Passed, Failed> {
     let nesting = Nesting { depth: Bound::new(3), size: Bound::new(8), branch: Bound::new(2) };
     let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(drawn.samples()?.into_iter().collect());
     let four = one(4);
-    let lengths: BTreeSet<usize> = one(7).many(2..=3).samples()?.iter().map(Vec::len).collect();
+    let lengths: BTreeSet<usize> = one(7).many(Count::new(2)).samples()?.iter().map(Vec::len).collect();
     let maybe: BTreeSet<Option<u8>> = one(7).maybe().samples()?.into_iter().collect();
     let paired: BTreeSet<(u8, u8)> = Drawn::of((one(1), one(2))).samples()?.into_iter().collect();
     let nested = seen(one(0).nested(nesting, |inner| inner.mapped(|below| below.saturating_add(1))))?;
@@ -48,7 +49,7 @@ fn drawn_values_compose_into_every_shape_they_name() -> Result<Passed, Failed> {
         Passed::equal(&seen(Drawn::either(vec![one(1), one(2)]))?, &BTreeSet::from([1, 2])),
         Passed::equal(&seen(one(3).mapped(|three| three * 2))?, &BTreeSet::from([6])),
         Passed::equal(&[seen(four.clone())?, seen(four)?], &[BTreeSet::from([4]), BTreeSet::from([4])]),
-        Passed::equal(&lengths, &BTreeSet::from([2, 3])),
+        Passed::equal(&lengths, &BTreeSet::from([0, 1, 2])),
         Passed::equal(&maybe, &BTreeSet::from([None, Some(7)])),
         Passed::equal(&paired, &BTreeSet::from([(1, 2)])),
         Passed::equal(

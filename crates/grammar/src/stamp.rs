@@ -38,7 +38,7 @@ impl Grammar for Stamp {
 
     fn parsed(text: &Text) -> Result<Stamp, Unread> {
         let Prefixed { token: Dated::Day(day), rest } = Whole::prefixed(text).ok_or(Unread)?;
-        let timed = rest == Text::default() || Whole::exactly::<Clock, 1>(&rest).is_some();
+        let timed = rest == Text::default() || Whole::sole::<Clock>(&rest).is_some();
         timed.then_some(Stamp { day }).ok_or(Unread)
     }
 }
@@ -48,7 +48,7 @@ impl Grammar for Short {
 
     fn parsed(text: &Text) -> Result<Short, Unread> {
         let Prefixed { token: Hex::Head(head), rest } = Whole::prefixed(text).ok_or(Unread)?;
-        let grouped = rest == Text::default() || Whole::exactly::<Groups, 1>(&rest).is_some();
+        let grouped = rest == Text::default() || Whole::sole::<Groups>(&rest).is_some();
         grouped.then_some(Short { head }).ok_or(Unread)
     }
 }

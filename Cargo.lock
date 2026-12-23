@@ -532,8 +532,8 @@ dependencies = [
  "file-ports",
  "invariants",
  "lint",
- "newtype",
  "newtype-derive",
+ "number-ports",
  "pipeline",
  "proptest",
  "strum",
@@ -757,6 +757,7 @@ dependencies = [
  "console-ports",
  "newtype",
  "newtype-derive",
+ "number-ports",
  "pipeline",
 ]
 
@@ -829,6 +830,7 @@ dependencies = [
  "json-ports",
  "newtype",
  "newtype-derive",
+ "number-ports",
  "pipeline",
  "port-core",
  "serde",
@@ -1474,6 +1476,7 @@ dependencies = [
  "json-ports",
  "newtype",
  "newtype-derive",
+ "number-ports",
  "proptest",
  "tempfile",
  "toml-ports",

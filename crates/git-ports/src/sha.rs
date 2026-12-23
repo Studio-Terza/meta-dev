@@ -4,7 +4,7 @@ use digest_ports::{Hexed, Unhexed};
 use newtype_derive::{Display, Parsed, Spelled};
 
 #[derive(Spelled, Parsed, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CommitSha(Hexed<20>);
+pub struct CommitSha(Hexed);
 
 impl FromStr for CommitSha {
     type Err = Unhexed;

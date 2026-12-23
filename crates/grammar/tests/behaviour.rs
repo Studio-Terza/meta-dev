@@ -1,5 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use std::fmt::Display;
+
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use grammar::Grammar;
@@ -112,8 +114,8 @@ struct Texts {
 struct Said;
 
 impl Said {
-    fn plain(plain: &Plain) -> String {
-        let spoken: Vec<String> = plain.ran().iter().map(Said::ran).collect();
+    fn plain(plain: &Plain) -> Text {
+        let spoken: Vec<Text> = plain.ran().iter().map(Said::ran).collect();
         let pushed: Vec<String> = plain.pushes().iter().map(|pushed| pushed.made(|at| format!("{at:?}"))).collect();
         let branched: Vec<String> =
             plain.branched().iter().map(|branched| format!("{} {:?}", branched.branch, branched.directory)).collect();
@@ -121,37 +123,39 @@ impl Said {
             plain.edits().iter().map(|edited| edited.made(|edit, at| format!("{edit:?} {at:?}"))).collect();
         let named: Vec<String> = plain.named().iter().map(Target::to_string).collect();
         plain.ending(|ended| {
-            format!(
+            Text::told(&format_args!(
                 "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended:?} {:?} {:?} {:?}",
                 plain.unruled().len(),
                 plain.interpreted().len(),
                 plain.merges().len()
-            )
+            ))
         })
     }
 
-    fn ran(ran: &Ran) -> String {
-        format!("{} {:?}", ran.program, ran.said(Text::clone))
+    fn ran(ran: &Ran) -> Text {
+        Text::told(&format_args!("{} {:?}", ran.program, ran.said(Text::clone)))
     }
 
-    fn worktree(worktree: &Worktree) -> String {
-        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(ToString::to_string)))
+    fn worktree(worktree: &Worktree) -> Text {
+        worktree.made(|path, head, branch| {
+            Text::told(&format_args!("{path} {head:?} {:?}", branch.map(ToString::to_string)))
+        })
     }
 }
 
 #[derive(Debug)]
-struct Lexed<'texts>(&'static str, &'texts [Text]);
+struct Lexed<'texts, Named>(Named, &'texts [Text]);
 
-impl Lexed<'_> {
-    fn shown(&self, read: impl Fn(&Text) -> String) -> impl Iterator<Item = String> {
-        self.1.iter().map(move |text| format!("{} {text:?}: {}", self.0, read(text)))
+impl<Named: Display> Lexed<'_, Named> {
+    fn shown<Spelled: Display>(&self, read: impl Fn(&Text) -> Spelled) -> impl Iterator<Item = Text> {
+        self.1.iter().map(move |text| Text::told(&format_args!("{} {text:?}: {}", self.0, read(text))))
     }
 }
 
 #[test]
 fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, Failed> {
     let texts: Texts = Goldens::tree().cases(&Location::from("texts.toml"))?;
-    let shown: Vec<String> = Lexed("bare", &texts.bare)
+    let shown: Vec<Text> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
             let each: Vec<String> = Cited::each(text).iter().map(ToString::to_string).collect();
@@ -218,7 +222,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         }))
         .chain(Lexed("worktrees", &texts.worktrees).shown(|text| {
             let worktrees = Worktrees::read(text);
-            let listed: Vec<String> = worktrees.iter().flat_map(Worktrees::listed).map(Said::worktree).collect();
+            let listed: Vec<Text> = worktrees.iter().flat_map(Worktrees::listed).map(Said::worktree).collect();
             format!("{listed:?}")
         }))
         .chain(Lexed("prose", &texts.prose).shown(|text| {
@@ -235,5 +239,5 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
                 .shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.made(Location::clone)))),
         )
         .collect();
-    Goldens::tree().golden(&Location::from("lexed.txt")).checked(shown.join("\n"))
+    Goldens::tree().golden(&Location::from("lexed.txt")).checked(Text::from("\n").separating(shown))
 }

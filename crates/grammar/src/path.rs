@@ -20,7 +20,7 @@ impl Grammar for WorkPath {
     type Unread = Unread;
 
     fn parsed(text: &Text) -> Result<WorkPath, Unread> {
-        Whole::exactly(text).map(|[Stepped::Steps(steps)]| WorkPath(steps)).ok_or(Unread)
+        Whole::sole(text).map(|Stepped::Steps(steps)| WorkPath(steps)).ok_or(Unread)
     }
 }
 

@@ -4,7 +4,6 @@ use file_ports::Location;
 use invariants::Ignoring;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::Measure;
-use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{ImplItem, Item, TraitItem};
@@ -46,19 +45,8 @@ impl Cited {
 }
 
 impl Spans {
-    fn spanned(&mut self, idents: &[Option<&Ident>], whole: &impl Spanned) {
-        let named = idents.iter().flatten();
-        let extents = named.map(|ident| Extent { named: Named::from(*ident), lines: Line::spanning(whole.span()) });
-        self.0.joining(extents.collect());
-    }
-
-    fn implemented(&mut self, headed: impl IntoIterator<Item = Leaves>, whole: &impl Spanned) {
-        let extents = headed.into_iter().filter_map(|leaves| match &leaves.written.first()?.made {
-            Constructor::Named(spelling) => {
-                Some(Extent { named: spelling.last()?.clone(), lines: Line::spanning(whole.span()) })
-            }
-            Constructor::Builtin(_) => None,
-        });
+    fn spanned(&mut self, names: impl IntoIterator<Item = Named>, whole: &impl Spanned) {
+        let extents = names.into_iter().map(|named| Extent { named, lines: Line::spanning(whole.span()) });
         self.0.joining(extents.collect());
     }
 }
@@ -66,23 +54,31 @@ impl Spans {
 impl<'ast> Visit<'ast> for Spans {
     fn visit_item(&mut self, item: &'ast Item) {
         visit::visit_item(self, item);
-        match item {
-            Item::Const(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Enum(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Fn(named) => self.spanned(&[Some(&named.sig.ident)], item),
-            Item::Macro(named) => self.spanned(&[named.ident.as_ref()], item),
-            Item::Mod(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Static(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Struct(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Trait(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Type(named) => self.spanned(&[Some(&named.ident)], item),
-            Item::Union(named) => self.spanned(&[Some(&named.ident)], item),
+        let ident = match item {
+            Item::Const(named) => Some(&named.ident),
+            Item::Enum(named) => Some(&named.ident),
+            Item::Fn(named) => Some(&named.sig.ident),
+            Item::Macro(named) => named.ident.as_ref(),
+            Item::Mod(named) => Some(&named.ident),
+            Item::Static(named) => Some(&named.ident),
+            Item::Struct(named) => Some(&named.ident),
+            Item::Trait(named) => Some(&named.ident),
+            Item::Type(named) => Some(&named.ident),
+            Item::Union(named) => Some(&named.ident),
+            _ => None,
+        };
+        let headed = match item {
             Item::Impl(block) => {
                 let worn = block.trait_.as_ref().map(|(_, path, _)| Leaves::from(path));
-                self.implemented([Leaves::from(&*block.self_ty)].into_iter().chain(worn), item);
+                [Leaves::from(&*block.self_ty)].into_iter().chain(worn).collect()
             }
-            _ => {}
-        }
+            _ => Vec::new(),
+        };
+        let heads = headed.iter().filter_map(|leaves| match &leaves.written.first()?.made {
+            Constructor::Named(spelling) => spelling.last().cloned(),
+            Constructor::Builtin(_) => None,
+        });
+        self.spanned(ident.map(Named::from).into_iter().chain(heads), item);
     }
 
     fn visit_impl_item(&mut self, member: &'ast ImplItem) {
@@ -92,7 +88,7 @@ impl<'ast> Visit<'ast> for Spans {
             ImplItem::Type(named) => Some(&named.ident),
             _ => None,
         };
-        self.spanned(&[ident], member);
+        self.spanned(ident.map(Named::from), member);
         visit::visit_impl_item(self, member);
     }
 
@@ -103,7 +99,7 @@ impl<'ast> Visit<'ast> for Spans {
             TraitItem::Type(named) => Some(&named.ident),
             _ => None,
         };
-        self.spanned(&[ident], member);
+        self.spanned(ident.map(Named::from), member);
         visit::visit_trait_item(self, member);
     }
 }
