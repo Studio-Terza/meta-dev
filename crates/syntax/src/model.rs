@@ -976,6 +976,24 @@ impl<'tree> UseLeaf<'tree> {
         });
         levels.flatten().filter_map(Under::leaf).collect()
     }
+
+    pub(crate) fn spelling(&self, item: Use<'_>) -> Spelling {
+        let outer = UseLeaf::outer(self.end.original);
+        let named: Vec<Name<'tree>> = self.path.iter().copied().chain(outer).collect();
+        Spelling {
+            line: named.last().map_or(item.line(), |last| last.line()),
+            names: named.into_iter().map(Name::text).collect(),
+            rooting: item.rooting(),
+        }
+    }
+
+    pub(crate) fn bound(&self) -> Option<Name<'tree>> {
+        UseLeaf::outer(self.end.bound).or_else(|| self.path.last().copied())
+    }
+
+    fn outer(end: Option<Name<'tree>>) -> Option<Name<'tree>> {
+        end.filter(|name| name.known() != Some(Known::Own))
+    }
 }
 
 impl Path<'_> {

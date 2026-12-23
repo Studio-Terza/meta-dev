@@ -5,6 +5,7 @@ use pipeline::Measure;
 
 use crate::claims::{Anchor, Grain, Item, Kind, Mark, Relation, Trim};
 use crate::finding::Finding;
+use crate::program::Program;
 use crate::resolved::{Resolved, Row};
 use crate::workspace::{Package, Stage};
 
@@ -31,11 +32,25 @@ impl PortModel {
     const FIX: &'static str = "confine it to one port crate that wraps it in our own types, and depend on that crate";
     const LEAK_FIX: &'static str = "wrap what callers need in the port's own types instead of re-exporting the library";
 
-    pub(crate) fn judged(resolved: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+    pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let resolved = &program.graph;
         let by_name: BTreeMap<Item, &Arc<Package>> =
             packages.iter().map(|package| (package.krate(), package)).collect();
         let namings: Vec<Naming<'_>> = PortModel::namings(resolved, &by_name).collect();
-        let shared = PortModel::shared(&namings, &by_name, packages);
+        let signed = namings.iter().map(|naming| ForeignFact {
+            foreign: naming.foreign.crated(Grain::Whole),
+            package: naming.package.krate(),
+        });
+        let spoken = program.bodies.heard().flat_map(|speech| {
+            let declaring = by_name.get(&speech.filing.krate);
+            let named = speech.claims.iter().filter_map(move |claim| {
+                let package = declaring?;
+                let foreign = package.declares(&claim.object)?;
+                Some(ForeignFact { foreign, package: package.krate() })
+            });
+            named.collect::<Vec<ForeignFact>>()
+        });
+        let shared = PortModel::shared(signed.chain(spoken), &by_name, packages);
         let leaked = namings.iter().filter_map(|naming| PortModel::exported(resolved, naming.row).map(|_| naming)).map(
             |naming| {
                 let said = format_args!("pub use of {}", naming.foreign.shown());
@@ -58,22 +73,17 @@ impl PortModel {
         named.filter_map(|row| {
             resolved.item(row.subject).trimmed(Trim::Unmarked).kinded(Kind::Module).map(|_module| ())?;
             let package = by_name.get(&resolved.filing(row.file).krate).copied()?;
-            let foreign = resolved.item(row.object).crated(Grain::Whole);
-            let declared = package.dependencies.iter().any(|dependency| dependency.krate == foreign);
-            let outside = declared.then(|| resolved.item(row.object))?;
-            Some(Naming { foreign: outside, package, row })
+            let foreign = resolved.item(row.object);
+            package.declares(foreign)?;
+            Some(Naming { foreign, package, row })
         })
     }
 
     fn shared<'held>(
-        namings: &[Naming<'held>],
+        named: impl Iterator<Item = ForeignFact>,
         by_name: &BTreeMap<Item, &'held Arc<Package>>,
         packages: &'held [Arc<Package>],
     ) -> Vec<Finding> {
-        let named = namings.iter().map(|naming| ForeignFact {
-            foreign: naming.foreign.crated(Grain::Whole),
-            package: naming.package.krate(),
-        });
         let staged = named.map(|fact| {
             let stage = by_name.get(&fact.package).map_or(Stage::Run, |package| package.stage(packages));
             BTreeMap::from([((fact.foreign, stage), BTreeSet::from([fact.package]))])

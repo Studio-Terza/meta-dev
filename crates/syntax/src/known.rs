@@ -17,6 +17,8 @@ pub(crate) enum Known {
     MacroRules,
     Main,
     Name,
+    #[strum(serialize = "self")]
+    Own,
     Path,
     ProcMacro,
     ProcMacroAttribute,

@@ -28,9 +28,9 @@ const SAID: &str = "pub struct Held;\n";
 const NOWHERE: &str = "nowhere";
 const FOUND: &str = "find";
 const RAN: &str = "run";
-const STAGES: [&str; 13] = [
-    "afford", "claim", "find", "gather", "intern", "judge", "parse", "read", "reduce", "resolve", "run", "state",
-    "visit",
+const STAGES: [&str; 14] = [
+    "afford", "claim", "find", "gather", "intern", "judge", "parse", "read", "reduce", "resolve", "run", "speak",
+    "state", "visit",
 ];
 const COUNTED: &str = "SELECT count(*) AS counted FROM people";
 const NAMED: &str = "SELECT name FROM people WHERE id = ?1";

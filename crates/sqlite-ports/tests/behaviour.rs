@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
-use test_failure::{Drawn, Embedded, Failed, Passed};
+use test_failure::{Drawn, Embedded, Failed, Passed, Scratch};
 
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
@@ -18,7 +18,6 @@ use store_derive::{Schema, Statement};
 use store_ports::{
     Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written,
 };
-use tempfile::TempDir;
 use timer_ports::Wall;
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Read, SessionId, TaskId, Trigger, Uuid};
 
@@ -96,16 +95,16 @@ struct Altered;
 struct Goldens;
 
 struct Place {
-    directory: TempDir,
+    directory: Scratch,
 }
 
 impl Place {
-    fn new() -> Result<Place, std::io::Error> {
-        TempDir::new().map(|directory| Place { directory })
+    fn new() -> Result<Place, Failed> {
+        Scratch::made().map(|directory| Place { directory })
     }
 
     fn store(&self) -> Location {
-        Location::from(self.directory.path()).join(".meta").join("design.sqlite")
+        self.directory.root().join(".meta").join("design.sqlite")
     }
 
     fn shelved(folder: &Location) -> Result<Vec<Location>, Failed> {

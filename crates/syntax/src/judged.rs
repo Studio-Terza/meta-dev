@@ -83,7 +83,7 @@ impl Judging<'_> {
                 let queries = facts.store_queries.asked();
                 let resolved = facts.resolved(&mut spent);
                 let families = match shown {
-                    Shown::Families => Families::of(&resolved),
+                    Shown::Families => Families::of(&resolved.graph),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
                 let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));

@@ -163,6 +163,11 @@ impl Package {
         }
     }
 
+    pub(crate) fn declares(&self, named: &Item) -> Option<Item> {
+        let mut declared = self.dependencies.iter().map(|dependency| &dependency.krate);
+        declared.find(|krate| krate.sibling(named).is_some()).cloned()
+    }
+
     pub(crate) fn built_over(&self) -> impl Iterator<Item = Item> {
         self.expands_with.iter().map(|name| Item::krate(name))
     }

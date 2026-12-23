@@ -11,7 +11,7 @@ use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype_derive::{Deserialize, Display, Newtype};
 use port_core::Run;
-use test_failure::{Embedded, Failed, Passed, Tree};
+use test_failure::{Embedded, Failed, Passed, Scratch, Tree};
 use timer_ports::Timeout;
 use transcript_ports::ProjectSlug;
 
@@ -190,8 +190,8 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
 
 #[test]
 fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let Placed { home, at, transcripts, .. } = Placed::made(&Location::from(scratch.path()))?;
+    let scratch = Scratch::made()?;
+    let Placed { home, at, transcripts, .. } = Placed::made(&scratch.root())?;
     let session = "11111111-2222-3333-4444-555555555555";
     let said = |uuid: &str| {
         format!(
@@ -215,8 +215,8 @@ fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_give
 #[test]
 fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and_says_what_it_measured()
 -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let Placed { home, at, record, planted, recalled, .. } = Placed::made(&Location::from(scratch.path()))?;
+    let scratch = Scratch::made()?;
+    let Placed { home, at, record, planted, recalled, .. } = Placed::made(&scratch.root())?;
     Disk.write(&planted, Bytes::from("{\"through\":null,\"nodes\":[]}"))?;
     Disk.write(&recalled, Bytes::default())?;
     let ran = |word: &str| {

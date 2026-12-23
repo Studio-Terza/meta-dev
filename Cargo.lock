@@ -468,7 +468,6 @@ dependencies = [
  "pipeline",
  "proptest",
  "serde",
- "tempfile",
  "test-failure",
  "thiserror",
 ]
@@ -623,7 +622,6 @@ dependencies = [
  "newtype-derive",
  "port-core",
  "serde",
- "tempfile",
  "test-failure",
  "timer-ports",
 ]
@@ -821,7 +819,6 @@ dependencies = [
  "store-ports",
  "strum",
  "syntax",
- "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -1316,7 +1313,6 @@ dependencies = [
  "serde",
  "store-derive",
  "store-ports",
- "tempfile",
  "test-failure",
  "timer-ports",
  "transcript-ports",
@@ -1447,6 +1443,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "proptest",
+ "tempfile",
  "toml-ports",
 ]
 

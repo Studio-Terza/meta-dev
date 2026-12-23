@@ -5,8 +5,8 @@ use rayon::prelude::*;
 use syn::Macro;
 use syn::visit::{self, Visit};
 
+use crate::bodies::Bodies;
 use crate::budget::{Budget, TestBudget};
-
 use crate::claims::{Claimed, Claims};
 use crate::expansion::{Expansion, Phase};
 use crate::finding::{Finding, Findings};
@@ -19,7 +19,7 @@ use crate::lints::{
     TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
-use crate::resolved::Resolved;
+use crate::program::Program;
 use crate::source::Source;
 use crate::spent::{Spent, Stage};
 use crate::workspace::Package;
@@ -181,6 +181,7 @@ macro_rules! lineup {
         [$($stating:ident: $states:ty),* $(,)?]
         [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
         [$($judge:ty),* $(,)?]
+        [$($hears:ty),* $(,)?]
     ) => {
         #[derive(Debug)]
         pub(crate) struct Lineup<$life> {
@@ -237,6 +238,7 @@ macro_rules! lineup {
                     $(<$reads as Lint<$life>>::HEADLINE,)*
                     $(<$states as Lint<$life>>::HEADLINE,)*
                     $(<$judge>::HEADLINE,)*
+                    $(<$hears>::HEADLINE,)*
                 ]
             }
 
@@ -273,17 +275,19 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn resolved(&self, spent: &mut Spent) -> Resolved {
-                Resolved::of(&self.claimed, spent)
+            pub(crate) fn resolved(&self, spent: &mut Spent) -> Program {
+                Program::of(&self.claimed, &self.bodies, spent)
             }
 
-            pub(crate) fn judged<$life>(graph: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+            pub(crate) fn judged<$life>(program: &Program, packages: &$life [Arc<Package>]) -> Vec<Finding> {
                 let judges = [
                     $(Judge::reading(<$reads as Graph<$life>>::judged),)*
                     $(Judge::reading(<$states as Graph<$life>>::judged),)*
                     $(Judge::reading(<$judge>::judged),)*
                 ];
-                judges.par_iter().flat_map_iter(|judge| judge.judged(graph, packages)).collect()
+                let hearers = [$(Judge::reading(<$hears>::heard),)*];
+                let read = judges.par_iter().flat_map_iter(|judge| judge.judged(&program.graph, packages));
+                read.chain(hearers.par_iter().flat_map_iter(|judge| judge.judged(program, packages))).collect()
             }
 
             pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Findings {
@@ -315,6 +319,7 @@ macro_rules! walker {
         stating $stating:tt
         reports $reports:tt
         judges $judges:tt
+        hearing $hearing:tt
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $read:ident $hook:ident $left:ident),* $(,)?]
         barrier [$($barred:ident($barred_node:ty) $barred_read:ident $barred_hook:ident $barred_left:ident),* $(,)?]
@@ -322,7 +327,7 @@ macro_rules! walker {
             $($gated_visit:ident($gated_node:ty) $gated_read:ident $gated_hook:ident $gated_left:ident),* $(,)?
         ]
     ) => {
-        lineup!($life $lints $graph $stating $reports $judges);
+        lineup!($life $lints $graph $stating $reports $judges $hearing);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -459,11 +464,15 @@ nodes!(walker {
     ]
     reports [
         store_queries: StoreQueries => QueryFacts,
+        bodies: Bodies<'file> => Claimed,
     ]
     judges [
-        PortModel,
         TraitBoundParams,
         NoSpills,
         TargetOptouts,
+    ]
+    hearing [
+        PortModel,
+        PortClaims,
     ]
 });

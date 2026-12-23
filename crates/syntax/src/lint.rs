@@ -9,18 +9,18 @@ use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Judge {
-    reads: fn(&Resolved, &[Arc<Package>]) -> Vec<Finding>,
+#[derive(Debug)]
+pub(crate) struct Judge<Read> {
+    reads: fn(&Read, &[Arc<Package>]) -> Vec<Finding>,
 }
 
-impl Judge {
-    pub(crate) fn reading(reads: fn(&Resolved, &[Arc<Package>]) -> Vec<Finding>) -> Judge {
+impl<Read> Judge<Read> {
+    pub(crate) fn reading(reads: fn(&Read, &[Arc<Package>]) -> Vec<Finding>) -> Judge<Read> {
         Judge { reads }
     }
 
-    pub(crate) fn judged(self, graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
-        (self.reads)(graph, packages)
+    pub(crate) fn judged(&self, read: &Read, packages: &[Arc<Package>]) -> Vec<Finding> {
+        (self.reads)(read, packages)
     }
 }
 

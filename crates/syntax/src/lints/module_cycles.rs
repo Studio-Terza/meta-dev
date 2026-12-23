@@ -9,7 +9,7 @@ use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Wr
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Macro, Module, Name, Reach, Restricted, Rooting, Taken, Use};
+use crate::model::{Macro, Module, Name, Reach, Restricted, Spelling, Taken, Use};
 use crate::resolved::{Resolved, Row};
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
@@ -77,8 +77,9 @@ impl ModuleCycles<'_> {
         }
     }
 
-    fn named(&self, rooting: Rooting, segments: &[String], binds: Binding, line: Line, reach: Reach) -> Vec<Claim> {
-        let claims = self.opened.spelling(rooting, segments).map(|reached| {
+    fn named(&self, spelling: &Spelling, binds: Binding, reach: Reach) -> Vec<Claim> {
+        let line = spelling.line;
+        let claims = self.opened.spelling(spelling.rooting, &spelling.names).map(|reached| {
             let item = self.source.item(Kind::Term, &reached.names);
             let anchor = Anchor::Written(reached.writing);
             let naming = |module: Item| Claim::new(module, Relation::Names(anchor), item.clone(), line);
@@ -187,18 +188,11 @@ impl Hooks for ModuleCycles<'_> {
             .leaves()
             .iter()
             .flat_map(|leaf| {
-                let end = leaf.end.original.filter(|ident| *ident != Written::OWN);
-                let last = end.or_else(|| leaf.path.last().copied());
-                let own = leaf.end.original.filter(|ident| *ident == Written::OWN);
-                let renamed = leaf.end.bound.filter(|ident| *ident != Written::OWN);
-                let bound = renamed.or(own.and(leaf.path.last().copied()));
-                let line = last.map_or(item.line(), Name::line);
-                let segments: Vec<String> = leaf.path.iter().copied().chain(end).map(Name::text).collect();
                 let binds = match leaf.taken {
                     Taken::Whole => Binding::Whole,
-                    Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
+                    Taken::Named => leaf.bound().map(Name::text).map_or(Binding::Nothing, Binding::Named),
                 };
-                self.named(item.rooting(), &segments, binds, line, item.visibility().reach())
+                self.named(&leaf.spelling(item), binds, item.visibility().reach())
             })
             .collect();
         self.claims.gathering(namings);
@@ -206,11 +200,8 @@ impl Hooks for ModuleCycles<'_> {
     }
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-        let segments = path.spelled();
-        let qualified = Some(&segments).filter(|spelled| spelled.len() > 1);
-        let line = path.names().next().map_or_default(Name::line);
-        let naming = qualified
-            .map_or_default(|spelled| self.named(path.rooting(), spelled, Binding::Nothing, line, Reach::Internal));
+        let qualified = Some(Spelling::from(path)).filter(|spelling| spelling.names.len() > 1);
+        let naming = qualified.map_or_default(|spelling| self.named(&spelling, Binding::Nothing, Reach::Internal));
         self.claims.gathering(naming);
         Descent::Into
     }

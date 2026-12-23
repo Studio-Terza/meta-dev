@@ -4,12 +4,13 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Place, Relation, Step};
+use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Mark, Place, Relation, Step};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
+use crate::program::Program;
 use crate::resolved::{Filing, Id, Resolved};
 use crate::source::Source;
 use crate::workspace::{Claim, Claimed, Package};
@@ -33,10 +34,16 @@ struct Marker {
     key: Known,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Use {
+    namer: Id,
+    place: Place,
+}
+
 #[derive(Debug)]
 struct Seen<'graph> {
     graph: &'graph Resolved,
-    used: BTreeMap<&'graph Item, BTreeMap<Id, BTreeSet<Place>>>,
+    used: BTreeMap<&'graph Item, BTreeMap<Id, Vec<Use>>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,6 +153,25 @@ impl<'file> Graph<'file> for PortClaims {
     }
 }
 
+impl PortClaims {
+    pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let heard = program.bodies.heard().flat_map(|speech| {
+            let own = &speech.filing.krate;
+            let foreign = speech.claims.iter().filter(|claim| claim.object.sibling(own).is_none());
+            foreign.flat_map(|uttered| {
+                let others = packages.iter().filter(|package| package.krate() != *own);
+                let held = others.flat_map(|package| package.claims.iter().map(move |claim| (package, claim)));
+                let met = held.filter(|(_package, claim)| claim.spoken(uttered).is_some());
+                met.map(|(package, claim)| {
+                    let said = format_args!("names {}, which {} claims", claim.name, package.name);
+                    uttered.line.found(said, PortClaims::SOLE).in_file(PortClaims::HEADLINE, &speech.filing.path)
+                })
+            })
+        });
+        heard.collect()
+    }
+}
+
 impl<'graph> Seen<'graph> {
     fn of(graph: &'graph Resolved) -> Seen<'graph> {
         let named = graph.stated(Relation::Names(Anchor::Known)).chain(graph.stated(Relation::Binds(Anchor::Known)));
@@ -156,15 +182,18 @@ impl<'graph> Seen<'graph> {
         });
         let used = outward.map(|row| {
             let Filing { krate, place, .. } = graph.filing(row.file);
-            BTreeMap::from([(krate, BTreeMap::from([(row.object, BTreeSet::from([*place]))]))])
+            BTreeMap::from([(krate, BTreeMap::from([(row.object, vec![Use { namer: row.subject, place: *place }])]))])
         });
         Seen { graph, used: Measure::total(used) }
     }
 
     fn naming(&self, package: &Package, claim: &Claim) -> impl Iterator<Item = Place> {
         let used = self.used.get(&package.krate()).into_iter().flatten();
-        let met = used.filter(|(id, _places)| claim.meets(self.graph.item(**id)).is_some());
-        met.flat_map(|(_id, places)| places.iter().copied())
+        used.flat_map(|(named, uses)| {
+            let reached = self.graph.item(*named);
+            let met = uses.iter().filter(|held| claim.meets(self.graph.item(held.namer), reached).is_some());
+            met.map(|held| held.place)
+        })
     }
 
     fn holders(&self, claim: &Claim, packages: &[Arc<Package>]) -> Vec<String> {
@@ -180,7 +209,24 @@ impl<'graph> Seen<'graph> {
 }
 
 impl Claim {
-    fn meets<'item>(&self, item: &'item Item) -> Option<&'item Item> {
+    fn spoken<'item>(&self, stated: &'item Stated) -> Option<&'item Item> {
+        match self.claimed {
+            Claimed::Crates | Claimed::Programs => None,
+            Claimed::Protocols => self.meets(&stated.subject, &stated.object),
+        }
+    }
+
+    fn meets<'item>(&self, subject: &Item, named: &'item Item) -> Option<&'item Item> {
+        self.reaches(named).or_else(|| {
+            subject.holds(Mark::UsedWhole)?;
+            let krate = named.crated(Grain::Whole).shown().to_owned();
+            let glob: Vec<String> = [krate].into_iter().chain(named.spelled(Grain::Whole)).collect();
+            let wanted = Path::parsed(&self.name)?;
+            wanted.get(..glob.len()).filter(|under| *under == glob.as_slice()).map(|_under| named)
+        })
+    }
+
+    fn reaches<'item>(&self, item: &'item Item) -> Option<&'item Item> {
         match self.claimed {
             Claimed::Crates => Some(item).filter(|reached| reached.crated(Grain::Whole) == Item::krate(&self.name)),
             Claimed::Programs => item.kinded(Kind::Program)?.named(&self.name),

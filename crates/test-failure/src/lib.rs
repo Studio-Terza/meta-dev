@@ -16,6 +16,7 @@ use proptest::sample::select;
 use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union, ValueTree};
 use proptest::string::string_regex;
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
+use tempfile::TempDir;
 use toml_ports::Toml;
 
 #[derive(Debug)]
@@ -75,6 +76,9 @@ struct Root(Location);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pattern(&'static str);
+
+#[derive(Debug)]
+pub struct Scratch(TempDir);
 
 #[derive(Debug)]
 struct Machine;
@@ -141,6 +145,17 @@ impl Tree {
         let shown = Shown::said(held);
         let vetted: &str = Machine::unleaked(relative, &shown)?.read();
         Ok(Toml::read(vetted)?)
+    }
+}
+
+impl Scratch {
+    pub fn made() -> Result<Scratch, Failed> {
+        Ok(Scratch(TempDir::new()?))
+    }
+
+    #[must_use]
+    pub fn root(&self) -> Location {
+        Location::from(self.0.path())
     }
 }
 

@@ -8,7 +8,7 @@ use newtype_derive::Newtype;
 use pipeline::Measure;
 use rayon::prelude::*;
 
-use crate::claims::{Anchor, Claim, Claimed, Filed, Item, Kind, Mark, Place, Relation, Trim};
+use crate::claims::{Anchor, Claim, Filed, Item, Kind, Mark, Place, Relation, Trim};
 use crate::finding::Line;
 use crate::resolving::Resolving;
 use crate::spent::{Spent, Stage};
@@ -105,6 +105,12 @@ struct Affordances {
     fields: Fields,
 }
 
+impl Filing {
+    pub(crate) fn of(filed: &Filed<'_>) -> Filing {
+        Filing { path: filed.shown(), place: filed.place(), krate: filed.krate(), compiled: filed.compiled().cloned() }
+    }
+}
+
 impl Affordances {
     fn of(resolved: &Resolved) -> Affordances {
         let declares = || resolved.stated(Relation::Declares);
@@ -185,18 +191,8 @@ impl Edge {
 }
 
 impl Resolved {
-    pub(crate) fn of(claimed: &Claimed, spent: &mut Spent) -> Resolved {
-        let files: Vec<Filed<'_>> = claimed.files().collect();
-        let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
-        let filings: Vec<Filing> = files
-            .iter()
-            .map(|filed| Filing {
-                path: filed.shown(),
-                place: filed.place(),
-                krate: filed.krate(),
-                compiled: filed.compiled().cloned(),
-            })
-            .collect();
+    pub(crate) fn of(files: &[Filed<'_>], resolving: &Resolving, spent: &mut Spent) -> Resolved {
+        let filings: Vec<Filing> = files.iter().map(Filing::of).collect();
         let stated: Vec<Stated> = spent.timed(Stage::Resolve, || {
             let numbered = files.par_iter().enumerate();
             let held = numbered.flat_map_iter(|(at, filed)| {

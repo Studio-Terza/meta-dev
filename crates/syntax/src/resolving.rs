@@ -251,6 +251,10 @@ impl Resolving {
         Resolving { bindings: named.bindings.widened(globs), declared: named.declared }
     }
 
+    pub(crate) fn within(self, bodies: &[Filed<'_>]) -> Resolving {
+        Resolving { bindings: self.bindings.widened(Bindings::of(bodies).scoped), declared: self.declared }
+    }
+
     pub(crate) fn stated(&self, filed: &Filed<'_>) -> Vec<Claim> {
         let own = Scope::own(filed);
         let stated: Vec<Claim> = filed.claims.held().map(|claim| self.stating(&own.of(claim), claim)).collect();

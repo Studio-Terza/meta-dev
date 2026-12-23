@@ -51,6 +51,8 @@ pub(crate) enum Stage {
     Intern,
     #[strum(message = "read every type's affordances off the graph, once for every judge")]
     Afford,
+    #[strum(message = "resolve what each body names, beside the graph")]
+    Speak,
     #[strum(message = "read the claims every graph lint states")]
     Judge,
     #[strum(message = "join the graph lints' facts")]

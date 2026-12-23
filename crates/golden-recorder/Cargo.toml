@@ -28,7 +28,6 @@ serde.workspace = true
 [dev-dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
 port-core = { path = "../port-core" }
-tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 

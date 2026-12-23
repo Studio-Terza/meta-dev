@@ -40,7 +40,6 @@ variant-ports = { path = "../variant-ports" }
 failure-derive = { path = "../failure-derive" }
 port-core = { path = "../port-core" }
 serde.workspace = true
-tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 transcript-ports = { path = "../transcript-ports" }
 

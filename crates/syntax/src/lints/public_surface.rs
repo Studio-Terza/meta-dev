@@ -6,7 +6,7 @@ use file_ports::Location;
 
 use pipeline::{Edges, Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Place, Relation};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Place, Relation, Step};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
@@ -22,6 +22,7 @@ use crate::workspace::Package;
 pub(crate) enum Reader {
     Neither,
     Own,
+    Quoted,
     Tests,
     Shipped,
 }
@@ -74,21 +75,28 @@ impl Reader {
         match (self, vantage) {
             (Reader::Own, Vantage::Foreign) => Reader::Neither,
             (Reader::Tests, Vantage::Owned) => Reader::Own,
-            (Reader::Neither | Reader::Own | Reader::Tests | Reader::Shipped, _) => self,
+            (Reader::Neither | Reader::Own | Reader::Quoted | Reader::Tests | Reader::Shipped, _) => self,
         }
     }
 
     fn counts(self, class: Reader) -> Option<Reader> {
-        let read = class != Reader::Neither && (self == class || self == Reader::Own);
+        let whole = matches!(self, Reader::Own | Reader::Quoted);
+        let read = class != Reader::Neither && (self == class || whole);
         read.then_some(self)
+    }
+
+    fn of(place: Place, reached: &Named) -> Reader {
+        match (Reader::from(place), reached.kind()) {
+            (Reader::Shipped, Kind::Macro) => Reader::Quoted,
+            (reader, _named) => reader,
+        }
     }
 }
 
 impl PublicSurface<'_> {
-    fn sighting(&self, first: Option<&Named>, reached: String, line: Line) -> Option<Claim> {
-        let foreign = first.filter(|named| Some(*named) != self.own_crate.as_ref())?;
-        let seen = foreign.below(Kind::Term, &[reached]);
-        Some(self.source.states(Relation::Mentions, seen, line))
+    fn sighting(&self, krate: &str, reached: Step, line: Line) -> Option<Claim> {
+        let foreign = Some(Named::krate(krate)).filter(|named| Some(named) != self.own_crate.as_ref())?;
+        Some(self.source.states(Relation::Mentions, foreign.stepping([reached]), line))
     }
 
     fn exports(&mut self, krate: &Named, items: Items<'_>) {
@@ -169,7 +177,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-        let first = path.names().next().map(|named| Named::krate(&named.text()));
+        let first = path.names().next().map_or_default(Name::text);
         let interface: Vec<Claim> = self.own_crate.as_ref().zip(self.holder()).map_or_default(|(krate, named)| {
             let holding = krate.below(Kind::Type, &[named]);
             let mentioned = path.names().map(|held| krate.below(Kind::Term, &[held.text()]));
@@ -178,7 +186,7 @@ impl Hooks for PublicSurface<'_> {
         let sightings: Vec<Claim> = path
             .names()
             .skip(1)
-            .filter_map(|named| self.sighting(first.as_ref(), named.text(), named.line()))
+            .filter_map(|named| self.sighting(&first, Step::of(Kind::Term, &named.text()), named.line()))
             .chain(interface)
             .collect();
         self.claims.gathering(sightings);
@@ -255,7 +263,7 @@ impl Hooks for PublicSurface<'_> {
         let named = invocation.absolutes().into_iter();
         let line = invocation.line();
         let sightings: Vec<Claim> = named
-            .filter_map(|absolute| self.sighting(Some(&Named::krate(&absolute.root)), absolute.leaf, line))
+            .filter_map(|absolute| self.sighting(&absolute.root, Step::of(Kind::Macro, &absolute.leaf), line))
             .collect();
         self.claims.gathering(sightings);
         Expanded::Surface
@@ -330,7 +338,7 @@ impl<'held> Surface<'held> {
             };
             let elsewhere = Some(krate).filter(|named| Some(named) != filing.compiled.as_ref());
             let sighted = holder.placed().and(elsewhere);
-            let reader = Reader::from(filing.place);
+            let reader = Reader::of(filing.place, reached);
             sighted.map(|outside| Sighted { krate: outside, reached, reader: reader.read(vantage) })
         });
         let interface = resolved.stated(Relation::Mentions).filter_map(|row| {

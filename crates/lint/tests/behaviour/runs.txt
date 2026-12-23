@@ -42,6 +42,7 @@ a crate exports exactly what another crate uses:
 workspace/app/src/lib.rs:1: nested is exported but no other crate names it; export it when a user appears
 workspace/store-ports/src/lib.rs:1: Store is exported but no other crate names it; export it when a user appears
 a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+workspace/app/tests/suite/ports.rs:2: names std::process::Command, which store-ports claims; keep each foreign interface in one port crate, and have the others use that port
 workspace/store-ports/Cargo.toml:5: claims protocols std::process::Command but never names it; name what the port claims in its shipped code, or drop the claim
 $ design lint nowhere bad_manifest/notes
 Refused
