@@ -1,3 +1,5 @@
+use std::ffi::CStr;
+
 use file_ports::Text;
 use json_derive::Ours;
 use json_ports::Switch;
@@ -48,21 +50,23 @@ impl Described {
             .iter()
             .map(|query| {
                 let statement = connection.prepare(query.as_ref()).map_err(Unexecuted::from)?;
-                let describe = Description::of(&statement).map_err(Unexecuted::from)?;
+                let describe = Description::try_from(&statement).map_err(Unexecuted::from)?;
                 Ok(Described { query: Text::clone(query), describe })
             })
             .collect()
     }
 }
 
-impl Description {
-    fn of(statement: &Statement<'_>) -> Result<Description, Error> {
+impl TryFrom<&Statement<'_>> for Description {
+    type Error = Error;
+
+    fn try_from(statement: &Statement<'_>) -> Result<Description, Error> {
         let described = (0..statement.column_count())
             .map(|at| {
                 let name = Text::from(statement.column_name(at)?);
                 let origin = statement.column_metadata(at)?;
                 let declared = origin.and_then(|(_, _, _, declared, _, _, _, _)| declared);
-                let type_info = declared.map_or(Storage::Null, |spelled| Storage::of(spelled.to_bytes()));
+                let type_info = declared.map_or(Storage::Null, Storage::from);
                 let nullable = origin.map(|(_, _, _, _, _, not_null, _, _)| Switch::from(!not_null));
                 Ok((Column { name, type_info }, nullable))
             })
@@ -72,9 +76,9 @@ impl Description {
     }
 }
 
-impl Storage {
-    fn of(declared: &[u8]) -> Storage {
-        match declared.to_ascii_uppercase().as_slice() {
+impl From<&CStr> for Storage {
+    fn from(declared: &CStr) -> Storage {
+        match declared.to_bytes().to_ascii_uppercase().as_slice() {
             b"INTEGER" | b"INT" => Storage::Integer,
             b"REAL" => Storage::Real,
             b"TEXT" => Storage::Text,

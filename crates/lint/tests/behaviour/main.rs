@@ -9,7 +9,7 @@ use file_ports::{Bytes, Directory, Disk, Files, Location, Text};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root};
 use newtype_derive::{Deserialize, Newtype};
-use port_core::Run;
+use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed, Scratch};
 use timer_ports::Timeout;
 use transcript_ports::ProjectSlug;
@@ -219,6 +219,6 @@ impl Design {
         let homed = [format!("HOME={home}"), env!("CARGO_BIN_EXE_design").to_owned()].map(|word| Text::told(&word));
         let spoken = homed.into_iter().chain(words.into_iter().map(|word| Text::told(&word))).collect();
         let call = Call::new(Text::from("env"), spoken, at.clone(), Timeout::new(300)).fed(input);
-        Ok(Run::root().port(SystemShell).ask(call)?)
+        Ok(SystemShell.ask(call)?)
     }
 }

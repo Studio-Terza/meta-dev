@@ -4,9 +4,7 @@ use grammar::day::Day as Dated;
 use newtype::{Checked, Passed};
 use newtype_derive::{Display, Measure, Newtype, Serialize};
 use number_ports::Count;
-use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{
     Body, Instant, MessageId, ModelName, SessionId, Tokens, ToolName, Trigger, Uuid, WorkingDirectory,
 };
@@ -22,7 +20,7 @@ pub struct Undated;
 #[derive(Newtype, Measure, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Millis(Count);
 
-#[derive(Clone, Debug, Op, Statement)]
+#[derive(Clone, Debug, Statement)]
 #[statement(
     r#"
 SELECT
@@ -37,7 +35,7 @@ SELECT
   c.place,
   o.uuid AS "opening?",
   o.trigger AS "trigger?",
-  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: i64"
+  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: ::store_ports::Integer"
 FROM
   calls c
   LEFT JOIN openings o ON o.session = c.session
@@ -66,7 +64,7 @@ pub struct DayCalls {
     day: Option<Day>,
 }
 
-#[derive(Clone, Debug, Op, Statement)]
+#[derive(Clone, Debug, Statement)]
 #[statement(
     r#"
 SELECT
@@ -125,22 +123,6 @@ impl From<Option<Day>> for DayCalls {
 impl From<Option<Day>> for DayTools {
     fn from(day: Option<Day>) -> DayTools {
         DayTools { day }
-    }
-}
-
-impl Query for DayCalls {
-    type Rows = Vec<CallSpent>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<CallSpent>, StoreFailure> {
-        statements.rows(self.prepared())
-    }
-}
-
-impl Query for DayTools {
-    type Rows = Vec<ToolSpent>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<ToolSpent>, StoreFailure> {
-        statements.rows(self.prepared())
     }
 }
 

@@ -1,9 +1,10 @@
 use std::fmt::Debug;
 
+use file_ports::Text;
 use newtype::{Checked, Passed, Wrapping};
-use newtype_derive::{Display, Newtype};
+use newtype_derive::Newtype;
 use store_derive::{Columns, Schema, Statement};
-use store_ports::{ColumnFailure, Columns, Prepared, Schema, Statement};
+use store_ports::{ColumnFailure, Columns, Prepared, Schema, Sql, Statement};
 
 #[derive(Schema, Debug)]
 #[schema("schema.sql")]
@@ -15,13 +16,7 @@ struct Unnamed;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-struct Task(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-struct Shown(String);
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Said(&'static str);
+struct Task(Text);
 
 #[derive(Columns, Statement, Clone, Debug, PartialEq, Eq)]
 #[statement(
@@ -55,29 +50,24 @@ impl Checked for Task {
     type Error = Unnamed;
 
     fn checked(name: &Self::Inner) -> Result<Passed, Unnamed> {
-        name.chars().next().map(|_first| Passed).ok_or(Unnamed)
+        (*name != Text::default()).then_some(Passed).ok_or(Unnamed)
     }
 }
 
 impl Spelled {
-    fn of<Row: Debug>(prepared: &Prepared<Row>) -> Shown {
-        Shown::new(format!("{prepared:?}"))
+    fn of<Row: Debug>(prepared: &Prepared<Row>) -> Text {
+        Text::told(&format_args!("{prepared:?}"))
     }
 
-    fn row(task: Task) -> OverrunRow {
-        OverrunRow { task }
-    }
-
-    fn read(task: Said) -> Result<Task, ColumnFailure> {
-        let raw = OverrunRowRaw { task: String::from(task.taken()) };
-        OverrunRow::from_raw(raw).map(|row| row.task)
+    fn read(task: Text) -> Result<Task, ColumnFailure> {
+        OverrunRow::from_raw(OverrunRowRaw { task }).map(|row| row.task)
     }
 }
 
 #[test]
 fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
-    let named = Task::try_new(String::from("a worker"));
-    let prepared = named.map(|task| Spelled::of(&Spelled::row(task).prepared()));
+    let named = Task::try_new(Text::from("a worker"));
+    let prepared = named.map(|task| Spelled::of(&OverrunRow { task }.prepared()));
     assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains("OR IGNORE INTO overruns (task)")));
     assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains(r#"Text("a worker")"#)));
 }
@@ -92,13 +82,13 @@ fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() 
 
 #[test]
 fn a_derived_schema_opens_a_store_with_the_statements_its_file_holds() {
-    assert_eq!(<Tasks as Schema>::SQL, "CREATE TABLE IF NOT EXISTS tasks (name TEXT PRIMARY KEY) STRICT;\n");
+    assert_eq!(Tasks::sql(), Sql::new("CREATE TABLE IF NOT EXISTS tasks (name TEXT PRIMARY KEY) STRICT;\n"));
 }
 
 #[test]
 fn a_derived_columns_row_reads_back_from_the_raw_columns_the_store_stored() {
-    let read = Spelled::read(Said::new("a worker"));
-    let refused = Spelled::read(Said::new(""));
-    assert!(read.is_ok_and(|task| task.taken() == "a worker"));
+    let read = Spelled::read(Text::from("a worker"));
+    let refused = Spelled::read(Text::default());
+    assert!(read.is_ok_and(|task| task.taken() == Text::from("a worker")));
     assert!(refused.is_err());
 }

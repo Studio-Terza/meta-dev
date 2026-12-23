@@ -3,11 +3,11 @@ use std::io::Write;
 
 use file_ports::{Fault, Text};
 use newtype_derive::{Display, Measure, Serialize};
-use port_derive::{Ask, Op};
+use port_derive::Ask;
 
 use crate::Exit;
 
-#[derive(Serialize, Display, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Display, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Result<Flushed, Fault>)]
 pub struct Shown(Text);
 

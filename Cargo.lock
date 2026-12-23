@@ -157,7 +157,6 @@ dependencies = [
  "file-ports",
  "invariants",
  "json-ports",
- "newtype",
  "newtype-derive",
  "number-ports",
  "pipeline",
@@ -894,6 +893,7 @@ name = "machine"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive_more",
  "dispatch-ports",
  "failure-derive",
  "file-ports",
@@ -1027,17 +1027,7 @@ dependencies = [
 name = "port-core"
 version = "0.1.0"
 dependencies = [
- "derive_more",
- "failure-derive",
  "file-ports",
- "invariants",
- "newtype",
- "newtype-derive",
- "number-ports",
- "pipeline",
- "proptest",
- "test-failure",
- "thiserror",
 ]
 
 [[package]]
@@ -1045,11 +1035,9 @@ name = "port-derive"
 version = "0.1.0"
 dependencies = [
  "expand",
- "invariants",
- "newtype",
- "newtype-derive",
+ "file-ports",
+ "number-ports",
  "port-core",
- "thiserror",
 ]
 
 [[package]]
@@ -1375,8 +1363,8 @@ dependencies = [
 name = "store-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "file-ports",
- "invariants",
  "newtype",
  "newtype-derive",
  "number-ports",
@@ -1384,6 +1372,7 @@ dependencies = [
  "port-core",
  "port-derive",
  "proptest",
+ "serde",
  "strum",
  "thiserror",
 ]
@@ -1626,6 +1615,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "number-ports",
+ "pipeline",
  "port-core",
  "port-derive",
  "serde",

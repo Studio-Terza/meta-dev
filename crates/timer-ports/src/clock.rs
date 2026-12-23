@@ -1,11 +1,11 @@
 use std::thread;
 
-use port_core::{Pass, Serve};
-use port_derive::{Ask, Op, Real};
+use port_core::Serve;
+use port_derive::{Ask, Real};
 
 use crate::{Pause, Wall};
 
-#[derive(Op, Ask, Clone, Copy, Debug)]
+#[derive(Ask, Clone, Copy, Debug)]
 #[ask(Answer = Wall)]
 pub struct Now;
 
@@ -13,13 +13,13 @@ pub struct Now;
 pub struct SystemClock;
 
 impl Serve<Now> for SystemClock {
-    fn served(&self, _pass: Pass<'_, Now>, _: Now) -> Wall {
+    fn ask(&self, _: Now) -> Wall {
         Wall::now()
     }
 }
 
 impl Serve<Pause> for SystemClock {
-    fn served(&self, _pass: Pass<'_, Pause>, pause: Pause) -> Wall {
+    fn ask(&self, pause: Pause) -> Wall {
         thread::sleep(pause.into());
         Wall::now()
     }

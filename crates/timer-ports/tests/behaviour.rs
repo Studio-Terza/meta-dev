@@ -1,8 +1,7 @@
 use std::time::Duration;
 
-use number_ports::Count;
 use pipeline::Measure;
-use port_core::Run;
+use port_core::Serve;
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Unspanned, Wall};
 
@@ -71,14 +70,7 @@ fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_p
 #[test]
 fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     assert_eq!(Duration::from(Pause::new(3)), Duration::from_secs(3));
-    let run = Run::root();
-    let forward = {
-        let clock = run.port(SystemClock);
-        let first = clock.ask(Now);
-        let paused = clock.ask(Pause::new(0));
-        [paused >= first, clock.ask(Now) >= paused]
-    };
-    assert_eq!(forward, [true, true]);
-    let snapshot = run.finish();
-    assert_eq!([snapshot.calls::<Now>(), snapshot.calls::<Pause>()], [2, 1].map(Count::new));
+    let first = SystemClock.ask(Now);
+    let paused = SystemClock.ask(Pause::new(0));
+    assert!(first <= paused && paused <= SystemClock.ask(Now));
 }

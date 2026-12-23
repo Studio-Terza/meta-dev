@@ -4,12 +4,12 @@ use std::process::{Command, Stdio};
 
 use file_ports::{Location, Text};
 use newtype_derive::Newtype;
-use port_derive::{Ask, Op};
+use port_derive::Ask;
 use timer_ports::{Deadline, Timeout, Wall};
 
 use crate::DispatchFailure;
 
-#[derive(Op, Ask, Clone, Debug, PartialEq, Eq)]
+#[derive(Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Result<Ran, DispatchFailure>)]
 pub struct Call {
     program: Text,
@@ -20,7 +20,7 @@ pub struct Call {
     output: Output,
 }
 
-#[derive(Newtype, Op, Ask, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Vec<Result<Ran, DispatchFailure>>)]
 pub struct Fan(Vec<Call>);
 

@@ -1,8 +1,7 @@
 pub(crate) mod ignored;
 
-use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Statement, StoreFailure};
-use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};
+use store_derive::Statement;
+use transcript_ports::{Authorship, Body, Instant, Record, SessionId, Uuid};
 
 #[derive(Debug, Statement)]
 #[statement(
@@ -22,38 +21,6 @@ pub struct MessageRow {
     body: Body,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Columns, Statement)]
-#[statement(
-    r#"
-INSERT INTO
-  cursors (session, read_to)
-VALUES
-  (?1, ?2)
-ON CONFLICT (session) DO UPDATE
-SET
-  read_to = excluded.read_to
-WHERE
-  read_to != excluded.read_to
-"#
-)]
-pub struct CursorRow {
-    session: SessionId,
-    read_to: Offset,
-}
-
-#[derive(Debug, Statement)]
-#[statement(
-    r#"
-SELECT
-  session,
-  read_to
-FROM
-  cursors
-"#,
-    Row = CursorRow
-)]
-struct AllCursors;
-
 impl From<&Record> for MessageRow {
     fn from(record: &Record) -> MessageRow {
         record.made(|uuid, parent, session, at, author, text| MessageRow {
@@ -64,20 +31,6 @@ impl From<&Record> for MessageRow {
             author,
             body: text.clone(),
         })
-    }
-}
-
-impl CursorRow {
-    pub(crate) fn reached(session: &SessionId, cursor: Cursor) -> CursorRow {
-        cursor.at(|read_to| CursorRow { session: session.clone(), read_to })
-    }
-
-    pub(crate) fn all(statements: &mut impl Fetches) -> Result<Vec<CursorRow>, StoreFailure> {
-        statements.rows(AllCursors.prepared())
-    }
-
-    pub(crate) fn made<Held>(&self, built: impl FnOnce(&SessionId, Cursor) -> Held) -> Held {
-        built(&self.session, Cursor::new(self.read_to))
     }
 }
 

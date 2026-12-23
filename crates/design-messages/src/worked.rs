@@ -1,9 +1,8 @@
 use file_ports::Text;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
 use number_ports::Ordinal;
-use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
+use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, WorkingDirectory};
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -82,13 +81,13 @@ pub struct PullDetail {
     detail: DetailId,
 }
 
-#[derive(Debug, Default, Op)]
+#[derive(Debug, Default)]
 pub struct Worked {
     pulls: Vec<PullRow>,
     details: Vec<PullDetail>,
 }
 
-#[derive(Clone, Copy, Debug, Op, Statement)]
+#[derive(Clone, Copy, Debug, Statement)]
 #[statement(
     r#"
 SELECT
@@ -113,7 +112,7 @@ ORDER BY
 )]
 pub struct Branchings;
 
-#[derive(Clone, Copy, Debug, Op, Statement)]
+#[derive(Clone, Copy, Debug, Statement)]
 #[statement(
     r#"
 SELECT
@@ -129,7 +128,7 @@ ORDER BY
 )]
 pub struct Pulls;
 
-#[derive(Clone, Copy, Debug, Op, Statement)]
+#[derive(Clone, Copy, Debug, Statement)]
 #[statement(
     r#"
 SELECT
@@ -196,29 +195,5 @@ impl Batch for Worked {
         let Worked { pulls, details } = self;
         let pulled = pulls.iter().map(PullRow::prepared);
         statements.written(pulled.chain(details.iter().map(PullDetail::prepared)))
-    }
-}
-
-impl Query for Branchings {
-    type Rows = Vec<Branching>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Branching>, StoreFailure> {
-        statements.rows(self.prepared())
-    }
-}
-
-impl Query for Pulls {
-    type Rows = Vec<PullRow>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<PullRow>, StoreFailure> {
-        statements.rows(self.prepared())
-    }
-}
-
-impl Query for PullDetails {
-    type Rows = Vec<PullDetail>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<PullDetail>, StoreFailure> {
-        statements.rows(self.prepared())
     }
 }

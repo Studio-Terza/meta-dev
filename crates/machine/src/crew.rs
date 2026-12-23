@@ -6,61 +6,50 @@ use dispatch_ports::{Call, DispatchFailure, Fan};
 use file_ports::{Bytes, FileFailure, Files, Locked, Size, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use pipeline::Measure;
-use port_core::{Pass, Port, Serve};
+use port_core::Serve;
 use store_ports::{Cause, Read, StoreFailure, Value, Write, Written};
 use timer_ports::{Due, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
-use crate::state::{Answerer, Heard, Played, Tape};
+use crate::state::{Answerer, Played, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
 pub struct Crew<'ports, C, G, T, F, D> {
-    clock: &'ports Port<'ports, C>,
-    shell: &'ports Port<'ports, G>,
-    console: &'ports Port<'ports, T>,
+    clock: &'ports C,
+    shell: &'ports G,
+    console: &'ports T,
     files: &'ports F,
-    store: &'ports Port<'ports, D>,
+    store: &'ports D,
     held: Mutex<BTreeMap<File, Option<Locked>>>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+#[display("no store is open for this run")]
 pub struct Unstored;
 
 impl<'ports, C, G, T, F: Files, D> Crew<'ports, C, G, T, F, D> {
     pub fn new(
-        clock: &'ports Port<'ports, C>,
-        shell: &'ports Port<'ports, G>,
-        console: &'ports Port<'ports, T>,
+        clock: &'ports C,
+        shell: &'ports G,
+        console: &'ports T,
         files: &'ports F,
-        store: &'ports Port<'ports, D>,
+        store: &'ports D,
     ) -> Crew<'ports, C, G, T, F, D> {
         Crew { clock, shell, console, files, store, held: Mutex::default() }
     }
 }
 
-impl Unstored {
-    const UNOPENED: &'static str = "no store is open for this run";
-
-    fn unopened() -> StoreFailure {
-        StoreFailure::Open(Cause::told(&Unstored::UNOPENED))
-    }
-}
-
 impl Serve<Read<Statement>> for Unstored {
-    fn served(
-        &self,
-        _pass: Pass<'_, Read<Statement>>,
-        _read: Read<Statement>,
-    ) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        Err(Unstored::unopened())
+    fn ask(&self, _: Read<Statement>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        Err(StoreFailure::Open(Cause::told(self)))
     }
 }
 
 impl Serve<Write<Commit>> for Unstored {
-    fn served(&self, _pass: Pass<'_, Write<Commit>>, _write: Write<Commit>) -> Result<Written, StoreFailure> {
-        Err(Unstored::unopened())
+    fn ask(&self, _: Write<Commit>) -> Result<Written, StoreFailure> {
+        Err(StoreFailure::Open(Cause::told(self)))
     }
 }
 
@@ -93,7 +82,7 @@ where
             Asked::ReadFrom(file, from) => filed(file.at(|at| self.files.read_from(&at, *from))),
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: Size| file.at(|at| self.files.tail(&at, last)).map_err(Refusal::from);
-                let read = tail(Size::new(0)).and_then(|stamped| {
+                let read = tail(Size::default()).and_then(|stamped| {
                     let idle = self.clock.ask(Now).since(Wall::from(stamped.stamps.touched));
                     match Due::within(idle, *bound) {
                         Due::Pending => tail(*length),
@@ -162,13 +151,12 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    fn answered(self, asked: &Asked, now: Wall) -> Heard<Self> {
-        let answered = match asked {
+    fn answered(&mut self, asked: &Asked, now: Wall) -> Option<Answered> {
+        Some(match asked {
             Asked::All(leaves) => {
                 Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
             }
             single => self.heard(single, now),
-        };
-        Heard { answered: Some(answered), rest: self }
+        })
     }
 }

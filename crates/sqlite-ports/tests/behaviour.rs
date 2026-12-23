@@ -11,16 +11,15 @@ use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use number_ports::Count;
-use port_core::{Port, Run};
-use port_derive::Op;
+use port_core::Serve;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::{Schema, Statement};
 use store_ports::{
-    Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Read as Reading, Schema, Statement, StoreFailure, Write,
+    Batch, Column, ColumnFailure, Execute, Integer, Opens, Read as Reading, Schema, Statement, StoreFailure, Write,
     Written,
 };
 use timer_ports::Wall;
-use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Read, SessionId, TaskId, Trigger, Uuid};
+use transcript_ports::{Authorship, Body, Cursor, Instant, Read, SessionId, TaskId, Trigger, Uuid};
 
 ignored! {
     enum Ignored {
@@ -28,10 +27,8 @@ ignored! {
     }
 }
 
-#[derive(Op)]
 struct Resumed;
 
-#[derive(Op)]
 struct HalfWritten;
 
 #[derive(Statement)]
@@ -117,8 +114,7 @@ impl Place {
         Ok(listed.into_iter().collect())
     }
 
-    fn aged(files: &[Location], ago: Duration) -> Result<Vec<Filed>, Failed> {
-        let then = Moment::from(SystemTime::from(Moment::from(Wall::now())) - ago);
+    fn touched(files: &[Location], then: Moment) -> Result<Vec<Filed>, Failed> {
         files.iter().map(|file| Ok(Disk.retouch(file, then)?)).collect()
     }
 
@@ -126,7 +122,7 @@ impl Place {
         SqliteOpener::new(Disk).file::<S>(self.store())
     }
 
-    fn cursor(store: &Port<'_, Sqlite<Disk>>) -> Result<Cursor, Failed> {
+    fn cursor(store: &Sqlite<Disk>) -> Result<Cursor, Failed> {
         Ok(store.ask(Reading(SessionCursors))?.resuming(&SessionId::try_new(Text::from("s"))?))
     }
 }
@@ -134,8 +130,7 @@ impl Place {
 #[test]
 fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Passed, Failed> {
     let place = Place::new()?;
-    let run = Run::root();
-    let store = run.port(place.opened::<StreamSchema>());
+    let store = place.opened::<StreamSchema>();
     assert_eq!(Disk.kind(&place.store()), Kind::Missing);
     assert_eq!(store.ask(Write(Resumed))?, Written::new(Count::new(1)));
     assert_eq!(Disk.kind(&place.store()), Kind::Missing);
@@ -149,22 +144,18 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Pa
 #[test]
 fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Failed> {
     let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(Count::new(1)));
-    let reopened = run.port(place.opened::<StreamSchema>());
-    Passed::equal(&Place::cursor(&reopened)?, &Cursor::new(Offset::try_new(7)?))
+    assert_eq!(place.opened::<StreamSchema>().ask(Write(Resumed))?, Written::new(Count::new(1)));
+    Passed::equal(&Place::cursor(&place.opened::<StreamSchema>())?, &Cursor::new(Count::new(7)))
 }
 
 #[test]
 fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<Passed, Failed> {
     let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(Count::new(1)));
-    let altered = run.port(place.opened::<Altered>());
+    assert_eq!(place.opened::<StreamSchema>().ask(Write(Resumed))?, Written::new(Count::new(1)));
+    let altered = place.opened::<Altered>();
     assert_eq!(Place::cursor(&altered)?, Cursor::default());
     assert_eq!(altered.ask(Write(Resumed))?, Written::new(Count::new(1)));
-    let restored = run.port(place.opened::<StreamSchema>());
-    assert_eq!(Place::cursor(&restored)?, Cursor::new(Offset::try_new(7)?));
+    assert_eq!(Place::cursor(&place.opened::<StreamSchema>())?, Cursor::new(Count::new(7)));
     Passed::equal(&place.shards()?.len(), &2)
 }
 
@@ -172,49 +163,30 @@ fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -
 fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<Passed, Failed>
 {
     let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<Altered>()).ask(Write(Resumed))?, Written::new(Count::new(1)));
+    assert_eq!(place.opened::<Altered>().ask(Write(Resumed))?, Written::new(Count::new(1)));
     let [altered] = <[Location; 1]>::try_from(place.shards()?).map_err(|found| format!("{found:?}"))?;
     let unstamped = [place.store(), place.store().renamed(&Renaming::Extension(Text::from("sqlite-wal")))];
     let written = unstamped.iter().map(|file| Disk.write(file, Bytes::default())).find(Result::is_err);
     written.transpose()?;
-    let lately = Duration::from_hours(1);
-    Place::aged(&Place::shelved(&altered)?, lately)?;
-    Place::aged(&unstamped, lately)?;
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(Count::new(1)));
+    let now = SystemTime::from(Moment::from(Wall::now()));
+    let lately = Moment::from(now - Duration::from_hours(1));
+    Place::touched(&Place::shelved(&altered)?, lately)?;
+    Place::touched(&unstamped, lately)?;
+    assert_eq!(place.opened::<StreamSchema>().ask(Write(Resumed))?, Written::new(Count::new(1)));
     assert!(Disk.kind(&altered) != Kind::Missing && unstamped.iter().all(|file| Disk.kind(file) != Kind::Missing));
-    let unused = Duration::from_hours(48);
-    Place::aged(&Place::shelved(&altered)?, unused)?;
-    Place::aged(&unstamped, unused)?;
-    let reopened = run.port(place.opened::<StreamSchema>());
-    assert_eq!(Place::cursor(&reopened)?, Cursor::new(Offset::try_new(7)?));
+    let long_ago = Moment::from(now - Duration::from_hours(48));
+    Place::touched(&Place::shelved(&altered)?, long_ago)?;
+    Place::touched(&unstamped, long_ago)?;
+    assert_eq!(Place::cursor(&place.opened::<StreamSchema>())?, Cursor::new(Count::new(7)));
     assert!(Disk.kind(&altered) == Kind::Missing && unstamped.iter().all(|file| Disk.kind(file) == Kind::Missing));
     Passed::equal(&place.shards()?.len(), &1)
 }
 
 #[test]
 fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
-    let run = Run::root();
-    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
+    let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     assert!(store.ask(Write(HalfWritten)).is_err());
     Passed::equal(&Place::cursor(&store)?, &Cursor::default())
-}
-
-#[test]
-fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped()
--> Result<Passed, Failed> {
-    let place = Place::new()?;
-    let run = Run::root();
-    let (first, second, memory) = (
-        run.port(place.opened::<StreamSchema>()),
-        run.port(place.opened::<StreamSchema>()),
-        run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>()),
-    );
-    let (held, claimed) = (first.acquire(Lock)?, memory.acquire(Lock)?);
-    assert!(matches!((second.acquire(Lock), memory.acquire(Lock)), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
-    let _released = held.end()?;
-    drop(claimed);
-    Passed::equal(&(second.acquire(Lock).is_ok(), memory.acquire(Lock).is_ok()), &(true, true))
 }
 
 struct Stored;
@@ -229,14 +201,15 @@ impl Stored {
 #[test]
 fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Passed, Failed> {
     let held = Drawn::of((Drawn::of("[a-z0-9]{1,12}"), Drawn::of("[a-z0-9 ]{0,12}").maybe(), 0..=i64::MAX));
-    let read = Passed::always(&held, |(named, said, offset)| {
+    let read = Passed::always(&held, |(spelled, said, read_to)| {
+        let named = Text::new(spelled);
         Passed::all([
             Stored::back::<Uuid>(named.clone()),
             Stored::back::<SessionId>(named.clone()),
             Stored::back::<Instant>(named.clone()),
             Stored::back::<Body>(named.clone()),
-            Stored::back::<Offset>(offset),
-            Stored::back::<Option<Body>>(said),
+            Stored::back::<Cursor>(Integer::new(read_to)),
+            Stored::back::<Option<Body>>(said.map(Text::new)),
             Stored::back::<TaskId>(named),
         ])
     });
@@ -244,8 +217,8 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Passed, F
     let refused = Passed::always(&unfit, |(misspelled, negative)| {
         Passed::equal(
             &(
-                matches!(Authorship::from_raw(misspelled), Err(ColumnFailure::Misspelled(_))),
-                matches!(Offset::from_raw(negative), Err(ColumnFailure::Refused(_))),
+                matches!(Authorship::from_raw(Text::new(misspelled)), Err(ColumnFailure::Misspelled(_))),
+                matches!(Cursor::from_raw(Integer::new(negative)), Err(ColumnFailure::Unfit(_))),
             ),
             &(true, true),
         )
@@ -260,20 +233,19 @@ fn every_named_column_reads_back_as_its_variant() -> Result<Passed, Failed> {
 
 #[test]
 fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Passed, Failed> {
-    Stored::back::<PullNumber>(2)?;
-    Stored::back::<CheckName>("CI / test (macos)".to_owned())?;
-    assert!(matches!(PullNumber::from_raw(0), Err(ColumnFailure::Unfit(_))));
-    assert!(matches!(PullNumber::from_raw(-1), Err(ColumnFailure::Unfit(_))));
+    Stored::back::<PullNumber>(Integer::new(2))?;
+    Stored::back::<CheckName>(Text::from("CI / test (macos)"))?;
+    let unfit = [0, -1].map(|raw| PullNumber::from_raw(Integer::new(raw)));
+    assert!(unfit.iter().all(|read| matches!(read, Err(ColumnFailure::Unfit(_)))));
     Passed::all(["", "ci\ntest", "\u{7f}"].map(|refused| {
-        Passed::equal(&matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), &true)
+        Passed::equal(&matches!(CheckName::from_raw(Text::from(refused)), Err(ColumnFailure::Refused(_))), &true)
     }))
 }
 
 #[test]
 fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<Passed, Failed>
 {
-    let run = Run::root();
-    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
+    let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     let at: Wall = "2026-12-03T12:00:00Z".parse()?;
     let forks = [
         (
@@ -330,8 +302,7 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 
 #[test]
 fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Passed, Failed> {
-    let run = Run::root();
-    let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
+    let store = SqliteOpener::new(Disk).in_memory::<StreamSchema>();
     let at: Wall = "2026-12-02T00:00:00Z".parse()?;
     let task = Body::try_new(Text::from("worker"))?;
     let written = store.ask(Write(Commit::of(Overran::from(vec![task.clone()])))).map_err(Refusal::said);

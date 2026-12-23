@@ -15,11 +15,9 @@ bench = false
 expand = { path = "../expand" }
 
 [dev-dependencies]
-invariants = { path = "../invariants" }
-newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
+file-ports = { path = "../file-ports" }
+number-ports = { path = "../number-ports" }
 port-core = { path = "../port-core" }
-thiserror.workspace = true
 
 [lints]
 workspace = true

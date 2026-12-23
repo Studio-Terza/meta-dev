@@ -18,13 +18,7 @@ pub trait Driven: Sized {
 }
 
 pub trait Answerer: Sized {
-    fn answered(self, asked: &Asked, now: Wall) -> Heard<Self>;
-}
-
-#[derive(Debug)]
-pub struct Heard<A> {
-    pub answered: Option<Answered>,
-    pub rest: A,
+    fn answered(&mut self, asked: &Asked, now: Wall) -> Option<Answered>;
 }
 
 #[derive(Debug)]
@@ -71,19 +65,19 @@ impl<A: Answerer> Tape<A> {
     }
 
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
-        let Tape { now, answers, asked: before } = self;
+        let Tape { now, mut answers, asked: before } = self;
         let asks = state.asks();
         match asks.asked(now) {
             Asked::All(each) if each.is_empty() => {
                 state.next(asks.heard(&Answered::idle(), now)).driven(Tape { now, answers, asked: before })
             }
             asking => {
-                let Heard { answered, rest } = answers.answered(&asking, now);
+                let answered = answers.answered(&asking, now);
                 let asked = before.into_iter().chain([asking]).collect();
                 match answered {
                     Some(first) => {
                         let later = first.ended(now);
-                        state.next(asks.heard(&first, later)).driven(Tape { now: later, answers: rest, asked })
+                        state.next(asks.heard(&first, later)).driven(Tape { now: later, answers, asked })
                     }
                     None => Played { asked, ended: None },
                 }
@@ -93,11 +87,8 @@ impl<A: Answerer> Tape<A> {
 }
 
 impl Answerer for &[Answered] {
-    fn answered(self, _: &Asked, _: Wall) -> Heard<Self> {
-        match self.split_first() {
-            Some((first, rest)) => Heard { answered: Some(first.clone()), rest },
-            None => Heard { answered: None, rest: self },
-        }
+    fn answered(&mut self, _: &Asked, _: Wall) -> Option<Answered> {
+        self.split_off_first().cloned()
     }
 }
 

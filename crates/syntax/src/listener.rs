@@ -14,7 +14,7 @@ use syn::{
     TypeTraitObject, VisRestricted,
 };
 
-use crate::claims::{Anchor, Claim, Item, Kind, Mark, Relation, Step, Writing, Written as Reached};
+use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Writing, Written as Reached};
 use crate::expansion::{Expansion, Quoted};
 use crate::finding::Line;
 use crate::heard::{Declared, Filing, Heard, Looping, ModulePath, Said, Utterance};
@@ -56,6 +56,7 @@ struct Scoped {
 #[derive(Clone, Debug)]
 struct Within {
     colour: Vec<Naming>,
+    node: Item,
     scoped: Scoped,
 }
 
@@ -68,9 +69,16 @@ struct Declaring {
 #[derive(Debug)]
 struct Comments(Vec<Line>);
 
+#[derive(Clone, Debug)]
+struct Opened {
+    at: Ordinal,
+    path: ModulePath,
+}
+
 #[derive(Debug)]
 struct Listener {
-    modules: Vec<ModulePath>,
+    modules: Vec<Opened>,
+    latest: Ordinal,
     within: Option<Within>,
     part: Part,
     reading: Reading,
@@ -103,12 +111,9 @@ impl Reach {
     }
 }
 
-impl Within {
-    fn node(&self) -> Item {
-        let mut coloured = self.colour.iter().map(|leaf| Named::from(&leaf.item));
-        let worn = coloured.next().map(|named| Step::of(Kind::Trait, &named));
-        let arguments = coloured.map(|named| Step::of(Kind::Type, &named));
-        self.scoped.owner.stepping(worn.into_iter().chain(arguments))
+impl From<Scoped> for Within {
+    fn from(scoped: Scoped) -> Within {
+        Within { colour: Vec::new(), node: scoped.owner.clone(), scoped }
     }
 }
 
@@ -132,20 +137,36 @@ impl Heard {
         let heard = Heard {
             filing: Arc::new(filing),
             declared: Vec::new(),
+            opened: vec![module.own.clone()],
             claims: Gathered::from_iter([own]),
             spoken: Gathered::default(),
             said: commented.collect(),
         };
-        let mut listener =
-            Listener { modules: vec![module], within: None, part: Part::Signature, reading: Reading::Written, heard };
+        let latest = Ordinal::default();
+        let mut listener = Listener {
+            modules: vec![Opened { at: latest, path: module }],
+            latest,
+            within: None,
+            part: Part::Signature,
+            reading: Reading::Written,
+            heard,
+        };
         parsed.walk(&mut listener);
         listener.heard
     }
 }
 
 impl Listener {
+    fn path(&self) -> &ModulePath {
+        self.modules.last().map_or(&self.heard.filing.module, |open| &open.path)
+    }
+
     fn module(&self) -> &Item {
-        &self.modules.last().unwrap_or(&self.heard.filing.module).own
+        &self.path().own
+    }
+
+    fn anchor(&self, writing: Writing) -> Anchor {
+        Anchor::Written { writing, opened: self.modules.last().map_or_default(|open| open.at) }
     }
 
     fn told(&mut self, claims: Vec<Claim>) {
@@ -184,7 +205,7 @@ impl Listener {
     ) -> Option<Claim> {
         let reached = self.reached(spelling)?;
         let object = self.heard.filing.krate.below(kind, &reached.names);
-        Some(Claim::new(subject.clone(), relation(Anchor::Written(reached.writing)), object, spelling.line))
+        Some(Claim::new(subject.clone(), relation(self.anchor(reached.writing)), object, spelling.line))
     }
 
     fn owning(&self, leaves: &Leaves) -> Option<Item> {
@@ -200,11 +221,19 @@ impl Listener {
             }
             Constructor::Builtin(built) => built.item(Kind::Type),
         };
-        let given = arguments.iter().filter_map(|leaf| match &leaf.made {
-            Constructor::Named(spelling) => spelling.last().cloned(),
-            Constructor::Builtin(built) => Some(Named::from(&built.item(Kind::Type))),
+        Some(self.arguing(&node, arguments))
+    }
+
+    fn arguing(&self, node: &Item, arguments: &[Leaf]) -> Item {
+        let argued = arguments.iter().map(|leaf| {
+            let item = match &leaf.made {
+                Constructor::Named(spelling) => self.module().below(leaf.spoken, &spelling.names),
+                Constructor::Builtin(built) => built.item(leaf.spoken),
+            };
+            let spelled = Text::from("::").separating(item.spelled(Grain::Whole));
+            Step::of(leaf.spoken, &Named::from(spelled.as_ref()))
         });
-        Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
+        node.stepping(argued)
     }
 
     fn written(&self, scoped: &Scoped, leaves: &Leaves) -> Vec<Naming> {
@@ -230,7 +259,7 @@ impl Listener {
         within.or_else(|| {
             let written = self.reached(spelling)?;
             let item = self.heard.filing.krate.below(leaf.spoken, &written.names);
-            Some(Naming { item, anchor: Anchor::Written(written.writing), address })
+            Some(Naming { item, anchor: self.anchor(written.writing), address })
         })
     }
 
@@ -268,7 +297,7 @@ impl Listener {
         let owner = &within.scoped.owner;
         let parameters = within.scoped.parameters.iter().chain(&generics.names).cloned().collect();
         let scoped = &Scoped { owner: owner.clone(), parameters };
-        let method = within.node().stepping([Step::of(Kind::Term, &word.named)]);
+        let method = within.node.stepping([Step::of(Kind::Term, &word.named)]);
         let declared = Claim::new(owner.clone(), Relation::Declares, method.clone(), word.line);
         let borne = self.heard.filing.krate.marking(*receiver);
         let holds = Claim::new(method.clone(), Relation::Holds, borne, word.line);
@@ -306,7 +335,7 @@ impl Listener {
             let derive = module.stepping([Step::of(Kind::Macro, spelling.last()?)]);
             Some(Claim::new(module.clone(), Relation::Exports, derive, spelling.line))
         });
-        let within = Within { scoped, colour: Vec::new() };
+        let within = Within::from(scoped);
         self.stating(&within, signature, shown).into_iter().chain(holds).chain(named).collect()
     }
 
@@ -404,20 +433,22 @@ impl<'ast> Visit<'ast> for Listener {
 
     fn visit_item_mod(&mut self, module: &'ast ItemMod) {
         let word = Word::from(&module.ident);
-        let above = self.modules.last().unwrap_or(&self.heard.filing.module).clone();
+        let above = self.path().clone();
         let child = above.child(&word.named, Reach::from(&module.vis));
         let shown = Reach::from(&module.vis).exporting(&above.own, &child.own, word.line);
         let (inline, filed) = match (&module.content, self.reading) {
             (Some(_), _) => (Some(Claim::new(above.own, Relation::Declares, child.own.clone(), word.line)), None),
             (None, Reading::Quoted) => (None, None),
             (None, Reading::Written) => {
-                let opened = self.modules.iter().skip(1).map(|open| Named::from(&open.own)).collect();
+                let opened = self.modules.iter().skip(1).map(|open| Named::from(&open.path.own)).collect();
                 (None, Some(Declared { path: child.clone(), inline: opened, name: word.named }))
             }
         };
         self.told(inline.into_iter().chain(shown).collect());
         self.heard.declared.joining(Vec::from_iter(filed));
-        self.modules.joining(vec![child]);
+        self.latest = self.latest.next();
+        self.heard.opened.joining(vec![child.own.clone()]);
+        self.modules.joining(vec![Opened { at: self.latest, path: child }]);
         visit::visit_item_mod(self, module);
         self.modules.pop();
     }
@@ -501,7 +532,7 @@ impl<'ast> Visit<'ast> for Listener {
             Claim::new(scoped.owner.clone(), Relation::Holds, mark, header.word.line)
         });
         self.told(stated.into_iter().chain(marker).collect());
-        self.open(Some(Within { scoped, colour: Vec::new() }), |within| visit::visit_item_trait(within, item));
+        self.open(Some(Within::from(scoped)), |within| visit::visit_item_trait(within, item));
     }
 
     fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
@@ -510,11 +541,13 @@ impl<'ast> Visit<'ast> for Listener {
         let worn = item.trait_.as_ref().map(|(_, path, _)| path);
         let within = self.owning(&Leaves::from(&*item.self_ty)).map(|owner| {
             let scoped = Scoped { owner, parameters: generics.names.clone() };
-            let colour = worn.map_or_default(|path| self.written(&scoped, &Leaves::from(path)));
-            Within { colour, scoped }
+            let leaves = worn.map(Leaves::from);
+            let node = self.arguing(&scoped.owner, leaves.as_ref().map_or_default(|held| held.written.as_slice()));
+            let colour = leaves.map_or_default(|held| self.written(&scoped, &held));
+            Within { colour, node, scoped }
         });
         let stated = within.as_ref().map_or_default(|open| {
-            let node = &open.node();
+            let node = &open.node;
             let owner = &open.scoped.owner;
             let answers = item.items.iter().filter_map(|member| match member {
                 ImplItem::Type(answered) => Some(Leaves::from(&answered.ty)),

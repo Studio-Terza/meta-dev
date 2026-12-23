@@ -10,7 +10,7 @@ use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::{Files, Text};
 use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
-use port_core::{Real, Run, Serve};
+use port_core::{Real, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
 
@@ -18,7 +18,7 @@ pub use built::Built;
 pub use failure::Failure;
 pub use missed::{Axis, Missed};
 use request::{Ground, Kept, Request};
-use uttered::{Settled, Uttered};
+use uttered::Uttered;
 
 #[derive(Debug)]
 pub struct Agents<C, G, T, F, O> {
@@ -65,7 +65,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         &self,
         agents: Agents<C, G, T, F, O>,
         arguments: impl Iterator<Item = Argument>,
-    ) -> Uttered<Settled>
+    ) -> Uttered
     where
         C: Serve<Now> + Serve<Pause> + Real,
         G: Serve<Call> + Serve<Fan> + Real,
@@ -73,35 +73,22 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         F: Files + Real,
         O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>>> + Real,
     {
-        let run = Run::root();
-        let clock = run.port(agents.clock);
-        let shell = run.port(agents.shell);
-        let console = run.port(agents.console);
-        let uttered = match self.invoked(arguments, clock.ask(Now)) {
+        let Agents { clock, shell, console, files, opener } = agents;
+        match self.invoked(arguments, clock.ask(Now)) {
             Ok(invoked) => {
-                let kept = invoked.ground.kept(Kept::Store);
-                let opened = kept.at(|at| agents.opener.file::<StreamSchema>(at));
-                let store = run.port(opened);
-                let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
+                let store = invoked.ground.kept(Kept::Store).at(|at| opener.file::<StreamSchema>(at));
+                let crew = Crew::new(&clock, &shell, &console, &files, &store);
                 Invoked::uttered(crew.played(|tape| invoked.played(tape)))
             }
             Err(failure) => Uttered::silent(Err(failure)),
-        };
-        uttered.settled(run.finish())
+        }
     }
 
-    pub fn recorded(
-        &self,
-        arguments: impl Iterator<Item = Argument>,
-        start: Wall,
-        answers: &[Answered],
-    ) -> Uttered<Settled> {
-        let run = Run::root();
-        let uttered = match self.invoked(arguments, start) {
+    pub fn recorded(&self, arguments: impl Iterator<Item = Argument>, start: Wall, answers: &[Answered]) -> Uttered {
+        match self.invoked(arguments, start) {
             Ok(invoked) => Invoked::uttered(invoked.played(Tape::new(start, answers))),
             Err(failure) => Uttered::silent(Err(failure)),
-        };
-        uttered.settled(run.finish())
+        }
     }
 
     fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {

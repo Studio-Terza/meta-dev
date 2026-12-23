@@ -9,10 +9,10 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Text};
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
 use number_ports::{Count, Unnumbered};
-use store_ports::{Batch, Query, Value};
+use store_ports::{Batch, Integer, Query, Value};
 use test_failure::Embedded;
 use timer_ports::{Unstamped, Wall};
-use transcript_ports::{Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, SessionId, Unbare, Uuid};
+use transcript_ports::{Blank, Body, Cursor, Instant, Malformed, Read, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
@@ -32,8 +32,6 @@ enum Unheld {
     Dated(#[from] Undated),
     #[error(transparent)]
     Numbered(#[from] Unnumbered),
-    #[error(transparent)]
-    Offset(#[from] Negative),
     #[error(transparent)]
     Refused(#[from] Refusal),
     #[error(transparent)]
@@ -81,7 +79,7 @@ impl Stored {
     fn transcript() -> Result<Read, Unheld> {
         let at = Location::from("said.jsonl");
         let held = Fixtures::tree().held().find(|held| held.path == at).ok_or(Unheld::Absent)?;
-        Ok(Read::complete(&Bytes::from(&held.text), Cursor::new(Offset::try_new(0)?)))
+        Ok(Read::complete(&Bytes::from(&held.text), Cursor::default()))
     }
 }
 
@@ -89,8 +87,8 @@ impl Stored {
 fn the_cursors_the_store_holds_say_where_each_session_was_read_to() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
-        let row = vec![vec![text(SESSION), Value::Integer(494)]];
+        let text = |said: &str| Value::Text(Text::from(said));
+        let row = vec![vec![text(SESSION), Value::Integer(Integer::new(494))]];
         let read = stored.read(SessionCursors, row)?;
         let none = stored.read(SessionCursors, Vec::new())?;
         let elsewhere = SessionId::try_new(Text::from("another-session"))?;
@@ -107,7 +105,7 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() {
 fn the_tasks_the_store_holds_are_the_ones_that_ended_and_the_ones_that_overran() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
         let body = |said: &str| Body::try_new(Text::from(said));
         let task = |named: &str| vec![text(named)];
         let tasks = stored.read(EndedTasks, vec![task("t1"), task("t2")])?;
@@ -128,7 +126,7 @@ fn the_tasks_the_store_holds_are_the_ones_that_ended_and_the_ones_that_overran()
 fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
         let body = |said: &str| Body::try_new(Text::from(said));
         let row = |uuid: &str, at: &str, author: &str, said: &str| [SESSION, uuid, at, author, said].map(text).to_vec();
         let rows = vec![
@@ -165,7 +163,7 @@ fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered
 fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_in() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
         let body = |said: &str| Body::try_new(Text::from(said));
         let said = |spoken: &str| {
             let rows = vec![[SESSION, "o1", AT, "owner", spoken].map(text).to_vec()];
@@ -191,7 +189,7 @@ fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_i
 fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
         let body = |said: &str| Body::try_new(Text::from(said));
         let row = [SESSION, "l1", AT, "lead", "the last line the lead wrote"].map(text).to_vec();
         let said = stored.read(LastSaid::from(Stored::session()?), vec![row])?;
@@ -209,35 +207,14 @@ fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() {
 fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
-        let called = vec![
-            text("m1"),
-            text(SESSION),
-            text(AT),
-            text("claude-opus-5"),
-            Value::Integer(11),
-            Value::Integer(22),
-            Value::Integer(33),
-            Value::Integer(44),
-            text("/w"),
-            text("o1"),
-            text("owner"),
-            Value::Integer(5000),
-        ];
-        let bare = vec![
-            text("m2"),
-            text(SESSION),
-            text(AT),
-            text("claude-opus-5"),
-            Value::Integer(1),
-            Value::Integer(2),
-            Value::Integer(3),
-            Value::Integer(4),
-            Value::Null,
-            Value::Null,
-            Value::Null,
-            Value::Null,
-        ];
+        let text = |said: &str| Value::Text(Text::from(said));
+        let number = |held: i64| Value::Integer(Integer::new(held));
+        let row = |message: &str, tokens: [i64; 4], placed: [Value; 4]| {
+            let named = [message, SESSION, AT, "claude-opus-5"].map(text);
+            named.into_iter().chain(tokens.map(number)).chain(placed).collect::<Vec<Value>>()
+        };
+        let called = row("m1", [11, 22, 33, 44], [text("/w"), text("o1"), text("owner"), number(5000)]);
+        let bare = row("m2", [1, 2, 3, 4], [Value::Null, Value::Null, Value::Null, Value::Null]);
         let day = Day::try_new(Text::from("2026-12-11"))?;
         let spent = stored.read(DayCalls::from(Some(day.clone())), vec![called, bare])?;
         let used = stored.read(
@@ -298,12 +275,13 @@ fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_n
 fn the_pulls_and_details_the_store_holds_read_back_as_the_rows_they_were_written_from() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
+        let whole = |held: i64| Value::Integer(Integer::new(held));
         let pulls = vec![
-            vec![Value::Integer(851), text("architecture/own-tests"), text("open")],
-            vec![Value::Integer(850), text("architecture/own-crate"), text("merged")],
+            vec![whole(851), text("architecture/own-tests"), text("open")],
+            vec![whole(850), text("architecture/own-crate"), text("merged")],
         ];
-        let details = vec![vec![Value::Integer(851), text("architecture"), Value::Integer(10)]];
+        let details = vec![vec![whole(851), text("architecture"), whole(10)]];
         let read = stored.read(Pulls, pulls)?;
         let detailed = stored.read(PullDetails, details)?;
         let shown = |pull: &PullRow| pull.made(|number, branch, state| format!("{number} {branch} {state}"));
@@ -322,7 +300,7 @@ fn the_pulls_and_details_the_store_holds_read_back_as_the_rows_they_were_written
 fn every_branching_the_store_holds_says_where_and_when_a_worktree_was_made() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
+        let text = |said: &str| Value::Text(Text::from(said));
         let row = vec![vec![text("/w"), text(AT), text("git worktree add --detach /w/wt-tests origin/main")]];
         let branchings = stored.read(Branchings, row)?;
         let shown = branchings

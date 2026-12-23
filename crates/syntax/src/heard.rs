@@ -36,7 +36,6 @@ pub(crate) struct ModulePath {
 
 #[derive(Debug)]
 pub(crate) struct Filing {
-    pub file: Named,
     pub path: Arc<Location>,
     pub module: ModulePath,
     pub krate: Item,
@@ -87,6 +86,7 @@ pub(crate) struct Declared {
 pub(crate) struct Heard {
     pub filing: Arc<Filing>,
     pub declared: Vec<Declared>,
+    pub opened: Vec<Item>,
     pub claims: Gathered<Claim>,
     pub spoken: Gathered<Claim>,
     pub said: Gathered<Utterance>,
@@ -126,7 +126,6 @@ impl Filing {
             CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => false,
         };
         Filing {
-            file: Named::from(&*path),
             path,
             module,
             krate: package.krate.clone(),

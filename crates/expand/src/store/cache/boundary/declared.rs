@@ -17,12 +17,7 @@ pub enum Nullable {
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 pub enum Storage {
     Integer,
-    Int4,
-    Int64,
-    Real,
-    Float,
     Text,
-    Blob,
     #[serde(other)]
     Unmapped,
 }
@@ -60,10 +55,8 @@ impl Storage {
     #[must_use]
     pub fn spelled(self) -> Option<&'static str> {
         match self {
-            Storage::Integer | Storage::Int4 | Storage::Int64 => Some("i64"),
-            Storage::Real | Storage::Float => Some("f64"),
-            Storage::Text => Some("::std::string::String"),
-            Storage::Blob => Some("::std::vec::Vec<u8>"),
+            Storage::Integer => Some("::store_ports::Integer"),
+            Storage::Text => Some("::file_ports::Text"),
             Storage::Unmapped => None,
         }
     }

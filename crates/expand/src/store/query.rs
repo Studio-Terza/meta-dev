@@ -51,7 +51,8 @@ impl Statement {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
         let described = found.and_then(|entry| entry.columns(bounds.len())).map_err(failed)?;
-        let sql = LitStr::new(&source.value(), source.span());
+        let written = LitStr::new(&source.value(), source.span());
+        let sql = quote!(::store_ports::Sql::new(#written));
         let quoted: Vec<Quoted> = bounds.iter().map(Bound::quoted).collect();
         let encoded = quoted.iter().map(|held| &held.encoded);
         let values = quote!(::std::vec![#(#encoded),*]);

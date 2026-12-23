@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use file_ports::{Fault, Text};
 use invariants::Ignoring;
-use port_core::{Pass, Serve};
+use port_core::Serve;
 use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
@@ -134,13 +134,13 @@ impl Drop for Running {
 }
 
 impl Serve<Call> for SystemShell {
-    fn served(&self, _pass: Pass<'_, Call>, call: Call) -> Result<Ran, DispatchFailure> {
+    fn ask(&self, call: Call) -> Result<Ran, DispatchFailure> {
         SystemShell::launched(&call).and_then(SystemShell::finished)
     }
 }
 
 impl Serve<Fan> for SystemShell {
-    fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
+    fn ask(&self, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
         SystemShell::awaited(fan.calls().iter().map(SystemShell::launched).collect())
     }
 }

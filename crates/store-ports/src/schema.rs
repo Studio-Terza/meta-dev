@@ -1,3 +1,5 @@
+use crate::Sql;
+
 pub trait Schema: 'static {
-    const SQL: &'static str;
+    fn sql() -> Sql;
 }

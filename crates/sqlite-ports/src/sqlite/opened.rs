@@ -1,44 +1,43 @@
 mod connected;
 
-use std::time::Duration;
-
 use digest_ports::Digested;
 use file_ports::{Location, Text};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
-use store_ports::{Batch, Query, Schema, StoreFailure};
+use store_ports::{Batch, Query, Schema, Sql, StoreFailure};
 
 use super::failed::{Unbuilt, Unexecuted, Unopened};
-pub(super) use connected::Connected;
+use connected::Connected;
 
 #[derive(Debug)]
-pub(super) struct Opened {
-    connection: Connection,
-}
+pub(super) struct Opened(Connection);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Stamp(i32);
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Stamped {
-    sql: &'static str,
-    stamp: i32,
+    sql: Sql,
+    stamp: Stamp,
+}
+
+impl From<Sql> for Stamp {
+    fn from(sql: Sql) -> Stamp {
+        Stamp(i32::from(Digested::of(&Text::told(&sql))))
+    }
 }
 
 impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
-        Stamped { sql: S::SQL, stamp: i32::from(Digested::of(&Text::from(S::SQL))) }
+        Stamped { sql: S::sql(), stamp: Stamp::from(S::sql()) }
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {
-        directory.join(format!("{:08x}", self.stamp))
+        directory.join(format!("{:08x}", self.stamp.0))
     }
 }
 
 impl Opened {
-    const SETTINGS: &'static str = "PRAGMA foreign_keys = ON; PRAGMA synchronous = OFF; PRAGMA journal_mode = WAL;";
-    const STAMP: &'static str = "user_version";
-    const EMPTIED: &'static str = "VACUUM;";
-    const BUSY: Duration = Duration::from_secs(5);
-    const STATEMENTS: usize = 100;
-
     pub(super) fn filed(path: &Location, schema: Stamped) -> Result<Opened, StoreFailure> {
         Opened::current(Connection::open(path).map_err(Unopened::from)?, schema)
     }
@@ -47,23 +46,24 @@ impl Opened {
         Opened::current(Connection::open_in_memory().map_err(Unopened::from)?, schema)
     }
 
-    fn current(connection: Connection, schema: Stamped) -> Result<Opened, StoreFailure> {
-        connection.execute_batch(Self::SETTINGS).map_err(Unopened::from)?;
-        connection.busy_timeout(Self::BUSY).map_err(Unopened::from)?;
-        connection.set_prepared_statement_cache_capacity(Self::STATEMENTS);
-        let stamp: i32 = connection.pragma_query_value(None, Self::STAMP, |row| row.get(0)).map_err(Unopened::from)?;
-        let stale = stamp != schema.stamp;
+    fn current(unsettled: Connection, schema: Stamped) -> Result<Opened, StoreFailure> {
+        let opened = Opened(unsettled);
+        let Opened(connection) = &opened;
+        let settings = "PRAGMA foreign_keys = ON; PRAGMA synchronous = OFF; PRAGMA journal_mode = WAL;";
+        connection.execute_batch(settings).map_err(Unopened::from)?;
+        connection.set_prepared_statement_cache_capacity(100);
+        let stamped = connection.pragma_query_value(None, "user_version", |row| row.get(0)).map(Stamp);
+        let stale = stamped.map_err(Unopened::from)? != schema.stamp;
         let emptied = stale.then(|| {
             connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, true)?;
-            connection.execute_batch(Self::EMPTIED)?;
+            connection.execute_batch("VACUUM;")?;
             connection.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false)
         });
         emptied.transpose().map_err(Unbuilt::from)?;
-        let opened = Opened { connection };
         let built = stale.then(|| {
-            opened.settled(|written| {
-                written.execute_batch(schema.sql).map_err(Unbuilt::from)?;
-                written.pragma_update(None, Self::STAMP, schema.stamp).map_err(Unbuilt::from)?;
+            opened.settled(|| {
+                connection.execute_batch(schema.sql.into()).map_err(Unbuilt::from)?;
+                connection.pragma_update(None, "user_version", schema.stamp.0).map_err(Unbuilt::from)?;
                 Ok::<(), StoreFailure>(())
             })
         });
@@ -72,20 +72,19 @@ impl Opened {
     }
 
     pub(super) fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure> {
-        query.rows(&mut Connected::over(&self.connection))
+        query.rows(&mut Connected::from(&self.0))
     }
 
     pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
-        self.settled(|connection| batch.written(&mut Connected::over(connection)))
+        self.settled(|| batch.written(&mut Connected::from(&self.0)))
     }
 
     fn settled<Done, Failure: From<StoreFailure>>(
         &self,
-        writing: impl FnOnce(&Connection) -> Result<Done, Failure>,
+        writing: impl FnOnce() -> Result<Done, Failure>,
     ) -> Result<Done, Failure> {
-        let transaction =
-            self.connection.unchecked_transaction().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
-        let written = writing(&transaction)?;
+        let transaction = self.0.unchecked_transaction().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
+        let written = writing()?;
         transaction.commit().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
         Ok(written)
     }

@@ -1,51 +1,35 @@
-use std::marker::PhantomData;
-
 use console_ports::Shown;
 use machine::Asked;
-use port_core::Snapshot;
 
 use super::failure::Failure;
 use crate::Outcome;
 
 #[derive(Debug)]
-pub enum Said {}
-
-#[derive(Debug)]
-pub enum Settled {}
-
-#[derive(Debug)]
-pub struct Uttered<State = Said> {
+pub struct Uttered {
     shown: Shown,
     ended: Result<Outcome, Failure>,
     asked: Vec<Asked>,
-    state: PhantomData<State>,
 }
 
-impl Uttered<Said> {
-    pub(crate) fn new(shown: Shown, ended: Result<Outcome, Failure>) -> Uttered<Said> {
-        Uttered { shown, ended, asked: Vec::new(), state: PhantomData }
+impl Uttered {
+    pub(crate) fn new(shown: Shown, ended: Result<Outcome, Failure>) -> Uttered {
+        Uttered { shown, ended, asked: Vec::new() }
     }
 
-    pub(crate) fn silent(ended: Result<Outcome, Failure>) -> Uttered<Said> {
+    pub(crate) fn silent(ended: Result<Outcome, Failure>) -> Uttered {
         Uttered::new(Shown::default(), ended)
     }
 
-    pub(crate) fn asking(self, asked: Vec<Asked>) -> Uttered<Said> {
+    pub(crate) fn asking(self, asked: Vec<Asked>) -> Uttered {
         Uttered { asked, ..self }
     }
 
-    pub(crate) fn settled(self, _counted: Snapshot) -> Uttered<Settled> {
-        Uttered { shown: self.shown, ended: self.ended, asked: self.asked, state: PhantomData }
-    }
-}
-
-impl<State> Uttered<State> {
     pub fn made<Held>(self, built: impl FnOnce(Shown, Result<Outcome, Failure>) -> Held) -> Held {
         built(self.shown, self.ended)
     }
 }
 
-impl<State> AsRef<[Asked]> for Uttered<State> {
+impl AsRef<[Asked]> for Uttered {
     fn as_ref(&self) -> &[Asked] {
         &self.asked
     }

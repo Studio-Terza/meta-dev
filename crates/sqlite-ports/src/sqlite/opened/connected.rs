@@ -1,79 +1,70 @@
+use file_ports::Text;
+use newtype::Wrapping;
 use number_ports::Count;
-use rusqlite::types::{Value as Stored, ValueRef};
-use rusqlite::{Connection, Error, Row, params_from_iter};
-use store_ports::{Argument, Bind, ColumnFailure, Execute, Fetches, StoreFailure, Value, Written};
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::{Connection, Error, Result as Queried, Row, params_from_iter};
+use store_ports::{Execute, Fetches, Integer, Sql, StoreFailure, Value, Written};
 
 use super::super::failed::Unexecuted;
 
 #[derive(Debug)]
-pub(in super::super) struct Connected<'run> {
-    connection: &'run Connection,
-}
+pub(in super::super) struct Connected<'run>(&'run Connection);
 
 #[derive(Debug)]
-struct Bound;
+struct Cell(Value);
 
-impl<'run> Connected<'run> {
-    pub(super) fn over(connection: &'run Connection) -> Connected<'run> {
-        Connected { connection }
-    }
+#[derive(Debug)]
+struct Celled(Vec<Value>);
 
-    fn row(row: &Row<'_>) -> Result<Result<Vec<Value>, StoreFailure>, Error> {
-        let count = row.as_ref().column_count();
-        (0..count)
-            .map(|index| row.get_ref(index).map(Bound::read))
-            .collect::<Result<Result<Vec<Value>, StoreFailure>, Error>>()
+impl<'run> From<&'run Connection> for Connected<'run> {
+    fn from(connection: &'run Connection) -> Connected<'run> {
+        Connected(connection)
     }
 }
 
-impl Bound {
-    fn arguments(arguments: Vec<Argument>) -> Vec<Stored> {
-        arguments.into_iter().map(Argument::bound::<Bound>).collect()
-    }
-
-    fn read(stored: ValueRef<'_>) -> Result<Value, StoreFailure> {
+impl FromSql for Cell {
+    fn column_result(stored: ValueRef<'_>) -> FromSqlResult<Cell> {
         match stored {
-            ValueRef::Null => Ok(Value::Null),
-            ValueRef::Integer(integer) => Ok(Value::Integer(integer)),
-            ValueRef::Real(real) => Ok(Value::Real(real)),
-            ValueRef::Text(text) => String::from_utf8(text.to_vec())
-                .map(Value::Text)
-                .map_err(|_unreadable| StoreFailure::from(ColumnFailure::Mistyped)),
-            ValueRef::Blob(blob) => Ok(Value::Blob(blob.to_vec())),
+            ValueRef::Null => Ok(Cell(Value::Null)),
+            ValueRef::Integer(integer) => Ok(Cell(Value::Integer(Integer::new(integer)))),
+            ValueRef::Text(_) => Ok(Cell(Value::Text(Text::from(stored.as_str()?)))),
+            ValueRef::Real(_) | ValueRef::Blob(_) => Err(FromSqlError::InvalidType),
         }
     }
 }
 
-impl Bind for Bound {
-    type Bound = Stored;
-
-    fn null() -> Stored {
-        Stored::Null
+impl ToSql for Cell {
+    fn to_sql(&self) -> Queried<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::Borrowed(match &self.0 {
+            Value::Null => ValueRef::Null,
+            Value::Integer(integer) => ValueRef::Integer(integer.taken()),
+            Value::Text(text) => ValueRef::from(text.as_ref()),
+        }))
     }
+}
 
-    fn integer(integer: i64) -> Stored {
-        Stored::Integer(integer)
-    }
+impl TryFrom<&Row<'_>> for Celled {
+    type Error = Error;
 
-    fn text(text: String) -> Stored {
-        Stored::Text(text)
+    fn try_from(row: &Row<'_>) -> Result<Celled, Error> {
+        let cells = (0..row.as_ref().column_count()).map(|at| row.get(at).map(|Cell(value)| value));
+        cells.collect::<Result<Vec<Value>, Error>>().map(Celled)
     }
 }
 
 impl Fetches for Connected<'_> {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
-        let rows = statement
-            .query_map(params_from_iter(Bound::arguments(arguments)), Connected::row)
-            .map_err(Unexecuted::from)?;
-        rows.map(|row| row.map_err(Unexecuted::from).map_err(StoreFailure::from).and_then(|values| values)).collect()
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Value>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        let mut statement = self.0.prepare_cached(sql.into()).map_err(Unexecuted::from)?;
+        let bound = params_from_iter(arguments.into_iter().map(Cell));
+        let rows = statement.query_map(bound, |row| Celled::try_from(row)).map_err(Unexecuted::from)?;
+        rows.map(|row| Ok(row.map_err(Unexecuted::from)?.0)).collect()
     }
 }
 
 impl Execute for Connected<'_> {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
-        let changed = statement.execute(params_from_iter(Bound::arguments(arguments))).map_err(Unexecuted::from)?;
-        Ok(Written::new(Count::new(changed)))
+    fn executed(&mut self, sql: Sql, arguments: Vec<Value>) -> Result<Written, StoreFailure> {
+        let mut statement = self.0.prepare_cached(sql.into()).map_err(Unexecuted::from)?;
+        let bound = params_from_iter(arguments.into_iter().map(Cell));
+        Ok(Written::new(Count::new(statement.execute(bound).map_err(Unexecuted::from)?)))
     }
 }

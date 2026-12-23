@@ -32,7 +32,7 @@ impl Program {
             || {
                 speaking.timed(Stage::Speak, || {
                     let within = resolving.within(&files);
-                    let claims = files.par_iter().map(|heard| within.stated(&heard.filing, &heard.spoken));
+                    let claims = files.par_iter().map(|heard| within.stated(heard, &heard.spoken));
                     claims.collect::<Vec<Vec<Claim>>>()
                 })
             },

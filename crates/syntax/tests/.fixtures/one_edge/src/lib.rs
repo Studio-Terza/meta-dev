@@ -93,6 +93,26 @@ pub mod inner {
 
 use inner::*;
 
+mod early {
+    struct Told(u8);
+
+    impl From<Told> for super::Gauge {
+        fn from(told: Told) -> super::Gauge {
+            super::Gauge(told.0)
+        }
+    }
+}
+
+mod late {
+    struct Told(u8);
+
+    impl From<Told> for super::Gauge {
+        fn from(told: Told) -> super::Gauge {
+            super::Gauge(told.0)
+        }
+    }
+}
+
 pub struct Keeper(u8);
 
 impl Keeper {

@@ -7,10 +7,9 @@ use file_ports::{Bytes, Location, Text};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use number_ports::Count;
 use transcript_ports::{
-    AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
-    Skipped, Step, TaskId, Turn, Unrecognised,
+    AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, ProjectSlug, Read, Record, SessionId, Skipped, Step,
+    TaskId, Turn, Unrecognised,
 };
 
 ignored! {
@@ -204,20 +203,6 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
         Passed::equal(&named("/p/-h-work/a-session.txt"), &None),
         Passed::equal(&named("/p/-h-work/a-session"), &None),
         Passed::equal(&named("/p/-h-work/.jsonl"), &None),
-    ])
-}
-
-#[test]
-fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<Passed, Failed> {
-    let made = |count: i64| Offset::try_new(count).map(|held| held.to_string()).map_err(|why| why.to_string());
-    Passed::all([
-        Passed::equal(&made(7), &Ok(String::from("7"))),
-        Passed::equal(&made(0), &Ok(String::from("0"))),
-        Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
-        Passed::equal(
-            &Offset::try_new(7).map(|offset| offset.advanced(Count::new(5)).to_string()).map_err(|why| why.to_string()),
-            &Ok(String::from("12")),
-        ),
     ])
 }
 

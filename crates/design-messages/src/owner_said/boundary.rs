@@ -7,17 +7,16 @@ use invariants::Ignoring;
 use json_derive::Ours;
 use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
-use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
 
 use crate::boundary::ignored::Ignored;
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug)]
 pub struct OwnerHistory;
 
-#[derive(Clone, Debug, Op)]
+#[derive(Clone, Debug)]
 pub struct LastSaid(SessionId);
 
 #[derive(Debug, Columns)]

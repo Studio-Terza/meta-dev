@@ -243,7 +243,7 @@ impl Resolved {
     pub(crate) fn of(files: &[Heard], resolving: &Resolving, spent: &mut Spent) -> Resolved {
         let filings: Vec<Arc<Filing>> = files.iter().map(|heard| Arc::clone(&heard.filing)).collect();
         let stated: Vec<Stated> = spent.timed(Stage::Resolve, || {
-            let claimed = files.par_iter().map(|heard| Stated::of(resolving.stated(&heard.filing, &heard.claims)));
+            let claimed = files.par_iter().map(|heard| Stated::of(resolving.stated(heard, &heard.claims)));
             claimed.collect()
         });
         let read = spent.timed(Stage::Intern, || {

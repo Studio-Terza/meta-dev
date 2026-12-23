@@ -33,7 +33,9 @@ pub struct Typed {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("column {0} is described with a type that maps to no Rust type; name its type, as in \"{0}!: String\"")]
+#[error(
+    "column {0} is described with a type that maps to no Rust type; name its type, as in \"{0}!: ::file_ports::Text\""
+)]
 struct Unmapped(Ident);
 
 impl Typed {
@@ -86,10 +88,9 @@ impl Presence {
 impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Typed { ident, column } = self;
-        let decoded = quote!(::store_ports::FromValue);
         let written = quote! {
             #tokens
-            #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
+            #ident: ::core::convert::Into::into(<#column as ::store_ports::Raw>::read(values.taken()?)?),
         };
         *tokens = written;
     }

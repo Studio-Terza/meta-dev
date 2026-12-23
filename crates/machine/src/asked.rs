@@ -8,7 +8,7 @@ use number_ports::Count;
 use store_ports::{Value, Written as Stored};
 use timer_ports::{Elapsed, Minutes, Pause, Timeout, Wall};
 
-use crate::statement::{Cell, Statement};
+use crate::statement::Statement;
 
 pub trait Request {
     type Answer;
@@ -105,7 +105,7 @@ enum Recorded {
     Tailed { text: Text, born: Minutes, touched: Minutes },
     Kind(Kinded),
     Listed(Vec<Location>),
-    Rows(Vec<Vec<Cell>>),
+    Rows(Vec<Vec<Value>>),
     Committed(Count),
     All(Vec<Answered>),
 }
@@ -515,9 +515,7 @@ impl From<Recorded> for Answered {
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
             Recorded::Listed(paths) => Answered::Listed(Ok(paths.into_iter().map(File).collect())),
-            Recorded::Rows(rows) => {
-                Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
-            }
+            Recorded::Rows(rows) => Answered::Rows(Ok(rows)),
             Recorded::Committed(rows) => Answered::Committed(Ok(Stored::new(rows))),
             Recorded::All(each) => Answered::All(each),
         }

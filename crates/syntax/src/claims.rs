@@ -89,7 +89,6 @@ pub(crate) enum Grain {
 pub(crate) enum Trim {
     Unmarked,
     Declared,
-    Housed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -101,7 +100,7 @@ pub(crate) enum Writing {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Anchor {
-    Written(Writing),
+    Written { writing: Writing, opened: Ordinal },
     Known,
 }
 
@@ -237,11 +236,9 @@ impl Item {
     }
 
     pub(crate) fn node(&self, trim: Trim) -> Node<'_> {
-        let modules = || self.path.iter().take_while(|step| Kind::from(*step) == Kind::Module).count();
         let kept = match trim {
             Trim::Unmarked => self.path.iter().take_while(|step| step.mark().is_none()).count(),
-            Trim::Declared => modules() + 1,
-            Trim::Housed => modules(),
+            Trim::Declared => self.path.iter().take_while(|step| Kind::from(*step) == Kind::Module).count() + 1,
         };
         Node { krate: &self.krate, path: self.path.get(..kept).unwrap_or(&self.path) }
     }
@@ -334,15 +331,6 @@ impl Written {
     pub(crate) fn longer(&self, tail: &[Named]) -> Written {
         let names = self.names.iter().chain(tail).cloned().collect();
         Written { names, writing: self.writing }
-    }
-}
-
-impl Anchor {
-    pub(crate) fn writing(self) -> Option<Writing> {
-        match self {
-            Anchor::Written(writing) => Some(writing),
-            Anchor::Known => None,
-        }
     }
 }
 

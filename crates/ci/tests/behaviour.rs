@@ -7,7 +7,7 @@ use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Played};
 use newtype_derive::{Deserialize, Newtype};
-use port_core::Run;
+use port_core::Serve;
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Timeout, Wall};
 
@@ -70,9 +70,8 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let call = Call::new(Text::from(env!("CARGO_BIN_EXE_ci")), vec![Text::from("unknown")], here, Timeout::new(60));
-    let run = Run::root();
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    let refused = match run.port(SystemShell).ask(call)? {
+    let refused = match SystemShell.ask(call)? {
         Ran::Failed(_printed, complained) => complained.as_ref().get(..usage.len()) == Some(usage),
         Ran::Succeeded(_) | Ran::Overdue => false,
     };

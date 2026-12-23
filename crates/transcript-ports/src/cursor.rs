@@ -1,25 +1,16 @@
 use file_ports::Size;
-use newtype_derive::{Display, Newtype};
+use newtype::Wrapping;
+use newtype_derive::{Display, Measure, Newtype};
 use number_ports::Count;
 
-use crate::Offset;
-
-#[derive(Newtype, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Cursor(Offset);
-
-impl Cursor {
-    pub fn at<Held>(self, built: impl FnOnce(Offset) -> Held) -> Held {
-        built(self.0)
-    }
-
-    #[must_use]
-    pub(crate) fn advanced(self, consumed: Count) -> Cursor {
-        Cursor(self.0.advanced(consumed))
-    }
-}
+#[derive(Newtype, Display, Measure, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Cursor(Count);
 
 impl From<Cursor> for Size {
     fn from(cursor: Cursor) -> Size {
-        Size::from(cursor.0)
+        match u64::try_from(cursor.0.taken()) {
+            Ok(read) => Size::new(read),
+            Err(_beyond) => Size::new(u64::MAX),
+        }
     }
 }

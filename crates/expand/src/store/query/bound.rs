@@ -28,8 +28,7 @@ impl Bound {
 
     pub fn quoted(&self) -> Quoted {
         let Bound { name, column } = self;
-        let encode = quote!(::store_ports::IntoArgument::into_argument);
-        let raw = quote!(::store_ports::Column);
-        Quoted { bound: quote!(#name), encoded: quote!(#encode(<#column as #raw>::raw(#name))) }
+        let encoded = quote!(::store_ports::Value::from(<#column as ::store_ports::Column>::raw(#name)));
+        Quoted { bound: quote!(#name), encoded }
     }
 }

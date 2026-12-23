@@ -4,7 +4,7 @@ use expand::newtype::{
     CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
 };
 use expand::patch::Patch;
-use expand::port::{Ask, Protocol, Real, Request, Resource};
+use expand::port::{Ask, Protocol, Real, Request};
 use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
@@ -30,7 +30,6 @@ struct Derived {
     ours: Vec<String>,
     foreign: Vec<String>,
     real: Vec<String>,
-    resource: Vec<String>,
     ask: Vec<String>,
     protocol: Vec<String>,
     edge: Vec<String>,
@@ -72,7 +71,7 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Possible", "b Some(\"i64\") Never", "c None Possible"],
+        &["a Some(\"::file_ports::Text\") Possible", "b Some(\"::store_ports::Integer\") Never", "c None Possible"],
     )
 }
 
@@ -96,7 +95,6 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<Passed, Failed>
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Patch::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Next::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Request::derived)))
-        .chain(derived.resource.iter().map(|item| expanded("resource", item, Resource::derived)))
         .chain(derived.constructors.iter().map(|item| expanded("constructors", item, Constructors::derived)))
         .chain(derived.generating.iter().map(|item| expanded("generating", item, Generating::derived)))
         .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Formatting::derived)))

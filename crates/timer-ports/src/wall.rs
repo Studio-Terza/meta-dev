@@ -5,7 +5,7 @@ use chrono::{DateTime, ParseError, SecondsFormat, TimeDelta, Utc};
 use file_ports::Moment;
 use invariants::Ignoring;
 use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Parsed};
-use port_derive::{Ask, Op};
+use port_derive::Ask;
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
@@ -19,7 +19,7 @@ pub struct Wall(i64);
 #[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Newtype, Arbitrary, Deserialize, Display, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Display, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Wall)]
 pub struct Pause(u32);
 

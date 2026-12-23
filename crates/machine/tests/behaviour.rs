@@ -6,13 +6,12 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
     Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Statement, Tail, Tape, Unlock, Unstored, Write,
-    Written,
+    Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Write, Written,
 };
 use newtype_derive::Newtype;
 use number_ports::Count;
-use port_core::Run;
-use store_ports::{Argument, Prepared, Read as Fetching, Value, Write as Writing, Written as Stored};
+use port_core::Serve;
+use store_ports::{Prepared, Read as Fetching, Sql, Value, Write as Writing, Written as Stored};
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
 
@@ -75,7 +74,7 @@ impl Answers {
     }
 
     fn written() -> Commit {
-        Commit::of(Prepared::written(WRITES, vec![Argument::Text(String::from(TASK))]))
+        Commit::of(Prepared::written(Sql::new(WRITES), vec![Value::Text(Text::from(TASK))]))
     }
 }
 
@@ -143,16 +142,12 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     let Asked::Fetched(asked) = Fetch(statement).asked(at) else {
         return Err("a fetch asks the store for rows".into());
     };
-    let run = Run::root();
-    let store = run.port(Unstored);
     let unopened = String::from("cannot open the store: no store is open for this run");
-    let fetched = store.ask(Fetching(asked)).map_err(|unread| unread.to_string());
-    let committed = store.ask(Writing(written)).map_err(|unwritten| unwritten.to_string());
-    let asking = run.finish();
+    let fetched = Unstored.ask(Fetching(asked)).map_err(|unread| unread.to_string());
+    let committed = Unstored.ask(Writing(written)).map_err(|unwritten| unwritten.to_string());
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
         Passed::equal(&committed, &Err(unopened)),
-        Passed::equal(&asking.calls::<Statement>(), &Count::new(1)),
     ])
 }
 
@@ -269,7 +264,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
     let at = Answers::at()?;
     let commit = Answers::written();
     let statement = commit.statements().first().cloned().ok_or("a batch asks for one statement")?;
-    let rows = vec![vec![Value::Text(TASK.to_owned())]];
+    let rows = vec![vec![Value::Text(Text::from(TASK))]];
     let Asked::Committed(statements) = commit.asked(at) else {
         return Err("a commit asks the store to write its statements".into());
     };

@@ -1,30 +1,14 @@
-use file_ports::Text;
-use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
-use port_derive::Op;
-use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
+use store_ports::{Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
 
-#[derive(Clone, Debug, PartialEq, Eq, Op)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Statement {
     sql: Sql,
-    arguments: Vec<Argument>,
+    arguments: Vec<Value>,
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Sql(&'static str);
-
-#[derive(Clone, Debug, PartialEq, Eq, Op)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit(Vec<Statement>);
-
-#[derive(Clone, Debug, serde::Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Cell {
-    Integer(Whole),
-    Text(Text),
-}
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Whole(i64);
 
 #[derive(Debug, Default)]
 pub(crate) struct Capture(Vec<Statement>);
@@ -47,7 +31,7 @@ impl Commit {
 
 impl Capture {
     pub(crate) fn first(self) -> Statement {
-        self.0.into_iter().next().unwrap_or(Statement { sql: Sql(""), arguments: Vec::new() })
+        self.0.into_iter().next().unwrap_or_default()
     }
 }
 
@@ -67,7 +51,7 @@ impl Query for Statement {
     type Rows = Vec<Vec<Value>>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        statements.fetched(self.sql.0, self.arguments)
+        statements.fetched(self.sql, self.arguments)
     }
 }
 
@@ -77,36 +61,27 @@ impl Batch for Commit {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        let done = self.0.into_iter().map(|statement| statements.executed(statement.sql.0, statement.arguments));
+        let done = self.0.into_iter().map(|statement| statements.executed(statement.sql, statement.arguments));
         Ok(<Written as Measure>::total(done.collect::<Result<Vec<Written>, StoreFailure>>()?))
     }
 }
 
 impl Fetches for Capture {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Value>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        self.0.joining(vec![Statement { sql, arguments }]);
         Ok(Vec::new())
     }
 }
 
 impl Execute for Capture {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
+    fn executed(&mut self, sql: Sql, arguments: Vec<Value>) -> Result<Written, StoreFailure> {
+        self.0.joining(vec![Statement { sql, arguments }]);
         Ok(Written::default())
     }
 }
 
 impl Fetches for Replay {
-    fn fetched(&mut self, _: &'static str, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, _: Sql, _: Vec<Value>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         Ok(self.0.take().unwrap_or_default())
-    }
-}
-
-impl From<Cell> for Value {
-    fn from(cell: Cell) -> Value {
-        match cell {
-            Cell::Integer(integer) => Value::Integer(integer.0),
-            Cell::Text(text) => Value::Text(String::from(text)),
-        }
     }
 }

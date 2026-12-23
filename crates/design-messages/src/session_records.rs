@@ -1,13 +1,13 @@
 use pipeline::Measure;
-use port_derive::Op;
 use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 use transcript_ports::{Authorship, Kind, Line, Read, SessionId};
 
-use crate::boundary::{CursorRow, MessageRow};
+use crate::boundary::MessageRow;
+use crate::cursors::CursorRow;
 use crate::ended::EndedRow;
 use crate::ledger::Ledger;
 
-#[derive(Debug, Op)]
+#[derive(Debug)]
 pub struct SessionRecords {
     lifted: Lifted,
     ledger: Ledger,
@@ -37,7 +37,7 @@ impl SessionRecords {
         SessionRecords {
             lifted,
             ledger: Ledger::total(read.steps().iter().map(Ledger::from)).filed(session),
-            cursor: read.reached(|cursor| CursorRow::reached(session, cursor)),
+            cursor: read.reached(|read_to| CursorRow { session: session.clone(), read_to }),
         }
     }
 

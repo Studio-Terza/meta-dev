@@ -7,7 +7,6 @@ ours = [
 ]
 foreign = ["struct Line<'text>(&'text str);"]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
-resource = ["struct Shell;", "struct Held<T>(T);"]
 constructors = [
     "struct Rounds(usize);",
     "struct Label { text: String }",

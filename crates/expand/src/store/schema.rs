@@ -38,7 +38,9 @@ impl Schema {
         let (name, sql) = (&self.name, text.as_ref());
         Ok(quote! {
             impl ::store_ports::Schema for #name {
-                const SQL: &'static str = #sql;
+                fn sql() -> ::store_ports::Sql {
+                    ::store_ports::Sql::new(#sql)
+                }
             }
         })
     }

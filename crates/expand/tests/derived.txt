@@ -134,10 +134,6 @@ request #[request(program = "gh", words("pr"), retries = 2, answer = ran)] struc
   :: core :: compile_error ! { "a request setting is program, words, fed, detached, inherited, timeout, answer or failed" }
 request #[request(program = "gh", words("pr"), timeout = 60, answer = ran)] union Merged { directory: u8 }
   :: core :: compile_error ! { "a request's fields are named" }
-resource struct Shell;
-  impl :: port_core :: Resource for Shell { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Shell")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Shell::release")) ; }
-resource struct Held<T>(T);
-  impl < T > :: port_core :: Resource for Held < T > { const NAME : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held")) ; const RELEASE : :: port_core :: OpName = :: port_core :: OpName :: new (concat ! (module_path ! () , "::Held::release")) ; }
 constructors struct Rounds(usize);
   impl :: newtype :: Stored for Rounds { type Kind = :: newtype :: Inner ; } impl Rounds { # [must_use] pub const fn new (inner : usize) -> Self { Self { 0 : inner } } } impl :: newtype :: Newtype for Rounds { fn new (inner : Self :: Inner) -> Self { Self { 0 : inner } } } impl :: newtype :: kind :: Validity for Rounds { type Kind = :: newtype :: kind :: Unchecked ; } impl :: newtype :: Wrapping for Rounds { type Inner = usize ; fn taken (self) -> Self :: Inner { self . 0 } }
 constructors struct Label { text: String }
@@ -219,8 +215,8 @@ embedded #[embedded("goldens")] struct Tree;
 embedded struct Unmarked;
   :: core :: compile_error ! { "an embedded tree names the files and folders it holds: #[embedded(\"folder\", \"file.txt\")]" }
 cached #[statement("SELECT said")] struct One { said: Body }
-  impl :: store_ports :: Statement for One { type Row = () ; fn prepared (& self) -> :: store_ports :: Prepared < () > { let One { said , } = self ; :: store_ports :: Prepared :: written ("SELECT said" , :: std :: vec ! [:: store_ports :: IntoArgument :: into_argument (< Body as :: store_ports :: Column > :: raw (said))]) } }
+  impl :: store_ports :: Statement for One { type Row = () ; fn prepared (& self) -> :: store_ports :: Prepared < () > { let One { said , } = self ; :: store_ports :: Prepared :: written (:: store_ports :: Sql :: new ("SELECT said") , :: std :: vec ! [:: store_ports :: Value :: from (< Body as :: store_ports :: Column > :: raw (said))]) } }
 cached #[statement("SELECT said", Row = Read)] struct Named { said: Body }
-  impl :: store_ports :: Statement for Named { type Row = Read ; fn prepared (& self) -> :: store_ports :: Prepared < Read > { let Named { said , } = self ; :: store_ports :: Prepared :: read ("SELECT said" , :: std :: vec ! [:: store_ports :: IntoArgument :: into_argument (< Body as :: store_ports :: Column > :: raw (said))] , | values : & mut :: store_ports :: Values | { type __Raw = < Read as :: store_ports :: Columns > :: Raw ; let raw = __Raw { said : :: core :: convert :: Into :: into (< :: std :: string :: String as :: store_ports :: FromValue > :: from_value (values . taken () ?) ?) , } ; < Read as :: store_ports :: Columns > :: from_raw (raw) }) } }
+  impl :: store_ports :: Statement for Named { type Row = Read ; fn prepared (& self) -> :: store_ports :: Prepared < Read > { let Named { said , } = self ; :: store_ports :: Prepared :: read (:: store_ports :: Sql :: new ("SELECT said") , :: std :: vec ! [:: store_ports :: Value :: from (< Body as :: store_ports :: Column > :: raw (said))] , | values : & mut :: store_ports :: Values | { type __Raw = < Read as :: store_ports :: Columns > :: Raw ; let raw = __Raw { said : :: core :: convert :: Into :: into (< :: file_ports :: Text as :: store_ports :: Raw > :: read (values . taken () ?) ?) , } ; < Read as :: store_ports :: Columns > :: from_raw (raw) }) } }
 cached #[statement("SELECT said")] struct Two { said: Body, at: Instant }
   :: core :: compile_error ! { "the query takes 1 parameters but 2 are bound" }

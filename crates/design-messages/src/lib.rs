@@ -6,17 +6,15 @@ mod ended;
 mod ledger;
 mod overruns;
 mod owner_said;
-mod session_cursors;
 mod session_records;
 mod spent;
 mod stream_schema;
 mod worked;
 
-pub use cursors::Cursors;
+pub use cursors::{Cursors, SessionCursors};
 pub use ended::EndedTasks;
 pub use overruns::{Overran, Overruns};
 pub use owner_said::{Cited, LastSaid, OwnerHistory, Quote, Said};
-pub use session_cursors::SessionCursors;
 pub use session_records::{Reach, SessionRecords};
 pub use spent::{CallSpent, Day, DayCalls, DayTools, Millis, ToolSpent, Undated};
 pub use stream_schema::StreamSchema;

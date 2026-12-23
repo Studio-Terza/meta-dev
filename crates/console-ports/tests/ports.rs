@@ -5,8 +5,7 @@ use std::process::{ExitCode, Termination};
 
 use console_ports::{Answer, Argument, Environment, Exit, Flushed, Process, Rehearsed, Shown, Told, Variable};
 use file_ports::{Location, Text};
-use number_ports::Count;
-use port_core::Run;
+use port_core::Serve;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
@@ -69,11 +68,8 @@ fn a_run_that_told_a_complaint_failed_and_every_line_it_told_ends() {
 
 #[test]
 fn the_process_says_a_line_on_standard_output_as_it_goes() {
-    let run = Run::root();
-    let said = run.port(Process).ask(Shown::said("a progress line"));
-    let snapshot = run.finish();
+    let said = Process.ask(Shown::said("a progress line"));
     assert!(said.is_ok_and(|flushed| flushed == Flushed));
-    assert_eq!(snapshot.calls::<Shown>(), Count::new(1));
 }
 
 #[test]

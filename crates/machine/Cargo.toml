@@ -12,6 +12,7 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
+derive_more.workspace = true
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
