@@ -1,11 +1,11 @@
 use std::sync::Arc;
 use std::{mem, slice};
 
-use file_ports::{Joint, Text};
-use graph::{
+use claims::{
     Anchor, Claim, Declared, Extent, Filing, Grain, Heard, Item, Kind, Known, Line, Looping, Mark, ModulePath, Named,
     Reach, Relation, Said, Step, Utterance, Writing,
 };
+use file_ports::{Joint, Text};
 use invariants::Ignoring;
 use number_ports::{Count, Ordinal};
 use pipeline::{Gathered, Measure};

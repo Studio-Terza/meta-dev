@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use claims::{Mark, Standard};
 use file_ports::Text;
-use graph::{Author, Id, Leafed, Mark, Member, Program, Resolved, Slot, Standard, Typed};
+use graph::{Author, Id, Leafed, Member, Program, Resolved, Slot, Typed};
 use workspace::Package;
 
 use crate::finding::Finding;

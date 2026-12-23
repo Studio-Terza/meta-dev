@@ -2,8 +2,9 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 
+use claims::{Grain, Item, Kind, Line, Mark, Named, Step};
 use file_ports::{Joint, Location, Text};
-use graph::{Grain, Id, Item, Kind, Line, Mark, Member, Named, Resolved, Shaped, Step};
+use graph::{Id, Member, Resolved, Shaped};
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;

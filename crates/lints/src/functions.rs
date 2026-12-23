@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use claims::{Kind, Known, Mark, Named, Relation};
 use file_ports::Text;
-use graph::{Id, Kind, Known, Mark, Named, Program, Relation, Resolved, Row};
+use graph::{Id, Program, Resolved, Row};
 use workspace::Package;
 
 use crate::finding::Finding;

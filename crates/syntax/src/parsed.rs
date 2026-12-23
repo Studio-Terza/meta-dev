@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
+use claims::Line;
 use file_ports::Text;
-use graph::Line;
 use syn::visit::Visit;
 use syn::{Error, File, parse_file};
 

@@ -3,6 +3,7 @@ use std::iter;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
+use claims::{Anchor, Claim, Filing, Grain, Heard, Item, Kind, Line, Mark, Relation, Standard, Step, Trim};
 use file_ports::Text;
 use json_derive::Ours;
 use newtype_derive::Newtype;
@@ -11,12 +12,7 @@ use pipeline::Measure;
 use thread_ports::{Spread, Threads};
 use variant_ports::Enumerated;
 
-use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Relation, Step, Trim};
-use crate::heard::{Filing, Heard};
-use crate::line::Line;
 use crate::resolving::Resolving;
-use crate::spent::{Spent, Stage};
-use crate::standard::Standard;
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Id(Count);
@@ -250,22 +246,18 @@ impl Typed {
 }
 
 impl Resolved {
-    pub(crate) fn of(files: &[Heard], resolving: &Resolving, spent: &mut Spent) -> Resolved {
+    pub(crate) fn of(files: &[Heard], resolving: &Resolving) -> Resolved {
         let filings: Vec<Arc<Filing>> = files.iter().map(|heard| Arc::clone(&heard.filing)).collect();
-        let stated: Vec<Stated> =
-            spent.timed(Stage::Resolve, || files.spread(|heard| Stated::of(resolving.stated(heard, &heard.claims))));
-        let read = spent.timed(Stage::Intern, || {
-            let mut held = stated.iter().flat_map(|one| &one.named).collect::<Vec<&Item>>().sorted();
-            held.dedup();
-            let numbered: Vec<(Count, &Stated)> = Count::of(&stated).each().zip(&stated).collect();
-            let interned = numbered.spread(|(at, one)| one.rows(Id(at), &held));
-            let names: Vec<Item> = held.into_iter().cloned().collect();
-            let mut rows = interned.into_iter().flatten().collect::<Vec<Row>>().sorted();
-            rows.dedup();
-            Resolved { names, filings, rows, affordances: Affordances::default() }
-        });
-        let affordances = spent.timed(Stage::Afford, || Affordances::of(&read));
-        Resolved { affordances, ..read }
+        let stated: Vec<Stated> = files.spread(|heard| Stated::of(resolving.stated(heard, &heard.claims)));
+        let mut held = stated.iter().flat_map(|one| &one.named).collect::<Vec<&Item>>().sorted();
+        held.dedup();
+        let numbered: Vec<(Count, &Stated)> = Count::of(&stated).each().zip(&stated).collect();
+        let interned = numbered.spread(|(at, one)| one.rows(Id(at), &held));
+        let names: Vec<Item> = held.into_iter().cloned().collect();
+        let mut rows = interned.into_iter().flatten().collect::<Vec<Row>>().sorted();
+        rows.dedup();
+        let read = Resolved { names, filings, rows, affordances: Affordances::default() };
+        Resolved { affordances: Affordances::of(&read), ..read }
     }
 
     pub fn stated(&self, relation: Relation) -> impl Iterator<Item = &Row> {

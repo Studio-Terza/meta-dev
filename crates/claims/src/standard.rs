@@ -1,9 +1,6 @@
-use std::collections::BTreeMap;
+use variant_ports::Meaning;
 
-use variant_ports::{Enumerated, Meaning};
-
-use crate::claims::{Item, Kind, Step};
-use crate::known::Known;
+use crate::item::{Item, Kind};
 use crate::named::Named;
 
 #[derive(
@@ -141,9 +138,6 @@ pub enum Seen {
     Imported,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct Prelude(BTreeMap<Named, Standard>);
-
 impl Standard {
     #[must_use]
     pub fn item(self, kind: Kind) -> Item {
@@ -178,34 +172,6 @@ impl Standard {
             | Standard::Never
             | Standard::Process => Seen::Imported,
             _preluded => Seen::Preluded,
-        }
-    }
-}
-
-impl Prelude {
-    pub(crate) fn read() -> Prelude {
-        let seen = Standard::every().into_iter().filter(|known| known.seen() != Seen::Imported);
-        Prelude(seen.map(|known| (Named::told(&known), known)).collect())
-    }
-
-    pub(crate) fn item(&self, kind: Kind, krate: &Named, names: &[Named]) -> Item {
-        let foreign = || match krate.known() {
-            Some(Known::Alloc | Known::Core | Known::Std) => Item::standard(),
-            _other => Item::krate(krate.clone()),
-        };
-        let known = self.0.get(krate).copied();
-        match (names.split_last(), kind) {
-            (None, Kind::Type | Kind::Trait) => {
-                known.map_or_else(|| Item::preluded(Step::of(kind, krate)), |held| held.item(kind))
-            }
-            (Some((last, _above)), _) => {
-                let primitive = known.filter(|held| held.seen() == Seen::Primitive);
-                primitive.map_or_else(
-                    || foreign().below(kind, names),
-                    |held| held.item(Kind::Type).stepping([Step::of(kind, last)]),
-                )
-            }
-            (None, _) => foreign().below(kind, names),
         }
     }
 }

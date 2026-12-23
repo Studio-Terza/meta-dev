@@ -1,74 +1,287 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
-use detectors::{Families, Gold, Half, Scored};
-use failure_derive::Embedded;
-use file_ports::{Joint, Location, Text};
-use json_ports::Json;
-use lint::{Judged, Shown};
-use lint_fixtures::LintFixtures;
-use test_failure::{Embedded, Failed, Passed};
-use workspace::Holding;
+use detectors::{Audit, Families, Gold, Half, Scored, Smells, Unsettled};
+use file_ports::{Location, Text};
+use graph::Program;
+use json_derive::Ours;
+use json_ports::{Decode, Encode, Json};
+use lints::Judge;
+use number_ports::Count;
+use syntax::{Read, Reader};
+use test_failure::{Failed, Passed};
+use toml_derive::Configured;
+use toml_ports::{Configured, Toml};
+use workspace::{Holding, Package, Tree, Workspace};
 
-#[derive(Embedded)]
-#[embedded(".scoring")]
-struct Scoring;
-
-#[derive(strum::Display, Clone, Copy, Debug)]
-enum Kept {
-    #[strum(to_string = ".scoring/gold.toml")]
-    Gold,
-    #[strum(to_string = ".scoring/scored.txt")]
-    Scored,
-    #[strum(to_string = ".scoring/checkouts")]
-    Checkouts,
-    #[strum(to_string = ".")]
-    Whole,
+#[derive(Configured, Debug, serde::Deserialize)]
+#[configured("cases.toml")]
+struct Cases {
+    gold: Text,
+    scored: Vec<Halved>,
+    checkouts: BTreeMap<Text, BTreeMap<Location, Text>>,
+    families: Vec<Paired>,
+    smelling: Smelling,
+    auditing: Auditing,
 }
 
-#[derive(derive_more::Display, Debug)]
-#[display("--- {half}\n{lines}")]
+#[derive(Debug, serde::Deserialize)]
 struct Halved {
     half: Half,
-    lines: Text,
+    commits: BTreeSet<Text>,
+    scores: Vec<Score>,
+    tally: Tallied,
 }
 
-#[test]
-fn every_lint_fixture_shows_the_smells_and_families_its_golden_says() -> Result<Passed, Failed> {
-    LintFixtures::checked()
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+struct Score {
+    covered: Count,
+    standing: Stood,
 }
 
-#[test]
-fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<Passed, Failed> {
-    let scoring = Scoring::tree();
-    let texts: BTreeMap<Location, Text> = scoring.held().map(|held| (held.path, held.text)).collect();
-    let gold = texts.get(&Location::from(Kept::Gold)).map(Gold::read).transpose()?.unwrap_or_default();
-    let holding = Holding::from(texts);
-    let shown = [Half::Tune, Half::Test].into_iter().map(|half| Halved::scored(&gold, half, &holding));
-    let said = shown.collect::<Result<Vec<Halved>, Failed>>()?;
-    scoring.golden(&Location::from(Kept::Scored)).checked(Joint::Run.joining(said))
+#[derive(Debug, serde::Deserialize, Ours)]
+struct Scoring {
+    covered: Count,
+    standing: Standing,
 }
 
-impl From<Kept> for Location {
-    fn from(kept: Kept) -> Location {
-        Location::from(&Text::told(&kept))
+#[derive(Debug, serde::Deserialize, Ours)]
+#[serde(rename_all = "lowercase")]
+enum Standing {
+    Missed,
+    Kept(Vec<Stage>),
+    Gone(Vec<Stage>),
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Stood {
+    Missed,
+    Kept,
+    Gone,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, Ours)]
+struct Tallied {
+    families: Count,
+    found: Count,
+    gone: Count,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Paired {
+    checkout: Text,
+    found: BTreeSet<Family>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Family {
+    sites: Vec<Site>,
+    shape: Vec<Stage>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Site {
+    path: Location,
+    start: Count,
+    end: Count,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Stage {
+    #[serde(default)]
+    worn: Vec<Role>,
+    shaped: Shaped,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Shaped {
+    borne: Vec<Role>,
+    taken: Vec<Taken>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Taken {
+    marks: Vec<Text>,
+    leaves: Vec<Leaf>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+struct Leaf {
+    marks: Vec<Text>,
+    held: Vec<Role>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
+#[serde(rename_all = "lowercase")]
+enum Role {
+    Threaded(Count),
+    Borne(Text),
+    Named(Text),
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Smelling {
+    checkout: Text,
+    smells: Text,
+    halves: Vec<Smelled>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Smelled {
+    half: Half,
+    standings: Vec<Shown>,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+struct Shown {
+    owner: Text,
+    path: Location,
+    standing: Placing,
+}
+
+#[derive(Debug, serde::Deserialize, Ours)]
+struct Told {
+    half: Half,
+    smell: Owned,
+    shown: Location,
+    standing: Placing,
+}
+
+#[derive(Debug, serde::Deserialize, Ours)]
+struct Owned {
+    owner: Text,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, Ours)]
+#[serde(rename_all = "lowercase")]
+enum Placing {
+    Fixed(Count),
+    Gone,
+    Unplaced,
+    Flagged(Vec<Text>),
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Auditing {
+    checkout: Text,
+    audit: Audit,
+    unsettled: Vec<Left>,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Left {
+    Unplaced { path: Location, item: Text },
+    Unnamed { into: Text },
+    Uncovered { into: Text, behaviour: Text },
+}
+
+#[derive(Debug)]
+struct Checkout {
+    tree: Tree,
+    packages: Vec<Arc<Package>>,
+    program: Program,
+}
+
+impl Checkout {
+    fn read(files: &BTreeMap<Location, Text>) -> Result<Checkout, Failed> {
+        let at = Location::default();
+        let tree = Tree::of(&Holding::from(files.clone()), &at, &at)?;
+        let Workspace { packages, roots } = Workspace::found(&tree)?;
+        let Read { heard, unreached, .. } = Reader::new(&tree).read(roots);
+        Ok(Checkout { program: Program::of(heard, unreached), tree, packages })
     }
 }
 
-impl Halved {
-    fn scored(gold: &Gold, half: Half, holding: &Holding) -> Result<Halved, Failed> {
-        let flagged: BTreeMap<&Text, Families> = gold
-            .commits(half)
-            .into_iter()
-            .map(|commit| {
-                let working = Location::from(Kept::Checkouts).join(commit);
-                let judged = Judged::read(holding, &working, &[Location::from(Kept::Whole)], Shown::Families);
-                judged.made(|families| (commit, families))
-            })
-            .collect();
-        let scored = gold.scored(half, &flagged);
-        let tally = Scored::tally(&scored);
-        let written = scored.iter().map(|each| Json::Compact.written(each)).chain([Json::Compact.written(&tally)]);
-        let lines = Joint::Lines.joining(written.collect::<Result<Vec<Text>, _>>()?);
-        Ok(Halved { half, lines })
+impl Cases {
+    fn checkout(&self, named: &Text) -> Result<Checkout, Failed> {
+        Checkout::read(self.checkouts.get(named).ok_or(named)?)
     }
+
+    fn families(&self, named: &Text) -> Result<Families, Failed> {
+        Ok(Families::of(&self.checkout(named)?.program.graph))
+    }
+
+    fn told<Read: Decode>(every: &[impl Encode]) -> Result<Vec<Read>, Failed> {
+        every.iter().map(|each| Ok(Json::read(&Json::Compact.written(each)?)?)).collect()
+    }
+}
+
+impl From<Scoring> for Score {
+    fn from(scoring: Scoring) -> Score {
+        let standing = match scoring.standing {
+            Standing::Missed => Stood::Missed,
+            Standing::Kept(_shape) => Stood::Kept,
+            Standing::Gone(_shape) => Stood::Gone,
+        };
+        Score { covered: scoring.covered, standing }
+    }
+}
+
+impl From<Told> for Shown {
+    fn from(told: Told) -> Shown {
+        Shown { owner: told.smell.owner, path: told.shown, standing: told.standing }
+    }
+}
+
+impl From<Unsettled> for Left {
+    fn from(unsettled: Unsettled) -> Left {
+        match unsettled {
+            Unsettled::Unplaced { path, item } => Left::Unplaced { path, item: Text::told(&item) },
+            Unsettled::Unnamed { into } => Left::Unnamed { into: Text::told(&into) },
+            Unsettled::Uncovered { into, behaviour } => {
+                Left::Uncovered { into: Text::told(&into), behaviour: Text::told(&behaviour) }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_family_is_the_types_whose_methods_take_the_same_steps_and_where_each_step_is_written() -> Result<Passed, Failed> {
+    let cases = Cases::configured()?;
+    Passed::all(cases.families.iter().map(|paired| {
+        let found: Vec<Family> = Cases::told(cases.families(&paired.checkout)?.listed())?;
+        Passed::equal(&found.into_iter().collect(), &paired.found)
+    }))
+}
+
+#[test]
+fn a_gold_family_is_missed_kept_or_gone_by_what_is_flagged_before_and_after_it() -> Result<Passed, Failed> {
+    let cases = Cases::configured()?;
+    let gold = Gold::read(&cases.gold)?;
+    Passed::all(cases.scored.iter().map(|halved| {
+        let commits = gold.commits(halved.half);
+        let read = commits.iter().map(|commit| Ok((*commit, cases.families(commit)?)));
+        let flagged = read.collect::<Result<BTreeMap<&Text, Families>, Failed>>()?;
+        let scored = gold.scored(halved.half, &flagged);
+        let told: Vec<Scoring> = Cases::told(&scored)?;
+        Passed::all([
+            Passed::equal(&commits, &halved.commits.iter().collect()),
+            Passed::equal(&told.into_iter().map(Score::from).collect(), &halved.scores),
+            Passed::equal(&Cases::told(&[Scored::tally(&scored)])?.first(), &Some(&halved.tally)),
+        ])
+    }))
+}
+
+#[test]
+fn a_smell_stands_flagged_by_the_rules_its_place_breaks_or_says_why_it_cannot_be() -> Result<Passed, Failed> {
+    let cases = Cases::configured()?;
+    let smelling = &cases.smelling;
+    let Checkout { tree, packages, program } = cases.checkout(&smelling.checkout)?;
+    let findings = Judge::found(&program, &packages);
+    Passed::all(smelling.halves.iter().map(|smelled| {
+        let smells: Smells = Toml::read(&smelling.smells)?;
+        let told: Vec<Told> = Cases::told(&smells.judged(smelled.half, &tree, &program, &findings))?;
+        let halves = Passed::all(told.iter().map(|each| Passed::equal(&each.half, &smelled.half)));
+        Passed::all([halves, Passed::equal(&told.into_iter().map(Shown::from).collect(), &smelled.standings)])
+    }))
+}
+
+#[test]
+fn an_audit_is_unsettled_where_it_cites_what_the_program_or_the_audit_does_not_hold() -> Result<Passed, Failed> {
+    let cases = Cases::configured()?;
+    let Checkout { tree, program, .. } = cases.checkout(&cases.auditing.checkout)?;
+    let unsettled = cases.auditing.audit.unsettled(&tree, &program);
+    Passed::equal(&unsettled.into_iter().map(Left::from).collect(), &cases.auditing.unsettled)
 }

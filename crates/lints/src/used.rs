@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use claims::{Along, Anchor, Filing, Grain, Item, Kin, Kind, Line, Mark, Named, Relation};
 use file_ports::{Location, Text};
-use graph::{Along, Anchor, Filing, Grain, Item, Kin, Kind, Line, Mark, Named, Program, Relation};
+use graph::Program;
 use workspace::{Claim, Claimed};
 
 #[derive(Clone, Copy, Debug)]

@@ -5,7 +5,7 @@ use file_ports::Location;
 use number_ports::Count;
 use pipeline::Gathered;
 
-use crate::claims::{Claim, Item, Kind, Relation, Step};
+use crate::item::{Claim, Item, Kind, Relation, Step};
 use crate::known::Known;
 use crate::line::Line;
 use crate::named::Named;

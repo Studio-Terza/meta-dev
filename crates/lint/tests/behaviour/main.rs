@@ -1,3 +1,5 @@
+mod fixtures;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::{Answer, Argument, Exit, Shown};
@@ -5,9 +7,8 @@ use dispatch_derive::Built;
 use dispatch_ports::{Built, Call, Lasting, Ran as Spoke};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Held, Joint, Location, Text};
-use graph::Stage;
 use json_ports::{Json, JsonFailure};
-use lint::{Lint, Root};
+use lint::{Lint, Root, Stage};
 use number_ports::Count;
 use scratch_ports::Scratch;
 use test_failure::{Embedded, Failed, Passed};

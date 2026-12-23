@@ -1,4 +1,4 @@
-use graph::Named;
+use claims::Named;
 use syn::{ImplItem, Item, TraitItem};
 
 use crate::model::{Constructor, Leaves};

@@ -182,7 +182,8 @@ impl Item {
         Item::krate(Named::told(&Known::Std))
     }
 
-    pub(crate) fn preluded(step: Step) -> Item {
+    #[must_use]
+    pub fn preluded(step: Step) -> Item {
         Item::standard().stepping([Step::Marked(Mark::Prelude), step])
     }
 
@@ -200,7 +201,8 @@ impl Item {
         self.path.last().and_then(Step::mark)
     }
 
-    pub(crate) fn shaping(&self) -> Option<&Step> {
+    #[must_use]
+    pub fn shaping(&self) -> Option<&Step> {
         match &*self.path {
             [.., shape @ (Step::Spot(_) | Step::Marked(_))] | [.., shape @ (Step::Spot(_) | Step::Marked(_)), _] => {
                 Some(shape)
@@ -280,7 +282,8 @@ impl Item {
         Item::from(self.node(trim))
     }
 
-    pub(crate) fn housed(&self, home: &Item) -> Item {
+    #[must_use]
+    pub fn housed(&self, home: &Item) -> Item {
         let owner = self.node(Trim::Declared).path.len();
         home.stepping(self.path.iter().skip(owner).cloned())
     }
@@ -340,7 +343,8 @@ impl From<&Item> for Named {
 }
 
 impl Relation {
-    pub(crate) fn anchoring(self, anchor: Anchor) -> Relation {
+    #[must_use]
+    pub fn anchoring(self, anchor: Anchor) -> Relation {
         match self {
             Relation::Names(_stated) => Relation::Names(anchor),
             Relation::Binds(_stated) => Relation::Binds(anchor),
@@ -349,7 +353,8 @@ impl Relation {
         }
     }
 
-    pub(crate) fn anchor(self) -> Option<Anchor> {
+    #[must_use]
+    pub fn anchor(self) -> Option<Anchor> {
         match self {
             Relation::Names(anchor) | Relation::Binds(anchor) | Relation::Implements(anchor) => Some(anchor),
             Relation::Declares | Relation::Exports | Relation::Holds => None,

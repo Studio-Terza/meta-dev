@@ -1,6 +1,6 @@
 use std::{mem, vec};
 
-use graph::{Kind, Known, Line, Mark, Named, Reach, Standard, Step};
+use claims::{Kind, Known, Line, Mark, Named, Reach, Standard, Step};
 use invariants::Ignoring;
 use number_ports::Ordinal;
 use pipeline::Measure;

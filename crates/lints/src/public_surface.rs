@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use claims::{Anchor, Filing, Item, Kin, Kind, Mark, Node, Place, Relation, Trim};
 use file_ports::Text;
-use graph::{Anchor, Filing, Id, Item, Kin, Kind, Mark, Node, Place, Program, Relation, Resolved, Row, Slot, Trim};
+use graph::{Id, Program, Resolved, Row, Slot};
 use pipeline::{Edges, Measure};
 use thread_ports::Spread;
 use workspace::Package;

@@ -1,17 +1,13 @@
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
+use claims::{Claim, Extent, Filing, Heard, Line, Named, Utterance};
 use file_ports::Location;
-use pipeline::{Gathered, Measure};
+use pipeline::Gathered;
 use thread_ports::{Spread, Threads};
 
-use crate::claims::Claim;
-use crate::heard::{Extent, Filing, Heard, Utterance};
-use crate::line::Line;
-use crate::named::Named;
 use crate::resolved::Resolved;
 use crate::resolving::Resolving;
-use crate::spent::{Spent, Stage};
 
 #[derive(Debug)]
 pub struct Speech {
@@ -29,18 +25,15 @@ pub struct Program {
 }
 
 impl Program {
-    pub fn of(files: Vec<Heard>, unreached: Vec<Arc<Location>>, spent: &mut Spent) -> Program {
-        let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
-        let mut speaking = Spent::default();
-        let read = || Resolved::of(&files, &resolving, spent);
+    #[must_use]
+    pub fn of(files: Vec<Heard>, unreached: Vec<Arc<Location>>) -> Program {
+        let resolving = Resolving::of(&files);
+        let read = || Resolved::of(&files, &resolving);
         let spoken = || {
-            speaking.timed(Stage::Speak, || {
-                let within = resolving.within(&files);
-                files.as_slice().spread(|heard| within.stated(heard, &heard.spoken))
-            })
+            let within = resolving.within(&files);
+            files.as_slice().spread(|heard| within.stated(heard, &heard.spoken))
         };
         let (graph, every) = Threads::both(read, spoken, |graph, every| (graph, every));
-        spent.joining(speaking);
         let bodies = files.into_iter().zip(every).map(|(heard, claims)| Speech {
             filing: heard.filing,
             claims: claims.into_iter().filter(|claim| claim.relation.anchor().is_some()).collect(),

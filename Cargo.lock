@@ -143,6 +143,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "claims"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "invariants",
+ "json-derive",
+ "json-ports",
+ "newtype",
+ "newtype-derive",
+ "number-ports",
+ "pipeline",
+ "serde",
+ "strum",
+ "thiserror",
+ "variant-ports",
+]
+
+[[package]]
 name = "claude-ports"
 version = "0.1.0"
 dependencies = [
@@ -384,14 +402,11 @@ dependencies = [
 name = "detectors"
 version = "0.1.0"
 dependencies = [
- "derive_more",
- "failure-derive",
+ "claims",
  "file-ports",
  "graph",
  "json-derive",
  "json-ports",
- "lint",
- "lint-fixtures",
  "lints",
  "newtype",
  "newtype-derive",
@@ -399,8 +414,10 @@ dependencies = [
  "pipeline",
  "serde",
  "strum",
+ "syntax",
  "test-failure",
  "thiserror",
+ "toml-derive",
  "toml-ports",
  "workspace",
 ]
@@ -733,21 +750,17 @@ dependencies = [
 name = "graph"
 version = "0.1.0"
 dependencies = [
+ "claims",
  "file-ports",
- "invariants",
  "json-derive",
  "json-ports",
- "lint-fixtures",
  "newtype",
  "newtype-derive",
  "number-ports",
  "pipeline",
  "serde",
- "strum",
  "test-failure",
- "thiserror",
  "thread-ports",
- "timer-ports",
  "variant-ports",
 ]
 
@@ -926,6 +939,7 @@ dependencies = [
  "file-ports",
  "graph",
  "invariants",
+ "json-derive",
  "json-ports",
  "lints",
  "newtype",
@@ -950,31 +964,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "lint-fixtures"
-version = "0.1.0"
-dependencies = [
- "console-ports",
- "derive_more",
- "failure-derive",
- "file-ports",
- "invariants",
- "lint",
- "strum",
- "test-failure",
- "variant-ports",
- "workspace",
-]
-
-[[package]]
 name = "lints"
 version = "0.1.0"
 dependencies = [
+ "claims",
  "derive_more",
  "file-ports",
  "graph",
  "json-derive",
  "json-ports",
- "lint-fixtures",
  "newtype-derive",
  "number-ports",
  "pipeline",
@@ -1600,11 +1598,10 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
+ "claims",
  "file-ports",
- "graph",
  "invariants",
  "json-ports",
- "lint-fixtures",
  "newtype-derive",
  "number-ports",
  "pipeline",
@@ -1999,11 +1996,11 @@ checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
 name = "workspace"
 version = "0.1.0"
 dependencies = [
+ "claims",
  "file-ports",
- "graph",
  "invariants",
+ "json-derive",
  "json-ports",
- "lint-fixtures",
  "pipeline",
  "serde",
  "strum",

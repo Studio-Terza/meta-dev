@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use claims::{Item, Line, Named};
 use file_ports::{Fit, Location, Pattern, Renaming, Text};
-use graph::{Item, Line, Named};
 use json_ports::Switch;
 use toml_ports::Placed;
 use variant_ports::Enumerated;

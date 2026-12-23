@@ -1,5 +1,5 @@
 [package]
-name = "lint-fixtures"
+name = "claims"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,16 +11,18 @@ doctest = false
 bench = false
 
 [dependencies]
-console-ports = { path = "../console-ports" }
-derive_more.workspace = true
-failure-derive = { path = "../failure-derive" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
-lint = { path = "../lint" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
+pipeline = { path = "../pipeline" }
+serde.workspace = true
 strum.workspace = true
-test-failure = { path = "../test-failure" }
+thiserror.workspace = true
 variant-ports = { path = "../variant-ports" }
-workspace = { path = "../workspace" }
 
 [lints]
 workspace = true

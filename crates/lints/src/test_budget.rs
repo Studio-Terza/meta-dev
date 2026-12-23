@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use graph::{Line, Place, Program};
+use claims::{Line, Place};
+use graph::Program;
 use number_ports::{Count, Permille};
 use pipeline::Measure;
 use toml_derive::Configured;

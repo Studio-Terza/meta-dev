@@ -49,27 +49,28 @@ struct Said {
 }
 
 #[derive(Debug)]
-pub struct LintFixtures {
+struct Suite {
     holding: Holding,
     fixtures: Tree,
     goldens: Tree,
 }
 
-impl LintFixtures {
-    pub fn checked() -> Result<Passed, Failed> {
-        let fixtures = Fixtures::tree();
-        let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
-        let suite = LintFixtures { holding: Holding::from(texts), fixtures, goldens: Goldens::tree() };
-        Passed::all(Asked::every().into_iter().flat_map(|asked| {
-            let checks = suite.cases(asked).into_iter().map(|case| {
-                let named = asked.recorded().join(&case);
-                let golden = named.renamed(&Renaming::AddedExtension(Text::told(&Kept::Golden)));
-                suite.goldens.golden(&golden).checked(suite.said(asked, &Location::from(Kept::Fixtures).join(&case)))
-            });
-            checks.collect::<Vec<Result<Passed, Failed>>>()
-        }))
-    }
+#[test]
+fn every_fixture_is_answered_by_the_whole_program_as_its_golden_says() -> Result<Passed, Failed> {
+    let fixtures = Fixtures::tree();
+    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
+    let suite = Suite { holding: Holding::from(texts), fixtures, goldens: Goldens::tree() };
+    Passed::all(Asked::every().into_iter().flat_map(|asked| {
+        let checks = suite.cases(asked).into_iter().map(|case| {
+            let named = asked.recorded().join(&case);
+            let golden = named.renamed(&Renaming::AddedExtension(Text::told(&Kept::Golden)));
+            suite.goldens.golden(&golden).checked(suite.said(asked, &Location::from(Kept::Fixtures).join(&case)))
+        });
+        checks.collect::<Vec<Result<Passed, Failed>>>()
+    }))
+}
 
+impl Suite {
     fn cases(&self, asked: Asked) -> BTreeSet<Location> {
         let inside = |whole: &Location, directory: &Location| whole.strip_prefix(directory).into_iter().next();
         let folders = self.fixtures.folders(&Kept::Fixtures.into());

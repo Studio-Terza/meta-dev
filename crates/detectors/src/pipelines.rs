@@ -1,8 +1,8 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
+use claims::Line;
 use file_ports::{Location, Text};
-use graph::Line;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use number_ports::{Count, Ordinal};

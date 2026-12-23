@@ -3,9 +3,9 @@ use std::ops::RangeInclusive;
 use std::sync::Arc;
 use std::{fmt, vec};
 
+use claims::Line;
 use derive_more::Display;
 use file_ports::{Location, Text};
-use graph::Line;
 use variant_ports::Meaning;
 
 use crate::rule::Rule;

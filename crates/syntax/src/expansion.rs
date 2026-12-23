@@ -1,4 +1,4 @@
-use graph::{Known, Named};
+use claims::{Known, Named};
 use invariants::Ignoring;
 use number_ports::Count;
 use proc_macro2::{Group, Spacing, TokenStream, TokenTree};

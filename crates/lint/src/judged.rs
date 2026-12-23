@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use console_ports::Told;
 use detectors::{Audit, Families, Half, Smelled, Smells};
 use file_ports::{Location, Text};
-use graph::{Program, Queries, Spent, Stage, Timing};
+use graph::{Program, Queries};
 use json_ports::{Json, JsonFailure};
 use lints::{Findings, Judge};
 use pipeline::Measure;
@@ -12,6 +12,7 @@ use thread_ports::Threads;
 use workspace::{Holding, Rooted, Tree, Workspace};
 
 use crate::failure::Failure;
+use crate::spent::{Spent, Stage, Timing};
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub struct Judged {
@@ -67,8 +68,9 @@ impl Judging<'_> {
         });
         match found {
             Ok((tree, Workspace { packages, roots })) => {
-                let Read { failures: unparsed, heard, unreached, spent: reading } = Reader::new(&tree).read(roots);
-                let program = Program::of(heard, unreached, &mut spent);
+                let Read { failures: unparsed, heard, unreached } =
+                    spent.timed(Stage::Read, || Reader::new(&tree).read(roots));
+                let program = spent.timed(Stage::Resolve, || Program::of(heard, unreached));
                 let families = match shown {
                     Shown::Families => Families::of(&program.graph),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
@@ -90,7 +92,7 @@ impl Judging<'_> {
                     Err(failure) => vec![failure.into()],
                 };
                 let failures = unparsed.into_iter().map(Failure::from).chain(unread).chain(audited).collect();
-                Judged { failures, findings, queries, families, smelled, spent: spent.joined(reading) }
+                Judged { failures, findings, queries, families, smelled, spent }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure.into()) },
         }

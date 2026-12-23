@@ -30,20 +30,10 @@ pub enum Stage {
     Run,
     #[strum(message = "read the tree once and list its packages and crate roots")]
     Find,
-    #[strum(message = "parse each file once")]
-    Parse,
-    #[strum(message = "walk each file's tree once and state what it declares, names and says")]
-    Visit,
-    #[strum(message = "the imports, exports and declarations every name resolves against")]
+    #[strum(message = "parse each file once and state what it declares, names and says")]
     Read,
-    #[strum(message = "resolve each claim's written path to the item it reaches")]
+    #[strum(message = "resolve every written path and index the graph and what stands beside it")]
     Resolve,
-    #[strum(message = "give every item one identity and index the graph by relation")]
-    Intern,
-    #[strum(message = "read every type's affordances off the graph, once for every judge")]
-    Afford,
-    #[strum(message = "resolve what each body names, beside the graph")]
-    Speak,
     #[strum(message = "ask the program every lint's question")]
     Judge,
 }

@@ -1,0 +1,333 @@
+[[discovered]]
+given = "."
+kept = ["root", "listed", "starred", "reached", "further", "shared", "tested", "building"]
+
+[discovered.files]
+"Cargo.toml" = '''
+[package]
+name = "root"
+
+[dependencies]
+reached = { path = "reached" }
+
+[dev-dependencies]
+tested = { path = "tested" }
+
+[build-dependencies]
+building = { path = "building" }
+
+[workspace]
+members = ["listed", "crates/*"]
+exclude = ["crates/shunned"]
+
+[workspace.dependencies]
+shared = { path = "shared" }
+'''
+"src/lib.rs" = ""
+"listed/Cargo.toml" = '''
+[package]
+name = "listed"
+'''
+"crates/starred/Cargo.toml" = '''
+[package]
+name = "starred"
+'''
+"crates/shunned/Cargo.toml" = '''
+[package]
+name = "shunned"
+'''
+"reached/Cargo.toml" = '''
+[package]
+name = "reached"
+
+[dependencies]
+further = { path = "../further" }
+'''
+"further/Cargo.toml" = '''
+[package]
+name = "further"
+'''
+"shared/Cargo.toml" = '''
+[package]
+name = "shared"
+'''
+"tested/Cargo.toml" = '''
+[package]
+name = "tested"
+'''
+"building/Cargo.toml" = '''
+[package]
+name = "building"
+'''
+"unlisted/Cargo.toml" = '''
+[package]
+name = "unlisted"
+'''
+
+[[discovered]]
+given = "above/listed"
+kept = ["listed"]
+
+[discovered.files]
+"above/Cargo.toml" = '''
+[workspace]
+members = ["listed"]
+'''
+"above/listed/Cargo.toml" = '''
+[package]
+name = "listed"
+'''
+"above/listed/src/lib.rs" = ""
+"above/beside/Cargo.toml" = '''
+[package]
+name = "beside"
+'''
+
+[[discovered]]
+given = "above"
+kept = ["heading", "unlisted"]
+
+[discovered.files]
+"Cargo.toml" = '''
+[workspace]
+members = ["elsewhere"]
+'''
+"above/heading/Cargo.toml" = '''
+[package]
+name = "heading"
+
+[workspace]
+'''
+"above/heading/src/lib.rs" = ""
+"above/dropped/Cargo.toml" = '''
+[package]
+name = "dropped"
+'''
+"above/dropped/src/lib.rs" = ""
+"above/nearer/Cargo.toml" = '''
+[workspace]
+members = ["unlisted"]
+'''
+"above/nearer/unlisted/Cargo.toml" = '''
+[package]
+name = "unlisted"
+'''
+
+[[discovered]]
+given = "above"
+kept = ["alone"]
+
+[discovered.files]
+"Cargo.toml" = "not a manifest"
+"above/Cargo.toml" = '''
+[package]
+name = "alone"
+'''
+"above/src/lib.rs" = ""
+
+[[discovered]]
+given = "above/inner"
+kept = ["inner"]
+
+[discovered.files]
+"above/Cargo.toml" = '''
+[package]
+name = "above"
+'''
+"above/inner/Cargo.toml" = '''
+[package]
+name = "inner"
+'''
+"above/inner/src/lib.rs" = ""
+
+[described.files]
+"Cargo.toml" = '''
+[workspace]
+members = ["*"]
+'''
+"user/Cargo.toml" = '''
+[package]
+name = "user"
+
+[dependencies]
+serde = "1"
+detailed = { version = "1" }
+spelling = { path = "../spelling" }
+
+[build-dependencies]
+some-builder = "2"
+
+[dev-dependencies]
+checker = "3"
+'''
+"user/build.rs" = ""
+"user/src/lib.rs" = ""
+"user/src/main.rs" = ""
+"user/src/inner.rs" = ""
+"user/src/bin/tool.rs" = ""
+"user/src/bin/wide/main.rs" = ""
+"user/src/bin/wide/part.rs" = ""
+"user/tests/one.rs" = ""
+"user/tests/two/main.rs" = ""
+"user/tests/two/helper.rs" = ""
+"user/tests/deep/er/main.rs" = ""
+"user/tests/.hidden/main.rs" = ""
+"user/tests/noted.txt" = ""
+"user/examples/shown.rs" = ""
+"user/benches/fast.rs" = ""
+"spelling/Cargo.toml" = '''
+[package]
+name = "spelling"
+
+[lib]
+proc-macro = true
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+parts = { path = "../parts" }
+'''
+"spelling/src/lib.rs" = ""
+"parts/Cargo.toml" = '''
+[package]
+name = "parts"
+
+[package.metadata.port.owns]
+crates = ["std::net", "some-parser"]
+programs = ["git"]
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "opted"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "wide"
+
+[[bin]]
+path = "odd/started.rs"
+test = false
+doctest = false
+bench = true
+
+[[test]]
+name = "strange"
+path = "odd/checked.rs"
+
+[[test]]
+name = "gone"
+path = "odd/gone.rs"
+'''
+"parts/src/lib.rs" = ""
+"parts/src/main.rs" = ""
+"parts/src/bin/opted.rs" = ""
+"parts/src/bin/wide/main.rs" = ""
+"parts/src/bin/unsaid.rs" = ""
+"parts/odd/started.rs" = ""
+"parts/odd/checked.rs" = ""
+
+[[described.package]]
+name = "user"
+manifest = "user/Cargo.toml"
+charter = "plain"
+stage = "run"
+over = ["spelling"]
+dependencies = [["checker", 13], ["detailed", 6], ["serde", 5], ["some_builder", 10]]
+claims = []
+lacking = [
+  ["src/lib.rs is built with no [lib] section", 1],
+  ["src/main.rs is built with no [[bin]] section", 1],
+  ["src/bin/tool.rs is built with no [[bin]] section", 1],
+  ["src/bin/wide/main.rs is built with no [[bin]] section", 1],
+]
+roots = [
+  ["build", "user/build.rs"],
+  ["library", "user/src/lib.rs"],
+  ["binary", "user/src/main.rs"],
+  ["binary", "user/src/bin/tool.rs"],
+  ["binary", "user/src/bin/wide/main.rs"],
+  ["tests", "user/tests/one.rs"],
+  ["tests", "user/tests/two/main.rs"],
+  ["examples", "user/examples/shown.rs"],
+  ["benches", "user/benches/fast.rs"],
+]
+
+[[described.package]]
+name = "spelling"
+manifest = "spelling/Cargo.toml"
+charter = "port"
+stage = "expansion"
+over = ["parts"]
+dependencies = []
+claims = []
+lacking = []
+roots = [["library", "spelling/src/lib.rs"]]
+
+[[described.package]]
+name = "parts"
+manifest = "parts/Cargo.toml"
+charter = "port"
+stage = "expansion"
+over = []
+dependencies = []
+claims = [
+  { claimed = "crates", name = "std::net", path = ["std", "net"], line = 5 },
+  { claimed = "crates", name = "some-parser", path = ["some_parser"], line = 5 },
+  { claimed = "programs", name = "git", path = ["git"], line = 6 },
+]
+lacking = [
+  ["[lib] target without test, doctest and bench set false", 8],
+  ["src/bin/unsaid.rs is built with no [[bin]] section", 1],
+  ["[[bin]] target without test, doctest and bench set false", 18],
+  ["[[bin]] target without test, doctest and bench set false", 21],
+]
+roots = [
+  ["binary", "parts/odd/started.rs"],
+  ["tests", "parts/odd/checked.rs"],
+  ["library", "parts/src/lib.rs"],
+  ["binary", "parts/src/main.rs"],
+  ["binary", "parts/src/bin/opted.rs"],
+  ["binary", "parts/src/bin/unsaid.rs"],
+  ["binary", "parts/src/bin/wide/main.rs"],
+]
+
+[situated]
+name = "user"
+declared = ["serde", "some_builder"]
+undeclared = ["spelling", "absent"]
+places = [
+  ["library", "user/src/inner.rs"],
+  ["library", "user/src/bin/tool.rs"],
+  ["tests", "user/tests/two/helper.rs"],
+  ["examples", "user/examples/shown.rs"],
+  ["benches", "user/benches/fast.rs"],
+]
+unplaced = ["user/build.rs", "spelling/src/lib.rs"]
+
+[[refused]]
+why = { empty = "held" }
+
+[refused.files]
+"held/Cargo.toml" = '''
+[package]
+name = "sourceless"
+'''
+
+[[refused]]
+why = { unparsed = "held/Cargo.toml" }
+
+[refused.files]
+"held/Cargo.toml" = "not a manifest"
+"held/src/lib.rs" = ""
+
+[[refused]]
+why = { unread = "held" }
+
+[refused.files]
+"aside/Cargo.toml" = ""

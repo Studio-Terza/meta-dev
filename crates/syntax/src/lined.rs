@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use graph::Line;
+use claims::Line;
 use number_ports::{Count, Ordinal};
 use syn::spanned::Spanned;
 

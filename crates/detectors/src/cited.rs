@@ -1,7 +1,8 @@
 use std::ops::RangeInclusive;
 
+use claims::{Line, Named as Spoken};
 use file_ports::{Location, Text};
-use graph::{Line, Named as Spoken, Program};
+use graph::Program;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use workspace::{Spotted, Tree};
 

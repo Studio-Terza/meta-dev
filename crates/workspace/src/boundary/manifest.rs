@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
+use claims::{Item, Line};
 use file_ports::{Fit, Location, Text};
-use graph::{Item, Line};
 use invariants::Ignoring;
 use pipeline::{Frontier, Walk, Walked};
 use toml_ports::Toml;

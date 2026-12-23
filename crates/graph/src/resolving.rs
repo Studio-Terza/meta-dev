@@ -3,14 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 use std::sync::Arc;
 
+use claims::{Anchor, Claim, Filing, Grain, Heard, Item, Kind, Mark, Named, Node, Relation, Step, Trim, Writing};
 use number_ports::Ordinal;
 use pipeline::{Frontier, Gathered, Measure, Walk, Walked};
 use thread_ports::Spread;
 
-use crate::claims::{Anchor, Claim, Grain, Item, Kind, Mark, Node, Relation, Step, Trim, Writing};
-use crate::heard::{Filing, Heard};
-use crate::named::Named;
-use crate::standard::Prelude;
+use crate::prelude::Prelude;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Keying {

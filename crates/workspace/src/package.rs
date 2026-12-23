@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
+use claims::{Item, Kin, Line, Named};
 use file_ports::{Location, Naming, Part, Sight, Text};
-use graph::{Item, Kin, Line, Named};
 use invariants::Ignoring;
 use json_ports::Switch;
 use variant_ports::Enumerated;
@@ -9,7 +9,8 @@ use variant_ports::Enumerated;
 use crate::ignored::Ignored;
 use crate::tree::{Filed, Tree};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum CrateKind {
     Library,
     Binary,
@@ -33,7 +34,8 @@ pub struct Lacking {
     pub line: Line,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum Charter {
     Port,
     Plain,
@@ -56,7 +58,8 @@ pub struct Claim {
     pub line: Line,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     Expansion,
     Run,

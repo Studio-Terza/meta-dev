@@ -11,8 +11,8 @@ doctest = false
 bench = false
 
 [dependencies]
+claims = { path = "../claims" }
 file-ports = { path = "../file-ports" }
-graph = { path = "../graph" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 pipeline = { path = "../pipeline" }
@@ -23,7 +23,7 @@ toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
-lint-fixtures = { path = "../lint-fixtures" }
+json-derive = { path = "../json-derive" }
 test-failure = { path = "../test-failure" }
 toml-derive = { path = "../toml-derive" }
 

@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::io;
 use std::sync::{Arc, Mutex};
 
+use claims::{Declared, Filing, Heard, ModulePath, Named, Place, Start};
 use file_ports::{FileFailure, Joint, Location, Naming, Renaming, Text};
-use graph::{Declared, Filing, Heard, ModulePath, Named, Place, Spent, Stage, Start};
 use invariants::Unpoisoned;
 use json_ports::Switch;
 use number_ports::Count;
@@ -20,7 +20,6 @@ pub struct Read {
     pub failures: Vec<Unheard>,
     pub heard: Vec<Heard>,
     pub unreached: Vec<Arc<Location>>,
-    pub spent: Spent,
 }
 
 #[derive(Debug)]
@@ -169,13 +168,11 @@ impl<'run> Reader<'run> {
     fn parsed(&self, module: &Module) -> Opened {
         let shown = self.tree.shown(&module.real);
         let text = self.tree.text(&module.real).cloned().unwrap_or_default();
-        let mut spent = Spent::default();
-        match spent.timed(Stage::Parse, || text.as_ref().parse::<Parsed>()) {
+        match text.as_ref().parse::<Parsed>() {
             Ok(file) => {
-                let sourced = Sourced { filing: module.filing(shown, &text), text: &text, parsed: &file };
-                let heard = spent.timed(Stage::Visit, || Heard::from(sourced));
+                let heard = Heard::from(Sourced { filing: module.filing(shown, &text), text: &text, parsed: &file });
                 let children = heard.declared.iter().map(|declared| self.child(module, declared)).collect();
-                Opened { read: Read { heard: vec![heard], spent, ..Read::default() }, children }
+                Opened { read: Read { heard: vec![heard], ..Read::default() }, children }
             }
             Err(source) => Opened::from(Unheard::Parse { path: Location::clone(&shown), source }),
         }

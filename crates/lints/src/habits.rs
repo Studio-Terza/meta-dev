@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use graph::{
-    Claim, Item, Kind, Known, Looping, Mark, Named, Place, Program, Said, Seen, Speech, Standard, Trim, Utterance,
-};
+use claims::{Claim, Item, Kind, Known, Looping, Mark, Named, Place, Said, Seen, Standard, Trim, Utterance};
+use graph::{Program, Speech};
 use variant_ports::Enumerated;
 use workspace::Package;
 

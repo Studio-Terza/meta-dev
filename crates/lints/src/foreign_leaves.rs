@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
+use claims::Kind;
 use file_ports::Text;
-use graph::{Author, Kind, Program, Resolved, Slot};
+use graph::{Author, Program, Resolved, Slot};
 use workspace::Package;
 
 use crate::boundary::{Boundary, Side};

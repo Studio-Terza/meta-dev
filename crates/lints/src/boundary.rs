@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use graph::{Author, Id, Item, Kind, Mark, Resolved, Slot};
+use claims::{Item, Kind, Mark};
+use graph::{Author, Id, Resolved, Slot};
 use workspace::{Charter, Package};
 
 #[derive(Debug)]

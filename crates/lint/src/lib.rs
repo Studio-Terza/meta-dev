@@ -4,6 +4,7 @@ mod gathering;
 mod ignored;
 mod judged;
 mod root;
+mod spent;
 
 use std::collections::BTreeMap;
 
@@ -19,6 +20,7 @@ use cache::{Cache, Compared, Drift, Recording};
 use gathering::Gathering;
 pub use judged::{Judged, Shown};
 pub use root::Root;
+pub use spent::Stage;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {

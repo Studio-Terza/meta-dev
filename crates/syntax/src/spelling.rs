@@ -1,4 +1,4 @@
-use graph::{Known, Line, Named, Writing};
+use claims::{Known, Line, Named, Writing};
 use syn::{Path, Token};
 
 use crate::lined::Lined;

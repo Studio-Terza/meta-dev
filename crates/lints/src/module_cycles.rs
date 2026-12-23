@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use claims::{Grain, Item, Known, Line, Named};
 use file_ports::{Joint, Location, Text};
-use graph::{Grain, Item, Known, Line, Named, Program};
+use graph::Program;
 use pipeline::{Edges, Measure};
 use workspace::Package;
 

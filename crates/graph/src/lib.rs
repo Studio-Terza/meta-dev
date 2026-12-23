@@ -1,21 +1,7 @@
-mod claims;
-mod heard;
-mod ignored;
-mod known;
-mod line;
-mod named;
+mod prelude;
 mod program;
 mod resolved;
 mod resolving;
-mod spent;
-mod standard;
 
-pub use claims::{Along, Anchor, Claim, Grain, Item, Kin, Kind, Mark, Node, Relation, Step, Trim, Writing};
-pub use heard::{Declared, Extent, Filing, Heard, Looping, ModulePath, Place, Reach, Said, Start, Utterance};
-pub use known::Known;
-pub use line::Line;
-pub use named::Named;
 pub use program::{Program, Speech};
 pub use resolved::{Author, Id, Leafed, Member, Owned, Queries, Resolved, Row, Shaped, Slot, Typed};
-pub use spent::{Spent, Stage, Timing};
-pub use standard::{Seen, Standard};

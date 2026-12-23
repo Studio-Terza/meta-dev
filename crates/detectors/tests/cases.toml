@@ -1,0 +1,417 @@
+gold = '''
+[[family]]
+pull = 2
+half = "tune"
+before = "split"
+after = "joined"
+name = "two loaders unified into one"
+owner = ["first"]
+members = [{ path = "src/lib.rs", line = 10 }, { path = "src/lib.rs", line = 16 }]
+
+[[family]]
+pull = 4
+half = "tune"
+before = "split"
+after = "split"
+name = "two loaders left apart"
+owner = ["second", "third"]
+members = [{ path = "src/lib.rs", line = 10 }, { path = "src/lib.rs", line = 16 }]
+
+[[family]]
+pull = 6
+half = "tune"
+before = "split"
+after = "joined"
+name = "a loader and a type the detector cannot pair"
+owner = ["fourth"]
+members = [{ path = "src/lib.rs", line = 3 }, { path = "src/lib.rs", line = 16 }]
+
+[[family]]
+pull = 8
+half = "tune"
+before = "split"
+after = "moved"
+name = "two loaders moved to a module of their own"
+owner = ["sixth"]
+members = [{ path = "src/lib.rs", line = 10 }, { path = "src/lib.rs", line = 16 }]
+
+[[family]]
+pull = 7
+half = "test"
+before = "moved"
+after = "joined"
+name = "two loaders in a module unified into one"
+owner = ["fifth"]
+members = [{ path = "src/other.rs", line = 6 }, { path = "src/other.rs", line = 12 }]
+'''
+
+[[scored]]
+half = "tune"
+commits = ["joined", "moved", "split"]
+scores = [
+    { covered = 2, standing = "gone" },
+    { covered = 2, standing = "kept" },
+    { covered = 1, standing = "missed" },
+    { covered = 2, standing = "gone" },
+]
+tally = { families = 4, found = 3, gone = 2 }
+
+[[scored]]
+half = "test"
+commits = ["joined", "moved"]
+scores = [{ covered = 2, standing = "gone" }]
+tally = { families = 1, found = 1, gone = 1 }
+
+[checkouts.split]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+use std::path::PathBuf;
+
+struct Ledger;
+
+struct Alpha;
+
+struct Beta;
+
+impl Alpha {
+    fn load(&self, at: &PathBuf) -> Ledger {
+        Ledger
+    }
+}
+
+impl Beta {
+    fn load(&self, at: &PathBuf) -> Ledger {
+        Ledger
+    }
+}
+'''
+
+[checkouts.moved]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+mod other;
+
+struct Ledger;
+'''
+"src/other.rs" = '''
+use std::path::PathBuf;
+
+use crate::Ledger;
+
+impl Alpha {
+    fn load(&self, at: &PathBuf) -> Ledger {
+        Ledger
+    }
+}
+
+impl Beta {
+    fn load(&self, at: &PathBuf) -> Ledger {
+        Ledger
+    }
+}
+
+struct Alpha;
+
+struct Beta;
+'''
+
+[checkouts.joined]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+use std::path::PathBuf;
+
+struct Ledger;
+
+struct Loader;
+
+impl Loader {
+    fn load(&self, at: &PathBuf) -> Ledger {
+        Ledger
+    }
+}
+
+struct Tally;
+
+struct First;
+
+struct Second;
+
+impl First {
+    fn counted(&self, said: &std::ffi::OsString) -> Tally {
+        Tally
+    }
+}
+
+impl Second {
+    fn counted(&self, said: &std::ffi::OsString) -> Tally {
+        Tally
+    }
+}
+'''
+
+[checkouts.steps]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+struct Raw;
+struct Fine;
+struct Open;
+struct Shut;
+struct Done;
+
+impl Raw {
+    fn opened(self) -> Open {
+        Open
+    }
+
+    fn given<Held>(self, held: Held) -> Held {
+        held
+    }
+}
+
+impl Fine {
+    fn begun(self) -> Shut {
+        Shut
+    }
+
+    fn given<Held>(self, held: Held) -> Held {
+        held
+    }
+}
+
+impl Open {
+    fn ended(self, by: Done) -> Done {
+        Done
+    }
+}
+
+impl Shut {
+    fn closed(
+        self,
+        by: Done,
+    ) -> Done {
+        Done
+    }
+}
+'''
+
+[checkouts.worn]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+trait Load {
+    fn load(self) -> Self;
+}
+
+struct Alpha;
+struct Beta;
+struct Gamma;
+
+impl Load for Alpha {
+    fn load(self) -> Alpha {
+        Alpha
+    }
+}
+
+impl Load for Beta {
+    fn load(self) -> Beta {
+        Beta
+    }
+}
+
+impl Gamma {
+    fn load(self) -> Gamma {
+        Gamma
+    }
+}
+'''
+
+[[families]]
+checkout = "split"
+
+[[families.found]]
+sites = [{ path = "src/lib.rs", start = 10, end = 10 }, { path = "src/lib.rs", start = 16, end = 16 }]
+
+[[families.found.shape]]
+shaped.borne = [{ borne = "observed" }]
+shaped.taken = [
+    { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Ledger" }] }] },
+    { marks = [], leaves = [{ marks = ["borrowed"], held = [{ named = "std::path::PathBuf" }] }] },
+]
+
+[[families]]
+checkout = "steps"
+
+[[families.found]]
+sites = [{ path = "src/lib.rs", start = 28, end = 28 }, { path = "src/lib.rs", start = 34, end = 36 }]
+
+[[families.found.shape]]
+shaped.borne = [{ borne = "consumed" }]
+shaped.taken = [
+    { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },
+    { marks = [], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },
+]
+
+[[families.found]]
+sites = [
+    { path = "src/lib.rs", start = 8, end = 8 },
+    { path = "src/lib.rs", start = 18, end = 18 },
+    { path = "src/lib.rs", start = 28, end = 28 },
+    { path = "src/lib.rs", start = 34, end = 36 },
+]
+
+[[families.found.shape]]
+shaped.borne = [{ borne = "consumed" }]
+shaped.taken = [{ marks = ["returned"], leaves = [{ marks = [], held = [{ threaded = 1 }] }] }]
+
+[[families.found.shape]]
+shaped.borne = [{ borne = "consumed" }]
+shaped.taken = [
+    { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },
+    { marks = [], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },
+]
+
+[[families]]
+checkout = "worn"
+
+[[families.found]]
+sites = [{ path = "src/lib.rs", start = 10, end = 10 }, { path = "src/lib.rs", start = 16, end = 16 }]
+
+[[families.found.shape]]
+worn = [{ named = "app::Load" }]
+shaped.borne = [{ borne = "consumed" }]
+shaped.taken = [{ marks = ["returned"], leaves = [{ marks = [], held = [{ threaded = 0 }] }] }]
+
+[smelling]
+checkout = "smelly"
+smells = '''
+[[smell]]
+owner = "a1"
+words = "the whole file"
+path = "src/lib.rs"
+
+[[smell]]
+owner = "a2"
+words = "one item of the file"
+path = "src/lib.rs"
+item = "Clean"
+
+[[smell]]
+owner = "a3"
+words = "the item that says it"
+path = "src/lib.rs"
+item = "Loose"
+
+[[smell]]
+owner = "a4"
+words = "an item that left"
+path = "src/lib.rs"
+item = "Absent"
+
+[[smell]]
+owner = "a5"
+words = "a file that left"
+path = "src/gone.rs"
+
+[[smell]]
+owner = "a6"
+words = "a smell a pull fixed"
+path = "src/lib.rs"
+fixed = 9
+
+[[smell]]
+owner = "b"
+words = "the first owner of the sealed half"
+path = "src/gone.rs"
+
+[[smell]]
+owner = "c1"
+words = "another of the sealed half"
+path = "src"
+'''
+
+[[smelling.halves]]
+half = "tune"
+standings = [
+    { owner = "a1", path = "src/lib.rs", standing = { flagged = ["no_free_fns"] } },
+    { owner = "a2", path = "src/lib.rs", standing = { flagged = [] } },
+    { owner = "a3", path = "src/lib.rs", standing = { flagged = ["no_free_fns"] } },
+    { owner = "a4", path = "src/lib.rs", standing = "unplaced" },
+    { owner = "a5", path = "src/gone.rs", standing = "gone" },
+    { owner = "a6", path = "src/lib.rs", standing = { fixed = 9 } },
+]
+
+[[smelling.halves]]
+half = "test"
+standings = [
+    { owner = "b", path = "src/gone.rs", standing = "gone" },
+    { owner = "c1", path = "src", standing = { flagged = ["no_free_fns"] } },
+]
+
+[checkouts.smelly]
+"Cargo.toml" = '''
+[package]
+name = "app"
+'''
+"src/lib.rs" = '''
+struct Clean;
+
+fn Loose() -> Clean {
+    Clean
+}
+'''
+
+[auditing]
+checkout = "smelly"
+
+[[auditing.audit.abstraction]]
+name = "Kept"
+home = { path = "src/lib.rs", item = "Clean" }
+covers = ["reads", "writes"]
+over = ["files"]
+
+[[auditing.audit.abstraction]]
+name = "Lost"
+home = { path = "src/lib.rs", item = "Lost" }
+covers = []
+over = []
+
+[[auditing.audit.proposal]]
+into = "Kept"
+covers = ["writes"]
+merges = [{ path = "src/lib.rs", item = "Loose" }]
+
+[[auditing.audit.proposal]]
+into = "Kept"
+covers = ["reads", "sorts"]
+merges = []
+
+[[auditing.audit.proposal]]
+into = "Unknown"
+covers = ["reads"]
+merges = [{ path = "src/gone.rs", item = "Clean" }]
+
+[[auditing.unsettled]]
+unplaced = { path = "src/lib.rs", item = "Lost" }
+
+[[auditing.unsettled]]
+unplaced = { path = "src/gone.rs", item = "Clean" }
+
+[[auditing.unsettled]]
+uncovered = { into = "Kept", behaviour = "sorts" }
+
+[[auditing.unsettled]]
+unnamed = { into = "Unknown" }

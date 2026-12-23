@@ -28,11 +28,14 @@ dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 graph = { path = "../graph" }
 invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 lints = { path = "../lints" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 pipeline = { path = "../pipeline" }
+serde.workspace = true
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 strum.workspace = true
@@ -47,8 +50,6 @@ workspace = { path = "../workspace" }
 [dev-dependencies]
 dispatch-derive = { path = "../dispatch-derive" }
 failure-derive = { path = "../failure-derive" }
-number-ports = { path = "../number-ports" }
-serde.workspace = true
 scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
 toml-derive = { path = "../toml-derive" }
