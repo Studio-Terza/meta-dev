@@ -25,6 +25,8 @@ pub enum Rule {
         to_string = "the code is one build: nothing is conditional, hidden or relocated, and tests sit in the tests directory"
     )]
     OneBuild,
+    #[strum(to_string = "no code is excused from a check: no attribute allows, expects or skips one")]
+    NoExcuses,
     #[strum(to_string = "test budget")]
     TestBudget,
     #[strum(to_string = "a crate exports exactly what another crate uses")]

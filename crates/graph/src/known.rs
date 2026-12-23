@@ -2,6 +2,7 @@
 #[strum(serialize_all = "snake_case")]
 pub enum Known {
     Alloc,
+    Allow,
     #[strum(serialize = "Ask")]
     Ask,
     Cfg,
@@ -13,6 +14,7 @@ pub enum Known {
     Derive,
     Doc,
     Embedded,
+    Expect,
     Hidden,
     #[strum(serialize = "Self")]
     Itself,
@@ -35,6 +37,7 @@ pub enum Known {
     Schema,
     #[strum(serialize = "Serve")]
     Serve,
+    Skip,
     Statement,
     Std,
     #[strum(serialize = "super")]

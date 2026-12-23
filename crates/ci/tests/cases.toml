@@ -363,8 +363,8 @@ heard = [
 code = 0
 out = "::notice::mutants: the shard ran: 2 of 2 crates as asked\n"
 ran = [
-  ["+4294967295 cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package k --test-package k --iterate in .\n"],
-  ["+4294967295 cargo mutants --colors never --no-shuffle --sharding round-robin --output out/1 --shard 0/1 --package j --test-package j --iterate in .\n"],
+  ["cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package k --test-package k --iterate in .\n"],
+  ["cargo mutants --colors never --no-shuffle --sharding round-robin --output out/1 --shard 0/1 --package j --test-package j --iterate in .\n"],
 ]
 [case.written]
 "out/0/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
@@ -383,7 +383,7 @@ heard = [
 ]
 code = 1
 out = "::error::mutants: the shard ran: 0 of 1 crates as asked\n"
-ran = [["+4294967295 cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package j --test-package j --iterate in .\n"]]
+ran = [["cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package j --test-package j --iterate in .\n"]]
 
 [[case]]
 arguments = ["mutants-shard", "sweep", "shards.json", "0", "unselected.txt", "out"]
@@ -398,7 +398,7 @@ heard = [
 ]
 code = 0
 out = "::warning::mutants: the shard ran: 0 of 1 crates as asked\n"
-ran = [["+4294967295 cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package k --test-package k -- --no-fail-fast in .\n"]]
+ran = [["cargo mutants --colors never --no-shuffle --sharding round-robin --output out/0 --shard 0/1 --package k --test-package k -- --no-fail-fast in .\n"]]
 
 [[case]]
 arguments = ["mutants-shard", "gate", "shards.json", "7", "unselected.txt", "out"]

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use ci::Cli;
 use console_ports::{Argument, Exit};
 use dispatch_derive::Built;
-use dispatch_ports::{Built, Call, Ran};
+use dispatch_ports::{Built, Call, Lasting, Ran};
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
 use machine::{Answered, Asked, Played};
@@ -83,7 +83,8 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
     let Fixture { refused, .. } = Goldens::tree().cases(&Location::from(Kept::Cases))?;
-    let complained = match Ci.ran(Call::new(Ci::built(), refused.arguments, refused.directory, refused.timeout))? {
+    let lasting = Lasting::Within(refused.timeout);
+    let complained = match Ci.ran(Call::new(Ci::built(), refused.arguments, refused.directory, lasting))? {
         Ran::Failed(_printed, complained) => complained,
         Ran::Succeeded(_) | Ran::Overdue => Text::default(),
     };

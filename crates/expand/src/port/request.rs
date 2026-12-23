@@ -94,15 +94,16 @@ impl Settings<Setting> {
         let words: Vec<Expr> = spelled.into_iter().flatten().collect();
         words.first().ok_or_else(|| Refused::at(name, Refusal::Unworded))?;
         let detached = self.said(Setting::Detached);
-        let timeout = match (self.valued::<Expr>(Setting::Timeout)?, detached) {
+        let lasting = match (self.valued::<Expr>(Setting::Timeout)?, detached) {
             (Some(said), _) => {
                 let called = Written::from(quote!(#said)).read::<Named>().into_iter().next();
-                called.filter(|field| named.contains(&field)).map_or_else(
+                let timeout = called.filter(|field| named.contains(&field)).map_or_else(
                     || quote!(::timer_ports::Timeout::new(#said)),
                     |held| quote!(::core::clone::Clone::clone(#held)),
-                )
+                );
+                quote!(::dispatch_ports::Lasting::Within(#timeout))
             }
-            (None, Some(_)) => quote!(<::timer_ports::Timeout as ::core::default::Default>::default()),
+            (None, Some(_)) => quote!(::dispatch_ports::Lasting::Detached),
             (None, None) => return Err(Refused::at(name, Refusal::Untimed)),
         };
         named
@@ -112,17 +113,16 @@ impl Settings<Setting> {
         let fed = self.valued::<Expr>(Setting::Fed)?.map(|said| quote!(.fed(::file_ports::Text::told(&(#said)))));
         let printing = match (&fed, detached, self.said(Setting::Inherited)) {
             (Some(said), Some(_), _) => return Err(Refused::at(said, Refusal::Overfed)),
-            (None, Some(_), _) => quote!(.printing(::dispatch_ports::Output::Detached)),
             (_, None, Some(_)) => quote!(.printing(::dispatch_ports::Output::Inherited)),
-            (_, None, None) => quote!(),
+            (None, Some(_), _) | (_, None, None) => quote!(),
         };
         let spoken = quote! {
             { #(#named,)* .. } => {
                 #(let _ = #named;)*
                 let program = ::file_ports::Text::told(&(#program));
                 let words = vec![#(::file_ports::Text::told(&(#words))),*];
-                let timeout = #timeout;
-                ::dispatch_ports::Call::new(program, words,::core::clone::Clone::clone(directory), timeout)#fed #printing
+                let lasting = #lasting;
+                ::dispatch_ports::Call::new(program, words,::core::clone::Clone::clone(directory), lasting)#fed #printing
             }
         };
         Ok(spoken.into())

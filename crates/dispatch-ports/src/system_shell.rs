@@ -9,10 +9,11 @@ use file_ports::{Fault, Text};
 use invariants::Ignoring;
 use port_core::Serve;
 use port_derive::Real;
-use timer_ports::{Deadline, Elapsed, Timeout, Wall};
+use timer_ports::{Elapsed, Timeout, Wall};
 use toml_derive::Configured;
 use toml_ports::Configured;
 
+use crate::call::Awaited;
 use crate::ignored::Ignored;
 use crate::{Call, DispatchFailure, Fan, Ran};
 
@@ -32,7 +33,7 @@ struct Exited(ExitStatus);
 struct Running {
     pid: Text,
     waiting: Receiver<Result<Exited, Fault>>,
-    deadline: Deadline,
+    awaited: Awaited,
     reading: Option<JoinHandle<Result<Text, Fault>>>,
     complaining: Option<JoinHandle<Result<Text, Fault>>>,
 }
@@ -53,9 +54,9 @@ impl SystemShell {
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
         let mut child = Command::from(call).spawn().map_err(|refused| DispatchFailure::Spawn(Fault::from(refused)))?;
         let pid = Text::told(&child.id());
-        match call.deadline(Wall::now()) {
-            None => Ok(Launched::Detached(Ran::Succeeded(pid))),
-            Some(deadline) => {
+        match call.awaited(Wall::now()) {
+            Awaited::Never => Ok(Launched::Detached(Ran::Succeeded(pid))),
+            awaited @ (Awaited::Until(_) | Awaited::Ending) => {
                 let fed = call.made(|_program, _arguments, fed| fed.cloned());
                 fed.zip(child.stdin.take()).map_or_default(|(input, mut stdin)| {
                     thread::spawn(move || stdin.write_all(input.as_ref().as_bytes()).ignoring(Ignored::Unfed));
@@ -65,7 +66,7 @@ impl SystemShell {
                 let (sending, waiting) = mpsc::channel();
                 let mut waited = move || child.wait().map(Exited).map_err(Fault::from);
                 thread::spawn(move || sending.send(waited()).ignoring(Ignored::Unsent));
-                Ok(Launched::Running(Running { pid, waiting, deadline, reading, complaining }))
+                Ok(Launched::Running(Running { pid, waiting, awaited, reading, complaining }))
             }
         }
     }
@@ -110,7 +111,7 @@ impl Running {
     fn waited(&self) -> Result<Waited, DispatchFailure> {
         let pace = Pace::configured()?;
         let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
-            .map_while(|now| self.deadline.slice(now, pace.slice))
+            .map_while(|now| self.awaited.slice(now, pace.slice))
             .find_map(|slice| self.sliced(slice).transpose());
         heard.unwrap_or(Ok(Waited::Overdue))
     }

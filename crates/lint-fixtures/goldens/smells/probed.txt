@@ -1,0 +1,61 @@
+Failed
+--- out
+--- err
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/bans.rs:26: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
+no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
+src/leaves.rs:11: type Alias renames a type; name the type itself, or make the alias a newtype
+one edge between two nodes: a type has at most one method of each shape:
+src/edges.rs:14: Node has 4 edges of one shape: inherent counted at src/edges.rs:14, inherent sized at src/edges.rs:18, First first at src/edges.rs:56, Second second at src/edges.rs:62; keep one method per shape: merge them, or name what differs in a type or a trait
+src/edges.rs:22: Node has 2 edges of one shape: inherent found at src/edges.rs:22, inherent sought at src/edges.rs:26; keep one method per shape: merge them, or name what differs in a type or a trait
+src/edges.rs:30: Node has 2 edges of one shape: inherent listed at src/edges.rs:30, inherent named at src/edges.rs:34; keep one method per shape: merge them, or name what differs in a type or a trait
+src/edges.rs:38: Node has 2 edges of one shape: inherent said at src/edges.rs:38, inherent told at src/edges.rs:42; keep one method per shape: merge them, or name what differs in a type or a trait
+src/edges.rs:50: Node has 2 edges of one shape: inherent given at src/edges.rs:50, inherent taken at src/edges.rs:46; keep one method per shape: merge them, or name what differs in a type or a trait
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+src/bans.rs:10: flagged holds a bool; an enum names both cases, and one port reads the bool into it
+src/bans.rs:14: effected holds a Result of nothing; a Result carries the value that passed, or a receipt of the effect
+src/bans.rs:18: refused holds an Option of a failure; a Result carries the value that passed beside its error
+src/bans.rs:22: present holds an Option of nothing, a bool in disguise; carry the thing that was found
+src/bans.rs:39: Kept holds a conversion that can fail from a standard type; parse the text once, through FromStr or a Grammar
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+src/bans.rs:10: flagged names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/bans.rs:39: Kept names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/bans.rs:42: try_from names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/bans.rs:42: try_from names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:6: first names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:10: second names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:14: counted names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:18: sized names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:22: found names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:26: sought names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:30: listed names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:34: named names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:38: said names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:42: told names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:46: taken names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:50: given names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:56: first names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/edges.rs:62: second names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:11: Alias names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:14: renamed names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:18: qualified names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:26: bounded names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:30: boxed names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:36: Leaf names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/leaves.rs:38: held names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+a body holds a primitive only in a port, in its newtype's constructor or a function whose signature a foreign interface fixes; no constant or static stands anywhere:
+src/bans.rs:11: a truth value is written in code; say what was found with a variant of an enum
+src/bans.rs:27: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/bans.rs:31: u32 is named in code; ask one of our own types for what is needed, or move the code into the newtype that wraps the primitive
+src/bans.rs:44: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/edges.rs:15: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/edges.rs:19: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/edges.rs:39: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/edges.rs:43: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/edges.rs:57: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/edges.rs:63: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/leaves.rs:23: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+src/leaves.rs:31: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+src/leaves.rs:39: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+a check parses: no affordance gives back the type it was given behind an Option or a Result:
+src/bans.rs:34: validated gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

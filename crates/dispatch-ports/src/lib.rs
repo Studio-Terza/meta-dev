@@ -7,7 +7,7 @@ mod started;
 mod system_shell;
 
 pub use call::built::Built;
-pub use call::{Call, Fan, Output, Ran};
+pub use call::{Call, Fan, Lasting, Output, Ran};
 pub use failure::{DispatchFailure, Unanswered};
 pub use started::Started;
 pub use system_shell::SystemShell;

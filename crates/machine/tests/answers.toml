@@ -13,7 +13,7 @@ tail = "the tail"
 born = 180
 touched = 60
 program = "cargo"
-words = ["+4294967295 cargo first in /w\n", "+4294967295 cargo second in /w\n"]
+words = ["cargo first in /w\n", "cargo second in /w\n"]
 took = 5
 stored = 2
 

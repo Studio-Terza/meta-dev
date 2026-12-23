@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use file_ports::{Joint, Location, Text};
 use newtype_derive::Newtype;
 use port_derive::Ask;
-use timer_ports::{Deadline, Timeout, Wall};
+use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::DispatchFailure;
 
@@ -17,7 +17,7 @@ pub struct Call {
     program: Text,
     arguments: Vec<Text>,
     directory: Location,
-    timeout: Timeout,
+    lasting: Lasting,
     fed: Option<Text>,
     home: Option<Location>,
     output: Output,
@@ -31,13 +31,29 @@ pub struct Fan(Vec<Call>);
 pub enum Output {
     Captured,
     Inherited,
+}
+
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lasting {
+    #[display("+{_0} ")]
+    Within(Timeout),
+    #[display("")]
+    Unbounded,
+    #[display("& ")]
     Detached,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Awaited {
+    Until(Deadline),
+    Ending,
+    Never,
+}
+
 #[derive(derive_more::Display, Debug)]
-#[display("+{timeout} {words}{place}{fed}\n")]
+#[display("{lasting}{words}{place}{fed}\n")]
 struct Spoken {
-    timeout: Timeout,
+    lasting: Lasting,
     words: Text,
     place: Aside,
     fed: Aside,
@@ -62,8 +78,8 @@ pub enum Ran {
 
 impl Call {
     #[must_use]
-    pub fn new(program: Text, arguments: Vec<Text>, directory: Location, timeout: Timeout) -> Call {
-        Call { program, arguments, directory, timeout, fed: None, home: None, output: Output::Captured }
+    pub fn new(program: Text, arguments: Vec<Text>, directory: Location, lasting: Lasting) -> Call {
+        Call { program, arguments, directory, lasting, fed: None, home: None, output: Output::Captured }
     }
 
     #[must_use]
@@ -88,11 +104,11 @@ impl Call {
         built(&self.program, &self.arguments, self.fed.as_ref())
     }
 
-    #[must_use]
-    pub fn deadline(&self, start: Wall) -> Option<Deadline> {
-        match self.output {
-            Output::Captured | Output::Inherited => Some(Deadline::after(start, self.timeout)),
-            Output::Detached => None,
+    pub(crate) fn awaited(&self, start: Wall) -> Awaited {
+        match self.lasting {
+            Lasting::Within(timeout) => Awaited::Until(Deadline::after(start, timeout)),
+            Lasting::Unbounded => Awaited::Ending,
+            Lasting::Detached => Awaited::Never,
         }
     }
 
@@ -100,10 +116,20 @@ impl Call {
         let words = self.arguments.iter().map(|word| Text::told(&placed(&Location::from(word))));
         let within = Some(placed(&self.directory)).filter(|directory| *directory != Location::default());
         Spoken {
-            timeout: self.timeout,
+            lasting: self.lasting,
             words: Joint::Words.joining([self.program.clone()].into_iter().chain(words)),
             place: within.map_or(Aside::Unsaid, Aside::Place),
             fed: self.fed.clone().map_or(Aside::Unsaid, Aside::Fed),
+        }
+    }
+}
+
+impl Awaited {
+    pub(crate) fn slice(self, now: Wall, slice: Timeout) -> Option<Elapsed> {
+        match self {
+            Awaited::Until(deadline) => deadline.slice(now, slice),
+            Awaited::Ending => Some(Elapsed::from(slice)),
+            Awaited::Never => None,
         }
     }
 }
@@ -112,10 +138,10 @@ impl From<&Call> for Command {
     fn from(call: &Call) -> Command {
         let mut command = Command::new(call.program.as_ref());
         let input = call.fed.as_ref().map_or_else(Stdio::null, |_fed| Stdio::piped());
-        let [out, err] = match call.output {
-            Output::Captured => [Stdio::piped(), Stdio::piped()],
-            Output::Inherited => [Stdio::inherit(), Stdio::inherit()],
-            Output::Detached => [Stdio::null(), Stdio::null()],
+        let [out, err] = match (call.lasting, call.output) {
+            (Lasting::Detached, _) => [Stdio::null(), Stdio::null()],
+            (_, Output::Captured) => [Stdio::piped(), Stdio::piped()],
+            (_, Output::Inherited) => [Stdio::inherit(), Stdio::inherit()],
         };
         command
             .args(call.arguments.iter().map(AsRef::as_ref))

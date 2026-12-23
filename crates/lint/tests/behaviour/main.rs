@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::{Answer, Argument, Exit, Shown};
 use dispatch_derive::Built;
-use dispatch_ports::{Built, Call, Ran as Spoke};
+use dispatch_ports::{Built, Call, Lasting, Ran as Spoke};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Held, Joint, Location, Text};
 use graph::Stage;
@@ -181,7 +181,7 @@ impl Placed {
         let at = self.scratch.root();
         let home = at.join(&self.cases.home);
         let spoken = self.cases.rooted.iter().chain(words).cloned().collect();
-        let call = Call::new(Design::built(), spoken, at, self.cases.timeout);
+        let call = Call::new(Design::built(), spoken, at, Lasting::Within(self.cases.timeout));
         Ok(Design.ran(call.homed(home).fed(input.clone()))?)
     }
 

@@ -24,6 +24,11 @@ arguments = ["-c", "printf 'handed to the terminal'"]
 seconds = 3
 output = "inherited"
 
+# A call with no seconds is waited for until it ends.
+[[call]]
+program = "sh"
+arguments = ["-c", "sleep 0.1; printf 'waited for'"]
+
 [[call]]
 program = "tail"
 arguments = ["-f", "/dev/null"]

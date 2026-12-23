@@ -96,6 +96,11 @@ enum Apart {
         message = "move it to the package's tests directory and call the public API from there"
     )]
     Tested,
+    #[strum(
+        to_string = "an attribute silences a check",
+        message = "delete it and fix what the check finds, or change the check for all code"
+    )]
+    Excused,
 }
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
@@ -167,7 +172,7 @@ impl<'held> Habits<'held> {
             Said::Compounded => Some(stated(Stated::Compounded)),
             Said::Erased => Some(Rule::NoDyn.found(path, line, &Erased::Object)),
             Said::Nested => Some(Rule::HiddenTypes.found(path, line, &Buried::Item)),
-            Said::Attributed(known) => Apart::of(*known, place).map(|apart| Rule::OneBuild.found(path, line, &apart)),
+            Said::Attributed(known) => Apart::of(*known, place).map(|apart| apart.rule().found(path, line, &apart)),
             Said::Constant => Some(Rule::WrittenLeaves.found(path, line, &Wrote::Constant)),
         }
     }
@@ -180,7 +185,15 @@ impl Apart {
             (Known::Test | Known::Rstest | Known::TestCase, Place::Shipped) => Some(Apart::Tested),
             (Known::Path, _) => Some(Apart::Relocated),
             (Known::Hidden, _) => Some(Apart::Hidden),
+            (Known::Allow | Known::Expect | Known::Skip, _) => Some(Apart::Excused),
             _built => None,
+        }
+    }
+
+    fn rule(self) -> Rule {
+        match self {
+            Apart::Conditional | Apart::Hidden | Apart::Relocated | Apart::Tested => Rule::OneBuild,
+            Apart::Excused => Rule::NoExcuses,
         }
     }
 }

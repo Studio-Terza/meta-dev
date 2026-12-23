@@ -1,7 +1,7 @@
 use std::fmt;
 
 use console_ports::Shown;
-use dispatch_ports::{Call, Output, Ran};
+use dispatch_ports::{Call, Lasting, Output, Ran};
 use file_ports::{Bytes, FileFailure, Kind, Location, LockFailure, Size, Text};
 use newtype_derive::Newtype;
 use number_ports::Count;
@@ -479,7 +479,7 @@ impl Request for Spawn {
 
     fn asked(&self, _: Wall) -> Asked {
         let Spawn { program, arguments, directory: File(directory) } = self.clone();
-        let call = Call::new(program, arguments, directory, Timeout::longest());
+        let call = Call::new(program, arguments, directory, Lasting::Unbounded);
         Asked::Ran(vec![call.printing(Output::Inherited)])
     }
 

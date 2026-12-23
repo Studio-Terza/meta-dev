@@ -1,5 +1,5 @@
 use dispatch_derive::Built;
-use dispatch_ports::{Built, Call, Ran};
+use dispatch_ports::{Built, Call, Lasting, Ran};
 use file_ports::{Joint, Text};
 use golden_recorder::{Record, Records};
 use json_ports::Json;
@@ -38,7 +38,7 @@ fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Res
     let scratch = Scratch::made()?;
     let _old = scratch.holding(&log.record.path, &log.old)?;
     let recorded = |logged: &Record| -> Result<Ran, Failed> {
-        let call = Call::new(Recorder::built(), Vec::new(), scratch.root(), log.timeout);
+        let call = Call::new(Recorder::built(), Vec::new(), scratch.root(), Lasting::Within(log.timeout));
         Ok(Recorder.ran(call.fed(log.told(logged)?))?)
     };
     let printed = match recorded(&log.stray)? {

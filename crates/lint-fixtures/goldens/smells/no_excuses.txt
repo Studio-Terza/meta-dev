@@ -1,0 +1,10 @@
+Failed
+--- out
+--- err
+no code is excused from a check: no attribute allows, expects or skips one:
+src/lib.rs:1: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
+src/lib.rs:4: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
+src/lib.rs:10: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
+src/lib.rs:16: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
+src/lib.rs:22: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
+src/lib.rs:30: an attribute silences a check; delete it and fix what the check finds, or change the check for all code
