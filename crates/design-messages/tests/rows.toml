@@ -1,0 +1,118 @@
+session = 'a-session'
+
+[cursors]
+elsewhere = 'another-session'
+
+[cursors.read]
+rows = [['a-session', 494]]
+shown = ['494']
+
+[ended]
+rows = [['t1'], ['t2']]
+shown = ['t1', 't2']
+
+[overran]
+rows = [['a task that ran past its deadline'], ['another task']]
+shown = ['a task that ran past its deadline', 'another task']
+
+[history]
+rows = [
+  ['a-session', 'l1', '2026-12-11T00:00:00Z', 'lead', 'Shall I merge the pull now? It is green.'],
+  ['a-session', 'o1', '2026-12-11T00:01:00Z', 'owner', 'yes do it'],
+  ['a-session', 'o2', '2026-12-11T00:02:00Z', 'owner', 'and the sweep stays weekly, on demand only'],
+]
+shown = [
+  'o1 2026-12-11T00:01:00Z yes do it',
+  'o2 2026-12-11T00:02:00Z and the sweep stays weekly, on demand only',
+]
+
+[[quoted]]
+name = 'an excerpt of the message it cites, with the question it answered'
+uuid = 'o1'
+excerpt = 'do it'
+cited = ['o1 2026-12-11 do it (answering: Shall I merge the pull now?)']
+
+[[quoted]]
+name = 'words said in another message than the one cited'
+uuid = 'o2'
+excerpt = 'do it'
+
+[[quoted]]
+name = 'words nobody said'
+uuid = 'o1'
+excerpt = 'merge it'
+
+[[answered]]
+name = 'a long reply that opens on the words is no quote of them'
+rows = [['a-session', 'o1', '2026-12-11T00:00:00Z', 'owner', 'merge it now and then sweep the whole workspace again']]
+uuid = 'o1'
+excerpt = 'do it'
+
+[[answered]]
+name = 'a reply to nothing cites no question'
+rows = [['a-session', 'o1', '2026-12-11T00:00:00Z', 'owner', 'do it']]
+uuid = 'o1'
+excerpt = 'do it'
+cited = ['o1 2026-12-11 do it']
+
+[last]
+asked = [['a-session', 'lead']]
+
+[last.read]
+rows = [['a-session', 'l1', '2026-12-11T00:00:00Z', 'lead', 'the last line the lead wrote']]
+shown = ['the last line the lead wrote']
+
+[day]
+day = '2026-12-11'
+asked = [['2026-12-11']]
+undated = ['not a day', '2026-13-41']
+elapsed = 5000
+calls = [
+  'm1 a-session 2026-12-11T00:00:00Z claude-opus-5 11 22 33 44 /w o1 owner',
+  'm2 a-session 2026-12-11T00:00:00Z claude-opus-5 1 2 3 4',
+]
+tools = ['m1 Bash git worktree add', 'm2 Read']
+
+[[span]]
+spent = 900
+before = []
+after = 900
+
+[[span]]
+spent = 900
+before = [100, 400, 250]
+after = 500
+
+[[span]]
+spent = 900
+before = [900]
+after = 0
+
+[[span]]
+spent = 900
+before = [1500]
+after = 0
+
+[pulls]
+rows = [[851, 'architecture/own-tests', 'open'], [850, 'architecture/own-crate', 'merged']]
+shown = ['851 architecture/own-tests open', '850 architecture/own-crate merged']
+
+[details]
+rows = [[851, 'architecture', 10]]
+shown = ['851 architecture 10']
+
+[branchings]
+rows = [['/w', '2026-12-11T00:00:00Z', 'git worktree add --detach /w/wt-tests origin/main']]
+shown = ['/w 2026-12-11T00:00:00Z git worktree add --detach /w/wt-tests origin/main']
+
+[records]
+authors = ['owner', 'lead']
+kinds = ['brand-new-kind']
+reached = '1034'
+
+[worked]
+pull = 851
+branch = 'architecture/own-tests'
+project = 'architecture'
+detail = 10
+written = [[851, 'architecture/own-tests', 'open'], [851, 'architecture', 10]]

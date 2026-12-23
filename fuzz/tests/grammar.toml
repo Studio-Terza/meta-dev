@@ -1,0 +1,148 @@
+budget = 720
+batch = 64
+place = 'fuzzed'
+root = '.'
+manifest = 'Cargo.toml'
+package = '''
+[package]
+name = "fuzzed"
+version = "0.1.0"
+edition = "2024"
+'''
+files = ['src/lib.rs', 'src/main.rs', 'tests/fuzzed.rs']
+noise = 511
+chunk = 2000
+nesting = { depth = 4, size = 48, branch = 4 }
+
+[deep]
+opening = 'fn deep() { '
+closing = ' }'
+shells = [
+  { open = '(', close = ')', most = 140 },
+  { open = '{ ', close = ' }', most = 140 },
+  { open = '[', close = ']', most = 140 },
+  { open = '-', close = '', most = 140 },
+  { open = '&', close = '', most = 140 },
+  { open = 'match x { _ => ', close = ' }', most = 140 },
+  { open = '', close = '.m()', most = 30000 },
+  { open = '', close = ' + 1', most = 30000 },
+  { open = '', close = '?', most = 30000 },
+  { open = '', close = ' as u8', most = 30000 },
+  { open = '', close = '.0', most = 30000 },
+]
+
+[rules.LETTERS]
+most = 8
+flat = [['a'], ['e'], ['k'], ['m'], ['s'], ['t'], ['z'], ['0'], ['9'], ['_']]
+
+[rules.NAME]
+flat = [
+  ['LETTERS', 'x'],
+  ['0'],
+  ['x'],
+  ['"text"'],
+  ["'c'"],
+  ['true'],
+  ['()'],
+  ['None'],
+  ['Self::new()'],
+  ['std::process::Command::new("ls")'],
+  ['std::fs::remove_dir_all("p")'],
+  ['is_ready'],
+  ['from_str'],
+  ['ports'],
+]
+
+[rules.TYPE]
+flat = [
+  ['u8'],
+  ['String'],
+  ["&'a str"],
+  ['Vec<u8>'],
+  ['Option<Foo>'],
+  ['Box<dyn Bar>'],
+  ['(u8, u8)'],
+  ['[u8; 4]'],
+  ['bool'],
+  ['Result<(), Foo>'],
+]
+grown = [['Vec<', 'TYPE', '>'], ['&mut ', 'TYPE'], ['(', 'TYPES', ')']]
+
+[rules.TYPES]
+most = 3
+flat = [['TYPE', ', ']]
+
+[rules.EXPRESSION]
+flat = [['NAME']]
+grown = [
+  ['NAME', '(', 'ARGUMENTS', ')'],
+  ['EXPRESSION', '.', 'NAME', '()'],
+  ['if ', 'EXPRESSION', ' { ', 'EXPRESSION', ' } else { 0 }'],
+  ['match ', 'EXPRESSION', ' { Some(v) if v => ', 'EXPRESSION', ', _ => 0 }'],
+  ['for i in ', 'EXPRESSION', ' { ', 'EXPRESSION', '; }'],
+  ['|v: u8| { let y = ', 'EXPRESSION', '; y }'],
+  ['unsafe { ', 'EXPRESSION', '? }'],
+  ['vec![', 'ARGUMENTS', ']'],
+]
+
+[rules.ARGUMENTS]
+most = 3
+flat = [['EXPRESSION', ', ']]
+
+[rules.STATEMENTS]
+most = 3
+flat = [['EXPRESSION', '; '], ['let ', 'NAME', ' = ', 'EXPRESSION', '; ']]
+
+[rules.ATTRIBUTE]
+flat = [
+  [''],
+  ['#[test] '],
+  ['#[cfg(test)] '],
+  ['#[allow(dead_code)] '],
+  ['#[derive(Debug)] '],
+  ['#[must_use] '],
+]
+
+[rules.VISIBILITY]
+flat = [[''], ['pub '], ['pub(crate) ']]
+
+[rules.FUNCTION]
+flat = [
+  ['ATTRIBUTE', 'VISIBILITY', 'fn ', 'NAME', "<'a>(a: ", 'TYPE', ') -> ', 'TYPE', ' { ', 'STATEMENTS', '}'],
+]
+
+[rules.FUNCTIONS]
+most = 3
+flat = [['FUNCTION', "\n"]]
+
+[rules.ITEM]
+flat = [
+  ['FUNCTION'],
+  ['ATTRIBUTE', 'VISIBILITY', 'struct ', 'NAME', "<'a> { ", 'VISIBILITY', 'field: ', 'TYPE', ' }'],
+  ['enum ', 'NAME', ' { ', 'NAME', '(', 'TYPE', '), Other { a: u8 }, Unit }'],
+  ['pub const ', 'NAME', ': ', 'TYPE', ' = ', 'EXPRESSION', ';'],
+  ['use std::process::Command;'],
+  ['use std::fs::{self, remove_dir_all as gone};'],
+  ['use std::*;'],
+  ['pub use super::x::y;'],
+  ['// note'],
+  ['/// doc'],
+  ['//! inner'],
+  ['macro_rules! m { ($x:expr) => { $x + 1 }; }'],
+  ['union U { a: u8, b: u16 }'],
+  ["type T<'a> = &'a u8;"],
+]
+grown = [
+  ['mod ', 'NAME', ' { ', 'ITEMS', '}'],
+  ['#[cfg(test)] mod tests { use super::*; ', 'ITEMS', '}'],
+  ['impl ', 'NAME', ' for ', 'NAME', ' { ', 'FUNCTIONS', '}'],
+  ['pub trait ', 'NAME', ': Sized { ', 'FUNCTIONS', '}'],
+]
+
+[rules.ITEMS]
+most = 3
+flat = [['ITEM', "\n"]]
+
+[rules.FILE]
+most = 9
+flat = [['ITEM', "\n"]]

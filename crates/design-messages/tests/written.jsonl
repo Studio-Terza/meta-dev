@@ -1,0 +1,7 @@
+["o1","elsewhere",null,"2026-12-11T00:00:00Z","owner","Merge only when CI is green."]
+["p1","elsewhere","o1","2026-12-11T00:01:00Z","lead","Understood."]
+["t1"]
+["m1","a-session","2026-12-11T00:01:00Z","claude-opus-5",11,22,33,44,"/w"]
+["u1","m1","Bash","git worktree add --detach /w/wt-tests origin/main"]
+["o1","a-session","2026-12-11T00:00:00Z","owner"]
+["a-session",1034]

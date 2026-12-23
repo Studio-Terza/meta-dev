@@ -19,3 +19,4 @@ foreign/src/lib.rs:8: a string is written in code; name what it says as an enum 
 globbed/src/lib.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 renamed/src/lib.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
 spoken/src/lib.rs:5: a string is written in code; name what it says as an enum variant and let a derive attribute spell it
+tested/tests/spawns.rs:7: a string is written in code; name what it says as an enum variant and let a derive attribute spell it

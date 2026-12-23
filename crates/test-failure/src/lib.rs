@@ -29,13 +29,13 @@ pub enum Trials {
     Fresh(Runs),
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Runs(u32);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bound(u32);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Nesting {
     pub depth: Bound,
     pub size: Bound,

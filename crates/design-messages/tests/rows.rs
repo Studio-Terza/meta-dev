@@ -1,389 +1,339 @@
-use std::fmt;
-
 use design_messages::{
-    Branchings, CallSpent, Cited, Cursors, Day, DayCalls, DayTools, DetailId, EndedTasks, Headed, LastSaid, Millis,
-    Overran, Overruns, OwnerHistory, ProjectName, PullDetail, PullDetails, PullId, PullRow, Pulls, Reach, Said,
-    SessionCursors, SessionRecords, Standing, ToolSpent, Undated, Worked,
+    Branchings, CallSpent, Cursors, Day, DayCalls, DayTools, DetailId, EndedTasks, Headed, LastSaid, Millis, Overran,
+    Overruns, OwnerHistory, ProjectName, PullDetail, PullDetails, PullId, PullRow, Pulls, Reach, Said, SessionCursors,
+    SessionRecords, Standing, ToolSpent, Worked,
 };
 use failure_derive::Embedded;
-use file_ports::{Bytes, Location, Text};
-use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
-use number_ports::{Count, Unnumbered};
-use store_ports::{Batch, Integer, Query, Value};
-use test_failure::Embedded;
-use timer_ports::{Unstamped, Wall};
-use transcript_ports::{Blank, Body, Cursor, Instant, Malformed, Read, SessionId, Unbare, Uuid};
+use file_ports::{Bytes, Joint, Location, Text};
+use json_ports::Json;
+use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
+use number_ports::{Count, Ordinal};
+use store_ports::{Query, Value};
+use test_failure::{Embedded, Failed, Passed};
+use timer_ports::Wall;
+use toml_derive::Configured;
+use toml_ports::Configured;
+use transcript_ports::{Body, Cursor, Read, SessionId, Uuid};
 
-const SESSION: &str = "a-session";
-const AT: &str = "2026-12-11T00:00:00Z";
 #[derive(Embedded)]
-#[embedded("said.jsonl")]
+#[embedded("said.jsonl", "calls.jsonl", "tools.jsonl", "written.jsonl")]
 struct Fixtures;
 
-#[derive(Debug, thiserror::Error)]
-enum Unheld {
-    #[error(transparent)]
-    Blank(#[from] Blank),
-    #[error(transparent)]
-    Bare(#[from] Unbare),
-    #[error(transparent)]
-    Body(#[from] Malformed),
-    #[error(transparent)]
-    Dated(#[from] Undated),
-    #[error(transparent)]
-    Numbered(#[from] Unnumbered),
-    #[error(transparent)]
-    Refused(#[from] Refusal),
-    #[error(transparent)]
-    Unstamped(#[from] Unstamped),
-    #[error("the fixtures name nothing the test asked them for")]
-    Absent,
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Kept {
+    #[strum(to_string = "said.jsonl")]
+    Said,
+    #[strum(to_string = "calls.jsonl")]
+    Calls,
+    #[strum(to_string = "tools.jsonl")]
+    Tools,
+    #[strum(to_string = "written.jsonl")]
+    Written,
 }
 
-#[derive(Debug)]
-struct Stored {
-    now: Wall,
+#[derive(Configured, Debug, serde::Deserialize)]
+#[configured("rows.toml")]
+struct Cases {
+    session: SessionId,
+    cursors: Resumed,
+    ended: Shown,
+    overran: Shown,
+    history: Shown,
+    quoted: Vec<Quoted>,
+    answered: Vec<Quoted>,
+    last: Last,
+    day: Daily,
+    span: Vec<Span>,
+    pulls: Shown,
+    details: Shown,
+    branchings: Shown,
+    records: Recorded,
+    worked: Working,
 }
 
-impl Stored {
-    fn of() -> Result<Stored, Unheld> {
-        Ok(Stored { now: AT.parse()? })
+#[derive(Debug, serde::Deserialize)]
+struct Shown {
+    rows: Vec<Vec<Value>>,
+    shown: Vec<Text>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Resumed {
+    elsewhere: SessionId,
+    read: Shown,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Quoted {
+    name: Text,
+    #[serde(default)]
+    rows: Vec<Vec<Value>>,
+    uuid: Uuid,
+    excerpt: Body,
+    #[serde(default)]
+    cited: Vec<Text>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Last {
+    asked: Vec<Vec<Value>>,
+    read: Shown,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Daily {
+    day: Text,
+    asked: Vec<Vec<Value>>,
+    undated: Vec<Text>,
+    elapsed: Count,
+    calls: Vec<Text>,
+    tools: Vec<Text>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Span {
+    spent: Count,
+    before: Vec<Count>,
+    after: Count,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Recorded {
+    authors: Vec<Text>,
+    kinds: Vec<Text>,
+    reached: Text,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Working {
+    pull: Ordinal,
+    branch: Text,
+    project: Text,
+    detail: DetailId,
+    written: Vec<Vec<Value>>,
+}
+
+#[derive(derive_more::Display, Debug)]
+#[display("{_0:?}")]
+struct Spoken<'held>(&'held Statement);
+
+#[derive(derive_more::Display, Debug)]
+#[display("arguments: {_0:?} }}")]
+struct Arguments<'held>(&'held [Value]);
+
+struct Store;
+
+impl Store {
+    fn read<Asking: Query + Clone>(query: Asking, rows: &[Vec<Value>]) -> Result<Asking::Rows, Refusal> {
+        Fetch(query).heard(&Answered::Rows(Ok(rows.to_vec())), Wall::default())
     }
 
-    fn read<Asking: Query + Clone>(&self, query: Asking, rows: Vec<Vec<Value>>) -> Result<Asking::Rows, Unheld> {
-        Ok(Fetch(query).heard(&Answered::Rows(Ok(rows)), self.now)?)
+    fn asked<Asking: Query + Clone>(query: Asking) -> Vec<Statement> {
+        match Fetch(query).asked(Wall::default()) {
+            Asked::Fetched(statement) => vec![statement],
+            _unfetched => Vec::new(),
+        }
     }
 
-    fn asked<Asking: Query + Clone>(&self, query: Asking) -> Result<Text, Unheld> {
-        let Asked::Fetched(statement) = Fetch(query).asked(self.now) else {
-            return Err(Unheld::Absent);
-        };
-        Ok(Stored::shown(&statement))
+    fn holds(statements: &[Statement], rows: &[Vec<Value>]) -> Result<Passed, Failed> {
+        let missing = statements.iter().zip(rows).filter(|(statement, row)| {
+            let arguments = Text::told(&Arguments(row));
+            !Text::told(&Spoken(statement)).as_ref().contains(arguments.as_ref())
+        });
+        Passed::all([
+            Passed::equal(&missing.collect(), &Vec::new()),
+            Passed::equal(&Count::of(statements), &Count::of(rows)),
+        ])
+    }
+}
+
+impl From<Kept> for Location {
+    fn from(kept: Kept) -> Location {
+        Location::from(&Text::told(&kept))
+    }
+}
+
+impl Fixtures {
+    fn text(kept: Kept) -> Result<Text, Failed> {
+        let at = Location::from(kept);
+        let held = Fixtures::tree().held().find(|held| held.path == at);
+        Ok(held.map(|found| found.text).ok_or(at)?)
     }
 
-    fn committed<Writing: Batch>(&self, batch: Writing) -> Result<Vec<Text>, Unheld> {
-        let Asked::Committed(statements) = Commit::of(batch).asked(self.now) else {
-            return Err(Unheld::Absent);
-        };
-        Ok(statements.iter().map(Stored::shown).collect())
+    fn rows(kept: Kept) -> Result<Vec<Vec<Value>>, Failed> {
+        Ok(Json::every(&Fixtures::text(kept)?).collect::<Result<_, _>>()?)
     }
+}
 
-    fn shown(statement: &impl fmt::Debug) -> Text {
-        Text::told(&format_args!("{statement:?}"))
+impl Shown {
+    fn read<Asking: Query<Rows = Vec<Row>> + Clone, Row>(
+        &self,
+        query: Asking,
+        shown: impl Fn(&Row) -> Text,
+    ) -> Result<Passed, Failed> {
+        let read = Store::read(query, &self.rows)?;
+        Passed::equal(&read.iter().map(shown).collect::<Vec<Text>>(), &self.shown)
     }
+}
 
-    fn session() -> Result<SessionId, Unheld> {
-        Ok(SessionId::try_new(Text::from(SESSION))?)
-    }
-
-    fn transcript() -> Result<Read, Unheld> {
-        let at = Location::from("said.jsonl");
-        let held = Fixtures::tree().held().find(|held| held.path == at).ok_or(Unheld::Absent)?;
-        Ok(Read::complete(&Bytes::from(&held.text), Cursor::default()))
+impl Quoted {
+    fn checked(&self, history: &[Said]) -> Result<Passed, Failed> {
+        let quotes = history.iter().filter_map(|said| said.quoted(&self.uuid, &self.excerpt));
+        let cited: Vec<Text> = quotes.map(|quote| quote.cited()).collect();
+        Passed::equal(&(&self.name, &cited), &(&self.name, &self.cited))
     }
 }
 
 #[test]
-fn the_cursors_the_store_holds_say_where_each_session_was_read_to() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let row = vec![vec![text(SESSION), Value::Integer(Integer::new(494))]];
-        let read = stored.read(SessionCursors, row)?;
-        let none = stored.read(SessionCursors, Vec::new())?;
-        let elsewhere = SessionId::try_new(Text::from("another-session"))?;
-        assert_eq!(read.resuming(&Stored::session()?).to_string(), String::from("494"));
-        assert_eq!(read.resuming(&elsewhere), Cursor::default());
-        assert_eq!(none.resuming(&Stored::session()?), Cursor::default());
-        assert_eq!(Cursors::default().resuming(&Stored::session()?), Cursor::default());
-        Ok(())
+fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Passed, Failed> {
+    let Cases { session, cursors: Resumed { elsewhere, read: Shown { rows, shown } }, .. } = Cases::configured()?;
+    let read = Store::read(SessionCursors, &rows)?;
+    let none = Store::read(SessionCursors, &[])?;
+    Passed::all([
+        Passed::equal(&vec![Text::told(&read.resuming(&session))], &shown),
+        Passed::equal(&read.resuming(&elsewhere), &Cursor::default()),
+        Passed::equal(&none.resuming(&session), &Cursor::default()),
+        Passed::equal(&Cursors::default().resuming(&session), &Cursor::default()),
+    ])
+}
+
+#[test]
+fn every_row_the_store_holds_reads_back_as_what_it_was_written_from() -> Result<Passed, Failed> {
+    let Cases { ended, overran, history, pulls, details, branchings, .. } = Cases::configured()?;
+    let said = |said: &Said| {
+        said.made(|uuid, at, body| Joint::Words.joining([Text::told(uuid), Text::told(at), Text::told(body)]))
     };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn the_tasks_the_store_holds_are_the_ones_that_ended_and_the_ones_that_overran() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let body = |said: &str| Body::try_new(Text::from(said));
-        let task = |named: &str| vec![text(named)];
-        let tasks = stored.read(EndedTasks, vec![task("t1"), task("t2")])?;
-        let tails = stored.read(Overruns, vec![task("a task that ran past its deadline")])?;
-        let none = stored.read(EndedTasks, Vec::new())?;
-        assert_eq!(
-            tasks.iter().map(ToString::to_string).collect::<Vec<String>>(),
-            vec![String::from("t1"), String::from("t2")]
-        );
-        assert_eq!(tails, vec![body("a task that ran past its deadline")?]);
-        assert_eq!(none, Vec::new());
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let body = |said: &str| Body::try_new(Text::from(said));
-        let row = |uuid: &str, at: &str, author: &str, said: &str| [SESSION, uuid, at, author, said].map(text).to_vec();
-        let rows = vec![
-            row("l1", "2026-12-11T00:00:00Z", "lead", "Shall I merge the pull now? It is green."),
-            row("o1", "2026-12-11T00:01:00Z", "owner", "yes do it"),
-            row("o2", "2026-12-11T00:02:00Z", "owner", "and the sweep stays weekly, on demand only"),
-        ];
-        let history = stored.read(OwnerHistory, rows)?;
-        let shown = |owned: &Said| owned.made(|uuid, at, spoken| format!("{uuid} {at} {spoken}"));
-        let first = Uuid::try_new(Text::from("o1"))?;
-        let second = Uuid::try_new(Text::from("o2"))?;
-        let excerpt = body("do it")?;
-        let unsaid = body("merge it")?;
-        let quoted =
-            history.first().and_then(|owned| owned.quoted(&first, &excerpt)).map(|quote| quote.cited().to_string());
-        assert_eq!(
-            history.iter().map(shown).collect::<Vec<String>>(),
-            vec![
-                String::from("o1 2026-12-11T00:01:00Z yes do it"),
-                String::from("o2 2026-12-11T00:02:00Z and the sweep stays weekly, on demand only"),
-            ]
-        );
-        assert_eq!(quoted, Some(String::from("o1 2026-12-11 do it (answering: Shall I merge the pull now?)")));
-        assert_eq!(history.first().and_then(|owned| owned.quoted(&second, &excerpt)), None);
-        assert_eq!(history.first().and_then(|owned| owned.quoted(&first, &unsaid)), None);
-        assert_eq!(Cited::short(&first).to_string(), String::from("o1"));
-        assert_eq!(Cited::day(&Instant::try_new(Text::from(AT))?).to_string(), String::from("2026-12-11"));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_in() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let body = |said: &str| Body::try_new(Text::from(said));
-        let said = |spoken: &str| {
-            let rows = vec![[SESSION, "o1", AT, "owner", spoken].map(text).to_vec()];
-            stored.read(OwnerHistory, rows)
-        };
-        let long = said("merge it now and then sweep the whole workspace again")?;
-        let short = said("do it")?;
-        let excerpt = body("do it")?;
-        let cited = |history: &[Said]| {
-            history.first().and_then(|owned| {
-                let quoted = owned.made(|uuid, _at, _spoken| owned.quoted(uuid, &excerpt));
-                quoted.map(|quote| quote.cited().to_string())
+    Passed::all([
+        ended.read(EndedTasks, Text::told),
+        overran.read(Overruns, Text::told),
+        history.read(OwnerHistory, said),
+        pulls.read(Pulls, |pull| {
+            pull.made(|number, branch, state| {
+                Joint::Words.joining([Text::told(&number), Text::told(branch), Text::told(&state)])
             })
-        };
-        assert_eq!(cited(&long), None);
-        assert_eq!(cited(&short), Some(String::from("o1 2026-12-11 do it")));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+        }),
+        details.read(PullDetails, |detail| {
+            detail.made(|pull, project, number| {
+                Joint::Words.joining([Text::told(&pull), Text::told(project), Text::told(&number)])
+            })
+        }),
+        branchings.read(Branchings, |branching| {
+            branching
+                .made(|place, at, target| Joint::Words.joining([Text::told(place), Text::told(at), Text::told(target)]))
+        }),
+    ])
 }
 
 #[test]
-fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let body = |said: &str| Body::try_new(Text::from(said));
-        let row = [SESSION, "l1", AT, "lead", "the last line the lead wrote"].map(text).to_vec();
-        let said = stored.read(LastSaid::from(Stored::session()?), vec![row])?;
-        let none = stored.read(LastSaid::from(Stored::session()?), Vec::new())?;
-        assert_eq!(said, Some(body("the last line the lead wrote")?));
-        assert_eq!(none, None);
-        let asked = stored.asked(LastSaid::from(Stored::session()?))?;
-        assert!(asked.as_ref().contains(r#"arguments: [Text("a-session"), Text("lead")]"#));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_quote_cites_only_the_message_it_is_in_and_the_question_that_message_answered() -> Result<Passed, Failed> {
+    let Cases { history, quoted, answered, .. } = Cases::configured()?;
+    let said = Store::read(OwnerHistory, &history.rows)?;
+    let within = quoted.iter().map(|quote| quote.checked(&said));
+    let alone = answered.iter().map(|quote| quote.checked(&Store::read(OwnerHistory, &quote.rows)?));
+    Passed::all(within.chain(alone))
 }
 
 #[test]
-fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let number = |held: i64| Value::Integer(Integer::new(held));
-        let row = |message: &str, tokens: [i64; 4], placed: [Value; 4]| {
-            let named = [message, SESSION, AT, "claude-opus-5"].map(text);
-            named.into_iter().chain(tokens.map(number)).chain(placed).collect::<Vec<Value>>()
-        };
-        let called = row("m1", [11, 22, 33, 44], [text("/w"), text("o1"), text("owner"), number(5000)]);
-        let bare = row("m2", [1, 2, 3, 4], [Value::Null, Value::Null, Value::Null, Value::Null]);
-        let day = Day::try_new(Text::from("2026-12-11"))?;
-        let spent = stored.read(DayCalls::from(Some(day.clone())), vec![called, bare])?;
-        let used = stored.read(
-            DayTools::from(None),
-            vec![vec![text("m1"), text("Bash"), text("git worktree add")], vec![text("m2"), text("Read"), Value::Null]],
-        )?;
-        let shown = |call: &CallSpent| {
-            let tokens = call
-                .spending(|fresh, written, read, output| [fresh, written, read, output].map(|held| held.to_string()));
-            let placed = call.placed(|place, opening, trigger, elapsed| {
-                format!(
-                    "{:?} {:?} {:?} {elapsed:?}",
-                    place.map(ToString::to_string),
-                    opening.map(ToString::to_string),
-                    trigger.map(|held| held.to_string())
-                )
-            });
-            call.made(|message, session, at, model| format!("{message} {session} {at} {model} {tokens:?} {placed}"))
-        };
-        let used_by = |tool: &ToolSpent| {
-            tool.made(|message, name, target| format!("{message} {name} {:?}", target.map(ToString::to_string)))
-        };
-        assert_eq!(
-            spent.iter().map(shown).collect::<Vec<String>>(),
-            vec![
-                format!(
-                    "m1 {SESSION} {AT} claude-opus-5 [\"11\", \"22\", \"33\", \"44\"] Some(\"/w\") Some(\"o1\") Some(\"owner\") Some(Millis(Count(5000)))"
-                ),
-                format!("m2 {SESSION} {AT} claude-opus-5 [\"1\", \"2\", \"3\", \"4\"] None None None None"),
-            ]
-        );
-        assert_eq!(
-            used.iter().map(used_by).collect::<Vec<String>>(),
-            vec![String::from("m1 Bash Some(\"git worktree add\")"), String::from("m2 Read None")]
-        );
-        let [dated, undated] = [stored.asked(DayCalls::from(Some(day.clone())))?, stored.asked(DayTools::from(None))?];
-        assert!(dated.as_ref().contains(r#"arguments: [Text("2026-12-11")]"#));
-        assert!(undated.as_ref().contains("arguments: [Null]"));
-        assert!(Day::try_new(Text::from("not a day")).is_err());
-        assert!(Day::try_new(Text::from("2026-13-41")).is_err());
-        assert_eq!(day.to_string(), String::from("2026-12-11"));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() -> Result<Passed, Failed> {
+    let Cases { session, last: Last { asked, read }, .. } = Cases::configured()?;
+    let last = LastSaid::from(session);
+    let said = Store::read(last.clone(), &read.rows)?;
+    let none = Store::read(last.clone(), &[])?;
+    Passed::all([
+        Passed::equal(&said.iter().map(Text::told).collect(), &read.shown),
+        Passed::equal(&none, &None),
+        Store::holds(&Store::asked(last), &asked),
+    ])
 }
 
 #[test]
-fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() {
-    let spanned = |held: usize| Millis::new(Count::new(held));
-    let spent = spanned(900);
-    assert_eq!(spent.after(&[]), spanned(900));
-    assert_eq!(spent.after(&[100, 400, 250].map(spanned)), spanned(500));
-    assert_eq!(spent.after(&[spanned(900)]), Millis::default());
-    assert_eq!(spent.after(&[spanned(1500)]), Millis::default());
+fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds() -> Result<Passed, Failed> {
+    let Cases { day: Daily { day, asked, undated, elapsed, calls, tools }, .. } = Cases::configured()?;
+    let dated = Day::try_new(day.clone())?;
+    let [spent, undated_calls] = [DayCalls::from(Some(dated.clone())), DayCalls::from(None)];
+    let called = Store::read(spent.clone(), &Fixtures::rows(Kept::Calls)?)?;
+    let ran = Store::read(DayTools::from(None), &Fixtures::rows(Kept::Tools)?)?;
+    let call_shown = |call: &CallSpent| {
+        let named = call.made(|message, session, at, model| {
+            [Text::told(message), Text::told(session), Text::told(at), Text::told(model)]
+        });
+        let tokens =
+            call.spending(|fresh, written, read, output| [fresh, written, read, output].map(|held| Text::told(&held)));
+        let placed = call.placed(|place, opening, trigger, _elapsed| {
+            [place.map(Text::told), opening.map(Text::told), trigger.map(|held| Text::told(&held))]
+        });
+        Joint::Words.joining(named.into_iter().chain(tokens).chain(placed.into_iter().flatten()))
+    };
+    let tool_shown = |tool: &ToolSpent| {
+        tool.made(|message, name, target| {
+            Joint::Words.joining(
+                [Some(Text::told(message)), Some(Text::told(name)), target.map(Text::told)].into_iter().flatten(),
+            )
+        })
+    };
+    let lasted: Vec<Option<Millis>> =
+        called.iter().map(|call| call.placed(|_place, _opening, _trigger, held| held)).collect();
+    let refused = undated.into_iter().filter_map(|text| Day::try_new(text).into_iter().next());
+    Passed::all([
+        Passed::equal(&called.iter().map(call_shown).collect(), &calls),
+        Passed::equal(&ran.iter().map(tool_shown).collect(), &tools),
+        Passed::equal(&lasted, &vec![Some(Millis::new(elapsed)), None]),
+        Store::holds(&Store::asked(spent), &asked),
+        Store::holds(&Store::asked(DayTools::from(Some(dated.clone()))), &asked),
+        Store::holds(&Store::asked(undated_calls), &[vec![Value::Null]]),
+        Store::holds(&Store::asked(DayTools::from(None)), &[vec![Value::Null]]),
+        Passed::equal(&refused.collect(), &Vec::<Day>::new()),
+        Passed::equal(&Text::told(&dated), &day),
+    ])
 }
 
 #[test]
-fn the_pulls_and_details_the_store_holds_read_back_as_the_rows_they_were_written_from() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let whole = |held: i64| Value::Integer(Integer::new(held));
-        let pulls = vec![
-            vec![whole(851), text("architecture/own-tests"), text("open")],
-            vec![whole(850), text("architecture/own-crate"), text("merged")],
-        ];
-        let details = vec![vec![whole(851), text("architecture"), whole(10)]];
-        let read = stored.read(Pulls, pulls)?;
-        let detailed = stored.read(PullDetails, details)?;
-        let shown = |pull: &PullRow| pull.made(|number, branch, state| format!("{number} {branch} {state}"));
-        let detailing = |detail: &PullDetail| detail.made(|pull, project, held| format!("{pull} {project} {held}"));
-        assert_eq!(
-            read.iter().map(shown).collect::<Vec<String>>(),
-            vec![String::from("851 architecture/own-tests open"), String::from("850 architecture/own-crate merged")]
-        );
-        assert_eq!(detailed.iter().map(detailing).collect::<Vec<String>>(), vec![String::from("851 architecture 10")]);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_span_after_earlier_spans_is_what_it_adds_beyond_the_latest_of_them_and_is_never_negative() -> Result<Passed, Failed>
+{
+    let Cases { span, .. } = Cases::configured()?;
+    Passed::all(span.into_iter().map(|Span { spent, before, after }| {
+        let earlier: Vec<Millis> = before.into_iter().map(Millis::new).collect();
+        Passed::equal(&Millis::new(spent).after(&earlier), &Millis::new(after))
+    }))
 }
 
 #[test]
-fn every_branching_the_store_holds_says_where_and_when_a_worktree_was_made() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(Text::from(said));
-        let row = vec![vec![text("/w"), text(AT), text("git worktree add --detach /w/wt-tests origin/main")]];
-        let branchings = stored.read(Branchings, row)?;
-        let shown = branchings
-            .iter()
-            .map(|branching| branching.made(|place, at, target| format!("{place} {at} {target}")))
-            .collect::<Vec<String>>();
-        assert_eq!(shown, vec![format!("/w {AT} git worktree add --detach /w/wt-tests origin/main")]);
-        Ok(())
+fn a_session_s_records_are_the_rows_its_lines_and_steps_name_and_a_foreign_one_keeps_only_its_ledger()
+-> Result<Passed, Failed> {
+    let Cases { session, records: Recorded { authors, kinds, reached }, .. } = Cases::configured()?;
+    let read = Read::complete(&Bytes::from(&Fixtures::text(Kept::Said)?), Cursor::default());
+    let kept = SessionRecords::read(&session, &read, Reach::Workspace);
+    let foreign = SessionRecords::read(&session, &read, Reach::Foreign);
+    let checks = Passed::all([
+        Passed::equal(&kept.authors().map(|author| Text::told(&author)).collect(), &authors),
+        Passed::equal(&kept.unrecognised().iter().map(Text::told).collect(), &kinds),
+        Passed::equal(&foreign.authors().collect(), &Vec::new()),
+        Passed::equal(foreign.unrecognised(), &[]),
+        Passed::equal(&read.reached(|cursor| Text::told(&cursor)), &reached),
+    ]);
+    let [whole, ledger] = [Commit::of(kept), Commit::of(foreign)];
+    let rest = match whole.statements() {
+        [_owner, _lead, _ended, rest @ ..] => Some(rest),
+        [..] => None,
     };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+    Passed::all([
+        checks,
+        Store::holds(whole.statements(), &Fixtures::rows(Kept::Written)?),
+        Passed::equal(&rest, &Some(ledger.statements())),
+    ])
 }
 
 #[test]
-fn the_lines_and_steps_of_a_session_are_the_authors_the_kinds_and_the_rows_they_name() {
-    let checked = || -> Result<(), Unheld> {
-        let read = Stored::transcript()?;
-        let kept = SessionRecords::read(&Stored::session()?, &read, Reach::Workspace);
-        let foreign = SessionRecords::read(&Stored::session()?, &read, Reach::Foreign);
-        let authors: Vec<String> = kept.authors().map(|author| author.to_string()).collect();
-        let kinds: Vec<String> = kept.unrecognised().iter().map(ToString::to_string).collect();
-        assert_eq!(authors, vec![String::from("owner"), String::from("lead")]);
-        assert_eq!(kinds, vec![String::from("brand-new-kind")]);
-        assert_eq!(foreign.authors().count(), 0);
-        assert_eq!(foreign.unrecognised().len(), 0);
-        assert_eq!(read.reached(|cursor| cursor.to_string()), String::from("1034"));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_session_s_records_are_written_as_the_rows_its_lines_and_steps_name() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let read = Stored::transcript()?;
-        let kept = stored.committed(SessionRecords::read(&Stored::session()?, &read, Reach::Workspace))?;
-        let foreign = stored.committed(SessionRecords::read(&Stored::session()?, &read, Reach::Foreign))?;
-        let held = |rows: &[Text], named: &str| rows.iter().filter(|shown| shown.as_ref().contains(named)).count();
-        assert_eq!(kept.len(), 7);
-        assert_eq!(foreign.len(), 4);
-        assert_eq!(held(&kept, "INTO messages"), 2);
-        assert_eq!(held(&kept, "INTO ended"), 1);
-        assert_eq!(held(&kept, "calls (message, session, at, model"), 1);
-        assert_eq!(held(&kept, "INTO tool_uses"), 1);
-        assert_eq!(held(&kept, "INTO openings"), 1);
-        assert_eq!(held(&kept, "cursors (session, read_to)"), 1);
-        assert_eq!(held(&foreign, "INTO messages"), 0);
-        let filed = |named: &str, under: &str| {
-            kept.iter().map(AsRef::as_ref).filter(|shown: &&str| shown.contains(named) && shown.contains(under)).count()
-        };
-        assert_eq!(held(&kept, r#"Text("o1"), Text("elsewhere"), Null"#), 1);
-        assert_eq!(held(&kept, r#"Text("a-session"), Integer(1034)"#), 1);
-        assert_eq!(filed("calls (message, session", r#"Text("a-session")"#), 1);
-        assert_eq!(filed("INTO openings", r#"Text("a-session")"#), 1);
-        assert_eq!(filed("calls (message, session", r#"Text("elsewhere")"#), 0);
-        assert_eq!(filed("INTO openings", r#"Text("elsewhere")"#), 0);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_pull_an_overrun_and_a_detail_are_written_with_the_arguments_their_rows_hold() {
-    let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let body = |said: &str| Body::try_new(Text::from(said));
-        let pull = PullId::new("851".parse()?);
-        let detail = DetailId::new("10".parse()?);
-        let worked = Worked::new(
-            vec![PullRow::new(pull, Headed::new(Text::from("architecture/own-tests")), Standing::Open)],
-            vec![PullDetail::new(pull, ProjectName::new(Text::from("architecture")), detail)],
-        );
-        let overran = Overran::from(vec![body("one task")?, body("another task")?]);
-        let written = stored.committed(worked)?;
-        let tasks = stored.committed(overran)?;
-        let held = |rows: &[Text], named: &str| rows.iter().filter(|shown| shown.as_ref().contains(named)).count();
-        assert_eq!(written.len(), 2);
-        assert_eq!(held(&written, r#"Integer(851), Text("architecture/own-tests"), Text("open")"#), 1);
-        assert_eq!(held(&written, r#"Integer(851), Text("architecture"), Integer(10)"#), 1);
-        assert_eq!(tasks.len(), 2);
-        assert_eq!(held(&tasks, r#"arguments: [Text("one task")]"#), 1);
-        assert_eq!(held(&tasks, r#"arguments: [Text("another task")]"#), 1);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_pull_an_overrun_and_a_detail_are_written_with_the_arguments_their_rows_hold() -> Result<Passed, Failed> {
+    let Cases { overran, worked: Working { pull, branch, project, detail, written }, .. } = Cases::configured()?;
+    let numbered = PullId::new(pull);
+    let worked = Worked::new(
+        vec![PullRow::new(numbered, Headed::new(branch), Standing::Open)],
+        vec![PullDetail::new(numbered, ProjectName::new(project), detail)],
+    );
+    let tasks = Store::read(Overruns, &overran.rows)?;
+    Passed::all([
+        Store::holds(Commit::of(worked).statements(), &written),
+        Store::holds(Commit::of(Overran::from(tasks)).statements(), &overran.rows),
+    ])
 }

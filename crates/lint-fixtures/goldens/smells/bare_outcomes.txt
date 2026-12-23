@@ -104,6 +104,8 @@ src/lib.rs:38: a truth value is written in code; say what was found with a varia
 src/lib.rs:46: a truth value is written in code; say what was found with a variant of an enum
 src/lib.rs:54: a truth value is written in code; say what was found with a variant of an enum
 src/trait_impl.rs:12: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+tests/forged.rs:11: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
+tests/forged.rs:16: a number is written in code; ask the type that holds the number for what it means, or read it from a typed config through a port
 a check parses: no affordance gives back the type it was given behind an Option or a Result:
 src/lib.rs:27: found gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value
 src/lib.rs:28: witnessed gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

@@ -35,6 +35,8 @@ failure-derive = { path = "../failure-derive" }
 machine = { path = "../machine" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 
 [lints]
 workspace = true

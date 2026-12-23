@@ -350,6 +350,8 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
  "transcript-ports",
 ]
 
@@ -592,8 +594,11 @@ dependencies = [
  "number-ports",
  "pipeline",
  "proptest",
+ "serde",
  "test-failure",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
  "workspace",
 ]
 

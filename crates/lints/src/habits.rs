@@ -133,12 +133,9 @@ impl<'held> Habits<'held> {
             primitives: primitive.map(|held| (held.item(Kind::Type), held)).collect(),
         };
         let speeches = program.bodies.iter().flat_map(|speech| {
-            let judged = match speech.filing.place {
-                Place::Shipped => speech.claims.as_slice(),
-                Place::Tests => &[],
-            };
             let said = speech.said.iter().filter_map(|heard| Habits::found(speech, heard));
-            said.chain(judged.iter().filter_map(|claim| habits.primitive(speech, claim))).collect::<Vec<Finding>>()
+            said.chain(speech.claims.iter().filter_map(|claim| habits.primitive(speech, claim)))
+                .collect::<Vec<Finding>>()
         });
         speeches.collect()
     }
@@ -171,10 +168,7 @@ impl<'held> Habits<'held> {
             Said::Erased => Some(Rule::NoDyn.found(path, line, &Erased::Object)),
             Said::Nested => Some(Rule::HiddenTypes.found(path, line, &Buried::Item)),
             Said::Attributed(known) => Apart::of(*known, place).map(|apart| Rule::OneBuild.found(path, line, &apart)),
-            Said::Constant => match place {
-                Place::Shipped => Some(Rule::WrittenLeaves.found(path, line, &Wrote::Constant)),
-                Place::Tests => None,
-            },
+            Said::Constant => Some(Rule::WrittenLeaves.found(path, line, &Wrote::Constant)),
         }
     }
 }

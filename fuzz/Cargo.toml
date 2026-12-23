@@ -27,8 +27,11 @@ newtype-derive = { path = "../crates/newtype-derive" }
 number-ports = { path = "../crates/number-ports" }
 pipeline = { path = "../crates/pipeline" }
 proptest.workspace = true
+serde.workspace = true
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }
+toml-derive = { path = "../crates/toml-derive" }
+toml-ports = { path = "../crates/toml-ports" }
 workspace = { path = "../crates/workspace" }
 
 [lints]
