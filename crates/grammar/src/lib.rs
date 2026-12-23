@@ -7,6 +7,7 @@ pub mod git;
 pub mod github;
 pub mod lines;
 pub mod memory;
+pub mod model;
 pub mod notice;
 pub mod opening;
 pub mod path;

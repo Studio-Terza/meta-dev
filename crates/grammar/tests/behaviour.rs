@@ -11,6 +11,7 @@ use grammar::git::{Blames, Hunks, Range, Worktrees};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
+use grammar::model::Opus;
 use grammar::notice::{Exited, Runner, TaskFile, TaskNotice};
 use grammar::path::WorkPath;
 use grammar::prose::{Length, Prose};
@@ -82,6 +83,7 @@ fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed>
 #[derive(Debug, serde::Deserialize)]
 struct Texts {
     bare: Vec<Text>,
+    models: Vec<Text>,
     cited: Vec<Text>,
     spans: Vec<Text>,
     spec_lines: Vec<Text>,
@@ -172,6 +174,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
     let texts: Texts = Goldens::tree().cases(&Location::from("texts.toml"))?;
     let shown: Vec<Text> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))
+        .chain(Lexed("model", &texts.models).shown(|text| format!("{:?}", Opus::read(text))))
         .chain(Lexed("cited", &texts.cited).shown(|text| {
             let each: Vec<String> = Cited::each(text).iter().map(ToString::to_string).collect();
             format!("{each:?}")

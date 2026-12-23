@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use claude_ports::Model;
 use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::{Joint, Location, Text};
+use grammar::Grammar;
+use grammar::model::Opus;
 use json_derive::Ours;
 use newtype_derive::Measure;
 use number_ports::{Count, Permille};
@@ -379,9 +380,8 @@ impl Targets {
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
         let whole = Usage::spent(every.iter().copied());
-        let family = Model::Opus.to_string();
         let named =
-            |call: &CallSpent| call.made(|_message, _session, _at, model| model.to_string().contains(family.as_str()));
+            |call: &CallSpent| call.made(|_message, _session, _at, model| Opus::read(&Text::told(model)).is_some());
         let led = |call: &CallSpent| call.made(|_message, session, _at, _model| primary.contains(session));
         let opus = Usage::spent(every.iter().copied().filter(|call| named(call)));
         let own = Usage::spent(every.iter().copied().filter(|call| led(call)));

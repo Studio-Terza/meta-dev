@@ -1,5 +1,7 @@
 # Texts each grammar reads, keyed by what they are; tests/lexed.txt holds what each reads them as.
 bare = ["abc", "_a-9", "msg:1", "a b", "-a", "", "abc\n"]
+# Model ids a transcript names: only one of the opus family reads.
+models = ["claude-opus-5-5", "claude-3-opus-20240229", "claude-haiku-5-5", "opus", "<synthetic>", ""]
 cited = [
     "process-rebuild#D1",
     "process-rebuild#D1, process-rebuild#D2",
