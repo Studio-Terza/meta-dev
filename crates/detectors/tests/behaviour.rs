@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use detectors::{Audit, Families, Gold, Half, Scored, Smells, Unsettled};
+use detectors::{Audit, Families, Family, Gold, Half, Scored, Smells, Tally, Unsettled};
 use file_ports::{Location, Text};
 use graph::Program;
 use json_derive::Ours;
@@ -30,7 +30,7 @@ struct Halved {
     half: Half,
     commits: BTreeSet<Text>,
     scores: Vec<Score>,
-    tally: Tallied,
+    tally: Tally,
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Deserialize)]
@@ -53,6 +53,9 @@ enum Standing {
     Gone(Vec<Stage>),
 }
 
+#[derive(Debug, serde::Deserialize, Ours)]
+struct Stage {}
+
 #[derive(Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Stood {
@@ -61,63 +64,10 @@ enum Stood {
     Gone,
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize, Ours)]
-struct Tallied {
-    families: Count,
-    found: Count,
-    gone: Count,
-}
-
 #[derive(Debug, serde::Deserialize)]
 struct Paired {
     checkout: Text,
     found: BTreeSet<Family>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Family {
-    sites: Vec<Site>,
-    shape: Vec<Stage>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Site {
-    path: Location,
-    start: Count,
-    end: Count,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Stage {
-    #[serde(default)]
-    worn: Vec<Role>,
-    shaped: Shaped,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Shaped {
-    borne: Vec<Role>,
-    taken: Vec<Taken>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Taken {
-    marks: Vec<Text>,
-    leaves: Vec<Leaf>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-struct Leaf {
-    marks: Vec<Text>,
-    held: Vec<Role>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, Ours)]
-#[serde(rename_all = "lowercase")]
-enum Role {
-    Threaded(Count),
-    Borne(Text),
-    Named(Text),
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -166,15 +116,7 @@ enum Placing {
 struct Auditing {
     checkout: Text,
     audit: Audit,
-    unsettled: Vec<Left>,
-}
-
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Left {
-    Unplaced { path: Location, item: Text },
-    Unnamed { into: Text },
-    Uncovered { into: Text, behaviour: Text },
+    unsettled: Vec<Unsettled>,
 }
 
 #[derive(Debug)]
@@ -225,24 +167,12 @@ impl From<Told> for Shown {
     }
 }
 
-impl From<Unsettled> for Left {
-    fn from(unsettled: Unsettled) -> Left {
-        match unsettled {
-            Unsettled::Unplaced { path, item } => Left::Unplaced { path, item: Text::told(&item) },
-            Unsettled::Unnamed { into } => Left::Unnamed { into: Text::told(&into) },
-            Unsettled::Uncovered { into, behaviour } => {
-                Left::Uncovered { into: Text::told(&into), behaviour: Text::told(&behaviour) }
-            }
-        }
-    }
-}
-
 #[test]
 fn a_family_is_the_types_whose_methods_take_the_same_steps_and_where_each_step_is_written() -> Result<Passed, Failed> {
     let cases = Cases::configured()?;
     Passed::all(cases.families.iter().map(|paired| {
-        let found: Vec<Family> = Cases::told(cases.families(&paired.checkout)?.listed())?;
-        Passed::equal(&found.into_iter().collect(), &paired.found)
+        let found = cases.families(&paired.checkout)?;
+        Passed::equal(&found.listed().iter().collect(), &paired.found.iter().collect::<BTreeSet<&Family>>())
     }))
 }
 
@@ -259,7 +189,7 @@ fn a_gold_family_is_missed_kept_or_gone_by_what_is_flagged_before_and_after_it()
         Passed::all([
             Passed::equal(&commits, &halved.commits.iter().collect()),
             Passed::equal(&told.into_iter().map(Score::from).collect(), &halved.scores),
-            Passed::equal(&Cases::told(&[Scored::tally(&scored)])?.first(), &Some(&halved.tally)),
+            Passed::equal(&Scored::tally(&scored), &halved.tally),
         ])
     }))
 }
@@ -282,6 +212,5 @@ fn a_smell_stands_flagged_by_the_rules_its_place_breaks_or_says_why_it_cannot_be
 fn an_audit_is_unsettled_where_it_cites_what_the_program_or_the_audit_does_not_hold() -> Result<Passed, Failed> {
     let cases = Cases::configured()?;
     let Checkout { tree, program, .. } = cases.checkout(&cases.auditing.checkout)?;
-    let unsettled = cases.auditing.audit.unsettled(&tree, &program);
-    Passed::equal(&unsettled.into_iter().map(Left::from).collect(), &cases.auditing.unsettled)
+    Passed::equal(&cases.auditing.audit.unsettled(&tree, &program), &cases.auditing.unsettled)
 }

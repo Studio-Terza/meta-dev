@@ -6,24 +6,24 @@ use claims::{Grain, Item, Kind, Line, Mark, Named, Step};
 use file_ports::{Joint, Location, Text};
 use graph::{Id, Member, Resolved, Shaped};
 use json_derive::Ours;
-use newtype_derive::{Newtype, Serialize};
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use number_ports::Count;
 use pipeline::Measure;
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spot(Count);
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spelling(Text);
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
 pub(crate) struct Site {
     path: Location,
     start: Line,
     end: Line,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Role<Held> {
     Threaded(Spot),
@@ -31,16 +31,16 @@ pub(crate) enum Role<Held> {
     Named(Held),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
-pub(crate) struct Stage<Held> {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
+pub(crate) struct Stage<Held: Ord> {
     worn: Vec<Held>,
     shaped: Shaped<Held>,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Shape(Vec<Stage<Role<Spelling>>>);
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
 pub struct Family {
     shape: Shape,
     sites: Vec<Site>,

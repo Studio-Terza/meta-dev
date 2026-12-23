@@ -100,3 +100,4 @@ preluded = { krate = "std", steps = [{ module = "option" }, { type = "Option" }]
 [names]
 known = "cfg_attr"
 unknown = "attr"
+placed = "cfg_attr"

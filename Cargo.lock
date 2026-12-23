@@ -762,9 +762,13 @@ dependencies = [
  "number-ports",
  "pipeline",
  "serde",
+ "syntax",
  "test-failure",
  "thread-ports",
+ "toml-derive",
+ "toml-ports",
  "variant-ports",
+ "workspace",
 ]
 
 [[package]]

@@ -1,0 +1,354 @@
+[packages]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
+[lib]
+path = "l.rs"
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+
+[lib]
+path = "l.rs"
+'''
+"marks/Cargo.toml" = '''
+[package]
+name = "marks"
+
+[lib]
+path = "l.rs"
+proc-macro = true
+'''
+
+[[resolves]]
+gives = [
+  ["one/l.rs", "one::one/l.rs", { names = "known" },"type", "one::one/l.rs::net::Held", 2],
+  ["one/l.rs", "one::one/l.rs", { names = "known" },"term", "one::one/l.rs::net::fold", 3],
+  ["one/l.rs", "one::one/l.rs::told::1::one::1", { names = "known" },"type", "one::one/l.rs::net::Held", 6],
+  ["one/l.rs", "one::one/l.rs::told::2::two::1", { names = "known" },"type", "one::one/l.rs::net::Kept", 7],
+  ["one/l.rs", "one::one/l.rs::told::3::three::1", { names = "known" },"type", "std::prelude::Gone", 8],
+  ["one/l.rs", "one::one/l.rs::told::4::four::1", { names = "known" },"type", "std::option::Option", 9],
+  ["one/l.rs", "one::one/l.rs::told::4::four::1::1", { names = "known" },"type", "std::string::String", 9],
+  ["one/l.rs", "one::one/l.rs::told::5::five::1", { names = "known" },"type", "std::path::Path", 10],
+  ["one/l.rs", "one::one/l.rs::told::6::six::1", { names = "known" },"type", "std::rc::Rc", 11],
+  ["one/l.rs", "one::one/l.rs::told::7::seven::1", { names = "known" },"type", "serde::Value", 12],
+  ["one/l.rs", "one::one/l.rs::told::8::eight::1", { names = "known" },"type", "std::prelude::Command", 13],
+  ["one/l.rs", "one::one/l.rs::told::9::nine::1", { names = "known" },"type", "one::one/l.rs::net::deep::Far", 14],
+  ["one/net.rs", "one::one/l.rs::net::deep::Far::1::held::1", { names = "known" },"type", "one::one/l.rs::net::Held", 6],
+]
+speaks = [
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"term", "std::primitive::u32::MAX", 16],
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"term", "std::string::String::new", 17],
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"term", "Vec::new", 18],
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"term", "one::one/l.rs::net::Held::made", 19],
+  ["one/l.rs", "one::one/l.rs::told", { names = "known" },"type", "one::one/l.rs::net::deep::Far", 21],
+]
+
+[resolves.files]
+"one/l.rs" = '''
+mod net;
+use net::Held;
+pub use crate::net::{fold, Kept as Shown};
+
+fn told(
+    one: Held,
+    two: Shown,
+    three: Gone,
+    four: Option<String>,
+    five: std::path::Path,
+    six: alloc::rc::Rc,
+    seven: serde::Value,
+    eight: Command,
+    nine: crate::net::deep::Far,
+) {
+    u32::MAX;
+    String::new();
+    Vec::new();
+    Held::made();
+    use net::deep::Far as Near;
+    let near: Near = one;
+}
+'''
+"one/net.rs" = '''
+pub struct Held;
+pub struct Kept;
+pub fn fold() {}
+pub mod deep {
+    use super::Held as Above;
+    pub struct Far(Above);
+}
+'''
+
+[[resolves]]
+gives = [
+  ["two/l.rs", "two::two/l.rs::told::1::held::1", { names = "known" },"type", "one::one/l.rs::net::Held", 7],
+  ["two/l.rs", "two::two/l.rs::told::2::kept::1", { names = "known" },"type", "two::two/l.rs::Kept", 7],
+  ["two/l.rs", "two::two/l.rs::told::3::own::1", { names = "known" },"type", "one::one/l.rs::Own", 7],
+  ["two/l.rs", "two::two/l.rs::told::4::far::1", { names = "known" },"type", "std::prelude::Far", 7],
+  ["two/l.rs", "two::two/l.rs::inner::Within::1::held::1", { names = "known" },"type", "one::one/l.rs::Own", 11],
+  ["two/l.rs", "two::two/l.rs::inner::Within::2::held::1", { names = "known" },"type", "std::prelude::Outer", 11],
+]
+
+[resolves.files]
+"one/l.rs" = '''
+pub mod net;
+pub use net::Held;
+pub struct Own;
+'''
+"one/net.rs" = '''
+pub struct Held;
+pub struct Kept;
+pub mod deep {
+    pub struct Far;
+}
+'''
+"two/l.rs" = '''
+use one::*;
+use one::net::*;
+
+struct Kept;
+struct Outer;
+
+fn told(held: Held, kept: Kept, own: Own, far: Far) {}
+
+mod inner {
+    use one::*;
+    struct Within(Own, Outer);
+}
+'''
+
+[[resolves]]
+gives = [
+  ["two/l.rs", "two::two/l.rs::Worn", { implements = "known" },"macro", "marks::marks/l.rs::Shown", 4],
+  ["two/l.rs", "two::two/l.rs::Worn", { implements = "known" },"trait", "one::one/l.rs::Shown", 7],
+  ["two/l.rs", "two::two/l.rs", { names = "known" },"crate", "serde", 18],
+  ["two/l.rs", "two::two/l.rs::near::1::near::1", { names = "known" },"type", "two::two/l.rs::one::Held", 15],
+  ["two/l.rs", "two::two/l.rs::near::2::far::1", { names = "known" },"type", "one::one/l.rs::Held", 15],
+  ["two/l.rs", "two::two/l.rs::near::3::root::1", { names = "known" },"type", "one::one/l.rs::Held", 15],
+]
+speaks = [["two/l.rs", "two::two/l.rs::near", { names = "known" },"term", "one::one/l.rs::Held::made", 16]]
+
+[resolves.files]
+"marks/l.rs" = '''
+#[proc_macro_derive(Shown)]
+pub fn shown() {}
+'''
+"one/l.rs" = '''
+pub trait Shown {}
+pub struct Held;
+'''
+"two/l.rs" = '''
+use marks::Shown;
+use ::one::Shown;
+
+#[derive(Shown)]
+struct Worn;
+
+impl Shown for Worn {}
+
+mod one {
+    pub struct Held;
+}
+use one::Held as Near;
+use ::one::Held as Far;
+
+fn near(near: Near, far: Far, root: ::one::Held) {
+    Far::made();
+}
+use serde;
+'''
+
+[[resolves]]
+gives = [
+  ["one/l.rs", "one::one/l.rs::net::Held", "declares", "term", "one::one/l.rs::net::Held::made", 5],
+  ["one/l.rs", "one::one/l.rs::net::Kept", "declares", "term", "one::one/l.rs::net::Kept::one/l.rs::Shown::told", 9],
+  ["one/l.rs", "one::one/l.rs::net::deep::Far", "declares", "term", "one::one/l.rs::net::deep::Far::found", 13],
+  ["one/l.rs", "one::one/l.rs::Gone", "declares", "term", "one::one/l.rs::Gone::lost", 17],
+  ["one/net.rs", "one::one/l.rs::net::Held", "declares", "term", "one::one/l.rs::net::Held::sent", 9],
+]
+speaks = [["one/l.rs", "one::one/l.rs::net::Held::made", { names = "known" },"term", "std::fs::read", 5]]
+
+[resolves.files]
+"one/l.rs" = '''
+mod net;
+use net::*;
+
+impl Held {
+    fn made() { std::fs::read() }
+}
+
+impl Shown for net::Kept {
+    fn told() {}
+}
+
+impl net::deep::Far {
+    fn found() {}
+}
+
+impl Gone {
+    fn lost() {}
+}
+'''
+"one/net.rs" = '''
+pub struct Held;
+pub struct Kept;
+pub mod deep {
+    pub struct Far;
+
+    mod low {
+        use super::super::Held;
+
+        impl Held { fn sent() {} }
+    }
+}
+'''
+
+[[resolves]]
+gives = [
+  ["one/l.rs", "one::one/l.rs::told::1::turning::1", { names = "known" },"type", "one::one/l.rs::Turning", 3],
+]
+
+[resolves.files]
+"one/l.rs" = '''
+pub use two::Turning;
+
+fn told(turning: Turning) {}
+'''
+"two/l.rs" = "pub use one::Turning;\n"
+
+[afforded]
+queries = ["select 1"]
+read = ["one/l.rs"]
+unreached = ["one/left.rs"]
+ours = ["one::one/l.rs::Held", "std::primitive::unit", "std::convert::Infallible", "std::prelude::1"]
+theirs = ["std::string::String", "std::vec::Vec"]
+fields = [
+  ["one::one/l.rs::Held", ["one::one/l.rs::Kept"]],
+  ["one::one/l.rs::Held", ["std::vec::Vec", "std::primitive::tuple", "one::one/l.rs::Kept", "std::prelude::Each"]],
+  ["one::one/l.rs::Odd", ["std::convert::Infallible"]],
+]
+
+[afforded.files]
+"one/l.rs" = '''
+pub struct Held {
+    one: Kept,
+    two: Vec<(Kept, Each)>,
+}
+
+struct Kept;
+
+enum Odd {
+    Never(std::convert::Infallible),
+}
+
+#[statement("select 1")]
+trait Own<Each> {
+    fn own(&mut self);
+}
+
+impl Held {
+    pub fn seen(
+        &self,
+        first: &Kept,
+        second: Vec<Option<&mut String>>,
+    ) -> Result<Kept, ()> {
+    }
+
+    fn made() {}
+}
+
+impl std::fmt::Display for Held {
+    fn told(self, each: Option<u8>) {}
+}
+
+impl<Each> Own<Each> for Held {
+    fn own(&mut self, each: Each) {}
+}
+
+fn free(held: Held) -> Kept {}
+'''
+"one/left.rs" = ""
+
+[[afforded.method]]
+owner = "one::one/l.rs::Held"
+named = "one::one/l.rs::Held::seen"
+receiver = "observed"
+author = "ours"
+line = 18
+spanned = [18, 21]
+given = ["std::result::Result", "one::one/l.rs::Kept", "std::primitive::unit"]
+known = ["Result", "unit"]
+shape = { borne = ["one::observed"], taken = [
+  { marks = ["returned"], leaves = [
+    [[], ["std::result::Result"]],
+    [[], ["one::one/l.rs::Kept"]],
+    [[], ["std::primitive::unit"]],
+  ] },
+  { marks = [], leaves = [[["borrowed"], ["one::one/l.rs::Kept"]]] },
+  { marks = [], leaves = [
+    [[], ["std::vec::Vec"]],
+    [[], ["std::option::Option"]],
+    [["mutated"], ["std::string::String"]],
+  ] },
+] }
+
+[[afforded.method]]
+owner = "one::one/l.rs::Held"
+named = "one::one/l.rs::Held::made"
+receiver = "detached"
+author = "ours"
+line = 25
+spanned = [25, 25]
+known = []
+shape = { borne = ["one::detached"], taken = [] }
+
+[[afforded.method]]
+owner = "one::one/l.rs::Held"
+named = "one::one/l.rs::Held::one/l.rs::std::fmt::Display::told"
+receiver = "consumed"
+author = "theirs"
+worn = "std::fmt::Display"
+colour = ["std::fmt::Display"]
+line = 29
+spanned = [29, 29]
+known = []
+shape = { borne = ["one::consumed"], taken = [
+  { marks = [], leaves = [[[], ["std::option::Option"]], [[], ["std::primitive::u8"]]] },
+] }
+
+[[afforded.method]]
+owner = "one::one/l.rs::Held"
+named = "one::one/l.rs::Held::one/l.rs::Own::one/l.rs::Each::own"
+receiver = "transitioned"
+author = "ours"
+worn = "one::one/l.rs::Own"
+colour = ["one::one/l.rs::Own", "std::prelude::1"]
+line = 33
+spanned = [33, 33]
+known = []
+shape = { borne = ["one::transitioned"], taken = [{ marks = [], leaves = [[[], ["std::prelude::1"]]] }] }
+
+[placed]
+path = "one/l.rs"
+elsewhere = "one/net.rs"
+named = "Held"
+spans = [[2, 4], [6, 8]]
+unnamed = "Gone"
+
+[placed.files]
+"one/l.rs" = '''
+mod net;
+struct Held {
+    one: u8,
+}
+
+impl Held {
+    fn told() {}
+}
+'''
+"one/net.rs" = '''
+fn told() {
+}
+'''

@@ -47,7 +47,7 @@ pub struct Scored<'gold> {
     standing: Standing,
 }
 
-#[derive(Debug, serde::Serialize, Ours)]
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize, Ours)]
 pub struct Tally {
     families: Count,
     found: Count,

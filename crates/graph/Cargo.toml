@@ -24,7 +24,11 @@ thread-ports = { path = "../thread-ports" }
 variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
+syntax = { path = "../syntax" }
 test-failure = { path = "../test-failure" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
+workspace = { path = "../workspace" }
 
 [lints]
 workspace = true

@@ -24,16 +24,16 @@ struct Items {
 
 #[derive(Clone, Debug, serde::Deserialize)]
 struct Written {
-    krate: Text,
+    krate: Named,
     steps: Vec<Stepped>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Stepped {
-    Module(Text),
-    Type(Text),
-    Term(Text),
+    Module(Named),
+    Type(Named),
+    Term(Named),
     Marked(Mark),
     Spot(Ordinal),
 }
@@ -46,9 +46,9 @@ struct Told {
     mark: Option<Mark>,
     shaping: Option<Text>,
     marks: Vec<Mark>,
-    inside: Vec<Text>,
-    whole: Vec<Text>,
-    rooted: Vec<Text>,
+    inside: Vec<Named>,
+    whole: Vec<Named>,
+    rooted: Vec<Named>,
     unmarked: Vec<Stepped>,
     declared: Vec<Stepped>,
     crated: Vec<Stepped>,
@@ -57,9 +57,9 @@ struct Told {
 #[derive(Debug, serde::Deserialize)]
 struct Pathed {
     item: Written,
-    above: Vec<Vec<Text>>,
-    within: Vec<Vec<Text>>,
-    apart: Vec<Vec<Text>>,
+    above: Vec<Vec<Named>>,
+    within: Vec<Vec<Named>>,
+    apart: Vec<Vec<Named>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -72,7 +72,7 @@ struct Housed {
 #[derive(Debug, serde::Deserialize)]
 struct Below {
     item: Written,
-    path: Vec<Text>,
+    path: Vec<Named>,
     found: Written,
 }
 
@@ -90,9 +90,9 @@ struct Preluded {
 
 #[derive(Debug, serde::Deserialize)]
 struct Modules {
-    krate: Text,
+    krate: Named,
     shown: Location,
-    child: Text,
+    child: Named,
     root: Written,
     own: Written,
 }
@@ -106,16 +106,17 @@ struct Standing {
 
 #[derive(Debug, serde::Deserialize)]
 struct Names {
-    known: Text,
-    unknown: Text,
+    known: Named,
+    unknown: Named,
+    placed: Location,
 }
 
 impl From<&Stepped> for Step {
     fn from(stepped: &Stepped) -> Step {
         match stepped {
-            Stepped::Module(name) => Step::of(Kind::Module, &Named::told(name)),
-            Stepped::Type(name) => Step::of(Kind::Type, &Named::told(name)),
-            Stepped::Term(name) => Step::of(Kind::Term, &Named::told(name)),
+            Stepped::Module(name) => Step::of(Kind::Module, name),
+            Stepped::Type(name) => Step::of(Kind::Type, name),
+            Stepped::Term(name) => Step::of(Kind::Term, name),
             Stepped::Marked(mark) => Step::Marked(*mark),
             Stepped::Spot(at) => Step::Spot(*at),
         }
@@ -124,17 +125,13 @@ impl From<&Stepped> for Step {
 
 impl From<&Written> for Item {
     fn from(written: &Written) -> Item {
-        Item::krate(Named::told(&written.krate)).stepping(written.steps.iter().map(Step::from))
+        written.keeping(&written.steps)
     }
 }
 
 impl Written {
     fn keeping(&self, steps: &[Stepped]) -> Item {
-        Item::from(&Written { krate: self.krate.clone(), steps: steps.to_vec() })
-    }
-
-    fn named(path: &[Text]) -> Vec<Named> {
-        path.iter().map(Named::told).collect()
+        Item::krate(self.krate.clone()).stepping(steps.iter().map(Step::from))
     }
 }
 
@@ -148,9 +145,9 @@ fn an_item_says_what_it_is_from_the_steps_that_reach_it() -> Result<Passed, Fail
             Passed::equal(&item.mark(), &told.mark),
             Passed::equal(&item.shaping().map(Text::told), &told.shaping),
             Passed::equal(&item.marks(), &told.marks),
-            Passed::equal(&item.inside(), &Written::named(&told.inside)),
-            Passed::equal(&item.spelled(Grain::Whole), &Written::named(&told.whole)),
-            Passed::equal(&item.spelled(Grain::Rooted), &Written::named(&told.rooted)),
+            Passed::equal(&item.inside(), &told.inside),
+            Passed::equal(&item.spelled(Grain::Whole), &told.whole),
+            Passed::equal(&item.spelled(Grain::Rooted), &told.rooted),
             Passed::equal(&item.steps().len(), &told.item.steps.len()),
         ])
     }))
@@ -173,8 +170,8 @@ fn an_item_is_trimmed_to_the_declaration_the_unmarked_part_or_the_root_it_lies_i
 fn an_item_lies_within_the_paths_that_lead_to_it_and_above_the_paths_that_go_deeper() -> Result<Passed, Failed> {
     let Pathed { item: written, above, within, apart } = Items::configured()?.along;
     let item = Item::from(&written);
-    let lying = |paths: &[Vec<Text>], along: Along| {
-        Passed::all(paths.iter().map(|path| Passed::equal(&item.along(&Written::named(path)), &along)))
+    let lying = |paths: &[Vec<Named>], along: Along| {
+        Passed::all(paths.iter().map(|path| Passed::equal(&item.along(path), &along)))
     };
     Passed::all([lying(&above, Along::Above), lying(&within, Along::Within), lying(&apart, Along::Apart)])
 }
@@ -199,10 +196,7 @@ fn an_item_is_reached_from_a_crate_a_package_or_the_prelude() -> Result<Passed, 
     let second = Ordinal::default().next();
     let parameter = Item::parameter(second);
     Passed::all([
-        Passed::equal(
-            &Item::from(&below.item).below(Kind::Type, &Written::named(&below.path)),
-            &Item::from(&below.found),
-        ),
+        Passed::equal(&Item::from(&below.item).below(Kind::Type, &below.path), &Item::from(&below.found)),
         Passed::equal(&Item::packaged(&packaged.name), &Item::from(&packaged.item)),
         Passed::equal(&Item::preluded(Step::from(&preluded.step)), &Item::from(&preluded.item)),
         Passed::equal(&parameter.kind(), &Kind::Local),
@@ -214,8 +208,8 @@ fn an_item_is_reached_from_a_crate_a_package_or_the_prelude() -> Result<Passed, 
 fn a_module_is_exported_when_every_module_around_it_is_and_only_then_exports_what_it_holds() -> Result<Passed, Failed> {
     let modules = Items::configured()?.modules;
     let [root, own] = [&modules.root, &modules.own].map(Item::from);
-    let outer = ModulePath::rooted(&Item::krate(Named::told(&modules.krate)), &modules.shown);
-    let below = |above: &ModulePath, reach: Reach| above.child(&Named::told(&modules.child), reach);
+    let outer = ModulePath::rooted(&Item::krate(modules.krate), &modules.shown);
+    let below = |above: &ModulePath, reach: Reach| above.child(&modules.child, reach);
     let [open, shut] = [Reach::Exported, Reach::Internal].map(|reach| below(&outer, reach));
     let line = Line::default();
     let exported = Claim::new(root.clone(), Relation::Exports, own.clone(), line);
@@ -256,10 +250,9 @@ fn a_standard_type_is_found_where_the_standard_library_keeps_it() -> Result<Pass
 
 #[test]
 fn a_name_is_known_only_when_the_vocabulary_holds_it() -> Result<Passed, Failed> {
-    let Names { known, unknown } = Items::configured()?.names;
-    let found = [&known, &unknown].map(|name| Named::told(name).known());
+    let Names { known, unknown, placed } = Items::configured()?.names;
     Passed::all([
-        Passed::equal(&found, &[Some(Known::CfgAttr), None]),
-        Passed::equal(&Location::from(&Named::told(&known)), &Location::from(&known)),
+        Passed::equal(&[&known, &unknown].map(Named::known), &[Some(Known::CfgAttr), None]),
+        Passed::equal(&Location::from(&known), &placed),
     ])
 }

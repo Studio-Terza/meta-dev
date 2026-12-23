@@ -8,8 +8,15 @@ use newtype_derive::Display;
 use crate::ignored::Ignored;
 use crate::known::Known;
 
-#[derive(Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(from = "Text")]
 pub struct Named(Arc<Text>);
+
+impl From<Text> for Named {
+    fn from(said: Text) -> Named {
+        Named(Arc::new(said))
+    }
+}
 
 impl Named {
     #[must_use]

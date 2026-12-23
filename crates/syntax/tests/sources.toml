@@ -20,17 +20,17 @@ pub struct Held<Each: Ord> {
 gives = [
   ["app::l.rs", "declares", "type", "app::l.rs::Held", 2],
   ["app::l.rs", "exports", "type", "app::l.rs::Held", 2],
-  ["app::l.rs::Held", { implements = { below = 1 } }, "macro", "app::Clone", 1],
-  ["app::l.rs::Held::bounded::1", { names = { below = 1 } }, "trait", "app::Ord", 2],
+  ["app::l.rs::Held", { implements = { written = ["below", 1] } }, "macro", "app::Clone", 1],
+  ["app::l.rs::Held::bounded::1", { names = { written = ["below", 1] } }, "trait", "app::Ord", 2],
   ["app::l.rs::Held", "exports", "meta", "app::l.rs::Held::1::held", 3],
   ["app::l.rs::Held::1::held::1", { names = "known" }, "local", "std::prelude::1", 3],
   ["app::l.rs::Held", "declares", "meta", "app::l.rs::Held::2::held", 4],
   ["app::l.rs::Held::2::held::1::mutated", { names = "known" }, "type", "std::primitive::tuple", 4],
-  ["app::l.rs::Held::2::held::1::1", { names = { below = 1 } }, "type", "app::u8", 4],
+  ["app::l.rs::Held::2::held::1::1", { names = { written = ["below", 1] } }, "type", "app::u8", 4],
   ["app::l.rs::Held::2::held::1::2", { names = "known" }, "type", "std::primitive::array", 4],
-  ["app::l.rs::Held::2::held::1::2::1", { names = { below = 1 } }, "type", "app::u16", 4],
+  ["app::l.rs::Held::2::held::1::2::1", { names = { written = ["below", 1] } }, "type", "app::u16", 4],
   ["app::l.rs::Held::2::held::1::3", { names = "known" }, "type", "std::primitive::slice", 4],
-  ["app::l.rs::Held::2::held::1::3::1", { names = { below = 1 } }, "type", "app::String", 4],
+  ["app::l.rs::Held::2::held::1::3::1", { names = { written = ["below", 1] } }, "type", "app::String", 4],
   ["app::l.rs::Held::2::held::1::4", { names = "known" }, "type", "std::primitive::unit", 4],
 ]
 lacks = [["app::l.rs::Held", "exports", "meta", "app::l.rs::Held::2::held", 4]]
@@ -49,9 +49,9 @@ pub union Both {
 gives = [
   ["app::l.rs", "declares", "type", "app::l.rs::Kept", 1],
   ["app::l.rs::Kept", "exports", "meta", "app::l.rs::Kept::1::held", 2],
-  ["app::l.rs::Kept::2::held::1", { names = { below = 1 } }, "type", "app::u16", 3],
+  ["app::l.rs::Kept::2::held::1", { names = { written = ["below", 1] } }, "type", "app::u16", 3],
   ["app::l.rs", "exports", "type", "app::l.rs::Both", 6],
-  ["app::l.rs::Both::1::held::1", { names = { below = 1 } }, "type", "app::u8", 7],
+  ["app::l.rs::Both::1::held::1", { names = { written = ["below", 1] } }, "type", "app::u8", 7],
 ]
 lacks = [["app::l.rs", "exports", "type", "app::l.rs::Kept", 1]]
 
@@ -80,7 +80,7 @@ gives = [
   ["app::l.rs", "declares", "trait", "app::l.rs::Short", 11],
   ["app::l.rs::Short", "holds", "meta", "app::renaming", 11],
   ["app::l.rs::Named", "holds", "meta", "app::renaming", 13],
-  ["app::l.rs::Named::held::1", { names = { below = 1 } }, "type", "app::Vec", 13],
+  ["app::l.rs::Named::held::1", { names = { written = ["below", 1] } }, "type", "app::Vec", 13],
   ["app::l.rs::Named::held::1::1", { names = "known" }, "local", "std::prelude::1", 13],
 ]
 lacks = [
@@ -103,14 +103,14 @@ gives = [
   ["app::l.rs::Held", "declares", "term", "app::l.rs::Held::made", 4],
   ["app::l.rs::Held", "exports", "term", "app::l.rs::Held::made", 4],
   ["app::l.rs::Held::made", "holds", "meta", "app::detached", 4],
-  ["app::l.rs::Held::made::1::kept::1", { names = { below = 1 } }, "type", "app::u8", 4],
-  ["app::l.rs::Held::made::2::1", { names = { below = 1 } }, "type", "app::Pair", 4],
+  ["app::l.rs::Held::made::1::kept::1", { names = { written = ["below", 1] } }, "type", "app::u8", 4],
+  ["app::l.rs::Held::made::2::1", { names = { written = ["below", 1] } }, "type", "app::Pair", 4],
   ["app::l.rs::Held::made::returned::1", { names = "known" }, "type", "app::l.rs::Held", 4],
   ["app::l.rs::Held::taken", "holds", "meta", "app::consumed", 5],
   ["app::l.rs::Held::seen", "holds", "meta", "app::observed", 6],
   ["app::l.rs::Held::moved", "holds", "meta", "app::transitioned", 7],
-  ["app::l.rs::Held::moved::bounded::1", { names = { below = 1 } }, "trait", "app::Into", 7],
-  ["app::l.rs::Held::moved::bounded::1::1", { names = { below = 1 } }, "type", "app::u8", 7],
+  ["app::l.rs::Held::moved::bounded::1", { names = { written = ["below", 1] } }, "trait", "app::Into", 7],
+  ["app::l.rs::Held::moved::bounded::1::1", { names = { written = ["below", 1] } }, "type", "app::u8", 7],
   ["app::l.rs::Held::moved::1::each::1", { names = "known" }, "local", "std::prelude::1", 7],
   ["app::l.rs::Held::moved::returned::1::borrowed", { names = "known" }, "local", "std::prelude::1", 7],
 ]
@@ -133,16 +133,16 @@ impl crate::net::Held {
 }
 '''
 gives = [
-  ["app::l.rs::Held", { implements = { below = 1 } }, "trait", "app::Wears", 3],
+  ["app::l.rs::Held", { implements = { written = ["below", 1] } }, "trait", "app::Wears", 3],
   ["app::l.rs::Held::l.rs::Wears::l.rs::Each", "declares", "meta", "app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured", 4],
-  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured::1", { names = { below = 1 } }, "trait", "app::Wears", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured::1", { names = { written = ["below", 1] } }, "trait", "app::Wears", 4],
   ["app::l.rs::Held::l.rs::Wears::l.rs::Each::coloured::1::1", { names = "known" }, "local", "std::prelude::1", 4],
-  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::bounded::1", { names = { below = 1 } }, "trait", "app::Ord", 4],
-  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::1::bounded::1", { names = { below = 1 } }, "type", "app::u16", 5],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::bounded::1", { names = { written = ["below", 1] } }, "trait", "app::Ord", 4],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::1::bounded::1", { names = { written = ["below", 1] } }, "type", "app::u16", 5],
   ["app::l.rs::Held", "exports", "term", "app::l.rs::Held::l.rs::Wears::l.rs::Each::worn", 6],
-  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::worn::coloured::1", { names = { below = 1 } }, "trait", "app::Wears", 6],
+  ["app::l.rs::Held::l.rs::Wears::l.rs::Each::worn::coloured::1", { names = { written = ["below", 1] } }, "trait", "app::Wears", 6],
   ["app::l.rs::Held::l.rs::Wears::l.rs::Each::worn::returned::1", { names = "known" }, "type", "app::l.rs::Held::Out", 6],
-  ["std::primitive::tuple::l.rs::u8", { implements = { below = 1 } }, "trait", "app::Wears", 9],
+  ["std::primitive::tuple::l.rs::u8", { implements = { written = ["below", 1] } }, "trait", "app::Wears", 9],
   ["app::l.rs::net::Held", "declares", "term", "app::l.rs::net::Held::made", 12],
 ]
 
@@ -161,8 +161,8 @@ pub fn expanded() {}
 '''
 gives = [
   ["app::l.rs", "exports", "term", "app::l.rs::free", 1],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::std::fmt::Error", 1],
-  ["app::l.rs::free::returned::1", { names = { below = 1 } }, "type", "app::u16", 1],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::std::fmt::Error", 1],
+  ["app::l.rs::free::returned::1", { names = { written = ["below", 1] } }, "type", "app::u16", 1],
   ["app::l.rs::checked", "holds", "meta", "app::tested", 4],
   ["app::l.rs::derived", "holds", "meta", "app::deriving", 7],
   ["app::l.rs", "exports", "macro", "app::l.rs::Shown", 6],
@@ -188,20 +188,20 @@ mod deep {
 }
 '''
 gives = [
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::std::fmt", 1],
-  ["app::l.rs::fmt", { binds = { below = 1 } }, "term", "app::std::fmt", 1],
-  ["app::l.rs::Shown", { binds = { below = 1 } }, "term", "app::std::fmt::Display", 1],
-  ["app::l.rs", { names = { rooted = 1 } }, "term", "app::net::Held", 2],
-  ["app::l.rs::used-whole", { binds = { rooted = 1 } }, "term", "app::inner", 4],
-  ["app::l.rs::used-whole::exported", { names = { rooted = 1 } }, "term", "app::inner", 4],
-  ["app::l.rs::exported", { names = { global = 1 } }, "term", "app::std::io", 5],
-  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::deep::near::Close", 8],
-  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::Near", 9],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::std::fmt", 1],
+  ["app::l.rs::fmt", { binds = { written = ["below", 1] } }, "term", "app::std::fmt", 1],
+  ["app::l.rs::Shown", { binds = { written = ["below", 1] } }, "term", "app::std::fmt::Display", 1],
+  ["app::l.rs", { names = { written = ["rooted", 1] } }, "term", "app::net::Held", 2],
+  ["app::l.rs::used-whole", { binds = { written = ["rooted", 1] } }, "term", "app::inner", 4],
+  ["app::l.rs::used-whole::exported", { names = { written = ["rooted", 1] } }, "term", "app::inner", 4],
+  ["app::l.rs::exported", { names = { written = ["global", 1] } }, "term", "app::std::io", 5],
+  ["app::l.rs::deep", { names = { written = ["rooted", 2] } }, "term", "app::deep::near::Close", 8],
+  ["app::l.rs::deep", { names = { written = ["rooted", 2] } }, "term", "app::Near", 9],
 ]
 lacks = [
-  ["app::l.rs::exported", { names = { rooted = 1 } }, "term", "app::net::Held", 2],
-  ["app::l.rs", { names = { rooted = 1 } }, "term", "app::Above", 3],
-  ["app::l.rs::deep", { names = { rooted = 2 } }, "term", "app::Far", 10],
+  ["app::l.rs::exported", { names = { written = ["rooted", 1] } }, "term", "app::net::Held", 2],
+  ["app::l.rs", { names = { written = ["rooted", 1] } }, "term", "app::Above", 3],
+  ["app::l.rs::deep", { names = { written = ["rooted", 2] } }, "term", "app::Far", 10],
 ]
 
 [[states]]
@@ -294,15 +294,15 @@ impl Shown for Held {
 }
 '''
 gives = [
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "type", "app::Kept", 5],
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::std::fs::read", 5],
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "type", "app::Other", 7],
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::Shown::shown", 7],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::deep::Used", 8],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "type", "app::Kept", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "term", "app::std::fs::read", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "type", "app::Other", 7],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "term", "app::Shown::shown", 7],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::deep::Used", 8],
 ]
 lacks = [
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::Held", 5],
-  ["app::l.rs::Held::l.rs::Shown::told", { names = { below = 1 } }, "term", "app::lone", 6],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "term", "app::Held", 5],
+  ["app::l.rs::Held::l.rs::Shown::told", { names = { written = ["below", 1] } }, "term", "app::lone", 6],
 ]
 
 [[speaks]]
@@ -324,10 +324,10 @@ union Both {
 }
 '''
 gives = [
-  ["app::l.rs::Told::told", { names = { below = 1 } }, "term", "app::one::said", 3],
-  ["app::l.rs::Sized", { names = { below = 1 } }, "term", "app::two::SIZE", 7],
-  ["app::l.rs::Counted", { names = { below = 1 } }, "term", "app::three::FIRST", 10],
-  ["app::l.rs::Both", { names = { below = 1 } }, "term", "app::four::SIZE", 14],
+  ["app::l.rs::Told::told", { names = { written = ["below", 1] } }, "term", "app::one::said", 3],
+  ["app::l.rs::Sized", { names = { written = ["below", 1] } }, "term", "app::two::SIZE", 7],
+  ["app::l.rs::Counted", { names = { written = ["below", 1] } }, "term", "app::three::FIRST", 10],
+  ["app::l.rs::Both", { names = { written = ["below", 1] } }, "term", "app::four::SIZE", 14],
 ]
 
 [[speaks]]
@@ -343,20 +343,20 @@ fn told() {
 }
 '''
 gives = [
-  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::std::fs::read", 2],
-  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::one::two", 2],
-  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::std::vec", 3],
+  ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::std::fs::read", 2],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::one::two", 2],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::std::vec", 3],
   ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::usize::written", 3],
-  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::first::come", 5],
-  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::second::come", 5],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::first::come", 5],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::second::come", 5],
   ["app::l.rs::told", { names = "known" }, "meta", "std::primitive::usize::written", 6],
-  ["app::l.rs::told", { names = { below = 1 } }, "term", "app::third::come", 6],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "term", "app::third::come", 6],
 ]
 lacks = [
-  ["app::l.rs::told", { names = { global = 1 } }, "term", "app::std::fs::read", 2],
-  ["app::l.rs::told", { names = { below = 1 } }, "type", "app::Kept", 2],
-  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::one", 8],
-  ["app::l.rs::quoted", { names = { global = 1 } }, "term", "app::two::three::four", 8],
+  ["app::l.rs::told", { names = { written = ["global", 1] } }, "term", "app::std::fs::read", 2],
+  ["app::l.rs::told", { names = { written = ["below", 1] } }, "type", "app::Kept", 2],
+  ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::one", 8],
+  ["app::l.rs::quoted", { names = { written = ["global", 1] } }, "term", "app::two::three::four", 8],
 ]
 
 [[speaks]]
@@ -373,15 +373,15 @@ macro_rules! made {
 }
 '''
 gives = [
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::one::name::held", 3],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::two::far", 4],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::three::come", 5],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::four::come", 6],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::five::come", 7],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::six::come", 7],
-  ["app::l.rs", { names = { below = 1 } }, "term", "app::seven::come", 8],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::one::name::held", 3],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::two::far", 4],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::three::come", 5],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::four::come", 6],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::five::come", 7],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::six::come", 7],
+  ["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::seven::come", 8],
 ]
-lacks = [["app::l.rs", { names = { below = 1 } }, "term", "app::odd::path", 2]]
+lacks = [["app::l.rs", { names = { written = ["below", 1] } }, "term", "app::odd::path", 2]]
 
 [[utters]]
 source = '''
@@ -418,7 +418,7 @@ fn told() {
     while one {}
 }
 '''
-said = [[{ looped = "loop" }, 2], [{ looped = "for loop" }, 3], [{ looped = "while loop" }, 4]]
+said = [[{ looped = "loop" }, 2], [{ looped = "for" }, 3], [{ looped = "while" }, 4]]
 
 [[utters]]
 source = '''
@@ -549,24 +549,24 @@ impl (u8,) {
 }
 '''
 extents = [
-  ["Eight", 16, 20],
-  ["Eighteen", 29, 29],
-  ["Eleven", 19, 19],
-  ["Fifteen", 25, 30],
-  ["Fourteen", 25, 30],
-  ["Nine", 17, 17],
-  ["One", 1, 2],
-  ["Seven", 14, 15],
-  ["Six", 12, 13],
-  ["Sixteen", 26, 26],
-  ["Thirteen", 23, 24],
-  ["Twelve", 21, 22],
-  ["Two", 3, 4],
-  ["five", 10, 11],
-  ["four", 7, 9],
-  ["seventeen", 27, 28],
-  ["ten", 18, 18],
-  ["three", 5, 6],
+  ["One", [1, 2]],
+  ["Two", [3, 4]],
+  ["three", [5, 6]],
+  ["four", [7, 9]],
+  ["five", [10, 11]],
+  ["Six", [12, 13]],
+  ["Seven", [14, 15]],
+  ["Eight", [16, 20]],
+  ["Nine", [17, 17]],
+  ["ten", [18, 18]],
+  ["Eleven", [19, 19]],
+  ["Twelve", [21, 22]],
+  ["Thirteen", [23, 24]],
+  ["Fifteen", [25, 30]],
+  ["Fourteen", [25, 30]],
+  ["Sixteen", [26, 26]],
+  ["seventeen", [27, 28]],
+  ["Eighteen", [29, 29]],
 ]
 
 [[reads]]

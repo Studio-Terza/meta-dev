@@ -1,4 +1,6 @@
-#[derive(strum::EnumString, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+use newtype_derive::Parsed;
+
+#[derive(Parsed, strum::EnumString, strum::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[strum(serialize_all = "snake_case")]
 pub enum Known {
     Alloc,

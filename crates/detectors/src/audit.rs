@@ -9,7 +9,8 @@ use workspace::{Spotted, Tree};
 
 use crate::cited::{Behaviour, Named, Placed};
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, thiserror::Error)]
+#[serde(rename_all = "lowercase")]
 pub enum Unsettled {
     #[error("{path}: the audit cites {item}, which no item there is named")]
     Unplaced { path: Location, item: Named },

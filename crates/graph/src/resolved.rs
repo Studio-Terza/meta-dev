@@ -43,7 +43,8 @@ pub struct Resolved {
     affordances: Affordances,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 pub enum Author {
     Ours,
     Theirs,
@@ -87,20 +88,20 @@ struct Spotted {
     named: Id,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
-pub struct Leafed<Held> {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
+pub struct Leafed<Held: Ord> {
     pub marks: Vec<Mark>,
     pub held: BTreeSet<Held>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
-struct Taken<Held> {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
+struct Taken<Held: Ord> {
     marks: Vec<Mark>,
     leaves: Vec<Leafed<Held>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
-pub struct Shaped<Held> {
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, serde::Serialize, Ours)]
+pub struct Shaped<Held: Ord> {
     borne: BTreeSet<Held>,
     taken: Vec<Taken<Held>>,
 }

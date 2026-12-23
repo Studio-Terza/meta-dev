@@ -246,6 +246,7 @@ checkout = "split"
 sites = [{ path = "src/lib.rs", start = 10, end = 10 }, { path = "src/lib.rs", start = 16, end = 16 }]
 
 [[families.found.shape]]
+worn = []
 shaped.borne = [{ borne = "observed" }]
 shaped.taken = [
     { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Ledger" }] }] },
@@ -259,6 +260,7 @@ checkout = "steps"
 sites = [{ path = "src/lib.rs", start = 28, end = 28 }, { path = "src/lib.rs", start = 34, end = 36 }]
 
 [[families.found.shape]]
+worn = []
 shaped.borne = [{ borne = "consumed" }]
 shaped.taken = [
     { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },
@@ -274,10 +276,12 @@ sites = [
 ]
 
 [[families.found.shape]]
+worn = []
 shaped.borne = [{ borne = "consumed" }]
 shaped.taken = [{ marks = ["returned"], leaves = [{ marks = [], held = [{ threaded = 1 }] }] }]
 
 [[families.found.shape]]
+worn = []
 shaped.borne = [{ borne = "consumed" }]
 shaped.taken = [
     { marks = ["returned"], leaves = [{ marks = [], held = [{ named = "app::Done" }] }] },

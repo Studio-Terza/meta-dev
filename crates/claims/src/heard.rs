@@ -49,7 +49,8 @@ pub struct Filing {
     pub lines: Count,
 }
 
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, strum::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum Looping {
     Loop,
@@ -59,7 +60,8 @@ pub enum Looping {
     While,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "lowercase")]
 pub enum Said {
     Assigned,
     Attributed(Known),
@@ -74,7 +76,7 @@ pub enum Said {
     Unanswered,
 }
 
-#[derive(Clone, Debug)]
+#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Utterance {
     pub said: Said,
     pub line: Line,
@@ -87,7 +89,7 @@ pub struct Declared {
     pub name: Named,
 }
 
-#[derive(Clone, Debug)]
+#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Extent {
     pub named: Named,
     pub lines: RangeInclusive<Line>,

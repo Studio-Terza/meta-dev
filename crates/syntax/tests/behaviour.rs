@@ -1,11 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use claims::{
-    Anchor, Claim, Extent, Grain, Heard, Item, Kind, Line, Named, Place, Relation, Said, Start, Step, Utterance,
-    Writing,
-};
+use claims::{Claim, Extent, Grain, Heard, Item, Kind, Line, Named, Place, Relation, Start, Step, Utterance};
 use file_ports::{Joint, Location, Text};
-use number_ports::{Count, Ordinal};
+use number_ports::Count;
 use syntax::{Read, Reader, Unheard};
 use test_failure::{Failed, Passed};
 use toml_derive::Configured;
@@ -35,7 +32,7 @@ struct Stating {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
 struct Stated {
     subject: Pathed,
-    relation: Relating,
+    relation: Relation,
     kind: Kind,
     object: Pathed,
     line: Line,
@@ -44,65 +41,16 @@ struct Stated {
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
 struct Pathed(Text);
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Relating {
-    Declares,
-    Exports,
-    Holds,
-    Implements(Anchored),
-    Names(Anchored),
-    Binds(Anchored),
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Anchored {
-    Known,
-    Rooted(Ordinal),
-    Below(Ordinal),
-    Global(Ordinal),
-}
-
 #[derive(Debug, serde::Deserialize)]
 struct Uttering {
     source: Text,
-    said: BTreeSet<Uttered>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
-struct Uttered {
-    said: Saying,
-    line: Line,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Saying {
-    Assigned,
-    Attributed(Text),
-    Commented,
-    Compounded,
-    Constant,
-    Dropped,
-    Erased,
-    Lettered(Text),
-    Looped(Text),
-    Nested,
-    Unanswered,
+    said: BTreeSet<Utterance>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Spanning {
     source: Text,
-    extents: BTreeSet<Spanned>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize)]
-struct Spanned {
-    named: Text,
-    first: Line,
-    last: Line,
+    extents: Vec<Extent>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -167,62 +115,8 @@ impl Stating {
 
 impl From<Claim> for Stated {
     fn from(claim: Claim) -> Stated {
-        Stated {
-            subject: Pathed::from(&claim.subject),
-            relation: Relating::from(claim.relation),
-            kind: claim.object.kind(),
-            object: Pathed::from(&claim.object),
-            line: claim.line,
-        }
-    }
-}
-
-impl From<Relation> for Relating {
-    fn from(relation: Relation) -> Relating {
-        match relation {
-            Relation::Declares => Relating::Declares,
-            Relation::Exports => Relating::Exports,
-            Relation::Holds => Relating::Holds,
-            Relation::Implements(anchor) => Relating::Implements(Anchored::from(anchor)),
-            Relation::Names(anchor) => Relating::Names(Anchored::from(anchor)),
-            Relation::Binds(anchor) => Relating::Binds(Anchored::from(anchor)),
-        }
-    }
-}
-
-impl From<Anchor> for Anchored {
-    fn from(anchor: Anchor) -> Anchored {
-        match anchor {
-            Anchor::Known => Anchored::Known,
-            Anchor::Written { writing: Writing::Rooted, opened } => Anchored::Rooted(opened),
-            Anchor::Written { writing: Writing::Below, opened } => Anchored::Below(opened),
-            Anchor::Written { writing: Writing::Global, opened } => Anchored::Global(opened),
-        }
-    }
-}
-
-impl From<Utterance> for Uttered {
-    fn from(utterance: Utterance) -> Uttered {
-        let said = match utterance.said {
-            Said::Assigned => Saying::Assigned,
-            Said::Attributed(known) => Saying::Attributed(Text::told(&known)),
-            Said::Commented => Saying::Commented,
-            Said::Compounded => Saying::Compounded,
-            Said::Constant => Saying::Constant,
-            Said::Dropped => Saying::Dropped,
-            Said::Erased => Saying::Erased,
-            Said::Lettered(named) => Saying::Lettered(Text::from(&named)),
-            Said::Looped(looping) => Saying::Looped(Text::told(&looping)),
-            Said::Nested => Saying::Nested,
-            Said::Unanswered => Saying::Unanswered,
-        };
-        Uttered { said, line: utterance.line }
-    }
-}
-
-impl From<Extent> for Spanned {
-    fn from(extent: Extent) -> Spanned {
-        Spanned { named: Text::from(&extent.named), first: *extent.lines.start(), last: *extent.lines.end() }
+        let [subject, object] = [&claim.subject, &claim.object].map(Pathed::from);
+        Stated { subject, relation: claim.relation, kind: claim.object.kind(), object, line: claim.line }
     }
 }
 
@@ -266,18 +160,18 @@ fn a_body_speaks_for_the_item_around_it() -> Result<Passed, Failed> {
 #[test]
 fn a_source_is_heard_to_say_each_word_a_ban_asks_after_on_its_line() -> Result<Passed, Failed> {
     let sources = Sources::configured()?;
-    Passed::all(sources.utters.iter().map(|uttering| {
-        let said = sources.heard(&uttering.source)?.said.into_iter().map(Uttered::from);
-        Passed::equal(&said.collect(), &uttering.said)
-    }))
+    Passed::all(
+        sources.utters.iter().map(|uttering| {
+            Passed::equal(&sources.heard(&uttering.source)?.said.into_iter().collect(), &uttering.said)
+        }),
+    )
 }
 
 #[test]
 fn every_named_item_spans_the_lines_it_is_written_on() -> Result<Passed, Failed> {
     let sources = Sources::configured()?;
     Passed::all(sources.spans.iter().map(|spanning| {
-        let extents = sources.heard(&spanning.source)?.extents.into_iter().map(Spanned::from);
-        Passed::equal(&extents.collect(), &spanning.extents)
+        Passed::equal(&sources.heard(&spanning.source)?.extents.into_iter().collect(), &spanning.extents)
     }))
 }
 
