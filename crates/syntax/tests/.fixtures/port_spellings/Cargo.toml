@@ -1,0 +1,2 @@
+[workspace]
+members = ["shell-ports", "renamed", "globbed", "spoken", "typed", "tested", "foreign"]

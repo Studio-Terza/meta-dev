@@ -82,7 +82,7 @@ impl<A: Answerer> Tape<A> {
                 let asked = before.into_iter().chain([asking]).collect();
                 match answered {
                     Some(first) => {
-                        let later = now.after(first.took());
+                        let later = first.ended(now);
                         state.next(asks.heard(&first, later)).driven(Tape { now: later, answers: rest, asked })
                     }
                     None => Played { asked, ended: None },

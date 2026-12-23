@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{Data, Error, Fields, GenericArgument, PathArguments, Type};
+use syn::{Data, DeriveInput, Error, Fields, GenericArgument, PathArguments, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Next;
@@ -22,9 +22,8 @@ impl Next {
     }
 }
 
-impl Expansion for Input<Next> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Next {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let Data::Enum(shape) = &input.data else {
             return Err(Error::new_spanned(&input.ident, Next::UNBRANCHED));
         };

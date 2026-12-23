@@ -30,8 +30,6 @@ workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators
 workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
-only ports start processes:
-workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:
@@ -81,8 +79,6 @@ workspace/app/src/bin/single.rs:2: loop; drive an iterator with combinators
 workspace/app/src/main.rs:3: loop; drive an iterator with combinators
 workspace/app/tests/flows.rs:2: loop; drive an iterator with combinators
 workspace/app/tools/run.rs:2: while loop; drive an iterator with combinators
-only ports start processes:
-workspace/app/tests/suite/ports.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 shipped code has no test-only API:
 workspace/app/Cargo.toml:5: test feature mock-data; remove the feature and test through the API every build has
 test budget:

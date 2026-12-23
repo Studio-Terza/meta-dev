@@ -380,13 +380,13 @@ impl Targets {
         let primary: BTreeSet<&SessionId> =
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
-        let whole = Usage::tokens(every.iter().copied());
+        let whole = Sum::spent(every.iter().copied());
         let named = |call: &CallSpent| {
             call.made(|_message, _session, _at, model| model.to_string().contains(Targets::OPUS_NAMED))
         };
         let led = |call: &CallSpent| call.made(|_message, session, _at, _model| primary.contains(session));
-        let opus = Usage::tokens(every.iter().copied().filter(|call| named(call)));
-        let own = Usage::tokens(every.iter().copied().filter(|call| led(call)));
+        let opus = Sum::spent(every.iter().copied().filter(|call| named(call)));
+        let own = Sum::spent(every.iter().copied().filter(|call| led(call)));
         let agent: Vec<Sum> = billed
             .iter()
             .filter(|turn| {
@@ -396,7 +396,9 @@ impl Targets {
                     !led(first.call) && !spawned
                 })
             })
-            .filter_map(|turn| turn.iter().map(|each| Usage { output: Sum(0), ..Usage::of(each.call) }.summed()).max())
+            .filter_map(|turn| {
+                turn.iter().map(|each| Sum::from(Usage { output: Sum(0), ..Usage::of(each.call) })).max()
+            })
             .collect();
         let count = i64::try_from(agent.len()).ignoring(Ignored::Unsized).unwrap_or_default();
         let per_turn = Sum(Sum::total(agent.iter().copied()).0.checked_div(count).unwrap_or_default());
@@ -424,15 +426,19 @@ impl Targets {
     }
 }
 
+impl From<Usage> for Sum {
+    fn from(usage: Usage) -> Sum {
+        Sum::total([usage.fresh, usage.written, usage.read, usage.output])
+    }
+}
+
+impl Sum {
+    fn spent<'call>(chosen: impl Iterator<Item = &'call CallSpent>) -> Sum {
+        Sum::from(Usage::total(chosen.map(Usage::of)))
+    }
+}
+
 impl Usage {
-    fn summed(self) -> Sum {
-        Sum::total([self.fresh, self.written, self.read, self.output])
-    }
-
-    fn tokens<'call>(chosen: impl Iterator<Item = &'call CallSpent>) -> Sum {
-        Usage::total(chosen.map(Usage::of)).summed()
-    }
-
     fn of(call: &CallSpent) -> Usage {
         call.spending(|fresh, written, read, output| Usage {
             fresh: fresh.counted(Sum),

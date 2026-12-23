@@ -21,6 +21,7 @@ pub(super) struct Filed<F> {
     named: Location,
     shelf: Location,
     own: Location,
+    store: Location,
     files: F,
 }
 
@@ -37,7 +38,7 @@ impl<F: Files> Place<F> {
             Place::File(filed) => {
                 filed.pruned(Unused::since(SystemTime::from(Wall::now())));
                 filed.files.create_directories(&filed.own).map_err(StoreFailure::Directory)?;
-                Opened::filed(&filed.store(), schema)
+                Opened::filed(&filed.store, schema)
             }
             Place::Memory => Opened::fresh(schema),
         }
@@ -45,12 +46,10 @@ impl<F: Files> Place<F> {
 
     pub(super) fn locked(&self, claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
         match self {
-            Place::File(filed) => {
-                StoreLock::filed(filed.store().renamed(Renaming::AddedExtension(Self::LOCK)), |path| {
-                    let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
-                    folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
-                })
-            }
+            Place::File(filed) => StoreLock::filed(filed.store.renamed(Renaming::AddedExtension(Self::LOCK)), |path| {
+                let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
+                folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
+            }),
             Place::Memory => StoreLock::claimed(claim),
         }
     }
@@ -62,11 +61,8 @@ impl<F: Files> Filed<F> {
     pub(super) fn new(named: Location, schema: Stamped, files: F) -> Filed<F> {
         let shelf = named.renamed(Renaming::Extension(""));
         let own = schema.shelved(&shelf);
-        Filed { named, shelf, own, files }
-    }
-
-    fn store(&self) -> Location {
-        self.own.join(self.named.name(Naming::Whole).unwrap_or_default())
+        let store = own.join(named.name(Naming::Whole).unwrap_or_default());
+        Filed { named, shelf, own, store, files }
     }
 
     fn pruned(&self, unused: Unused) {

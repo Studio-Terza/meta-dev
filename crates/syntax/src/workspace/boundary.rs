@@ -10,6 +10,7 @@ use variant_ports::Enumerated;
 
 use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
 use crate::failure::Failure;
+use crate::finding::Line;
 use crate::ignored::Ignored;
 use crate::tree::Tree;
 use cargo::Cargo;
@@ -30,7 +31,7 @@ struct Lined<'text> {
 impl Workspace {
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
         let (inside, above): (Vec<&Location>, Vec<&Location>) =
-            tree.manifests().partition(|manifest| manifest.under(tree.root()).is_some());
+            tree.manifests().partition(|manifest| tree.holds(manifest).is_some());
         let read: Vec<Listed> =
             inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
         let outer = above.into_iter().filter_map(|manifest| {
@@ -42,7 +43,7 @@ impl Workspace {
         let admitted = Manifest::admitted(&listed.into_iter().chain(outer).collect::<Vec<Manifest>>());
         let packages: Vec<Arc<Package>> =
             found.into_iter().flatten().filter(|package| admitted.contains(&package.directory)).map(Arc::new).collect();
-        let roots: Vec<CrateRoot> = packages.iter().flat_map(|package| Workspace::roots(tree, package)).collect();
+        let roots: Vec<CrateRoot> = packages.iter().flat_map(|package| CrateRoot::among(tree, package)).collect();
         match roots.first() {
             Some(_) => Ok(Workspace { packages, roots }),
             None => Err(tree.empty()),
@@ -61,7 +62,6 @@ impl Workspace {
             dependencies: cargo.dependencies(text),
             built: cargo.built(),
             claims: cargo.claims(text),
-            binaries: cargo.binaries(named),
             expands_with: cargo.local(Requires::Dependencies),
             unopted: Lined { cargo: &cargo, text }.unopted(tree, Read { directory: &directory, named }),
             declared: cargo.declared(&directory),
@@ -91,11 +91,11 @@ impl Section {
         let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
             let inside = root.strip_prefix(directory).ignoring(Ignored::Outside);
             let file = inside.as_ref().unwrap_or(&root).display().to_string();
-            Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
+            Feature { name: format!("{file} is built with no {shown} section"), line: Line::new(1) }
         });
         let open = entries.iter().filter(|entry| entry.read().unopted().is_some()).map(|entry| Feature {
             name: format!("{shown} target without test, doctest and bench set false"),
-            line: entry.line(lined.text),
+            line: Line::new(entry.line(lined.text)),
         });
         missing.chain(open).collect()
     }

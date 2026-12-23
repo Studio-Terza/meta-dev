@@ -43,11 +43,9 @@ impl Hooks for ExpressionFlow {
         let dropped = branching.filter(|(at, statement)| statement.ending() == Ending::Closed || Some(*at) != last);
         let found: Vec<Found> = dropped
             .map(|(_, statement)| {
-                Found::at(
-                    statement.line(),
-                    "if or match whose value is dropped",
-                    "let it produce the value the function returns",
-                )
+                statement
+                    .line()
+                    .found("if or match whose value is dropped", "let it produce the value the function returns")
             })
             .collect();
         self.found.gathering(found);
@@ -56,8 +54,7 @@ impl Hooks for ExpressionFlow {
 
     fn branch(&mut self, expr: If<'_>) -> Descent {
         let found = expr.otherwise().is_none().then(|| {
-            Found::at(
-                expr.line(),
+            expr.line().found(
                 "if without else yields nothing",
                 "use then_some, filter, or an else branch that produces the value",
             )
@@ -67,20 +64,20 @@ impl Hooks for ExpressionFlow {
     }
 
     fn looped(&mut self, looped: Loop<'_>) -> Descent {
-        self.found.gathering(vec![Found::at(looped.line(), looped.looping(), ExpressionFlow::LOOP_FIX)]);
+        self.found.gathering(vec![looped.line().found(looped.looping(), ExpressionFlow::LOOP_FIX)]);
         Descent::Into
     }
 
     fn assign(&mut self, expr: Assign<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target());
-        let found = local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX));
+        let found = local.map(|_| expr.line().found("assignment to a local", ExpressionFlow::ASSIGN_FIX));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }
 
     fn binary(&mut self, expr: Binary<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target()).and(expr.compound());
-        let found = local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
+        let found = local.map(|line| line.found("compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }

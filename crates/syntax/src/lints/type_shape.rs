@@ -1,6 +1,6 @@
 use pipeline::{Gathered, Measure};
 
-use crate::finding::{Findings, Found};
+use crate::finding::{Findings, Found, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
@@ -124,20 +124,20 @@ impl Hooks for Shapes {
 impl TypeShape {
     const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
-    fn take(&mut self, line: usize, shapes: Shapes) {
-        self.found.gathering(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
+    fn take(&mut self, line: Line, leaves: Leaves, walk: impl FnOnce(&mut Shapes)) {
+        let shapes = Shapes::of(leaves, walk);
+        self.found.gathering(shapes.found.into_iter().map(|shape| line.found(shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.charter == Charter::Plain);
-        let leaves = refused.map(|position| {
+        let flagged = refused.map(|position| {
             let named: &'static str = position.into();
-            Found::at(line, format_args!("primitive leaf in {named}"), Shapes::FIX)
+            line.found(format_args!("primitive leaf in {named}"), Shapes::FIX)
         });
-        self.found.gathering(leaves.collect());
+        self.found.gathering(flagged.collect());
     }
 
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
-        let _taken: usize =
-            roots.map(|root| self.take(root.line(), Shapes::of(leaves, |shapes| shapes.walked(root)))).count();
+        let _taken: usize = roots.map(|root| self.take(root.line(), leaves, |shapes| shapes.walked(root))).count();
         Descent::Into
     }
 
@@ -148,14 +148,10 @@ impl TypeShape {
             Leaves::Refused(_) => listed.clone(),
         };
         let flags = flagged.into_iter().filter_map(|field| {
-            field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
+            field.ty().named("bool").map(|_flag| field.line().found("bool field", TypeShape::BOOL_FIX))
         });
         self.found.gathering(flags.collect());
         self.rooted(listed.into_iter().map(Field::ty), leaves)
-    }
-
-    fn generic(&mut self, generics: Generics<'_>) {
-        self.take(generics.line(), Shapes::of(Leaves::Refused(Position::Bound), |shapes| shapes.walked(generics)));
     }
 
     fn wrapping(attributes: Attributes<'_>) -> Leaves {
@@ -166,13 +162,18 @@ impl TypeShape {
 }
 
 impl Hooks for TypeShape {
-    const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro, Node::Struct, Node::Enum, Node::Alias, Node::Signature]);
+    const READS: Nodes =
+        Nodes::of(&[Node::Impl, Node::Macro, Node::Struct, Node::Enum, Node::Alias, Node::Signature, Node::Generics]);
+
+    fn generics(&mut self, generics: Generics<'_>) -> Descent {
+        self.take(generics.line(), Leaves::Refused(Position::Bound), |shapes| shapes.walked(generics));
+        Descent::Into
+    }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);
         self.rooted(arguments, Leaves::Refused(Position::TypeArgument));
         self.rooted(item.associated(), Leaves::Refused(Position::Associated));
-        self.generic(item.generics());
         let implementing = item.implemented().map_or(Implementing::Inherent, |_trait| Implementing::Trait);
         self.implementing.joining(vec![implementing]);
         Descent::Into
@@ -187,12 +188,10 @@ impl Hooks for TypeShape {
     }
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.generic(item.generics());
         self.fielded(item.fields(), TypeShape::wrapping(item.attributes()))
     }
 
     fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.generic(item.generics());
         self.fielded(item.fields(), Leaves::Refused(Position::Field))
     }
 
@@ -201,7 +200,6 @@ impl Hooks for TypeShape {
     }
 
     fn signature(&mut self, signature: Signature<'_>) -> Descent {
-        self.generic(signature.generics());
         let inputs = signature.parameters().map(Parameter::ty);
         let output = signature.output();
         let position = match self.implementing.last() {
@@ -216,7 +214,7 @@ impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
 
     fn new(source: &'file Source) -> TypeShape {
-        TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.package().charter() }
+        TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.charter() }
     }
 }
 
@@ -224,6 +222,6 @@ impl<'file> Telling<'file> for TypeShape {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(TypeShape::HEADLINE, source.shown(), self.found)
+        source.flagged(TypeShape::HEADLINE, self.found)
     }
 }

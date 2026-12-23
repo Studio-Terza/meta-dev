@@ -25,6 +25,10 @@ impl File {
         File(self.0.join(&below.0))
     }
 
+    pub(crate) fn numbered(&self, at: Count) -> File {
+        File(self.0.join(at.to_string()))
+    }
+
     pub(crate) fn asked(&self) -> machine::File {
         machine::File::new(self.0.clone())
     }
@@ -45,10 +49,6 @@ impl Count {
 
     pub(crate) fn shared(self, over: Count) -> Count {
         Count(self.0.div_ceil(over.0.max(1)).max(1))
-    }
-
-    pub(crate) fn joined(self, other: Count) -> Count {
-        Count(self.0.saturating_add(other.0))
     }
 
     pub(crate) fn each(self) -> Vec<Count> {

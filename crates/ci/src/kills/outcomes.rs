@@ -14,17 +14,16 @@ pub(crate) struct Shard;
 
 #[derive(Debug)]
 pub(crate) struct Ran {
-    scenario: Scenario,
-    summary: Summary,
-    log: Log,
+    pub fate: Fate,
+    pub log: Log,
 }
 
 #[derive(Debug)]
-pub(crate) enum Fate<'outcome> {
+pub(crate) enum Fate {
     Inventory,
-    Caught(&'outcome Mutant),
-    Missed(&'outcome Mutant),
-    Unviable(&'outcome Mutant),
+    Caught(Mutant),
+    Missed(Mutant),
+    Unviable(Mutant),
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -67,6 +66,10 @@ impl Shard {
         directory.joined(&File::new(Location::from(Shard::OUTCOMES)))
     }
 
+    pub(crate) fn logs(directory: &File, outcomes: &[Outcome]) -> Vec<File> {
+        outcomes.iter().map(|outcome| directory.joined(&outcome.log_path)).collect()
+    }
+
     pub(crate) fn outcomes(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {
         let outcomes: Outcomes = Json::read(text.read()).map_err(|source| Failure::Outcomes { path, source })?;
         Ok(outcomes.outcomes)
@@ -74,22 +77,8 @@ impl Shard {
 }
 
 impl Outcome {
-    pub(crate) fn log(&self, directory: &File) -> File {
-        directory.joined(&self.log_path)
-    }
-
     pub(crate) fn ran(self, text: &Text) -> Ran {
-        Ran { scenario: self.scenario, summary: self.summary, log: Log::read(text) }
-    }
-}
-
-impl Ran {
-    pub(crate) fn log(&self) -> &Log {
-        &self.log
-    }
-
-    pub(crate) fn fate(&self) -> Fate<'_> {
-        match &self.scenario {
+        let fate = match self.scenario {
             Scenario::Baseline => Fate::Inventory,
             Scenario::Mutant(Named { name }) => match self.summary {
                 Summary::CaughtMutant | Summary::Timeout => Fate::Caught(name),
@@ -97,6 +86,7 @@ impl Ran {
                 Summary::Unviable => Fate::Unviable(name),
                 Summary::Success | Summary::Failure => Fate::Inventory,
             },
-        }
+        };
+        Ran { fate, log: Log::read(text) }
     }
 }

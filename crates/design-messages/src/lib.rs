@@ -12,7 +12,6 @@ mod spent;
 mod stream_schema;
 mod worked;
 
-pub use boundary::CursorRow;
 pub use cursors::Cursors;
 pub use ended::EndedTasks;
 pub use overruns::{Overran, Overruns};

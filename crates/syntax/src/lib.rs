@@ -1,4 +1,3 @@
-mod afforded;
 mod audit;
 mod budget;
 mod cited;
@@ -20,6 +19,7 @@ mod placed;
 mod pool;
 mod reading;
 mod resolved;
+mod resolving;
 mod smells;
 mod source;
 mod spent;

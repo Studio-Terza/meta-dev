@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Generics, Ident};
+use syn::{DeriveInput, Generics, Ident};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Spelled;
@@ -12,9 +12,8 @@ pub struct Marked<'item> {
     generics: &'item Generics,
 }
 
-impl Expansion for Input<Spelled> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Spelled {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Marked::new(&input.ident, &input.generics).stored(&quote!(::newtype::Spelled)))
     }
 }

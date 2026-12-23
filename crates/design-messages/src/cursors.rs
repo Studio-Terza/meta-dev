@@ -14,6 +14,6 @@ impl Cursors {
     }
 
     pub(crate) fn resumed(rows: &[CursorRow]) -> Cursors {
-        Cursors(rows.iter().map(|row| (row.session().clone(), Cursor::from(row))).collect())
+        Cursors(rows.iter().map(|row| row.made(|session, cursor| (session.clone(), cursor))).collect())
     }
 }

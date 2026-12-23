@@ -2,7 +2,7 @@ use pipeline::Gathered;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
-use crate::known::Known;
+use crate::known::Role;
 use crate::lint::style;
 use crate::model::{Attribute, Function, Macro};
 
@@ -21,9 +21,10 @@ impl Hooks for DerivesOnly {
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();
-        let marked = function.attributes().iter().filter_map(Attribute::known).find_map(Known::expanding);
+        let mut known = function.attributes().iter().filter_map(Attribute::known);
+        let marked = known.find(|mark| mark.role() == Some(Role::Expanding));
         let found =
-            marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {}", name.text()), DerivesOnly::FIX));
+            marked.map(|kind| name.line().found(format_args!("#[{kind}] fn {}", name.text()), DerivesOnly::FIX));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }

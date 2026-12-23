@@ -1,0 +1,7 @@
+Violations
+--- out
+--- err
+test budget:
+foreign/Cargo.toml:1: 9 of 49 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+shell-ports/Cargo.toml:5: protocols std::process::Command is held by shell-ports, tested, typed; keep each foreign interface in one port crate, and have the others use that port

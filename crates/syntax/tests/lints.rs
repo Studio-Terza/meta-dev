@@ -68,11 +68,7 @@ struct Timed {
 }
 
 #[derive(Debug)]
-struct Linted {
-    verdict: Verdict,
-    out: String,
-    err: String,
-}
+struct Linted;
 
 #[test]
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
@@ -84,7 +80,7 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
         goldens
             .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
-            .checked(Linted::of(&holding, fixture, SMELLS)?.shown())
+            .checked(Linted::said(&holding, fixture, SMELLS)?)
     }))
 }
 
@@ -94,8 +90,8 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
     let goldens = Goldens::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
     let holding = Holding::from(texts);
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
 }
 
 #[test]
@@ -104,8 +100,8 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
     let goldens = Goldens::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
     let holding = Holding::from(texts);
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted)
 }
 
 #[test]
@@ -113,8 +109,8 @@ fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<Exi
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
     let holding = Scoring::holding(&fixtures);
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted.shown())
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
+    goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted)
 }
 
 #[test]
@@ -249,17 +245,11 @@ impl Scoring {
 }
 
 impl Linted {
-    fn of(holding: &Holding, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
+    fn said(holding: &Holding, fixture: &Location, flag: &str) -> Result<String, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let arguments = [Argument::new(OsString::from(flag))];
         let verdict = Lint::from_args(&arguments).verdict(holding, &Root::new(fixture.clone()), &mut out, &mut err);
-        Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
-    }
-}
-
-impl Linted {
-    fn shown(&self) -> String {
-        format!("{:?}\n--- out\n{}--- err\n{}", self.verdict, self.out, self.err)
+        Ok(format!("{verdict:?}\n--- out\n{}--- err\n{}", String::from_utf8(out)?, String::from_utf8(err)?))
     }
 }

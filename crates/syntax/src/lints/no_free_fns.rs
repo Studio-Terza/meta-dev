@@ -2,7 +2,7 @@ use pipeline::Gathered;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
-use crate::known::Known;
+use crate::known::{Known, Role};
 use crate::lint::style;
 use crate::model::{Attribute, Function, Held, Macro, Name};
 
@@ -16,8 +16,9 @@ impl NoFreeFns {
 
     fn stray(function: Function<'_>) -> Option<Name<'_>> {
         let name = (function.held() == Held::Free).then_some(function.signature().name());
-        let mut marks = function.attributes().iter().filter_map(Attribute::ending);
-        let required = marks.find_map(Known::freeing);
+        let mut marks = function.attributes().iter().filter_map(Attribute::known);
+        let required =
+            marks.find(|mark| *mark == Known::Test || matches!(mark.role(), Some(Role::Expanding | Role::Deriving)));
         let entry = name.and_then(Name::known).and_then(|known| known.only(Known::Main));
         name.filter(|_stray| required.or(entry).is_none())
     }
@@ -28,7 +29,7 @@ impl Hooks for NoFreeFns {
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)
-            .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
+            .map(|stray| stray.line().found(format_args!("fn {}", stray.text()), NoFreeFns::FIX));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }

@@ -141,16 +141,9 @@ impl Unread {
         }
     }
 
-    pub fn whole(&self) -> Option<&Unread> {
-        Some(self).filter(|unread| unread.summed() == Count::new(0))
-    }
-
     pub fn missed(&self) -> Option<Missed> {
-        self.whole().map_or_else(|| Some(Missed::new(self.summed())), |_whole| None)
-    }
-
-    fn summed(&self) -> Count {
-        Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted])
+        let missed = Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted]);
+        (missed != Count::default()).then(|| Missed::new(missed))
     }
 }
 

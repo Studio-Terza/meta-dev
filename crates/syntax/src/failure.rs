@@ -1,13 +1,14 @@
 use file_ports::{FileFailure, Location};
 
 use crate::cited::{Behaviour, Named};
+use crate::finding::Line;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
     #[error("cannot read {path}: {source}", path = path.display())]
     Read { path: Location, source: FileFailure },
     #[error("cannot parse {path}:{line}: {source}", path = path.display())]
-    Parse { path: Location, line: usize, source: syn::Error },
+    Parse { path: Location, line: Line, source: syn::Error },
     #[error("cannot parse {path}: {source}", path = path.display())]
     Manifest { path: Location, source: toml_ports::TomlFailure },
     #[error("no Rust sources found under {path}", path = path.display())]

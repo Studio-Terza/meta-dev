@@ -2,25 +2,25 @@ use std::sync::Arc;
 
 use pipeline::Measure;
 
-use crate::afforded::Afforded;
 use crate::claims::Claims;
 use crate::finding::{Finding, Findings};
 use crate::hooks::Hooks;
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Judge {
-    reads: for<'held, 'named> fn(&'held Afforded<'held>, &'named [Arc<Package>]) -> Vec<Finding>,
+    reads: fn(&Resolved, &[Arc<Package>]) -> Vec<Finding>,
 }
 
 impl Judge {
-    pub(crate) fn reading(reads: fn(&Afforded<'_>, &[Arc<Package>]) -> Vec<Finding>) -> Judge {
+    pub(crate) fn reading(reads: fn(&Resolved, &[Arc<Package>]) -> Vec<Finding>) -> Judge {
         Judge { reads }
     }
 
-    pub(crate) fn judged(self, afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
-        (self.reads)(afforded, packages)
+    pub(crate) fn judged(self, graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
+        (self.reads)(graph, packages)
     }
 }
 
@@ -39,16 +39,16 @@ pub(crate) trait Telling<'file>: Lint<'file> {
 pub(crate) trait Graph<'file>: Lint<'file> {
     fn claimed(&self, source: &'file Source) -> Claims;
 
-    fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding>;
+    fn judged(graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding>;
 }
 
 pub(crate) trait Fact: Measure + Send {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding>;
+    fn findings(self, packages: &[Arc<Package>]) -> Findings;
 }
 
 impl Fact for Findings {
-    fn findings(self, _: &[Arc<Package>]) -> Vec<Finding> {
-        self.into_iter().collect()
+    fn findings(self, _: &[Arc<Package>]) -> Findings {
+        self
     }
 }
 
@@ -66,7 +66,7 @@ macro_rules! style {
             type Fact = $crate::finding::Findings;
 
             fn fact(self, source: &'file $crate::source::Source) -> $crate::finding::Findings {
-                $crate::finding::Findings::found($headline, source.shown(), self.found)
+                source.flagged($headline, self.found)
             }
         }
     };

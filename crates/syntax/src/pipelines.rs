@@ -4,7 +4,8 @@ use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use toml_ports::Toml;
 
-use crate::families::{Families, Family, Shape};
+use crate::families::{Families, Family, Standing};
+use crate::finding::Line;
 use crate::smells::Half;
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -26,9 +27,6 @@ struct Said(String);
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Held(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Row(usize);
-
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Count(usize);
 
@@ -48,15 +46,7 @@ struct Golden {
 #[serde(deny_unknown_fields)]
 struct Member {
     path: Held,
-    line: Row,
-}
-
-#[derive(Debug, serde::Serialize, Ours)]
-#[serde(rename_all = "lowercase")]
-enum Standing {
-    Missed,
-    Kept(Shape),
-    Gone(Shape),
+    line: Line,
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -102,16 +92,9 @@ impl Golden {
             .iter()
             .map(|family| (family.covering(members), family))
             .max_by_key(|(covered, family)| (*covered, std::cmp::Reverse(family.sites().len())));
-        let covered = best.as_ref().map_or(0, |(covered, _family)| *covered);
         let files: BTreeSet<&str> = members.iter().map(|member| member.path.0.as_str()).collect();
-        let found = best.map(|(_covered, family)| family.key()).filter(|_shape| covered >= Family::LEAST);
-        let standing = match found {
-            Some(shape) if after.iter().any(|later| later.key() == shape && later.within(&files) >= Family::LEAST) => {
-                Standing::Kept(shape.clone())
-            }
-            Some(shape) => Standing::Gone(shape.clone()),
-            None => Standing::Missed,
-        };
+        let (covered, standing) =
+            best.map_or((0, Standing::Missed), |(covered, family)| (covered, family.standing(covered, after, &files)));
         Scored { golden: self, covered: Count(covered), standing }
     }
 }
@@ -122,7 +105,7 @@ impl Family {
             self.sites()
                 .iter()
                 .filter_map(|site| site.holding(member.path.0.as_str()))
-                .any(|span| span.contains(&member.line.0))
+                .any(|span| span.contains(&member.line))
         };
         members.iter().filter(held).count()
     }

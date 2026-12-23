@@ -21,7 +21,7 @@ impl Hooks for NamedLifetimes {
     fn lifetime(&mut self, parameter: Lifetime<'_>) -> Descent {
         let name = parameter.name();
         let short = name.text().chars().count() < NamedLifetimes::SHORTEST;
-        let found = short.then(|| Found::at(name.line(), format_args!("'{}", name.text()), NamedLifetimes::FIX));
+        let found = short.then(|| name.line().found(format_args!("'{}", name.text()), NamedLifetimes::FIX));
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }

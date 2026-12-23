@@ -2,18 +2,19 @@ use std::sync::Arc;
 
 use pipeline::{Gathered, Measure};
 
-use crate::finding::{Finding, Findings, Found};
+use crate::claims::Place;
+use crate::finding::{Finding, Findings, Found, Line};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
-use crate::known::Known;
+use crate::known::{Known, Role};
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
-use crate::source::{Place, Source};
-use crate::workspace::{Features, Listing, Package};
+use crate::source::Source;
+use crate::workspace::Package;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub(crate) struct TestOnlyFacts {
-    found: Findings,
+    found: Gathered<Finding>,
 }
 
 #[derive(Debug)]
@@ -38,7 +39,7 @@ impl Hidden {
     fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
         let mut words = attribute.listed()?.trees().into_iter().filter_map(|tree| match tree {
             Token::Word(word) => word.known(),
-            Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
+            Token::Mark(_) | Token::Literal(_) | Token::Group => None,
         });
         words.find_map(|word| word.only(Known::Hidden)).map(|_hidden| Hidden::DocHidden)
     }
@@ -51,7 +52,7 @@ impl Hidden {
             Hidden::DocHidden => ("#[doc(hidden)] on a visible item", "document it as real API, or make it private"),
         };
         match visibility {
-            Visibility::Public(line) | Visibility::Restricted(line) => Some(Found::at(line, problem, fix)),
+            Visibility::Public(line) | Visibility::Restricted(line) => Some(line.found(problem, fix)),
             Visibility::Private => None,
         }
     }
@@ -69,6 +70,14 @@ impl NoTestOnlyApi<'_> {
         })
     }
 
+    fn feature(name: &str, line: Line) -> Found {
+        line.found(format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
+    }
+
+    fn conditional(known: Option<Known>) -> Option<Role> {
+        known.and_then(Known::role).filter(|role| *role == Role::Conditional)
+    }
+
     fn features(tokens: Option<Stream>) -> Vec<Found> {
         let levels = tokens.map_or_default(|stream| stream.levels());
         levels
@@ -83,13 +92,9 @@ impl NoTestOnlyApi<'_> {
 
     fn keyed(named: &Token, valued: &Token) -> Option<Found> {
         match (named, valued) {
-            (Token::Word(key), Token::Literal(value)) if key.known() == Some(Known::Feature) => {
-                value.text().and_then(|name| {
-                    NoTestOnlyApi::testing(&name).map(|_word| {
-                        Found::at(key.line(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
-                    })
-                })
-            }
+            (Token::Word(key), Token::Literal(value)) if key.known() == Some(Known::Feature) => value
+                .text()
+                .and_then(|name| NoTestOnlyApi::testing(&name).map(|_word| NoTestOnlyApi::feature(&name, key.line()))),
             _ => None,
         }
     }
@@ -139,14 +144,14 @@ impl Hooks for NoTestOnlyApi<'_> {
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let conditional = attribute.known().and_then(Known::conditional).and(attribute.listed());
+        let conditional = NoTestOnlyApi::conditional(attribute.known()).and(attribute.listed());
         self.found.gathering(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let known = invocation.path().single().and_then(Name::known);
-        let conditional = known.and_then(Known::conditional).map(|_| invocation.tokens());
+        let conditional = NoTestOnlyApi::conditional(known).map(|_| invocation.tokens());
         self.found.gathering(NoTestOnlyApi::features(conditional));
         Expanded::Statements
     }
@@ -164,22 +169,16 @@ impl<'file> Telling<'file> for NoTestOnlyApi<'file> {
     type Fact = TestOnlyFacts;
 
     fn fact(self, source: &'file Source) -> TestOnlyFacts {
-        TestOnlyFacts { found: Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found) }
+        TestOnlyFacts { found: source.flagged(NoTestOnlyApi::HEADLINE, self.found).into_iter().collect() }
     }
 }
 
 impl Fact for TestOnlyFacts {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn findings(self, packages: &[Arc<Package>]) -> Findings {
         let manifests = packages.iter().flat_map(|package| {
-            Features::listed(package).iter().filter_map(|feature| {
-                NoTestOnlyApi::testing(feature.name()).map(|_word| {
-                    Found::at(
-                        feature.line(),
-                        format_args!("test feature {}", feature.name()),
-                        NoTestOnlyApi::FEATURE_FIX,
-                    )
-                    .in_file(NoTestOnlyApi::HEADLINE, package.manifest())
-                })
+            let testing = package.features.iter().filter(|feature| NoTestOnlyApi::testing(&feature.name).is_some());
+            testing.map(|feature| {
+                package.flagged(NoTestOnlyApi::HEADLINE, NoTestOnlyApi::feature(&feature.name, feature.line))
             })
         });
         self.found.into_iter().chain(manifests).collect()

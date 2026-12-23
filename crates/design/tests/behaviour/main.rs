@@ -5,7 +5,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 use test_failure::{Embedded, Failed};
 
-use console_ports::{Argument, Heard, Variable, Variables};
+use console_ports::{Argument, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Asked};
@@ -143,7 +143,7 @@ impl Story {
         Ok(Goldens::tree().cases(&Location::from("stories.toml")).map(|stories: Stories| stories)?.story)
     }
 
-    fn shown(&self, home: &Home) -> Text {
+    fn shown(&self, home: &Home) -> Shown {
         let steps: Vec<String> = self
             .step
             .iter()
@@ -152,13 +152,13 @@ impl Story {
                 format!("$ {} < {}\n{}", words.join(" "), step.input, home.heard(step))
             })
             .collect();
-        Text(format!("## {}\n{}\n", self.name, steps.concat()))
+        Shown::said(format!("## {}\n{}\n", self.name, steps.concat()))
     }
 }
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
-    let shown: String = Story::all()?.iter().map(|story| story.shown(&home).0).collect();
+    let shown: String = Story::all()?.iter().map(|story| story.shown(&home).read().to_owned()).collect();
     Goldens::tree().golden(&Location::from("stories.txt")).checked(shown)
 }

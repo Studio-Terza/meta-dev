@@ -46,7 +46,8 @@ impl Expansion {
             (Phase::Substituted, Invoked::Defining) => transcribers().into_iter().map(Expansion::unvaried).collect(),
             (Phase::Substituted, Invoked::Calling) | (Phase::Path, _) => Vec::new(),
         };
-        Expansion(bodies.into_iter().flat_map(Expansion::statements).collect())
+        let parsed = bodies.into_iter().filter_map(|body| Expansion::parsed.parse2(body).ignoring(Ignored::Unparsed));
+        Expansion(parsed.flatten().collect())
     }
 
     pub(crate) fn walk<Visitor: for<'ast> Visit<'ast>>(&self, visitor: &mut Visitor) {
@@ -59,10 +60,6 @@ impl Expansion {
             TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
         });
         groups.skip(1).step_by(2).collect()
-    }
-
-    fn statements(tokens: TokenStream) -> Vec<Stmt> {
-        Expansion::parsed.parse2(tokens).ignoring(Ignored::Unparsed).unwrap_or_default()
     }
 
     fn parsed(input: ParseStream) -> syn::Result<Vec<Stmt>> {

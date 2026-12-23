@@ -16,8 +16,10 @@ pub(crate) struct Manifest {
 impl Manifest {
     pub(crate) fn new(directory: Location, cargo: &Cargo) -> Manifest {
         let depends = cargo.paths().map(|path| directory.join(path).normalized()).collect();
-        let packaged = cargo.packaged().map(|_| directory.clone());
-        Manifest { packaged, members: cargo.grouped().cloned(), depends, directory }
+        cargo.made(|package, members| {
+            let packaged = package.map(|_| directory.clone());
+            Manifest { packaged, members: members.cloned(), depends, directory }
+        })
     }
 
     pub(crate) fn admitted(manifests: &[Manifest]) -> BTreeSet<Location> {

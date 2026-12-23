@@ -3,19 +3,19 @@ use std::sync::Arc;
 
 use pipeline::Gathered;
 
-use crate::afforded::Afforded;
-use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation, Written};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation};
 use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Attribute, Impl, Macro, Trait};
+use crate::model::{Attribute, Impl, Macro, Module, Path, Trait};
 use crate::resolved::Resolved;
-use crate::source::Source;
+use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
 #[derive(Debug)]
 pub(crate) struct MarkerHomes<'file> {
     source: &'file Source,
+    opened: Opened<'file>,
     claims: Gathered<Claim>,
 }
 
@@ -28,42 +28,47 @@ struct Homed<'held> {
 impl MarkerHomes<'_> {
     const FIX: &'static str = "derive it, or implement it in the crate that defines the trait";
 
-    fn krate(&self) -> String {
-        self.source.package().crate_name()
-    }
-
-    fn filed(&self) -> Item {
-        Item::file(&self.krate(), self.source.shown())
+    fn implemented(&self, item: Impl<'_>) -> Option<Claim> {
+        let path = item.implemented()?;
+        let reached = self.opened.spelling(path.rooting(), &path.spelled())?;
+        let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
+        let bare = item.ty().bare();
+        let spelled = bare.path().map_or_else(|| vec![bare.tokens().text()], Path::spelled);
+        let implements = Relation::Implements(Anchor::Written(reached.writing));
+        let worn = self.source.item(Kind::Trait, &reached.names);
+        Some(Claim::new(self.source.item(Kind::Type, &spelled), implements, worn, opening))
     }
 }
 
 impl Hooks for MarkerHomes<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Trait, Node::Impl, Node::Attribute, Node::Macro]);
+    const READS: Nodes = Nodes::of(&[Node::Module, Node::Trait, Node::Impl, Node::Attribute, Node::Macro]);
+
+    fn module(&mut self, module: Module<'_>) -> Descent {
+        self.opened.entered(module);
+        Descent::Into
+    }
+
+    fn left_module(&mut self, _: Module<'_>) {
+        self.opened.left();
+    }
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        let marker = (item.actions() == 0).then(|| item.name().text());
-        let krate = self.krate();
-        let declared = marker.map(|name| {
-            Claim::new(self.filed(), Relation::Declares, Item::of(Kind::Trait, &krate, &[name]), item.name().line())
-        });
+        let marker = (item.actions() == 0).then(|| self.source.item(Kind::Trait, &[item.name().text()]));
+        let declared = marker.map(|named| self.source.states(Relation::Declares, named, item.name().line()));
         self.claims.gathering(Vec::from_iter(declared));
         Descent::Into
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let within = self.source.module().names();
-        self.claims.gathering(Vec::from_iter(Claim::implemented(item, &self.krate(), within)));
+        self.claims.gathering(Vec::from_iter(self.implemented(item)));
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let within = self.source.module().names();
-        let krate = self.krate();
-        let file = self.filed();
         let named = attribute.derived().into_iter().filter_map(|spelling| {
-            let reached = Written::spelling(spelling.rooting, &spelling.names, within)?;
+            let reached = self.opened.spelling(spelling.rooting, &spelling.names)?;
             let naming = Relation::Names(Anchor::Written(reached.writing));
-            Some(Claim::new(file.clone(), naming, reached.item(Kind::Macro, &krate), spelling.line))
+            Some(self.source.states(naming, self.source.item(Kind::Macro, &reached.names), spelling.line))
         });
         self.claims.gathering(named.collect());
         Descent::Into
@@ -78,7 +83,7 @@ impl<'file> Lint<'file> for MarkerHomes<'file> {
     const HEADLINE: &'static str = "a trait a derive writes, or one with no fns and no consts, is implemented by its derive or in the crate that defines it";
 
     fn new(source: &'file Source) -> MarkerHomes<'file> {
-        MarkerHomes { source, claims: Gathered::default() }
+        MarkerHomes { source, opened: source.opened(), claims: Gathered::default() }
     }
 }
 
@@ -87,13 +92,11 @@ impl<'file> Graph<'file> for MarkerHomes<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
-        let resolved = afforded.resolved();
+    fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
         let homed = Homed::of(resolved);
         let implemented = resolved.stated(Relation::Implements(Anchor::Known));
         let away = implemented.filter_map(|row| {
-            let home = Item::of(Kind::Crate, &resolved.filing(row.file).krate, &[]);
-            let held = homed.away(resolved.item(row.object), &home)?;
+            let held = homed.away(resolved.item(row.object), &resolved.filing(row.file).krate)?;
             let said = format_args!("impl {} by hand", held.shown());
             let found = row.line.found(said, MarkerHomes::FIX);
             Some(found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path))

@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, Type, WherePredicate, parse_quote};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Ours;
@@ -42,16 +42,14 @@ impl Ours {
     }
 }
 
-impl Expansion for Input<Ours> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Ours {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Ours::origin(&input, &quote!(::json_ports::Ours), &Ours::held(&input.data)))
     }
 }
 
-impl Expansion for Input<Foreign> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Foreign {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Ours::origin(&input, &quote!(::json_ports::Foreign), &[]))
     }
 }

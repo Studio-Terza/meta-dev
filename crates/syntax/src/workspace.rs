@@ -7,6 +7,8 @@ use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
 use variant_ports::Enumerated;
 
+use crate::claims::Item;
+use crate::finding::{Finding, Found, Line};
 use crate::ignored::Ignored;
 use crate::tree::Tree;
 
@@ -22,18 +24,8 @@ pub(crate) enum CrateKind {
 
 #[derive(Debug)]
 pub(crate) struct Feature {
-    name: String,
-    line: usize,
-}
-
-impl Feature {
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
+    pub name: String,
+    pub line: Line,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,23 +59,9 @@ pub(crate) enum Claimed {
 
 #[derive(Debug)]
 pub(crate) struct Claim {
-    claimed: Claimed,
-    name: String,
-    line: usize,
-}
-
-impl Claim {
-    pub(crate) fn claimed(&self) -> Claimed {
-        self.claimed
-    }
-
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
+    pub claimed: Claimed,
+    pub name: String,
+    pub line: Line,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -101,18 +79,8 @@ enum Requires {
 
 #[derive(Debug)]
 pub(crate) struct Dependency {
-    name: String,
-    line: usize,
-}
-
-impl Dependency {
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
+    pub krate: Item,
+    pub line: Line,
 }
 
 #[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -152,59 +120,40 @@ struct Read<'manifest> {
 }
 
 #[derive(Clone, Debug)]
-struct Target {
-    path: Location,
-    kind: CrateKind,
+pub(crate) struct Target {
+    pub path: Location,
+    pub kind: CrateKind,
 }
 
 #[derive(Debug)]
 pub(crate) struct Package {
-    directory: Location,
-    name: String,
-    manifest: Arc<Location>,
-    features: Vec<Feature>,
-    dependencies: Vec<Dependency>,
-    built: Built,
-    claims: Vec<Claim>,
-    binaries: Vec<String>,
-    expands_with: Vec<String>,
-    unopted: Vec<Feature>,
-    declared: Vec<Target>,
-}
-
-pub(crate) trait Listing {
-    fn listed(package: &Package) -> &[Feature];
-}
-
-#[derive(Debug)]
-pub(crate) struct Features;
-
-#[derive(Debug)]
-pub(crate) struct Unopted;
-
-impl Listing for Features {
-    fn listed(package: &Package) -> &[Feature] {
-        &package.features
-    }
-}
-
-impl Listing for Unopted {
-    fn listed(package: &Package) -> &[Feature] {
-        &package.unopted
-    }
+    pub directory: Location,
+    pub manifest: Arc<Location>,
+    pub built: Built,
+    pub expands_with: Vec<String>,
+    pub declared: Vec<Target>,
+    pub name: String,
+    pub features: Vec<Feature>,
+    pub dependencies: Vec<Dependency>,
+    pub claims: Vec<Claim>,
+    pub unopted: Vec<Feature>,
 }
 
 impl Package {
-    pub(crate) fn directory(&self) -> &Location {
-        &self.directory
+    pub(crate) fn krate(&self) -> Item {
+        Item::krate(&self.name)
     }
 
-    pub(crate) fn crate_name(&self) -> String {
-        self.name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect()
+    pub(crate) fn inside(&self, real: &Location) -> Option<Location> {
+        real.strip_prefix(&self.directory).ignoring(Ignored::Outside)
     }
 
-    pub(crate) fn name(&self) -> &str {
-        &self.name
+    pub(crate) fn expander(&self) -> Option<&Package> {
+        Some(self).filter(|package| package.built == Built::ProcMacro)
+    }
+
+    pub(crate) fn flagged(&self, headline: &'static str, found: Found) -> Finding {
+        found.in_file(headline, &self.manifest)
     }
 
     pub(crate) fn charter(&self) -> Charter {
@@ -214,35 +163,14 @@ impl Package {
         }
     }
 
-    pub(crate) fn claims(&self) -> &[Claim] {
-        &self.claims
-    }
-
-    pub(crate) fn binaries(&self) -> &[String] {
-        &self.binaries
-    }
-
-    pub(crate) fn built(&self) -> Built {
-        self.built
-    }
-
-    pub(crate) fn manifest(&self) -> &Arc<Location> {
-        &self.manifest
-    }
-
-    pub(crate) fn dependencies(&self) -> &[Dependency] {
-        &self.dependencies
-    }
-
-    pub(crate) fn built_over(&self) -> impl Iterator<Item = String> + '_ {
-        self.expands_with
-            .iter()
-            .map(|name| name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
+    pub(crate) fn built_over(&self) -> impl Iterator<Item = Item> {
+        self.expands_with.iter().map(|name| Item::krate(name))
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
-        let expanders = packages.iter().filter(|package| package.built == Built::ProcMacro);
-        let expanded = expanders
+        let expanded = packages
+            .iter()
+            .filter_map(|package| package.expander())
             .flat_map(|package| package.expands_with.iter().chain([&package.name]))
             .any(|name| *name == self.name);
         if expanded { Stage::Expansion } else { Stage::Run }
@@ -251,47 +179,18 @@ impl Package {
 
 #[derive(Debug)]
 pub(crate) struct CrateRoot {
-    target: Target,
-    package: Arc<Package>,
-}
-
-impl CrateRoot {
-    pub(crate) fn path(&self) -> &Location {
-        &self.target.path
-    }
-
-    pub(crate) fn kind(&self) -> CrateKind {
-        self.target.kind
-    }
-
-    pub(crate) fn package(&self) -> &Arc<Package> {
-        &self.package
-    }
+    pub target: Target,
+    pub package: Arc<Package>,
 }
 
 #[derive(Debug)]
 pub(crate) struct Workspace {
-    packages: Vec<Arc<Package>>,
-    roots: Vec<CrateRoot>,
+    pub packages: Vec<Arc<Package>>,
+    pub roots: Vec<CrateRoot>,
 }
 
-impl Workspace {
-    const SOURCE_EXTENSION: &'static str = "rs";
-    const MAIN: &'static str = "main.rs";
-
-    pub(crate) fn packages(&self) -> &[Arc<Package>] {
-        &self.packages
-    }
-
-    pub(crate) fn into_roots(self) -> Vec<CrateRoot> {
-        self.roots
-    }
-
-    fn directory(manifest: &Location) -> Location {
-        manifest.parent().unwrap_or_default()
-    }
-
-    fn roots(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
+impl CrateRoot {
+    fn among(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
         let directory = &package.directory;
         let fixed = Fixed::VARIANTS
             .iter()
@@ -305,6 +204,15 @@ impl Workspace {
         all.filter(|target| tree.text(&target.path).is_some())
             .map(|target| CrateRoot { target, package: Arc::clone(package) })
             .collect()
+    }
+}
+
+impl Workspace {
+    const SOURCE_EXTENSION: &'static str = "rs";
+    const MAIN: &'static str = "main.rs";
+
+    fn directory(manifest: &Location) -> Location {
+        manifest.parent().unwrap_or_default()
     }
 
     fn target_root(folder: &Location, path: &Location) -> Option<Location> {

@@ -1,0 +1,7 @@
+[package]
+name = "typed"
+
+[lib]
+test = false
+doctest = false
+bench = false

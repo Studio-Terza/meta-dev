@@ -9,6 +9,8 @@ use variant_ports::Enumerated;
 use super::super::{
     Built, Claim, Claimed, CrateKind, Dependency, Feature, Fixed, Folder, Requires, Section, Target, Workspace,
 };
+use crate::claims::Item;
+use crate::finding::Line;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
@@ -28,7 +30,8 @@ pub(super) struct Members {
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Cargo {
     package: Option<Packaged>,
-    workspace: Option<Members>,
+    #[serde(rename = "workspace")]
+    members: Option<Members>,
     #[serde(default)]
     dependencies: Requirements,
     #[serde(default)]
@@ -98,12 +101,8 @@ impl Cargo {
         self.package.as_ref().and_then(|package| package.name.as_deref())
     }
 
-    pub(super) fn packaged(&self) -> Option<&Packaged> {
-        self.package.as_ref()
-    }
-
-    pub(super) fn grouped(&self) -> Option<&Members> {
-        self.workspace.as_ref()
+    pub(super) fn made<Held>(&self, built: impl FnOnce(Option<&Packaged>, Option<&Members>) -> Held) -> Held {
+        built(self.package.as_ref(), self.members.as_ref())
     }
 
     pub(super) fn built(&self) -> Built {
@@ -121,7 +120,7 @@ impl Cargo {
     }
 
     pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
-        let shared = self.workspace.as_ref().map(|members| &members.dependencies);
+        let shared = self.members.as_ref().map(|members| &members.dependencies);
         let sections = [&self.dependencies, &self.dev_dependencies, &self.build_dependencies].into_iter().chain(shared);
         sections.flat_map(|listed| listed.0.values()).filter_map(Requirement::path)
     }
@@ -131,7 +130,7 @@ impl Cargo {
         let port = package.and_then(|inner| inner.metadata.as_ref()).and_then(|metadata| metadata.port.as_ref());
         let owns = port.into_iter().flat_map(|ported| ported.owns.iter());
         owns.flat_map(|(claimed, names)| {
-            let line = claimed.line(text);
+            let line = Line::new(claimed.line(text));
             names.iter().map(move |name| Claim { claimed: *claimed.read(), name: name.clone(), line })
         })
         .collect()
@@ -141,29 +140,21 @@ impl Cargo {
         Requires::VARIANTS
             .iter()
             .flat_map(|section| {
-                let foreign = self.required(*section).0.iter().filter(|(_, requirement)| requirement.path().is_none());
-                foreign
-                    .map(|(name, _)| Dependency {
-                        name: name.read().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect(),
-                        line: name.line(text),
-                    })
-                    .collect::<Vec<Dependency>>()
+                self.required(*section, |name, requirement| match requirement.path() {
+                    Some(_local) => None,
+                    None => Some(Dependency { krate: Item::krate(name.read()), line: Line::new(name.line(text)) }),
+                })
             })
             .collect()
     }
 
     pub(super) fn features(&self, text: &str) -> Vec<Feature> {
-        self.features.keys().map(|name| Feature { name: name.read().clone(), line: name.line(text) }).collect()
+        let named = self.features.keys();
+        named.map(|name| Feature { name: name.read().clone(), line: Line::new(name.line(text)) }).collect()
     }
 
     pub(super) fn local(&self, section: Requires) -> Vec<String> {
-        let listed = self.required(section).0.iter();
-        listed.filter_map(|(name, requirement)| requirement.path().map(|_| name.read().clone())).collect()
-    }
-
-    pub(super) fn binaries(&self, named: &str) -> Vec<String> {
-        let listed = self.bin.iter().filter_map(|target| target.read().name.as_deref());
-        [named].into_iter().chain(listed).map(str::to_owned).collect()
+        self.required(section, |name, requirement| requirement.path().map(|_local| name.read().clone()))
     }
 
     pub(super) fn declared(&self, directory: &Location) -> Vec<Target> {
@@ -177,12 +168,17 @@ impl Cargo {
             .collect()
     }
 
-    fn required(&self, section: Requires) -> &Requirements {
-        match section {
+    fn required<Read>(
+        &self,
+        section: Requires,
+        read: impl Fn(&Placed<String>, &Requirement) -> Option<Read>,
+    ) -> Vec<Read> {
+        let listed = match section {
             Requires::Dependencies => &self.dependencies,
             Requires::DevDependencies => &self.dev_dependencies,
             Requires::BuildDependencies => &self.build_dependencies,
-        }
+        };
+        listed.0.iter().filter_map(|(name, requirement)| read(name, requirement)).collect()
     }
 }
 

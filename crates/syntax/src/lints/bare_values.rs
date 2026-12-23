@@ -1,11 +1,12 @@
 use pipeline::Gathered;
 
+use crate::claims::Place;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::{Lint, Telling};
 use crate::lints::BareOutcomes;
 use crate::model::{Expr, ExprKind, LiteralKind, Name, Path};
-use crate::source::{Place, Source};
+use crate::source::Source;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Bare {
@@ -70,11 +71,11 @@ impl Bare {
         match self {
             Bare::Forged => {
                 let said = format_args!("ExitCode::{} written in a test", name.text());
-                Found::at(name.line(), said, BareValues::FORGED)
+                name.line().found(said, BareValues::FORGED)
             }
             Bare::Witness => {
                 let said = format_args!("{}(()) builds an Option<()>", name.text());
-                Found::at(name.line(), said, BareOutcomes::WITNESS)
+                name.line().found(said, BareOutcomes::WITNESS)
             }
         }
     }
@@ -147,6 +148,6 @@ impl<'file> Telling<'file> for BareValues<'file> {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(BareValues::HEADLINE, source.shown(), self.found)
+        source.flagged(BareValues::HEADLINE, self.found)
     }
 }

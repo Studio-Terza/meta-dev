@@ -5,11 +5,10 @@ use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
 
-use crate::afforded::Afforded;
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::families::{Families, Family};
-use crate::finding::{Finding, Findings};
+use crate::finding::Findings;
 use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
@@ -44,14 +43,20 @@ pub enum Shown {
     Families,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Judging<'held> {
+    holding: &'held Holding,
+    working: &'held Location,
+    shown: Shown,
+}
+
 impl Judged {
     #[must_use]
     pub fn read(holding: &Holding, working: &Location, roots: &[Location], shown: Shown) -> Judged {
+        let judging = Judging { holding, working, shown };
         let run = || {
             let mut judged = Judged::default();
-            let whole = judged.spent.timed(Stage::Run, || {
-                Judged::total(roots.iter().map(|root| Judged::tree(holding, working, root, shown)))
-            });
+            let whole = judged.spent.timed(Stage::Run, || Judged::total(roots.iter().map(|root| judging.judged(root))));
             judged.joined(whole)
         };
         match Pool::installed(run) {
@@ -63,27 +68,27 @@ impl Judged {
     fn failed(failure: Failure) -> Judged {
         Judged { failures: vec![failure], ..Judged::default() }
     }
+}
 
-    fn tree(holding: &Holding, working: &Location, root: &Location, shown: Shown) -> Judged {
+impl Judging<'_> {
+    fn judged(self, root: &Location) -> Judged {
+        let Judging { holding, working, shown } = self;
         let mut spent = Spent::default();
         let found = spent.timed(Stage::Find, || {
             Tree::of(holding, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
         });
         match found {
-            Ok((tree, workspace)) => {
-                let packages = workspace.packages().to_vec();
-                let Read { failures: unparsed, mut facts, spent: reading } =
-                    Reader::new(&tree).read(workspace.into_roots());
+            Ok((tree, Workspace { packages, roots })) => {
+                let Read { failures: unparsed, mut facts, spent: reading } = Reader::new(&tree).read(roots);
                 let queries = facts.store_queries.asked();
                 let resolved = facts.resolved(&mut spent);
-                let afforded = spent.timed(Stage::Afford, || Afforded::of(&resolved));
                 let families = match shown {
-                    Shown::Families => Families::of(&afforded),
+                    Shown::Families => Families::of(&resolved),
                     Shown::Gate | Shown::Timings | Shown::Smells(_) => Families::default(),
                 };
-                let judged = spent.timed(Stage::Judge, || Facts::judged(&afforded, &packages));
+                let judged = spent.timed(Stage::Judge, || Facts::judged(&resolved, &packages));
                 let held = spent.timed(Stage::Reduce, || facts.findings(&packages));
-                let findings = Findings::from(judged.into_iter().chain(held).collect::<Vec<Finding>>());
+                let findings: Findings = judged.into_iter().chain(held).collect();
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings | Shown::Families => None,
@@ -104,10 +109,12 @@ impl Judged {
             Err(failure) => Judged { spent, ..Judged::failed(failure) },
         }
     }
+}
 
+impl Judged {
     #[must_use]
     pub fn queries(&self) -> &BTreeSet<String> {
-        self.queries.queries()
+        &self.queries.queries
     }
 
     pub fn made<Held>(self, built: impl FnOnce(Families) -> Held) -> Held {

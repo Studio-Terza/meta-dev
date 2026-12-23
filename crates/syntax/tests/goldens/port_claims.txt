@@ -3,8 +3,6 @@ Violations
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 named-ports/src/lib.rs:1: primitive leaf in field; wrap it in a newtype
-only ports start processes:
-named-ports/src/lib.rs:2: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 a crate exports exactly what another crate uses:
 claimed/src/lib.rs:6: Auth is exported but no other crate names it; export it when a user appears
 claimed/src/lib.rs:14: Status is exported but no other crate names it; export it when a user appears

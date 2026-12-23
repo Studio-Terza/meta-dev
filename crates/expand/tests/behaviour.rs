@@ -11,7 +11,7 @@ use expand::provenance::{Foreign, Ours};
 use expand::state::Next;
 use expand::step::Step;
 use expand::store::{ColumnName, Columns, Entry, Nullable, Statement};
-use expand::{Expansion, Input, tree};
+use expand::{Expansion, tree};
 use failure_derive::Embedded;
 use file_ports::{Absent, Location};
 use proc_macro2::TokenStream;
@@ -83,33 +83,31 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
     let shown = derived
         .ours
         .iter()
-        .map(|item| expanded("ours", item, Input::<Ours>::derived))
-        .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
-        .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
-        .chain(derived.ask.iter().map(|item| expanded("ask", item, Input::<Ask>::derived)))
-        .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
-        .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
-        .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
-        .chain(derived.step.iter().map(|item| expanded("step", item, Input::<Step>::derived)))
-        .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
-        .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
-        .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))
-        .chain(derived.resource.iter().map(|item| expanded("resource", item, Input::<Resource>::derived)))
-        .chain(derived.constructors.iter().map(|item| expanded("constructors", item, Input::<Constructors>::derived)))
-        .chain(derived.generating.iter().map(|item| expanded("generating", item, Input::<Generating>::derived)))
-        .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Input::<Formatting>::derived)))
-        .chain(
-            derived.deserializing.iter().map(|item| expanded("deserializing", item, Input::<Deserializing>::derived)),
-        )
+        .map(|item| expanded("ours", item, Ours::derived))
+        .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Foreign::derived)))
+        .chain(derived.real.iter().map(|item| expanded("real", item, Real::derived)))
+        .chain(derived.ask.iter().map(|item| expanded("ask", item, Ask::derived)))
+        .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Protocol::derived)))
+        .chain(derived.edge.iter().map(|item| expanded("edge", item, Edge::derived)))
+        .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Keyed::derived)))
+        .chain(derived.step.iter().map(|item| expanded("step", item, Step::derived)))
+        .chain(derived.patch.iter().map(|item| expanded("patch", item, Patch::derived)))
+        .chain(derived.next.iter().map(|item| expanded("next", item, Next::derived)))
+        .chain(derived.request.iter().map(|item| expanded("request", item, Request::derived)))
+        .chain(derived.resource.iter().map(|item| expanded("resource", item, Resource::derived)))
+        .chain(derived.constructors.iter().map(|item| expanded("constructors", item, Constructors::derived)))
+        .chain(derived.generating.iter().map(|item| expanded("generating", item, Generating::derived)))
+        .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Formatting::derived)))
+        .chain(derived.deserializing.iter().map(|item| expanded("deserializing", item, Deserializing::derived)))
         .chain(
             derived
                 .checked_deserializing
                 .iter()
-                .map(|item| expanded("checked-deserializing", item, Input::<CheckedDeserializing>::derived)),
+                .map(|item| expanded("checked-deserializing", item, CheckedDeserializing::derived)),
         )
-        .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Input::<Serializing>::derived)))
-        .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Input::<Parsed>::derived)))
-        .chain(derived.spelled.iter().map(|item| expanded("spelled", item, Input::<Spelled>::derived)))
+        .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Serializing::derived)))
+        .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Parsed::derived)))
+        .chain(derived.spelled.iter().map(|item| expanded("spelled", item, Spelled::derived)))
         .chain(derived.columns.iter().map(|item| expanded("columns", item, Columns::derived)))
         .chain(
             derived.statement.iter().map(|item| expanded("statement", item, |tokens| Statement::read(tokens, &Absent))),

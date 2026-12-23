@@ -58,12 +58,6 @@ impl Resource for SessionLock {
     const RELEASE: OpName = OpName::new(concat!(module_path!(), "::SessionLock::release"));
 }
 
-impl SessionLock {
-    fn broken(&mut self) -> Lockable {
-        std::mem::replace(&mut self.lockable, Lockable::Broken)
-    }
-}
-
 impl Release for SessionLock {
     type Failure = Gone;
 
@@ -301,7 +295,7 @@ impl Scenario {
     ];
 
     fn changed(mut held: Held<'_, SessionLock>) -> Said {
-        let reached = held.changing(SessionLock::broken);
+        let reached = held.changing(|lock| std::mem::replace(&mut lock.lockable, Lockable::Broken));
         Said(format!("{reached:?} {:?}", held.end()))
     }
 

@@ -55,6 +55,7 @@ struct Making {
 struct Reading {
     #[asks]
     reads: Vec<Read>,
+    files: [File; 2],
     shard: Shard,
 }
 
@@ -91,15 +92,8 @@ impl Shard {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), shard: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 2] {
-        [self.shards.clone(), self.carried.clone()]
-    }
-
-    fn under(&self, done: &[Ran]) -> File {
-        self.output.joined(&File::new(Location::from(format!("{}", done.len()))))
+        let files = [self.shards.clone(), self.carried.clone()];
+        Reading { reads: File::reads(&files), files, shard: self }.driven(tape)
     }
 
     fn spawn(&self, scope: &Scope, done: &[Ran]) -> Spawn {
@@ -108,7 +102,7 @@ impl Shard {
             Bearing::Sweep => &Shard::SWEEPING,
         };
         let fixed = Shard::FIXED.iter().map(|word| (*word).to_owned());
-        let named = [String::from(Shard::OUTPUT), self.under(done).shown().read().to_owned()];
+        let named = [String::from(Shard::OUTPUT), self.output.numbered(Count::of(done)).shown().read().to_owned()];
         let scoped = scope.words().iter().map(Word::to_string);
         let passed = borne.iter().map(|word| (*word).to_owned());
         let arguments = fixed.chain(named).chain(scoped).chain(passed);
@@ -122,7 +116,7 @@ impl Shard {
     fn following(self, scopes: &[Scope], carried: Text, done: Vec<Ran>) -> Followed {
         match scopes.split_first() {
             Some((first, rest)) => {
-                let within = self.under(&done).joined(&File::new(Location::from(Shard::WITHIN)));
+                let within = self.output.numbered(Count::of(&done)).joined(&File::new(Location::from(Shard::WITHIN)));
                 let make = Make(within.asked());
                 let scope = first.clone();
                 let running = Running { shard: self, scopes: rest.to_vec(), carried, done };
@@ -137,12 +131,12 @@ impl Shard {
         let Running { shard, scopes, carried, done } = running;
         match made {
             Ok(Written) => {
-                let caught = shard.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
+                let caught = shard.output.numbered(Count::of(&done)).joined(&File::new(Location::from(Shard::CAUGHT)));
                 let write = Write(caught.asked(), carried.clone());
                 Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {
-                let path = shard.under(&done);
+                let path = shard.output.numbered(Count::of(&done));
                 Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
             }
         }
@@ -165,9 +159,9 @@ impl Shard {
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Followed {
-        let Reading { shard, .. } = state;
+        let Reading { files, shard, .. } = state;
         let held = shard.held;
-        let listed = File::texts(shard.inputs(), read).and_then(|[planned, carried]: [Text; 2]| {
+        let listed = File::texts(files, read).and_then(|[planned, carried]: [Text; 2]| {
             let shards = Shards::read(&planned)?;
             let scopes = shards.scopes(held).map(<[Scope]>::to_vec).ok_or(Failure::Unplanned(held))?;
             Ok((scopes, carried))
@@ -187,7 +181,7 @@ impl Shard {
                 Followed::Mutating(Mutating { spawn, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {
-                let path = shard.under(&done);
+                let path = shard.output.numbered(Count::of(&done));
                 Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
             }
         }

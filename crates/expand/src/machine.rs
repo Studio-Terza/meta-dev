@@ -6,7 +6,7 @@ use syn::{
     Token, Type,
 };
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Keyed;
@@ -66,9 +66,8 @@ impl Keyed {
     }
 }
 
-impl Expansion for Input<Keyed> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Keyed {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let list = Keyed::named(&input.attrs, Keyed::LIST)?
             .ok_or_else(|| Error::new_spanned(name, "a Keyed collection names its list: #[keyed(list = \"...\")]"))?;

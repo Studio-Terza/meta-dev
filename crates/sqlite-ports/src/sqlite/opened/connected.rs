@@ -17,10 +17,6 @@ impl<'run> Connected<'run> {
         Connected { connection }
     }
 
-    pub(super) fn connection(&self) -> &'run Connection {
-        self.connection
-    }
-
     fn row(row: &Row<'_>) -> rusqlite::Result<Result<Vec<Value>, StoreFailure>> {
         let count = row.as_ref().column_count();
         (0..count)

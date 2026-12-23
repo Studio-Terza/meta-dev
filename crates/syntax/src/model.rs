@@ -10,6 +10,7 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{LitStr, Token};
 
+use crate::finding::Line;
 use crate::gate::{Gate, TestMark};
 use crate::ignored::Ignored;
 use crate::known::Known;
@@ -73,7 +74,7 @@ views! {
     Use(item: syn::ItemUse) {
         leaves -> Vec<UseLeaf<'node>> = UseLeaf::of_tree(&item.tree);
         visibility -> Visibility = Visibility::of(&item.vis);
-        line -> usize = item.use_token.span.start().line;
+        line -> Line = Line::from(item.use_token.span);
         rooting -> Rooting = Rooting::of(item.leading_colon);
     }
 
@@ -81,13 +82,12 @@ views! {
         attributes -> Attributes<'node> = Attributes(&item.attrs);
         implemented -> Option<Path<'node>> = item.trait_.as_ref().map(|(_, path, _)| Path(path));
         ty -> Type<'node> = Type(&item.self_ty);
-        generics -> Generics<'node> = Generics(&item.generics);
         members -> impl Iterator<Item = Head<'node>> = item.items.iter().filter_map(Head::member);
         associated -> impl Iterator<Item = Type<'node>> = item.items.iter().filter_map(|member| match member {
             syn::ImplItem::Type(associated) => Some(Type(&associated.ty)),
             _ => None,
         });
-        line -> usize = item.impl_token.span.start().line;
+        line -> Line = Line::from(item.impl_token.span);
     }
 
     Trait(item: syn::ItemTrait) {
@@ -102,13 +102,11 @@ views! {
     Struct(item: syn::ItemStruct) {
         attributes -> Attributes<'node> = Attributes(&item.attrs);
         name -> Name<'node> = Name(&item.ident);
-        generics -> Generics<'node> = Generics(&item.generics);
         fields -> impl Iterator<Item = Field<'node>> = item.fields.iter().map(Field);
     }
 
     Enum(item: syn::ItemEnum) {
         name -> Name<'node> = Name(&item.ident);
-        generics -> Generics<'node> = Generics(&item.generics);
         fields -> impl Iterator<Item = Field<'node>> =
             item.variants.iter().flat_map(|variant| variant.fields.iter().map(Field));
     }
@@ -117,7 +115,7 @@ views! {
         attributes -> Attributes<'node> = Attributes(&field.attrs);
         visibility -> Visibility = Visibility::of(&field.vis);
         ty -> Type<'node> = Type(&field.ty);
-        line -> usize = field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span).start().line;
+        line -> Line = Line::from(field.ident.as_ref().map_or_else(|| field.ty.span(), Ident::span));
     }
 
     Alias(item: syn::ItemType) {
@@ -142,7 +140,6 @@ views! {
             syn::ReturnType::Type(_, returned) => Some(Type(returned)),
             syn::ReturnType::Default => None,
         };
-        generics -> Generics<'node> = Generics(&signature.generics);
     }
 
     Parameter(parameter: syn::PatType) {
@@ -151,11 +148,11 @@ views! {
             syn::Pat::Ident(bound) => Some(Name(&bound.ident)),
             _ => None,
         };
-        line -> usize = parameter.pat.span().start().line;
+        line -> Line = Line::from(parameter.pat.span());
     }
 
     Generics(generics: syn::Generics) {
-        line -> usize = generics.span().start().line;
+        line -> Line = Line::from(generics.span());
     }
 
     Block(block: syn::Block) {
@@ -173,12 +170,12 @@ views! {
                 Ending::Closed
             }
         };
-        line -> usize = statement.span().start().line;
+        line -> Line = Line::from(statement.span());
     }
 
     Expr(expr: syn::Expr) {
         kind -> ExprKind<'node> = ExprKind::of(expr);
-        line -> usize = expr.span().start().line;
+        line -> Line = Line::from(expr.span());
     }
 
     Call(call: syn::ExprCall) {
@@ -223,18 +220,18 @@ views! {
     }
 
     If(branch: syn::ExprIf) {
-        line -> usize = branch.if_token.span.start().line;
+        line -> Line = Line::from(branch.if_token.span);
         otherwise -> Option<Expr<'node>> = branch.else_branch.as_ref().map(|(_, otherwise)| Expr(otherwise));
     }
 
     Assign(assign: syn::ExprAssign) {
         target -> Expr<'node> = Expr(&assign.left);
-        line -> usize = assign.eq_token.span.start().line;
+        line -> Line = Line::from(assign.eq_token.span);
     }
 
     Binary(binary: syn::ExprBinary) {
         target -> Expr<'node> = Expr(&binary.left);
-        compound -> Option<usize> = Some(binary.op)
+        compound -> Option<Line> = Some(binary.op)
             .filter(|op| {
                 matches!(
                     op,
@@ -250,7 +247,7 @@ views! {
                         | syn::BinOp::ShrAssign(_)
                 )
             })
-            .map(|op| op.span().start().line);
+            .map(|op| Line::from(op.span()));
     }
 
     Pattern(pattern: syn::Pat) {
@@ -270,7 +267,7 @@ views! {
     }
 
     TraitObject(object: syn::TypeTraitObject) {
-        line -> Option<usize> = object.dyn_token.map(|keyword| keyword.span.start().line);
+        line -> Option<Line> = object.dyn_token.map(|keyword| Line::from(keyword.span));
     }
 
     TypePath(written: syn::TypePath) {
@@ -296,8 +293,8 @@ views! {
             syn::Type::Reference(reference) => reference.mutability.map(|_mutable| Type(&reference.elem)),
             _ => None,
         };
-        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_type(ty));
-        line -> usize = ty.span().start().line;
+        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_type(ty)).found;
+        line -> Line = Line::from(ty.span());
         tokens -> Stream = Stream(ty.to_token_stream());
     }
 
@@ -308,8 +305,8 @@ views! {
         last -> Option<Segment<'node>> = path.segments.last().map(Segment);
         single -> Option<Name<'node>> = path.get_ident().map(Name);
         spelled -> Vec<String> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_path(path));
-        line -> usize = path.span().start().line;
+        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_path(path)).found;
+        line -> Line = Line::from(path.span());
         rooting -> Rooting = Rooting::of(path.leading_colon);
     }
 
@@ -334,8 +331,7 @@ views! {
     }
 
     Attribute(attribute: syn::Attribute) {
-        known -> Option<Known> = Known::sole(attribute.path());
-        ending -> Option<Known> = Known::last(attribute.path());
+        known -> Option<Known> = Known::of(attribute.path());
         listed -> Option<Stream> = match &attribute.meta {
             syn::Meta::List(list) => Some(Stream(list.tokens.clone())),
             syn::Meta::Path(_) | syn::Meta::NameValue(_) => None,
@@ -346,13 +342,13 @@ views! {
             .map_or_default(|metas| {
                 metas.iter().filter_map(|meta| meta.path().segments.last()).map(|last| Word(last.ident.clone())).collect()
             });
-        line -> usize = attribute.span().start().line;
+        line -> Line = Line::from(attribute.span());
     }
 
     Macro(invocation: syn::Macro) {
         path -> Path<'node> = Path(&invocation.path);
         tokens -> Stream = Stream(invocation.tokens.clone());
-        line -> usize = invocation.bang_token.span.start().line;
+        line -> Line = Line::from(invocation.bang_token.span);
         invoked -> Invoked = Invoked::of(invocation);
     }
 }
@@ -372,7 +368,6 @@ pub(crate) enum ExprKind<'node> {
     Struct(Built<'node>),
     Match(Match<'node>),
     If,
-    Macro(Macro<'node>),
     Other,
 }
 
@@ -393,8 +388,8 @@ pub(crate) enum PatternKind<'node> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Visibility {
-    Public(usize),
-    Restricted(usize),
+    Public(Line),
+    Restricted(Line),
     Private,
 }
 
@@ -432,8 +427,8 @@ pub(crate) enum Mutability {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Leaf<'node> {
-    borrows: Vec<Mutability>,
-    path: Path<'node>,
+    pub borrows: Vec<Mutability>,
+    pub path: Path<'node>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -478,9 +473,9 @@ pub(crate) struct UseEnd<'tree> {
 
 #[derive(Debug)]
 pub(crate) struct UseLeaf<'tree> {
-    path: Vec<Name<'tree>>,
-    end: UseEnd<'tree>,
-    taken: Taken,
+    pub path: Vec<Name<'tree>>,
+    pub end: UseEnd<'tree>,
+    pub taken: Taken,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -498,14 +493,14 @@ pub(crate) struct Word(Ident);
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
     pub value: String,
-    pub line: usize,
+    pub line: Line,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct Spelling {
     pub names: Vec<String>,
     pub rooting: Rooting,
-    pub line: usize,
+    pub line: Line,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -523,7 +518,7 @@ pub(crate) enum Token {
     Word(Word),
     Mark(char),
     Literal(Lexeme),
-    Group(Stream),
+    Group,
 }
 
 #[derive(Clone, Debug)]
@@ -577,7 +572,6 @@ impl<'node> ExprKind<'node> {
             syn::Expr::Struct(built) => ExprKind::Struct(Built(built)),
             syn::Expr::Match(matched) => ExprKind::Match(Match(matched)),
             syn::Expr::If(_branch) => ExprKind::If,
-            syn::Expr::Macro(invocation) => ExprKind::Macro(Macro(&invocation.mac)),
             _ => ExprKind::Other,
         }
     }
@@ -624,8 +618,8 @@ impl<'node> Head<'node> {
 impl Visibility {
     pub(crate) fn of(visibility: &syn::Visibility) -> Visibility {
         match visibility {
-            syn::Visibility::Public(token) => Visibility::Public(token.span.start().line),
-            syn::Visibility::Restricted(restricted) => Visibility::Restricted(restricted.pub_token.span.start().line),
+            syn::Visibility::Public(token) => Visibility::Public(Line::from(token.span)),
+            syn::Visibility::Restricted(restricted) => Visibility::Restricted(Line::from(restricted.pub_token.span)),
             syn::Visibility::Inherited => Visibility::Private,
         }
     }
@@ -658,10 +652,10 @@ struct Pathing<'node> {
 }
 
 impl<'node> Pathing<'node> {
-    fn of(walk: impl FnOnce(&mut Pathing<'node>)) -> Vec<Leaf<'node>> {
+    fn of(walk: impl FnOnce(&mut Pathing<'node>)) -> Pathing<'node> {
         let mut written = Pathing::default();
         walk(&mut written);
-        written.found
+        written
     }
 }
 
@@ -675,16 +669,6 @@ impl<'node> Visit<'node> for Pathing<'node> {
     fn visit_path(&mut self, written: &'node syn::Path) {
         self.found.joining(vec![Leaf { borrows: self.borrows.clone(), path: Path(written) }]);
         syn::visit::visit_path(self, written);
-    }
-}
-
-impl<'node> Leaf<'node> {
-    pub(crate) fn borrows(&self) -> &[Mutability] {
-        &self.borrows
-    }
-
-    pub(crate) fn path(&self) -> Path<'node> {
-        self.path
     }
 }
 
@@ -707,8 +691,8 @@ impl From<Path<'_>> for Spelling {
 }
 
 impl Name<'_> {
-    pub(crate) fn line(self) -> usize {
-        self.0.span().start().line
+    pub(crate) fn line(self) -> Line {
+        Line::from(self.0.span())
     }
 
     pub(crate) fn known(self) -> Option<Known> {
@@ -727,8 +711,8 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Name<'_> {
 }
 
 impl Word {
-    pub(crate) fn line(&self) -> usize {
-        self.0.span().start().line
+    pub(crate) fn line(&self) -> Line {
+        Line::from(self.0.span())
     }
 
     pub(crate) fn known(&self) -> Option<Known> {
@@ -748,7 +732,7 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Word {
 
 impl Text {
     fn of(literal: &LitStr) -> Text {
-        Text { value: literal.value(), line: literal.span().start().line }
+        Text { value: literal.value(), line: Line::from(literal.span()) }
     }
 }
 
@@ -766,7 +750,7 @@ impl Stream {
     }
 
     pub(crate) fn test_mark(&self) -> Option<TestMark> {
-        TestMark::written(self.0.clone()).iter().find_map(TestMark::on).map(|_marked| TestMark)
+        TestMark::among(&TestMark::written(self.0.clone())).map(|_marked| TestMark)
     }
 }
 
@@ -776,7 +760,7 @@ impl Token {
             TokenTree::Ident(ident) => Token::Word(Word(ident)),
             TokenTree::Punct(punct) => Token::Mark(punct.as_char()),
             TokenTree::Literal(literal) => Token::Literal(Lexeme(literal)),
-            TokenTree::Group(group) => Token::Group(Stream(group.stream())),
+            TokenTree::Group(_group) => Token::Group,
         }
     }
 }
@@ -879,13 +863,12 @@ impl Loop<'_> {
         }
     }
 
-    pub(crate) fn line(self) -> usize {
-        let keyword = match self.0 {
+    pub(crate) fn line(self) -> Line {
+        Line::from(match self.0 {
             Looped::Loop(looped) => looped.loop_token.span,
             Looped::For(looped) => looped.for_token.span,
             Looped::While(looped) => looped.while_token.span,
-        };
-        keyword.start().line
+        })
     }
 }
 
@@ -933,7 +916,7 @@ impl Walkable for Generics<'_> {
 
 impl Invoked {
     pub(crate) fn of(invocation: &syn::Macro) -> Invoked {
-        match Known::sole(&invocation.path) {
+        match Known::of(&invocation.path) {
             Some(Known::MacroRules) => Invoked::Defining,
             Some(_) | None => Invoked::Calling,
         }
@@ -993,18 +976,6 @@ impl<'tree> UseLeaf<'tree> {
         });
         levels.flatten().filter_map(Under::leaf).collect()
     }
-
-    pub(crate) fn path(&self) -> &[Name<'tree>] {
-        &self.path
-    }
-
-    pub(crate) fn end(&self) -> UseEnd<'tree> {
-        self.end
-    }
-
-    pub(crate) fn taken(&self) -> Taken {
-        self.taken
-    }
 }
 
 impl Path<'_> {
@@ -1031,7 +1002,7 @@ impl<'node> Attributes<'node> {
 impl Attribute<'_> {
     pub(crate) fn derived(self) -> Vec<Spelling> {
         let paths =
-            Some(self.0).filter(|attribute| Known::sole(attribute.path()) == Some(Known::Derive)).and_then(|listed| {
+            Some(self.0).filter(|attribute| Known::of(attribute.path()) == Some(Known::Derive)).and_then(|listed| {
                 let parsed = listed.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated);
                 parsed.ignoring(Ignored::Unparsed)
             });
@@ -1044,7 +1015,7 @@ impl Attribute<'_> {
                 path,
                 value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
                 ..
-            }) if Known::sole(path) == Some(name) => Some(Text::of(text)),
+            }) if Known::of(path) == Some(name) => Some(Text::of(text)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
         }
     }
@@ -1053,7 +1024,7 @@ impl Attribute<'_> {
         let metas =
             self.0.parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)?;
         let values = metas.iter().filter_map(|meta| match meta {
-            syn::Meta::NameValue(pair) if Known::sole(&pair.path) == Some(key) => Some(Expr(&pair.value)),
+            syn::Meta::NameValue(pair) if Known::of(&pair.path) == Some(key) => Some(Expr(&pair.value)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
         });
         values.into_iter().find_map(read)
@@ -1061,10 +1032,6 @@ impl Attribute<'_> {
 }
 
 impl Macro<'_> {
-    pub(crate) fn text(self) -> Option<String> {
-        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
-    }
-
     pub(crate) fn absolutes(self) -> Vec<Absolute> {
         self.tokens()
             .levels()

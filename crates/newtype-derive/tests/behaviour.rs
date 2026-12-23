@@ -163,9 +163,9 @@ impl Parity {
         Strategy::boxed(Strategy::prop_map(proptest::arbitrary::any::<Count>(), Parity::from))
     }
 
-    fn number(self) -> Count {
+    fn rebuilt(self) -> Parity {
         match self {
-            Parity::Odd(number) | Parity::Even(number) => number,
+            Parity::Odd(number) | Parity::Even(number) => Parity::from(number),
         }
     }
 }
@@ -297,8 +297,7 @@ fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
 fn a_derived_arbitrary_builds_a_struct_through_the_constructor_it_names() {
     let spans = Samples::any::<Span>().map(|drawn| drawn.iter().all(|span| span.start <= span.end));
     let ratios = Samples::any::<Ratio>().map(|drawn| drawn.iter().all(|ratio| ratio.below != Ratio::NOTHING));
-    let parities =
-        Samples::any::<Parity>().map(|drawn| drawn.iter().all(|parity| Parity::from(parity.number()) == *parity));
+    let parities = Samples::any::<Parity>().map(|drawn| drawn.iter().all(|parity| parity.rebuilt() == *parity));
     assert_eq!(spans, Ok(true));
     assert_eq!(ratios, Ok(true));
     assert_eq!(parities, Ok(true));

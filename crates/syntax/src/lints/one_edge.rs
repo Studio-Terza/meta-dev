@@ -3,14 +3,13 @@ use std::sync::Arc;
 
 use pipeline::{Gathered, Measure};
 
-use crate::afforded::{Afforded, Member, Shaped};
-use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step, Writing, Written};
-use crate::finding::{Finding, Found};
+use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step};
+use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Enum, Field, Function, Held, Impl, Leaf, Macro, Module, Name, Reach, Signature, Struct, Type};
-use crate::resolved::Id;
-use crate::source::Source;
+use crate::model::{Enum, Field, Function, Held, Impl, Leaf, Macro, Module, Name, Signature, Struct, Trait, Type};
+use crate::resolved::{Id, Member, Resolved, Shaped};
+use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
 #[derive(Clone, Debug)]
@@ -29,7 +28,7 @@ struct Within {
 #[derive(Debug)]
 pub(crate) struct OneEdge<'file> {
     source: &'file Source,
-    open: Vec<Vec<String>>,
+    opened: Opened<'file>,
     within: Option<Within>,
     claims: Gathered<Claim>,
 }
@@ -39,39 +38,26 @@ impl OneEdge<'_> {
     const INHERENT: &'static str = "inherent";
     const FIX: &'static str = "keep one method per shape: merge them, or name what differs in a type or a trait";
 
-    fn krate(&self) -> String {
-        self.source.package().crate_name()
-    }
-
-    fn current(&self) -> Vec<String> {
-        self.open.last().cloned().unwrap_or_default()
-    }
-
     fn owning(&self, ty: Type<'_>) -> Option<Item> {
         let leaves = ty.bare().leaves();
         let (head, arguments) = leaves.split_first()?;
-        let written = Written::spelling(head.path().rooting(), &head.path().spelled(), &self.current())?;
-        let within: Vec<String> = match written.writing {
-            Writing::Rooted => written.names,
-            Writing::Below | Writing::Global => self.current().into_iter().chain(written.names).collect(),
-        };
-        let node = self.source.module().rooted(Kind::Type, &self.krate(), &within);
-        let given = arguments.iter().filter_map(|leaf| leaf.path().spelled().pop());
+        let node = self.opened.reached(Kind::Type, &self.opened.spelling(head.path.rooting(), &head.path.spelled())?);
+        let given = arguments.iter().filter_map(|leaf| leaf.path.spelled().pop());
         Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
     }
 
     fn naming(&self, kind: Kind, owner: &Item, leaf: &Leaf<'_>) -> Option<Naming> {
-        let spelled = leaf.path().spelled();
+        let spelled = leaf.path.spelled();
         let (first, rest) = spelled.split_first()?;
-        let marks: Vec<Step> = leaf.borrows().iter().map(|borrowed| Step::Marked(borrowed.mark())).collect();
+        let marks: Vec<Step> = leaf.borrows.iter().map(|borrowed| Step::Marked(borrowed.mark())).collect();
         let own = Some(first.as_str()).filter(|written| *written == OneEdge::SELF);
         let within = own.map(|_own| {
             let deeper = rest.iter().map(|named| Step::of(kind, named));
             Naming { item: owner.stepping(deeper), anchor: Anchor::Known, marks: marks.clone() }
         });
         let reached = || {
-            let path = Written::spelling(leaf.path().rooting(), &spelled, &self.current())?;
-            let item = path.item(kind, &self.krate());
+            let path = self.opened.spelling(leaf.path.rooting(), &spelled)?;
+            let item = self.source.item(kind, &path.names);
             Some(Naming { item, anchor: Anchor::Written(path.writing), marks })
         };
         within.map_or_else(reached, Some)
@@ -85,7 +71,7 @@ impl OneEdge<'_> {
         kinds.filter_map(|(kind, leaf)| self.naming(kind, owner, leaf)).collect()
     }
 
-    fn taking(held: &Item, leaves: &[Naming], line: usize) -> Vec<Claim> {
+    fn taking(held: &Item, leaves: &[Naming], line: Line) -> Vec<Claim> {
         let spotted = leaves.iter().enumerate();
         spotted
             .flat_map(|(at, leaf)| {
@@ -96,25 +82,26 @@ impl OneEdge<'_> {
             .collect()
     }
 
-    fn declaring(&self, name: Name<'_>) -> Item {
-        let within: Vec<String> = self.current().into_iter().chain([name.text()]).collect();
-        self.source.module().rooted(Kind::Type, &self.krate(), &within)
+    fn declaring(&self, kind: Kind, name: Name<'_>) -> Claim {
+        let declared = self.opened.item(kind, &[name.text()]);
+        Claim::new(self.opened.item(Kind::Module, &[]), Relation::Declares, declared, name.line())
     }
 
-    fn holding<'node>(&self, owner: &Item, fields: impl Iterator<Item = Field<'node>>) -> Vec<Claim> {
+    fn holding<'node>(&self, name: Name<'_>, fields: impl Iterator<Item = Field<'node>>) -> Vec<Claim> {
+        let declared = self.declaring(Kind::Type, name);
+        let owner = &declared.object.clone();
         let spotted = fields.enumerate();
-        spotted
-            .flat_map(|(at, field)| {
-                let held = owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
-                let grown = Claim::new(owner.clone(), Relation::Declares, held.clone(), field.line());
-                let leaves = self.written(Kind::Type, owner, &field.ty().leaves());
-                [grown].into_iter().chain(OneEdge::taking(&held, &leaves, field.line()))
-            })
-            .collect()
+        let held = spotted.flat_map(|(at, field)| {
+            let held = owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
+            let grown = Claim::new(owner.clone(), Relation::Declares, held.clone(), field.line());
+            let leaves = self.written(Kind::Type, owner, &field.ty().leaves());
+            [grown].into_iter().chain(OneEdge::taking(&held, &leaves, field.line()))
+        });
+        [declared].into_iter().chain(held).collect()
     }
 
     fn stating(&self, within: &Within, signature: Signature<'_>) -> Vec<Claim> {
-        let owner = within.owner.clone().unwrap_or_else(|| Item::stepped(&self.krate(), Vec::new()));
+        let owner = within.owner.clone().unwrap_or_else(|| self.source.item(Kind::Crate, &[]));
         let coloured = within.colour.iter().enumerate().map(|(at, leaf)| match at {
             0 => Step::of(Kind::Trait, leaf.item.shown()),
             _argument => Step::of(Kind::Type, leaf.item.shown()),
@@ -122,7 +109,7 @@ impl OneEdge<'_> {
         let name = signature.name();
         let method = owner.stepping(coloured.chain([Step::of(Kind::Term, &name.text())]));
         let declared = Claim::new(owner.clone(), Relation::Declares, method.clone(), name.line());
-        let borne = Item::marked(&self.krate(), signature.receiver().mark());
+        let borne = self.source.item(Kind::Crate, &[]).marking(signature.receiver().mark());
         let holds = Claim::new(method.clone(), Relation::Holds, borne, name.line());
         let colour = within.colour.first().map(|_held| {
             let worn = method.marking(Mark::Coloured);
@@ -149,32 +136,31 @@ impl OneEdge<'_> {
 }
 
 impl Hooks for OneEdge<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Function, Node::Struct, Node::Enum, Node::Macro]);
+    const READS: Nodes =
+        Nodes::of(&[Node::Module, Node::Trait, Node::Impl, Node::Function, Node::Struct, Node::Enum, Node::Macro]);
+
+    fn item_trait(&mut self, item: Trait<'_>) -> Descent {
+        self.claims.gathering(vec![self.declaring(Kind::Trait, item.name())]);
+        Descent::Into
+    }
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
-        let owner = self.declaring(item.name());
-        let held = self.holding(&owner, item.fields());
-        self.claims.gathering(held);
+        self.claims.gathering(self.holding(item.name(), item.fields()));
         Descent::Into
     }
 
     fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        let owner = self.declaring(item.name());
-        let held = self.holding(&owner, item.fields());
-        self.claims.gathering(held);
+        self.claims.gathering(self.holding(item.name(), item.fields()));
         Descent::Into
     }
 
     fn module(&mut self, module: Module<'_>) -> Descent {
-        let inline = module
-            .items()
-            .map(|_items| self.current().into_iter().chain([module.name().text()]).collect::<Vec<String>>());
-        self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
+        self.opened.entered(module);
         Descent::Into
     }
 
     fn left_module(&mut self, _: Module<'_>) {
-        self.open.pop();
+        self.opened.left();
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
@@ -188,8 +174,7 @@ impl Hooks for OneEdge<'_> {
     fn function(&mut self, method: Function<'_>) -> Descent {
         let member = self.within.as_ref().filter(|_| method.held() == Held::Member);
         let within = member.filter(|open| open.owner.is_some());
-        let shown = within.filter(|open| !open.colour.is_empty() || method.visibility().reach() == Reach::Exported);
-        let stated = shown.map_or_default(|open| self.stating(open, method.signature()));
+        let stated = within.map_or_default(|open| self.stating(open, method.signature()));
         self.claims.gathering(stated);
         Descent::Into
     }
@@ -203,8 +188,7 @@ impl<'file> Lint<'file> for OneEdge<'file> {
     const HEADLINE: &'static str = "one edge between two nodes: a type has at most one method of each shape";
 
     fn new(source: &'file Source) -> OneEdge<'file> {
-        let open = vec![source.module().names().to_vec()];
-        OneEdge { source, open, within: None, claims: Gathered::default() }
+        OneEdge { source, opened: source.opened(), within: None, claims: Gathered::default() }
     }
 }
 
@@ -213,48 +197,41 @@ impl<'file> Graph<'file> for OneEdge<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
-        OneEdge::judging(afforded)
-    }
-}
-
-impl OneEdge<'_> {
-    fn judging(afforded: &Afforded<'_>) -> Vec<Finding> {
-        let grouped = afforded.owners().flat_map(|owned| {
+    fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        let grouped = graph.owners().flat_map(|owned| {
             let members = owned.members.iter();
-            members.map(move |member| {
-                BTreeMap::from([((owned.owner, afforded.shaped(member.method)), vec![member.clone()])])
-            })
+            members.map(move |member| BTreeMap::from([((owned.owner, graph.shaped(member.method)), vec![*member])]))
         });
         let shaped: BTreeMap<(Id, Shaped<Id>), Vec<Member>> = Measure::total(grouped);
         let crowded = shaped.into_iter().filter(|(_shape, members)| members.len() > 1);
         let doubled = crowded.filter(|(_shape, members)| {
-            let worn = members.iter().filter_map(|member| afforded.colour(member.method));
+            let worn = members.iter().filter_map(|member| graph.colour(member.method));
             let colours: BTreeSet<Vec<Id>> = worn.collect();
             colours.len() < members.len()
         });
-        doubled.filter_map(|((owner, _shape), members)| OneEdge::finding(afforded, owner, members)).collect()
+        doubled.filter_map(|((owner, _shape), members)| OneEdge::finding(graph, owner, members)).collect()
     }
+}
 
-    fn finding(afforded: &Afforded<'_>, owner: Id, members: Vec<Member>) -> Option<Finding> {
-        let resolved = afforded.resolved();
+impl OneEdge<'_> {
+    fn finding(graph: &Resolved, owner: Id, members: Vec<Member>) -> Option<Finding> {
         let mut ordered = members;
         ordered.sort_by_key(|member| {
-            (afforded.shown(member.method), resolved.item(member.method), Arc::clone(&member.path), member.line)
+            (graph.worn(member.method), graph.item(member.method), &graph.filing(member.file).path, member.line)
         });
         let named: Vec<String> = ordered
             .iter()
             .map(|member| {
-                let shown = afforded.shown(member.method).map_or(OneEdge::INHERENT, Item::shown);
-                let method = resolved.item(member.method).shown();
-                format!("{shown} {method} at {}:{}", member.path.display(), member.line)
+                let worn = graph.worn(member.method).map_or(OneEdge::INHERENT, Item::shown);
+                let method = graph.item(member.method).shown();
+                format!("{worn} {method} at {}:{}", graph.filing(member.file).path.display(), member.line)
             })
             .collect();
         ordered.first().map(|first| {
-            let node = resolved.item(owner);
+            let node = graph.item(owner);
             let held = node.steps().iter().find_map(|step| step.kinded(Kind::Type)).map_or(node.shown(), Step::shown);
             let problem = format_args!("{held} has {} edges of one shape: {}", named.len(), named.join(", "));
-            Found::at(first.line, problem, OneEdge::FIX).in_file(OneEdge::HEADLINE, &first.path)
+            first.line.found(problem, OneEdge::FIX).in_file(OneEdge::HEADLINE, &graph.filing(first.file).path)
         })
     }
 }

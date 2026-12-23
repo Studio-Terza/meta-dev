@@ -74,11 +74,6 @@ impl Answers {
         Wall::read(START).ok_or("the start is not a time".into())
     }
 
-    fn ran(printed: Vec<Printed>) -> Answered {
-        let each = printed.into_iter().map(|said| Ok(Ran::Succeeded(said))).collect();
-        Answered::Ran(Elapsed::default(), each)
-    }
-
     fn written() -> Commit {
         Commit::of(Prepared::written(WRITES, vec![Argument::Text(String::from(TASK))]))
     }
@@ -222,7 +217,8 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
         arguments: vec![Word::new(named.to_owned())],
         directory: File::new(Location::from("/w")),
     };
-    let ran = Answers::ran(vec![Printed::new("one".to_owned()), Printed::new("two".to_owned())]);
+    let printing = ["one", "two"].map(|said| Ok(Ran::Succeeded(Printed::new(said.to_owned()))));
+    let ran = Answered::Ran(Elapsed::default(), printing.to_vec());
     let spawned = spawn("test").heard(&answers.after, at);
     let fanned = Fanned(vec![spawn("one"), spawn("two")]).heard(&ran, at);
     let words: Vec<String> = match Fanned(vec![spawn("one"), spawn("two")]).asked(at) {

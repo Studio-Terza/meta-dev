@@ -100,38 +100,31 @@ enum Permission {
 
 impl Reply {
     pub fn uttered(&self) -> Result<Uttered, Failure> {
-        self.envelope().map_or_else(
-            || Ok(Uttered::silent(Ok(self.outcome()))),
-            |envelope| {
-                let json = Json::Compact.written(&envelope).map_err(Failure::Render)?;
-                Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(self.outcome())))
-            },
-        )
-    }
-
-    fn outcome(&self) -> Outcome {
         match self {
-            Reply::Pass(outcome) | Reply::Context { outcome, .. } => outcome.clone(),
-            Reply::Block { .. } | Reply::Deny { .. } => Outcome::Blocked,
-        }
-    }
-
-    fn envelope(&self) -> Option<Envelope<'_>> {
-        match self {
-            Reply::Pass(_) => None,
+            Reply::Pass(outcome) => Ok(Uttered::silent(Ok(outcome.clone()))),
             Reply::Block { reason } => {
-                Some(Envelope::Decided { decision: Decision::Block, reason: Reason(reason.read()) })
+                let decided = Envelope::Decided { decision: Decision::Block, reason: Reason(reason.read()) };
+                decided.uttered(Outcome::Blocked)
             }
-            Reply::Deny { reason } => Some(Envelope::Specific {
-                output: Specific::Denied {
+            Reply::Deny { reason } => {
+                let denied = Specific::Denied {
                     event: HookEvent::PreToolUse,
                     decision: Permission::Deny,
                     reason: Reason(reason.read()),
-                },
-            }),
-            Reply::Context { told, .. } => Some(Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) },
-            }),
+                };
+                Envelope::Specific { output: denied }.uttered(Outcome::Blocked)
+            }
+            Reply::Context { told, outcome } => {
+                let contextual = Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) };
+                Envelope::Specific { output: contextual }.uttered(outcome.clone())
+            }
         }
+    }
+}
+
+impl Envelope<'_> {
+    fn uttered(&self, outcome: Outcome) -> Result<Uttered, Failure> {
+        let json = Json::Compact.written(self).map_err(Failure::Render)?;
+        Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(outcome)))
     }
 }

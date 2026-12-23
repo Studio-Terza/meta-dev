@@ -7,15 +7,12 @@ use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 
-use crate::afforded::{Afforded, Shaped};
 use crate::claims::{Grain, Item, Kind, Mark, Step};
-use crate::resolved::Id;
+use crate::finding::Line;
+use crate::resolved::{Id, Member, Resolved, Shaped};
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Filed(Location);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Line(usize);
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spot(usize);
@@ -58,9 +55,17 @@ pub struct Families(Vec<Family>);
 
 #[derive(Clone, Copy, Debug)]
 struct Joint {
-    method: Id,
+    member: Member,
     owner: Id,
     gives: Id,
+}
+
+#[derive(Debug, serde::Serialize, Ours)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Standing {
+    Missed,
+    Kept(Shape),
+    Gone(Shape),
 }
 
 #[derive(Clone, Debug)]
@@ -68,14 +73,14 @@ struct Chain(Vec<Joint>);
 
 #[derive(Debug)]
 struct Pipelines<'held> {
-    afforded: &'held Afforded<'held>,
+    graph: &'held Resolved,
     read: BTreeSet<Location>,
     joints: BTreeMap<Id, Vec<Joint>>,
 }
 
 impl Families {
-    pub(crate) fn of(afforded: &Afforded<'_>) -> Families {
-        Pipelines::of(afforded).families()
+    pub(crate) fn of(graph: &Resolved) -> Families {
+        Pipelines::of(graph).families()
     }
 
     pub(crate) fn listed(&self) -> &[Family] {
@@ -88,16 +93,16 @@ impl<'held> Pipelines<'held> {
     const LEAST: usize = 2;
     const JOINT: &'static str = "::";
 
-    fn of(afforded: &'held Afforded<'held>) -> Pipelines<'held> {
-        let stepped = afforded.owners().flat_map(|owned| {
+    fn of(graph: &'held Resolved) -> Pipelines<'held> {
+        let stepped = graph.owners().flat_map(|owned| {
             owned.members.iter().filter_map(move |member| {
-                let gives = afforded.giving(member.method)?;
-                let joint = Joint { method: member.method, owner: owned.owner, gives };
+                let gives = graph.giving(member.method)?;
+                let joint = Joint { member: *member, owner: owned.owner, gives };
                 Some(BTreeMap::from([(owned.owner, vec![joint])]))
             })
         });
-        let read = afforded.resolved().read().map(|path| Location::clone(path)).collect();
-        Pipelines { afforded, read, joints: Measure::total(stepped) }
+        let read = graph.read().map(|path| Location::clone(path)).collect();
+        Pipelines { graph, read, joints: Measure::total(stepped) }
     }
 
     fn families(&self) -> Families {
@@ -130,7 +135,7 @@ impl<'held> Pipelines<'held> {
         let owners: BTreeSet<Id> = told.iter().filter_map(|chain| chain.0.first().map(|joint| joint.owner)).collect();
         let several = (owners.len() >= Pipelines::LEAST).then_some(chains)?;
         let sites: BTreeSet<Site> =
-            several.iter().flat_map(|chain| chain.0.iter()).filter_map(|joint| self.site(joint.method)).collect();
+            several.iter().flat_map(|chain| chain.0.iter()).map(|joint| self.site(&joint.member)).collect();
         let shown = shape.iter().map(|stage| stage.mapped(&|role| self.shown(role)));
         Some(Family { shape: Shape::new(shown.collect()), sites: sites.into_iter().collect() })
     }
@@ -141,32 +146,32 @@ impl<'held> Pipelines<'held> {
 
     fn inside(&self, role: &Role<Id>) -> Option<&Item> {
         let named = match role {
-            Role::Named(held) => Some(self.afforded.resolved().item(*held)),
+            Role::Named(held) => Some(self.graph.item(*held)),
             Role::Threaded(_spot) => None,
             Role::Borne(_mark) => None,
         }?;
         Some(named).filter(|item| !item.steps().is_empty())
     }
 
-    fn site(&self, method: Id) -> Option<Site> {
-        let spanned = self.afforded.spanned(method)?;
-        let path = Filed::new(Location::clone(&spanned.path));
-        Some(Site { path, start: Line::new(spanned.start), end: Line::new(spanned.end) })
+    fn site(&self, member: &Member) -> Site {
+        let path = Filed::new(Location::clone(&self.graph.filing(member.file).path));
+        let (start, end) = self.graph.spanned(member).into_inner();
+        Site { path, start, end }
     }
 
     fn keyed(&self, chain: &Chain) -> Vec<Stage<Role<Id>>> {
         let threaded = chain.threaded();
-        chain.0.iter().map(|joint| self.stage(&threaded, joint.method)).collect()
+        chain.0.iter().map(|joint| self.stage(&threaded, joint.member.method)).collect()
     }
 
     fn stage(&self, threaded: &BTreeMap<Id, Spot>, method: Id) -> Stage<Role<Id>> {
         let roled = |held: &Id| self.roled(threaded, *held);
-        let worn = self.afforded.colour(method).unwrap_or_default();
-        Stage { worn: worn.iter().map(roled).collect(), shaped: self.afforded.shaped(method).mapped(&roled) }
+        let worn = self.graph.colour(method).unwrap_or_default();
+        Stage { worn: worn.iter().map(roled).collect(), shaped: self.graph.shaped(method).mapped(&roled) }
     }
 
     fn roled(&self, threaded: &BTreeMap<Id, Spot>, held: Id) -> Role<Id> {
-        let item = self.afforded.resolved().item(held);
+        let item = self.graph.item(held);
         match (item.sole(), threaded.get(&held)) {
             (Some(mark), _spot) => Role::Borne(mark),
             (None, Some(spot)) => Role::Threaded(*spot),
@@ -183,7 +188,7 @@ impl<'held> Pipelines<'held> {
     }
 
     fn spelling(&self, held: Id) -> Spelling {
-        let item = self.afforded.resolved().item(held);
+        let item = self.graph.item(held);
         let krate = item.crated(Grain::Whole);
         let names = item.spelled(self.rooted(item).map_or(Grain::Whole, |_root| Grain::Rooted));
         let spelled = [krate.shown().to_owned()].into_iter().chain(names);
@@ -214,24 +219,27 @@ impl<Held: Ord> Stage<Held> {
 }
 
 impl Family {
-    pub(crate) const LEAST: usize = Pipelines::LEAST;
-
     pub(crate) fn sites(&self) -> &[Site] {
         &self.sites
     }
 
-    pub(crate) fn within(&self, files: &BTreeSet<&str>) -> usize {
-        self.sites.iter().filter(|site| files.iter().any(|file| site.holding(file).is_some())).count()
-    }
-
-    pub(crate) fn key(&self) -> &Shape {
-        &self.shape
+    pub(crate) fn standing(&self, covered: usize, after: &[Family], files: &BTreeSet<&str>) -> Standing {
+        let within = |family: &Family| {
+            let sited = family.sites.iter().filter(|site| files.iter().any(|file| site.holding(file).is_some()));
+            sited.count()
+        };
+        let kept = || after.iter().any(|later| later.shape == self.shape && within(later) >= Pipelines::LEAST);
+        match covered >= Pipelines::LEAST {
+            true if kept() => Standing::Kept(self.shape.clone()),
+            true => Standing::Gone(self.shape.clone()),
+            false => Standing::Missed,
+        }
     }
 }
 
 impl Site {
-    pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<usize>> {
+    pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<Line>> {
         let named = self.path.0 == Location::from(file);
-        named.then_some(self.start.0..=self.end.0)
+        named.then_some(self.start..=self.end)
     }
 }

@@ -49,4 +49,5 @@ src/lib.rs:4: Broke is exported but no other crate names it; export it when a us
 src/lib.rs:35: Marked is exported but no other crate names it; export it when a user appears
 src/lib.rs:43: Check is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
+src/lib.rs:10: Switch has 2 edges of one shape: inherent is_off at src/lib.rs:10, inherent is_on at src/lib.rs:9; keep one method per shape: merge them, or name what differs in a type or a trait
 src/lib.rs:21: Switch has 2 edges of one shape: inherent found at src/lib.rs:21, inherent witnessed at src/lib.rs:22; keep one method per shape: merge them, or name what differs in a type or a trait

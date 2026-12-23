@@ -17,12 +17,6 @@ impl<Item> Carrying<Item> {
     fn of(chunks: Vec<Option<Vec<Item>>>, carried: Vec<Item>) -> Carrying<Item> {
         Carrying { passed: Vec::new(), ahead: chunks, carried }
     }
-
-    fn settled(self) -> Vec<Option<Vec<Item>>> {
-        let Carrying { passed, ahead, carried } = self;
-        let onward = ahead.into_iter().skip(1);
-        passed.into_iter().chain([Some(carried)]).chain(onward).collect()
-    }
 }
 
 impl<Item> Frontier for Carrying<Item> {
@@ -30,14 +24,15 @@ impl<Item> Frontier for Carrying<Item> {
 
     fn stepped(self) -> Walked<Carrying<Item>, Vec<Option<Vec<Item>>>> {
         let Carrying { passed, mut ahead, carried } = self;
-        match ahead.first_mut().and_then(Option::take) {
+        let taken = ahead.first_mut().and_then(Option::take);
+        let onward = ahead.into_iter().skip(1);
+        match taken {
             Some(older) => {
                 let joined = older.into_iter().chain(carried).collect();
                 let gone = passed.into_iter().chain([None]).collect();
-                let onward = ahead.into_iter().skip(1).collect();
-                Walked::Going(Carrying { passed: gone, ahead: onward, carried: joined })
+                Walked::Going(Carrying { passed: gone, ahead: onward.collect(), carried: joined })
             }
-            None => Walked::Reached(Carrying { passed, ahead, carried }.settled()),
+            None => Walked::Reached(passed.into_iter().chain([Some(carried)]).chain(onward).collect()),
         }
     }
 }

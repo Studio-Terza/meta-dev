@@ -99,15 +99,15 @@ impl Plant {
 
 impl Filing {
     fn filed(self, planted: Planted) -> Planting {
-        planted.made(|tree, unread| match unread.whole() {
-            Some(_whole) => {
+        planted.made(|tree, unread| match unread.missed() {
+            None => {
                 let census = tree.census();
                 match Json::Compact.written(&tree) {
                     Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),
                     Err(unrendered) => Planting::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
                 }
             }
-            _failed => Planting::Ended(Ended(Err(Failure::Unbuilt))),
+            Some(_missed) => Planting::Ended(Ended(Err(Failure::Unbuilt))),
         })
     }
 }

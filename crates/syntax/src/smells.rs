@@ -4,10 +4,10 @@ use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
-use crate::cited::{Named, Placed};
+use crate::cited::Named;
 use crate::finding::Findings;
-use crate::placed::Spans;
-use crate::tree::Tree;
+use crate::placed::Placed;
+use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,15 +71,14 @@ pub(crate) struct Smelled {
 impl Smells {
     pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
-            let real = smell.path.real(tree);
-            let shown = tree.shown(&real);
+            let Spotted { real, shown } = smell.path.spotted(tree);
             let placed = smell.item.as_ref().map(|named| named.placed(tree, &real));
             let standing = match (smell.fixed, tree.below(&real).next(), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, None, _) => Standing::Gone,
-                (None, Some(_present), Some(items)) if items.lines().is_empty() => Standing::Unplaced,
+                (None, Some(_present), Some(items)) if items.is_empty() => Standing::Unplaced,
                 (None, Some(_present), items) => {
-                    let flagging = findings.flagging(&shown, items.as_ref().map(Spans::lines));
+                    let flagging = findings.flagging(&shown, items.as_deref());
                     Standing::Flagged(flagging.into_iter().map(Headline).collect())
                 }
             };

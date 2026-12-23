@@ -1,9 +1,10 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
+use syn::punctuated::Punctuated;
 use syn::{Data, DataStruct, DeriveInput, Fields, Generics, Ident, LitStr, Type};
 use variant_ports::Enumerated;
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 enum Constant {
@@ -64,36 +65,34 @@ impl Derived {
     }
 }
 
-impl<Kind> From<Input<Kind>> for Named {
-    fn from(input: Input<Kind>) -> Named {
-        let DeriveInput { ident, generics, data, .. } = input.into_inner();
-        let held = Named::held(&data, &generics);
-        Named { ident, generics, held }
+impl From<DeriveInput> for Named {
+    fn from(input: DeriveInput) -> Named {
+        let DeriveInput { ident, generics, data, .. } = input;
+        let fields = match data {
+            Data::Struct(DataStruct { fields: Fields::Unnamed(fields), .. }) => fields.unnamed,
+            Data::Struct(_) | Data::Enum(_) | Data::Union(_) => Punctuated::new(),
+        };
+        let mut parameters = generics.type_params().map(|parameter| &parameter.ident);
+        let held = parameters.find(|parameter| {
+            fields.iter().any(|field| matches!(&field.ty, Type::Path(typed) if typed.path.is_ident(*parameter)))
+        });
+        Named { held: held.cloned(), ident, generics }
     }
 }
 
-impl Expansion for Input<Op> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        Ok(Named::from(self).implementing(Derived::Op))
+impl Expansion for Op {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        Ok(Named::from(input).implementing(Derived::Op))
     }
 }
 
-impl Expansion for Input<Resource> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        Ok(Named { held: None, ..Named::from(self) }.implementing(Derived::Resource))
+impl Expansion for Resource {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        Ok(Named { held: None, ..Named::from(input) }.implementing(Derived::Resource))
     }
 }
 
 impl Named {
-    fn held(data: &Data, generics: &Generics) -> Option<Ident> {
-        let Data::Struct(DataStruct { fields: Fields::Unnamed(fields), .. }) = data else { return None };
-        let parameters = generics.type_params().map(|parameter| &parameter.ident);
-        let mut held = parameters.filter(|parameter| {
-            fields.unnamed.iter().any(|field| matches!(&field.ty, Type::Path(typed) if typed.path.is_ident(*parameter)))
-        });
-        held.next().cloned()
-    }
-
     fn implementing(&self, derived: Derived) -> TokenStream {
         let name = &self.ident;
         let (parameters, arguments, bounds) = self.generics.split_for_impl();

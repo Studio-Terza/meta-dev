@@ -3,13 +3,14 @@ use std::process::ExitCode;
 
 use ci::Cli;
 use console_ports::{Argument, Shown};
-use dispatch_ports::Call;
+use dispatch_ports::{Call, Ran, SystemShell};
 use failure_derive::Embedded;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
 use newtype_derive::{Deserialize, Newtype};
+use port_core::Run;
 use test_failure::{Embedded, Failed, Passed};
-use timer_ports::Wall;
+use timer_ports::{Timeout, Wall};
 
 use ports::Word;
 
@@ -68,22 +69,22 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
-    let ran = ports::Binary::ran(&[Word::new(String::from("unknown"))])?;
-    let err = Contents(String::from_utf8(ran.stderr)?);
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let call = Call::new(env!("CARGO_BIN_EXE_ci"), vec![String::from("unknown")], here, Timeout::new(60));
+    let run = Run::root();
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    Passed::equal(&(ran.status.code(), err.0.get(..usage.len())), &(Some(1), Some(usage)))
+    let refused = match run.port(SystemShell).ask(call)? {
+        Ran::Failed(_printed, complained) => complained.read().get(..usage.len()) == Some(usage),
+        Ran::Succeeded(_) | Ran::Overdue => false,
+    };
+    Passed::equal(&refused, &true)
 }
 
 mod ports {
     use std::ffi::OsString;
-    use std::io;
-    use std::process::{Command, Output};
 
     use console_ports::Argument;
     use newtype_derive::{Deserialize, Newtype};
-
-    #[derive(Debug)]
-    pub(crate) struct Binary;
 
     #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
@@ -91,12 +92,6 @@ mod ports {
     impl Word {
         pub(crate) fn argument(&self) -> Argument {
             Argument::new(OsString::from(self.0.clone()))
-        }
-    }
-
-    impl Binary {
-        pub(crate) fn ran(arguments: &[Word]) -> io::Result<Output> {
-            Command::new(env!("CARGO_BIN_EXE_ci")).args(arguments.iter().map(|word| &word.0)).output()
         }
     }
 }
@@ -124,7 +119,7 @@ impl Case {
                 .collect()
         };
         let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
-        let ran: Vec<Spoken> = asked.iter().flat_map(Case::calls).collect();
+        let ran: Vec<Spoken> = asked.iter().flat_map(Spoken::all).collect();
         let Some(answer) = ended else {
             return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
         };
@@ -145,17 +140,17 @@ impl Case {
         };
         (!held).then(drift)
     }
-
-    fn calls(ask: &Asked) -> Vec<Spoken> {
-        match ask {
-            Asked::Ran(calls) => calls.iter().map(Spoken::said).collect(),
-            Asked::All(asks) => asks.iter().flat_map(Case::calls).collect(),
-            _ => Vec::new(),
-        }
-    }
 }
 
 impl Spoken {
+    fn all(ask: &Asked) -> Vec<Spoken> {
+        match ask {
+            Asked::Ran(calls) => calls.iter().map(Spoken::said).collect(),
+            Asked::All(asks) => asks.iter().flat_map(Spoken::all).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     fn said(call: &Call) -> Spoken {
         Spoken::new(vec![Word::new(call.shown(Location::clone).to_string())])
     }

@@ -452,12 +452,8 @@ impl From<String> for Link {
 }
 
 impl Run {
-    pub(crate) fn id(&self) -> NonZeroU64 {
-        self.id
-    }
-
-    pub(crate) fn attempt(&self) -> NonZeroU32 {
-        self.attempt
+    pub(crate) fn made<Held>(&self, built: impl FnOnce(NonZeroU64, NonZeroU32) -> Held) -> Held {
+        built(self.id, self.attempt)
     }
 }
 

@@ -5,23 +5,35 @@ use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use file_ports::Location;
-
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::Measure;
+use proc_macro2::Span;
 
 use crate::told::Told;
 
+#[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Line(usize);
+
 #[derive(Debug)]
 pub(crate) struct Found {
-    line: usize,
+    line: Line,
     problem: String,
     fix: &'static str,
 }
 
-impl Found {
-    pub(crate) fn at(line: usize, problem: impl fmt::Display, fix: &'static str) -> Found {
-        Found { line, problem: problem.to_string(), fix }
+impl Line {
+    pub(crate) fn found(self, problem: impl fmt::Display, fix: &'static str) -> Found {
+        Found { line: self, problem: problem.to_string(), fix }
     }
+}
 
+impl From<Span> for Line {
+    fn from(span: Span) -> Line {
+        Line(span.start().line)
+    }
+}
+
+impl Found {
     pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Location>) -> Finding {
         Finding { headline, path: Arc::clone(path), found: self }
     }
@@ -38,20 +50,8 @@ pub(crate) struct Finding {
 pub(crate) struct Findings(Vec<Finding>);
 
 impl Findings {
-    pub(crate) fn found(
-        headline: &'static str,
-        path: &Arc<Location>,
-        found: impl IntoIterator<Item = Found>,
-    ) -> Findings {
-        Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
-    }
-
-    pub(crate) fn held(found: impl IntoIterator<Item = Finding>) -> Findings {
-        Findings(found.into_iter().collect())
-    }
-
-    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
-        let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
+    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<&'static str> {
+        let within = |line: Line| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging =
             self.0.iter().filter(|finding| finding.path.under(place).is_some() && within(finding.found.line));
         flagging.map(|finding| finding.headline).collect()
@@ -83,9 +83,9 @@ impl Findings {
     }
 }
 
-impl From<Vec<Finding>> for Findings {
-    fn from(found: Vec<Finding>) -> Findings {
-        Findings(found)
+impl FromIterator<Finding> for Findings {
+    fn from_iter<Found: IntoIterator<Item = Finding>>(found: Found) -> Findings {
+        Findings(found.into_iter().collect())
     }
 }
 

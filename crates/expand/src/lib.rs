@@ -12,4 +12,4 @@ pub mod step;
 pub mod store;
 pub mod tree;
 
-pub use expanded::{Expansion, Input};
+pub use expanded::Expansion;

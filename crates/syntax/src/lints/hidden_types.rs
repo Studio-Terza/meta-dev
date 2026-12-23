@@ -16,8 +16,7 @@ impl Hooks for HiddenTypes {
 
     fn alias(&mut self, alias: Alias<'_>) -> Descent {
         let name = alias.name();
-        self.found.gathering(vec![Found::at(
-            name.line(),
+        self.found.gathering(vec![name.line().found(
             format_args!("type {} renames a type", name.text()),
             "name the type itself, or make the alias a newtype",
         )]);
@@ -42,6 +41,6 @@ impl<'file> Telling<'file> for HiddenTypes {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(HiddenTypes::HEADLINE, source.shown(), self.found)
+        source.flagged(HiddenTypes::HEADLINE, self.found)
     }
 }

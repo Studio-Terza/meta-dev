@@ -61,7 +61,7 @@ impl Opened {
     }
 
     pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
-        self.settled(|connected| batch.written(connected))
+        self.settled(|connection| batch.written(&mut Connected::over(connection)))
     }
 
     fn configured(connection: Connection) -> Result<Opened, StoreFailure> {
@@ -72,8 +72,7 @@ impl Opened {
     }
 
     fn stamped(self, schema: Stamped) -> Result<Opened, StoreFailure> {
-        self.settled(|connected| {
-            let connection = connected.connection();
+        self.settled(|connection| {
             connection.execute_batch(schema.sql).map_err(Unbuilt::from)?;
             connection.pragma_update(None, Self::STAMP, schema.stamp).map_err(Unbuilt::from)?;
             Ok::<(), StoreFailure>(())
@@ -83,11 +82,11 @@ impl Opened {
 
     fn settled<Done, Failure: From<StoreFailure>>(
         &self,
-        writing: impl FnOnce(&mut Connected<'_>) -> Result<Done, Failure>,
+        writing: impl FnOnce(&Connection) -> Result<Done, Failure>,
     ) -> Result<Done, Failure> {
         let transaction =
             self.connection.unchecked_transaction().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
-        let written = writing(&mut Connected::over(&transaction))?;
+        let written = writing(&transaction)?;
         transaction.commit().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
         Ok(written)
     }

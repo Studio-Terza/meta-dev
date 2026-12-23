@@ -705,7 +705,7 @@ item = "no_dyn"
 owner = "413f2ef8-729c-434c-bc86-827630313dbb"
 words = "spawning processes is sus"
 path = "crates/syntax/src/lints.rs"
-item = "process_starters"
+item = "port_claims"
 
 [[smell]]
 owner = "0ba104e9-ee62-43d7-8105-9d490f06efd4"

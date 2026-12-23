@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
+use pipeline::Measure;
 use rayon::prelude::*;
 use syn::Macro;
 use syn::visit::{self, Visit};
 
-use crate::afforded::Afforded;
 use crate::budget::{Budget, TestBudget};
 
 use crate::claims::{Claimed, Claims};
@@ -15,8 +15,8 @@ use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HiddenTypes, MarkerHomes, ModuleCycles,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi, OneEdge, PortClaims, PortModel,
-    ProcessStarters, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts,
-    TestOnlyFacts, TestPaths, TraitBoundParams, TypeShape, VecOutParams,
+    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
+    TraitBoundParams, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::resolved::Resolved;
@@ -116,10 +116,10 @@ impl<Walked: Hooks> Pausable<Walked> {
 }
 
 impl<'file> Walker<'file> {
-    pub(crate) fn walked(source: &'file Source, file: &syn::File) -> Lineup<'file> {
+    pub(crate) fn facts(source: &'file Source, file: &syn::File, spent: &mut Spent) -> Facts {
         let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0, reading: Reading::Open };
-        walker.visit_file(file);
-        walker.lineup
+        spent.timed(Stage::Visit, || walker.visit_file(file));
+        walker.lineup.facts(source, spent)
     }
 
     pub(crate) fn headlines() -> Vec<&'static str> {
@@ -216,18 +216,14 @@ macro_rules! lineup {
                 }
             }
 
-            pub(crate) fn facts(self, source: &$life Source, spent: &mut Spent) -> Facts {
+            fn facts(self, source: &$life Source, spent: &mut Spent) -> Facts {
                 let Lineup { $($lint,)* $($graphed,)* $($stating,)* $($report,)* } = self;
                 let held = spent.timed(Stage::State, || {
                     [$(Graph::claimed(&$graphed.lint, source),)* $(Graph::claimed(&$stating.lint, source),)*]
                 });
                 spent.timed(Stage::Claim, || {
-                    let claims = Claims::of(held.into_iter().flat_map(Claims::into_held));
-                    let read = source.place().read();
-                    let own = source.own_crate();
-                    let claimed = Claimed::at(source.shown(), &source.package().crate_name(), read, own, claims);
                     Facts {
-                        claimed,
+                        claimed: source.claimed(Claims::total(held)),
                         $($lint: $lint.lint.fact(source),)*
                         $($graphed: $graphed.lint.fact(source),)*
                         $($report: $report.lint.fact(source),)*
@@ -281,22 +277,21 @@ macro_rules! lineup {
                 Resolved::of(&self.claimed, spent)
             }
 
-            pub(crate) fn judged<$life>(afforded: &Afforded<'_>, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+            pub(crate) fn judged<$life>(graph: &Resolved, packages: &$life [Arc<Package>]) -> Vec<Finding> {
                 let judges = [
                     $(Judge::reading(<$reads as Graph<$life>>::judged),)*
                     $(Judge::reading(<$states as Graph<$life>>::judged),)*
                     $(Judge::reading(<$judge>::judged),)*
                 ];
-                judges.par_iter().flat_map_iter(|judge| judge.judged(afforded, packages)).collect()
+                judges.par_iter().flat_map_iter(|judge| judge.judged(graph, packages)).collect()
             }
 
-            pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
+            pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Findings {
                 let Facts { $($lint,)* $($graphed,)* .. } = self;
-                let held = [
+                Findings::total([
                     $(Fact::findings($lint, packages),)*
                     $(Fact::findings($graphed, packages),)*
-                ];
-                held.into_iter().flatten().collect()
+                ])
             }
         }
 
@@ -441,7 +436,6 @@ nodes!(walker {
         named_lifetimes: NamedLifetimes => Findings,
         type_shape: TypeShape => Findings,
         expression_flow: ExpressionFlow => Findings,
-        process_starters: ProcessStarters => Findings,
         bare_values: BareValues<'file> => Findings,
         no_dyn: NoDyn => Findings,
         derives_only: DerivesOnly => Findings,

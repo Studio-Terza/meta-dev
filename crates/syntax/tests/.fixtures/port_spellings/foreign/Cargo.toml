@@ -1,7 +1,5 @@
 [package]
-name = "starters"
-
-[workspace]
+name = "foreign"
 
 [lib]
 test = false

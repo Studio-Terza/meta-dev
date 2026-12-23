@@ -5,7 +5,7 @@ use syn::punctuated::Punctuated;
 use syn::{Attribute, Meta, MetaList, Token};
 
 use crate::ignored::Ignored;
-use crate::known::Known;
+use crate::known::{Known, Role};
 use crate::tokens::Tokens;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,7 +16,10 @@ pub(crate) enum Gate {
 
 impl Gate {
     pub(crate) fn of(attributes: &[Attribute]) -> Gate {
-        attributes.iter().map(Gate::of_attribute).find(|gate| *gate == Gate::Skipped).unwrap_or(Gate::Entered)
+        let conditional = attributes.iter().filter(|candidate| Known::of(candidate.path()) == Some(Known::Cfg));
+        let conditions = conditional.filter_map(|cfg| cfg.parse_args::<Meta>().ignoring(Ignored::Unparsed));
+        let mut gates = conditions.map(|condition| Gate::of_condition(&condition));
+        gates.find(|gate| *gate == Gate::Skipped).unwrap_or(Gate::Entered)
     }
 
     pub(crate) fn only(self, wanted: Gate) -> Option<Gate> {
@@ -27,16 +30,9 @@ impl Gate {
         self.only(Gate::Entered).map_or(Gate::Skipped, |_entered| inner)
     }
 
-    fn of_attribute(attribute: &Attribute) -> Gate {
-        Some(attribute)
-            .filter(|candidate| Known::sole(candidate.path()) == Some(Known::Cfg))
-            .and_then(|cfg| cfg.parse_args::<Meta>().ignoring(Ignored::Unparsed))
-            .map_or(Gate::Entered, |condition| Gate::of_condition(&condition))
-    }
-
     fn of_condition(condition: &Meta) -> Gate {
         match condition {
-            Meta::Path(path) => match Known::sole(path) {
+            Meta::Path(path) => match Known::of(path) {
                 Some(Known::Test) => Gate::Skipped,
                 Some(_) | None => Gate::Entered,
             },
@@ -57,7 +53,7 @@ impl Gate {
     }
 
     fn deciding(list: &MetaList) -> Option<Gate> {
-        match Known::sole(&list.path)? {
+        match Known::of(&list.path)? {
             Known::All => Some(Gate::Skipped),
             Known::Any => Some(Gate::Entered),
             _other => None,
@@ -69,12 +65,8 @@ impl Gate {
 pub(crate) struct TestMark;
 
 impl TestMark {
-    pub(crate) fn on(attribute: &Attribute) -> Option<&Attribute> {
-        Known::last(attribute.path()).and_then(Known::testing).map(|_marked| attribute)
-    }
-
     pub(crate) fn among(attributes: &[Attribute]) -> Option<&Attribute> {
-        attributes.iter().find_map(TestMark::on)
+        attributes.iter().find(|marked| Known::of(marked.path()).and_then(Known::role) == Some(Role::Testing))
     }
 
     pub(crate) fn written(tokens: TokenStream) -> Vec<Attribute> {

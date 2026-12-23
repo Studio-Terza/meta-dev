@@ -71,6 +71,7 @@ enum Gathered {
 struct Reading {
     #[asks]
     reads: Vec<Read>,
+    files: [File; 3],
     suites: Suites,
 }
 
@@ -89,11 +90,8 @@ impl Suites {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), suites: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 3] {
-        [self.limits.clone(), self.metadata.clone(), self.artifacts.clone()]
+        let files = [self.limits.clone(), self.metadata.clone(), self.artifacts.clone()];
+        Reading { reads: File::reads(&files), files, suites: self }.driven(tape)
     }
 
     fn running(&self, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
@@ -120,8 +118,8 @@ impl Suites {
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gathered {
-        let Reading { suites, .. } = state;
-        match File::texts(suites.inputs(), read).and_then(|texts| suites.running(texts)) {
+        let Reading { files, suites, .. } = state;
+        match File::texts(files, read).and_then(|texts| suites.running(texts)) {
             Ok(running) => running.following(),
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }

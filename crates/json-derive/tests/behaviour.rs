@@ -34,18 +34,14 @@ impl Writing {
         Line { word: Word::new(String::from("a line")), at: Count::new(7) }
     }
 
-    fn ours<Value: Provenance<Origin = Ours>>(value: Value) -> Value {
-        value
-    }
-
-    fn foreign<Value: Provenance<Origin = Foreign>>(value: Value) -> Value {
+    fn from<Origin, Value: Provenance<Origin = Origin>>(value: Value) -> Value {
         value
     }
 }
 
 #[test]
 fn a_type_derived_ours_is_written_as_json_by_a_port_that_only_writes_what_we_wrote() {
-    let written = Writing::written(&Writing::ours(Writing::line()));
+    let written = Writing::written(&Writing::from::<Ours, Line>(Writing::line()));
     let said = Shown::new(String::from(Writing::WRITTEN));
     assert!(written.is_ok_and(|shown| shown == said));
 }
@@ -53,5 +49,5 @@ fn a_type_derived_ours_is_written_as_json_by_a_port_that_only_writes_what_we_wro
 #[test]
 fn a_type_derived_foreign_is_marked_as_a_value_that_arrived_from_elsewhere() {
     let numbered = Numbered(Count::new(7));
-    assert_eq!(Writing::foreign(numbered), numbered);
+    assert_eq!(Writing::from::<Foreign, Numbered>(numbered), numbered);
 }

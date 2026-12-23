@@ -11,7 +11,7 @@ use crate::source::Source;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub(crate) struct QueryFacts {
-    queries: BTreeSet<String>,
+    pub queries: BTreeSet<String>,
 }
 
 #[derive(Debug, Default)]
@@ -20,10 +20,6 @@ pub(crate) struct StoreQueries {
 }
 
 impl QueryFacts {
-    pub(crate) fn queries(&self) -> &BTreeSet<String> {
-        &self.queries
-    }
-
     pub(crate) fn asked(&mut self) -> QueryFacts {
         QueryFacts { queries: mem::take(&mut self.queries) }
     }
@@ -37,7 +33,7 @@ impl Hooks for StoreQueries {
         let written = listed.filter_map(|tokens| {
             tokens.trees().into_iter().find_map(|tree| match tree {
                 Token::Literal(literal) => literal.text(),
-                Token::Word(_) | Token::Mark(_) | Token::Group(_) => None,
+                Token::Word(_) | Token::Mark(_) | Token::Group => None,
             })
         });
         self.queries.joining(written.collect());

@@ -89,3 +89,8 @@ alpha/src/lib.rs:195: Loader is exported but no other crate names it; export it 
 alpha/src/lib.rs:197: Lines is exported but no other crate names it; export it when a user appears
 alpha/src/lib.rs:199: Words is exported but no other crate names it; export it when a user appears
 beta/src/lib.rs:6: Total is exported but no other crate names it; export it when a user appears
+one edge between two nodes: a type has at most one method of each shape:
+beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/lib.rs:31, inherent sweep at beta/src/lib.rs:19; keep one method per shape: merge them, or name what differs in a type or a trait
+no type spills its fields: no affordance of a type returns the type one of its fields holds:
+beta/src/lib.rs:19: sweep hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+beta/src/lib.rs:31: shown hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

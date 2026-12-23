@@ -77,6 +77,9 @@ struct Reaching {
 }
 
 #[derive(Debug)]
+struct Edges<Walked>(BTreeMap<Walked, BTreeSet<Walked>>);
+
+#[derive(Debug)]
 struct Walking<Walked: Ord> {
     seen: BTreeSet<Walked>,
     next: BTreeSet<Walked>,
@@ -109,10 +112,8 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
-        let named: Vec<String> = reached.crates().iter().map(Crate::to_string).collect();
-        let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
-        Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
+        Ok(Text::new(Shown::said(StepOutput::new(name, reached.spelled()?)).read().to_owned()))
     }
 }
 
@@ -173,10 +174,10 @@ impl Metadata {
     }
 
     fn risen(&self, changed: BTreeSet<Crate>) -> BTreeSet<Crate> {
-        Walking::reached(changed, self.upward())
+        self.upward().reached(changed)
     }
 
-    fn upward(&self) -> BTreeMap<Crate, BTreeSet<Crate>> {
+    fn upward(&self) -> Edges<Crate> {
         let dependents = self.membered().flat_map(|member| {
             member
                 .dependencies
@@ -184,17 +185,17 @@ impl Metadata {
                 .filter(|dependency| dependency.path.is_some())
                 .map(|dependency| (dependency.name.clone(), member.name.clone()))
         });
-        Measure::total(
+        Edges(Measure::total(
             dependents.map(|(dependency, dependent)| BTreeMap::from([(dependency, BTreeSet::from([dependent]))])),
-        )
+        ))
     }
 
     fn closures(&self) -> BTreeMap<Crate, BTreeSet<Id>> {
-        let edges: BTreeMap<Id, BTreeSet<Id>> =
-            self.resolve.nodes.iter().map(|node| (node.id.clone(), node.dependencies.clone())).collect();
+        let nodes = self.resolve.nodes.iter().map(|node| (node.id.clone(), node.dependencies.clone()));
+        let edges = Edges(nodes.collect());
         self.membered()
             .map(|member| {
-                let resolved = Walking::reached(BTreeSet::from([member.id.clone()]), edges.clone());
+                let resolved = edges.reached(BTreeSet::from([member.id.clone()]));
                 let outside = resolved.into_iter().filter(|id| !self.workspace_members.contains(id)).collect();
                 (member.name.clone(), outside)
             })
@@ -216,10 +217,10 @@ impl Metadata {
     }
 }
 
-impl<Walked: Clone + Ord> Walking<Walked> {
-    fn reached(start: BTreeSet<Walked>, edges: BTreeMap<Walked, BTreeSet<Walked>>) -> BTreeSet<Walked> {
-        let levels: Vec<Depth> = (0..edges.len()).map(Depth).collect();
-        Walk::stepped(Walking { seen: start.clone(), next: start, edges }, levels).seen
+impl<Walked: Clone + Ord> Edges<Walked> {
+    fn reached(&self, start: BTreeSet<Walked>) -> BTreeSet<Walked> {
+        let levels: Vec<Depth> = (0..self.0.len()).map(Depth).collect();
+        Walk::stepped(Walking { seen: start.clone(), next: start, edges: self.0.clone() }, levels).seen
     }
 }
 
@@ -236,11 +237,13 @@ impl<Walked: Clone + Ord> Stepping for Walking<Walked> {
 impl Reached {
     const EVERY: &'static str = "cone: the base metadata is unread, so every crate is checked";
 
-    pub(crate) fn crates(&self) -> BTreeSet<Crate> {
-        match self {
-            Reached::Every { every, .. } => every.clone(),
-            Reached::Crates { changed, depended } => changed.iter().chain(depended.keys()).cloned().collect(),
-        }
+    fn spelled(&self) -> Result<OutputValue, Failure> {
+        let reached: BTreeSet<&Crate> = match self {
+            Reached::Every { every, .. } => every.iter().collect(),
+            Reached::Crates { changed, depended } => changed.iter().chain(depended.keys()).collect(),
+        };
+        let spelled = reached.into_iter().map(Crate::to_string).collect::<Vec<String>>().join(" ");
+        OutputValue::try_new(spelled).map_err(Failure::Unassigned)
     }
 
     fn annotation(&self) -> Result<Annotation, Failure> {

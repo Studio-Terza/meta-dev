@@ -44,18 +44,20 @@ impl SystemShell {
     const SLICE: Timeout = Timeout::new(60);
 
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
-        match call.output() {
-            Output::Captured => SystemShell::started(call, [Stdio::piped(), Stdio::piped()]).map(Launched::Running),
-            Output::Inherited => {
-                SystemShell::started(call, [Stdio::inherit(), Stdio::inherit()]).map(Launched::Running)
+        call.commanded(|output, mut command| match output {
+            Output::Captured => {
+                SystemShell::started(call, command.stdout(Stdio::piped()).stderr(Stdio::piped())).map(Launched::Running)
             }
-            Output::Detached => SystemShell::detached(call).map(Launched::Detached),
-        }
+            Output::Inherited => {
+                let inherited = command.stdout(Stdio::inherit()).stderr(Stdio::inherit());
+                SystemShell::started(call, inherited).map(Launched::Running)
+            }
+            Output::Detached => SystemShell::detached(command).map(Launched::Detached),
+        })
     }
 
-    fn detached(call: &Call) -> Result<Ran, DispatchFailure> {
-        let child = call
-            .commanded()
+    fn detached(mut command: Command) -> Result<Ran, DispatchFailure> {
+        let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -64,10 +66,9 @@ impl SystemShell {
         Ok(Ran::Succeeded(Printed::new(child.id().to_string())))
     }
 
-    fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
+    fn started(call: &Call, command: &mut Command) -> Result<Running, DispatchFailure> {
         let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
-        let mut child =
-            call.commanded().stdin(input).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
+        let mut child = command.stdin(input).spawn().map_err(DispatchFailure::Spawn)?;
         call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);

@@ -1,14 +1,11 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::iter;
-use std::slice;
 use std::sync::Arc;
 
 use pipeline::Gathered;
 
-use crate::afforded::Afforded;
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Relation};
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Finding, Findings, Found, Line};
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Enum, Function, Held, Impl, Name, Segment, Signature, Struct, Type, TypePath};
@@ -16,24 +13,11 @@ use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Named {
-    crate_name: String,
-    name: String,
-}
-
-#[derive(Debug)]
-pub(crate) enum OutcomeFact {
-    Bare(Finding),
-    Optional { failure: Named, function: String, line: usize },
-    Failure(Named),
-    Declared(Named),
-}
-
 #[derive(Debug)]
 pub(crate) struct BareOutcomes<'file> {
     source: &'file Source,
-    facts: Gathered<OutcomeFact>,
+    found: Gathered<Found>,
+    claims: Gathered<Claim>,
     signed: Option<Signed>,
 }
 
@@ -98,30 +82,29 @@ impl BareOutcomes<'_> {
         "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
 
-    fn shaped(&self, signature: Signature<'_>) -> Option<OutcomeFact> {
+    fn shaped(&mut self, signature: Signature<'_>) {
         let name = signature.name();
+        let bare = |shown: &str| name.line().found(format_args!("fn {} -> {shown}", name.text()), BareOutcomes::FIX);
         match Shape::of(signature.output()) {
-            Shape::Flag => Some(self.bare(name.line(), format_args!("fn {} -> bool", name.text()), BareOutcomes::FIX)),
-            Shape::Unit => {
-                Some(self.bare(name.line(), format_args!("fn {} -> Result<(), _>", name.text()), BareOutcomes::FIX))
-            }
+            Shape::Flag => self.found.gathering(vec![bare("bool")]),
+            Shape::Unit => self.found.gathering(vec![bare("Result<(), _>")]),
             Shape::Optional(failure) => {
-                Some(OutcomeFact::Optional { failure: self.named(failure), function: name.text(), line: name.line() })
+                let function = self.source.item(Kind::Term, &[name.text()]);
+                let returned = self.source.item(Kind::Type, &[failure.text()]);
+                self.claims.gathering(vec![Claim::new(function, Relation::Returns, returned, name.line())]);
             }
-            Shape::Valued => None,
+            Shape::Valued => {}
         }
     }
 
-    fn bare(&self, line: usize, problem: impl fmt::Display, fix: &'static str) -> OutcomeFact {
-        OutcomeFact::Bare(Found::at(line, problem, fix).in_file(BareOutcomes::HEADLINE, self.source.shown()))
-    }
-
-    fn named(&self, ident: Name<'_>) -> Named {
-        Named { crate_name: self.source.package().crate_name(), name: ident.text() }
+    fn failure(&self, ident: Name<'_>) -> Claim {
+        let mark = self.source.item(Kind::Crate, &[]).marking(Mark::Failure);
+        Claim::new(self.source.item(Kind::Type, &[ident.text()]), Relation::Holds, mark, Line::default())
     }
 
     fn declared(&mut self, ident: Name<'_>) -> Descent {
-        self.facts.gathering(vec![OutcomeFact::Declared(self.named(ident))]);
+        let named = self.source.item(Kind::Type, &[ident.text()]);
+        self.claims.gathering(vec![self.source.states(Relation::Declares, named, Line::default())]);
         Descent::Into
     }
 }
@@ -134,8 +117,8 @@ impl Hooks for BareOutcomes<'_> {
         let failure = implemented
             .filter(|last| *last == Shape::ERROR)
             .and_then(|_| item.ty().last())
-            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
-        self.facts.gathering(Vec::from_iter(failure));
+            .map(|failure| self.failure(failure.name()));
+        self.claims.gathering(Vec::from_iter(failure));
         self.signed = Some(implemented.map_or(Signed::Ours, |_| Signed::Theirs));
         Descent::Into
     }
@@ -143,7 +126,7 @@ impl Hooks for BareOutcomes<'_> {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let enclosing = self.signed.filter(|_| function.held() == Held::Member);
         let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
-        self.facts.gathering(Vec::from_iter(ours.and_then(|signature| self.shaped(signature))));
+        ours.map_or_default(|signature| self.shaped(signature));
         Descent::Into
     }
 
@@ -154,12 +137,13 @@ impl Hooks for BareOutcomes<'_> {
             .filter(|segment| segment.name() == Shape::RESULT)
             .and(arguments().nth(1))
             .and_then(Type::last)
-            .map(|failure| OutcomeFact::Failure(self.named(failure.name())));
+            .map(|failure| self.failure(failure.name()));
         let unit = arguments().next().and_then(Type::tuple).filter(|tuple| tuple.width() == 0);
         let option = last.filter(|segment| segment.name() == Shape::OPTION).and(unit).and(last);
-        let presence = option
-            .map(|segment| self.bare(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
-        self.facts.gathering(failure.into_iter().chain(presence).collect());
+        let presence =
+            option.map(|segment| segment.name().line().found("Option<()>, a bool in disguise", BareOutcomes::WITNESS));
+        self.found.gathering(Vec::from_iter(presence));
+        self.claims.gathering(Vec::from_iter(failure));
         Descent::Into
     }
 
@@ -176,49 +160,25 @@ impl<'file> Lint<'file> for BareOutcomes<'file> {
     const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
     fn new(source: &'file Source) -> BareOutcomes<'file> {
-        BareOutcomes { source, facts: Gathered::default(), signed: None }
+        BareOutcomes { source, found: Gathered::default(), claims: Gathered::default(), signed: None }
     }
 }
 
 impl<'file> Telling<'file> for BareOutcomes<'file> {
     type Fact = Findings;
 
-    fn fact(self, _: &'file Source) -> Findings {
-        let bare = self.facts.into_iter().filter_map(|fact| match fact {
-            OutcomeFact::Bare(finding) => Some(finding),
-            OutcomeFact::Optional { .. } | OutcomeFact::Failure(_) | OutcomeFact::Declared(_) => None,
-        });
-        Findings::held(bare)
+    fn fact(self, source: &'file Source) -> Findings {
+        source.flagged(BareOutcomes::HEADLINE, self.found)
     }
 }
 
 impl<'file> Graph<'file> for BareOutcomes<'file> {
-    fn claimed(&self, source: &'file Source) -> Claims {
-        let krate = source.package().crate_name();
-        let file = Item::file(&krate, source.shown());
-        let held = self.facts.iter().filter_map(|fact| match fact {
-            OutcomeFact::Optional { failure, function, line } => {
-                let named = Item::of(Kind::Term, &krate, slice::from_ref(function));
-                Some(Claim::new(named, Relation::Returns, failure.item(), *line))
-            }
-            OutcomeFact::Failure(named) => {
-                let mark = Item::marked(&named.crate_name, Mark::Failure);
-                Some(Claim::new(named.item(), Relation::Holds, mark, 0))
-            }
-            OutcomeFact::Declared(named) => Some(Claim::new(file.clone(), Relation::Declares, named.item(), 0)),
-            OutcomeFact::Bare(_) => None,
-        });
-        Claims::of(held)
+    fn claimed(&self, _source: &'file Source) -> Claims {
+        Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
-        BareOutcomes::judging(afforded.resolved())
-    }
-}
-
-impl Named {
-    fn item(&self) -> Item {
-        Item::of(Kind::Type, &self.crate_name, slice::from_ref(&self.name))
+    fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        BareOutcomes::judging(graph)
     }
 }
 

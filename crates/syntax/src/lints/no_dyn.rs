@@ -1,6 +1,6 @@
 use pipeline::Gathered;
 
-use crate::finding::Found;
+use crate::finding::{Found, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Macro, TraitObject};
@@ -11,8 +11,8 @@ pub(crate) struct NoDyn {
 }
 
 impl NoDyn {
-    fn flagged(line: usize) -> Found {
-        Found::at(line, "dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
+    fn flagged(line: Line) -> Found {
+        line.found("dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
     }
 }
 

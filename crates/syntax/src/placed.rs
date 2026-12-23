@@ -2,52 +2,48 @@ use std::ops::RangeInclusive;
 
 use file_ports::Location;
 use invariants::Ignoring;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{ImplItem, Item, TraitItem, Type};
 
-use crate::cited::{Named, Placed};
+use crate::cited::Named;
+use crate::finding::Line;
 use crate::ignored::Ignored;
 use crate::tokens::Tokens;
-use crate::tree::Tree;
+use crate::tree::{Spotted, Tree};
 
-#[derive(Debug)]
-pub(crate) struct Spans(Vec<RangeInclusive<usize>>);
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Placed(Location);
 
 #[derive(Debug)]
 struct Placing<'name> {
     name: &'name Named,
-    spans: Vec<RangeInclusive<usize>>,
-}
-
-impl Named {
-    pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Spans {
-        let mut placing = Placing { name: self, spans: Vec::new() };
-        let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
-        parsed.map_or_default(|file| placing.visit_file(&file));
-        Spans(placing.spans)
-    }
+    spans: Vec<RangeInclusive<Line>>,
 }
 
 impl Placed {
-    pub(crate) fn real(&self, tree: &Tree) -> Location {
-        self.under(tree.root())
+    pub(crate) fn spotted(&self, tree: &Tree) -> Spotted {
+        tree.spotted(&self.0)
     }
 }
 
-impl Spans {
-    pub(crate) fn lines(&self) -> &[RangeInclusive<usize>] {
-        &self.0
+impl Named {
+    pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Vec<RangeInclusive<Line>> {
+        let mut placing = Placing { name: self, spans: Vec::new() };
+        let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
+        parsed.map_or_default(|file| placing.visit_file(&file));
+        placing.spans
     }
 }
 
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
         let span = whole.span();
-        let matched = ident.filter(|named| *named == self.name.read());
-        self.spans.joining(Vec::from_iter(matched.map(|_| span.start().line..=span.end().line)));
+        let matched = ident.and_then(|named| self.name.names(named));
+        self.spans.joining(Vec::from_iter(matched.map(|_| Line::from(span)..=Line::new(span.end().line))));
     }
 
     fn last(written: &Type) -> Option<&Ident> {
@@ -73,7 +69,7 @@ impl<'ast> Visit<'ast> for Placing<'_> {
             Item::Union(named) => Some(&named.ident),
             Item::Impl(block) => {
                 let traited = block.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-                let ty = Placing::last(&block.self_ty).filter(|ident| *ident == self.name.read());
+                let ty = Placing::last(&block.self_ty).filter(|ident| self.name.names(ident).is_some());
                 ty.or(traited.map(|segment| &segment.ident))
             }
             _ => None,

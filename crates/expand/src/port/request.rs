@@ -4,7 +4,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Token, Type, parenthesized};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Request;
@@ -275,9 +275,8 @@ impl Parse for Answering {
     }
 }
 
-impl Expansion for Input<Request> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input: DeriveInput = self.into_inner();
+impl Expansion for Request {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let requested = Request::requested(&input.attrs)?;
         let program = requested.program.as_ref().ok_or_else(|| Error::new_spanned(name, Request::UNPROGRAMMED))?;

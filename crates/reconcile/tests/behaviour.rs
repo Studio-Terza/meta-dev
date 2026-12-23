@@ -63,10 +63,10 @@ struct Fixtures {
 }
 
 impl<T> Lanes<T> {
-    fn at(&self, lane: Lane) -> &T {
+    fn made<Held>(&self, lane: Lane, built: impl FnOnce(&T) -> Held) -> Held {
         match lane {
-            Lane::One => &self.one,
-            Lane::Two => &self.two,
+            Lane::One => built(&self.one),
+            Lane::Two => built(&self.two),
         }
     }
 }
@@ -118,31 +118,26 @@ impl Fixtures {
         })
     }
 
-    fn head(&self, head: Head) -> CommitSha {
+    fn placed<Held>(&self, lane: Lane, head: Head, built: impl FnOnce(PullNumber, Branch, CommitSha) -> Held) -> Held {
         let [old, new, other] = self.heads;
-        match head {
+        let sha = match head {
             Head::Old => old,
             Head::New => new,
             Head::Other => other,
-        }
+        };
+        built(lane.number(), self.branches.made(lane, Branch::clone), sha)
     }
 
-    fn pull(&self, lane: Lane, opening: Opening) -> Pull {
-        let branch = self.branches.at(lane).clone();
-        Pull { number: lane.number(), branch, head: self.head(opening.head), merge: opening.merge }
+    fn pull(&self, lane: Lane, Opening { head: at, merge }: Opening) -> Pull {
+        self.placed(lane, at, |number, branch, head| Pull { number, branch, head, merge })
     }
 
     fn observed(&self, openings: &[Opening], ran: &[Ran]) -> Observed {
         let pulls = Lane::VARIANTS.iter().zip(openings).map(|(lane, opening)| self.pull(*lane, *opening));
         let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
-        let runs = ids.zip(ran).map(|(id, seeded)| Run {
-            id,
-            branch: self.branches.at(seeded.lane).clone(),
-            head: self.head(seeded.head),
-            workflow: seeded.workflow,
-            attempt: seeded.attempt,
-            status: seeded.status,
-            since: seeded.since,
+        let runs = ids.zip(ran).map(|(id, seeded)| {
+            let Ran { lane, head: at, workflow, attempt, status, since } = *seeded;
+            self.placed(lane, at, |_number, branch, head| Run { id, branch, head, workflow, attempt, status, since })
         });
         Observed {
             pulls: pulls.collect(),
@@ -156,13 +151,13 @@ impl Fixtures {
         }
     }
 
-    fn landed(&self, lane: Lane, head: Head) -> Landed {
-        Landed { number: lane.number(), branch: self.branches.at(lane).clone(), head: self.head(head), merged: None }
+    fn landed(&self, lane: Lane, at: Head) -> Landed {
+        self.placed(lane, at, |number, branch, head| Landed { number, branch, head, merged: None })
     }
 
-    fn checkout(&self, lane: Lane, head: Head) -> Checkout {
-        let path = Location::from(format!("wt-{lane:?}-{head:?}"));
-        Checkout { path, branch: self.branches.at(lane).clone(), head: self.head(head) }
+    fn checkout(&self, lane: Lane, at: Head) -> Checkout {
+        let path = Location::from(format!("wt-{lane:?}-{at:?}"));
+        self.placed(lane, at, |_number, branch, head| Checkout { path, branch, head })
     }
 
     fn removal(&self, lane: Lane, head: Head) -> Removal {
@@ -185,7 +180,7 @@ impl Fixtures {
         let moved = |open: Pull| {
             let updated =
                 plan.updates.iter().filter(|updated| **updated == open.number).find_map(|updated| Lane::of(*updated));
-            match updated.map(|lane| *self.updated.at(lane)) {
+            match updated.map(|lane| self.updated.made(lane, |head| *head)) {
                 Some(head) => Pull { head, merge: Mergeable::Clean, ..open },
                 None => open,
             }
@@ -205,7 +200,7 @@ impl Fixtures {
             runs: ran,
             escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
             held,
-            main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
+            main: tips.map(|lane| self.merged.made(lane, |head| *head)).next_back().or(main),
             installed: plan.install.and_then(|head| Versioned::read(&head.to_string())).or(installed),
             checkouts: checkouts.into_iter().filter(|kept| !removed(kept)).collect(),
         }
@@ -216,7 +211,7 @@ impl Fixtures {
     }
 
     fn raised(&self, cause: Cause) -> Raised {
-        Raised { pull: Lane::One.number(), head: self.head(Head::New), cause }
+        self.placed(Lane::One, Head::New, |pull, _branch, head| Raised { pull, head, cause })
     }
 
     fn dispatched(&self) -> Plan {
@@ -440,7 +435,10 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Ex
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
     let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
     let expected = vec![
-        Plan { merges: vec![Merge { pull: Lane::One.number(), head: fixtures.head(Head::New) }], ..Plans::none() },
+        Plan {
+            merges: vec![fixtures.placed(Lane::One, Head::New, |pull, _branch, head| Merge { pull, head })],
+            ..Plans::none()
+        },
         Plan { updates: vec![Lane::One.number()], ..Plans::none() },
         Plans::escalated(fixtures.raised(Cause::Conflicting)),
     ];

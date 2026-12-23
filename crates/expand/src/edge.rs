@@ -1,9 +1,9 @@
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::Error;
+use syn::{DeriveInput, Error};
 
+use crate::Expansion;
 use crate::clause::Clauses;
-use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Edge;
@@ -14,9 +14,8 @@ impl Edge {
     const LOOPED: &'static str = "an edge joins two different states; Next = Self is the node's algebra";
 }
 
-impl Expansion for Input<Edge> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Edge {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         let own = quote!(#name #arguments);

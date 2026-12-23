@@ -5,9 +5,10 @@ use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
-use crate::cited::{Behaviour, Cited, Named};
+use crate::cited::{Behaviour, Named};
 use crate::failure::Failure;
-use crate::tree::Tree;
+use crate::placed::Placed;
+use crate::tree::{Spotted, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,6 +36,13 @@ struct Proposal {
     merges: Vec<Cited>,
 }
 
+#[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
+#[serde(deny_unknown_fields)]
+struct Cited {
+    path: Placed,
+    item: Named,
+}
+
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Domain(String);
 
@@ -51,10 +59,9 @@ impl Audit {
         let homes = abstraction.iter().filter_map(|named| named.home.as_ref());
         let merged = proposal.iter().flat_map(|each| each.merges.iter());
         let missing = homes.chain(merged).filter_map(|cited| {
-            let real = cited.path().real(tree);
-            let unplaced =
-                || Failure::Unplaced { path: Location::clone(&tree.shown(&real)), item: cited.item().clone() };
-            cited.item().placed(tree, &real).lines().is_empty().then(unplaced)
+            let Spotted { real, shown } = cited.path.spotted(tree);
+            let unplaced = || Failure::Unplaced { path: Location::clone(&shown), item: cited.item.clone() };
+            cited.item.placed(tree, &real).is_empty().then(unplaced)
         });
         let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
             Target::Covered => None,

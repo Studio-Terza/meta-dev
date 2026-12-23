@@ -232,12 +232,12 @@ impl Tree {
 
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed = Replied::new(reply).listed::<NodeId>()?;
-        let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
+        let reached: Vec<NodeId> = listed.into_iter().flat_map(|id| self.under(id)).collect();
         let mut distinct: Vec<&Node> = reached
             .iter()
             .enumerate()
-            .filter(|(at, node)| reached.iter().take(*at).all(|earlier| earlier.id != node.id))
-            .map(|(_at, node)| *node)
+            .filter(|(at, id)| !reached.iter().take(*at).any(|earlier| earlier == *id))
+            .filter_map(|(_at, id)| self.node(*id))
             .collect();
         distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
@@ -265,7 +265,9 @@ impl Tree {
         let lines: Vec<String> = tops
             .into_iter()
             .map(|node| {
-                let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
+                let below = self.under(node.id);
+                let nodes = below.iter().filter_map(|id| self.node(*id));
+                let under: BTreeSet<&Uuid> = nodes.flat_map(|each| &each.quotes).collect();
                 let newest = history
                     .iter()
                     .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
@@ -279,16 +281,16 @@ impl Tree {
         Shown::said(lines.concat())
     }
 
-    fn subtree(&self, id: NodeId) -> Vec<&Node> {
-        let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
-            let next: Vec<&Node> = self
+    fn under(&self, id: NodeId) -> Vec<NodeId> {
+        let below = |above: &Vec<NodeId>| -> Option<Vec<NodeId>> {
+            let children = self
                 .nodes
                 .iter()
-                .filter(|node| above.iter().any(|parent| node.under == Some(parent.id) && node.id != parent.id))
-                .collect();
+                .filter(|node| above.iter().any(|parent| node.under == Some(*parent) && node.id != *parent));
+            let next: Vec<NodeId> = children.map(|node| node.id).collect();
             next.first().map(|_first| next.clone())
         };
-        let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
+        let generations = std::iter::successors(self.node(id).map(|node| vec![node.id]), below).take(self.nodes.len());
         generations.flatten().collect()
     }
 

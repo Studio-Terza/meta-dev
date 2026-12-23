@@ -92,7 +92,7 @@ impl Gathered {
         let current = kills.shards.first().cloned();
         match (outcomes.is_empty(), current) {
             (false, Some(directory)) => {
-                let files: Vec<File> = outcomes.iter().map(|outcome| outcome.log(&directory)).collect();
+                let files: Vec<File> = Shard::logs(&directory, &outcomes);
                 Followed::Logging(Logging {
                     reads: File::reads(&files),
                     files,
@@ -161,7 +161,7 @@ impl Pipeline for KillMatrix {
     type Act = Result<Reported, Failure>;
 
     fn parsed(&self, ran: Ran) -> Matrix {
-        Matrix::of(&ran)
+        Matrix::from(ran)
     }
 
     fn measured(&self, matrix: Matrix) -> Report {

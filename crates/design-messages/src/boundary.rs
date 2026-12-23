@@ -76,14 +76,8 @@ impl CursorRow {
         statements.rows(AllCursors.prepared())
     }
 
-    pub(crate) fn session(&self) -> &SessionId {
-        &self.session
-    }
-}
-
-impl From<&CursorRow> for Cursor {
-    fn from(row: &CursorRow) -> Cursor {
-        Cursor::new(row.read_to)
+    pub(crate) fn made<Held>(&self, built: impl FnOnce(&SessionId, Cursor) -> Held) -> Held {
+        built(&self.session, Cursor::new(self.read_to))
     }
 }
 

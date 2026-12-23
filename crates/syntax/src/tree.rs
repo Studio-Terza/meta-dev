@@ -38,6 +38,12 @@ pub(crate) struct Tree {
     texts: BTreeMap<Location, Text>,
 }
 
+#[derive(Debug)]
+pub(crate) struct Spotted {
+    pub real: Location,
+    pub shown: Arc<Location>,
+}
+
 impl Reads {
     pub const MANIFEST: &'static str = "Cargo.toml";
     const BUILD_OUTPUT: &'static str = "target";
@@ -170,8 +176,13 @@ impl Tree {
         self.texts.keys().filter(|path| path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST)))
     }
 
-    pub(crate) fn root(&self) -> &Location {
-        &self.canonical
+    pub(crate) fn holds<'path>(&self, path: &'path Location) -> Option<&'path Location> {
+        path.under(&self.canonical).map(|_inside| path)
+    }
+
+    pub(crate) fn spotted(&self, place: &Location) -> Spotted {
+        let real = self.canonical.join(place.as_os_str());
+        Spotted { shown: self.shown(&real), real }
     }
 
     pub(crate) fn rooted<Document: Decode + Default>(

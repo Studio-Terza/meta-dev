@@ -6,16 +6,15 @@ use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Error, Expr, Fields, Generics, Ident, Token, Variant};
 use syn::{WherePredicate, parse_quote};
 
+use crate::Expansion;
 use crate::newtype::settings::{Checking, Expressed, Settings};
 use crate::newtype::wrapped::Strategy;
-use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Generating;
 
-impl Expansion for Input<Generating> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Generating {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Settings::declared(&input.attrs).and_then(|settings| Generator::from(&settings).routed(&input))
     }
 }
@@ -48,7 +47,7 @@ impl Generated<'_> {
     fn constructed(&self, from: &Expr, checking: Checking, fields: &Fields) -> TokenStream {
         let drawn = Drawn::from(fields);
         let names = &drawn.names;
-        let strategy = drawn.generating(&quote!(#from(#(#names),*)), checking);
+        let strategy = Generated::drawing(&drawn, &quote!(#from(#(#names),*)), checking);
         self.implemented(drawn.required, &strategy)
     }
 
@@ -60,7 +59,7 @@ impl Generated<'_> {
                 let members = fields.members();
                 let names = &drawn.names;
                 let built = quote!(Self::#ident { #(#members: #names),* });
-                (drawn.generating(&built, Checking::Unchecked), drawn.required)
+                (Generated::drawing(&drawn, &built, Checking::Unchecked), drawn.required)
             })
             .collect();
         let strategies = drawn.iter().map(|(strategy, _)| strategy);
@@ -137,7 +136,7 @@ impl Generator<'_> {
     fn shaping(input: &DeriveInput) -> syn::Result<TokenStream> {
         match &input.data {
             Data::Enum(shape) => Generated::from(input).enumerated(&shape.variants),
-            Data::Struct(_) | Data::Union(_) => Input::<Strategy>::from(input.clone()).expansion(),
+            Data::Struct(_) | Data::Union(_) => Strategy::expansion(input.clone()),
         }
     }
 }
@@ -164,21 +163,10 @@ impl From<&Fields> for Drawn {
     }
 }
 
-impl Drawn {
-    fn generating(&self, built: &TokenStream, checking: Checking) -> TokenStream {
-        let Drawn { source, names, .. } = self;
-        let kept = Drawn::kept(built, checking);
-        quote! {
-            ::proptest::strategy::Strategy::prop_filter_map(
-                #source,
-                "the constructor refuses this value",
-                |(#(#names,)*)| #kept,
-            )
-        }
-    }
-
-    fn kept(built: &TokenStream, checking: Checking) -> TokenStream {
-        match checking {
+impl Generated<'_> {
+    fn drawing(drawn: &Drawn, built: &TokenStream, checking: Checking) -> TokenStream {
+        let Drawn { source, names, .. } = drawn;
+        let kept = match checking {
             Checking::Unchecked => quote!(::core::option::Option::Some(#built)),
             Checking::Checked => quote! {
                 match #built {
@@ -186,6 +174,13 @@ impl Drawn {
                     ::core::result::Result::Err(_) => ::core::option::Option::None,
                 }
             },
+        };
+        quote! {
+            ::proptest::strategy::Strategy::prop_filter_map(
+                #source,
+                "the constructor refuses this value",
+                |(#(#names,)*)| #kept,
+            )
         }
     }
 }

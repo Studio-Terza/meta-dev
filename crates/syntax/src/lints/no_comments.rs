@@ -1,7 +1,7 @@
 use invariants::Ignoring;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
-use crate::finding::{Findings, Found};
+use crate::finding::{Findings, Line};
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
@@ -57,7 +57,7 @@ impl<'file> Telling<'file> for NoComments {
                 )
             })
             .flatten()
-            .map(|line| Found::at(line, "comment", NoComments::FIX));
-        Findings::found(NoComments::HEADLINE, source.shown(), found.collect::<Vec<Found>>())
+            .map(|line| Line::new(line).found("comment", NoComments::FIX));
+        source.flagged(NoComments::HEADLINE, found)
     }
 }

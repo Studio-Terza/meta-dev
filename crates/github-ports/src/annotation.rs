@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::iter;
 use std::str::FromStr;
 
@@ -18,8 +17,21 @@ pub enum Level {
     Error,
 }
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Arbitrary, derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("{}", _0.chars().map(|letter| Escaped::from(letter).to_string()).collect::<String>())]
 pub struct Message(String);
+
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+enum Escaped {
+    #[display("%25")]
+    Percent,
+    #[display("%0D")]
+    Return,
+    #[display("%0A")]
+    Newline,
+    #[display("{_0}")]
+    Plain(char),
+}
 
 #[derive(Debug)]
 enum Unescaping<'letters> {
@@ -28,7 +40,7 @@ enum Unescaping<'letters> {
 }
 
 #[derive(Arbitrary, Protocol, derive_more::Display, Clone, Debug, PartialEq, Eq)]
-#[display("::{level}::{}\n", message.escaped())]
+#[display("::{level}::{message}\n")]
 #[newtype(from = Annotation::new)]
 #[protocol(name = "github-actions")]
 pub struct Annotation {
@@ -43,17 +55,18 @@ impl Annotation {
     }
 }
 
-impl Message {
-    fn escaped(&self) -> String {
-        let letters = self.0.chars().map(|letter| match letter {
-            '%' => Cow::Borrowed("%25"),
-            '\r' => Cow::Borrowed("%0D"),
-            '\n' => Cow::Borrowed("%0A"),
-            other => Cow::Owned(other.to_string()),
-        });
-        letters.collect()
+impl From<char> for Escaped {
+    fn from(letter: char) -> Escaped {
+        match letter {
+            '%' => Escaped::Percent,
+            '\r' => Escaped::Return,
+            '\n' => Escaped::Newline,
+            other => Escaped::Plain(other),
+        }
     }
+}
 
+impl Message {
     fn unescaped(letters: &[char]) -> Option<Message> {
         let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
             Unescaping::Going(rest, read) => Some(match rest {

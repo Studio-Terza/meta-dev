@@ -4,7 +4,6 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use newtype_derive::{Deserialize, Display, Newtype};
-use pipeline::Measure;
 use store_ports::Value;
 use timer_ports::{Elapsed, Pause, Timeout, Wall};
 
@@ -199,47 +198,42 @@ pub struct Spawned {
 impl Answered {
     #[must_use]
     pub fn ran(&self) -> Option<&Ran> {
-        self.spawned().first().into_iter().flatten().next()
+        let Answered::Ran(_, ran) = self else { return None };
+        ran.iter().take(1).flatten().next()
     }
 
-    pub(crate) fn took(&self) -> Elapsed {
+    pub(crate) fn ended(&self, now: Wall) -> Wall {
         match self {
-            Answered::Ran(took, _) | Answered::Waited(took) => *took,
-            Answered::All(each) => Elapsed::total(each.iter().map(Answered::took)),
+            Answered::Ran(took, _) | Answered::Waited(took) => now.after(*took),
+            Answered::All(each) => {
+                let ends = each.iter().scan(now, |at, one| {
+                    *at = one.ended(*at);
+                    Some(*at)
+                });
+                ends.last().unwrap_or(now)
+            }
             Answered::Filed(_)
             | Answered::Tailed(_)
             | Answered::Kind(_)
             | Answered::Listed(_)
             | Answered::Rows(_)
-            | Answered::Committed(_) => Elapsed::default(),
+            | Answered::Committed(_) => now,
         }
     }
 
-    fn spawned(&self) -> &[Result<Ran, Refusal>] {
-        let Answered::Ran(_, ran) = self else { return &[] };
-        ran
+    fn spawned(&self, ended: Wall) -> Vec<Spawned> {
+        let Answered::Ran(took, each) = self else { return Vec::new() };
+        each.iter().map(|ran| Spawned { ran: ran.clone(), took: *took, ended }).collect()
     }
 
-    fn filed(&self) -> Result<Bytes, Refusal> {
+    fn filed<Held>(&self, read: impl FnOnce(&Bytes) -> Held) -> Result<Held, Refusal> {
         let Answered::Filed(filed) = self else { return Err(Refusal::Unrecorded) };
-        filed.clone()
+        filed.as_ref().map(read).map_err(Refusal::clone)
     }
 
     pub(crate) fn refused(&self) -> Refusal {
         let Answered::Filed(Err(refused)) = self else { return Refusal::Unrecorded };
         refused.clone()
-    }
-
-    pub(crate) fn split(&self, asked: &[Asked]) -> Vec<Answered> {
-        let Answered::All(leaves) = self else { return vec![self.clone()] };
-        let split = asked.iter().scan(leaves.as_slice(), |rest, child| {
-            let width = if let Asked::All(each) = child { each.len() } else { 1 };
-            let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
-            *rest = left;
-            let Asked::All(_) = child else { return Some(taken.first().cloned().unwrap_or_else(Answered::idle)) };
-            Some(Answered::All(taken.to_vec()))
-        });
-        split.collect()
     }
 
     pub(crate) fn idle() -> Answered {
@@ -288,25 +282,16 @@ impl From<file_ports::LockFailure> for Refusal {
 }
 
 impl Asked {
-    pub(crate) fn calls(self) -> Vec<Call> {
-        match self {
-            Asked::Ran(calls) => calls,
-            Asked::All(asked) => asked.into_iter().flat_map(Asked::calls).collect(),
-            Asked::Paused(_)
-            | Asked::Said(_)
-            | Asked::Read(_)
-            | Asked::ReadFrom(..)
-            | Asked::Tailed(..)
-            | Asked::Statted(_)
-            | Asked::Listed(_)
-            | Asked::Made(_)
-            | Asked::Wrote(..)
-            | Asked::Appended(..)
-            | Asked::Fetched(_)
-            | Asked::Committed(_)
-            | Asked::Locked(_)
-            | Asked::Unlocked(_) => Vec::new(),
-        }
+    fn parted(asked: &[Asked], answered: &Answered) -> Vec<Answered> {
+        let Answered::All(leaves) = answered else { return vec![answered.clone()] };
+        let parted = asked.iter().scan(leaves.as_slice(), |rest, child| {
+            let width = if let Asked::All(each) = child { each.len() } else { 1 };
+            let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
+            *rest = left;
+            let Asked::All(_) = child else { return Some(taken.first().cloned().unwrap_or_else(Answered::idle)) };
+            Some(Answered::All(taken.to_vec()))
+        });
+        parted.collect()
     }
 }
 
@@ -338,11 +323,15 @@ impl<R: Request> Request for Fanned<R> {
     type Answer = Vec<R::Answer>;
 
     fn asked(&self, now: Wall) -> Asked {
-        Asked::Ran(self.0.iter().flat_map(|request| request.asked(now).calls()).collect())
+        let calls = self.0.iter().flat_map(|request| request.asked(now).leaves()).flat_map(|leaf| {
+            let Asked::Ran(calls) = leaf else { return Vec::new() };
+            calls
+        });
+        Asked::Ran(calls.collect())
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
-        let each = answered.spawned().iter().map(|ran| Answered::Ran(answered.took(), vec![ran.clone()]));
+        let each = answered.spawned(now).into_iter().map(|one| Answered::Ran(one.took, vec![one.ran]));
         self.0.iter().zip(each).map(|(request, single)| request.heard(&single, now)).collect()
     }
 }
@@ -356,7 +345,7 @@ impl<R: Request> Request for Vec<R> {
 
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
         let asked: Vec<Asked> = self.iter().map(|request| request.asked(now)).collect();
-        self.iter().zip(answered.split(&asked)).map(|(request, one)| request.heard(&one, now)).collect()
+        self.iter().zip(Asked::parted(&asked, answered)).map(|(request, one)| request.heard(&one, now)).collect()
     }
 }
 
@@ -368,9 +357,9 @@ impl<A: Request, B: Request> Request for Both<A, B> {
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Both<A::Answer, B::Answer> {
-        let split = answered.split(&[self.0.asked(now), self.1.asked(now)]);
+        let parted = Asked::parted(&[self.0.asked(now), self.1.asked(now)], answered);
         let idle = Answered::idle();
-        let (first, rest) = split.split_first().unwrap_or((&idle, &[]));
+        let (first, rest) = parted.split_first().unwrap_or((&idle, &[]));
         Both(self.0.heard(first, now), self.1.heard(rest.first().unwrap_or(&idle), now))
     }
 }
@@ -407,8 +396,8 @@ impl Request for Read {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Text, Refusal> {
-        let bytes = answered.filed()?;
-        String::from_utf8(bytes.read().to_vec()).map(Text::new).map_err(Refusal::said)
+        let text = answered.filed(|bytes| String::from_utf8(bytes.read().to_vec()))?;
+        text.map(Text::new).map_err(Refusal::said)
     }
 }
 
@@ -420,7 +409,7 @@ impl Request for ReadFrom {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Bytes, Refusal> {
-        answered.filed()
+        answered.filed(Bytes::clone)
     }
 }
 
@@ -471,7 +460,7 @@ impl Request for Make {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+        answered.filed(|_filed| Written)
     }
 }
 
@@ -483,7 +472,7 @@ impl Request for Write {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+        answered.filed(|_filed| Written)
     }
 }
 
@@ -495,7 +484,7 @@ impl Request for Append {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+        answered.filed(|_filed| Written)
     }
 }
 
@@ -507,7 +496,7 @@ impl Request for Lock {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+        answered.filed(|_filed| Written)
     }
 }
 
@@ -519,7 +508,7 @@ impl Request for Unlock {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+        answered.filed(|_filed| Written)
     }
 }
 
@@ -533,8 +522,8 @@ impl Request for Spawn {
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Spawned {
-        let ran = answered.spawned().first().cloned().unwrap_or(Err(Refusal::Unrecorded));
-        Spawned { ran, took: answered.took(), ended: now }
+        let unrecorded = Spawned { ran: Err(Refusal::Unrecorded), took: Elapsed::default(), ended: now };
+        answered.spawned(now).into_iter().next().unwrap_or(unrecorded)
     }
 }
 

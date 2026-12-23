@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, Error, Member};
+use syn::{Data, DeriveInput, Error, Member};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Measured;
@@ -11,9 +11,8 @@ impl Measured {
     const UNFIELDED: &'static str = "Measure derives on a struct, whose fields are joined one by one";
 }
 
-impl Expansion for Input<Measured> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Measured {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let Data::Struct(shape) = &input.data else { return Err(Error::new_spanned(name, Measured::UNFIELDED)) };
         let members: Vec<Member> = shape.fields.members().collect();

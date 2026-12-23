@@ -5,9 +5,9 @@ use quote::quote;
 use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, WherePredicate, parse_quote};
 
 use super::only_field::OnlyField;
+use crate::Expansion;
 use crate::newtype::marked::Marked;
 use crate::newtype::settings::{Checking, Settings};
-use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Wrapped {
@@ -17,11 +17,11 @@ pub struct Wrapped {
     settings: Settings,
 }
 
-impl<Shape> TryFrom<Input<Shape>> for Wrapped {
+impl TryFrom<DeriveInput> for Wrapped {
     type Error = syn::Error;
 
-    fn try_from(input: Input<Shape>) -> syn::Result<Wrapped> {
-        let DeriveInput { attrs, vis, ident, generics, data } = input.into_inner();
+    fn try_from(input: DeriveInput) -> syn::Result<Wrapped> {
+        let DeriveInput { attrs, vis, ident, generics, data } = input;
         match OnlyField::taken(data) {
             Ok(field) => Settings::declared(&attrs).map(|settings| Wrapped { ident, generics, field, settings }),
             Err(refused) => Settings::declared(&attrs)
@@ -114,9 +114,9 @@ impl Deserializing {
     }
 }
 
-impl Expansion for Input<Constructors> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Constructors {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
         let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
@@ -175,9 +175,9 @@ impl Expansion for Input<Constructors> {
     }
 }
 
-impl Expansion for Input<Strategy> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let mut wrapped = Wrapped::try_from(self)?;
+impl Expansion for Strategy {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let mut wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let inner = wrapped.field.made(|_member, inner| inner.clone());
         let required = wrapped.settings.required(&inner);
@@ -201,9 +201,9 @@ impl Expansion for Input<Strategy> {
     }
 }
 
-impl Expansion for Input<Formatting> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Formatting {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
         let mut generics = wrapped.generics;
@@ -220,20 +220,20 @@ impl Expansion for Input<Formatting> {
     }
 }
 
-impl Expansion for Input<Deserializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
+impl Expansion for Deserializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Deserializing::reading(
-            Wrapped::try_from(self)?,
+            Wrapped::try_from(input)?,
             [],
             &quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
         ))
     }
 }
 
-impl Expansion for Input<CheckedDeserializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
+impl Expansion for CheckedDeserializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Deserializing::reading(
-            Wrapped::try_from(self)?,
+            Wrapped::try_from(input)?,
             [parse_quote!(Self: ::newtype::Guarded)],
             &quote! {
                 ::core::result::Result::and_then(read, |inner| {
@@ -247,9 +247,9 @@ impl Expansion for Input<CheckedDeserializing> {
     }
 }
 
-impl Expansion for Input<Serializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Serializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (member, inner) = wrapped.field.made(|member, inner| (member.clone(), inner.clone()));
         let written = wrapped.generics.clone();

@@ -311,11 +311,13 @@ impl Run {
         repository: &'run Repository,
         directory: &'run Location,
     ) -> impl Iterator<Item = RunAttempt> + use<'run> {
-        (1..self.attempt().get()).map(|number| RunAttempt {
-            run: self.id(),
-            number,
-            repository: repository.clone(),
-            directory: directory.clone(),
+        self.made(|run, attempt| {
+            (1..attempt.get()).map(move |number| RunAttempt {
+                run,
+                number,
+                repository: repository.clone(),
+                directory: directory.clone(),
+            })
         })
     }
 }

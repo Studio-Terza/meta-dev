@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use pipeline::{Limit, Verdict};
 
-use crate::finding::{Finding, Found};
+use crate::claims::Place;
+use crate::finding::{Findings, Line};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Macro, Module};
-use crate::source::{Place, Source};
+use crate::source::Source;
 use crate::workspace::Package;
 
 #[derive(newtype_derive::Measure, Clone, Copy, Debug, Default)]
@@ -34,13 +35,13 @@ impl Budget {
 }
 
 impl Fact for Budget {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn findings(self, packages: &[Arc<Package>]) -> Findings {
         let placed = packages.first().zip(self.exceeded());
         let found = placed.map(|(package, exceeded)| {
             let Budget { lines, test_lines } = exceeded;
             let said =
                 format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
-            Found::at(Budget::LINE, said, Budget::FIX).in_file(TestBudget::HEADLINE, package.manifest())
+            package.flagged(TestBudget::HEADLINE, Line::new(Budget::LINE).found(said, Budget::FIX))
         });
         found.into_iter().collect()
     }
@@ -75,7 +76,8 @@ impl<'file> Telling<'file> for TestBudget {
 
     fn fact(self, source: &'file Source) -> Budget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
-        let shipped = source.gate().only(Gate::Entered).filter(|_entered| source.place() == Place::Shipped);
+        let entered = source.opened().standing().gate.only(Gate::Entered);
+        let shipped = entered.filter(|_entered| source.place() == Place::Shipped);
         Budget { lines, test_lines: shipped.map_or(lines, |_entered| self.test_lines) }
     }
 }

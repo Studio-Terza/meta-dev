@@ -1,15 +1,11 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::parse::{Parse, ParseStream};
 use syn::{Data, DataStruct, DeriveInput, Error, Field, Fields, FieldsNamed};
 
 use crate::Expansion;
 
 #[derive(Debug)]
-pub struct Columns {
-    row: DeriveInput,
-    fields: Vec<Field>,
-}
+pub struct Columns;
 
 impl Columns {
     const UNNAMED: &'static str = "a row of columns is a struct with named fields";
@@ -24,17 +20,10 @@ impl Columns {
     }
 }
 
-impl Parse for Columns {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Columns> {
-        let row: DeriveInput = input.parse()?;
-        let fields = Columns::fields(&row.data).ok_or_else(|| Error::new_spanned(&row, Columns::UNNAMED))?;
-        Ok(Columns { row, fields })
-    }
-}
-
 impl Expansion for Columns {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let Columns { row: DeriveInput { vis, ident, .. }, fields } = self;
+    fn expansion(row: DeriveInput) -> syn::Result<TokenStream> {
+        let fields = Columns::fields(&row.data).ok_or_else(|| Error::new_spanned(&row, Columns::UNNAMED))?;
+        let DeriveInput { vis, ident, .. } = row;
         let raw = format_ident!("{}Raw", ident);
         let visible = fields.iter().map(|field| &field.vis);
         let names: Vec<_> = fields.iter().map(|field| &field.ident).collect();

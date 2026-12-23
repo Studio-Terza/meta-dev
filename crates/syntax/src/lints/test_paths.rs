@@ -2,16 +2,15 @@ use std::collections::BTreeMap;
 use std::{iter, mem};
 
 use file_ports::{Location, Naming, Part};
-use invariants::Ignoring;
 use pipeline::Gathered;
 
+use crate::claims::Place;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
-use crate::ignored::Ignored;
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
-use crate::source::{Place, Source};
+use crate::source::Source;
 
 #[derive(Debug)]
 pub(crate) struct TestPaths {
@@ -54,7 +53,7 @@ impl TestPaths {
     fn leaving(base: usize, text: &Text) -> Option<Found> {
         let leaving = Some(text).filter(|written| TestPaths::landed(base, &written.value).is_none());
         leaving.map(|written| {
-            Found::at(written.line, format_args!("test path {:?} leaves its crate", written.value), TestPaths::FIX)
+            written.line.found(format_args!("test path {:?} leaves its crate", written.value), TestPaths::FIX)
         })
     }
 
@@ -104,21 +103,23 @@ impl TestPaths {
 
 impl Base {
     fn of(source: &Source) -> Base {
-        let directory = source.real().parent().map(|parent| parent.strip_prefix(source.package().directory()));
-        let file = directory
-            .and_then(|inside| inside.ignoring(Ignored::Unhoused))
-            .map_or(0, |inside| inside.components().count());
-        let module_file = source.real().name(Naming::Whole).filter(|name| *name == TestPaths::MODULE_FILE);
-        let root = source.module().names().first().map_or(Some(0), |_named| None);
-        let named = module_file.map(|_file| 0).or(root).unwrap_or(1);
+        let inside = source.inside();
+        let directory = inside.as_ref().and_then(Location::parent);
+        let file = directory.map_or(0, |housed| housed.components().count());
+        let module_file = inside
+            .as_ref()
+            .and_then(|housed| housed.name(Naming::Whole))
+            .filter(|name| *name == TestPaths::MODULE_FILE);
+        let named = usize::from(module_file.is_none() && source.crate_root().is_none());
         Base { file, named, inline: 0 }
     }
 
-    fn attributed(self) -> usize {
-        match self.inline {
+    fn leaving(self, text: &Text) -> Option<Found> {
+        let depth = match self.inline {
             0 => self.file,
             nested => self.file + self.named + nested,
-        }
+        };
+        TestPaths::leaving(depth, text)
     }
 }
 
@@ -133,8 +134,7 @@ impl Hooks for TestPaths {
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(Known::Path).filter(|_| self.place == Place::Tests);
-        let base = self.from.attributed();
-        self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
+        self.found.gathering(Vec::from_iter(tested.and_then(|text| self.from.leaving(&text))));
         Descent::Over
     }
 
@@ -184,6 +184,6 @@ impl<'file> Telling<'file> for TestPaths {
         let named = self.named.iter().filter_map(|name| consts.get(name));
         let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(0, text)).collect();
         self.found.gathering(leaving);
-        Findings::found(TestPaths::HEADLINE, source.shown(), self.found)
+        source.flagged(TestPaths::HEADLINE, self.found)
     }
 }

@@ -53,20 +53,19 @@ struct Row {
     killed: Vec<Mutant>,
 }
 
-impl Matrix {
-    pub(crate) fn of(ran: &Ran) -> Matrix {
-        let seen = Edges::total(ran.log().runs.iter().map(|run| Edges::node(run.test.clone())));
-        let fated = |mutant: &Mutant| BTreeSet::from([mutant.clone()]);
-        match ran.fate() {
+impl From<Ran> for Matrix {
+    fn from(Ran { fate, log }: Ran) -> Matrix {
+        let seen = Edges::total(log.runs.iter().map(|run| Edges::node(run.test.clone())));
+        match fate {
             Fate::Inventory => Matrix { kills: seen, ..Matrix::default() },
             Fate::Caught(mutant) => {
-                let failed = ran.log().runs.iter().filter(|run| run.verdict == Verdict::Failed);
+                let failed = log.runs.iter().filter(|run| run.verdict == Verdict::Failed);
                 let killed = failed.map(|run| Edges::edge(run.test.clone(), mutant.clone()));
-                let golden = ran.log().differed.clone();
-                Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), golden, ..Matrix::default() }
+                let kills = seen.joined(Edges::total(killed));
+                Matrix { kills, caught: BTreeSet::from([mutant]), golden: log.differed, ..Matrix::default() }
             }
-            Fate::Missed(mutant) => Matrix { kills: seen, missed: fated(mutant), ..Matrix::default() },
-            Fate::Unviable(mutant) => Matrix { kills: seen, unviable: fated(mutant), ..Matrix::default() },
+            Fate::Missed(mutant) => Matrix { kills: seen, missed: BTreeSet::from([mutant]), ..Matrix::default() },
+            Fate::Unviable(mutant) => Matrix { kills: seen, unviable: BTreeSet::from([mutant]), ..Matrix::default() },
         }
     }
 }

@@ -1,14 +1,15 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::{Expansion, Input};
+use syn::DeriveInput;
+
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Real;
 
-impl Expansion for Input<Real> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Real {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {

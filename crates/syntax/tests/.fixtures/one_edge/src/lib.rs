@@ -73,6 +73,14 @@ impl Tally {
     }
 }
 
+mod making {
+    impl super::Tally {
+        fn started() -> super::Tally {
+            super::Tally(2)
+        }
+    }
+}
+
 pub mod inner {
     pub struct Held(pub u8);
 

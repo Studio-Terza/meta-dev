@@ -49,7 +49,7 @@ pub struct Long {
 #[request(
     program = "claude",
     words(
-        "-p", <&str>::from(opened), opened.session(), "--model", model,
+        "-p", <&str>::from(opened), opened, "--model", model,
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
         "--append-system-prompt-file", brief.display(),
@@ -69,7 +69,7 @@ pub struct Session {
     directory: Location,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(strum::IntoStaticStr, derive_more::Display, Clone, Debug, PartialEq, Eq)]
 pub enum Opened {
     #[strum(serialize = "--session-id")]
     Fresh(SessionId),
@@ -156,14 +156,6 @@ impl Session {
             brief: brief.clone(),
             cap,
             directory: directory.clone(),
-        }
-    }
-}
-
-impl Opened {
-    fn session(&self) -> &SessionId {
-        match self {
-            Opened::Fresh(session) | Opened::Resumed(session) => session,
         }
     }
 }

@@ -75,23 +75,19 @@ impl Call {
         built(&self.program, &self.arguments)
     }
 
-    pub(crate) fn output(&self) -> Output {
-        self.output
-    }
-
     #[must_use]
     pub fn input(&self) -> Option<&str> {
         self.fed.as_deref()
     }
 
-    pub(crate) fn commanded(&self) -> Command {
+    pub(crate) fn commanded<Held>(&self, built: impl FnOnce(Output, Command) -> Held) -> Held {
         let mut command = Command::new(&self.program);
         command
             .args(&self.arguments)
             .current_dir(&self.directory)
             .env(Call::CURRENT, self.directory.as_os_str())
             .process_group(0);
-        command
+        built(self.output, command)
     }
 
     #[must_use]

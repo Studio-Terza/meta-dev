@@ -133,6 +133,7 @@ dependencies = [
 name = "claude-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "dispatch-ports",
  "file-ports",
  "json-derive",
@@ -614,14 +615,17 @@ name = "golden-recorder"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "dispatch-ports",
  "file-ports",
  "json-derive",
  "json-ports",
  "newtype",
  "newtype-derive",
+ "port-core",
  "serde",
  "tempfile",
  "test-failure",
+ "timer-ports",
 ]
 
 [[package]]
@@ -811,6 +815,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
+ "port-core",
  "serde",
  "sqlite-ports",
  "store-ports",

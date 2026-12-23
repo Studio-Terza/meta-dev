@@ -1,9 +1,9 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::punctuated::Punctuated;
-use syn::{Error, Expr, ExprLit, Lit, LitStr, Meta, Token};
+use syn::{DeriveInput, Error, Expr, ExprLit, Lit, LitStr, Meta, Token};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Protocol;
@@ -24,9 +24,8 @@ impl Protocol {
     }
 }
 
-impl Expansion for Input<Protocol> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Protocol {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let marked = input.attrs.iter().filter(|attribute| attribute.path().is_ident(Protocol::ATTRIBUTE));
         let metas = marked

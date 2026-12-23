@@ -31,6 +31,7 @@ struct Swept {
 struct Listing {
     #[asks]
     reads: Vec<Read>,
+    files: [File; 1],
     sweep: Sweep,
 }
 
@@ -71,11 +72,8 @@ impl Sweep {
     }
 
     pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Listing { reads: File::reads(&self.inputs()), sweep: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 1] {
-        [self.workspace.clone()]
+        let files = [self.workspace.clone()];
+        Listing { reads: File::reads(&files), files, sweep: self }.driven(tape)
     }
 
     fn swept([listed]: [Text; 1], count: Count) -> Result<Swept, Failure> {
@@ -91,9 +89,9 @@ impl Sweep {
     }
 
     fn listing(state: Listing, read: Vec<Result<Text, Refusal>>) -> Step<Filing, Result<Answer, Failure>> {
-        let Listing { sweep, .. } = state;
+        let Listing { files, sweep, .. } = state;
         let count = sweep.count;
-        match File::texts(sweep.inputs(), read).and_then(|texts| Sweep::swept(texts, count)) {
+        match File::texts(files, read).and_then(|texts| Sweep::swept(texts, count)) {
             Ok(Swept { planned, output, answer }) => {
                 let write = Write(sweep.shards.asked(), planned);
                 let append = Append(sweep.output.asked(), output);

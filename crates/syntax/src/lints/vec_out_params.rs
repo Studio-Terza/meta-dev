@@ -37,7 +37,7 @@ impl Hooks for VecOutParams {
         let name = signature.name();
         let out = signature.parameters().filter(|parameter| VecOutParams::vec_out(parameter.ty()).is_some());
         let found: Vec<Found> = out
-            .map(|parameter| Found::at(parameter.line(), format_args!("fn {}", name.text()), VecOutParams::FIX))
+            .map(|parameter| parameter.line().found(format_args!("fn {}", name.text()), VecOutParams::FIX))
             .collect();
         self.found.gathering(found);
         Descent::Over

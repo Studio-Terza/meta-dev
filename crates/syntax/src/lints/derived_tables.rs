@@ -86,7 +86,7 @@ impl DerivedTables {
     fn flagged(at: Expr<'_>, variants: Option<&[Variant]>, shape: &str) -> Option<Found> {
         variants
             .and_then(Variant::one_enum)
-            .map(|named| Found::at(at.line(), format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
+            .map(|named| at.line().found(format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
     }
 }
 

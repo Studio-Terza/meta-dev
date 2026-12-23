@@ -5,14 +5,13 @@ use std::sync::Arc;
 use file_ports::Location;
 use pipeline::{Gathered, Measure};
 
-use crate::afforded::Afforded;
 use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
-use crate::finding::{Finding, Found};
+use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Reach, Restricted, Rooting, Taken, Use};
 use crate::resolved::{Resolved, Row};
-use crate::source::Source;
+use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
 #[derive(Clone, Debug)]
@@ -32,7 +31,7 @@ enum Binding {
 #[derive(Clone, Debug)]
 struct Spot {
     path: Arc<Location>,
-    line: usize,
+    line: Line,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,12 +59,9 @@ enum Pass {
 struct Edges(BTreeMap<Edge, Spot>);
 
 #[derive(Debug)]
-struct Shown<'module>(&'module [String]);
-
-#[derive(Debug)]
 pub(crate) struct ModuleCycles<'file> {
     source: &'file Source,
-    open: Vec<Vec<String>>,
+    opened: Opened<'file>,
     claims: Gathered<Claim>,
 }
 
@@ -73,47 +69,20 @@ impl ModuleCycles<'_> {
     const FIX: &'static str =
         "move what they share into a module that names neither, or split the crate along the cycle";
 
-    fn current(&self) -> Vec<String> {
-        self.open.last().cloned().unwrap_or_default()
-    }
-
-    fn krate(&self) -> String {
-        self.source.package().crate_name()
-    }
-
-    fn item(&self, kind: Kind, within: &[String]) -> Item {
-        self.source.module().rooted(kind, &self.krate(), within)
-    }
-
-    fn declared(&self, within: &[String], line: usize) -> Claim {
-        let file = Item::file(&self.krate(), self.source.shown());
-        Claim::new(file, Relation::Declares, self.item(Kind::Module, within), line)
-    }
-
     fn alias(&self, binds: Binding) -> Option<Item> {
-        let from = self.current();
         match binds {
-            Binding::Named(name) => {
-                let alias: Vec<String> = from.iter().cloned().chain([name]).collect();
-                Some(self.item(Kind::Term, &alias))
-            }
-            Binding::Whole => Some(self.item(Kind::Module, &from).marking(Mark::UsedWhole)),
+            Binding::Named(name) => Some(self.opened.item(Kind::Term, &[name])),
+            Binding::Whole => Some(self.opened.item(Kind::Module, &[]).marking(Mark::UsedWhole)),
             Binding::Nothing => None,
         }
     }
 
-    fn naming(&self, rooting: Rooting, segments: &[String], binds: Binding, line: usize) -> Vec<Claim> {
-        self.named(rooting, segments, binds, line, Reach::Internal)
-    }
-
-    fn named(&self, rooting: Rooting, segments: &[String], binds: Binding, line: usize, reach: Reach) -> Vec<Claim> {
-        let from = self.current();
-        let written = Written::spelling(rooting, segments, &from);
-        let claims = written.map(|reached| {
-            let item = reached.item(Kind::Term, &self.krate());
+    fn named(&self, rooting: Rooting, segments: &[String], binds: Binding, line: Line, reach: Reach) -> Vec<Claim> {
+        let claims = self.opened.spelling(rooting, segments).map(|reached| {
+            let item = self.source.item(Kind::Term, &reached.names);
             let anchor = Anchor::Written(reached.writing);
             let naming = |module: Item| Claim::new(module, Relation::Names(anchor), item.clone(), line);
-            let module = self.item(Kind::Module, &from);
+            let module = self.opened.item(Kind::Module, &[]);
             let shown = Some(reach).filter(|held| *held == Reach::Exported);
             let exported = shown.map(|_shown| naming(module.marking(Mark::Exported)));
             let bound = self.alias(binds).map(|alias| Claim::new(alias, Relation::Binds(anchor), item.clone(), line));
@@ -177,27 +146,25 @@ impl Edges {
         grown.last().unwrap_or_default()
     }
 
+    fn shown(module: &[String]) -> String {
+        [Written::CRATE].into_iter().chain(module.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
+    }
+
     fn cycle(&self, cycle: &BTreeSet<Vec<String>>) -> Option<Finding> {
         let inside: Vec<(&Edge, &Spot)> =
             self.0.iter().filter(|(edge, _)| cycle.contains(&edge.from) && cycle.contains(&edge.to)).collect();
-        let modules: Vec<String> = cycle.iter().map(|module| Shown(module).path()).collect();
+        let modules: Vec<String> = cycle.iter().map(|module| Edges::shown(module)).collect();
         let uses: Vec<String> = inside
             .iter()
             .map(|(edge, spot)| {
-                let [from, to] = [&edge.from, &edge.to].map(|module| Shown(module).path());
+                let [from, to] = [&edge.from, &edge.to].map(|module| Edges::shown(module));
                 format!("{from} names {to} at {}:{}", spot.path.display(), spot.line)
             })
             .collect();
         inside.first().map(|(_, spot)| {
             let problem = format_args!("modules {} import each other: {}", modules.join(", "), uses.join(", "));
-            Found::at(spot.line, problem, ModuleCycles::FIX).in_file(ModuleCycles::HEADLINE, &spot.path)
+            spot.line.found(problem, ModuleCycles::FIX).in_file(ModuleCycles::HEADLINE, &spot.path)
         })
-    }
-}
-
-impl Shown<'_> {
-    fn path(&self) -> String {
-        [Written::CRATE].into_iter().chain(self.0.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
     }
 }
 
@@ -205,17 +172,14 @@ impl Hooks for ModuleCycles<'_> {
     const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Restricted, Node::Macro]);
 
     fn module(&mut self, module: Module<'_>) -> Descent {
-        let inline = module.items().map(|_| {
-            let child: Vec<String> = self.current().into_iter().chain([module.name().text()]).collect();
-            self.claims.gathering(vec![self.declared(&child, module.name().line())]);
-            child
-        });
-        self.open.joining(vec![inline.unwrap_or_else(|| self.current())]);
+        let inline = self.opened.entered(module);
+        let declared = inline.map(|child| self.source.states(Relation::Declares, child, module.name().line()));
+        self.claims.gathering(Vec::from_iter(declared));
         Descent::Into
     }
 
     fn left_module(&mut self, _: Module<'_>) {
-        self.open.pop();
+        self.opened.left();
     }
 
     fn import(&mut self, item: Use<'_>) -> Descent {
@@ -223,14 +187,14 @@ impl Hooks for ModuleCycles<'_> {
             .leaves()
             .iter()
             .flat_map(|leaf| {
-                let end = leaf.end().original.filter(|ident| *ident != Written::OWN);
-                let last = end.or_else(|| leaf.path().last().copied());
-                let own = leaf.end().original.filter(|ident| *ident == Written::OWN);
-                let renamed = leaf.end().bound.filter(|ident| *ident != Written::OWN);
-                let bound = renamed.or(own.and(leaf.path().last().copied()));
+                let end = leaf.end.original.filter(|ident| *ident != Written::OWN);
+                let last = end.or_else(|| leaf.path.last().copied());
+                let own = leaf.end.original.filter(|ident| *ident == Written::OWN);
+                let renamed = leaf.end.bound.filter(|ident| *ident != Written::OWN);
+                let bound = renamed.or(own.and(leaf.path.last().copied()));
                 let line = last.map_or(item.line(), Name::line);
-                let segments: Vec<String> = leaf.path().iter().copied().chain(end).map(Name::text).collect();
-                let binds = match leaf.taken() {
+                let segments: Vec<String> = leaf.path.iter().copied().chain(end).map(Name::text).collect();
+                let binds = match leaf.taken {
                     Taken::Whole => Binding::Whole,
                     Taken::Named => bound.map(Name::text).map_or(Binding::Nothing, Binding::Named),
                 };
@@ -244,8 +208,9 @@ impl Hooks for ModuleCycles<'_> {
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
         let segments = path.spelled();
         let qualified = Some(&segments).filter(|spelled| spelled.len() > 1);
-        let line = path.names().next().map_or(0, Name::line);
-        let naming = qualified.map_or_default(|spelled| self.naming(path.rooting(), spelled, Binding::Nothing, line));
+        let line = path.names().next().map_or_default(Name::line);
+        let naming = qualified
+            .map_or_default(|spelled| self.named(path.rooting(), spelled, Binding::Nothing, line, Reach::Internal));
         self.claims.gathering(naming);
         Descent::Into
     }
@@ -263,11 +228,9 @@ impl<'file> Lint<'file> for ModuleCycles<'file> {
     const HEADLINE: &'static str = "modules inside a crate never import each other in a cycle";
 
     fn new(source: &'file Source) -> ModuleCycles<'file> {
-        let module = source.module();
-        let mut lint = ModuleCycles { source, open: vec![module.names().to_vec()], claims: Gathered::default() };
-        let declared = lint.declared(module.names(), 0);
-        lint.claims.gathering(vec![declared]);
-        lint
+        let opened = source.opened();
+        let declared = source.states(Relation::Declares, opened.item(Kind::Module, &[]), Line::default());
+        ModuleCycles { source, opened, claims: Gathered::from_iter([declared]) }
     }
 }
 
@@ -276,8 +239,8 @@ impl<'file> Graph<'file> for ModuleCycles<'file> {
         Claims::of(self.claims.iter().cloned())
     }
 
-    fn judged(afforded: &Afforded<'_>, _: &[Arc<Package>]) -> Vec<Finding> {
-        Crates::of(afforded.resolved()).found()
+    fn judged(graph: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
+        Crates::of(graph).found()
     }
 }
 
@@ -291,7 +254,7 @@ impl Crates {
     fn absorbed(resolved: &Resolved, pass: Pass) -> Crates {
         let held = resolved.stated(pass.relation()).filter_map(|row| {
             let (named, object) = (resolved.item(row.subject), resolved.item(row.object));
-            let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: row.line.number() };
+            let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: row.line };
             match pass {
                 Pass::Declared => object.kinded(Kind::Module).map(|module| {
                     let declared =

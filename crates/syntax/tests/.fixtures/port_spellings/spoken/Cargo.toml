@@ -1,0 +1,7 @@
+[package]
+name = "spoken"
+
+[lib]
+test = false
+doctest = false
+bench = false

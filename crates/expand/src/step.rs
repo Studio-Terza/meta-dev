@@ -6,7 +6,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Error, ExprPath, Field, Fields, Token, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Step;
@@ -96,9 +96,8 @@ impl Stepping {
     }
 }
 
-impl Expansion for Input<Step> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Step {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let Stepping { next, by } = Stepping::read(&input)?;
         let named = match &input.data {
             Data::Struct(data) => match &data.fields {

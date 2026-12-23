@@ -30,16 +30,20 @@ pub(crate) enum Known {
     TestCase,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Testing,
+    Expanding,
+    Deriving,
+    Conditional,
+}
+
 impl Known {
     pub(crate) fn word(word: &Ident) -> Option<Known> {
         word.to_string().parse().ignoring(Ignored::Unknown)
     }
 
-    pub(crate) fn sole(path: &Path) -> Option<Known> {
-        path.get_ident().and_then(Known::word)
-    }
-
-    pub(crate) fn last(path: &Path) -> Option<Known> {
+    pub(crate) fn of(path: &Path) -> Option<Known> {
         path.segments.last().and_then(|segment| Known::word(&segment.ident))
     }
 
@@ -47,19 +51,13 @@ impl Known {
         Some(self).filter(|known| *known == wanted)
     }
 
-    pub(crate) fn testing(self) -> Option<Known> {
-        Some(self).filter(|known| matches!(known, Known::Test | Known::Rstest | Known::TestCase))
-    }
-
-    pub(crate) fn expanding(self) -> Option<Known> {
-        Some(self).filter(|known| matches!(known, Known::ProcMacro | Known::ProcMacroAttribute))
-    }
-
-    pub(crate) fn freeing(self) -> Option<Known> {
-        self.only(Known::Test).or_else(|| self.only(Known::ProcMacroDerive)).or_else(|| self.expanding())
-    }
-
-    pub(crate) fn conditional(self) -> Option<Known> {
-        Some(self).filter(|known| matches!(known, Known::Cfg | Known::CfgAttr))
+    pub(crate) fn role(self) -> Option<Role> {
+        match self {
+            Known::Test | Known::Rstest | Known::TestCase => Some(Role::Testing),
+            Known::ProcMacro | Known::ProcMacroAttribute => Some(Role::Expanding),
+            Known::ProcMacroDerive => Some(Role::Deriving),
+            Known::Cfg | Known::CfgAttr => Some(Role::Conditional),
+            _unmarked => None,
+        }
     }
 }

@@ -31,18 +31,18 @@ impl Stamps {
 
     #[must_use]
     pub fn since(self, stamp: Stamp, now: SystemTime) -> Duration {
-        now.duration_since(self.dated(stamp)).ignoring(Ignored::Reversed).unwrap_or_default()
+        self.dated(stamp, |dated| now.duration_since(dated).ignoring(Ignored::Reversed).unwrap_or_default())
     }
 
     #[must_use]
     pub fn after(self, stamp: Stamp, earlier: SystemTime) -> Option<Stamp> {
-        Some(stamp).filter(|held| self.dated(*held) > earlier)
+        self.dated(stamp, |dated| (dated > earlier).then_some(stamp))
     }
 
-    const fn dated(self, stamp: Stamp) -> SystemTime {
-        match stamp {
+    fn dated<Held>(self, stamp: Stamp, read: impl FnOnce(SystemTime) -> Held) -> Held {
+        read(match stamp {
             Stamp::Born => self.born,
             Stamp::Touched => self.touched,
-        }
+        })
     }
 }
