@@ -26,6 +26,12 @@ impl Part<'_> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rooting {
+    Absolute,
+    Relative,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Naming {
     Whole,
     Stem,
@@ -88,13 +94,8 @@ impl Location {
     }
 
     #[must_use]
-    pub fn under(&self, base: &Location) -> Option<&Location> {
-        Some(self).filter(|path| path.0.starts_with(&base.0))
-    }
-
-    #[must_use]
-    pub fn absolute(&self) -> Option<&Location> {
-        Some(self).filter(|path| path.0.is_absolute())
+    pub fn rooting(&self) -> Rooting {
+        if self.0.is_absolute() { Rooting::Absolute } else { Rooting::Relative }
     }
 
     #[must_use]

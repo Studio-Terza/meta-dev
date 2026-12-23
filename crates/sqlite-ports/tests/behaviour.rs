@@ -303,7 +303,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
         .into_iter()
         .map(|(session, lines)| -> Result<Written, Failed> {
             let named = SessionId::try_new(session.to_owned())?;
-            let read = Read::complete(lines.as_bytes(), Cursor::default())?;
+            let read = Read::complete(lines.as_bytes(), Cursor::default());
             let records = SessionRecords::read(&named, &read, Reach::Workspace);
             Ok(store.ask(Write(Commit::of(records)))?)
         })

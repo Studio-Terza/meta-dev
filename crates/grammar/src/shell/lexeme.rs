@@ -1,4 +1,4 @@
-use logos::Logos;
+use logos::{Lexer, Logos};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lexeme<'text> {
@@ -27,12 +27,12 @@ pub(super) enum Lexeme<'text> {
     Stripped,
     #[token("\"")]
     Quote,
-    #[regex(r"'[^']*'", |lexer| Lexeme::inner(lexer.slice(), 1))]
-    #[regex(r"\$'(\\(.|\n)|[^'\\])*'", |lexer| Lexeme::inner(lexer.slice(), 2))]
+    #[regex(r"'[^']*'", |lexer| Lexeme::inner(lexer, 1))]
+    #[regex(r"\$'(\\(.|\n)|[^'\\])*'", |lexer| Lexeme::inner(lexer, 2))]
     #[regex(r"\\[^\n]", |lexer| lexer.slice().get(1..))]
     Quoted(&'text str),
     #[regex(r"\$[A-Za-z_][A-Za-z0-9_]*", |lexer| lexer.slice().get(1..))]
-    #[regex(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", |lexer| Lexeme::inner(lexer.slice(), 2))]
+    #[regex(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", |lexer| Lexeme::inner(lexer, 2))]
     Variable(&'text str),
     #[regex(r"\$\{(#[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*[^}A-Za-z0-9_$`(][^}$`(]*)\}", |lexer| lexer.slice())]
     #[regex(r"\$[0-9@*#?$!-]", |lexer| lexer.slice())]
@@ -74,7 +74,7 @@ pub(super) enum Inside<'text> {
     #[token("$", |lexer| lexer.slice())]
     Text(&'text str),
     #[regex(r"\$[A-Za-z_][A-Za-z0-9_]*", |lexer| lexer.slice().get(1..))]
-    #[regex(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", |lexer| Lexeme::inner(lexer.slice(), 2))]
+    #[regex(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", |lexer| Lexeme::inner(lexer, 2))]
     Variable(&'text str),
     #[regex(r"\$\{(#[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*[^}A-Za-z0-9_$`(][^}$`(]*)\}", |lexer| lexer.slice())]
     #[regex(r"\$[0-9@*#?$!-]", |lexer| lexer.slice())]
@@ -134,7 +134,7 @@ pub(super) enum Assigning<'text> {
 }
 
 impl<'text> Lexeme<'text> {
-    fn inner(slice: &'text str, opening: usize) -> Option<&'text str> {
-        slice.get(opening..slice.len().saturating_sub(1))
+    fn inner<Token: Logos<'text, Source = str>>(lexer: &Lexer<'text, Token>, opening: usize) -> Option<&'text str> {
+        lexer.slice().get(opening..lexer.slice().len().saturating_sub(1))
     }
 }

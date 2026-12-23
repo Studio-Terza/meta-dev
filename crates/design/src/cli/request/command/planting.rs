@@ -44,15 +44,13 @@ impl Plant {
         };
         Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting }
     }
+}
 
-    fn rooted(rooting: Rooting, history: Vec<Said>) -> Result<Vec<Said>, Failure> {
-        match rooting {
-            Rooting::Live => Ok(history),
-            Rooting::Measured => {
-                let cutoff = Instant::try_new(Plant::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
-                let before = |said: &&Said| said.made(|_uuid, at, _body| at < &cutoff);
-                Ok(history.iter().filter(before).cloned().collect())
-            }
+impl Rooting {
+    fn cutoff(self) -> Result<Option<Instant>, Failure> {
+        match self {
+            Rooting::Live => Ok(None),
+            Rooting::Measured => Instant::try_new(Plant::CUTOFF.to_owned()).map(Some).map_err(|_bad| Failure::Usage),
         }
     }
 }
@@ -80,7 +78,12 @@ pub struct Writing {
 impl Plant {
     pub fn gathering(state: Gathering, owners: Result<Vec<Said>, Refusal>, made: Result<Written, Refusal>) -> Planting {
         let Gathering { place, file, rooting, .. } = state;
-        match (owners.map_err(Failure::Refused).and_then(|read| Plant::rooted(rooting, read)), made) {
+        let rooted = owners.map_err(Failure::Refused).and_then(|read| {
+            let cutoff = rooting.cutoff()?;
+            let before = |said: &Said| said.made(|_uuid, at, _body| cutoff.as_ref().is_none_or(|end| at < end));
+            Ok(read.into_iter().filter(before).collect::<Vec<Said>>())
+        });
+        match (rooted, made) {
             (Ok(history), Ok(_made)) => {
                 Planting::Building(Boxed::new(Grove::planted(&history, &place, Filing { file })))
             }

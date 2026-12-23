@@ -10,6 +10,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use machine_derive::Request;
+use newtype_derive::Newtype;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "design", words("--workspace", ".", "hook", "--install"), timeout = 120, answer = ran)]
@@ -23,7 +24,7 @@ pub struct InstalledHead {
     pub directory: Location,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Versioned(CommitSha);
 
 #[derive(Debug, thiserror::Error)]
@@ -32,13 +33,6 @@ pub enum Unversioned {
     Empty,
     #[error("design version printed no commit sha")]
     Unhexed(#[from] Unhexed),
-}
-
-impl Versioned {
-    #[must_use]
-    pub fn is(&self, head: CommitSha) -> Option<&Versioned> {
-        Some(self).filter(|versioned| versioned.0 == head)
-    }
 }
 
 impl Grammar<'_> for Versioned {

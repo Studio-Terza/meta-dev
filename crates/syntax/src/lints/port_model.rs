@@ -51,18 +51,13 @@ impl PortModel {
             named.collect::<Vec<ForeignFact>>()
         });
         let shared = PortModel::shared(signed.chain(spoken), &by_name, packages);
-        let leaked = namings.iter().filter_map(|naming| PortModel::exported(resolved, naming.row).map(|_| naming)).map(
-            |naming| {
-                let said = format_args!("pub use of {}", naming.foreign.shown());
-                let found = naming.row.line.found(said, PortModel::LEAK_FIX);
-                found.in_file(PortModel::HEADLINE, &resolved.filing(naming.row.file).path)
-            },
-        );
+        let leaking = namings.iter().filter(|naming| resolved.item(naming.row.subject).mark() == Some(Mark::Exported));
+        let leaked = leaking.map(|naming| {
+            let said = format_args!("pub use of {}", naming.foreign.shown());
+            let found = naming.row.line.found(said, PortModel::LEAK_FIX);
+            found.in_file(PortModel::HEADLINE, &resolved.filing(naming.row.file).path)
+        });
         shared.into_iter().chain(leaked).collect()
-    }
-
-    fn exported(resolved: &Resolved, row: &Row) -> Option<Mark> {
-        resolved.item(row.subject).holds(Mark::Exported)
     }
 
     fn namings<'held>(
@@ -71,7 +66,8 @@ impl PortModel {
     ) -> impl Iterator<Item = Naming<'held>> {
         let named = resolved.stated(Relation::Names(Anchor::Known));
         named.filter_map(|row| {
-            resolved.item(row.subject).trimmed(Trim::Unmarked).kinded(Kind::Module).map(|_module| ())?;
+            let within = resolved.item(row.subject).trimmed(Trim::Unmarked).kind();
+            (within == Kind::Module).then_some(within)?;
             let package = by_name.get(&resolved.filing(row.file).krate).copied()?;
             let foreign = resolved.item(row.object);
             package.declares(foreign)?;

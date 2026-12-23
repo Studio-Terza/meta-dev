@@ -9,7 +9,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{
     Alias, Constructor, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Path, Signature, Spoken,
-    Struct, Trait, Tuple, Type,
+    Struct, Trait, Type,
 };
 use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
@@ -62,21 +62,13 @@ impl OneEdge<'_> {
             Constructor::Named(path) => {
                 self.opened.reached(Kind::Type, &self.opened.spelling(path.rooting(), &path.spelled())?)
             }
-            Constructor::Tupled(tuple) => OneEdge::tupled(tuple),
+            Constructor::Builtin(built) => Standard::from(built).item(Kind::Type),
         };
         let given = arguments.iter().filter_map(|leaf| match leaf.made {
             Constructor::Named(path) => path.spelled().pop(),
-            Constructor::Tupled(tuple) => Some(OneEdge::tupled(tuple).naming(Named::clone)),
+            Constructor::Builtin(built) => Some(Standard::from(built).item(Kind::Type).naming(Named::clone)),
         });
         Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
-    }
-
-    fn tupled(tuple: Tuple<'_>) -> Item {
-        let known = match tuple.width() {
-            0 => Standard::Unit,
-            _several => Standard::Tuple,
-        };
-        known.item(Kind::Type)
     }
 
     fn naming(&self, scoped: &Scoped, leaf: &Leaf<'_>) -> Option<Naming> {
@@ -88,7 +80,9 @@ impl OneEdge<'_> {
         let address: Vec<Step> = leaf.at.iter().copied().map(Step::Spot).chain(marks).collect();
         match leaf.made {
             Constructor::Named(path) => self.reaching(kind, scoped, path, address),
-            Constructor::Tupled(tuple) => Some(Naming { item: OneEdge::tupled(tuple), anchor: Anchor::Known, address }),
+            Constructor::Builtin(built) => {
+                Some(Naming { item: Standard::from(built).item(Kind::Type), anchor: Anchor::Known, address })
+            }
         }
     }
 
@@ -329,7 +323,8 @@ impl OneEdge<'_> {
             .collect();
         ordered.first().map(|first| {
             let node = graph.item(owner);
-            let held = node.steps().iter().find_map(|step| step.kinded(Kind::Type)).map_or(node.shown(), Step::shown);
+            let typed = node.steps().iter().find(|step| step.kinded(|kind| kind == Kind::Type));
+            let held = typed.map_or(node.shown(), Step::shown);
             let problem = format_args!("{held} has {} edges of one shape: {}", named.len(), named.join(", "));
             first.line.found(problem, OneEdge::FIX).in_file(OneEdge::HEADLINE, &graph.filing(first.file).path)
         })

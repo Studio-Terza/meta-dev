@@ -1,6 +1,7 @@
 use std::ffi::{OsStr, OsString};
 
 use file_ports::Location;
+use variant_ports::Enumerated;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Argument(OsString);
@@ -30,11 +31,9 @@ impl Argument {
     pub fn lossy(&self) -> String {
         self.0.to_string_lossy().into_owned()
     }
-}
 
-impl Argument {
     #[must_use]
-    pub fn spells<Named: Into<&'static str>>(&self, named: Named) -> Option<&Argument> {
-        Some(self).filter(|argument| argument.0 == named.into())
+    pub fn named<Named: Enumerated + Copy + Into<&'static str>>(&self) -> Option<Named> {
+        Named::VARIANTS.iter().copied().find(|known| self.0 == (*known).into())
     }
 }

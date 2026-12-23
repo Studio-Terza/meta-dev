@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use pipeline::Gathered;
 
-use crate::claims::{Anchor, Claim, Claims, Item, Kind, Relation};
+use crate::claims::{Anchor, Claim, Claims, Item, Kin, Kind, Relation};
 use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
@@ -21,9 +21,15 @@ pub(crate) struct MarkerHomes<'file> {
 }
 
 #[derive(Debug)]
-struct Homed<'held> {
+struct Writing<'held> {
     markers: BTreeSet<&'held Item>,
     derives: BTreeSet<&'held str>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Homing {
+    Defined,
+    Anywhere,
 }
 
 impl MarkerHomes<'_> {
@@ -94,31 +100,33 @@ impl<'file> Graph<'file> for MarkerHomes<'file> {
     }
 
     fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        let homed = Homed::of(resolved);
+        let written = Writing::of(resolved);
         let implemented = resolved.stated(Relation::Implements(Anchor::Known));
-        let away = implemented.filter_map(|row| {
-            let held = homed.away(resolved.item(row.object), &resolved.filing(row.file).krate)?;
-            let said = format_args!("impl {} by hand", held.shown());
-            let found = row.line.found(said, MarkerHomes::FIX);
-            Some(found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path))
+        let away = implemented.filter(|row| {
+            let (worn, home) = (resolved.item(row.object), &resolved.filing(row.file).krate);
+            written.homing(worn) == Homing::Defined && worn.kin(home) == Kin::Foreign
         });
-        away.collect()
+        let found = away.map(|row| {
+            let said = format_args!("impl {} by hand", resolved.item(row.object).shown());
+            let found = row.line.found(said, MarkerHomes::FIX);
+            found.in_file(<MarkerHomes<'_> as Lint<'_>>::HEADLINE, &resolved.filing(row.file).path)
+        });
+        found.collect()
     }
 }
 
-impl<'held> Homed<'held> {
-    fn of(resolved: &'held Resolved) -> Homed<'held> {
-        let declared = resolved.stated(Relation::Declares);
-        let named = resolved.stated(Relation::Names(Anchor::Known));
-        Homed {
-            markers: declared.filter_map(|row| resolved.item(row.object).kinded(Kind::Trait)).collect(),
-            derives: named.filter_map(|row| resolved.item(row.object).kinded(Kind::Macro)).map(Item::shown).collect(),
+impl<'held> Writing<'held> {
+    fn of(resolved: &'held Resolved) -> Writing<'held> {
+        let declared = resolved.stated(Relation::Declares).map(|row| resolved.item(row.object));
+        let named = resolved.stated(Relation::Names(Anchor::Known)).map(|row| resolved.item(row.object));
+        Writing {
+            markers: declared.filter(|item| item.kind() == Kind::Trait).collect(),
+            derives: named.filter(|item| item.kind() == Kind::Macro).map(Item::shown).collect(),
         }
     }
 
-    fn away<'row>(&self, implemented: &'row Item, home: &Item) -> Option<&'row Item> {
-        let homed = implemented.kinded(Kind::Trait)?;
-        let written = self.markers.contains(homed) || self.derives.contains(homed.shown());
-        Some(homed).filter(|worn| written && worn.sibling(home).is_none())
+    fn homing(&self, worn: &Item) -> Homing {
+        let written = self.markers.contains(worn) || self.derives.contains(worn.shown());
+        if worn.kind() == Kind::Trait && written { Homing::Defined } else { Homing::Anywhere }
     }
 }

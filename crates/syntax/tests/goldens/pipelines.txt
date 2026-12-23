@@ -95,3 +95,6 @@ beta/src/lib.rs:31: Ledger has 2 edges of one shape: inherent shown at beta/src/
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 beta/src/lib.rs:19: sweep hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
 beta/src/lib.rs:31: shown hands out String, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it
+a check parses: no affordance gives back the type it was given behind an Option or a Result:
+alpha/src/lib.rs:19: wrap gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value
+alpha/src/lib.rs:57: wrap gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

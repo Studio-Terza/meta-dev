@@ -60,7 +60,7 @@ impl<'held> Bound<'held> {
 
     fn finding(&self, head: Id, colour: Id, slot: &Slot) -> Finding {
         let item = self.graph.item(slot.held);
-        let local = item.steps().iter().find_map(|step| step.kinded(Kind::Local));
+        let local = item.steps().iter().find(|step| step.kinded(|kind| kind == Kind::Local));
         let named = local.map_or(item.shown(), Step::shown);
         let problem = format_args!(
             "{named}: {} offers only {}'s methods",

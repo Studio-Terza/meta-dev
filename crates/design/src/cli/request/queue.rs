@@ -16,6 +16,7 @@ use reconcile::{Cause as Reconciled, Raised};
 use toml_ports::Toml;
 
 use super::bars::Misses;
+use super::cited::Delivered;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
@@ -230,8 +231,8 @@ impl Queue {
         Queue::between(self, &Walk::stepped(churning, churned.iter().cloned()).queue)
     }
 
-    pub fn awaiting(&self, detail: &Detail) -> Option<&Detail> {
-        self.specs.get_key_value(detail).map(|(awaited, _spec)| awaited)
+    pub fn awaiting(&self, cited: &[Detail]) -> Vec<Detail> {
+        cited.iter().filter(|detail| self.specs.contains_key(*detail)).cloned().collect()
     }
 
     pub fn raised(&self) -> Vec<PullNumber> {
@@ -255,10 +256,6 @@ impl Queue {
         let named = self.specs.keys().map(|cited| cited.made(|project, _number| folder.spec(project)));
         let files: BTreeSet<Given> = named.collect();
         files.into_iter().collect()
-    }
-
-    pub fn open(&self) -> Option<&Queue> {
-        Some(self).filter(|queue| **queue != Queue::default())
     }
 
     #[must_use]
@@ -323,11 +320,7 @@ impl Queue {
         let ready: Vec<(&Detail, Lane)> = self
             .specs
             .keys()
-            .filter_map(|detail| {
-                let spec = specs.iter().find_map(|spec| spec.of(detail))?;
-                let entry = spec.entry(detail)?.ready(spec)?;
-                Some((detail, entry.lane()))
-            })
+            .filter_map(|detail| Some((detail, specs.iter().find_map(|spec| spec.ready(detail))?)))
             .collect();
         let lanes: Vec<Lane> = ready.iter().map(|(_detail, lane)| *lane).collect();
         let turn = Lane::turn(last, &lanes)?;
@@ -568,8 +561,8 @@ impl Detail {
         let merged = listed.made(|_number, state, _branch| state == PullState::Merged);
         let first = merged.then(|| listed.summary()).flatten();
         let line = first.as_deref().and_then(SpecLine::read);
-        let kept = |cited: &&Cited<'_>| cited.delivered(deliveries).is_some();
-        line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(|cited| cited.made()).collect())
+        let cited = line.map_or_default(|read| read.cited().iter().map(Cited::made).collect::<Vec<Delivered>>());
+        cited.into_iter().filter(|each| deliveries.contains(&each.delivery)).map(|each| each.detail).collect()
     }
 }
 

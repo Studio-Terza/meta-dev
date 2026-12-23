@@ -42,7 +42,7 @@ impl Named {
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
         let span = whole.span();
-        let matched = ident.and_then(|named| self.name.names(named));
+        let matched = ident.filter(|named| **named == *self.name);
         self.spans.joining(Vec::from_iter(matched.map(|_| Line::from(span)..=Line::new(span.end().line))));
     }
 
@@ -69,7 +69,7 @@ impl<'ast> Visit<'ast> for Placing<'_> {
             Item::Union(named) => Some(&named.ident),
             Item::Impl(block) => {
                 let traited = block.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-                let ty = Placing::last(&block.self_ty).filter(|ident| self.name.names(ident).is_some());
+                let ty = Placing::last(&block.self_ty).filter(|ident| **ident == *self.name);
                 ty.or(traited.map(|segment| &segment.ident))
             }
             _ => None,

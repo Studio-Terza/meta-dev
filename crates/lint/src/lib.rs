@@ -19,7 +19,7 @@ use ignored::Ignored;
 pub use root::Root;
 pub use syntax::{Holding, Verdict};
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {
     #[strum(serialize = "lint")]
     Lint,
@@ -53,8 +53,8 @@ impl Lint {
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if first.spells(Verb::Lint).is_some() => Some(Lint::from_args(rest)),
-            [..] => None,
+            [first, rest @ ..] => first.named().map(|Verb::Lint| Lint::from_args(rest)),
+            [] => None,
         }
     }
 

@@ -82,11 +82,6 @@ impl<'text> Cited<'text> {
     }
 
     #[must_use]
-    pub fn delivered(&self, deliveries: &[Delivery]) -> Option<&Cited<'text>> {
-        Some(self).filter(|cited| deliveries.contains(&cited.delivery))
-    }
-
-    #[must_use]
     pub fn made<Held: Citing<'text>>(&self) -> Held {
         Held::cited(self.project, self.detail, self.delivery)
     }

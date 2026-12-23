@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use design_messages::ToolSpent;
-use file_ports::Location;
+use file_ports::{Location, Rooting};
 use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
@@ -427,7 +427,13 @@ impl Activity {
     fn locating(name: &ToolName, said: &Body, cwd: &Location) -> Option<Location> {
         let target = said.read();
         match name.named(Tool::from_str).ignoring(Ignored::Unclassed)? {
-            Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
+            Tool::Looked | Tool::Wrote => {
+                let place = Location::from(target);
+                match place.rooting() {
+                    Rooting::Absolute => Some(place.normalized()),
+                    Rooting::Relative => None,
+                }
+            }
             Tool::Shell => {
                 let read = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
                 read.ending(|ended| match ended {

@@ -20,16 +20,22 @@ pub(crate) enum Phase {
     Path,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Admission {
+    Walked,
+    Passed,
+}
+
 #[derive(Debug)]
 pub(crate) struct Expansion(Vec<Stmt>);
 
 impl Phase {
-    pub(crate) fn admitted(self, expanded: Expanded) -> Option<Expanded> {
-        match (expanded, self) {
-            (Expanded::Statements, Phase::Statements(_))
-            | (Expanded::Surface, Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
-            | (Expanded::Path, Phase::Path) => Some(expanded),
-            _ => None,
+    pub(crate) fn admits(self, chosen: Option<Expanded>) -> Admission {
+        match (chosen, self) {
+            (Some(Expanded::Statements), Phase::Statements(_))
+            | (Some(Expanded::Surface), Phase::Statements(Invoked::Calling) | Phase::Substituted | Phase::Path)
+            | (Some(Expanded::Path), Phase::Path) => Admission::Walked,
+            _ => Admission::Passed,
         }
     }
 }
@@ -100,22 +106,24 @@ impl Expansion {
         let dollars = trees.iter().enumerate().filter_map(|(at, tree)| Expansion::dollar(tree).map(|_dollar| at));
         dollars
             .flat_map(|at| {
-                let repeated = trees.get(at + 1).and_then(|next| match next {
-                    TokenTree::Group(_) => Expansion::repeat_end(trees, at + 2),
-                    TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_) => None,
-                });
-                [at].into_iter().chain(repeated.map_or_default(|end| (at + 2..=end).collect::<Vec<usize>>()))
+                let repeated = match trees.get(at + 1) {
+                    Some(TokenTree::Group(_)) => Expansion::repetition(trees, at + 2),
+                    Some(TokenTree::Ident(_) | TokenTree::Punct(_) | TokenTree::Literal(_)) | None => Vec::new(),
+                };
+                [at].into_iter().chain(repeated)
             })
             .collect()
     }
 
-    fn repeat_end(trees: &[TokenTree], start: usize) -> Option<usize> {
-        [start, start + 1].into_iter().find(|at| {
+    fn repetition(trees: &[TokenTree], start: usize) -> Vec<usize> {
+        let mut near = [start, start + 1].into_iter();
+        let end = near.find(|at| {
             trees.get(*at).is_some_and(|tree| match tree {
                 TokenTree::Punct(mark) => Expansion::REPEATS.contains(&mark.as_char()),
                 TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_) => false,
             })
-        })
+        });
+        end.map_or_default(|last| (start..=last).collect())
     }
 
     fn dollar(tree: &TokenTree) -> Option<&Punct> {

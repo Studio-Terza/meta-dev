@@ -190,17 +190,18 @@ pub(crate) enum Lane {
 }
 
 impl Spec {
-    pub fn of(&self, detail: &Detail) -> Option<&Spec> {
-        detail.made(|project, _number| Some(self).filter(|spec| spec.project == *project))
-    }
-
     pub fn entry(&self, detail: &Detail) -> Option<&Entry> {
-        let ours = self.of(detail).is_some();
-        detail.made(|_project, number| self.details.iter().find(|entry| ours && entry.id == number))
+        let held = |project: &Project, number| {
+            self.details.iter().find(|entry| self.project == *project && entry.id == number)
+        };
+        detail.made(held)
     }
 
-    fn finished(&self, id: DetailNumber) -> Option<&Entry> {
-        self.details.iter().find(|entry| entry.id == id && entry.status != Status::Open)
+    pub fn ready(&self, detail: &Detail) -> Option<Lane> {
+        let entry = self.entry(detail).filter(|entry| entry.status == Status::Open)?;
+        let finished =
+            |id: &DetailNumber| self.details.iter().any(|before| before.id == *id && before.status != Status::Open);
+        entry.after.iter().all(finished).then(|| entry.lane())
     }
 }
 
@@ -231,14 +232,6 @@ impl Entry {
         }
     }
 
-    pub fn open(&self) -> Option<&Entry> {
-        Some(self).filter(|entry| entry.status == Status::Open)
-    }
-
-    pub fn ready<'spec>(&'spec self, spec: &'spec Spec) -> Option<&'spec Entry> {
-        self.open().filter(|open| open.after.iter().all(|before| spec.finished(*before).is_some()))
-    }
-
     pub fn missed(&self, detail: &Detail, viewed: &Viewed, passed: &[CheckName]) -> Vec<Missed> {
         let bars = match &self.kind {
             Kind::Thesis(thesis) => thesis.bars.as_slice(),
@@ -257,7 +250,7 @@ impl Bar {
             }
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
-                let within = |path: &str| under.iter().find(|given| given.holds(&Location::from(path)).is_some());
+                let within = |path: &str| under.iter().find_map(|given| given.inside(&Location::from(path)));
                 let measured = Delta(viewed.net(within));
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }

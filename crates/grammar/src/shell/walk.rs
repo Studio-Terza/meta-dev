@@ -1,6 +1,6 @@
 use std::{iter, slice};
 
-use pipeline::{Frontier, Walk as Stepped, Walked};
+use pipeline::{Frontier, Stepping, Walk as Stepped, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
@@ -39,11 +39,10 @@ struct Walking<'simples, 'walk> {
     scope: Scope<'walk>,
 }
 
-#[derive(Debug)]
-struct Executing<'words, 'word, 'walk> {
-    exec: Exec<'word>,
-    rest: slice::Iter<'words, &'word Word>,
-    scope: Scope<'walk>,
+#[derive(Debug, Default)]
+struct Executing<'word> {
+    runs: Vec<Vec<&'word Word>>,
+    open: Option<Vec<&'word Word>>,
 }
 
 #[derive(Debug)]
@@ -86,25 +85,26 @@ impl Frontier for Walking<'_, '_> {
         let Walking { walk, mut rest, scope } = self;
         match rest.next() {
             None => Walked::Reached(Ok(walk)),
-            Some(simple) => match walk.stepped(simple, scope) {
-                Ok(walked) => Walked::Going(Walking { walk: walked, rest, scope }),
+            Some(simple) => match walk.read(simple, scope) {
+                Ok(step) => Walked::Going(Walking { walk: walk.joined(step), rest, scope }),
                 Err(unreadable) => Walked::Reached(Err(unreadable)),
             },
         }
     }
 }
 
-impl<'word> Frontier for Executing<'_, 'word, '_> {
-    type Reached = Result<Exec<'word>, Unreadable>;
+impl<'word> Stepping for Executing<'word> {
+    type Item = &'word Word;
 
-    fn stepped(self) -> Walked<Self, Result<Exec<'word>, Unreadable>> {
-        let Executing { exec, mut rest, scope } = self;
-        match rest.next() {
-            None => Walked::Reached(Ok(exec)),
-            Some(word) => match exec.read(word, scope) {
-                Ok(read) => Walked::Going(Executing { exec: read, rest, scope }),
-                Err(unreadable) => Walked::Reached(Err(unreadable)),
-            },
+    fn stepped(self, word: &'word Word) -> Executing<'word> {
+        let Executing { runs, open } = self;
+        match (open, Argued::of(&word.text)) {
+            (None, Some(Argued::Exec)) => Executing { runs, open: Some(Vec::new()) },
+            (None, _) => Executing { runs, open: None },
+            (Some(run), Some(Argued::Terminator)) => {
+                Executing { runs: runs.into_iter().chain([run]).collect(), open: None }
+            }
+            (Some(run), _) => Executing { runs, open: Some(run.into_iter().chain([word]).collect()) },
         }
     }
 }
@@ -143,12 +143,6 @@ struct Found {
     changed: Option<Changed>,
 }
 
-#[derive(Debug, Default)]
-struct Exec<'words> {
-    found: Found,
-    run: Option<Vec<&'words Word>>,
-}
-
 impl Plain {
     pub fn read(command: &str, reach: Reach) -> Result<Plain, Unreadable> {
         Plain::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach })
@@ -181,7 +175,10 @@ impl Ran {
         let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
         let (head, rest) = run.split_first()?;
         let named = Target::of(head, assigned).resolved(|_unassigned| None).unwrap_or_else(|| head.text.clone());
-        let program = Pathed::base(&named).unwrap_or(&named).to_owned();
+        let program = match Pathed::last(&named) {
+            Some(Pathed::Base(base)) => base.to_owned(),
+            Some(Pathed::Directory) | None => named,
+        };
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
         let spoken = Found::unflagged::<Speaking>(&arguments)
             .iter()
@@ -199,9 +196,10 @@ impl Target {
         Target { text: word.text.clone(), parts }
     }
 
-    fn joined(self) -> Option<Target> {
-        let Prefixed { token: Joined::Repository, rest: text } = Whole::prefixed(&self.text)?;
-        let (first, later) = self.parts.split_first()?;
+    fn joined(word: &Word, assigned: &[Assigned]) -> Option<Target> {
+        let whole = Target::of(word, assigned);
+        let Prefixed { token: Joined::Repository, rest: text } = Whole::prefixed(&whole.text)?;
+        let (first, later) = whole.parts.split_first()?;
         let kept = match first {
             Part::Text(written) => Whole::prefixed(written).map(|Prefixed { token: Joined::Repository, rest }| rest),
             Part::Variable(_) | Part::Opaque => None,
@@ -225,7 +223,22 @@ impl Part {
 }
 
 impl Walk {
-    fn stepped(self, simple: &Simple, outer: Scope<'_>) -> Result<Walk, Unreadable> {
+    fn joined(self, step: Walk) -> Walk {
+        Walk {
+            directory: step.directory,
+            assigned: self.assigned.into_iter().chain(step.assigned).collect(),
+            unruled: self.unruled.into_iter().chain(step.unruled).collect(),
+            interpreted: self.interpreted.into_iter().chain(step.interpreted).collect(),
+            edits: self.edits.into_iter().chain(step.edits).collect(),
+            merges: self.merges.into_iter().chain(step.merges).collect(),
+            pushes: self.pushes.into_iter().chain(step.pushes).collect(),
+            branched: self.branched.into_iter().chain(step.branched).collect(),
+            named: self.named.into_iter().chain(step.named).collect(),
+            ran: self.ran.into_iter().chain(step.ran).collect(),
+        }
+    }
+
+    fn read(&self, simple: &Simple, outer: Scope<'_>) -> Result<Walk, Unreadable> {
         let words: Vec<&Word> = simple.words.iter().collect();
         let scope = Scope { assigned: &self.assigned, ..outer };
         let found = Found::command(&words, scope)?;
@@ -246,7 +259,9 @@ impl Walk {
         let branched = found.branched.into_iter().chain(inner_branched).map(|made| made.beneath(here));
         let spelled = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Assignment);
         let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
-        let rooted = arguments.filter(|word| Word::rooted(word).is_some()).map(|word| Target::of(word, &self.assigned));
+        let rooted = arguments
+            .filter(|word| Word::placing(word) == Placing::Rooted)
+            .map(|word| Target::of(word, &self.assigned));
         let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
         let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
         let assigned = Assigned::recorded(&words, &self.assigned);
@@ -254,24 +269,30 @@ impl Walk {
         let inner_ran = scripts.iter().flat_map(|plain| plain.ran.iter().cloned());
         Ok(Walk {
             directory: next,
-            ran: self.ran.into_iter().chain(ran).chain(inner_ran).collect(),
-            unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
-            interpreted: self.interpreted.into_iter().chain(found.interpreted).chain(inner_interpreted).collect(),
-            merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
-            pushes: self.pushes.into_iter().chain(pushed).collect(),
-            branched: self.branched.into_iter().chain(branched).collect(),
-            named: self.named.into_iter().chain(rooted).chain(found.named).chain(inner_named).collect(),
-            edits: self.edits.into_iter().chain(local).chain(scripted).collect(),
-            assigned: self.assigned.iter().cloned().chain(assigned).collect(),
+            ran: ran.into_iter().chain(inner_ran).collect(),
+            unruled: found.unruled.into_iter().chain(inner_unruled).collect(),
+            interpreted: found.interpreted.into_iter().chain(inner_interpreted).collect(),
+            merges: found.merges.into_iter().chain(inner_merges).collect(),
+            pushes: pushed.collect(),
+            branched: branched.collect(),
+            named: rooted.chain(found.named).chain(inner_named).collect(),
+            edits: local.chain(scripted).collect(),
+            assigned,
         })
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placing {
+    Rooted,
+    Loose,
+}
+
 impl Word {
-    fn rooted(&self) -> Option<&Word> {
+    fn placing(&self) -> Placing {
         let variable = matches!(self.parts.first(), Some(Part::Variable(_)));
         let rooted = matches!(self.text.chars().next(), Some('/' | '~'));
-        (variable || rooted).then_some(self)
+        if variable || rooted { Placing::Rooted } else { Placing::Loose }
     }
 }
 
@@ -327,9 +348,11 @@ impl Found {
                     } else {
                         Found::default()
                     };
-                    let first = Exec { found: deleted, run: None };
-                    let executing = Executing { exec: first, rest: arguments.iter(), scope };
-                    Stepped::walked(executing)?.ended(scope)
+                    let nested = Scope { depth: Depth::Nested, ..scope };
+                    let Executing { runs, open } = Stepped::stepped(Executing::default(), arguments.iter().copied());
+                    let found = runs.iter().chain(&open).map(|executing| Found::command(executing, nested));
+                    let executed = found.collect::<Result<Vec<Found>, Unreadable>>()?;
+                    Ok(iter::once(deleted).chain(executed).reduce(Found::joined).unwrap_or_default())
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {
@@ -444,7 +467,7 @@ impl Found {
         let spaced = arguments.iter().zip(arguments.iter().skip(1)).find_map(|(flag, value)| {
             (Merging::of(&flag.text) == Some(Merging::Repository)).then(|| Target::of(value, assigned))
         });
-        spaced.or_else(|| arguments.iter().find_map(|word| Target::of(word, assigned).joined()))
+        spaced.or_else(|| arguments.iter().find_map(|word| Target::joined(word, assigned)))
     }
 
     fn positional<'word, Spelled: Skipping>(arguments: &[&'word Word]) -> Option<&'word Word> {
@@ -502,29 +525,5 @@ impl Found {
         arguments: &'words [&'word Word],
     ) -> impl Iterator<Item = &'word Word> + use<'words, 'word> {
         arguments.iter().copied().filter(|word| Flag::of(&word.text).is_none())
-    }
-}
-
-impl<'words> Exec<'words> {
-    fn read(self, word: &'words Word, scope: Scope<'_>) -> Result<Exec<'words>, Unreadable> {
-        let argued = Argued::of(&word.text);
-        let nested = Scope { depth: Depth::Nested, ..scope };
-        match (self.run, argued) {
-            (None, Some(Argued::Exec)) => Ok(Exec { found: self.found, run: Some(Vec::new()) }),
-            (None, _) => Ok(Exec { found: self.found, run: None }),
-            (Some(run), Some(Argued::Terminator)) => {
-                let found = self.found.joined(Found::command(&run, nested)?);
-                Ok(Exec { found, run: None })
-            }
-            (Some(run), _) => Ok(Exec { found: self.found, run: Some(run.into_iter().chain([word]).collect()) }),
-        }
-    }
-
-    fn ended(self, scope: Scope<'_>) -> Result<Found, Unreadable> {
-        let nested = Scope { depth: Depth::Nested, ..scope };
-        match self.run {
-            Some(run) => Ok(self.found.joined(Found::command(&run, nested)?)),
-            None => Ok(self.found),
-        }
     }
 }

@@ -108,7 +108,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
     let fixture = Goldens::read("lines.jsonl")?;
-    let read = Read::complete(fixture.read().as_bytes(), Cursor::default())?;
+    let read = Read::complete(fixture.read().as_bytes(), Cursor::default());
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Goldens::tree().golden(&Location::from("lines.txt")).checked(shown)
@@ -117,7 +117,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Fai
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
-    let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
+    let read = Read::complete(steps.read().as_bytes(), Cursor::default());
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
     Goldens::tree().golden(&Location::from("steps.txt")).checked(shown.collect::<Result<String, Failed>>()?)
 }
@@ -125,7 +125,7 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Pass
 #[test]
 fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
-    let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
+    let read = Read::complete(steps.read().as_bytes(), Cursor::default());
     let called = |step: &Step| match step {
         Step::Called(call) => Some(Transcript::called(call)),
         Step::Opened(_) => None,
@@ -218,10 +218,8 @@ fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from(
         Passed::equal(&made(0), &Ok(String::from("0"))),
         Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
         Passed::equal(
-            &Offset::try_new(7)
-                .map(|offset| offset.advanced(5).map(|held| held.to_string()))
-                .map_err(|why| why.to_string()),
-            &Ok(Some(String::from("12"))),
+            &Offset::try_new(7).map(|offset| offset.advanced(5).to_string()).map_err(|why| why.to_string()),
+            &Ok(String::from("12")),
         ),
     ])
 }
@@ -245,10 +243,9 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed,
     let lines: Vec<String> = KeptLines::from(fixture.read()).into_iter().take(4).collect();
     let text = lines.concat();
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
+        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default());
         let resumed = first.reached(|cursor| usize::try_from(cursor.position()))?;
-        let second =
-            first.reached(|cursor| Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), cursor))?;
+        let second = first.reached(|cursor| Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), cursor));
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
@@ -270,13 +267,12 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
             "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
         );
         let shown = |text: String| {
-            Read::complete(text.as_bytes(), Cursor::default())
-                .map_err(Failed::from)
-                .map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>())
+            let read = Read::complete(text.as_bytes(), Cursor::default());
+            read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>()
         };
         Passed::all([
-            Passed::equal(&shown(unknown), &Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()])),
-            Passed::equal(&shown(blocked), &Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()])),
+            Passed::equal(&shown(unknown), &vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]),
+            Passed::equal(&shown(blocked), &vec![format!("unrecognised {block}"), "8 after 1".to_owned()]),
             Passed::equal(&Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), &Some(instant)),
             Passed::equal(&Kind::try_new(named.to_string()).ignoring(Ignored::Refused), &Some(named)),
             Passed::equal(&SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), &Some(session)),

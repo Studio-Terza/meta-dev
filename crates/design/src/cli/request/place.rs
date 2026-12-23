@@ -1,7 +1,7 @@
 use std::fmt;
 
 use console_ports::Shown;
-use file_ports::{Location, Naming, Renaming};
+use file_ports::{Location, Naming, Renaming, Rooting};
 use invariants::Ignoring;
 use machine::File;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -13,6 +13,12 @@ pub struct Place(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Given(Location);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Format {
+    Toml,
+    Other,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Root(Location);
@@ -56,8 +62,11 @@ impl Place {
     }
 
     #[must_use]
-    pub fn spec_file(&self) -> Option<&Place> {
-        self.0.name(Naming::Extension).filter(|extension| *extension == Given::SPEC).map(|_spec| self)
+    pub fn format(&self) -> Format {
+        match self.0.name(Naming::Extension) {
+            Some(extension) if extension == Given::SPEC => Format::Toml,
+            Some(_) | None => Format::Other,
+        }
     }
 
     #[must_use]
@@ -95,13 +104,16 @@ impl Given {
     }
 
     #[must_use]
-    pub fn holds(&self, path: &Location) -> Option<&Given> {
-        path.under(&self.0).map(|_under| self)
+    pub fn inside(&self, path: &Location) -> Option<Given> {
+        path.strip_prefix(&self.0).ignoring(Ignored::Outside).map(Given)
     }
 
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {
-        self.0.absolute().map(|absolute| Place(absolute.clone()))
+        match self.0.rooting() {
+            Rooting::Absolute => Some(Place(self.0.clone())),
+            Rooting::Relative => None,
+        }
     }
 
     #[must_use]

@@ -14,7 +14,7 @@ use transcript_ports::{ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
 use super::local::Local;
-use super::place::{Given, Place, Root};
+use super::place::{Format, Given, Place, Root};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
@@ -122,7 +122,7 @@ impl Ground {
         let file = self.resolved(given);
         let queue = local.queue.as_ref().map(|queue| self.resolved(queue));
         let specs = local.specs.as_ref().map(|specs| self.resolved(specs));
-        let spec = specs.filter(|folder| file.parent().as_ref() == Some(folder)).and_then(|_folder| file.spec_file());
+        let spec = specs.filter(|folder| file.parent().as_ref() == Some(folder) && file.format() == Format::Toml);
         if file == self.kept(Kept::Local) {
             Some(Typed::Local)
         } else if queue.as_ref() == Some(&file) {

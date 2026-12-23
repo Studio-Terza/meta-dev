@@ -1,30 +1,22 @@
-use std::num::NonZeroU32;
-
 use gh_ports::{CommitMessage, PullBody};
-use grammar::detail::{Citing, Delivery};
 use grammar::repository::SpecTrailer;
 use grammar::spec_line::SpecLine;
 use pipeline::{Stepping, Walk};
 
 use crate::cli::request::Detail;
+use crate::cli::request::cited::Delivered;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Cites(Vec<Citation>);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Citation {
-    detail: Detail,
-    delivery: Delivery,
-}
+pub struct Cites(Vec<Delivered>);
 
 #[derive(Debug, Default)]
-struct Joining(Vec<Citation>);
+struct Joining(Vec<Delivered>);
 
 impl Stepping for Joining {
-    type Item = Citation;
+    type Item = Delivered;
 
-    fn stepped(self, cited: Citation) -> Joining {
-        Joining(Citation::joined(self.0, cited))
+    fn stepped(self, cited: Delivered) -> Joining {
+        Joining(Delivered::joined(self.0, cited))
     }
 }
 
@@ -46,29 +38,5 @@ impl Cites {
 
     pub fn line(&self) -> SpecLine<'_> {
         SpecLine::new(self.0.iter().filter_map(|citation| citation.detail.cited(citation.delivery)).collect())
-    }
-}
-
-impl Citation {
-    fn joined(held: Vec<Citation>, cited: Citation) -> Vec<Citation> {
-        if held.iter().any(|earlier| earlier.detail == cited.detail) {
-            held.into_iter().map(|earlier| earlier.parted(&cited)).collect()
-        } else {
-            held.into_iter().chain([cited]).collect()
-        }
-    }
-
-    fn parted(self, cited: &Citation) -> Citation {
-        let delivery = match cited.delivery {
-            Delivery::Partial if self.detail == cited.detail => Delivery::Partial,
-            Delivery::Complete | Delivery::Partial => self.delivery,
-        };
-        Citation { delivery, ..self }
-    }
-}
-
-impl Citing<'_> for Citation {
-    fn cited(project: &str, detail: NonZeroU32, delivery: Delivery) -> Citation {
-        Citation { detail: <Detail as Citing<'_>>::cited(project, detail, delivery), delivery }
     }
 }

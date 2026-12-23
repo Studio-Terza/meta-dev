@@ -5,7 +5,7 @@ use json_ports::{Json, JsonFailure, Lenient, Switch};
 
 use super::classified::Classified;
 use super::said::{Block, Said, Spoken};
-use super::stamp::Stamp;
+use super::stamp::{Seat, Stamp};
 use super::voice::{Listener, Source};
 use crate::step::{Step, Trigger};
 use crate::{Body, Ignored, Line};
@@ -80,12 +80,11 @@ impl User {
 
     pub fn step(&self) -> Option<Step> {
         let opening = self.content.opening()?;
-        let rooted = self.stamp.rooted().is_some();
         let trigger = match (self.compacted, Harnessed::read(opening), self.turn) {
             (Switch::On, _, _) => Trigger::Compacted,
             (Switch::Off, Some(Harnessed::Continuation), _) => Trigger::Restarted,
             (Switch::Off, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
-            (Switch::Off, None, Some(TurnOrigin::Sdk)) if rooted => Trigger::Spawned,
+            (Switch::Off, None, Some(TurnOrigin::Sdk)) if self.stamp.seat() == Seat::Root => Trigger::Spawned,
             (Switch::Off, Some(Harnessed::PeerMessage), _)
             | (Switch::Off, None, Some(TurnOrigin::Peer | TurnOrigin::Sdk)) => Trigger::Peer,
             (Switch::Off, None, Some(TurnOrigin::Human)) => Trigger::Owner,
@@ -99,11 +98,11 @@ impl User {
     }
 
     fn fallen(&self) -> Trigger {
-        match (&self.origin, self.meta, self.stamp.rooted()) {
+        match (&self.origin, self.meta, self.stamp.seat()) {
             (Some(origin), _, _) => origin.trigger(),
             (None, Switch::On, _) => Trigger::Tick,
-            (None, Switch::Off, Some(_rooted)) => Trigger::Spawned,
-            (None, Switch::Off, None) => Trigger::Owner,
+            (None, Switch::Off, Seat::Root) => Trigger::Spawned,
+            (None, Switch::Off, Seat::Reply) => Trigger::Owner,
         }
     }
 }

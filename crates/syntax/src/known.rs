@@ -49,10 +49,6 @@ impl Known {
         path.segments.last().and_then(|segment| Known::word(&segment.ident))
     }
 
-    pub(crate) fn only(self, wanted: Known) -> Option<Known> {
-        Some(self).filter(|known| *known == wanted)
-    }
-
     pub(crate) fn role(self) -> Option<Role> {
         match self {
             Known::Test | Known::Rstest | Known::TestCase => Some(Role::Testing),

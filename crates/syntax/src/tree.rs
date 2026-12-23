@@ -23,6 +23,18 @@ pub struct Holding {
 #[derive(Clone, Copy, Debug)]
 pub struct Reads;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reading {
+    Read,
+    Passed,
+}
+
+#[derive(Debug)]
+pub(crate) struct Manifests<'tree> {
+    pub inside: Vec<&'tree Location>,
+    pub above: Vec<&'tree Location>,
+}
+
 #[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rooted {
     #[strum(serialize = "smells.toml")]
@@ -56,18 +68,18 @@ impl Reads {
     }
 
     #[must_use]
-    pub fn entered<'path>(directory: &'path Location, manifest: Option<&Location>) -> Option<&'path Location> {
-        let name = directory.name(Naming::Whole).unwrap_or_default();
+    pub fn directory(path: &Location, manifest: Option<&Location>) -> Reading {
+        let name = path.name(Naming::Whole).unwrap_or_default();
         let hidden = name.as_encoded_bytes().first() == Some(&Reads::HIDDEN);
         let built = manifest.is_some() && name == Reads::BUILD_OUTPUT;
-        (!hidden && !built).then_some(directory)
+        if hidden || built { Reading::Passed } else { Reading::Read }
     }
 
     #[must_use]
-    pub fn source(path: &Location) -> Option<&Location> {
+    pub fn file(path: &Location) -> Reading {
         let named = path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST))
             || path.name(Naming::Extension) == Some(OsStr::new(Reads::SOURCE_EXTENSION));
-        named.then_some(path)
+        if named { Reading::Read } else { Reading::Passed }
     }
 }
 
@@ -122,7 +134,7 @@ impl Holding {
 
     pub fn below<'held>(&'held self, directory: &'held Location) -> impl Iterator<Item = &'held Location> {
         let inside = self.texts.range(directory.clone()..).map(|(path, _)| path);
-        inside.take_while(move |path| path.under(directory).is_some())
+        inside.take_while(move |path| path.strip_prefix(directory).is_ok())
     }
 
     fn canonical(&self, joined: &Location) -> Result<Location, FileFailure> {
@@ -142,9 +154,9 @@ impl Tree {
         let manifests = Reads::above(&canonical).into_iter();
         let above = manifests.filter_map(|path| holding.text(&path).map(|text| (path, text.clone())));
         let outline = Tree { given: given.clone(), canonical: canonical.clone(), texts: above.collect() };
-        let below = holding.below(&canonical).filter_map(|path| Tree::kept(holding, &canonical, path));
+        let kept = Tree::kept(holding, &canonical);
         let reads =
-            below.filter_map(|path| holding.held(path).map(|held| (path, held))).map(|(path, held)| match held {
+            kept.filter_map(|path| holding.held(path).map(|held| (path, held))).map(|(path, held)| match held {
                 Ok(text) => Ok((path.clone(), text.clone())),
                 Err(source) => Err(Failure::Read { path: Location::clone(&outline.shown(path)), source }),
             });
@@ -152,15 +164,16 @@ impl Tree {
         Ok(Tree { texts: outline.texts.into_iter().chain(read).collect(), ..outline })
     }
 
-    fn kept<'path>(holding: &Holding, top: &Location, path: &'path Location) -> Option<&'path Location> {
-        let directories = path.ancestors().skip(1).take_while(|directory| directory.under(top).is_some());
-        let inside: Vec<Location> = directories.filter(|directory| directory != top).collect();
+    fn kept<'held>(holding: &'held Holding, top: &'held Location) -> impl Iterator<Item = &'held Location> {
         let entered = |directory: &Location| {
             let beside = directory.parent().map(|parent| parent.join(Reads::MANIFEST));
             let manifest = beside.filter(|manifest| holding.text(manifest).is_some());
-            Reads::entered(directory, manifest.as_ref()).is_some()
+            Reads::directory(directory, manifest.as_ref()) == Reading::Read
         };
-        Reads::source(path).filter(|source| *source != top && inside.iter().all(entered))
+        holding.below(top).filter(move |path| {
+            let inside = path.ancestors().skip(1).take_while(|directory| directory != top);
+            *path != top && Reads::file(path) == Reading::Read && inside.collect::<Vec<Location>>().iter().all(entered)
+        })
     }
 
     pub(crate) fn text(&self, path: &Location) -> Option<&str> {
@@ -169,15 +182,14 @@ impl Tree {
 
     pub(crate) fn below<'tree>(&'tree self, directory: &'tree Location) -> impl Iterator<Item = &'tree Location> {
         let inside = self.texts.range(directory.clone()..).map(|(path, _)| path);
-        inside.take_while(move |path| path.under(directory).is_some())
+        inside.take_while(move |path| path.strip_prefix(directory).is_ok())
     }
 
-    pub(crate) fn manifests(&self) -> impl Iterator<Item = &Location> {
-        self.texts.keys().filter(|path| path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST)))
-    }
-
-    pub(crate) fn holds<'path>(&self, path: &'path Location) -> Option<&'path Location> {
-        path.under(&self.canonical).map(|_inside| path)
+    pub(crate) fn manifests(&self) -> Manifests<'_> {
+        let paths = self.texts.keys();
+        let named = paths.filter(|path| path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST)));
+        let (inside, above) = named.partition(|path| path.strip_prefix(&self.canonical).is_ok());
+        Manifests { inside, above }
     }
 
     pub(crate) fn spotted(&self, place: &Location) -> Spotted {

@@ -34,7 +34,7 @@ pub trait Primitive: Sized {
 
     fn into_raw(self) -> Self::Raw;
 
-    fn from_raw(raw: Self::Raw) -> Result<Self, ColumnFailure>;
+    fn read<Made>(raw: Self::Raw, made: impl FnOnce(Self) -> Made) -> Result<Made, ColumnFailure>;
 }
 
 impl<Value: Newtype<Inner: Primitive> + Clone> Encoding<Value> for Inner {
@@ -45,7 +45,7 @@ impl<Value: Newtype<Inner: Primitive> + Clone> Encoding<Value> for Inner {
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {
-        Value::Inner::from_raw(raw).map(Value::new)
+        Value::Inner::read(raw, Value::new)
     }
 }
 
@@ -60,8 +60,7 @@ where
     }
 
     fn from_raw(raw: Self::Raw) -> Result<Value, ColumnFailure> {
-        Value::Inner::from_raw(raw)
-            .and_then(|inner| Value::try_new(inner).map_err(|refused| ColumnFailure::Refused(Cause::told(&refused))))
+        Value::Inner::read(raw, Value::try_new)?.map_err(|refused| ColumnFailure::Refused(Cause::told(&refused)))
     }
 }
 
@@ -96,8 +95,8 @@ impl Primitive for i64 {
         self
     }
 
-    fn from_raw(raw: i64) -> Result<i64, ColumnFailure> {
-        Ok(raw)
+    fn read<Made>(raw: i64, made: impl FnOnce(i64) -> Made) -> Result<Made, ColumnFailure> {
+        Ok(made(raw))
     }
 }
 
@@ -108,8 +107,8 @@ impl Primitive for String {
         self
     }
 
-    fn from_raw(raw: String) -> Result<String, ColumnFailure> {
-        Ok(raw)
+    fn read<Made>(raw: String, made: impl FnOnce(String) -> Made) -> Result<Made, ColumnFailure> {
+        Ok(made(raw))
     }
 }
 
@@ -120,8 +119,8 @@ impl Primitive for NonZeroU32 {
         i64::from(self.get())
     }
 
-    fn from_raw(raw: i64) -> Result<NonZeroU32, ColumnFailure> {
-        u32::try_from(raw).and_then(NonZeroU32::try_from).map_err(ColumnFailure::Unfit)
+    fn read<Made>(raw: i64, made: impl FnOnce(NonZeroU32) -> Made) -> Result<Made, ColumnFailure> {
+        u32::try_from(raw).and_then(NonZeroU32::try_from).map(made).map_err(ColumnFailure::Unfit)
     }
 }
 

@@ -15,6 +15,12 @@ pub(crate) struct Stamp {
     side: Switch,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Seat {
+    Root,
+    Reply,
+}
+
 #[derive(Debug)]
 struct Main(Stamp);
 
@@ -72,8 +78,11 @@ impl Stamp {
         Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
     }
 
-    pub fn rooted(&self) -> Option<&Stamp> {
-        Some(self).filter(|stamp| stamp.parent.is_none())
+    pub fn seat(&self) -> Seat {
+        match self.parent {
+            Some(_) => Seat::Reply,
+            None => Seat::Root,
+        }
     }
 }
 

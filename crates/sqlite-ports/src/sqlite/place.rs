@@ -30,6 +30,12 @@ struct Unused {
     before: SystemTime,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Age {
+    Fresh,
+    Stale,
+}
+
 impl<F: Files> Place<F> {
     const LOCK: &'static str = "lock";
 
@@ -67,9 +73,12 @@ impl<F: Files> Filed<F> {
 
     fn pruned(&self, unused: Unused) {
         let others = self.listed(&self.shelf).into_iter().filter(|other| *other != self.own);
-        let stale = others
-            .filter(|other| unused.stale(&self.files, self.listed(other)).is_some())
-            .chain(unused.stale(&self.files, self.beside()).into_iter().flatten());
+        let unshelved = self.beside();
+        let beside = match unused.aged(&self.files, &unshelved) {
+            Age::Stale => unshelved,
+            Age::Fresh => Vec::new(),
+        };
+        let stale = others.filter(|other| unused.aged(&self.files, &self.listed(other)) == Age::Stale).chain(beside);
         let _pruned: usize = stale
             .map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()))
             .count();
@@ -92,9 +101,11 @@ impl Unused {
         Unused { before: now.checked_sub(Unused::FOR).unwrap_or(SystemTime::UNIX_EPOCH) }
     }
 
-    fn stale(self, disk: &impl Files, files: Vec<Location>) -> Option<Vec<Location>> {
+    fn aged(self, disk: &impl Files, files: &[Location]) -> Age {
         let touched = files.iter().filter_map(|file| disk.touched(file).ignoring(Ignored::Unshelved));
-        let last = touched.max()?;
-        self.before.duration_since(last).map(|_unused| files).ignoring(Ignored::Touched)
+        match touched.max() {
+            Some(last) if last <= self.before => Age::Stale,
+            Some(_) | None => Age::Fresh,
+        }
     }
 }

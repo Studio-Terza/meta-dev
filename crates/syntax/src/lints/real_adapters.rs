@@ -4,7 +4,7 @@ use std::sync::Arc;
 use pipeline::{Gathered, Measure};
 use variant_ports::Enumerated;
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Mark as Marking, Place, Relation, Trim};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kin, Kind, Mark as Marking, Place, Relation, Trim};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
@@ -52,11 +52,11 @@ impl Admitted {
 
     fn of(resolved: &Resolved) -> BTreeMap<Id, Admitted> {
         let held = resolved.stated(Relation::Holds);
-        let marks = held.filter(|row| resolved.item(row.subject).kinded(Kind::File).is_some());
+        let marks = held.filter(|row| resolved.item(row.subject).kind() == Kind::File);
         let every = [Admitted::Everything, Admitted::Own, Admitted::Nothing];
         let read = marks.filter_map(|row| {
             let object = resolved.item(row.object);
-            let admits = every.into_iter().find(|admits| object.holds(admits.mark()).is_some())?;
+            let admits = every.into_iter().find(|admits| object.mark() == Some(admits.mark()))?;
             Some(BTreeMap::from([(row.file, Some(admits))]))
         });
         let last: BTreeMap<Id, Option<Admitted>> = Measure::total(read);
@@ -223,10 +223,9 @@ impl<'file> Graph<'file> for RealAdapters<'file> {
 impl RealAdapters<'_> {
     fn held(resolved: &Resolved, mark: Marking) -> BTreeSet<Named> {
         let held = resolved.stated(Relation::Holds);
-        let marked = held
-            .filter(|row| resolved.item(row.object).holds(mark).is_some())
-            .filter_map(|row| resolved.item(row.subject).kinded(Kind::Term));
-        marked.map(|item| item.trimmed(Trim::Exported)).collect()
+        let marked = held.filter(|row| resolved.item(row.object).mark() == Some(mark));
+        let terms = marked.map(|row| resolved.item(row.subject)).filter(|item| item.kind() == Kind::Term);
+        terms.map(|item| item.trimmed(Trim::Exported)).collect()
     }
 
     fn judging(resolved: &Resolved) -> Vec<Finding> {
@@ -253,7 +252,8 @@ impl RealAdapters<'_> {
         };
         let naming = resolved.stated(Relation::Names(Anchor::Known));
         let placed = naming.filter(|row| resolved.item(row.subject).placed().is_some());
-        let elsewhere = placed.filter(|row| resolved.item(row.subject).sibling(resolved.item(row.object)).is_none());
+        let apart = |row: &&Row| resolved.item(row.subject).kin(resolved.item(row.object)) == Kin::Foreign;
+        let elsewhere = placed.filter(apart);
         let sighted = elsewhere.filter_map(|row| {
             let own = resolved.item(row.subject).crated(Grain::Whole);
             let reaching = open(row).filter(|at| at.admits.reaching(&own, &programs) == Allowed::Shunned);
@@ -269,7 +269,7 @@ impl RealAdapters<'_> {
         let once: BTreeMap<Sighting, Finding> = sighted.collect();
         let named = once.into_values();
         let filling = resolved.stated(Relation::Fills(Anchor::Known));
-        let outside = filling.filter(|row| resolved.item(row.subject).sibling(resolved.item(row.object)).is_none());
+        let outside = filling.filter(apart);
         let filled = outside.filter_map(|row| {
             let doubled = open(row).filter(|_open| ports.contains(&resolved.item(row.object).trimmed(Trim::Exported)));
             doubled.map(|at| {

@@ -7,8 +7,8 @@ use std::{io, thread};
 use test_failure::{Drawn, Failed, Passed, Scratch};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Size, Stamp, Stamps,
-    Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Rooting, Size, Stamp,
+    Stamps, Text,
 };
 use invariants::Ignoring;
 
@@ -31,7 +31,9 @@ impl Checks {
         files.create_directories(&root.join("batch"))?;
         let at = |name: &str| contract.join(name);
         let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_eq!(note.holds(files.size(&at("note.txt"))?), Some(&note));
+        assert_ne!(files.write(&at("note.txt"), Bytes::from("longer than before"))?, note);
+        assert_eq!(files.write(&at("note.txt"), Bytes::from("written"))?, note);
+        assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
         assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
@@ -137,10 +139,8 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<Passe
             &Ok(String::from("ci/src/mutants.rs")),
         ),
         Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
-        Passed::equal(&path.under(&base).map(|inside| inside.display().to_string()), &Some(path.display().to_string())),
-        Passed::equal(&path.under(&relative), &None),
-        Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
-        Passed::equal(&relative.absolute(), &None),
+        Passed::equal(&path.rooting(), &Rooting::Absolute),
+        Passed::equal(&relative.rooting(), &Rooting::Relative),
     ])
 }
 
@@ -231,12 +231,11 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Pass
 fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let written = scratch.root().join("aged.txt");
-    Disk.write(&written, Bytes::from("aged"))?;
+    let filed = Disk.write(&written, Bytes::from("aged"))?;
     let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
     let retouched = Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&scratch.root().join("absent.txt"), then));
-    let sized = retouched.holds(Size::new(4)).is_some();
-    Passed::equal(&(sized, Disk.touched(&written)?, absent.as_str()), &(true, then, "missing"))
+    Passed::equal(&(retouched, Disk.touched(&written)?, absent.as_str()), &(filed, then, "missing"))
 }
 
 #[test]
@@ -285,8 +284,9 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let written = scratch.root().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
     let stamped = [Disk.stamps(&written), Disk.stamps(&scratch.root().join("absent.txt"))];
-    let dated =
-        |stamps: &Stamps| [Stamp::Born, Stamp::Touched].map(|stamp| stamps.after(stamp, Written::after()).is_some());
+    let dated = |stamps: &Stamps| {
+        [Stamp::Born, Stamp::Touched].map(|stamp| stamps.since(stamp, Written::after()) == Duration::default())
+    };
     let missing = matches!(stamped.get(1), Some(Err(FileFailure::Missing(_))));
     let held = match stamped.first() {
         Some(Ok(stamps)) => Some(dated(stamps)),
@@ -297,17 +297,14 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
 }
 
 #[test]
-fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_never_negative() -> Result<Passed, Failed>
-{
+fn the_span_since_a_stamp_is_never_negative() -> Result<Passed, Failed> {
     let born = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
     let touched = born + Duration::from_hours(12);
     let stamps = Stamps::new(born, touched);
-    let after = [born, touched, touched + Duration::from_secs(1)]
-        .map(|earlier| stamps.after(Stamp::Touched, earlier).is_some());
     let since = [touched, touched + Duration::from_hours(3), born].map(|now| stamps.since(Stamp::Touched, now));
     Passed::equal(
-        &(after, since),
-        &([true, false, false], [Duration::default(), Duration::from_hours(3), Duration::default()]),
+        &(since, stamps.since(Stamp::Born, touched)),
+        &([Duration::default(), Duration::from_hours(3), Duration::default()], Duration::from_hours(12)),
     )
 }
 

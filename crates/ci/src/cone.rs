@@ -165,7 +165,7 @@ impl Metadata {
             .filter_map(|path| {
                 let owner = homes
                     .iter()
-                    .filter(|(home, _name)| path.under(home).is_some())
+                    .filter(|(home, _name)| path.strip_prefix(home).is_ok())
                     .max_by_key(|(home, _name)| home.components().count());
                 owner.map(|(_home, name)| (*name).clone())
             })

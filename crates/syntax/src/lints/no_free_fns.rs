@@ -19,7 +19,7 @@ impl NoFreeFns {
         let mut marks = function.attributes().iter().filter_map(Attribute::known);
         let required =
             marks.find(|mark| *mark == Known::Test || matches!(mark.role(), Some(Role::Expanding | Role::Deriving)));
-        let entry = name.and_then(Name::known).and_then(|known| known.only(Known::Main));
+        let entry = name.and_then(Name::known).filter(|known| *known == Known::Main);
         name.filter(|_stray| required.or(entry).is_none())
     }
 }

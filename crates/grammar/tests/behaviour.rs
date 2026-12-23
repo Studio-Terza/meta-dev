@@ -13,7 +13,7 @@ use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
 use grammar::notice::{TaskFile, TaskNotice};
 use grammar::path::WorkPath;
-use grammar::prose::Prose;
+use grammar::prose::{Length, Prose};
 use grammar::report::{BranchName, JobLink};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
@@ -204,7 +204,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         }))
         .chain(Lexed("prose", &texts.prose).shown(|text| {
             let read = Prose::from(text);
-            let brief = [1, 5, 20].map(|than| read.shorter(than).is_some());
+            let brief = [1, 5, 20].map(|long| read.length(long) == Length::Short);
             format!("{brief:?} {:?}", read.made(str::to_owned))
         }))
         .chain(

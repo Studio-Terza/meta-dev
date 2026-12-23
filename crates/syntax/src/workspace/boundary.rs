@@ -6,15 +6,14 @@ use std::sync::Arc;
 use file_ports::Location;
 use invariants::Ignoring;
 use toml_ports::Toml;
-use variant_ports::Enumerated;
 
 use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
 use crate::claims::Item;
 use crate::failure::Failure;
 use crate::finding::Line;
 use crate::ignored::Ignored;
-use crate::tree::Tree;
-use cargo::Cargo;
+use crate::tree::{Manifests, Tree};
+use cargo::{Cargo, Harness};
 use manifest::Manifest;
 
 #[derive(Debug)]
@@ -31,8 +30,7 @@ struct Lined<'text> {
 
 impl Workspace {
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
-        let (inside, above): (Vec<&Location>, Vec<&Location>) =
-            tree.manifests().partition(|manifest| tree.holds(manifest).is_some());
+        let Manifests { inside, above } = tree.manifests();
         let read: Vec<Listed> =
             inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
         let outer = above.into_iter().filter_map(|manifest| {
@@ -75,11 +73,7 @@ impl Workspace {
 
 impl Lined<'_> {
     fn unopted(self, tree: &Tree, read: Read<'_>) -> Vec<Feature> {
-        Section::VARIANTS
-            .iter()
-            .filter_map(|section| section.opted())
-            .flat_map(|section| section.unopted(tree, read, self))
-            .collect()
+        [Section::Lib, Section::Bin].into_iter().flat_map(|section| section.unopted(tree, read, self)).collect()
     }
 }
 
@@ -95,7 +89,7 @@ impl Section {
             let file = inside.as_ref().unwrap_or(&root).display().to_string();
             Feature { name: format!("{file} is built with no {shown} section"), line: Line::new(1) }
         });
-        let open = entries.iter().filter(|entry| entry.read().unopted().is_some()).map(|entry| Feature {
+        let open = entries.iter().filter(|entry| entry.read().harness() == Harness::Built).map(|entry| Feature {
             name: format!("{shown} target without test, doctest and bench set false"),
             line: Line::new(entry.line(lined.text)),
         });

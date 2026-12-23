@@ -50,8 +50,7 @@ impl Statement {
     pub fn expanded(self, found: Result<Entry, Unexpanded>) -> Read<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry = found.map_err(failed)?;
-        entry.bound(bounds.len()).map_err(failed)?;
+        let described = found.and_then(|entry| entry.columns(bounds.len())).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let quoted: Vec<Quoted> = bounds.iter().map(Bound::quoted).collect();
         let encoded = quoted.iter().map(|held| &held.encoded);
@@ -60,7 +59,6 @@ impl Statement {
         let prepared = row.map_or_else(
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),
             |columns| {
-                let described = entry.columns();
                 let columned: Read<Vec<Typed>> =
                     described.iter().map(|column| Typed::described(column, source.span())).collect();
                 columned.map(|typed| {

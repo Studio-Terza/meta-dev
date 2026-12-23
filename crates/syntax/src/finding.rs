@@ -6,10 +6,9 @@ use std::{fmt, vec};
 
 use file_ports::Location;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
-use pipeline::Measure;
 use proc_macro2::Span;
 
-use crate::told::Told;
+use crate::verdict::Verdict;
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Line(usize);
@@ -53,33 +52,26 @@ impl Findings {
     pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<&'static str> {
         let within = |line: Line| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging =
-            self.0.iter().filter(|finding| finding.path.under(place).is_some() && within(finding.found.line));
+            self.0.iter().filter(|finding| finding.path.strip_prefix(place).is_ok() && within(finding.found.line));
         flagging.map(|finding| finding.headline).collect()
     }
 
-    pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Told> {
+    pub(crate) fn written(mut self, headlines: &[&'static str], err: &mut impl Write) -> io::Result<Verdict> {
         let rank = |finding: &Finding| headlines.iter().position(|headline| *headline == finding.headline);
         self.0.sort_by(|earlier, later| {
             (rank(earlier), &earlier.path, earlier.found.line).cmp(&(rank(later), &later.path, later.found.line))
         });
-        let told = self
-            .0
-            .chunk_by(|earlier, later| earlier.headline == later.headline)
-            .map(|group| -> io::Result<Told> {
-                let headed = group.first().map_or(Ok(Told::default()), |leading| {
-                    writeln!(err, "{}:", leading.headline).map(|()| Told::line())
-                })?;
-                let listed = group
-                    .iter()
-                    .map(|finding| {
-                        let Found { line, problem, fix } = &finding.found;
-                        writeln!(err, "{}:{line}: {problem}; {fix}", finding.path.display()).map(|()| Told::line())
-                    })
-                    .collect::<io::Result<Vec<Told>>>()?;
-                Ok(Told::total(listed.into_iter().chain([headed])))
-            })
-            .collect::<io::Result<Vec<Told>>>()?;
-        Ok(Told::total(told))
+        let groups = self.0.chunk_by(|earlier, later| earlier.headline == later.headline);
+        let lines = groups.flat_map(|group| {
+            let headed = group.first().map(|leading| format!("{}:", leading.headline));
+            let listed = group.iter().map(|finding| {
+                let Found { line, problem, fix } = &finding.found;
+                format!("{}:{line}: {problem}; {fix}", finding.path.display())
+            });
+            headed.into_iter().chain(listed).collect::<Vec<String>>()
+        });
+        lines.map(|line| writeln!(err, "{line}")).find(Result::is_err).transpose()?;
+        Ok(if self.0.is_empty() { Verdict::Clean } else { Verdict::Violations })
     }
 }
 

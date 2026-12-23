@@ -2,17 +2,19 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use file_ports::Location;
+use invariants::Ignoring;
 use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use crate::claims::{Claim, Claims, Item, Kind, Mark, Place, Relation};
 use crate::finding::{Finding, Findings, Found, Line};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::ignored::Ignored;
 use crate::known::Known;
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
 use crate::named::Named;
-use crate::resolved::{Resolved, Row};
+use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
 
@@ -55,14 +57,12 @@ impl<'file> PublicApiTests<'file> {
     }
 
     fn entered(&mut self, attributes: Attributes<'_>, line: Line) -> Option<Gate> {
-        let walked = self.seen().and_then(|_seen| {
-            let gate = attributes.gate();
-            let skipped = self.shipped().and_then(|_shipped| gate.only(Gate::Skipped));
-            skipped.map_or_default(|_skipped| self.in_source(line));
-            match skipped {
-                Some(_skipped) => None,
-                None => Some(gate),
+        let walked = self.seen().and_then(|source| match (source.place(), attributes.gate()) {
+            (Place::Shipped, Gate::Skipped) => {
+                self.in_source(line);
+                None
             }
+            (Place::Shipped | Place::Tests | Place::Elsewhere, gate) => Some(gate),
         });
         self.hidden += usize::from(walked.is_none());
         walked
@@ -80,7 +80,7 @@ impl<'file> PublicApiTests<'file> {
         let source = Location::from(PublicApiTests::SOURCE_DIRECTORY);
         let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned()).0;
         let written = module.attributes().text(Known::Path)?;
-        directory.join(&within).join(&written.value).normalized().under(&source)?;
+        directory.join(&within).join(&written.value).normalized().strip_prefix(&source).ignoring(Ignored::Outside)?;
         let said = "test file includes a module from src with #[path]";
         Some(module.name().line().found(said, "call the public API instead"))
     }
@@ -187,14 +187,14 @@ impl<'file> Telling<'file> for PublicApiTests<'file> {
 
 impl<'file> Graph<'file> for PublicApiTests<'file> {
     fn judged(resolved: &Resolved, _: &[Arc<Package>]) -> Vec<Finding> {
-        let marking = |row: &Row| {
-            let marked = resolved.item(row.object).holds(Mark::Tested);
-            marked.and_then(|_marked| resolved.item(row.subject).kinded(Kind::Macro)).map(Item::shown)
-        };
-        let emitters: BTreeSet<&str> = resolved.stated(Relation::Holds).filter_map(marking).collect();
+        let marked =
+            resolved.stated(Relation::Holds).filter(|row| resolved.item(row.object).mark() == Some(Mark::Tested));
+        let emitting = marked.map(|row| resolved.item(row.subject)).filter(|item| item.kind() == Kind::Macro);
+        let emitters: BTreeSet<&str> = emitting.map(Item::shown).collect();
         let calling = resolved.stated(Relation::Calls);
         let calls = calling.filter(|row| {
-            resolved.item(row.object).kinded(Kind::Macro).is_some_and(|called| emitters.contains(called.shown()))
+            let called = resolved.item(row.object);
+            called.kind() == Kind::Macro && emitters.contains(called.shown())
         });
         let called = calls.map(|row| {
             let found = row.line.found(PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX);

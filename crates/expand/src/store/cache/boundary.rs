@@ -37,15 +37,12 @@ impl Entry {
         Json::read(text.read()).map_err(|failed| Unexpanded::Unparsed { path, source: failed })
     }
 
-    pub fn bound(&self, given: usize) -> Result<usize, Unexpanded> {
+    pub fn columns(self, given: usize) -> Result<Vec<Described>, Unexpanded> {
         let Parameters::Right(wanted) = self.describe.parameters;
-        (wanted == given).then_some(wanted).ok_or(Unexpanded::Unbound { wanted, given })
-    }
-
-    #[must_use]
-    pub fn columns(self) -> Vec<Described> {
         let nullable = self.describe.nullable;
         let columns = self.describe.columns.into_iter().enumerate();
-        columns.map(|(at, column)| column.described(nullable.get(at).copied().unwrap_or(Nullable::Possible))).collect()
+        let described =
+            columns.map(|(at, column)| column.described(nullable.get(at).copied().unwrap_or(Nullable::Possible)));
+        if wanted == given { Ok(described.collect()) } else { Err(Unexpanded::Unbound { wanted, given }) }
     }
 }

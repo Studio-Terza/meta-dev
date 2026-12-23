@@ -6,7 +6,7 @@ use gh_ports::{
     Attempted, BranchPull, Check, CheckName, CheckedOutPull, ChecksList, ChecksWatch, Closed, ClosedPulls, CommitSha,
     Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff,
     PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus,
-    State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
+    Standing, State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
 };
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
@@ -313,11 +313,8 @@ fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_says_each_message()
         let messages = |held: Compared| {
             held.messages().iter().map(|message| AsRef::<str>::as_ref(message).to_owned()).collect::<Vec<String>>()
         };
-        assert_eq!(
-            compared.behind().map(messages),
-            Some(vec![String::from("a first commit"), String::from("a second commit")])
-        );
-        assert_eq!(same.behind().map(messages), None);
+        assert_eq!([compared.standing(), same.standing()], [Standing::Behind, Standing::Level]);
+        assert_eq!(messages(compared), vec![String::from("a first commit"), String::from("a second commit")]);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

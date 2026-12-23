@@ -35,6 +35,12 @@ struct Reading {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Length {
+    Short,
+    Long,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prose<'text> {
     words: usize,
     answered: Option<&'text str>,
@@ -88,8 +94,8 @@ impl<'text> From<&'text str> for Prose<'text> {
 
 impl<'text> Prose<'text> {
     #[must_use]
-    pub fn shorter(&self, than: usize) -> Option<&Prose<'text>> {
-        Some(self).filter(|prose| prose.words < than)
+    pub fn length(&self, long: usize) -> Length {
+        if self.words < long { Length::Short } else { Length::Long }
     }
 
     pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Option<Held> {

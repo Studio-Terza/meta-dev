@@ -9,8 +9,8 @@ use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
     BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Diff, Found, MainHead, Mergeability,
-    MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Viewed,
-    Workflowed,
+    MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Standing,
+    Viewed, Workflowed,
 };
 use git_ports::{Blame, Blamed, Branch, BranchDelete, Fetch, Listing, Log, Logged, WorktreeList, WorktreeRemove};
 use grammar::git::Worktree;
@@ -124,11 +124,11 @@ impl Reconciling {
     }
 
     fn mergeable(open: &Open, compared: Result<Compared, Unanswered<JsonFailure>>) -> Mergeable {
-        let behind = compared.ignoring(Ignored::Uncompared).and_then(Compared::behind);
-        open.made(|_number, _head, _branch, mergeable| match (mergeable, behind) {
-            (Mergeability::Conflicting, _behind) => Mergeable::Conflicting,
-            (Mergeability::Clean | Mergeability::Unknown, Some(_lacking)) => Mergeable::Behind,
-            (Mergeability::Clean | Mergeability::Unknown, None) => Mergeable::Clean,
+        let standing = compared.ignoring(Ignored::Uncompared).map(|read| read.standing());
+        open.made(|_number, _head, _branch, mergeable| match (mergeable, standing) {
+            (Mergeability::Conflicting, _standing) => Mergeable::Conflicting,
+            (Mergeability::Clean | Mergeability::Unknown, Some(Standing::Behind)) => Mergeable::Behind,
+            (Mergeability::Clean | Mergeability::Unknown, Some(Standing::Level) | None) => Mergeable::Clean,
         })
     }
 

@@ -642,7 +642,7 @@ impl<'ground> Measuring<'ground> {
         let Taken { locked: held, queue: opened } = Locked::held(file, locked, read);
         let origin = stop.local.origin(|given| stop.ground.resolved(given));
         match (opened, origin) {
-            (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
+            (Ok(queue), Some(Origin { checkout, repository })) if queue != Queue::default() => {
                 let listed = checkout.at(|directory| PullList { repository, directory });
                 Measured::Draining(Draining { listed, stop, held, queue })
             }
@@ -686,7 +686,8 @@ impl<'ground> Measuring<'ground> {
         let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
         let naming = Naming { specs: typed.collect(), owners: &stop.owners };
         let next = drained.next(&naming.specs, &landed);
-        let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
+        let queued = Queued { queue: &drained, landed: &landed, naming: &naming, next };
+        let shown = (drained != Queue::default()).then(|| queued.shown());
         stop.finished(shown, held.rewritten(&queue, &drained))
     }
 }
@@ -706,9 +707,7 @@ impl Named for Naming<'_> {
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
-        let found = |said: &&Said| said.made(|uuid, _at, _body| message.prefixes(uuid).is_some());
-        let said = self.owners.iter().find(found)?;
-        said.made(|_uuid, _at, body| Lines::from(body.read()).into_iter().next().map(Line::new))
+        message.found(self.owners)?.made(|_uuid, _at, body| Lines::from(body.read()).into_iter().next().map(Line::new))
     }
 }
 

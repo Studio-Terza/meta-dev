@@ -12,3 +12,5 @@ a crate exports exactly what another crate uses:
 src/lib.rs:1: Reading is exported but no other crate names it; export it when a user appears
 one edge between two nodes: a type has at most one method of each shape:
 tests/forged.rs:10: Checks has 2 edges of one shape: inherent forged at tests/forged.rs:10, inherent succeeded at tests/forged.rs:6; keep one method per shape: merge them, or name what differs in a type or a trait
+a check parses: no affordance gives back the type it was given behind an Option or a Result:
+src/lib.rs:8: thenned gives back the type it was given; a check that keeps the type is a bool in disguise; answer with a type that says what was established, an enum naming the cases, or the narrower value

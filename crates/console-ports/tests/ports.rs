@@ -1,10 +1,10 @@
 use std::ffi::{OsStr, OsString};
 use std::process::{ExitCode, Termination};
 
-use console_ports::{Answer, Argument, Environment, Exit, Inherited, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Environment, Exit, Flushed, Inherited, Process, Shown, Variable, Variables};
 use port_core::{Calls, Run};
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
     #[strum(serialize = "--workspace")]
     Workspace,
@@ -33,7 +33,7 @@ fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let run = Run::root();
     let said = run.port(Process).ask(Shown::said("a progress line"));
     let snapshot = run.finish();
-    assert!(said.is_ok_and(|line| line == Shown::said("a progress line")));
+    assert!(said.is_ok_and(|flushed| flushed == Flushed));
     assert_eq!(snapshot.calls::<Shown>(), Calls::new(1));
 }
 
@@ -45,12 +45,12 @@ fn the_process_reads_its_variables() {
 }
 
 #[test]
-fn an_argument_spells_the_named_value_it_was_given_and_nothing_else() {
-    let argument = Argument::new(OsString::from("--workspace"));
-    assert!(argument.spells(Flag::Workspace).is_some());
-    assert!(argument.spells(Flag::Harness).is_none());
-    assert!(Argument::new(OsString::from("--workspac")).spells(Flag::Workspace).is_none());
-    assert!(Argument::new(OsString::new()).spells(Flag::Workspace).is_none());
+fn an_argument_reads_as_the_value_it_names_and_nothing_else() {
+    let named = |spoken: &str| Argument::new(OsString::from(spoken)).named::<Flag>();
+    assert_eq!(named("--workspace"), Some(Flag::Workspace));
+    assert_eq!(named("--harness"), Some(Flag::Harness));
+    assert_eq!(named("--workspac"), None);
+    assert_eq!(named(""), None);
 }
 
 #[test]

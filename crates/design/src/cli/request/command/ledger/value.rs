@@ -169,7 +169,8 @@ impl Worktrees {
     }
 
     pub fn branch(&self, here: &Location, at: &Instant) -> Option<&Headed> {
-        let within: Vec<&Sighting> = self.sightings.iter().filter(|seen| here.under(&seen.root).is_some()).collect();
+        let within: Vec<&Sighting> =
+            self.sightings.iter().filter(|seen| here.strip_prefix(&seen.root).is_ok()).collect();
         let depth = within.iter().map(|seen| seen.root.components().count()).max()?;
         let deepest: Vec<&Sighting> =
             within.into_iter().filter(|seen| seen.root.components().count() == depth).collect();
@@ -249,9 +250,5 @@ impl Value {
             Value::OwnGoal(Goal::ClosedPull(pull)) => Some(*pull),
             Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(Goal::Restart) => None,
         }
-    }
-
-    pub fn wasted(&self) -> Option<&Value> {
-        Some(self).filter(|value| matches!(value, Value::Overhead | Value::OwnGoal(_)))
     }
 }

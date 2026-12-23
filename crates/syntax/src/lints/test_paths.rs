@@ -11,7 +11,7 @@ use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::named::Named;
-use crate::source::Source;
+use crate::source::{Seat, Source};
 
 #[derive(Debug)]
 pub(crate) struct TestPaths {
@@ -37,9 +37,9 @@ impl TestPaths {
     const FILES: &'static str = "fs";
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
 
-    fn landed(base: usize, written: &str) -> Option<usize> {
-        let path = Location::from(written);
-        let stepped = path.components().scan(Some(base), |depth, step| {
+    fn leaving(base: usize, text: &Text) -> Option<Found> {
+        let path = Location::from(text.value.as_str());
+        let mut depths = path.components().scan(Some(base), |depth, step| {
             *depth = depth.and_then(|at| match step {
                 Part::Up => at.checked_sub(1),
                 Part::Named(_) => at.checked_add(1),
@@ -48,14 +48,9 @@ impl TestPaths {
             });
             Some(*depth)
         });
-        stepped.last().unwrap_or(Some(base))
-    }
-
-    fn leaving(base: usize, text: &Text) -> Option<Found> {
-        let leaving = Some(text).filter(|written| TestPaths::landed(base, &written.value).is_none());
-        leaving.map(|written| {
-            written.line.found(format_args!("test path {:?} leaves its crate", written.value), TestPaths::FIX)
-        })
+        depths
+            .any(|depth| depth.is_none())
+            .then(|| text.line.found(format_args!("test path {:?} leaves its crate", text.value), TestPaths::FIX))
     }
 
     fn argued(&mut self, argument: Expr<'_>) {
@@ -111,7 +106,7 @@ impl Base {
             .as_ref()
             .and_then(|housed| housed.name(Naming::Whole))
             .filter(|name| *name == TestPaths::MODULE_FILE);
-        let named = usize::from(module_file.is_none() && source.crate_root().is_none());
+        let named = usize::from(module_file.is_none() && source.seat() == Seat::Nested);
         Base { file, named, inline: 0 }
     }
 

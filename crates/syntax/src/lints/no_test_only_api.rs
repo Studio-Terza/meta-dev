@@ -32,8 +32,10 @@ enum Hidden {
 
 impl Hidden {
     fn of(attributes: Attributes<'_>) -> Option<Hidden> {
-        let gated = attributes.gate().only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
-        gated.or_else(|| attributes.named(Known::Doc).find_map(Hidden::hiding))
+        match attributes.gate() {
+            Gate::Skipped => Some(Hidden::GatedOnTest),
+            Gate::Entered => attributes.named(Known::Doc).find_map(Hidden::hiding),
+        }
     }
 
     fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
@@ -41,7 +43,7 @@ impl Hidden {
             Token::Word(word) => word.known(),
             Token::Mark(_) | Token::Literal(_) | Token::Group => None,
         });
-        words.find_map(|word| word.only(Known::Hidden)).map(|_hidden| Hidden::DocHidden)
+        words.find(|word| *word == Known::Hidden).map(|_hidden| Hidden::DocHidden)
     }
 
     fn found(self, visibility: Visibility) -> Option<Found> {

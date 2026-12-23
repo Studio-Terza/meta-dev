@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
+use json_ports::Switch;
 use pipeline::Measure;
 use syn::ItemMod;
 
@@ -13,6 +14,12 @@ use crate::ignored::Ignored;
 use crate::model::{Module, Reach, Rooting, Visibility};
 use crate::named::Named;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Seat {
+    Root,
+    Nested,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Standing {
@@ -139,15 +146,17 @@ impl Source {
         }
     }
 
-    pub(crate) fn crate_root(&self) -> Option<&Source> {
-        (self.module.own == self.module.root).then_some(self)
+    pub(crate) fn seat(&self) -> Seat {
+        if self.module.own == self.module.root { Seat::Root } else { Seat::Nested }
     }
 
     pub(crate) fn program_root(&self) -> Option<&Location> {
-        let main = self.real.name(Naming::Whole).filter(|name| *name == Source::MAIN);
-        let binary = main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real);
-        let library = self.crate_root().filter(|root| root.reached == CrateKind::Library);
-        binary.or(library.filter(|root| root.package.expander().is_some()).map(|root| &*root.real))
+        let started = match self.reached {
+            CrateKind::Binary => self.real.name(Naming::Whole)? == Source::MAIN,
+            CrateKind::Library => self.seat() == Seat::Root && self.package.proc_macro == Switch::On,
+            CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => false,
+        };
+        started.then_some(&*self.real)
     }
 
     pub(crate) fn compiled(&self) -> Option<Item> {

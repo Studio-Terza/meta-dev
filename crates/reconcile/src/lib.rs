@@ -64,15 +64,6 @@ pub struct Raised {
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Attempt(NonZeroU32);
 
-impl Attempt {
-    const FIRST: u32 = 1;
-
-    #[must_use]
-    pub fn first(self) -> Option<Attempt> {
-        Some(self).filter(|attempt| attempt.0.get() == Attempt::FIRST)
-    }
-}
-
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mergeable {
     Clean,
@@ -130,7 +121,7 @@ enum Gate {
 impl Observed {
     #[must_use]
     pub fn reconciled(&self) -> Plan {
-        let install = self.main.filter(|main| self.installed.is_none_or(|held| held.is(*main).is_none()));
+        let install = self.main.filter(|main| self.installed != Some(Versioned::new(*main)));
         let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
         let settled = self.pulls.iter().map(|pull| self.settled(pull));
         let started = iter::once(Plan { install, removals, ..Plan::default() });
@@ -206,18 +197,18 @@ impl Observed {
 
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
         let gating = || self.gating(pull, workflow);
-        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.first()) {
-            (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, Some(_first)) => Gate::Green,
-            (Status::Passed, None) => Gate::Raised(Cause::Rerun(workflow)),
-            (Status::Failed, _) => {
+        self.latest(pull, workflow).map_or(Gate::Missing, |run| match run.status {
+            Status::Active => Gate::Waiting,
+            Status::Passed if run.attempt == Attempt::new(NonZeroU32::MIN) => Gate::Green,
+            Status::Passed => Gate::Raised(Cause::Rerun(workflow)),
+            Status::Failed => {
                 let earlier = gating().filter(|before| before.id < run.id);
                 match earlier.max_by_key(|before| before.id).map(|before| before.status) {
                     Some(Status::Failed) => Gate::Raised(Cause::Repeated(workflow)),
                     Some(Status::Active | Status::Passed | Status::Cancelled) | None => Gate::Failing,
                 }
             }
-            (Status::Cancelled, _) => Gate::Raised(Cause::Cancelled(workflow)),
+            Status::Cancelled => Gate::Raised(Cause::Cancelled(workflow)),
         })
     }
 }

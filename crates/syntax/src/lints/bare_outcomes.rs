@@ -1,15 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use variant_ports::{Enumerated, Meaning};
+use variant_ports::Meaning;
 
-use crate::claims::{Grain, Item, Kind, Mark};
+use crate::claims::{Item, Kin, Kind, Mark};
 use crate::finding::Finding;
-use crate::resolved::{Id, Resolved, Slot, Typed};
+use crate::resolved::{Author, Id, Resolved, Slot, Typed};
 use crate::standard::Standard;
 use crate::workspace::{Charter, Package};
 
-#[derive(strum::EnumMessage, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumMessage, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
     #[strum(message = "a bool", serialize = "an enum names both cases, and one port reads the bool into it")]
     Flag,
@@ -50,23 +50,14 @@ impl BareOutcomes<'_> {
     pub(crate) fn judged(graph: &Resolved, packages: &[Arc<Package>]) -> Vec<Finding> {
         let slots = || graph.slots().iter();
         let outcomes = slots().flat_map(Slot::types).filter(|made| made.known(graph) == Some(Standard::Outcome));
-        let erring = outcomes.filter_map(Typed::second);
+        let erring = outcomes.filter_map(|made| made.within.get(1));
         let named = erring.flat_map(|error| error.leaf.held.iter().copied());
         let judge = BareOutcomes {
             graph,
             own: packages.iter().map(|package| (&package.krate, package.charter())).collect(),
-            failures: named.filter(|held| graph.item(*held).kinded(Kind::Type).is_some()).collect(),
+            failures: named.filter(|held| graph.item(*held).kind() == Kind::Type).collect(),
         };
-        slots().filter(|slot| judge.fixed(slot).is_none()).flat_map(|slot| judge.found(slot)).collect()
-    }
-
-    fn fixed(&self, slot: &Slot) -> Option<&Item> {
-        let method = self.graph.item(slot.above).kinded(Kind::Term).map(|_method| slot.above)?;
-        self.graph.worn(method).filter(|worn| self.foreign(worn).is_some())
-    }
-
-    fn foreign(&self, item: &Item) -> Option<Item> {
-        Some(item.crated(Grain::Whole)).filter(|krate| !self.own.contains_key(krate))
+        slots().filter(|slot| graph.author(slot.above) == Author::Ours).flat_map(|slot| judge.found(slot)).collect()
     }
 
     fn constructing(&self, slot: &Slot) -> Option<Standard> {
@@ -78,46 +69,43 @@ impl BareOutcomes<'_> {
 
     fn found(&self, slot: &Slot) -> Vec<Finding> {
         let read = self.constructing(slot);
-        let held = slot.types().flat_map(|typed| Shape::VARIANTS.iter().filter_map(|shape| shape.shown(self, typed)));
+        let held = slot.types().flat_map(|typed| self.shapes(typed));
         let named = held.filter(|shape| *shape != Shape::Flag || read != Some(Standard::Flag));
         named.map(|shape| self.finding(slot, shape)).collect()
+    }
+
+    fn shapes(&self, typed: &Typed) -> Vec<Shape> {
+        let inner = |at: usize| typed.within.get(at).and_then(|within| within.known(self.graph));
+        let emptied = (inner(0) == Some(Standard::Unit)).then_some(Shape::Emptied);
+        let found = match typed.known(self.graph) {
+            Some(Standard::Flag) => [Some(Shape::Flag), None],
+            Some(Standard::Tuple) => [Some(Shape::Tuple), None],
+            Some(Standard::Formatted) => [Some(Shape::Emptied), None],
+            Some(Standard::Performed | Standard::Threaded) => [emptied, None],
+            Some(Standard::Outcome) => {
+                [emptied, matches!(inner(1), Some(Standard::Text | Standard::Str)).then_some(Shape::Told)]
+            }
+            Some(Standard::Optional) => {
+                let mut held = typed.within.first().into_iter().flat_map(|within| &within.leaf.held);
+                let refused = held.any(|item| self.failures.contains(item)).then_some(Shape::Refusal);
+                [emptied.map(|_nothing| Shape::Witness), refused]
+            }
+            Some(Standard::List) => [typed.leaf.marks.contains(&Mark::Mutated).then_some(Shape::Filled), None],
+            Some(Standard::TryFrom | Standard::TryInto) => {
+                let leaves = typed.types().skip(1).filter(|within| within.within.is_empty());
+                let mut read = leaves.flat_map(|within| &within.leaf.held).map(|held| self.graph.item(*held));
+                let standard = Item::standard();
+                let foreign = read.any(|item| item.kind() == Kind::Type && item.kin(&standard) == Kin::Own);
+                [foreign.then_some(Shape::Converted), None]
+            }
+            Some(_) | None => [None, None],
+        };
+        found.into_iter().flatten().collect()
     }
 
     fn finding(&self, slot: &Slot, shape: Shape) -> Finding {
         let above = self.graph.item(slot.above).shown();
         let found = slot.line.found(format_args!("{above} holds {}", shape.meaning()), shape.into());
         found.in_file(BareOutcomes::HEADLINE, &self.graph.filing(slot.file).path)
-    }
-}
-
-impl Shape {
-    fn shown(self, judge: &BareOutcomes<'_>, typed: &Typed) -> Option<Shape> {
-        let graph = judge.graph;
-        let first = typed.within.first().and_then(|inner| inner.known(graph));
-        let second = typed.second().and_then(|inner| inner.known(graph));
-        let known = typed.known(graph);
-        let found = match self {
-            Shape::Flag => known == Some(Standard::Flag),
-            Shape::Tuple => known == Some(Standard::Tuple),
-            Shape::Emptied => match known {
-                Some(Standard::Outcome | Standard::Performed | Standard::Threaded) => first == Some(Standard::Unit),
-                held => held == Some(Standard::Formatted),
-            },
-            Shape::Told => known == Some(Standard::Outcome) && matches!(second, Some(Standard::Text | Standard::Str)),
-            Shape::Witness => known == Some(Standard::Optional) && first == Some(Standard::Unit),
-            Shape::Refusal => {
-                let inner = typed.within.first().into_iter().flat_map(|inner| &inner.leaf.held);
-                known == Some(Standard::Optional) && inner.into_iter().any(|held| judge.failures.contains(held))
-            }
-            Shape::Filled => known == Some(Standard::List) && typed.leaf.marks.contains(&Mark::Mutated),
-            Shape::Converted => {
-                let leaves = typed.types().skip(1).filter(|inner| inner.within.is_empty());
-                let read = leaves.flat_map(|inner| &inner.leaf.held).map(|held| graph.item(*held));
-                let standard = Item::standard();
-                let mut held = read.filter(|item| item.kinded(Kind::Type).and(item.sibling(&standard)).is_some());
-                matches!(known, Some(Standard::TryFrom | Standard::TryInto)) && held.next().is_some()
-            }
-        };
-        found.then_some(self)
     }
 }

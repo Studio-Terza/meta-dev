@@ -9,9 +9,7 @@ use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
 use store_ports::{Batch, Query, Value};
 use test_failure::Embedded;
 use timer_ports::Wall;
-use transcript_ports::{
-    Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, ReadFailure, SessionId, Unbare, Uuid,
-};
+use transcript_ports::{Blank, Body, Cursor, Instant, Malformed, Negative, Offset, Read, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
@@ -31,8 +29,6 @@ enum Unheld {
     Dated(#[from] Undated),
     #[error(transparent)]
     Offset(#[from] Negative),
-    #[error(transparent)]
-    Transcript(#[from] ReadFailure),
     #[error(transparent)]
     Refused(#[from] Refusal),
     #[error("the fixtures name nothing the test asked them for")]
@@ -78,7 +74,7 @@ impl Stored {
     fn transcript() -> Result<Read, Unheld> {
         let at = Location::from("said.jsonl");
         let held = Fixtures::tree().held().find(|held| held.path == at).ok_or(Unheld::Absent)?;
-        Ok(Read::complete(held.text.read().as_bytes(), Cursor::new(Offset::try_new(0)?))?)
+        Ok(Read::complete(held.text.read().as_bytes(), Cursor::new(Offset::try_new(0)?)))
     }
 }
 

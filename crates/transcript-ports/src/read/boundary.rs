@@ -1,11 +1,10 @@
 use super::Read;
-use crate::{Cursor, Line, ReadFailure};
+use crate::{Cursor, Line};
 
 impl Read {
-    pub fn complete(bytes: &[u8], cursor: Cursor) -> Result<Read, ReadFailure> {
+    #[must_use]
+    pub fn complete(bytes: &[u8], cursor: Cursor) -> Read {
         let consumed = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |last| last.saturating_add(1));
-        let parsed = Line::parsed(bytes.get(..consumed).unwrap_or_default());
-        let after = cursor.advanced(consumed).ok_or(ReadFailure::Uncounted(cursor))?;
-        Ok(parsed.read(after))
+        Line::parsed(bytes.get(..consumed).unwrap_or_default()).read(cursor.advanced(consumed))
     }
 }

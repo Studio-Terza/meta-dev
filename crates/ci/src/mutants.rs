@@ -218,8 +218,8 @@ impl Census {
 
 impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
-        let reached = self.changed.tested.iter().any(|root| mutant.file.under(&root.0).is_some());
-        let depended = self.changed.depended.values().any(|root| mutant.file.under(&root.0).is_some());
+        let reached = self.changed.tested.iter().any(|root| mutant.file.inside(&root.0).is_ok());
+        let depended = self.changed.depended.values().any(|root| mutant.file.inside(&root.0).is_ok());
         let blind = matches!(self.changed.cone, Reached::Every { .. });
         if blind || self.in_diff.contains(&mutant.name) || reached || depended {
             Partition { selected: vec![mutant], unselected: Vec::new() }

@@ -226,15 +226,11 @@ impl Ledger {
                 Charged { call, activity: Activity::of(tooled), located }
             })
             .collect();
-        let turns = charged.chunk_by(|earlier, later| Ledger::same(earlier.call, later.call).is_some());
+        let session = |charge: &Charged<'_>| charge.call.made(|_message, held, _at, _model| held.clone());
+        let opening = |charge: &Charged<'_>| charge.call.placed(|_place, held, _trigger, _elapsed| held.cloned());
+        let turns =
+            charged.chunk_by(|earlier, later| session(earlier) == session(later) && opening(earlier) == opening(later));
         Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
-    }
-
-    fn same<'call>(earlier: &'call CallSpent, later: &CallSpent) -> Option<&'call CallSpent> {
-        let session = |call: &CallSpent| call.made(|_message, session, _at, _model| session.clone());
-        let opening = |call: &CallSpent| call.placed(|_place, opening, _trigger, _elapsed| opening.cloned());
-        let turned = session(earlier) == session(later) && opening(earlier) == opening(later);
-        turned.then_some(earlier)
     }
 
     pub fn made<Held>(self, built: impl FnOnce(Result<Outcome, Failure>) -> Held) -> Held {
@@ -307,9 +303,9 @@ impl<'call> Billed<'call> {
     }
 
     fn waste(&self) -> Usage {
-        match (self.value.wasted(), &self.activity) {
-            (Some(_), _) | (None, Activity::Wait) => Usage::of(self.call),
-            (None, _) => Usage::default(),
+        match (&self.value, &self.activity) {
+            (Value::Overhead | Value::OwnGoal(_), _) | (_, Activity::Wait) => Usage::of(self.call),
+            (Value::Feature(_) | Value::Unpulled(_) | Value::Discussion, _) => Usage::default(),
         }
     }
 }

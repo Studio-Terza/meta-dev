@@ -270,7 +270,7 @@ impl Ingest {
         let Reading { sessions, rest, held, persistence, then, .. } = state;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
-                let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start)?;
+                let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start);
                 let cursor = complete.reached(|reached| reached);
                 let lifted = SessionRecords::read(&session, &complete, reach);
                 Ok((cursor != start).then_some(Lifted { end: ReadTo { session, cursor }, records: lifted }))

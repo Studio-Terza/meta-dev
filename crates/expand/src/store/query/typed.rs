@@ -4,7 +4,7 @@ use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Error, Result, Token, Type, parse_quote, parse_str};
 
-use crate::store::cache::Described;
+use crate::store::cache::{Described, Nullable};
 
 #[derive(Debug)]
 struct ColumnName {
@@ -51,9 +51,10 @@ impl Nullability {
         match self {
             Nullability::Present => Presence::Always,
             Nullability::Nullable => Presence::Maybe,
-            Nullability::Described => {
-                described.made(|nullable| nullable.possible().map_or(Presence::Always, |_possible| Presence::Maybe))
-            }
+            Nullability::Described => described.made(|nullable| match nullable {
+                Nullable::Never => Presence::Always,
+                Nullable::Possible => Presence::Maybe,
+            }),
         }
     }
 

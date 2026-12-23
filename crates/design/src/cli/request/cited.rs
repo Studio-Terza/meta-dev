@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use design_messages::DetailId;
+use design_messages::{DetailId, Said};
 use grammar::detail::{Cited, Citing, Delivery};
 use json_derive::Ours;
 use newtype::{Checked, Passed};
@@ -11,6 +11,12 @@ use transcript_ports::Uuid;
 pub(crate) struct Detail {
     project: Project,
     detail: DetailNumber,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Delivered {
+    pub detail: Detail,
+    pub delivery: Delivery,
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,12 +65,36 @@ impl Citing<'_> for Detail {
     }
 }
 
+impl Citing<'_> for Delivered {
+    fn cited(project: &str, detail: NonZeroU32, delivery: Delivery) -> Delivered {
+        Delivered { detail: <Detail as Citing<'_>>::cited(project, detail, delivery), delivery }
+    }
+}
+
+impl Delivered {
+    pub fn joined(held: Vec<Delivered>, cited: Delivered) -> Vec<Delivered> {
+        if held.iter().any(|earlier| earlier.detail == cited.detail) {
+            held.into_iter().map(|earlier| earlier.parted(&cited)).collect()
+        } else {
+            held.into_iter().chain([cited]).collect()
+        }
+    }
+
+    fn parted(self, cited: &Delivered) -> Delivered {
+        let delivery = match cited.delivery {
+            Delivery::Partial if self.detail == cited.detail => Delivery::Partial,
+            Delivery::Complete | Delivery::Partial => self.delivery,
+        };
+        Delivered { delivery, ..self }
+    }
+}
+
 impl MessageRef {
     const SHORTEST: usize = 8;
 
-    pub fn prefixes(&self, uuid: &Uuid) -> Option<&MessageRef> {
-        let same = uuid.said(|whole| whole.get(..self.0.len()) == Some(self.0.as_str()));
-        same.then_some(self)
+    pub fn found<'said>(&self, owners: &'said [Said]) -> Option<&'said Said> {
+        let prefixed = |uuid: &Uuid| uuid.said(|whole| whole.get(..self.0.len()) == Some(self.0.as_str()));
+        owners.iter().find(|said| said.made(|uuid, _at, _body| prefixed(uuid)))
     }
 }
 

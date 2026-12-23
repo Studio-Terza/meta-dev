@@ -28,17 +28,16 @@ impl Budget {
     const FIX: &'static str = "cut test lines or test through fewer, table-driven cases";
     const LINE: usize = 1;
 
-    fn exceeded(self) -> Option<Budget> {
-        let limit = Limit::at(self.lines * Budget::PERCENT_OF_LINES);
-        (limit.judged(&(self.test_lines * Budget::WHOLE)) == Verdict::Over).then_some(self)
+    fn verdict(self) -> Verdict {
+        Limit::at(self.lines * Budget::PERCENT_OF_LINES).judged(&(self.test_lines * Budget::WHOLE))
     }
 }
 
 impl Fact for Budget {
     fn findings(self, packages: &[Arc<Package>]) -> Findings {
-        let placed = packages.first().zip(self.exceeded());
-        let found = placed.map(|(package, exceeded)| {
-            let Budget { lines, test_lines } = exceeded;
+        let over = packages.first().filter(|_package| self.verdict() == Verdict::Over);
+        let found = over.map(|package| {
+            let Budget { lines, test_lines } = self;
             let said =
                 format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
             package.flagged(TestBudget::HEADLINE, Line::new(Budget::LINE).found(said, Budget::FIX))
@@ -51,11 +50,13 @@ impl Hooks for TestBudget {
     const READS: Nodes = Nodes::of(&[Node::Module, Node::Macro]);
 
     fn module(&mut self, module: Module<'_>) -> Descent {
-        let skipped = module.attributes().gate().only(Gate::Skipped);
-        skipped.map_or(Descent::Into, |_skipped| {
-            self.test_lines += module.lines();
-            Descent::Over
-        })
+        match module.attributes().gate() {
+            Gate::Entered => Descent::Into,
+            Gate::Skipped => {
+                self.test_lines += module.lines();
+                Descent::Over
+            }
+        }
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
@@ -76,8 +77,10 @@ impl<'file> Telling<'file> for TestBudget {
 
     fn fact(self, source: &'file Source) -> Budget {
         let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
-        let entered = source.opened().standing().gate.only(Gate::Entered);
-        let shipped = entered.filter(|_entered| source.place() == Place::Shipped);
-        Budget { lines, test_lines: shipped.map_or(lines, |_entered| self.test_lines) }
+        let test_lines = match (source.opened().standing().gate, source.place()) {
+            (Gate::Entered, Place::Shipped) => self.test_lines,
+            (Gate::Entered | Gate::Skipped, _) => lines,
+        };
+        Budget { lines, test_lines }
     }
 }

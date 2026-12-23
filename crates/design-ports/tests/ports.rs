@@ -26,7 +26,7 @@ fn the_installed_head_is_the_commit_sha_design_version_printed_on_its_first_line
     let read = |printed: &str, sha: &str| {
         let installed = Versioned::parsed(printed).map_err(|unversioned| unversioned.to_string());
         let wanted = held(sha)?;
-        installed.map(|read| read.is(wanted).is_some())
+        installed.map(|read| read == Versioned::new(wanted))
     };
     assert_eq!(read(&format!("{HEAD}\n"), HEAD), Ok(true));
     assert_eq!(read(&format!("{HEAD}\nand more\n"), HEAD), Ok(true));

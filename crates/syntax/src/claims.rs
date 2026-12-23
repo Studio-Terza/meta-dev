@@ -70,6 +70,12 @@ pub(crate) struct Item {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kin {
+    Own,
+    Foreign,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Grain {
     Whole,
     Rooted,
@@ -143,16 +149,12 @@ impl Step {
         }
     }
 
-    pub(crate) fn kinded(&self, kind: Kind) -> Option<&Step> {
-        Some(self).filter(|step| match step {
-            Step::Named { kind: own, .. } => *own == kind,
-            Step::Marked(_) => kind == Kind::Meta,
-            Step::Spot(_) => kind == Kind::Shape,
-        })
-    }
-
-    pub(crate) fn marked(&self, mark: Mark) -> Option<Mark> {
-        self.mark().filter(|found| *found == mark)
+    pub(crate) fn kinded<Made>(&self, made: impl FnOnce(Kind) -> Made) -> Made {
+        match self {
+            Step::Named { kind, .. } => made(*kind),
+            Step::Marked(_) => made(Kind::Meta),
+            Step::Spot(_) => made(Kind::Shape),
+        }
     }
 
     pub(crate) fn shown(&self) -> &str {
@@ -199,21 +201,12 @@ impl Item {
         self.stepping(within.unwrap_or_default())
     }
 
-    pub(crate) fn holds(&self, mark: Mark) -> Option<Mark> {
-        self.path.last().and_then(|last| last.marked(mark))
+    pub(crate) fn mark(&self) -> Option<Mark> {
+        self.path.last().and_then(Step::mark)
     }
 
     pub(crate) fn shaping(&self) -> Option<&Step> {
         self.path.iter().rev().take(2).find(|step| matches!(step, Step::Spot(_) | Step::Marked(_)))
-    }
-
-    pub(crate) fn sole(&self) -> Option<Mark> {
-        let lone = self.path.first().filter(|_step| self.path.len() == 1)?;
-        lone.mark()
-    }
-
-    pub(crate) fn named(&self, spelled: &str) -> Option<&Item> {
-        Some(self).filter(|item| item.shown() == spelled)
     }
 
     pub(crate) fn along(&self, path: &[Named]) -> Option<Ordering> {
@@ -222,17 +215,8 @@ impl Item {
         agreeing.then(|| (self.path.len() + 1).cmp(&path.len()))
     }
 
-    pub(crate) fn kinded(&self, kind: Kind) -> Option<&Item> {
-        Some(self).filter(|item| item.kind() == kind)
-    }
-
     pub(crate) fn kind(&self) -> Kind {
-        match self.path.last() {
-            Some(Step::Named { kind, .. }) => *kind,
-            Some(Step::Marked(_)) => Kind::Meta,
-            Some(Step::Spot(_)) => Kind::Shape,
-            None => Kind::Crate,
-        }
+        self.path.last().map_or(Kind::Crate, |step| step.kinded(|kind| kind))
     }
 
     pub(crate) fn shown(&self) -> &str {
@@ -258,8 +242,8 @@ impl Item {
         Item { krate: self.krate.clone(), path: kept.into_iter().collect() }
     }
 
-    pub(crate) fn sibling<'held>(&self, other: &'held Item) -> Option<&'held Item> {
-        Some(other).filter(|item| item.krate == self.krate)
+    pub(crate) fn kin(&self, other: &Item) -> Kin {
+        if other.krate == self.krate { Kin::Own } else { Kin::Foreign }
     }
 
     pub(crate) fn marking(&self, mark: Mark) -> Item {
@@ -275,7 +259,7 @@ impl Item {
         let path = match trim {
             Trim::Unmarked => self.path.iter().take_while(|step| step.mark().is_none()).cloned().collect(),
             Trim::Declared => {
-                let modules = self.path.iter().take_while(|step| step.kinded(Kind::Module).is_some()).count();
+                let modules = self.path.iter().take_while(|step| step.kinded(|kind| kind == Kind::Module)).count();
                 self.path.iter().take(modules + 1).cloned().collect()
             }
             Trim::Exported => self.path.last().cloned().into_iter().collect(),
@@ -290,11 +274,6 @@ impl Item {
 
     pub(crate) fn placed(&self) -> Option<Item> {
         Some(self.trimmed(Trim::Unmarked)).filter(|item| matches!(item.kind(), Kind::File | Kind::Module))
-    }
-
-    pub(crate) fn under(&self) -> Option<&Item> {
-        let rooted = self.path.first().and_then(|first| first.kinded(Kind::Module));
-        rooted.map(|_root| self)
     }
 
     pub(crate) fn marks(&self) -> Vec<Mark> {
@@ -313,7 +292,7 @@ impl Item {
 
     pub(crate) fn inside(&self) -> Vec<Named> {
         let within = self.path.iter().skip(1);
-        let modules = within.take_while(|step| step.kinded(Kind::Module).is_some());
+        let modules = within.take_while(|step| step.kinded(|kind| kind == Kind::Module));
         modules.map(|step| step.naming(Named::clone)).collect()
     }
 
@@ -468,7 +447,7 @@ impl Place {
 
     pub(crate) fn situating(item: &Item) -> Option<Place> {
         let every = [Place::Shipped, Place::Tests, Place::Elsewhere];
-        every.into_iter().find(|place| item.holds(place.mark()).is_some())
+        every.into_iter().find(|place| item.mark() == Some(place.mark()))
     }
 }
 
@@ -519,13 +498,13 @@ impl Filed<'_> {
     }
 
     pub(crate) fn krate(&self) -> Item {
-        let mut stated = self.claims.stated(Relation::Situates);
-        let file = stated.find_map(|claim| claim.subject.kinded(Kind::File));
+        let mut situated = self.claims.stated(Relation::Situates).map(|claim| &claim.subject);
+        let file = situated.find(|subject| subject.kind() == Kind::File);
         file.map_or_else(|| Item::krate(""), |found| found.crated(Grain::Whole))
     }
 
     pub(crate) fn compiled(&self) -> Option<&Item> {
-        let mut stated = self.claims.stated(Relation::Situates);
-        stated.find_map(|claim| claim.object.kinded(Kind::Crate))
+        let mut situated = self.claims.stated(Relation::Situates).map(|claim| &claim.object);
+        situated.find(|object| object.kind() == Kind::Crate)
     }
 }

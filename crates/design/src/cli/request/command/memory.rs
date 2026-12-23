@@ -18,7 +18,7 @@ use newtype_derive::{Display, Newtype};
 use transcript_ports::Uuid;
 
 use super::super::{Given, Ground, Homed, Kept, Place};
-use super::hook::tree::Tree;
+use super::hook::tree::{Growth, Tree};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -260,7 +260,8 @@ impl Held {
     pub fn filing(state: Filing, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
         let Filing { unfiled, held, .. } = state;
         let reply = attached.ignoring(Ignored::Unreplied);
-        let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, &unfiled));
+        let growth = reply.as_ref().and_then(Growth::heard);
+        let grown = growth.map(|heard| held.tree.clone().grown(heard, &unfiled));
         held.written(grown.as_ref())
     }
 

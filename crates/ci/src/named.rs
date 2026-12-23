@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use file_ports::Location;
+use file_ports::{Location, Outside};
 use machine::File as Asked;
 use newtype_derive::{Deserialize, Display, Measure, Newtype, Serialize};
 
@@ -28,8 +28,8 @@ impl File {
         Asked::new(self.0.clone())
     }
 
-    pub(crate) fn under(&self, root: &Location) -> Option<&File> {
-        self.0.under(root).map(|_under| self)
+    pub(crate) fn inside(&self, root: &Location) -> Result<File, Outside> {
+        self.0.strip_prefix(root).map(File)
     }
 
     pub(crate) fn shown(&self) -> Shown {

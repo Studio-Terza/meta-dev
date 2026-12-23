@@ -8,7 +8,7 @@ use invariants::Ignoring;
 use json_ports::Switch;
 use variant_ports::Enumerated;
 
-use crate::claims::Item;
+use crate::claims::{Item, Kin};
 use crate::finding::{Finding, Found, Line};
 use crate::ignored::Ignored;
 use crate::named::Named;
@@ -134,10 +134,6 @@ impl Package {
         real.strip_prefix(&self.directory).ignoring(Ignored::Outside)
     }
 
-    pub(crate) fn expander(&self) -> Option<&Package> {
-        Some(self).filter(|package| package.proc_macro == Switch::On)
-    }
-
     pub(crate) fn flagged(&self, headline: &'static str, found: Found) -> Finding {
         found.in_file(headline, &self.manifest)
     }
@@ -151,7 +147,7 @@ impl Package {
 
     pub(crate) fn declares(&self, named: &Item) -> Option<Item> {
         let mut declared = self.dependencies.iter().map(|dependency| &dependency.krate);
-        declared.find(|krate| krate.sibling(named).is_some()).cloned()
+        declared.find(|krate| krate.kin(named) == Kin::Own).cloned()
     }
 
     pub(crate) fn built_over(&self) -> impl Iterator<Item = Item> {
@@ -161,7 +157,7 @@ impl Package {
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
         let expanded = packages
             .iter()
-            .filter_map(|package| package.expander())
+            .filter(|package| package.proc_macro == Switch::On)
             .flat_map(|package| package.expands_with.iter().chain([&package.name]))
             .any(|name| *name == self.name);
         if expanded { Stage::Expansion } else { Stage::Run }
@@ -236,13 +232,6 @@ impl Section {
 
     fn key(self) -> &'static str {
         self.into()
-    }
-
-    fn opted(self) -> Option<Section> {
-        match self {
-            Section::Lib | Section::Bin => Some(self),
-            Section::Test | Section::Example | Section::Bench => None,
-        }
     }
 
     fn shown(self) -> String {

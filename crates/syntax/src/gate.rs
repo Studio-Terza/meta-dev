@@ -22,12 +22,11 @@ impl Gate {
         gates.find(|gate| *gate == Gate::Skipped).unwrap_or(Gate::Entered)
     }
 
-    pub(crate) fn only(self, wanted: Gate) -> Option<Gate> {
-        Some(self).filter(|gate| *gate == wanted)
-    }
-
     pub(crate) fn and(self, inner: Gate) -> Gate {
-        self.only(Gate::Entered).map_or(Gate::Skipped, |_entered| inner)
+        match self {
+            Gate::Entered => inner,
+            Gate::Skipped => Gate::Skipped,
+        }
     }
 
     fn of_condition(condition: &Meta) -> Gate {

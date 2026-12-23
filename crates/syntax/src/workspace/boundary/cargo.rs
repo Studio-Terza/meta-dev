@@ -86,6 +86,12 @@ struct Detailed {
     path: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Harness {
+    Built,
+    Off,
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Targeted {
@@ -197,26 +203,23 @@ impl Members {
     }
 
     fn matching<'list>(patterns: &'list [String], relative: &Location) -> Option<&'list String> {
-        patterns.iter().find(|pattern| Members::matches(pattern, relative).is_some())
-    }
-
-    fn matches<'pattern>(pattern: &'pattern str, relative: &Location) -> Option<&'pattern str> {
-        let written = Location::from(pattern);
-        let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
         let found: Vec<Part<'_>> = relative.components().collect();
-        let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
-            let letters: Vec<char> = expected.spelled().chars().collect();
-            let spelled: Vec<char> = part.spelled().chars().collect();
-            Members::fits(&letters, &spelled).is_some()
-        });
-        (wanted.len() == found.len() && fitting).then_some(pattern)
+        patterns.iter().find(|pattern| {
+            let written = Location::from(pattern.as_str());
+            let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
+            let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
+                let letters: Vec<char> = expected.spelled().chars().collect();
+                Matching::fit(&letters, &part.spelled()) == Fit::Whole
+            });
+            wanted.len() == found.len() && fitting
+        })
     }
+}
 
-    fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
-        let first = Matching { positions: BTreeSet::from([0]), pattern }.widened();
-        let reached = Walk::stepped(first, text.iter().copied());
-        reached.positions.contains(&pattern.len()).then_some(text)
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fit {
+    Whole,
+    Broken,
 }
 
 #[derive(Debug)]
@@ -226,6 +229,12 @@ struct Matching<'pattern> {
 }
 
 impl<'pattern> Matching<'pattern> {
+    fn fit(pattern: &'pattern [char], text: &str) -> Fit {
+        let first = Matching { positions: BTreeSet::from([0]), pattern }.widened();
+        let reached = Walk::stepped(first, text.chars());
+        if reached.positions.contains(&pattern.len()) { Fit::Whole } else { Fit::Broken }
+    }
+
     fn widened(self) -> Matching<'pattern> {
         let Matching { positions, pattern } = self;
         let starred = |at: &usize| pattern.get(*at) == Some(&Members::ANY);
@@ -267,9 +276,9 @@ impl Requirement {
 }
 
 impl Targeted {
-    pub(super) fn unopted(&self) -> Option<&Targeted> {
-        let opted = [self.test, self.doctest, self.bench].iter().all(|switch| *switch == Some(Switch::Off));
-        (!opted).then_some(self)
+    pub(super) fn harness(&self) -> Harness {
+        let off = [self.test, self.doctest, self.bench].iter().all(|switch| *switch == Some(Switch::Off));
+        if off { Harness::Off } else { Harness::Built }
     }
 
     pub(super) fn located(&self, section: Section, directory: &Location, named: &str) -> Vec<Location> {

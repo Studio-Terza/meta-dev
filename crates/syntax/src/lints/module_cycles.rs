@@ -5,7 +5,7 @@ use std::sync::Arc;
 use file_ports::Location;
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Written};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kin, Kind, Mark, Relation, Written};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
@@ -96,9 +96,9 @@ impl ModuleCycles<'_> {
 
 impl Naming {
     fn of(resolved: &Resolved, row: &Row, spot: Spot) -> Option<Naming> {
-        let naming = resolved.item(row.subject).kinded(Kind::Module)?;
-        let reached = naming.sibling(resolved.item(row.object))?;
-        let rooted = naming.crated(Grain::Rooted) == reached.crated(Grain::Rooted);
+        let (naming, reached) = (resolved.item(row.subject), resolved.item(row.object));
+        let within = naming.kind() == Kind::Module && naming.kin(reached) == Kin::Own;
+        let rooted = within && naming.crated(Grain::Rooted) == reached.crated(Grain::Rooted);
         let from = naming.spelled(Grain::Rooted);
         rooted.then(|| Naming { from, named: reached.inside(), spot })
     }
@@ -248,10 +248,10 @@ impl Crates {
             let (named, object) = (resolved.item(row.subject), resolved.item(row.object));
             let spot = Spot { path: Arc::clone(&resolved.filing(row.file).path), line: row.line };
             match pass {
-                Pass::Declared => object.kinded(Kind::Module).map(|module| {
+                Pass::Declared => (object.kind() == Kind::Module).then(|| {
                     let declared =
-                        Crate { modules: BTreeSet::from([module.spelled(Grain::Rooted)]), ..Crate::default() };
-                    (module.crated(Grain::Rooted), declared)
+                        Crate { modules: BTreeSet::from([object.spelled(Grain::Rooted)]), ..Crate::default() };
+                    (object.crated(Grain::Rooted), declared)
                 }),
                 Pass::Named => Naming::of(resolved, row, spot).map(|naming| {
                     let found = Crate { namings: Gathered::from_iter([naming]), ..Crate::default() };

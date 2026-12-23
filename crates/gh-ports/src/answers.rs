@@ -413,10 +413,16 @@ impl Found {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Standing {
+    Level,
+    Behind,
+}
+
 impl Compared {
     #[must_use]
-    pub fn behind(self) -> Option<Compared> {
-        (!self.commits.is_empty()).then_some(self)
+    pub fn standing(&self) -> Standing {
+        if self.commits.is_empty() { Standing::Level } else { Standing::Behind }
     }
 
     #[must_use]

@@ -6,7 +6,7 @@ use logos::{Logos, skip};
 use pipeline::{Stepping, Walk};
 
 use crate::report::BranchName;
-use crate::{Grammar, Unlexed, Unread, Whole};
+use crate::{Grammar, Prefixed, Unlexed, Unread, Whole};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Porcelain<'text> {
@@ -64,9 +64,8 @@ enum Ranged {
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Blamed<'text> {
-    #[token("^")]
-    Boundary,
     #[regex("[0-9a-f]{40}", |lexer| lexer.slice())]
+    #[regex(r"\^[0-9a-f]{40}", |lexer| lexer.slice().get(1..))]
     Sha(&'text str),
 }
 
@@ -177,7 +176,7 @@ impl<'text> From<&'text str> for Blames<'text> {
     fn from(blamed: &'text str) -> Blames<'text> {
         let lines: Vec<Lined<'text>> = Whole::tokens(blamed).unwrap_or_default();
         let read = lines.into_iter().filter_map(|lined| match lined {
-            Lined::Line(line) => Blames::sha(line),
+            Lined::Line(line) => Whole::prefixed(line).map(|Prefixed { token: Blamed::Sha(sha), .. }| sha),
             Lined::Break => None,
         });
         Blames(read.collect())
@@ -224,17 +223,6 @@ impl<'text> Hunks<'text> {
 }
 
 impl<'text> Blames<'text> {
-    fn sha(line: &'text str) -> Option<&'text str> {
-        let read = Whole::prefixed::<Blamed<'text>>(line)?;
-        match read.token {
-            Blamed::Sha(sha) => Some(sha),
-            Blamed::Boundary => match Whole::prefixed::<Blamed<'text>>(read.rest)?.token {
-                Blamed::Sha(sha) => Some(sha),
-                Blamed::Boundary => None,
-            },
-        }
-    }
-
     #[must_use]
     pub fn read(&self) -> &[&'text str] {
         &self.0

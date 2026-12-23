@@ -7,7 +7,7 @@ mod heard;
 mod inherited;
 mod process;
 
-pub use answer::{Answer, Complaint, Shown};
+pub use answer::{Answer, Complaint, Flushed, Shown};
 pub use argument::Argument;
 pub use environment::{Environment, Variable, Variables};
 pub use exit::Exit;

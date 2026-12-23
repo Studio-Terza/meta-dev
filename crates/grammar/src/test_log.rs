@@ -51,12 +51,6 @@ impl<'text> Running<'text> {
             Running::Open | Running::Slash | Running::Close => None,
         }
     }
-
-    fn binary(file: &'text str, hash: &str) -> Option<&'text str> {
-        let binary = file.get(..file.len().checked_sub(Running::HASH)?)?;
-        let suffix = file.get(binary.len()..)?;
-        (suffix == ["-", hash].concat()).then_some(binary)
-    }
 }
 
 impl<'text> Grammar<'text> for TestLine<'text> {
@@ -89,7 +83,9 @@ impl<'text> Grammar<'text> for TestLine<'text> {
             };
             match segments.as_slice() {
                 [.., "build", package, hash, "out", file] => {
-                    Running::binary(file, hash).map(|binary| TestLine::Running { package, binary })
+                    let binary = file.get(..file.len().checked_sub(Running::HASH)?)?;
+                    let hashed = file.get(binary.len()..)? == ["-", hash].concat();
+                    hashed.then_some(TestLine::Running { package, binary })
                 }
                 _ => None,
             }

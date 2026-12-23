@@ -5,7 +5,7 @@ mod walk;
 
 use std::str::FromStr;
 
-use file_ports::Location;
+use file_ports::{Location, Rooting};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
 
@@ -298,7 +298,7 @@ impl Directory {
 
     fn changed(self, changed: Changed) -> Directory {
         match (self, changed) {
-            (_, Changed::To(step)) if Location::from(step.text.as_str()).absolute().is_some() => {
+            (_, Changed::To(step)) if Location::from(step.text.as_str()).rooting() == Rooting::Absolute => {
                 Directory::Changed(vec![step])
             }
             (Directory::Started, Changed::To(step)) => Directory::Changed(vec![step]),

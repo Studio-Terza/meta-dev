@@ -20,11 +20,6 @@ impl Filed {
     pub(crate) fn sized(path: &Location, size: Size) -> Filed {
         Filed { path: path.clone(), size }
     }
-
-    #[must_use]
-    pub fn holds(&self, size: Size) -> Option<&Filed> {
-        Some(self).filter(|filed| filed.size == size)
-    }
 }
 
 impl Directory {

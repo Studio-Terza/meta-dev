@@ -71,9 +71,6 @@ pub struct Golden {
     path: Location,
 }
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Root(Location);
-
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pattern(&'static str);
 
@@ -130,7 +127,7 @@ impl Tree {
     #[must_use]
     pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
         let depth = directory.components().count();
-        let inside = self.files.keys().filter_map(|path| path.under(directory));
+        let inside = self.files.keys().filter(|path| path.strip_prefix(directory).is_ok());
         inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.spelled()))).collect()
     }
 
@@ -142,8 +139,8 @@ impl Tree {
 
     pub fn cases<Read: Decode>(&self, relative: &Location) -> Result<Read, Failed> {
         let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
-        let shown = Shown::said(held);
-        let vetted: &str = Machine::unleaked(relative, &shown)?.read();
+        let rendered = Machine::rendered(relative, held)?;
+        let vetted: &str = rendered.read();
         Ok(Toml::read(vetted)?)
     }
 }
@@ -159,41 +156,38 @@ impl Scratch {
     }
 }
 
-impl Root {
-    fn started<'root>(&'root self, shown: &Shown) -> Option<&'root Root> {
-        let text: &str = shown.read();
-        let root = self.0.to_string_lossy();
-        let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
-        let found = text.match_indices(root.as_ref()).find(|(at, _)| {
-            let before = text.get(..*at).and_then(|head| head.chars().next_back());
-            let after = text.get(at + root.len()..).and_then(|tail| tail.chars().next());
-            !before.is_some_and(named) && !after.is_some_and(named)
-        });
-        found.map(|_whole| self)
-    }
-}
-
 impl Machine {
     const RECORDING: Option<&'static str> = option_env!("RECORD_GOLDENS");
     const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
 
-    fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).normalized()));
-        let leaked = roots.filter(|root| root.0.parent().is_some()).find(|root| root.started(shown).is_some());
-        leaked.map_or(Ok(shown), |root| {
-            Err(Failed::said(format_args!(
+    fn rendered(named: &Location, said: impl fmt::Display) -> Result<Shown, Failed> {
+        let shown = Shown::said(said);
+        let text: &str = shown.read();
+        let continued = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
+        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Location::from(root).normalized());
+        let leaked = roots.filter(|root| root.parent().is_some()).find(|root| {
+            let spelled = root.to_string_lossy();
+            text.match_indices(spelled.as_ref()).any(|(at, _)| {
+                let before = text.get(..at).and_then(|head| head.chars().next_back());
+                let after = text.get(at + spelled.len()..).and_then(|tail| tail.chars().next());
+                !before.is_some_and(continued) && !after.is_some_and(continued)
+            })
+        });
+        match leaked {
+            None => Ok(shown),
+            Some(root) => Err(Failed::said(format_args!(
                 "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",
                 named.display(),
-                root.0.display()
-            )))
-        })
+                root.display()
+            ))),
+        }
     }
 }
 
 impl Golden {
     pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
-        let rendered = Shown::said(shown);
-        let text: &str = Machine::unleaked(&self.path, &rendered)?.read();
+        let rendered = Machine::rendered(&self.path, shown)?;
+        let text: &str = rendered.read();
         let named = self.path.display();
         match (self.held.read() == text, Machine::RECORDING) {
             (true, _) => Ok(Passed),

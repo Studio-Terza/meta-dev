@@ -56,16 +56,6 @@ impl AsRef<Text> for Described {
     }
 }
 
-impl Nullable {
-    #[must_use]
-    pub fn possible(self) -> Option<Nullable> {
-        match self {
-            Nullable::Never => None,
-            Nullable::Possible => Some(self),
-        }
-    }
-}
-
 impl Storage {
     #[must_use]
     pub fn spelled(self) -> Option<&'static str> {

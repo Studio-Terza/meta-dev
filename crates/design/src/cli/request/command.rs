@@ -15,15 +15,14 @@ use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
 use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
-use newtype::Enumerated;
 use timer_ports::Wall;
 
 use super::persistence::Persistence;
 use super::{Given, Ground};
+use crate::Outcome;
 use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use crate::{HookEvent, Outcome};
 use design_messages::Day;
 use finding::Found;
 use hook::Hooked;
@@ -107,7 +106,7 @@ enum Word {
 
 impl Command {
     pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
-        let heard: Vec<Option<Word>> = words.iter().map(Word::heard).collect();
+        let heard: Vec<Option<Word>> = words.iter().map(Argument::named).collect();
         match (heard.as_slice(), words) {
             ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
@@ -199,10 +198,6 @@ impl Command {
 }
 
 impl Word {
-    fn heard(spoken: &Argument) -> Option<Word> {
-        Word::VARIANTS.iter().find(|known| spoken.spells(**known).is_some()).copied()
-    }
-
     fn opened(opening: Word, session: &Argument) -> Option<Opened> {
         let named = session.text().and_then(|text| SessionId::try_new(text.to_owned()).ignoring(Ignored::Unspoken))?;
         match opening {
@@ -234,10 +229,6 @@ impl Word {
 
 impl Hooked {
     fn named(event: &Argument) -> Result<Hooked, Failure> {
-        HookEvent::VARIANTS
-            .iter()
-            .find(|known| event.spells(**known).is_some())
-            .map(|known| Hooked::On(*known))
-            .ok_or(Failure::Usage)
+        event.named().map(Hooked::On).ok_or(Failure::Usage)
     }
 }

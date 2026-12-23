@@ -9,8 +9,11 @@ use super::ignored::Ignored;
 use crate::Exit;
 
 #[derive(Serialize, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-#[ask(Answer = io::Result<Shown>)]
+#[ask(Answer = io::Result<Flushed>)]
 pub struct Shown(String);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Flushed;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Complaint(String);

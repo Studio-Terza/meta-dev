@@ -15,7 +15,7 @@ impl Cursor {
     }
 
     #[must_use]
-    pub fn advanced(self, consumed: usize) -> Option<Cursor> {
-        self.0.advanced(consumed).map(Cursor)
+    pub fn advanced(self, consumed: usize) -> Cursor {
+        Cursor(self.0.advanced(consumed))
     }
 }

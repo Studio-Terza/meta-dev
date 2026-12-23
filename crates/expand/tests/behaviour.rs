@@ -55,22 +55,24 @@ struct Derived {
 
 #[test]
 fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<Passed, Failed> {
-    let entry: Entry = from_str(TWO_PARAMETERS)?;
-    let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
+    let counted = |given: usize| -> Result<Result<usize, String>, Failed> {
+        let entry: Entry = from_str(TWO_PARAMETERS)?;
+        Ok(entry.columns(given).map(|columns| columns.len()).map_err(|refusal| refusal.to_string()))
+    };
     let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
-    assert_eq!(refused, [unbound(1), Ok(2), unbound(3)]);
+    assert_eq!([counted(1)?, counted(2)?, counted(3)?], [unbound(1), Ok(0), unbound(3)]);
     let described: Entry = from_str(COLUMNS)?;
     let columns: Vec<String> = described
-        .columns()
+        .columns(0)?
         .iter()
         .map(|column| {
-            let possible = column.made(Nullable::possible);
-            format!("{} {:?} {possible:?}", column.as_ref(), column.storage().spelled())
+            let nullable: Nullable = column.made(|nullable| nullable);
+            format!("{} {:?} {nullable:?}", column.as_ref(), column.storage().spelled())
         })
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Some(Possible)", "b Some(\"i64\") None", "c None Some(Possible)"],
+        &["a Some(\"::std::string::String\") Possible", "b Some(\"i64\") Never", "c None Possible"],
     )
 }
 

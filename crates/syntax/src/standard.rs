@@ -5,7 +5,7 @@ use variant_ports::Enumerated;
 
 use crate::claims::{Item, Kind};
 use crate::ignored::Ignored;
-use crate::model::Path;
+use crate::model::{Builtin, Path};
 use crate::named::Named;
 
 #[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -18,6 +18,10 @@ pub(crate) enum Standard {
     Tuple,
     #[strum(serialize = "primitive::unit")]
     Unit,
+    #[strum(serialize = "primitive::slice")]
+    Slice,
+    #[strum(serialize = "primitive::array")]
+    Array,
     #[strum(serialize = "boxed::Box")]
     Boxed,
     #[strum(serialize = "option::Option")]
@@ -96,6 +100,12 @@ pub(crate) enum Standard {
     ToString,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Seen {
+    Preluded,
+    Imported,
+}
+
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 enum Library {
@@ -120,16 +130,28 @@ impl Standard {
         Standard::VARIANTS.iter().copied()
     }
 
-    fn preluded(self) -> Option<Standard> {
-        let imported =
-            matches!(self, Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure);
-        (!imported).then_some(self)
+    fn seen(self) -> Seen {
+        match self {
+            Standard::Formatted | Standard::Performed | Standard::Threaded | Standard::Failure => Seen::Imported,
+            _preluded => Seen::Preluded,
+        }
+    }
+}
+
+impl From<Builtin> for Standard {
+    fn from(built: Builtin) -> Standard {
+        match built {
+            Builtin::Unit => Standard::Unit,
+            Builtin::Tuple => Standard::Tuple,
+            Builtin::Slice => Standard::Slice,
+            Builtin::Array => Standard::Array,
+        }
     }
 }
 
 impl Prelude {
     pub(crate) fn read() -> Prelude {
-        let paths = Standard::every().filter_map(Standard::preluded).map(Standard::path);
+        let paths = Standard::every().filter(|known| known.seen() == Seen::Preluded).map(Standard::path);
         Prelude(paths.filter_map(|path| Some((path.last()?.clone(), path))).collect())
     }
 

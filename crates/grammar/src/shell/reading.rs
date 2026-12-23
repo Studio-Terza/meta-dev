@@ -94,6 +94,19 @@ struct Words {
     reach: Reach,
 }
 
+#[derive(Debug)]
+struct Ended {
+    read: Vec<Simple>,
+    pending: Vec<Pending>,
+    reach: Reach,
+}
+
+impl From<Ended> for Words {
+    fn from(Ended { read, pending, reach }: Ended) -> Words {
+        Words { read, pending, reach, ..Words::default() }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Redirect {
     Input,
@@ -264,9 +277,9 @@ impl Words {
         let slice = lexer.slice();
         match lexeme {
             Lexeme::Blank | Lexeme::Duplicate => self.worded().barely(lexer, closer),
-            Lexeme::Separator => Moved::going(self.worded().separated(), lexer, closer),
-            Lexeme::Newline => match self.worded().separated() {
-                Ok(Words { read, pending: awaited, reach, .. }) => {
+            Lexeme::Separator => Moved::going(self.ended().map(Words::from), lexer, closer),
+            Lexeme::Newline => match self.ended() {
+                Ok(Ended { read, pending: awaited, reach }) => {
                     let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
                     let pending = awaited.into_iter();
                     Moved::Stayed(Frame::Feeding(Feeds { lexer, closer, reach, rest, read, length: 0, pending }))
@@ -321,13 +334,15 @@ impl Words {
                 Reach::Plain => Words::refused(slice),
             },
             Lexeme::Background => match self.reach {
-                Reach::Compound => Moved::going(self.worded().separated(), lexer, closer),
+                Reach::Compound => Moved::going(self.ended().map(Words::from), lexer, closer),
                 Reach::Plain => Words::refused(slice),
             },
             Lexeme::Arithmetic => match self.reach {
                 Reach::Compound => {
                     let mut counting = lexer;
-                    Moved::going(self.counted(&mut counting, Quoting::Plain), counting, closer)
+                    let counted = Words::counted(&mut counting);
+                    let part = |text: &str| self.part(text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
+                    Moved::going(counted.map(part), counting, closer)
                 }
                 Reach::Plain => Words::refused(slice),
             },
@@ -340,17 +355,14 @@ impl Words {
     }
 
     fn counted<'text, Token: Logos<'text, Source = str>>(
-        self,
         lexer: &mut Lexer<'text, Token>,
-        quoting: Quoting,
-    ) -> Result<Words, Unreadable> {
+    ) -> Result<&'text str, Unreadable> {
         let rest = lexer.source().get(lexer.span().end..).unwrap_or_default();
         let closed = Counted::lexer(rest).spanned().find(|(counted, _span)| *counted == Ok(Counted::Closed));
         let (_closed, span) = closed.ok_or_else(|| Unreadable { span: Words::UNCOUNTED.to_owned() })?;
         let opened = lexer.span().start;
         lexer.bump(span.end);
-        let text = lexer.source().get(opened..lexer.span().end).unwrap_or_default();
-        Ok(self.part(text, quoting, Expanding::Expanded, Some(Part::Opaque)))
+        Ok(lexer.source().get(opened..lexer.span().end).unwrap_or_default())
     }
 
     fn inside<'text>(self, inside: Inside<'text>, lexer: Lexer<'text, Inside<'text>>, closer: Closer) -> Moved<'text> {
@@ -373,8 +385,10 @@ impl Words {
             Inside::Arithmetic => match self.reach {
                 Reach::Compound => {
                     let mut counting = lexer;
-                    match self.counted(&mut counting, Quoting::Quoted) {
-                        Ok(counted) => counted.inwardly(counting, closer),
+                    match Words::counted(&mut counting) {
+                        Ok(text) => self
+                            .part(text, Quoting::Quoted, Expanding::Expanded, Some(Part::Opaque))
+                            .inwardly(counting, closer),
                         Err(unreadable) => Moved::Closed(Err(unreadable)),
                     }
                 }
@@ -455,8 +469,8 @@ impl Words {
         }
     }
 
-    fn separated(self) -> Result<Words, Unreadable> {
-        let Words { read, simple, word, redirect, pending, reach } = self;
+    fn ended(self) -> Result<Ended, Unreadable> {
+        let Words { read, simple, redirect, pending, reach, .. } = self.worded();
         let unaimed = redirect.map(|_pending| Unreadable { span: Words::UNAIMED.to_owned() });
         unaimed.map_or(Ok(()), Err)?;
         let keyword = simple.head().and_then(Word::keyword).map(str::to_owned);
@@ -465,13 +479,12 @@ impl Words {
             (Reach::Compound, Some(_keyword)) => Ok(simple.unkeyed()),
             (Reach::Plain, Some(span)) => Err(Unreadable { span }),
         }?;
-        let kept = read.into_iter().chain([unkeyed]).collect();
-        Ok(Words { read: kept, simple: Simple::default(), word, redirect: None, pending, reach })
+        Ok(Ended { read: read.into_iter().chain([unkeyed]).collect(), pending, reach })
     }
 
     fn finished<'text>(self, length: usize) -> Moved<'text> {
-        match self.worded().separated() {
-            Ok(words) if words.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![words.read], length })),
+        match self.ended() {
+            Ok(ended) if ended.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![ended.read], length })),
             Ok(_unbodied) => Words::refused(Words::UNBODIED),
             Err(unreadable) => Moved::Closed(Err(unreadable)),
         }

@@ -6,7 +6,7 @@ mod requests;
 
 pub use answers::{
     Attempted, Check, Closed, CommitMessage, Compared, Described, Diff, Found, Head, HeadName, JobId, Listed,
-    Mergeability, Open, Opened, PullBody, PullState, Run, RunStatus, State, Viewed, Workflow, Workflowed,
+    Mergeability, Open, Opened, PullBody, PullState, Run, RunStatus, Standing, State, Viewed, Workflow, Workflowed,
 };
 pub use git_ports::{CommitSha, Unhexed};
 pub use names::{CheckName, Named, Owner, PullNumber, Repository, RunId, Unnamed, Unowned};

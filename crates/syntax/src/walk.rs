@@ -8,15 +8,15 @@ use syn::{File, Macro};
 use crate::bodies::Bodies;
 use crate::budget::{Budget, TestBudget};
 use crate::claims::{Claimed, Claims};
-use crate::expansion::{Expansion, Phase};
+use crate::expansion::{Admission, Expansion, Phase};
 use crate::finding::{Finding, Findings};
 use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Graph, Judge, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HiddenTypes, MarkerHomes, ModuleCycles,
-    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi, OneEdge, PortClaims, PortModel,
-    PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths,
-    TraitBoundParams, TypeShape,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoSpills, NoTestOnlyApi, OneEdge, ParsedValues, PortClaims,
+    PortModel, PublicApiTests, PublicSurface, QueryFacts, RealAdapters, StoreQueries, TargetOptouts, TestOnlyFacts,
+    TestPaths, TraitBoundParams, TypeShape,
 };
 use crate::model::Invoked;
 use crate::program::Program;
@@ -36,39 +36,11 @@ pub(crate) struct Pausable<Lint> {
     state: State,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reading {
-    Open,
-    Shut(usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Barring {
-    Open,
-    Shut,
-}
-
 #[derive(Debug)]
 pub(crate) struct Walker<'file> {
     lineup: Lineup<'file>,
     depth: usize,
-    reading: Reading,
-}
-
-impl Reading {
-    fn open(self) -> Option<Reading> {
-        Some(self).filter(|read| *read == Reading::Open)
-    }
-
-    fn turned(self, depth: usize, barring: Barring) -> Reading {
-        match (self, barring) {
-            (Reading::Open, Barring::Shut) => Reading::Shut(depth),
-            (Reading::Shut(at), Barring::Open) => {
-                Some(at).filter(|held| *held == depth).map_or(self, |_same| Reading::Open)
-            }
-            (Reading::Open, Barring::Open) | (Reading::Shut(_), Barring::Shut) => self,
-        }
-    }
+    shut: Option<usize>,
 }
 
 impl<Walked: Hooks> Pausable<Walked> {
@@ -106,10 +78,10 @@ impl<Walked: Hooks> Pausable<Walked> {
         self.active().map(|_awake| read.map_or(Expanded::INHERITED, |_read| hook(&mut self.lint)))
     }
 
-    fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
-        let unwanted = match wanted {
-            Some(_wanted) => None,
-            None => self.active(),
+    fn held(&mut self, depth: usize, admission: Admission) {
+        let unwanted = match admission {
+            Admission::Walked => None,
+            Admission::Passed => self.active(),
         };
         self.state = unwanted.map_or(self.state, |_awake| State::PausedAt(depth));
     }
@@ -117,7 +89,7 @@ impl<Walked: Hooks> Pausable<Walked> {
 
 impl<'file> Walker<'file> {
     pub(crate) fn facts(source: &'file Source, file: &File, spent: &mut Spent) -> Facts {
-        let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0, reading: Reading::Open };
+        let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0, shut: None };
         spent.timed(Stage::Visit, || walker.visit_file(file));
         walker.lineup.facts(source, spent)
     }
@@ -131,6 +103,13 @@ impl<'file> Walker<'file> {
         self.depth = outer + 1;
         walk(self, self.depth);
         self.depth = outer;
+    }
+
+    fn opened(&mut self, hooks: impl FnOnce(&mut Self)) {
+        match self.shut {
+            Some(_depth) => {}
+            None => hooks(self),
+        }
     }
 }
 
@@ -260,10 +239,10 @@ macro_rules! lineup {
             }
 
             fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
-                $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
-                $(self.$graphed.held(depth, chosen.$graphed.and_then(|choice| phase.admitted(choice)));)*
-                $(self.$stating.held(depth, chosen.$stating.and_then(|choice| phase.admitted(choice)));)*
-                $(self.$report.held(depth, chosen.$report.and_then(|choice| phase.admitted(choice)));)*
+                $(self.$lint.held(depth, phase.admits(chosen.$lint));)*
+                $(self.$graphed.held(depth, phase.admits(chosen.$graphed));)*
+                $(self.$stating.held(depth, phase.admits(chosen.$stating));)*
+                $(self.$report.held(depth, phase.admits(chosen.$report));)*
             }
 
             fn released(&mut self, depth: usize) {
@@ -300,12 +279,15 @@ macro_rules! lineup {
         }
 
         impl Chosen {
-            fn wanting(self, phase: Phase) -> Option<Expanded> {
-                None
-                    $(.or_else(|| self.$lint.and_then(|choice| phase.admitted(choice))))*
-                    $(.or_else(|| self.$graphed.and_then(|choice| phase.admitted(choice))))*
-                    $(.or_else(|| self.$stating.and_then(|choice| phase.admitted(choice))))*
-                    $(.or_else(|| self.$report.and_then(|choice| phase.admitted(choice))))*
+            fn admitted(self, phase: Phase) -> Admission {
+                let every = [
+                    $(self.$lint,)*
+                    $(self.$graphed,)*
+                    $(self.$stating,)*
+                    $(self.$report,)*
+                ];
+                let mut admitted = every.into_iter().map(|chosen| phase.admits(chosen));
+                admitted.find(|admission| *admission == Admission::Walked).unwrap_or(Admission::Passed)
             }
         }
     };
@@ -344,14 +326,14 @@ macro_rules! walker {
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $read $hook, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(entered walker.lineup, $graph, $read $hook, depth, node);
                             dispatched!(stating entered walker.lineup, $stating, $read $hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $read $hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $read $left, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(left walker.lineup, $graph, $read $left, depth, node);
                             dispatched!(stating left walker.lineup, $stating, $read $left, depth, node);
                         });
@@ -364,16 +346,16 @@ macro_rules! walker {
                 fn $barred(&mut self, node: &'ast $barred_node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $barred_read $barred_hook, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(entered walker.lineup, $graph, $barred_read $barred_hook, depth, node);
                             dispatched!(stating entered walker.lineup, $stating, $barred_read $barred_hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $barred_read $barred_hook, depth, node);
-                        walker.reading = walker.reading.turned(depth, Barring::Shut);
+                        walker.shut = walker.shut.or(Some(depth));
                         walker.lineup.awake().map_or_default(|_awake| visit::$barred(walker, node));
-                        walker.reading = walker.reading.turned(depth, Barring::Open);
+                        walker.shut = walker.shut.filter(|at| *at != depth);
                         dispatched!(left walker.lineup, $lints, $barred_read $barred_left, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(left walker.lineup, $graph, $barred_read $barred_left, depth, node);
                             dispatched!(stating left walker.lineup, $stating, $barred_read $barred_left, depth, node);
                         });
@@ -386,14 +368,14 @@ macro_rules! walker {
                 fn $gated_visit(&mut self, node: &'ast $gated_node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $gated_read $gated_hook, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(entered walker.lineup, $graph, $gated_read $gated_hook, depth, node);
                             dispatched!(stating entered walker.lineup, $stating, $gated_read $gated_hook, depth, node);
                         });
                         dispatched!(entered walker.lineup, $reports, $gated_read $gated_hook, depth, node);
                         walker.lineup.awake().map_or_default(|_awake| visit::$gated_visit(walker, node));
                         dispatched!(left walker.lineup, $lints, $gated_read $gated_left, depth, node);
-                        walker.reading.open().map_or_default(|_open| {
+                        walker.opened(|walker| {
                             dispatched!(left walker.lineup, $graph, $gated_read $gated_left, depth, node);
                             dispatched!(stating left walker.lineup, $stating, $gated_read $gated_left, depth, node);
                         });
@@ -403,10 +385,7 @@ macro_rules! walker {
             )*
 
             fn visit_macro(&mut self, node: &'ast Macro) {
-                let within = self.reading;
-                self.reading = Reading::Open;
                 let chosen = self.lineup.chose(node);
-                self.reading = within;
                 self.emitted(node, chosen);
             }
         }
@@ -414,19 +393,20 @@ macro_rules! walker {
         impl Walker<'_> {
             fn emitted(&mut self, node: &Macro, chosen: Chosen) {
                 let invoked = Invoked::of(node);
-                let statements = Phase::Statements(invoked);
-                chosen.wanting(statements).map_or_default(|_wanted| {
-                    let expansion = Expansion::of(node, statements);
-                    self.phased(chosen, statements, |walker| expansion.walk(walker));
-                });
-                let defining = Some(invoked).filter(|invocation| *invocation == Invoked::Defining);
-                chosen.wanting(Phase::Substituted).and(defining).map_or_default(|_rules| {
-                    let expansion = Expansion::of(node, Phase::Substituted);
-                    self.phased(chosen, Phase::Substituted, |walker| expansion.walk(walker));
-                });
-                chosen.wanting(Phase::Path).map_or_default(|_wanted| {
-                    self.phased(chosen, Phase::Path, |walker| visit::visit_macro(walker, node));
-                });
+                let expanding = match invoked {
+                    Invoked::Defining => vec![Phase::Statements(invoked), Phase::Substituted],
+                    Invoked::Calling => vec![Phase::Statements(invoked)],
+                };
+                let every = expanding.into_iter().chain([Phase::Path]);
+                let walked = every.filter(|phase| chosen.admitted(*phase) == Admission::Walked);
+                let _phased: usize = walked
+                    .map(|phase| {
+                        self.phased(chosen, phase, |walker| match phase {
+                            Phase::Statements(_) | Phase::Substituted => Expansion::of(node, phase).walk(walker),
+                            Phase::Path => visit::visit_macro(walker, node),
+                        });
+                    })
+                    .count();
             }
         }
     };
@@ -468,6 +448,7 @@ nodes!(walker {
         BareOutcomes,
         TraitBoundParams,
         NoSpills,
+        ParsedValues,
         TargetOptouts,
     ]
     hearing [

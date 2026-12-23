@@ -220,6 +220,12 @@ enum Scripted {
     Script,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Home {
+    File,
+    Shell,
+}
+
 #[derive(Debug)]
 struct Written;
 
@@ -234,11 +240,18 @@ impl Written {
 }
 
 impl<'text> Pathed<'text> {
-    pub(super) fn base(text: &'text str) -> Option<&'text str> {
+    pub(super) fn last(text: &'text str) -> Option<Pathed<'text>> {
         let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
         match pieces.as_slice() {
-            [Pathed::Directory, .., Pathed::Base(base)] => Some(base),
+            [Pathed::Directory, .., last] => Some(*last),
             [..] => None,
+        }
+    }
+
+    fn spelled<Spelled: FromStr>(text: &'text str) -> Option<Spelled> {
+        match Pathed::last(text)? {
+            Pathed::Base(base) => Written::spelled(base),
+            Pathed::Directory => None,
         }
     }
 }
@@ -246,12 +259,11 @@ impl<'text> Pathed<'text> {
 impl Spelling {
     pub(super) fn of(text: &str) -> Option<Spelling> {
         let assigned = Whole::exactly(text).map(|[Assigned::Assignment]: [Assigned; 1]| Spelling::Assignment);
-        assigned
-            .or_else(|| Written::spelled(text))
-            .or_else(|| Pathed::base(text).and_then(Written::spelled::<Spelling>).and_then(Spelling::command))
+        let filed = || Pathed::spelled(text).filter(|spelled: &Spelling| spelled.home() == Home::File);
+        assigned.or_else(|| Written::spelled(text)).or_else(filed)
     }
 
-    fn command(self) -> Option<Spelling> {
+    fn home(self) -> Home {
         match self {
             Spelling::Rm
             | Spelling::Rmdir
@@ -263,8 +275,8 @@ impl Spelling {
             | Spelling::Sed
             | Spelling::Tee
             | Spelling::Mv
-            | Spelling::Gh => Some(self),
-            Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Cd => None,
+            | Spelling::Gh => Home::File,
+            Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Cd => Home::Shell,
         }
     }
 }
@@ -290,7 +302,7 @@ impl Flag {
 
 impl Interpreter {
     pub(super) fn of(text: &str) -> Option<Interpreter> {
-        Written::spelled(text).or_else(|| Pathed::base(text).and_then(Written::spelled))
+        Written::spelled(text).or_else(|| Pathed::spelled(text))
     }
 }
 

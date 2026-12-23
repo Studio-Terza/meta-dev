@@ -70,6 +70,15 @@ struct Grown {
 }
 
 #[derive(Debug)]
+pub struct Growth(Vec<Grown>);
+
+impl Growth {
+    pub fn heard(reply: &Reply) -> Option<Growth> {
+        Replied::new(reply).listed().map(Growth)
+    }
+}
+
+#[derive(Debug)]
 struct Grafting<'said> {
     tree: Tree,
     messages: &'said [Said],
@@ -204,12 +213,11 @@ impl Tree {
     }
 
     #[must_use]
-    pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
-        let grown = Replied::new(reply).listed::<Grown>()?;
+    pub fn grown(self, growth: Growth, messages: &[Said]) -> Tree {
         let last = messages.last().map(|said| said.made(|_uuid, at, _body| at.clone()));
         let through = self.through.clone().max(last);
-        let tree = Walk::stepped(Grafting { tree: self, messages }, grown).tree;
-        Some(Tree { through, ..tree })
+        let tree = Walk::stepped(Grafting { tree: self, messages }, growth.0).tree;
+        Tree { through, ..tree }
     }
 
     pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
@@ -344,7 +352,8 @@ impl Planted {
     }
 
     pub fn grown(&self, heard: &Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Option<Tree> {
-        heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| self.tree.clone().grown(reply, messages))
+        let growth = heard.as_ref().ignoring(Ignored::Unreplied).and_then(Growth::heard)?;
+        Some(self.tree.clone().grown(growth, messages))
     }
 
     #[must_use]

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::prelude::*;
 
-use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kind, Mark, Relation, Trim, Writing, Written};
+use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kin, Kind, Mark, Relation, Trim, Writing, Written};
 use crate::named::Named;
 use crate::standard::Prelude;
 
@@ -150,12 +150,12 @@ impl Bindings {
     fn of(files: &[Filed<'_>]) -> Bindings {
         let held = files.par_iter().flat_map_iter(|filed| {
             let own = Scope::own(filed);
-            let keyed = Bindings::written(filed, &own).filter_map(|bound| {
-                let glob = bound.alias.holds(Mark::UsedWhole);
-                let named = glob.map_or(Some(bound.alias), |_whole| None)?;
+            let written = Bindings::written(filed, &own);
+            let keyed = written.filter(|bound| bound.alias.mark() != Some(Mark::UsedWhole)).map(|bound| {
+                let named = bound.alias;
                 let keying = Keying { krate: named.crated(Grain::Whole), names: named.spelled(Grain::Whole) };
                 let scoping = Scoping { file: bound.binding.scope.file.clone(), name: named.naming(Named::clone) };
-                Some((keying, scoping, bound.binding))
+                (keying, scoping, bound.binding)
             });
             keyed.collect::<Vec<(Keying, Scoping, Binding)>>()
         });
@@ -202,15 +202,12 @@ impl Declared {
     fn of(files: &[Filed<'_>]) -> Declared {
         let stated = files.par_iter().flat_map_iter(|filed| filed.claims.stated(Relation::Declares));
         let held: Vec<&Claim> = stated.collect();
-        let modules = held.iter().filter_map(|claim| {
-            let module = claim.object.kinded(Kind::Module)?;
-            module.spelled(Grain::Whole).first()?;
-            Some(module)
-        });
-        let named = held.iter().filter_map(|claim| {
-            let named = claim.object.kinded(Kind::Type).or_else(|| claim.object.kinded(Kind::Trait))?;
-            named.under().filter(|rooted| !rooted.spelled(Grain::Rooted).is_empty())
-        });
+        let objects = || held.iter().map(|claim| &claim.object);
+        let modules = objects().filter(|item| item.kind() == Kind::Module);
+        let typed = objects().filter(|item| matches!(item.kind(), Kind::Type | Kind::Trait));
+        let rooted =
+            typed.filter(|item| item.steps().first().is_some_and(|step| step.kinded(|kind| kind == Kind::Module)));
+        let named = rooted.filter(|item| !item.spelled(Grain::Rooted).is_empty());
         Declared { modules: Paths::of(modules), named: Paths::of(named) }
     }
 
@@ -264,9 +261,11 @@ impl Resolving {
     pub(crate) fn stated(&self, filed: &Filed<'_>) -> Vec<Claim> {
         let own = Scope::own(filed);
         let stated: Vec<Claim> = filed.claims.held().map(|claim| self.stating(&own.of(claim), claim)).collect();
-        let rooted = stated.iter().flat_map(|claim| [&claim.subject, &claim.object]).filter_map(Item::under);
+        let named = stated.iter().flat_map(|claim| [&claim.subject, &claim.object]);
+        let rooted =
+            named.filter(|item| item.steps().first().is_some_and(|step| step.kinded(|kind| kind == Kind::Module)));
         let owners: BTreeSet<Item> = rooted.map(|item| item.trimmed(Trim::Declared)).collect();
-        let typed = owners.into_iter().filter(|owner| owner.kinded(Kind::Type).is_some());
+        let typed = owners.into_iter().filter(|owner| owner.kind() == Kind::Type);
         let homes = Homes(typed.filter_map(|owner| Some((owner.clone(), self.home(&own, &owner)?))).collect());
         stated.into_iter().map(|claim| homes.moved(claim)).collect()
     }
@@ -294,7 +293,7 @@ impl Resolving {
 
     fn stating(&self, scope: &Scope, claim: &Claim) -> Claim {
         let anchored = claim.relation.anchor().and_then(Anchor::writing);
-        let written = anchored.filter(|_path| claim.subject.sibling(&claim.object).is_some());
+        let written = anchored.filter(|_path| claim.subject.kin(&claim.object) == Kin::Own);
         let reached = written.map(|writing| {
             let path = Written::of(claim.object.spelled(Grain::Whole), writing);
             self.reached(scope, path)
@@ -312,7 +311,8 @@ impl Resolving {
         let held = files.par_iter().flat_map_iter(|filed| {
             let own = Scope::own(filed);
             let written = Bindings::written(filed, &own);
-            let globs = written.filter_map(|bound| bound.alias.holds(Mark::UsedWhole).map(|_whole| bound.binding));
+            let whole = written.filter(|bound| bound.alias.mark() == Some(Mark::UsedWhole));
+            let globs = whole.map(|bound| bound.binding);
             globs.flat_map(|glob| self.widening(&exports, &glob)).collect::<Vec<Widened>>()
         });
         Scoped(held.map(|widened| (widened.scoping, widened.binding)).collect())
@@ -403,7 +403,7 @@ impl Resolving {
 impl Scope {
     fn own(filed: &Filed<'_>) -> Scope {
         let stated = filed.claims.stated(Relation::Declares);
-        let held = stated.filter_map(|claim| claim.object.kinded(Kind::Module));
+        let held = stated.map(|claim| &claim.object).filter(|item| item.kind() == Kind::Module);
         let module = held.min_by_key(|module| module.spelled(Grain::Rooted).len());
         let modules = module.map_or_default(|owned| owned.spelled(Grain::Rooted));
         let rooted = module.map_or_else(|| filed.krate(), |owned| owned.crated(Grain::Rooted));
@@ -411,8 +411,11 @@ impl Scope {
     }
 
     fn of(&self, claim: &Claim) -> Scope {
-        let within =
-            |held: &Item| Scope { rooted: held.crated(Grain::Rooted), modules: held.inside(), file: self.file.clone() };
-        claim.subject.under().map_or_else(|| self.clone(), within)
+        let held = &claim.subject;
+        if held.steps().first().is_some_and(|step| step.kinded(|kind| kind == Kind::Module)) {
+            Scope { rooted: held.crated(Grain::Rooted), modules: held.inside(), file: self.file.clone() }
+        } else {
+            self.clone()
+        }
     }
 }

@@ -151,8 +151,8 @@ impl<'held> Pipelines<'held> {
             Role::Threaded(_spot) => None,
             Role::Borne(_mark) => None,
         }?;
-        let placed = named.steps().first().filter(|first| first.marked(Mark::Prelude).is_none());
-        placed.map(|_first| named)
+        let first = named.steps().first()?;
+        (first.mark() != Some(Mark::Prelude)).then_some(named)
     }
 
     fn site(&self, member: &Member) -> Site {
@@ -174,7 +174,7 @@ impl<'held> Pipelines<'held> {
 
     fn roled(&self, threaded: &BTreeMap<Id, Spot>, held: Id) -> Role<Id> {
         let item = self.graph.item(held);
-        match (item.sole(), threaded.get(&held)) {
+        match (item.mark(), threaded.get(&held)) {
             (Some(mark), _spot) => Role::Borne(mark),
             (None, Some(spot)) => Role::Threaded(*spot),
             (None, None) => Role::Named(held),
@@ -198,8 +198,8 @@ impl<'held> Pipelines<'held> {
     }
 
     fn rooted<'item>(&self, item: &'item Item) -> Option<&'item Step> {
-        let first = item.steps().first().and_then(|step| step.kinded(Kind::Module))?;
-        Some(first).filter(|root| self.read.contains(&Location::from(root.shown())))
+        let first = item.steps().first().filter(|step| step.kinded(|kind| kind == Kind::Module));
+        first.filter(|root| self.read.contains(&Location::from(root.shown())))
     }
 }
 

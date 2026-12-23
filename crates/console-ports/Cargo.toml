@@ -30,6 +30,7 @@ proptest.workspace = true
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 serde.workspace = true
+variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 strum.workspace = true

@@ -4,7 +4,7 @@ use std::iter;
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
 use pipeline::{Measure, Stepping, Walk};
-use syntax::{Holding, Reads, Rooted};
+use syntax::{Holding, Reading, Reads, Rooted};
 use variant_ports::Enumerated;
 
 use crate::ignored::Ignored;
@@ -56,10 +56,13 @@ impl<Held: Files> Gathering<'_, Held> {
         let directories = kinded
             .iter()
             .filter(|entry| entry.kind == Kind::Directory)
-            .filter_map(|entry| Reads::entered(&entry.path, manifest).cloned());
-        let sources =
-            kinded.iter().filter(|entry| entry.kind == Kind::File).filter_map(|entry| Reads::source(&entry.path));
-        Level { directories: directories.collect(), sources: sources.cloned().collect() }
+            .filter(|entry| Reads::directory(&entry.path, manifest) == Reading::Read);
+        let held = kinded.iter().filter(|entry| entry.kind == Kind::File);
+        let sources = held.filter(|entry| Reads::file(&entry.path) == Reading::Read);
+        Level {
+            directories: directories.map(|entry| entry.path.clone()).collect(),
+            sources: sources.map(|entry| entry.path.clone()).collect(),
+        }
     }
 }
 

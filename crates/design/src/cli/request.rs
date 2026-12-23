@@ -44,7 +44,7 @@ struct Words {
     flagged: Option<Given>,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case", prefix = "--")]
 enum Flag {
     Workspace,
@@ -70,7 +70,7 @@ impl Request {
 
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| word.spells(flag).is_some());
+        let found = given.iter().position(|word| word.named() == Some(flag));
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {

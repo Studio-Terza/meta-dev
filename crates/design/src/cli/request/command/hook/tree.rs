@@ -17,7 +17,7 @@ use super::answers::{Answers, Asked, Picking, Reading, Search, Shelf, Unread};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use boundary::Picks;
-pub use boundary::{Census, Planted, Tree};
+pub use boundary::{Census, Growth, Planted, Tree};
 
 #[derive(Driven, Debug)]
 pub enum Looked<K: Edge<Answers>>
@@ -205,7 +205,8 @@ impl Grove {
         let grown = attached
             .as_ref()
             .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
-            .and_then(|heard| tree.clone().grown(heard, fresh));
+            .and_then(Growth::heard)
+            .map(|growth| tree.clone().grown(growth, fresh));
         let searching = Unread::heard(searched, picked.as_ref());
         let unread = attached.map_or(searching, |reply| searching.joined(Unread::heard(reply, grown.as_ref())));
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);

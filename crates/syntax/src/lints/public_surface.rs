@@ -6,7 +6,7 @@ use file_ports::Location;
 
 use pipeline::{Edges, Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kind, Place, Relation, Step};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item as Named, Kin, Kind, Place, Relation, Step};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
@@ -27,12 +27,6 @@ pub(crate) enum Reader {
     Quoted,
     Tests,
     Shipped,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Vantage {
-    Foreign,
-    Owned,
 }
 
 #[derive(Debug)]
@@ -73,18 +67,18 @@ impl Members {
 }
 
 impl Reader {
-    fn read(self, vantage: Vantage) -> Reader {
-        match (self, vantage) {
-            (Reader::Own, Vantage::Foreign) => Reader::Neither,
-            (Reader::Tests, Vantage::Owned) => Reader::Own,
+    fn read(self, kin: Kin) -> Reader {
+        match (self, kin) {
+            (Reader::Own, Kin::Foreign) => Reader::Neither,
+            (Reader::Tests, Kin::Own) => Reader::Own,
             (Reader::Neither | Reader::Own | Reader::Quoted | Reader::Tests | Reader::Shipped, _) => self,
         }
     }
 
-    fn counts(self, class: Reader) -> Option<Reader> {
+    fn counted(self, class: Reader) -> Sight {
         let whole = matches!(self, Reader::Own | Reader::Quoted);
         let read = class != Reader::Neither && (self == class || whole);
-        read.then_some(self)
+        if read { Sight::Shown } else { Sight::Hidden }
     }
 
     fn of(place: Place, reached: &Named) -> Reader {
@@ -173,7 +167,10 @@ impl Hooks for PublicSurface<'_> {
     ]);
 
     fn file(&mut self, file: File<'_>) -> Descent {
-        let exporting = self.source.opened().standing().reach.exported().and(self.own_crate.clone());
+        let exporting = match self.source.opened().standing().reach {
+            Reach::Exported => self.own_crate.clone(),
+            Reach::Internal => None,
+        };
         exporting.map_or_default(|krate| self.exports(&krate, file.items()));
         Descent::from(Some(self.reader).filter(|reader| *reader != Reader::Neither))
     }
@@ -334,19 +331,14 @@ impl<'held> Surface<'held> {
             let filing = resolved.filing(row.file);
             let (holder, reached) = (resolved.item(row.subject), resolved.item(row.object));
             let krate = reached.crated(Grain::Whole);
-            let vantage = match holder.sibling(reached) {
-                Some(_own) => Vantage::Owned,
-                None => Vantage::Foreign,
-            };
             let elsewhere = Some(krate).filter(|named| Some(named) != filing.compiled.as_ref());
             let sighted = holder.placed().and(elsewhere);
             let reader = Reader::of(filing.place, reached);
-            sighted.map(|outside| Sighted { krate: outside, reached, reader: reader.read(vantage) })
+            sighted.map(|outside| Sighted { krate: outside, reached, reader: reader.read(holder.kin(reached)) })
         });
         let interface = resolved.stated(Relation::Mentions).filter_map(|row| {
-            let holding = resolved.item(row.subject).kinded(Kind::Type);
-            let held = resolved.item(row.object);
-            holding.map(|holder| Interfaced { krate: holder.crated(Grain::Whole), holder, held })
+            let (holder, held) = (resolved.item(row.subject), resolved.item(row.object));
+            (holder.kind() == Kind::Type).then(|| Interfaced { krate: holder.crated(Grain::Whole), holder, held })
         });
         Surface { sightings: sightings.collect(), interface: interface.collect(), exports: exports.collect() }
     }
@@ -363,23 +355,25 @@ impl<'held> Surface<'held> {
 
     fn found(&self) -> Vec<Finding> {
         let mut reading: Vec<(&Named, Reader)> =
-            self.sightings.iter().map(|sighted| (&sighted.krate, sighted.reader.read(Vantage::Foreign))).collect();
+            self.sightings.iter().map(|sighted| (&sighted.krate, sighted.reader.read(Kin::Foreign))).collect();
         reading.sort_by(|(named, earlier), (other, later)| named.cmp(other).then(earlier.cmp(later)));
         let classes: BTreeMap<&Named, Reader> = reading.into_iter().collect();
         let counted: Vec<&Sighted<'held>> = self
             .sightings
             .iter()
-            .filter(|sighted| classes.get(&sighted.krate).and_then(|class| sighted.reader.counts(*class)).is_some())
+            .filter(|sighted| {
+                classes.get(&sighted.krate).map(|class| sighted.reader.counted(*class)) == Some(Sight::Shown)
+            })
             .collect();
-        let named: Edges<&str, &str> = Edges::total(
-            counted.iter().filter(|sighted| sighted.reached.kinded(Kind::Crate).is_none()).flat_map(|sighted| {
+        let named: Edges<&str, &str> =
+            Edges::total(counted.iter().filter(|sighted| sighted.reached.kind() != Kind::Crate).flat_map(|sighted| {
                 let steps = sighted.reached.steps().iter();
                 steps.map(|step| Edges::edge(sighted.krate.shown(), step.shown())).collect::<Vec<Edges<_, _>>>()
-            }),
-        );
+            }));
         let globbed: BTreeSet<&Named> = counted
             .iter()
-            .filter_map(|sighted| sighted.reached.kinded(Kind::Crate).map(|_glob| &sighted.krate))
+            .filter(|sighted| sighted.reached.kind() == Kind::Crate)
+            .map(|sighted| &sighted.krate)
             .collect();
         let interface: BTreeMap<&Named, Edges<&str, &str>> = Measure::total(self.interface.iter().map(|interfaced| {
             BTreeMap::from([(&interfaced.krate, Edges::edge(interfaced.holder.shown(), interfaced.held.shown()))])

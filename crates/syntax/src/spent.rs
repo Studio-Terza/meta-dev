@@ -10,8 +10,6 @@ use pipeline::Measure;
 use timer_ports::Wall;
 use variant_ports::Meaning;
 
-use crate::told::Told;
-
 #[derive(
     strum::IntoStaticStr,
     strum::EnumMessage,
@@ -91,14 +89,12 @@ impl Spent {
         made
     }
 
-    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
+    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Vec<Timing>> {
         let timings = self.0.iter().map(|(stage, spent)| Timing::of(*stage, *spent));
-        let lines = timings
-            .map(|timing| {
-                let shown = Json::Compact.written(&timing).map_err(io::Error::other)?;
-                writeln!(out, "{shown}").map(|()| Told::line())
-            })
-            .collect::<io::Result<Vec<Told>>>()?;
-        Ok(Told::total(lines))
+        let lines = timings.map(|timing| {
+            let shown = Json::Compact.written(&timing).map_err(io::Error::other)?;
+            writeln!(out, "{shown}").map(|()| timing)
+        });
+        lines.collect()
     }
 }

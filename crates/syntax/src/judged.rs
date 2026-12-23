@@ -15,6 +15,7 @@ use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Tree};
+use crate::verdict::Verdict;
 use crate::walk::{Facts, Walker};
 use crate::workspace::Workspace;
 
@@ -26,13 +27,6 @@ pub struct Judged {
     families: Families,
     smelled: Vec<Smelled>,
     spent: Spent,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    Clean,
-    Violations,
-    Refused,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,11 +125,7 @@ impl Judged {
         let told = findings.written(&Walker::headlines(), err)?;
         let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
         smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
-        let decided = match (said.first(), told.any()) {
-            (Some(_failed), _) => Verdict::Refused,
-            (None, Some(_told)) => Verdict::Violations,
-            (None, None) => Verdict::Clean,
-        };
+        let decided = said.first().map_or(told, |_failed| Verdict::Refused);
         match shown {
             Shown::Timings => spent.written(out).map(|_| decided),
             Shown::Gate | Shown::Smells(_) | Shown::Families => Ok(decided),

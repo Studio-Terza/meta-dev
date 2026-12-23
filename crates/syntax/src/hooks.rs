@@ -2,8 +2,8 @@ use syn::visit::{self, Visit};
 
 use crate::model::{
     Alias, Assign, Attribute, Binary, Block, Constant, Enum, Expr, Field, File, Function, Generics, If, Impl, Item,
-    Lifetime, Loop, Macro, MacroItem, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, Tuple, TypePath,
-    Use, Walkable,
+    Lifetime, Loop, Macro, MacroItem, Module, Path, Restricted, Signature, Struct, Trait, TraitObject, TypePath, Use,
+    Walkable,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +82,6 @@ macro_rules! nodes {
                 trait_object(TraitObject) left_trait_object,
                 signature(Signature) left_signature,
                 generics(Generics) left_generics,
-                tuple(Tuple) left_tuple,
                 type_path(TypePath) left_type_path,
                 restricted(Restricted) left_restricted,
                 module(Module) left_module,
@@ -116,7 +115,6 @@ macro_rules! nodes {
                 visit_type_trait_object(syn::TypeTraitObject) TraitObject trait_object left_trait_object,
                 visit_signature(syn::Signature) Signature signature left_signature,
                 visit_generics(syn::Generics) Generics generics left_generics,
-                visit_type_tuple(syn::TypeTuple) Tuple tuple left_tuple,
                 visit_type_path(syn::TypePath) TypePath type_path left_type_path,
                 visit_vis_restricted(syn::VisRestricted) Restricted restricted left_restricted,
             ]

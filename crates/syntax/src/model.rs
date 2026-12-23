@@ -15,8 +15,8 @@ use syn::{
     ImplItemConst, ImplItemFn, Item as RawItem, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemMacro, ItemMod, ItemStruct,
     ItemTrait, ItemType, ItemUse, LifetimeParam, Lit, LitStr, Macro as RawMacro, Meta, MetaNameValue, Pat, PatOr,
     PatType, Path as RawPath, PathArguments, PathSegment, ReturnType, Signature as RawSignature, Stmt, Token,
-    TraitBound, TraitItem, TraitItemFn, Type as RawType, TypePath as RawTypePath, TypeReference, TypeTraitObject,
-    TypeTuple, UseTree, VisRestricted, Visibility as RawVisibility, parse_str,
+    TraitBound, TraitItem, TraitItemFn, Type as RawType, TypeArray, TypePath as RawTypePath, TypeReference, TypeSlice,
+    TypeTraitObject, TypeTuple, UseTree, VisRestricted, Visibility as RawVisibility, parse_str,
 };
 
 use crate::finding::Line;
@@ -307,10 +307,6 @@ views! {
         path -> Path<'node> = Path(&written.path);
     }
 
-    Tuple(tuple: TypeTuple) {
-        width -> usize = tuple.elems.len();
-    }
-
     Type(ty: RawType) {
         bare -> Type<'node> = Type(Tokens::bare(ty));
         path -> Option<Path<'node>> = match ty {
@@ -471,7 +467,15 @@ pub(crate) struct Leaf<'node> {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Constructor<'node> {
     Named(Path<'node>),
-    Tupled(Tuple<'node>),
+    Builtin(Builtin),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Builtin {
+    Unit,
+    Tuple,
+    Slice,
+    Array,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -728,7 +732,16 @@ impl<'node> Visit<'node> for Pathing<'node> {
     }
 
     fn visit_type_tuple(&mut self, written: &'node TypeTuple) {
-        self.entered(Constructor::Tupled(Tuple(written)), |within| visit::visit_type_tuple(within, written));
+        let built = if written.elems.is_empty() { Builtin::Unit } else { Builtin::Tuple };
+        self.entered(Constructor::Builtin(built), |within| visit::visit_type_tuple(within, written));
+    }
+
+    fn visit_type_slice(&mut self, written: &'node TypeSlice) {
+        self.entered(Constructor::Builtin(Builtin::Slice), |within| visit::visit_type_slice(within, written));
+    }
+
+    fn visit_type_array(&mut self, written: &'node TypeArray) {
+        self.entered(Constructor::Builtin(Builtin::Array), |within| within.visit_type(&written.elem));
     }
 
     fn visit_trait_bound(&mut self, bound: &'node TraitBound) {
@@ -994,10 +1007,6 @@ impl Reach {
             Reach::Exported => inner,
             Reach::Internal => Reach::Internal,
         }
-    }
-
-    pub(crate) fn exported(self) -> Option<Reach> {
-        Some(self).filter(|reach| *reach == Reach::Exported)
     }
 }
 

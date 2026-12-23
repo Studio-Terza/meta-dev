@@ -11,13 +11,21 @@ impl Next {
     const ENDED: &'static str = "Ended";
     const UNBRANCHED: &'static str = "a Next enum holds only states and outcomes, each variant one unnamed field: Variant(State) or Variant(Ended<Outcome>)";
 
-    fn outcome(written: &Type) -> Option<&Type> {
-        let Type::Path(path) = written else { return None };
-        let last = path.path.segments.last().filter(|segment| segment.ident == Next::ENDED)?;
-        let PathArguments::AngleBracketed(angled) = &last.arguments else { return None };
-        angled.args.iter().find_map(|argument| match argument {
-            GenericArgument::Type(outcome) => Some(outcome),
+    fn outcome<'written>(held: &[&'written Type]) -> Option<&'written Type> {
+        let segments = held.iter().filter_map(|written| match written {
+            Type::Path(path) => path.path.segments.last(),
             _ => None,
+        });
+        let ended = segments.filter(|segment| segment.ident == Next::ENDED);
+        let mut arguments = ended.filter_map(|segment| match &segment.arguments {
+            PathArguments::AngleBracketed(angled) => Some(&angled.args),
+            PathArguments::None | PathArguments::Parenthesized(_) => None,
+        });
+        arguments.find_map(|given| {
+            given.iter().find_map(|argument| match argument {
+                GenericArgument::Type(outcome) => Some(outcome),
+                _ => None,
+            })
         })
     }
 }
@@ -41,9 +49,7 @@ impl Expansion for Next {
             .collect::<Result<Vec<_>>>()?;
         let held: Vec<&Type> = branches.iter().flat_map(|(_, types)| types.iter().copied()).collect();
         let first = held.first().ok_or_else(|| Error::new_spanned(&input.ident, Next::UNBRANCHED))?;
-        let ended = held
-            .iter()
-            .find_map(|written| Next::outcome(written))
+        let ended = Next::outcome(&held)
             .map_or_else(|| quote!(<#first as ::machine::Driven>::Ended), ToTokens::to_token_stream);
         let arms =
             branches.iter().map(|(variant, _)| quote!(Self::#variant(next) => ::machine::Driven::driven(next, tape)));

@@ -1,7 +1,7 @@
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards};
 use crate::named::{Count, File};
-use console_ports::{Answer, Argument, Exit};
+use console_ports::{Answer, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
@@ -10,7 +10,8 @@ use machine::{
 };
 use machine_derive::{Driven, State};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "kebab-case")]
 pub(crate) enum Bearing {
     Gate,
     Sweep,
@@ -196,19 +197,6 @@ impl Shard {
                 let program = Program::new(String::from(Shard::PROGRAM));
                 Followed::Ended(Ended(Err(Failure::Unstarted { program, said })))
             }
-        }
-    }
-}
-
-impl Bearing {
-    const GATE: &'static str = "gate";
-    const SWEPT: &'static str = "sweep";
-
-    pub(crate) fn read(argument: &Argument) -> Option<Bearing> {
-        match argument.lossy().as_str() {
-            Bearing::GATE => Some(Bearing::Gate),
-            Bearing::SWEPT => Some(Bearing::Sweep),
-            _unread => None,
         }
     }
 }

@@ -10,7 +10,7 @@ use pipeline::Measure;
 use rayon::join;
 use rayon::prelude::*;
 
-use crate::claims::{Anchor, Claim, Filed, Item, Kind, Mark, Place, Relation, Step, Trim};
+use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kind, Mark, Place, Relation, Step, Trim};
 use crate::finding::Line;
 use crate::resolving::Resolving;
 use crate::spent::{Spent, Stage};
@@ -50,6 +50,12 @@ pub(crate) struct Resolved {
     affordances: Affordances,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Author {
+    Ours,
+    Theirs,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Member {
     pub method: Id,
@@ -72,7 +78,7 @@ pub(crate) struct Slot {
     pub written: Vec<Typed>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Typed {
     pub leaf: Leafed<Id>,
     pub within: Vec<Typed>,
@@ -112,6 +118,7 @@ struct Affordances {
     borne: BTreeMap<Id, Id>,
     slots: Vec<Slot>,
     standard: BTreeMap<Id, Standard>,
+    own: BTreeSet<Item>,
 }
 
 impl Filing {
@@ -152,8 +159,9 @@ impl Affordances {
     fn of(resolved: &Resolved) -> Affordances {
         let declares = || resolved.stated(Relation::Declares);
         let affording = declares().filter(|row| {
-            let owner = resolved.item(row.subject).kinded(Kind::Type).and_then(Item::under);
-            owner.and(resolved.item(row.object).kinded(Kind::Term)).is_some()
+            let owner = resolved.item(row.subject);
+            let housed = owner.steps().first().is_some_and(|step| step.kinded(|kind| kind == Kind::Module));
+            housed && owner.kind() == Kind::Type && resolved.item(row.object).kind() == Kind::Term
         });
         let members = affording.map(|row| {
             let held = Member { method: row.object, file: row.file, line: row.line };
@@ -161,7 +169,7 @@ impl Affordances {
         });
         let (owners, slots) = join(|| Measure::total(members), || Slot::every(resolved));
         let holds = resolved.stated(Relation::Holds);
-        let borne = holds.filter(|row| resolved.item(row.subject).kinded(Kind::Term).is_some());
+        let borne = holds.filter(|row| resolved.item(row.subject).kind() == Kind::Term);
         let spoken =
             Standard::every().flat_map(|known| [Kind::Type, Kind::Trait].map(|kind| (known.item(kind), known)));
         Affordances {
@@ -169,6 +177,7 @@ impl Affordances {
             borne: borne.map(|row| (row.subject, row.object)).collect(),
             slots,
             standard: spoken.filter_map(|(item, known)| Some((resolved.numbered(&item)?, known))).collect(),
+            own: resolved.filings.iter().map(|filing| filing.krate.clone()).collect(),
         }
     }
 }
@@ -237,10 +246,6 @@ impl Typed {
 
     pub(crate) fn known(&self, graph: &Resolved) -> Option<Standard> {
         self.leaf.held.iter().find_map(|held| graph.standard(*held))
-    }
-
-    pub(crate) fn second(&self) -> Option<&Typed> {
-        self.within.split_first().and_then(|(_first, rest)| rest.last())
     }
 }
 
@@ -314,8 +319,9 @@ impl Resolved {
         self.below(above).iter().filter(move |slot| self.item(slot.held).marks().last().copied() == worn)
     }
 
-    pub(crate) fn declared(&self, owner: Id) -> Option<Id> {
-        self.numbered(&self.item(owner).trimmed(Trim::Declared))
+    pub(crate) fn fields(&self, owner: Id) -> impl Iterator<Item = &Slot> {
+        let declared = self.numbered(&self.item(owner).trimmed(Trim::Declared));
+        declared.into_iter().flat_map(|above| self.bearing(above, Some(Mark::Held)))
     }
 
     pub(crate) fn given(&self, method: Id) -> Option<&Slot> {
@@ -340,8 +346,16 @@ impl Resolved {
         colour.first().map(|held| self.item(*held))
     }
 
+    pub(crate) fn author(&self, above: Id) -> Author {
+        let worn = Some(above).filter(|held| self.item(*held).kind() == Kind::Term).and_then(|held| self.worn(held));
+        match worn.map(|item| self.affordances.own.contains(&item.crated(Grain::Whole))) {
+            Some(false) => Author::Theirs,
+            Some(true) | None => Author::Ours,
+        }
+    }
+
     pub(crate) fn receiver(&self, method: Id) -> Option<Mark> {
-        self.affordances.borne.get(&method).and_then(|borne| self.item(*borne).sole())
+        self.affordances.borne.get(&method).and_then(|borne| self.item(*borne).mark())
     }
 
     pub(crate) fn spanned(&self, member: &Member) -> RangeInclusive<Line> {

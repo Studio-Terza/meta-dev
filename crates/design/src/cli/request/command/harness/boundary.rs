@@ -83,13 +83,6 @@ impl Written {
             .then_some(Written::Output)
             .or_else(|| (extension.read() == Self::TRANSCRIPT).then_some(Written::Transcript))
     }
-
-    fn kept_by(self, runner: Runner) -> Option<Runner> {
-        match self {
-            Written::Output => Some(runner),
-            Written::Transcript => (runner == Runner::Agent).then_some(runner),
-        }
-    }
 }
 
 impl Runner {
@@ -98,11 +91,12 @@ impl Runner {
 
     fn spawned(path: &Place) -> Option<Runner> {
         let whole = path.named(Naming::Whole).map(|named| named.shown());
-        let named = whole.and_then(|shown| shown.read().bytes().next());
-        let runner = named.and_then(|first| {
-            (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
-        })?;
-        Written::read(path)?.kept_by(runner)
+        let first = whole.and_then(|shown| shown.read().bytes().next())?;
+        match (first, Written::read(path)?) {
+            (Self::SHELL, Written::Output) => Some(Runner::Shell),
+            (Self::AGENT, Written::Output | Written::Transcript) => Some(Runner::Agent),
+            (_, Written::Output | Written::Transcript) => None,
+        }
     }
 
     fn tail(self) -> Size {

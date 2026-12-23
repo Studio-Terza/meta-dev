@@ -26,12 +26,13 @@ pub enum Unread {
 }
 
 impl Typed {
-    pub fn reread(self, read: Result<Text, Refusal>) -> Result<Typed, Unread> {
+    pub fn reread(self, read: Result<Text, Refusal>) -> Result<Text, Unread> {
         let text = read.map_err(Unread::Unreadable)?;
-        match self {
-            Typed::Local => Local::read(&text).map(|_local| self).map_err(Unread::Toml),
-            Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| self).map_err(Unread::Toml),
-            Typed::Spec => Toml::read::<Spec>(text.read()).map(|_spec| self).map_err(Unread::Toml),
-        }
+        let parsed = match self {
+            Typed::Local => Local::read(&text).map(|_local| text),
+            Typed::Queue => Toml::read(text.read()).map(|_queue: Queue| text),
+            Typed::Spec => Toml::read(text.read()).map(|_spec: Spec| text),
+        };
+        parsed.map_err(Unread::Toml)
     }
 }

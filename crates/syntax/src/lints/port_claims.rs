@@ -5,7 +5,7 @@ use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Mark, Place, Relation};
+use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kin, Kind, Mark, Place, Relation};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
@@ -66,8 +66,8 @@ impl Marker {
     const PROTOCOL: Marker = Marker { attribute: Known::Protocol, key: Known::Name };
 
     fn named(self, attribute: Attribute<'_>) -> Option<Valued> {
-        attribute.known()?.only(self.attribute)?;
-        attribute.assigned(self.key, Valued::of)
+        let known = attribute.known().filter(|known| *known == self.attribute);
+        known.and_then(|_known| attribute.assigned(self.key, Valued::of))
     }
 }
 
@@ -172,12 +172,12 @@ impl PortClaims {
         let heard = program.bodies.heard().flat_map(|speech| {
             let own = &speech.filing.krate;
             let others: Vec<&Claiming<'_>> = claiming.iter().filter(|held| held.krate != *own).collect();
-            let foreign = speech.claims.iter().filter(|claim| claim.object.sibling(own).is_none());
+            let foreign = speech.claims.iter().filter(|claim| claim.object.kin(own) == Kin::Foreign);
             foreign.flat_map(move |uttered| {
                 let met = others
                     .clone()
                     .into_iter()
-                    .filter(|held| held.claim.meets(&uttered.subject, &uttered.object).is_some());
+                    .filter(|held| held.claim.meets(&uttered.subject, &uttered.object) == Overlap::Shared);
                 met.map(|held| {
                     let said = format_args!("names {}, which {} claims", held.claim.name, held.package.name);
                     uttered.line.found(said, PortClaims::SOLE).in_file(PortClaims::HEADLINE, &speech.filing.path)
@@ -193,8 +193,8 @@ impl<'graph> Seen<'graph> {
         let named = graph.stated(Relation::Names(Anchor::Known)).chain(graph.stated(Relation::Binds(Anchor::Known)));
         let outward = named.filter(|row| {
             let reached = graph.item(row.object);
-            let own = reached.sibling(&graph.filing(row.file).krate);
-            own.is_none() || matches!(reached.kind(), Kind::Program | Kind::Protocol)
+            let kin = reached.kin(&graph.filing(row.file).krate);
+            kin == Kin::Foreign || matches!(reached.kind(), Kind::Program | Kind::Protocol)
         });
         let used = outward.map(|row| {
             let Filing { krate, place, .. } = graph.filing(row.file);
@@ -207,7 +207,7 @@ impl<'graph> Seen<'graph> {
         let used = self.used.get(&package.krate).into_iter().flatten();
         used.flat_map(|(named, uses)| {
             let reached = self.graph.item(*named);
-            let met = uses.iter().filter(|held| claim.meets(self.graph.item(held.namer), reached).is_some());
+            let met = uses.iter().filter(|held| claim.meets(self.graph.item(held.namer), reached) == Overlap::Shared);
             met.map(|held| held.place)
         })
     }
@@ -225,17 +225,21 @@ impl<'graph> Seen<'graph> {
 }
 
 impl Claim {
-    fn meets<'item>(&self, subject: &Item, named: &'item Item) -> Option<&'item Item> {
-        let glob = subject.holds(Mark::UsedWhole);
-        let along = || match (named.along(&self.path)?, glob) {
-            (Ordering::Less, None) => None,
-            (Ordering::Less | Ordering::Equal | Ordering::Greater, _) => Some(named),
+    fn meets(&self, subject: &Item, named: &Item) -> Overlap {
+        let glob = subject.mark() == Some(Mark::UsedWhole);
+        let along = || match named.along(&self.path) {
+            Some(Ordering::Less) => glob,
+            Some(Ordering::Equal | Ordering::Greater) => true,
+            None => false,
         };
-        match (self.claimed, named.kind(), self.path.as_slice()) {
-            (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => named.named(&self.name),
+        let met = match (self.claimed, named.kind(), self.path.as_slice()) {
+            (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => {
+                named.shown() == self.name
+            }
             (Claimed::Crates, _, _) | (Claimed::Protocols, _, [_, _, ..]) => along(),
-            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => None,
-        }
+            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => false,
+        };
+        if met { Overlap::Shared } else { Overlap::Apart }
     }
 }
 

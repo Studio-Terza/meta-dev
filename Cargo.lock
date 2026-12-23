@@ -162,6 +162,7 @@ dependencies = [
  "proptest",
  "serde",
  "strum",
+ "variant-ports",
 ]
 
 [[package]]
