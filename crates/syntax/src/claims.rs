@@ -1,4 +1,6 @@
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::iter;
 use std::mem::discriminant;
 use std::sync::Arc;
 
@@ -203,6 +205,12 @@ impl Item {
 
     pub(crate) fn named(&self, spelled: &str) -> Option<&Item> {
         Some(self).filter(|item| item.shown() == spelled)
+    }
+
+    pub(crate) fn along(&self, path: &[String]) -> Option<Ordering> {
+        let spelled = iter::once(self.krate.read()).chain(self.path.iter().map(Step::shown));
+        let agreeing = spelled.zip(path).all(|(own, other)| own == other);
+        agreeing.then(|| (self.path.len() + 1).cmp(&path.len()))
     }
 
     pub(crate) fn kinded(&self, kind: Kind) -> Option<&Item> {

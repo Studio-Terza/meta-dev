@@ -61,6 +61,7 @@ pub(crate) enum Claimed {
 pub(crate) struct Claim {
     pub claimed: Claimed,
     pub name: String,
+    pub path: Vec<String>,
     pub line: Line,
 }
 

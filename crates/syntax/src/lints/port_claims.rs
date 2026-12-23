@@ -1,15 +1,16 @@
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::{mem, slice};
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim as Stated, Claims, Grain, Item, Kind, Mark, Place, Relation, Step};
+use crate::claims::{Anchor, Claim as Stated, Claims, Item, Kind, Mark, Place, Relation};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
-use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Path};
+use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro};
 use crate::program::Program;
 use crate::resolved::{Filing, Id, Resolved};
 use crate::source::Source;
@@ -38,6 +39,13 @@ struct Marker {
 struct Use {
     namer: Id,
     place: Place,
+}
+
+#[derive(Debug)]
+struct Claiming<'held> {
+    krate: Item,
+    package: &'held Package,
+    claim: &'held Claim,
 }
 
 #[derive(Debug)]
@@ -155,15 +163,22 @@ impl<'file> Graph<'file> for PortClaims {
 
 impl PortClaims {
     pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
+        let every = packages.iter().flat_map(|package| {
+            let spoken = package.claims.iter().filter(|claim| claim.claimed == Claimed::Protocols);
+            spoken.map(|claim| Claiming { krate: package.krate(), package, claim })
+        });
+        let claiming: Vec<Claiming<'_>> = every.collect();
         let heard = program.bodies.heard().flat_map(|speech| {
             let own = &speech.filing.krate;
+            let others: Vec<&Claiming<'_>> = claiming.iter().filter(|held| held.krate != *own).collect();
             let foreign = speech.claims.iter().filter(|claim| claim.object.sibling(own).is_none());
-            foreign.flat_map(|uttered| {
-                let others = packages.iter().filter(|package| package.krate() != *own);
-                let held = others.flat_map(|package| package.claims.iter().map(move |claim| (package, claim)));
-                let met = held.filter(|(_package, claim)| claim.spoken(uttered).is_some());
-                met.map(|(package, claim)| {
-                    let said = format_args!("names {}, which {} claims", claim.name, package.name);
+            foreign.flat_map(move |uttered| {
+                let met = others
+                    .clone()
+                    .into_iter()
+                    .filter(|held| held.claim.meets(&uttered.subject, &uttered.object).is_some());
+                met.map(|held| {
+                    let said = format_args!("names {}, which {} claims", held.claim.name, held.package.name);
                     uttered.line.found(said, PortClaims::SOLE).in_file(PortClaims::HEADLINE, &speech.filing.path)
                 })
             })
@@ -209,52 +224,24 @@ impl<'graph> Seen<'graph> {
 }
 
 impl Claim {
-    fn spoken<'item>(&self, stated: &'item Stated) -> Option<&'item Item> {
-        match self.claimed {
-            Claimed::Crates | Claimed::Programs => None,
-            Claimed::Protocols => self.meets(&stated.subject, &stated.object),
-        }
-    }
-
     fn meets<'item>(&self, subject: &Item, named: &'item Item) -> Option<&'item Item> {
-        self.reaches(named).or_else(|| {
-            subject.holds(Mark::UsedWhole)?;
-            let krate = named.crated(Grain::Whole).shown().to_owned();
-            let glob: Vec<String> = [krate].into_iter().chain(named.spelled(Grain::Whole)).collect();
-            let wanted = Path::parsed(&self.name)?;
-            wanted.get(..glob.len()).filter(|under| *under == glob.as_slice()).map(|_under| named)
-        })
-    }
-
-    fn reaches<'item>(&self, item: &'item Item) -> Option<&'item Item> {
-        match self.claimed {
-            Claimed::Crates => Some(item).filter(|reached| reached.crated(Grain::Whole) == Item::krate(&self.name)),
-            Claimed::Programs => item.kinded(Kind::Program)?.named(&self.name),
-            Claimed::Protocols => {
-                let spoken = item.kinded(Kind::Protocol).and_then(|protocol| protocol.named(&self.name));
-                spoken.or_else(|| {
-                    let wanted = Path::parsed(&self.name)?;
-                    let (krate, within) = wanted.split_first().filter(|(_krate, within)| !within.is_empty())?;
-                    let steps: Vec<&str> = item.steps().iter().map(Step::shown).collect();
-                    let whole = item.crated(Grain::Whole);
-                    whole.named(krate)?;
-                    let reaching = steps.get(..within.len())?.iter().zip(within).all(|(step, name)| step == name);
-                    reaching.then_some(item)
-                })
-            }
+        let glob = subject.holds(Mark::UsedWhole);
+        let along = || match (named.along(&self.path)?, glob) {
+            (Ordering::Less, None) => None,
+            (Ordering::Less | Ordering::Equal | Ordering::Greater, _) => Some(named),
+        };
+        match (self.claimed, named.kind(), self.path.as_slice()) {
+            (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => named.named(&self.name),
+            (Claimed::Crates, _, _) | (Claimed::Protocols, _, [_, _, ..]) => along(),
+            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => None,
         }
     }
 }
 
 impl Overlap {
-    fn segments(claim: &Claim) -> Vec<String> {
-        let spelled = Item::krate(&claim.name).shown().to_owned();
-        Path::parsed(&spelled).unwrap_or_else(|| vec![spelled])
-    }
-
     fn of(own: &Claim, other: &Claim) -> Overlap {
         let kinds = own.claimed == other.claimed;
-        let [mine, theirs] = [own, other].map(Overlap::segments);
+        let [mine, theirs] = [own, other].map(|claim| &claim.path);
         let shorter = mine.len().min(theirs.len());
         let shared = kinds && mine.get(..shorter) == theirs.get(..shorter);
         if shared { Overlap::Shared } else { Overlap::Apart }
