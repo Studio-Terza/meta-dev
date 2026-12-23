@@ -1,0 +1,7 @@
+Failed
+--- out
+--- err
+a port crate holds no more types over its boundary than in it:
+heavy-ports/Cargo.toml:5: 2 types stand over the boundary, in judging, reporting, and 1 in it; move the types that only build on the boundary into a crate of their own
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+heavy-ports/src/boundary.rs:5: Opened names File, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

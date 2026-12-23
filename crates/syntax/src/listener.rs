@@ -407,7 +407,7 @@ impl Listener {
         };
         let stated = foreign.map(|(kind, name)| {
             let named = krate.stepping([Step::of(kind, &name)]);
-            Claim::new(krate.clone(), Relation::Names(Anchor::Known), named, line)
+            Claim::new(self.module().clone(), Relation::Names(Anchor::Known), named, line)
         });
         self.told(Vec::from_iter(stated));
         let documented = metas.iter().filter_map(|meta| meta.path.last().and_then(Named::known));

@@ -1,0 +1,10 @@
+[package]
+name = "heavy-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::fs"]
+
+[lib]
+test = false
+doctest = false
+bench = false

@@ -2,37 +2,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Location, Text};
-use graph::{Anchor, Grain, Item, Kin, Kind, Known, Line, Named, Program, Relation};
+use graph::{Grain, Item, Known, Line, Named, Program};
 use pipeline::{Edges, Measure};
 use workspace::Package;
 
 use crate::finding::Finding;
 use crate::rule::Rule;
+use crate::used::{Crossing, Spot, Use};
 
 #[derive(Debug)]
 pub(crate) struct ModuleCycles;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Spot<'graph> {
-    path: &'graph Arc<Location>,
-    line: Line,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Use<'graph> {
-    from: &'graph Item,
-    to: &'graph Item,
-    spot: Spot<'graph>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Edge {
-    from: Vec<Named>,
-    to: Vec<Named>,
-}
-
 #[derive(newtype_derive::Measure, Debug, Default)]
-struct Crossings<'graph>(BTreeMap<Edge, Vec<Spot<'graph>>>);
+struct Crossings<'graph>(BTreeMap<Crossing, Vec<Spot<'graph>>>);
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
 enum Cyclic {
@@ -49,35 +31,11 @@ enum Naming<'graph> {
     Edge { from: Text, to: Text, path: &'graph Location, line: Line },
 }
 
-impl<'graph> Use<'graph> {
-    fn every(program: &'graph Program) -> impl Iterator<Item = Use<'graph>> {
-        let graph = &program.graph;
-        let signed = graph.stated(Relation::Names(Anchor::Known)).map(|row| {
-            let spot = Spot { path: &graph.filing(row.file).path, line: row.line };
-            Use { from: graph.item(row.subject), to: graph.item(row.object), spot }
-        });
-        let spoken = program.bodies.iter().flat_map(|speech| {
-            speech.claims.iter().filter(|claim| matches!(claim.relation, Relation::Names(_))).map(|claim| {
-                let spot = Spot { path: &speech.filing.path, line: claim.line };
-                Use { from: &claim.subject, to: &claim.object, spot }
-            })
-        });
-        signed.chain(spoken)
-    }
-
-    fn crossing(&self) -> Option<Edge> {
-        let within = self.from.kind() == Kind::Module && self.from.kin(self.to) == Kin::Own;
-        let rooted = within && self.from.steps().first() == self.to.steps().first();
-        let edge = rooted.then(|| Edge { from: self.from.spelled(Grain::Rooted), to: self.to.inside() })?;
-        Some(edge).filter(|crossing| crossing.from != crossing.to)
-    }
-}
-
 impl ModuleCycles {
     pub(crate) fn judged(program: &Program, _: &[Arc<Package>]) -> Vec<Finding> {
         let used = Use::every(program).filter_map(|held| {
-            let crossing = Crossings(BTreeMap::from([(held.crossing()?, vec![held.spot])]));
-            Some(BTreeMap::from([(held.from.crated(Grain::Rooted), crossing)]))
+            let crossing = Crossings(BTreeMap::from([(held.crossing()?, vec![held.spot()])]));
+            Some(BTreeMap::from([(held.subject.crated(Grain::Rooted), crossing)]))
         });
         let crates: BTreeMap<Item, Crossings<'_>> = Measure::total(used);
         crates.values().flat_map(Crossings::cycles).collect()
@@ -108,7 +66,7 @@ impl Crossings<'_> {
             let steps = [Text::told(&Known::Crate)].into_iter().chain(module.iter().map(Text::from));
             Joint::Path.joining(steps)
         };
-        let closing = |edge: &Edge| cycle.contains(&&edge.from) && cycle.contains(&&edge.to);
+        let closing = |edge: &Crossing| cycle.contains(&&edge.from) && cycle.contains(&&edge.to);
         let first = self.0.iter().filter_map(|(edge, spots)| Some((edge, spots.first()?)));
         let inside = || first.clone().filter(|(edge, _spot)| closing(edge));
         let uses = inside().map(|(edge, spot)| Naming::Edge {

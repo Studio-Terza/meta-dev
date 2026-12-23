@@ -2,13 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use file_ports::{Joint, Text};
-use graph::{
-    Along, Anchor, Filing, Grain, Item, Kin, Kind, Known, Line, Mark, Named, Place, Program, Relation, Standard,
-};
+use graph::{Along, Grain, Kin, Kind, Known, Named, Place, Program, Standard};
 use workspace::{Claim, Claimed, Package};
 
 use crate::finding::Finding;
 use crate::rule::Rule;
+use crate::used::{Overlap, Use};
 
 #[derive(Debug)]
 pub(crate) struct PortClaims;
@@ -33,23 +32,9 @@ impl<'held> From<Claiming<'held>> for Stake<'held> {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Use<'held> {
-    subject: &'held Item,
-    reached: &'held Item,
-    filing: &'held Filing,
-    line: Line,
-}
-
-#[derive(Clone, Copy, Debug)]
 struct Meeting<'held> {
     held: Claiming<'held>,
     used: Use<'held>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Overlap {
-    Shared,
-    Apart,
 }
 
 #[derive(strum::Display, strum::EnumMessage, Clone, Debug)]
@@ -74,29 +59,6 @@ enum Owned<'held> {
         message = "move it behind a port whose [package.metadata.port.owns] claims it"
     )]
     Unclaimed { name: Text },
-}
-
-impl<'held> Use<'held> {
-    fn every(program: &'held Program) -> impl Iterator<Item = Use<'held>> {
-        let graph = &program.graph;
-        let stated = graph.stated(Relation::Names(Anchor::Known)).chain(graph.stated(Relation::Binds(Anchor::Known)));
-        let signed = stated.map(|row| Use {
-            subject: graph.item(row.subject),
-            reached: graph.item(row.object),
-            filing: graph.filing(row.file),
-            line: row.line,
-        });
-        let spoken = program.bodies.iter().flat_map(|speech| {
-            let filing = &*speech.filing;
-            speech.claims.iter().map(move |claim| Use {
-                subject: &claim.subject,
-                reached: &claim.object,
-                filing,
-                line: claim.line,
-            })
-        });
-        signed.chain(spoken)
-    }
 }
 
 impl PortClaims {
@@ -143,33 +105,5 @@ impl PortClaims {
         let once: BTreeMap<_, Finding> = away.collect();
         let apart: BTreeMap<_, Finding> = unheld.collect();
         judged.chain(once.into_values()).chain(apart.into_values()).collect()
-    }
-}
-
-impl Use<'_> {
-    fn meeting(self, claim: &Claim) -> Overlap {
-        let Use { subject, reached, .. } = self;
-        let along = || match reached.along(&claim.path) {
-            Along::Above if subject.mark() == Some(Mark::UsedWhole) => Overlap::Shared,
-            Along::Within => Overlap::Shared,
-            Along::Above | Along::Apart => Overlap::Apart,
-        };
-        match (claim.claimed, reached.kind(), claim.path.as_slice()) {
-            (Claimed::Programs, Kind::Program, _) | (Claimed::Protocols, Kind::Protocol, _) => {
-                if Text::from(reached) == claim.name { Overlap::Shared } else { Overlap::Apart }
-            }
-            (Claimed::Crates, _, _) | (Claimed::Protocols, _, [_, _, ..]) => along(),
-            (Claimed::Programs, _, _) | (Claimed::Protocols, _, [] | [_]) => Overlap::Apart,
-        }
-    }
-}
-
-impl Overlap {
-    fn of(own: &Claim, other: &Claim) -> Overlap {
-        let kinds = own.claimed == other.claimed;
-        let [mine, theirs] = [own, other].map(|claim| &claim.path);
-        let shorter = mine.len().min(theirs.len());
-        let shared = kinds && mine.get(..shorter) == theirs.get(..shorter);
-        if shared { Overlap::Shared } else { Overlap::Apart }
     }
 }

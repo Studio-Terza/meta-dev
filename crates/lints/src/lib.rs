@@ -1,5 +1,6 @@
 mod bare_outcomes;
 mod boundary;
+mod crate_splits;
 mod finding;
 mod foreign_leaves;
 mod functions;
@@ -18,6 +19,7 @@ mod rule;
 mod target_optouts;
 mod test_budget;
 mod trait_bound_params;
+mod used;
 
 pub use finding::{Finding, Findings};
 pub use judge::Judge;

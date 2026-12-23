@@ -6,6 +6,7 @@ use variant_ports::Enumerated;
 use workspace::Package;
 
 use crate::bare_outcomes::BareOutcomes;
+use crate::crate_splits::CrateSplits;
 use crate::finding::{Finding, Findings};
 use crate::foreign_leaves::ForeignLeaves;
 use crate::functions::Functions;
@@ -26,6 +27,7 @@ use crate::trait_bound_params::TraitBoundParams;
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 pub enum Judge {
     BareOutcomes,
+    CrateSplits,
     ForeignLeaves,
     Functions,
     Habits,
@@ -53,6 +55,7 @@ impl Judge {
     fn judged(self, program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         match self {
             Judge::BareOutcomes => BareOutcomes::judged(program, packages),
+            Judge::CrateSplits => CrateSplits::judged(program, packages),
             Judge::ForeignLeaves => ForeignLeaves::judged(program, packages),
             Judge::Functions => Functions::judged(program, packages),
             Judge::Habits => Habits::judged(program, packages),

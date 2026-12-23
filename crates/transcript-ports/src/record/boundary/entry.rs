@@ -10,6 +10,7 @@ mod voice;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
+use port_derive::Protocol;
 
 use crate::step::Step;
 use crate::{Ignored, Line, Unrecognised};
@@ -64,7 +65,8 @@ enum Tag {
     ToolsUsed,
 }
 
-#[derive(Debug)]
+#[derive(Protocol, Debug)]
+#[protocol(name = "claude-code-transcript")]
 pub(crate) enum Entry {
     Known(Known),
     Unknown(Unrecognised),

@@ -1,0 +1,10 @@
+[package]
+name = "level-ports"
+
+[package.metadata.port.owns]
+protocols = ["std::net", "level-format"]
+
+[lib]
+test = false
+doctest = false
+bench = false

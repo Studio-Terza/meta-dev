@@ -35,6 +35,8 @@ pub enum Rule {
     RealAdapters,
     #[strum(to_string = "modules inside a crate never import each other in a cycle")]
     ModuleCycles,
+    #[strum(to_string = "a port crate holds no more types over its boundary than in it")]
+    CrateSplits,
     #[strum(
         to_string = "a trait a derive writes, or one with no fns and no consts, is implemented by its derive or in the crate that defines it"
     )]
