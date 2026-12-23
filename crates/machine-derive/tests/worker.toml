@@ -1,0 +1,12 @@
+start = "2026-12-12T00:00:00Z"
+key = "a worker"
+file = "/w/a.txt"
+folder = "/w"
+line = "a line"
+said = "hello"
+answered = "said hello"
+program = "echo"
+arguments = ["said", "hello"]
+turns = 2
+turned = 3
+written = '{"held":[{"shut":{"turns":2}}]}'

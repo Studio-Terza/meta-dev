@@ -35,7 +35,13 @@ enum Shown {
     Inherited,
 }
 
-struct Here;
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Here {
+    #[display(".")]
+    Place,
+    #[display("env")]
+    Program,
+}
 
 impl Spoken {
     fn call(&self) -> Call {
@@ -53,11 +59,12 @@ impl Spoken {
 
 impl Here {
     fn at() -> Location {
-        Location::from(env!("CARGO_MANIFEST_DIR"))
+        Location::from(&Text::told(&Here::Place))
     }
 
     fn call(words: impl IntoIterator<Item: Display>, directory: Location, timeout: Timeout) -> Call {
-        Call::new(Text::from("env"), words.into_iter().map(|word| Text::told(&word)).collect(), directory, timeout)
+        let arguments = words.into_iter().map(|word| Text::told(&word)).collect();
+        Call::new(Text::told(&Here::Program), arguments, directory, timeout)
     }
 }
 

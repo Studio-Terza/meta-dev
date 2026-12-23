@@ -381,6 +381,7 @@ dependencies = [
 name = "detectors"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "failure-derive",
  "file-ports",
  "graph",
@@ -694,6 +695,8 @@ dependencies = [
  "serde",
  "test-failure",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -876,7 +879,10 @@ dependencies = [
  "invariants",
  "serde",
  "serde_json",
+ "test-failure",
  "thiserror",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -1034,7 +1040,9 @@ dependencies = [
  "port-core",
  "port-derive",
  "serde",
+ "store-derive",
  "store-ports",
+ "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -1052,8 +1060,12 @@ dependencies = [
  "machine",
  "newtype",
  "newtype-derive",
+ "number-ports",
  "serde",
+ "test-failure",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
 ]
 
 [[package]]
@@ -1080,6 +1092,7 @@ dependencies = [
  "newtype",
  "proptest",
  "serde",
+ "test-failure",
  "thiserror",
 ]
 
@@ -1284,6 +1297,7 @@ dependencies = [
 name = "reconcile"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "design-ports",
  "dispatch-ports",
  "file-ports",
@@ -1294,11 +1308,12 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "number-ports",
- "proptest",
  "serde",
  "strum",
  "test-failure",
  "timer-ports",
+ "toml-derive",
+ "toml-ports",
  "variant-ports",
 ]
 
@@ -1615,6 +1630,7 @@ dependencies = [
  "newtype-derive",
  "number-ports",
  "proptest",
+ "serde",
  "toml-ports",
 ]
 
@@ -1976,6 +1992,7 @@ dependencies = [
  "strum",
  "test-failure",
  "thiserror",
+ "toml-derive",
  "toml-ports",
  "variant-ports",
 ]

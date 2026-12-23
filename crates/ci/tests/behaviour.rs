@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 
 use ci::Cli;
-use console_ports::{Argument, Exit, Shown};
+use console_ports::{Argument, Exit};
 use dispatch_derive::Built;
 use dispatch_ports::{Built, Call, Ran};
 use failure_derive::Embedded;
@@ -17,13 +16,28 @@ use timer_ports::{Timeout, Wall};
 #[embedded("cases.toml")]
 struct Goldens;
 
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Kept {
+    #[strum(to_string = "cases.toml")]
+    Cases,
+}
+
 #[derive(Built)]
 #[built("ci")]
 struct Ci;
 
 #[derive(Debug, serde::Deserialize)]
 struct Fixture {
+    refused: Refused,
     case: Vec<Case>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Refused {
+    arguments: Vec<Text>,
+    directory: Location,
+    timeout: Timeout,
+    err: Opening,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -33,9 +47,9 @@ struct Case {
     heard: Vec<Answered>,
     code: Count,
     #[serde(default)]
-    out: Text,
+    out: Opening,
     #[serde(default)]
-    err: Text,
+    err: Opening,
     #[serde(default)]
     written: BTreeMap<Named, Text>,
     #[serde(default)]
@@ -43,6 +57,9 @@ struct Case {
     #[serde(default)]
     ran: Vec<Spoken>,
 }
+
+#[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+struct Opening(Text);
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Spoken(Vec<Text>);
@@ -58,69 +75,67 @@ enum Filing {
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
-    let cases: Fixture = Goldens::tree().cases(&Location::from("cases.toml"))?;
+    let cases: Fixture = Goldens::tree().cases(&Location::from(Kept::Cases))?;
     let start = Wall::now();
-    let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
-    Passed::equal(&drifted, &Vec::new())
+    Passed::all(cases.case.iter().map(|case| case.held(start)))
 }
 
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
-    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
-    let call = Call::new(Text::from("ci"), vec![Text::from("unknown")], here, Timeout::new(60));
-    let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    let refused = match Ci.ran(call)? {
-        Ran::Failed(_printed, complained) => complained.as_ref().get(..usage.len()) == Some(usage),
-        Ran::Succeeded(_) | Ran::Overdue => false,
+    let Fixture { refused, .. } = Goldens::tree().cases(&Location::from(Kept::Cases))?;
+    let complained = match Ci.ran(Call::new(Ci::built(), refused.arguments, refused.directory, refused.timeout))? {
+        Ran::Failed(_printed, complained) => complained,
+        Ran::Succeeded(_) | Ran::Overdue => Text::default(),
     };
-    Passed::equal(&refused, &true)
+    refused.err.opens(&complained)
+}
+
+impl From<Kept> for Location {
+    fn from(kept: Kept) -> Location {
+        Location::from(&Text::told(&kept))
+    }
+}
+
+impl Opening {
+    fn opens(&self, said: &Text) -> Result<Passed, Failed> {
+        let opening = self.0.as_ref();
+        Passed::found(said.as_ref().get(..opening.len()).filter(|start| *start == opening))
+            .or_else(|_unopened| Passed::equal(said, &self.0))
+    }
 }
 
 impl Case {
-    fn drifted(&self, start: Wall) -> Option<Shown> {
-        let arguments: Vec<Argument> =
-            self.arguments.iter().map(|word| Argument::new(OsString::from(word.to_string()))).collect();
+    fn held(&self, start: Wall) -> Result<Passed, Failed> {
+        let arguments: Vec<Argument> = self.arguments.iter().map(Argument::from).collect();
         let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
-        let leaves: Vec<&Asked> = asked
-            .iter()
-            .flat_map(|ask| match ask {
-                Asked::All(each) => each.iter().collect(),
-                single => vec![single],
-            })
-            .collect();
-        let filed = |filing: Filing| -> BTreeMap<Named, Text> {
-            leaves
-                .iter()
-                .filter_map(|ask| match (*ask, filing) {
-                    (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((path.at(Named), Text::told(text)))
-                    }
-                    _ => None,
-                })
-                .collect()
-        };
-        let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
         let ran: Vec<Spoken> = asked.iter().flat_map(Spoken::all).collect();
-        let Some(answer) = ended else {
-            return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
-        };
-        let [out, err] = [answer.shown.to_string(), answer.complaint.to_string()];
-        let code = answer.code;
-        let kept = |expected: &BTreeMap<Named, Text>, seen: &BTreeMap<Named, Text>| {
-            expected.iter().all(|(path, text)| seen.get(path) == Some(text))
-        };
-        let opens = |said: &str, expected: &Text| said.get(..expected.as_ref().len()) == Some(expected.as_ref());
-        let held = (code == Exit::Clean) == (self.code == Count::default())
-            && opens(&out, &self.out)
-            && opens(&err, &self.err)
-            && kept(&self.written, &written)
-            && kept(&self.appended, &appended)
-            && ran.get(..self.ran.len()) == Some(self.ran.as_slice());
-        let drift = || {
-            let said = format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments);
-            Shown::said(said)
-        };
-        (!held).then(drift)
+        let expected = if self.code == Count::default() { Exit::Clean } else { Exit::Failed };
+        let code = ended.as_ref().map(|answer| answer.code);
+        let [out, err] = ended.map_or_default(|answer| [Text::told(&answer.shown), Text::told(&answer.complaint)]);
+        Passed::all([
+            Passed::equal(&(&self.arguments, code), &(&self.arguments, Some(expected))),
+            self.out.opens(&out),
+            self.err.opens(&err),
+            Passed::equal(&Filing::Written.kept(&asked, &self.written), &self.written),
+            Passed::equal(&Filing::Appended.kept(&asked, &self.appended), &self.appended),
+            Passed::equal(&ran.get(..self.ran.len()), &Some(self.ran.as_slice())),
+        ])
+    }
+}
+
+impl Filing {
+    fn kept(self, asked: &[Asked], expected: &BTreeMap<Named, Text>) -> BTreeMap<Named, Text> {
+        let filed = asked.iter().flat_map(|ask| match ask {
+            Asked::All(each) => each.iter().collect(),
+            single => vec![single],
+        });
+        let seen = filed.filter_map(|ask| match (ask, self) {
+            (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
+                Some((path.at(Named), Text::told(text)))
+            }
+            _unfiled => None,
+        });
+        seen.filter(|(path, _text)| expected.contains_key(path)).collect()
     }
 }
 

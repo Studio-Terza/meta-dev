@@ -20,9 +20,6 @@ ignored! {
     }
 }
 
-const POISONED: &str =
-    "no thread panics while it holds a lock, so no lock is poisoned; were one, its state may be half-written";
-
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Panicked(Shown);
 
@@ -96,7 +93,9 @@ fn invariants_hold_quietly_and_break_loudly_with_their_text() {
         [poisoning, poisoned, joined, carried],
         [
             Ended::broke("broken invariant: the count is positive"),
-            Ended::broke(format_args!("broken invariant: {POISONED}")),
+            Ended::broke(
+                "broken invariant: no thread panics while it holds a lock, so no lock is poisoned; were one, its state may be half-written",
+            ),
             Ended::Gave(Count::new(5)),
             Ended::broke("broken invariant: the count numbers a thing"),
         ]

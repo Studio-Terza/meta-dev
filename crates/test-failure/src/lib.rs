@@ -9,7 +9,7 @@ use golden_recorder::Record;
 use grammar::test_log::Phrase;
 use json_ports::{Decode, Json};
 use newtype::Wrapping;
-use newtype_derive::Newtype;
+use newtype_derive::{Deserialize, Newtype};
 use number_ports::Count;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::vec;
@@ -83,8 +83,8 @@ pub struct Golden {
     path: Location,
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pattern(&'static str);
+#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Pattern(Text);
 
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
@@ -209,7 +209,7 @@ impl Passed {
         }))
     }
 
-    pub fn spelled<Spelled>(texts: Pattern) -> Result<Passed, Failed>
+    pub fn spelled<Spelled>(texts: &Pattern) -> Result<Passed, Failed>
     where
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
@@ -221,11 +221,11 @@ impl Passed {
         }))
     }
 
-    pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<Passed, Failed> {
+    pub fn read(texts: &Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<Passed, Failed> {
         Passed::all(Passed::samples(texts)?.into_iter().map(|text| Passed::equal(&reread(&text), &Some(text))))
     }
 
-    pub fn samples(texts: Pattern) -> Result<Vec<Text>, Failed> {
+    pub fn samples(texts: &Pattern) -> Result<Vec<Text>, Failed> {
         Drawn::matching(texts)?.samples()
     }
 
@@ -314,8 +314,8 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 }
 
 impl Drawn<Text> {
-    pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
+    pub fn matching(texts: &Pattern) -> Result<Drawn<Text>, Failed> {
+        Ok(Drawn::of(string_regex(texts.0.as_ref())?).mapped(Text::new))
     }
 }
 

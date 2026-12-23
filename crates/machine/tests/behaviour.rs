@@ -1,30 +1,56 @@
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use dispatch_ports::Ran;
 use failure_derive::Embedded;
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
     Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Write, Written,
+    Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Statement, Tail, Tape, Unlock, Unstored, Write,
+    Written,
 };
 use newtype_derive::Newtype;
 use number_ports::{Count, Ordinal};
 use port_core::Serve;
-use store_ports::{Prepared, Read as Fetching, Sql, Value, Write as Writing, Written as Stored};
+use store_derive::Statement;
+use store_ports::{Read as Fetching, Statement as Spelled, Value, Write as Writing, Written as Stored};
 use test_failure::{Embedded, Failed, Passed};
 use timer_ports::{Elapsed, Timeout, Wall};
-
-const START: &str = "2026-12-02T00:00:00Z";
-const TASK: &str = "worker";
-const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
 #[derive(Embedded)]
 #[embedded("answers.toml")]
 struct Goldens;
 
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Kept {
+    #[strum(to_string = "answers.toml")]
+    Answers,
+}
+
 #[derive(Debug, serde::Deserialize)]
 struct Answers {
+    start: Text,
+    task: Text,
+    unopened: Text,
+    file: Location,
+    other: Location,
+    folder: Location,
+    text: Text,
+    first: Text,
+    second: Text,
+    size: Size,
+    timeout: Timeout,
+    tail: Text,
+    born: Elapsed,
+    touched: Elapsed,
+    program: Text,
+    words: Vec<Text>,
+    took: Elapsed,
+    stored: Count,
+    answered: Recorded,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Recorded {
     read: Answered,
     missing: Answered,
     tailed: Answered,
@@ -36,11 +62,24 @@ struct Answers {
     gathered: Answered,
 }
 
-#[derive(Debug)]
-struct Asking;
+#[derive(Statement, Debug)]
+#[statement(
+    r#"
+INSERT
+  OR IGNORE INTO overruns (task)
+VALUES
+  (?1)
+"#
+)]
+struct Overrun {
+    task: Named,
+}
 
 #[derive(Debug)]
-struct Reading(Vec<File>);
+struct Reading(File);
+
+#[derive(Debug)]
+struct Readings(Vec<File>);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(Text);
@@ -63,15 +102,36 @@ struct Shut {
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
-        Goldens::tree().cases(&Location::from("answers.toml"))
+        Goldens::tree().cases(&Location::from(&Text::told(&Kept::Answers)))
     }
 
-    fn at() -> Result<Wall, Failed> {
-        Ok(START.parse()?)
+    fn at(&self) -> Result<Wall, Failed> {
+        Ok(self.start.as_ref().parse()?)
     }
 
-    fn written() -> Commit {
-        Commit::of(Prepared::written(Sql::new(WRITES), vec![Value::Text(Text::from(TASK))]))
+    fn overrun(&self) -> Commit {
+        Commit::of(Overrun { task: Named::new(self.task.clone()) }.prepared())
+    }
+
+    fn named(&self) -> File {
+        File::new(self.file.clone())
+    }
+
+    fn files(&self) -> Vec<File> {
+        [&self.file, &self.other].map(|path| File::new(path.clone())).to_vec()
+    }
+
+    fn spawned(&self) -> Vec<Spawn> {
+        let spawn = |said: &Text| Spawn {
+            program: self.program.clone(),
+            arguments: vec![said.clone()],
+            directory: File::new(self.folder.clone()),
+        };
+        [&self.first, &self.second].map(spawn).to_vec()
+    }
+
+    fn told(&self) -> Vec<Result<Text, Refusal>> {
+        [&self.first, &self.second].map(|text| Ok(text.clone())).to_vec()
     }
 }
 
@@ -105,12 +165,12 @@ impl Keyed<Shut, Named> for Opening {
     }
 }
 
-impl State for Asking {
+impl State for Reading {
     type Asks = Read;
     type Next = Ended<Result<Text, Refusal>>;
 
     fn asks(&self) -> Read {
-        Read(File::new(Location::from("/w/a.txt")))
+        Read(self.0.clone())
     }
 
     fn next(self, answer: Result<Text, Refusal>) -> Ended<Result<Text, Refusal>> {
@@ -118,7 +178,7 @@ impl State for Asking {
     }
 }
 
-impl State for Reading {
+impl State for Readings {
     type Asks = Vec<Read>;
     type Next = Ended<Vec<Result<Text, Refusal>>>;
 
@@ -133,183 +193,155 @@ impl State for Reading {
 
 #[test]
 fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<Passed, Failed> {
-    let at = Answers::at()?;
-    let written = Answers::written();
-    let statement = written.statements().first().cloned().ok_or("a batch asks for one statement")?;
-    let Asked::Fetched(asked) = Fetch(statement).asked(at) else {
-        return Err("a fetch asks the store for rows".into());
-    };
-    let unopened = String::from("cannot open the store: no store is open for this run");
-    let fetched = Unstored.ask(Fetching(asked)).map_err(|unread| unread.to_string());
-    let committed = Unstored.ask(Writing(written)).map_err(|unwritten| unwritten.to_string());
+    let answers = Answers::of()?;
+    let written = answers.overrun();
+    let [statement] = written.statements() else { return Passed::found::<Statement>(None) };
+    let fetched = Unstored.ask(Fetching(statement.clone())).map_err(|unread| Text::told(&unread));
+    let committed = Unstored.ask(Writing(written)).map_err(|unwritten| Text::told(&unwritten));
     Passed::all([
-        Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
-        Passed::equal(&committed, &Err(unopened)),
+        Passed::equal(&fetched, &Err(answers.unopened.clone())),
+        Passed::equal(&committed, &Err(answers.unopened)),
     ])
 }
 
 #[test]
 fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let file = File::new(Location::from("/w/a.txt"));
-    let text = Text::new("said plainly".to_owned());
+    let at = answers.at()?;
+    let file = answers.named();
+    let Answers { text, size, answered, .. } = &answers;
+    let from = ReadFrom(file.clone(), *size);
     Passed::all([
         Passed::equal(&Read(file.clone()).asked(at), &Asked::Read(file.clone())),
-        Passed::equal(&Read(file.clone()).heard(&answers.read, at), &Ok(text.clone())),
-        Passed::equal(&Read(file.clone()).heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&ReadFrom(file.clone(), Size::new(2)).asked(at), &Asked::ReadFrom(file.clone(), Size::new(2))),
-        Passed::equal(
-            &ReadFrom(file.clone(), Size::new(2)).heard(&answers.read, at),
-            &Ok(Bytes::new(b"said plainly".to_vec())),
-        ),
-        Passed::equal(&Stat(file.clone()).heard(&answers.kinded, at), &Kind::Directory),
-        Passed::equal(&Stat(file.clone()).heard(&answers.missing, at), &Kind::Missing),
-        Passed::equal(
-            &List(file.clone()).heard(&answers.listed, at),
-            &Ok(vec![File::new(Location::from("/w/a.txt")), File::new(Location::from("/w/b.txt"))]),
-        ),
-        Passed::equal(&List(file.clone()).heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&Make(file.clone()).heard(&answers.written, at), &Ok(Written)),
-        Passed::equal(&Write(file.clone(), text.clone()).heard(&answers.written, at), &Ok(Written)),
-        Passed::equal(&Append(file.clone(), text).heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&Lock(file.clone()).heard(&answers.written, at), &Ok(Written)),
-        Passed::equal(&Unlock(file).heard(&answers.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Read(file.clone()).heard(&answered.read, at), &Ok(text.clone())),
+        Passed::equal(&Read(file.clone()).heard(&answered.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&from.asked(at), &Asked::ReadFrom(file.clone(), *size)),
+        Passed::equal(&from.heard(&answered.read, at), &Ok(Bytes::from(text))),
+        Passed::equal(&Stat(file.clone()).heard(&answered.kinded, at), &Kind::Directory),
+        Passed::equal(&Stat(file.clone()).heard(&answered.missing, at), &Kind::Missing),
+        Passed::equal(&List(file.clone()).heard(&answered.listed, at), &Ok(answers.files())),
+        Passed::equal(&List(file.clone()).heard(&answered.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Make(file.clone()).heard(&answered.written, at), &Ok(Written)),
+        Passed::equal(&Write(file.clone(), text.clone()).heard(&answered.written, at), &Ok(Written)),
+        Passed::equal(&Append(file.clone(), text.clone()).heard(&answered.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Lock(file.clone()).heard(&answered.written, at), &Ok(Written)),
+        Passed::equal(&Unlock(file).heard(&answered.missing, at), &Err(Refusal::Missing)),
     ])
 }
 
 #[test]
 fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let file = File::new(Location::from("/w/a.log"));
-    let tail = Tail(file.clone(), Size::new(8), Timeout::new(3));
-    let tailed = tail.heard(&answers.tailed, at);
-    let spans = |aged: Aged| [aged.born, aged.touched].map(|held| Duration::from(held).as_secs());
-    let aged = tailed.as_ref().map(|read| spans(read.aged));
+    let at = answers.at()?;
+    let Answers { size, timeout, born, touched, answered, .. } = &answers;
+    let tail = Tail(answers.named(), *size, *timeout);
+    let tailed = tail.heard(&answered.tailed, at);
     Passed::all([
-        Passed::equal(&tail.asked(at), &Asked::Tailed(file, Size::new(8), Timeout::new(3))),
-        Passed::equal(&tailed.as_ref().map(|read| read.bytes.clone()), &Ok(Bytes::new("the tail".into()))),
-        Passed::equal(&aged, &Ok([180, 60])),
-        Passed::equal(
-            &Tail(File::new(Location::from("/w/b.log")), Size::new(8), Timeout::new(3))
-                .heard(&answers.missing, at)
-                .is_err(),
-            &true,
-        ),
+        Passed::equal(&tail.asked(at), &Asked::Tailed(answers.named(), *size, *timeout)),
+        Passed::equal(&tailed.as_ref().map(|read| read.bytes.clone()), &Ok(Bytes::from(&answers.tail))),
+        Passed::equal(&tailed.as_ref().map(|read| read.aged), &Ok(Aged { born: *born, touched: *touched })),
+        Passed::equal(&tail.heard(&answered.missing, at), &Err(Refusal::Missing)),
     ])
 }
 
 #[test]
 fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let spawn = |named: &str| Spawn {
-        program: Text::from("cargo"),
-        arguments: vec![Text::from(named)],
-        directory: File::new(Location::from("/w")),
-    };
-    let printing = ["one", "two"].map(|said| Ok(Ran::Succeeded(Text::from(said))));
+    let at = answers.at()?;
+    let Answers { first, second, answered, .. } = &answers;
+    let printing = [first, second].map(|said| Ok(Ran::Succeeded(said.clone())));
     let ran = Answered::Ran(Elapsed::default(), printing.to_vec());
-    let spawned = spawn("test").heard(&answers.after, at);
-    let fanned = Fanned(vec![spawn("one"), spawn("two")]).heard(&ran, at);
-    let words: Vec<String> = match Fanned(vec![spawn("one"), spawn("two")]).asked(at) {
-        Asked::Ran(calls) => calls.iter().map(|call| call.shown(Location::clone).to_string()).collect(),
+    let spawned = answers.spawned();
+    let [spawn, _other] = spawned.as_slice() else { return Passed::found::<Spawn>(None) };
+    let after = spawn.heard(&answered.after, at);
+    let fanned = Fanned(spawned.clone());
+    let words: Vec<Text> = match fanned.asked(at) {
+        Asked::Ran(calls) => calls.iter().map(|call| Text::told(&call.shown(Location::clone))).collect(),
         _unspoken => Vec::new(),
     };
-    let printed: Vec<Result<Ran, Refusal>> = fanned.iter().map(|each| each.ran.clone()).collect();
+    let printed: Vec<Result<Ran, Refusal>> = fanned.heard(&ran, at).into_iter().map(|each| each.ran).collect();
     Passed::all([
-        Passed::equal(&spawned.ran, &Ok(Ran::Succeeded(Text::default()))),
-        Passed::equal(&Duration::from(spawned.took).as_secs(), &5),
-        Passed::equal(&spawned.ended, &at),
-        Passed::equal(
-            &words,
-            &vec![String::from("+4294967295 cargo one in /w\n"), String::from("+4294967295 cargo two in /w\n")],
-        ),
-        Passed::equal(&printed.as_slice(), &printing.as_slice()),
-        Passed::equal(&ran.ran(), &Some(&Ran::Succeeded(Text::from("one")))),
-        Passed::equal(&answers.written.ran(), &None),
-        Passed::equal(&Duration::from(spawn("test").heard(&answers.written, at).took).as_secs(), &0),
+        Passed::equal(&after.ran, &Ok(Ran::Succeeded(Text::default()))),
+        Passed::equal(&after.took, &answers.took),
+        Passed::equal(&after.ended, &at),
+        Passed::equal(&words, &answers.words),
+        Passed::equal(printed.as_slice(), printing.as_slice()),
+        Passed::equal(&ran.ran(), &Some(&Ran::Succeeded(first.clone()))),
+        Passed::equal(&answered.written.ran(), &None),
+        Passed::equal(&spawn.heard(&answered.written, at).took, &Elapsed::default()),
     ])
 }
 
 #[test]
 fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let reads = vec![Read(File::new(Location::from("/w/a.txt"))), Read(File::new(Location::from("/w/b.txt")))];
-    let said = |text: &str| Ok(Text::new(text.to_owned()));
-    let both = Both(Read(File::new(Location::from("/w/a.txt"))), Read(File::new(Location::from("/w/b.txt"))));
-    let Both(first, second) = both.heard(&answers.gathered, at);
+    let at = answers.at()?;
+    let Answers { text, answered, .. } = &answers;
+    let reads: Vec<Read> = answers.files().into_iter().map(Read).collect();
+    let [first, second] = reads.as_slice() else { return Passed::found::<Read>(None) };
+    let Both(one, two) = Both(first.clone(), second.clone()).heard(&answered.gathered, at);
+    let asked = reads.asked(at);
+    let leaves: Vec<Asked> = asked.leaves().collect();
     Passed::all([
-        Passed::equal(&reads.heard(&answers.gathered, at), &vec![said("first"), said("second")]),
-        Passed::equal(&reads.asked(at).leaves().count(), &2),
-        Passed::equal(&(first, second), &(said("first"), said("second"))),
-        Passed::equal(
-            &Some(Read(File::new(Location::from("/w/a.txt")))).heard(&answers.read, at),
-            &Some(said("said plainly")),
-        ),
-        Passed::equal(&None::<Read>.heard(&answers.read, at), &None),
+        Passed::equal(&reads.heard(&answered.gathered, at), &answers.told()),
+        Passed::equal(&leaves, &vec![first.asked(at), second.asked(at)]),
+        Passed::equal(&vec![one, two], &answers.told()),
+        Passed::equal(&Some(first.clone()).heard(&answered.read, at), &Some(Ok(text.clone()))),
+        Passed::equal(&None::<Read>.heard(&answered.read, at), &None),
         Passed::equal(&None::<Read>.asked(at), &Asked::All(Vec::new())),
-        Passed::equal(&Vec::<Read>::new().heard(&answers.gathered, at), &Vec::new()),
+        Passed::equal(&Vec::<Read>::new().heard(&answered.gathered, at), &Vec::new()),
     ])
 }
 
 #[test]
 fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let commit = Answers::written();
-    let statement = commit.statements().first().cloned().ok_or("a batch asks for one statement")?;
-    let rows = vec![vec![Value::Text(Text::from(TASK))]];
-    let Asked::Committed(statements) = commit.asked(at) else {
-        return Err("a commit asks the store to write its statements".into());
-    };
-    let Asked::Fetched(asked) = Fetch(statement.clone()).asked(at) else {
-        return Err("a fetch asks the store for rows".into());
-    };
+    let at = answers.at()?;
+    let commit = answers.overrun();
+    let rows = vec![vec![Value::Text(answers.task.clone())]];
+    let [statement] = commit.statements() else { return Passed::found::<Statement>(None) };
+    let fetch = Fetch(statement.clone());
+    let again = Commit::of(Commit::from(commit.statements().to_vec()));
     Passed::all([
-        Passed::equal(&commit.statements().len(), &1),
-        Passed::equal(&statements, &commit.statements().to_vec()),
-        Passed::equal(&asked, &statement),
-        Passed::equal(&Commit::of(Commit::from(statements)).statements().len(), &1),
-        Passed::equal(&Fetch(statement.clone()).heard(&Answered::Rows(Ok(rows.clone())), at), &Ok(rows)),
-        Passed::equal(&Fetch(statement).heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
-        Passed::equal(&commit.heard(&answers.committed, at), &Ok(Stored::new(Count::new(2)))),
-        Passed::equal(&Commit::from(Vec::new()).statements().len(), &0),
+        Passed::equal(&commit.asked(at), &Asked::Committed(vec![statement.clone()])),
+        Passed::equal(&fetch.asked(at), &Asked::Fetched(statement.clone())),
+        Passed::equal(&again, &commit),
+        Passed::equal(&fetch.heard(&Answered::Rows(Ok(rows.clone())), at), &Ok(rows)),
+        Passed::equal(&fetch.heard(&Answered::Rows(Ok(Vec::new())), at), &Ok(Vec::new())),
+        Passed::equal(&commit.heard(&answers.answered.committed, at), &Ok(Stored::new(answers.stored))),
+        Passed::equal(Commit::from(Vec::new()).statements(), &[]),
     ])
 }
 
 #[test]
 fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let recorded = [answers.read.clone(), answers.gathered];
-    let idle = Asking.driven(Tape::new(at, recorded.as_slice()));
-    let nothing = Reading(Vec::new()).driven(Tape::new(at, recorded.as_slice()));
-    let two = Reading(vec![File::new(Location::from("/w/a.txt")), File::new(Location::from("/w/b.txt"))])
-        .driven(Tape::new(at, recorded.get(1..).unwrap_or_default()));
-    let said = |text: &str| Ok(Text::new(text.to_owned()));
+    let at = answers.at()?;
+    let recorded = [&answers.answered.read, &answers.answered.gathered].map(Answered::clone);
+    let [_read, gathered @ ..] = &recorded;
+    let idle = Reading(answers.named()).driven(Tape::new(at, recorded.as_slice()));
+    let nothing = Readings(Vec::new()).driven(Tape::new(at, recorded.as_slice()));
+    let two = Readings(answers.files()).driven(Tape::new(at, gathered.as_slice()));
     Passed::all([
-        Passed::equal(&idle.ended, &Some(said("said plainly"))),
-        Passed::equal(&idle.asked.len(), &1),
+        Passed::equal(&idle.ended, &Some(Ok(answers.text.clone()))),
+        Passed::equal(&idle.asked, &vec![Reading(answers.named()).asks().asked(at)]),
         Passed::equal(&nothing.ended, &Some(Vec::new())),
-        Passed::equal(&nothing.asked.len(), &0),
-        Passed::equal(&two.ended, &Some(vec![said("first"), said("second")])),
-        Passed::equal(&two.asked.len(), &1),
-        Passed::equal(&Reading(Vec::new()).driven(Tape::new(at, [].as_slice())).asked.len(), &0),
+        Passed::equal(&nothing.asked, &Vec::new()),
+        Passed::equal(&two.ended, &Some(answers.told())),
+        Passed::equal(&two.asked, &vec![Readings(answers.files()).asks().asked(at)]),
+        Passed::equal(&Readings(Vec::new()).driven(Tape::new(at, [].as_slice())).asked, &Vec::new()),
         Passed::equal(&Tape::new(at, recorded.as_slice()).made(|now| now), &at),
     ])
 }
 
 #[test]
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Passed, Failed> {
-    let key = Named::new(Text::from("a-worker"));
-    let said = || Text::from("said");
+    let Answers { task, text, .. } = Answers::of()?;
+    let key = Named::new(task);
     let mut opening = Opening::default();
-    let unheld = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
+    let unheld = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), text.clone());
     let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened::default());
-    let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
+    let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), text);
     let absent = <Opening as Keyed<Absent, Named>>::taken(&mut opening, &key);
     let shut = Shut { turns: Ordinal::default().next() };
     Passed::all([

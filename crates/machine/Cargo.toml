@@ -30,6 +30,8 @@ timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 failure-derive = { path = "../failure-derive" }
+store-derive = { path = "../store-derive" }
+strum.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

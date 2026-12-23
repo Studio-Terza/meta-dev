@@ -24,6 +24,7 @@ newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 number-ports = { path = "../number-ports" }
 proptest.workspace = true
+serde.workspace = true
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]

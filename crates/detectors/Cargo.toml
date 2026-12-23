@@ -27,6 +27,7 @@ toml-ports = { path = "../toml-ports" }
 workspace = { path = "../workspace" }
 
 [dev-dependencies]
+derive_more.workspace = true
 failure-derive = { path = "../failure-derive" }
 lint = { path = "../lint" }
 lint-fixtures = { path = "../lint-fixtures" }

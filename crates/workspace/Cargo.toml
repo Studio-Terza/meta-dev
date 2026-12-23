@@ -25,6 +25,7 @@ variant-ports = { path = "../variant-ports" }
 [dev-dependencies]
 lint-fixtures = { path = "../lint-fixtures" }
 test-failure = { path = "../test-failure" }
+toml-derive = { path = "../toml-derive" }
 
 [lints]
 workspace = true

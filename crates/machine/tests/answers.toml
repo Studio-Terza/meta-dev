@@ -1,3 +1,23 @@
+start = "2026-12-02T00:00:00Z"
+task = "worker"
+unopened = "cannot open the store: no store is open for this run"
+file = "/w/a.txt"
+other = "/w/b.txt"
+folder = "/w"
+text = "said plainly"
+first = "first"
+second = "second"
+size = 2
+timeout = 3
+tail = "the tail"
+born = 180
+touched = 60
+program = "cargo"
+words = ["+4294967295 cargo first in /w\n", "+4294967295 cargo second in /w\n"]
+took = 5
+stored = 2
+
+[answered]
 read = { Read = "said plainly" }
 missing = "Missing"
 tailed = { Tailed = { text = "the tail", born = 3, touched = 1 } }

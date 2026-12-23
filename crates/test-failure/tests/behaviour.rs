@@ -8,8 +8,6 @@ use number_ports::Count;
 use proptest::strategy::Strategy;
 use test_failure::{Bound, Drawn, Failed, Golden, Nesting, Passed, Pattern, Runs, Tree, Trials};
 
-const HOME: Option<&str> = option_env!("HOME");
-
 #[derive(Debug)]
 struct Held;
 
@@ -25,10 +23,11 @@ impl Held {
 
 #[test]
 fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<Passed, Failed> {
-    let padded = Passed::spelled::<u8>(Pattern::new("0[1-9]")).is_ok();
-    let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
-    let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
-    let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
+    let letters = Pattern::new(Text::from("[a-z]{1,4}"));
+    let padded = Passed::spelled::<u8>(&Pattern::new(Text::from("0[1-9]"))).is_ok();
+    let plain = Passed::spelled::<u8>(&Pattern::new(Text::from("[1-9]"))).is_ok();
+    let unread = Passed::read(&letters, |_text| None).is_ok();
+    let reread = Passed::read(&letters, |text| Some(text.clone())).is_ok();
     let numbers = Passed::parsed(&Drawn::of(0..=u8::MAX)).is_ok();
     let unequal = Passed::parsed(&Drawn::chosen(vec![f32::NAN])).is_ok();
     Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
@@ -76,7 +75,8 @@ fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_genera
 
 #[test]
 fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<Passed, Failed> {
-    let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
+    let letters = Pattern::new(Text::from("[a-z]{1,8}"));
+    let [first, again] = [&letters; 2].map(Passed::samples);
     let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
     Passed::equal(&(varied, first == again), &(Ok(true), true))
 }
@@ -128,7 +128,7 @@ fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and
 
 #[test]
 fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<Passed, Failed> {
-    let home = HOME.ok_or("the build names its home")?;
+    let home = option_env!("HOME").ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
     let named = Location::from("cases.toml");
     let cases = Held::tree(&named, &Text::new(shown.clone()));
@@ -139,7 +139,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
 
 #[test]
 fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Result<Passed, Failed> {
-    let home = HOME.ok_or("the build names its home")?;
+    let home = option_env!("HOME").ok_or("the build names its home")?;
     let padding = " ".repeat(home.len());
     let shown = format!("nested = /h{home}/x\nsibling = {home}-x\n{padding}{home}x\n");
     Held::golden(&Location::from("golden.txt"), &Text::new(shown.clone())).checked(&shown)

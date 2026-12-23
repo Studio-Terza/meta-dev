@@ -1,14 +1,13 @@
 use std::collections::BTreeSet;
-use std::fmt;
 use std::str::FromStr;
 
 use file_ports::Text;
 use json_ports::{Decode, Encode, Json, JsonFailure};
 use newtype::{Checked, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
-use proptest::arbitrary::{Arbitrary as Generated, any};
-use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
-use proptest::test_runner::TestRunner;
+use proptest::arbitrary::any;
+use proptest::strategy::{BoxedStrategy, Strategy};
+use test_failure::Drawn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the value is refused")]
@@ -41,7 +40,7 @@ struct Digest(String);
 #[newtype(strategy = Strategy::prop_map(0u32..100, |half| half * 2))]
 struct Even(u32);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Edge(u8);
 
 #[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,10 +63,6 @@ struct Spelt(&'static str);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("the strategy drew no value for the type")]
-struct Undrawn;
 
 #[derive(Spelled, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
@@ -107,9 +102,6 @@ enum Parity {
 #[derive(Arbitrary, Debug)]
 #[newtype(checked, from = Unbuildable::try_new)]
 struct Unbuildable;
-
-#[derive(Debug)]
-struct Samples;
 
 #[derive(Debug)]
 struct Spelling;
@@ -153,10 +145,8 @@ impl Span {
 }
 
 impl Ratio {
-    const NOTHING: Edge = Edge::new(0);
-
     fn try_new(above: Edge, below: Edge) -> Result<Ratio, Refusal> {
-        Some(Ratio { above, below }).filter(|ratio| ratio.below != Ratio::NOTHING).ok_or(Refusal)
+        Some(Ratio { above, below }).filter(|ratio| ratio.below != Edge::default()).ok_or(Refusal)
     }
 }
 
@@ -191,20 +181,6 @@ impl<Mark> Shape<Mark> {
 impl Unbuildable {
     fn try_new() -> Result<Unbuildable, Refusal> {
         Err(Refusal)
-    }
-}
-
-impl Samples {
-    const CASES: usize = 32;
-
-    fn of<Value: fmt::Debug>(strategy: &impl Strategy<Value = Value>) -> Result<Vec<Value>, Undrawn> {
-        let mut runner = TestRunner::deterministic();
-        let drawn = |_case| strategy.new_tree(&mut runner).map(|tree| tree.current()).map_err(|_refused| Undrawn);
-        (0..Samples::CASES).map(drawn).collect()
-    }
-
-    fn any<Value: Generated + fmt::Debug>() -> Result<Vec<Value>, Undrawn> {
-        Samples::of(&any::<Value>())
     }
 }
 
@@ -271,23 +247,23 @@ fn a_derived_spelled_type_is_stored_as_the_word_it_spells() {
 
 #[test]
 fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
-    let rounds = Samples::any::<Rounds>().map(|drawn| drawn.len());
-    let labels = Samples::any::<Label>().map(|drawn| drawn.len());
-    let wrapped = Samples::any::<Wrapper<u16>>().map(|drawn| drawn.len());
-    let many = Samples::any::<Many<u8>>().map(|drawn| drawn.len());
-    assert_eq!(rounds, Ok(Samples::CASES));
-    assert_eq!(labels, Ok(Samples::CASES));
-    assert_eq!(wrapped, Ok(Samples::CASES));
-    assert_eq!(many, Ok(Samples::CASES));
+    let rounds = Drawn::<Rounds>::any().samples().map(|drawn| drawn.len());
+    let labels = Drawn::<Label>::any().samples().map(|drawn| drawn.len());
+    let wrapped = Drawn::<Wrapper<u16>>::any().samples().map(|drawn| drawn.len());
+    let many = Drawn::<Many<u8>>::any().samples().map(|drawn| drawn.len());
+    let plain = Drawn::<u8>::any().samples().map(|drawn| drawn.len());
+    assert!(plain.as_ref().is_ok_and(|drawn| *drawn > 0));
+    assert_eq!([&rounds, &labels, &wrapped, &many], [&plain; 4]);
 }
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
     let checked = |word: &Said| Said::checked(word.clone().taken()).is_ok();
-    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(checked));
-    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| number.taken() < 1000));
-    let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.clone().taken().len() == 40));
-    let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.taken().is_multiple_of(2)));
+    let hashed = |text: &Digest| text.clone().taken().len() == 40;
+    let said = Drawn::<Said>::any().samples().map(|drawn| drawn.iter().all(checked));
+    let small = Drawn::<Small>::any().samples().map(|drawn| drawn.iter().all(|number| number.taken() < 1000));
+    let digest = Drawn::<Digest>::any().samples().map(|drawn| drawn.iter().all(hashed));
+    let even = Drawn::<Even>::any().samples().map(|drawn| drawn.iter().all(|number| number.taken().is_multiple_of(2)));
     assert_eq!(said, Ok(true));
     assert_eq!(small, Ok(true));
     assert_eq!(digest, Ok(true));
@@ -296,9 +272,9 @@ fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
 
 #[test]
 fn a_derived_arbitrary_builds_a_struct_through_the_constructor_it_names() {
-    let spans = Samples::any::<Span>().map(|drawn| drawn.iter().all(|span| span.start <= span.end));
-    let ratios = Samples::any::<Ratio>().map(|drawn| drawn.iter().all(|ratio| ratio.below != Ratio::NOTHING));
-    let parities = Samples::any::<Parity>().map(|drawn| drawn.iter().all(|parity| parity.rebuilt() == *parity));
+    let spans = Drawn::<Span>::any().samples().map(|drawn| drawn.iter().all(|span| span.start <= span.end));
+    let ratios = Drawn::<Ratio>::any().samples().map(|drawn| drawn.iter().all(|ratio| ratio.below != Edge::default()));
+    let parities = Drawn::<Parity>::any().samples().map(|drawn| drawn.iter().all(|parity| parity.rebuilt() == *parity));
     assert_eq!(spans, Ok(true));
     assert_eq!(ratios, Ok(true));
     assert_eq!(parities, Ok(true));
@@ -306,7 +282,8 @@ fn a_derived_arbitrary_builds_a_struct_through_the_constructor_it_names() {
 
 #[test]
 fn a_derived_arbitrary_on_an_enum_generates_every_variant_and_refuses_what_cannot_be_built() {
-    let kinds = Samples::any::<Shape<char>>().map(|drawn| drawn.iter().map(Shape::kind).collect::<BTreeSet<Kind>>());
+    let shapes = Drawn::<Shape<char>>::any().samples();
+    let kinds = shapes.map(|drawn| drawn.iter().map(Shape::kind).collect::<BTreeSet<Kind>>());
     assert_eq!(kinds.map(|found| found.len()), Ok(3));
-    assert!(Samples::any::<Unbuildable>().is_err());
+    assert!(Drawn::<Unbuildable>::any().samples().is_err());
 }

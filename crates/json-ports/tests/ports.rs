@@ -1,10 +1,20 @@
 use file_ports::Text;
-use json_ports::{Fields, Foreign, Grammar, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Switch, Unread};
+use json_ports::{Fields, Foreign, Grammar, Json, Lenient, Ours, Provenance, Raw, Switch, Unread};
+use test_failure::{Failed, Passed};
+use toml_derive::Configured;
+use toml_ports::Configured;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {
     name: Text,
     at: Text,
+}
+
+#[derive(Configured, serde::Deserialize, Debug)]
+#[configured("lines.toml")]
+struct Lines {
+    written: Text,
+    line: Line,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -26,69 +36,66 @@ impl Grammar for Lone {
     }
 }
 
-impl Line {
-    const WRITTEN: &'static str = r#"{"name":"a line","at":"seven"}"#;
-
-    fn said() -> Line {
-        Line { name: Text::from("a line"), at: Text::from("seven") }
-    }
-
-    fn read(text: &Text) -> Result<Line, JsonFailure> {
-        Json::read(text)
-    }
-}
-
 #[test]
-fn a_value_reads_back_from_the_json_it_is_written_as_compactly_or_prettily() {
-    let written = Json::Compact.written(&Line::said()).map_err(|unwritten| unwritten.to_string());
-    let pretty = Json::Pretty.written(&Line::said());
-    assert_eq!(written, Ok(Text::from(Line::WRITTEN)));
-    assert!(pretty.as_ref().is_ok_and(|shown| matches!(shown.as_ref().as_bytes(), [.., b'\n'])));
-    assert!(Line::read(&Text::from(Line::WRITTEN)).is_ok_and(|read| read == Line::said()));
-    assert!(pretty.and_then(|shown| Line::read(&shown)).is_ok_and(|read| read == Line::said()));
+fn a_value_reads_back_from_the_json_it_is_written_as_compactly_or_prettily() -> Result<Passed, Failed> {
+    let Lines { written, line } = Lines::configured()?;
+    let pretty = Json::Pretty.written(&line)?;
+    Passed::all([
+        Passed::equal(&Json::Compact.written(&line)?, &written),
+        Passed::equal(&pretty.as_ref().as_bytes().last(), &Some(&b'\n')),
+        Passed::equal(&Json::read::<Line>(&written)?, &line),
+        Passed::equal(&Json::read::<Line>(&pretty)?, &line),
+    ])
 }
 
 #[test]
 fn json_that_names_no_value_of_the_read_type_is_refused_with_what_it_said() {
-    let lacking = Line::read(&Text::from(r#"{"name":"a line"}"#));
+    let lacking = Json::read::<Line>(&Text::from(r#"{"name":"a line"}"#));
     assert!(lacking.is_err_and(|unread| unread.to_string().contains("missing field")));
-    assert!(Line::read(&Text::from("[]")).is_err());
+    assert!(Json::read::<Line>(&Text::from("[]")).is_err());
 }
 
 #[test]
-fn a_stream_of_json_values_is_read_one_value_at_a_time() {
-    let stream = format!("{}\n{}\n", Line::WRITTEN, r#"{"name":"another","at":"eight"}"#);
+fn a_stream_of_json_values_is_read_one_value_at_a_time() -> Result<Passed, Failed> {
+    let Lines { written, line } = Lines::configured()?;
+    let stream = format!("{written}\n{}\n", r#"{"name":"another","at":"eight"}"#);
     let every = |text: &str| {
         Json::every::<Line>(&Text::from(text))
             .map(|read| read.map_err(|unread| unread.to_string()))
             .collect::<Result<Vec<Line>, String>>()
     };
     let another = Line { name: Text::from("another"), at: Text::from("eight") };
-    assert_eq!(every(&stream), Ok(vec![Line::said(), another]));
-    assert_eq!(every(""), Ok(Vec::new()));
-    assert!(every("[]").is_err());
+    Passed::all([
+        Passed::equal(&every(&stream), &Ok(vec![line, another])),
+        Passed::equal(&every(""), &Ok(Vec::new())),
+        Passed::equal(&every("[]").is_err(), &true),
+    ])
 }
 
 #[test]
-fn raw_fields_keep_their_json_until_a_reader_decodes_the_field_it_wants() {
-    let read = Json::read::<Fields>(&Text::from(r#"{"line":{"name":"a line","at":7},"spare":2}"#));
-    let written = read.and_then(|fields| Json::Compact.written(&fields.without(&Text::from("spare"))));
-    assert_eq!(written.map_err(|unread| unread.to_string()), Ok(Text::from(r#"{"line":{"name":"a line","at":7}}"#)));
-    let raw = Json::read::<Raw>(&Text::from(Line::WRITTEN));
-    let decoded = raw.and_then(|held| held.decoded::<Line>()).map_err(|unread| unread.to_string());
-    assert_eq!(decoded, Ok(Line::said()));
-    assert!(Json::read::<Raw>(&Text::from("7")).is_ok_and(|held| held.decoded::<Line>().is_err()));
+fn raw_fields_keep_their_json_until_a_reader_decodes_the_field_it_wants() -> Result<Passed, Failed> {
+    let Lines { written, line } = Lines::configured()?;
+    let fields = Json::read::<Fields>(&Text::from(r#"{"line":{"name":"a line","at":7},"spare":2}"#))?;
+    let without = Json::Compact.written(&fields.without(&Text::from("spare")))?;
+    let numbered = Json::read::<Raw>(&Text::from("7"))?;
+    Passed::all([
+        Passed::equal(&without, &Text::from(r#"{"line":{"name":"a line","at":7}}"#)),
+        Passed::equal(&Json::read::<Raw>(&written)?.decoded::<Line>()?, &line),
+        Passed::equal(&numbered.decoded::<Line>().is_err(), &true),
+    ])
 }
 
 #[test]
-fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not() {
-    let read = |text: &str| Json::read::<Lenient<Line>>(&Text::from(text)).map_err(|unread| unread.to_string());
-    let known = read(Line::WRITTEN);
-    let unknown = read("[1, 2]");
-    assert_eq!(known.as_ref().map(|lenient| lenient.read().cloned()), Ok(Some(Line::said())));
-    assert_eq!(unknown.as_ref().map(|lenient| lenient.read().cloned()), Ok(None));
-    assert_eq!(known.map(Result::<Line, Unread>::from), Ok(Ok(Line::said())));
-    assert_eq!(unknown.map(Result::<Line, Unread>::from), Ok(Err(Unread)));
+fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not() -> Result<Passed, Failed> {
+    let Lines { written, line } = Lines::configured()?;
+    let known = Json::read::<Lenient<Line>>(&written)?;
+    let unknown = Json::read::<Lenient<Line>>(&Text::from("[1, 2]"))?;
+    Passed::all([
+        Passed::equal(&known.read(), &Some(&line)),
+        Passed::equal(&unknown.read(), &None),
+        Passed::equal(&Result::<Line, Unread>::from(known), &Ok(line.clone())),
+        Passed::equal(&Result::<Line, Unread>::from(unknown), &Err(Unread)),
+    ])
 }
 
 #[test]

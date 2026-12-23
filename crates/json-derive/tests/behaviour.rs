@@ -24,14 +24,8 @@ struct Numbered(Count);
 struct Writing;
 
 impl Writing {
-    const WRITTEN: &'static str = r#"{"word":"a line","at":7}"#;
-
     fn written(line: &Line) -> Result<Shown, JsonFailure> {
         Json::Compact.written(line).map(|written| Shown::new(written.to_string()))
-    }
-
-    fn line() -> Line {
-        Line { word: Word::new(String::from("a line")), at: Count::new(7) }
     }
 
     fn from<Origin, Value: Provenance<Origin = Origin>>(value: Value) -> Value {
@@ -41,8 +35,9 @@ impl Writing {
 
 #[test]
 fn a_type_derived_ours_is_written_as_json_by_a_port_that_only_writes_what_we_wrote() {
-    let written = Writing::written(&Writing::from::<Ours, Line>(Writing::line()));
-    let said = Shown::new(String::from(Writing::WRITTEN));
+    let line = Line { word: Word::new(String::from("a line")), at: Count::new(7) };
+    let written = Writing::written(&Writing::from::<Ours, Line>(line));
+    let said = Shown::new(String::from(r#"{"word":"a line","at":7}"#));
     assert!(written.is_ok_and(|shown| shown == said));
 }
 

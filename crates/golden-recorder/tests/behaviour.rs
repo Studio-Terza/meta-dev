@@ -1,34 +1,53 @@
 use dispatch_derive::Built;
 use dispatch_ports::{Built, Call, Ran};
-use file_ports::{Location, Text};
+use file_ports::{Joint, Text};
 use golden_recorder::{Record, Records};
 use json_ports::Json;
 use scratch_ports::Scratch;
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
+use toml_derive::Configured;
+use toml_ports::Configured;
 
 #[derive(Built)]
 #[built("golden-recorder")]
 struct Recorder;
 
+#[derive(Configured, Debug, serde::Deserialize)]
+#[configured("log.toml")]
+struct Log {
+    old: Text,
+    opening: Text,
+    ending: Text,
+    said: Text,
+    timeout: Timeout,
+    record: Record,
+    stray: Record,
+}
+
+impl Log {
+    fn told(&self, logged: &Record) -> Result<Text, Failed> {
+        let spoken = Json::Compact.written(logged)?;
+        Ok(Joint::Run.joining([&self.opening, &spoken, &self.ending]))
+    }
+}
+
 #[test]
 fn the_recorder_writes_only_the_records_in_a_test_log_and_says_how_many() -> Result<Passed, Failed> {
+    let log = Log::configured()?;
     let scratch = Scratch::made()?;
-    let standing = Location::from("goldens/g.txt");
-    let _old = scratch.holding(&standing, &Text::from("old\n"))?;
-    let record = Record { path: standing, text: Text::from("shown\n") };
-    let stray = Record { path: Location::from("nowhere/g.txt"), ..record.clone() };
-    let told = |logged: &Record| -> Result<Text, Failed> {
-        let spoken = Json::Compact.written(logged)?;
-        Ok(Text::new(format!("running 1 test\nError: golden-differs\n{spoken}\n{{\"path\": 1}}\nnoise\n")))
-    };
+    let _old = scratch.holding(&log.record.path, &log.old)?;
     let recorded = |logged: &Record| -> Result<Ran, Failed> {
-        let call = Call::new(Text::from("golden-recorder"), Vec::new(), scratch.root(), Timeout::new(60));
-        Ok(Recorder.ran(call.fed(told(logged)?))?)
+        let call = Call::new(Recorder::built(), Vec::new(), scratch.root(), log.timeout);
+        Ok(Recorder.ran(call.fed(log.told(logged)?))?)
     };
-    let refused = matches!(recorded(&stray)?, Ran::Failed(printed, _complained) if printed == Text::default());
-    Passed::equal(
-        &(Records::from(&told(&record)?), recorded(&record)?, refused),
-        &(Records::from(vec![record]), Ran::Succeeded(Text::from("recorded 1 goldens\n")), true),
-    )
+    let printed = match recorded(&log.stray)? {
+        Ran::Failed(printed, _complained) => Some(printed),
+        Ran::Succeeded(_) | Ran::Overdue => None,
+    };
+    Passed::all([
+        Passed::equal(&Records::from(&log.told(&log.record)?), &Records::from(vec![log.record.clone()])),
+        Passed::equal(&recorded(&log.record)?, &Ran::Succeeded(log.said.clone())),
+        Passed::equal(&printed, &Some(Text::default())),
+    ])
 }

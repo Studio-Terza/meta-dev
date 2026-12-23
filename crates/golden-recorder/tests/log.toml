@@ -1,0 +1,13 @@
+old = "old\n"
+opening = "running 1 test\nError: golden-differs\n"
+ending = "\n{\"path\": 1}\nnoise\n"
+said = "recorded 1 goldens\n"
+timeout = 60
+
+[record]
+path = "goldens/g.txt"
+text = "shown\n"
+
+[stray]
+path = "nowhere/g.txt"
+text = "shown\n"

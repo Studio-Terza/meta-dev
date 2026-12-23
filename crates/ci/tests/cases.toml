@@ -1,7 +1,13 @@
 # Each case runs ci in process on its arguments, with `heard` as the world's recorded answers in the
 # order ci asks: each file it reads, each program it runs and each file it writes. It expects ci's exit
 # code, the start of its standard output and error, and the whole text of every file it writes in
-# `written` or appends in `appended`.
+# `written` or appends in `appended`. `refused` is what the built binary itself refuses.
+
+[refused]
+arguments = ["unknown"]
+directory = "."
+timeout = 60
+err = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]

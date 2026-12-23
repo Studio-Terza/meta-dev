@@ -1,0 +1,7 @@
+library = "held/src/lib.rs"
+gone = "held/src/gone.rs"
+said = "pub struct Held;\n"
+undecoded = [240, 159]
+given = "nowhere"
+root = "held"
+unfound = "cannot read nowhere: entity not found"

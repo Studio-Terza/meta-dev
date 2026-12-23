@@ -5,15 +5,14 @@ use port_core::Serve;
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Unspanned, Wall};
 
-const SECOND: i64 = 1_000_000_000;
-
 #[test]
 fn walls_measure_never_negative_spans_that_add() {
-    let [early, late] = [2, 5].map(|seconds| Wall::new(seconds * SECOND));
+    let second = 1_000_000_000;
+    let [early, late] = [2, 5].map(|seconds| Wall::new(seconds * second));
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
     assert_eq!(spans.map(Duration::from), [3000, 0, 3040].map(Duration::from_millis));
-    assert_eq!("2.5".parse::<Elapsed>().map(|span| Wall::default().after(span)), Ok(Wall::new(5 * SECOND / 2)));
+    assert_eq!("2.5".parse::<Elapsed>().map(|span| Wall::default().after(span)), Ok(Wall::new(5 * second / 2)));
     assert_eq!("-1".parse::<Elapsed>(), Err(Unspanned));
 }
 
@@ -39,10 +38,11 @@ fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
 
 #[test]
 fn a_deadline_is_pending_before_its_timeout_and_passed_from_it_on() {
-    let start = Wall::new(100 * SECOND);
+    let second = 1_000_000_000;
+    let start = Wall::new(100 * second);
     let deadline = Deadline::after(start, Timeout::new(60));
-    let at = [59, 60, 61].map(|seconds| deadline.due(Wall::new((100 + seconds) * SECOND)));
-    let left = [0, 59, 60, 61].map(|seconds| deadline.left(Wall::new((100 + seconds) * SECOND)));
+    let at = [59, 60, 61].map(|seconds| deadline.due(Wall::new((100 + seconds) * second)));
+    let left = [0, 59, 60, 61].map(|seconds| deadline.left(Wall::new((100 + seconds) * second)));
     assert_eq!(at, [Due::Pending, Due::Passed, Due::Passed]);
     assert_eq!(left.map(|span| Duration::from(span).as_secs()), [60, 1, 0, 0]);
     assert_eq!(start.after(Elapsed::from(Duration::MAX)), Wall::new(i64::MAX));
@@ -57,10 +57,11 @@ fn a_span_is_within_its_timeout_until_the_timeout_is_reached_and_passed_from_it_
 
 #[test]
 fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_passed() {
-    let start = Wall::new(100 * SECOND);
+    let second = 1_000_000_000;
+    let start = Wall::new(100 * second);
     let deadline = Deadline::after(start, Timeout::new(90));
     let cut =
-        [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), Timeout::new(60)));
+        [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * second), Timeout::new(60)));
     assert_eq!(
         cut.map(|slice| slice.map(|span| Duration::from(span).as_secs())),
         [Some(60), Some(60), Some(59), Some(1), None, None]

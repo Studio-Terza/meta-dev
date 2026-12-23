@@ -22,8 +22,12 @@ json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
 serde.workspace = true
+test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 
 [lints]
 workspace = true

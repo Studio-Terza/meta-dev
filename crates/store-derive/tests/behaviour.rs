@@ -1,5 +1,3 @@
-use std::fmt::Debug;
-
 use file_ports::Text;
 use newtype::{Checked, Wrapping};
 use newtype_derive::Newtype;
@@ -55,10 +53,6 @@ impl Checked for Task {
 }
 
 impl Spelled {
-    fn of<Row: Debug>(prepared: &Prepared<Row>) -> Text {
-        Text::told(&format_args!("{prepared:?}"))
-    }
-
     fn read(task: Text) -> Result<Task, ColumnFailure> {
         OverrunRow::from_raw(OverrunRowRaw { task }).map(|row| row.task)
     }
@@ -67,17 +61,17 @@ impl Spelled {
 #[test]
 fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
     let named = Task::try_new(Text::from("a worker"));
-    let prepared = named.map(|task| Spelled::of(&OverrunRow { task }.prepared()));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains("OR IGNORE INTO overruns (task)")));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.to_string().contains(r#"Text("a worker")"#)));
+    let prepared = named.map(|task| format!("{:?}", OverrunRow { task }.prepared()));
+    assert!(prepared.as_ref().is_ok_and(|shown| shown.contains("OR IGNORE INTO overruns (task)")));
+    assert!(prepared.as_ref().is_ok_and(|shown| shown.contains(r#"Text("a worker")"#)));
 }
 
 #[test]
 fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() {
     let read: Prepared<OverrunRow> = OverrunTasks.prepared();
-    let shown = Spelled::of(&read);
-    assert!(shown.to_string().contains("SELECT"));
-    assert!(shown.to_string().contains("arguments: []"));
+    let shown = format!("{read:?}");
+    assert!(shown.contains("SELECT"));
+    assert!(shown.contains("arguments: []"));
 }
 
 #[test]

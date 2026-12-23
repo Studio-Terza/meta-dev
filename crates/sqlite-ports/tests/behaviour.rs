@@ -97,13 +97,21 @@ struct Place {
     directory: Scratch,
 }
 
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+enum Named {
+    #[display(".meta/design.sqlite")]
+    Store,
+    #[display("s")]
+    Session,
+}
+
 impl Place {
     fn new() -> Result<Place, Failed> {
         Ok(Place { directory: Scratch::made()? })
     }
 
     fn store(&self) -> Location {
-        self.directory.root().join(".meta").join("design.sqlite")
+        self.directory.root().join(&Text::told(&Named::Store))
     }
 
     fn shards(&self) -> Result<Vec<Location>, Failed> {
@@ -124,7 +132,7 @@ impl Place {
     }
 
     fn cursor(store: &Sqlite<Disk>) -> Result<Cursor, Failed> {
-        Ok(store.ask(Reading(SessionCursors))?.resuming(&SessionId::try_new(Text::from("s"))?))
+        Ok(store.ask(Reading(SessionCursors))?.resuming(&SessionId::try_new(Text::told(&Named::Session))?))
     }
 }
 

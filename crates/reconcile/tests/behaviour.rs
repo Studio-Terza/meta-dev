@@ -1,4 +1,5 @@
-use std::time::Duration;
+use std::fmt::Display;
+use std::str::FromStr;
 
 use design_ports::Versioned;
 use file_ports::{Location, Text};
@@ -8,7 +9,9 @@ use grammar::Grammar;
 use number_ports::{Count, Ordinal};
 use reconcile::{Cause, Checkout, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
 use test_failure::{Drawn, Failed, Passed, Pattern};
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, Minutes};
+use toml_derive::Configured;
+use toml_ports::Configured;
 use variant_ports::Enumerated;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,20 +46,61 @@ struct Ran {
 #[derive(Debug)]
 struct Plans;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
 struct Lanes<T> {
     one: T,
     two: T,
 }
 
+#[derive(Debug, serde::Deserialize)]
+struct Heads<T> {
+    old: T,
+    new: T,
+    other: T,
+}
+
+#[derive(Configured, Debug, serde::Deserialize)]
+#[configured("fixtures.toml")]
+struct Named {
+    main: Text,
+    moved: Text,
+    heads: Heads<Text>,
+    updated: Lanes<Text>,
+    merged: Lanes<Text>,
+    branches: Lanes<Text>,
+    drawn: Sampled,
+    spelled: Spellings,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Sampled {
+    ages: Vec<Minutes>,
+    openings: Count,
+    runs: Count,
+    placed: Count,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Spellings {
+    sha: Pattern,
+    repository: Pattern,
+    branch: Pattern,
+}
+
 #[derive(Debug)]
 struct Fixtures {
-    heads: [CommitSha; 3],
+    heads: Heads<CommitSha>,
     main: CommitSha,
     moved: CommitSha,
     updated: Lanes<CommitSha>,
     merged: Lanes<CommitSha>,
     branches: Lanes<Branch>,
+}
+
+impl Lanes<Text> {
+    fn parsed<Held: FromStr<Err: Display>>(&self) -> Result<Lanes<Held>, Failed> {
+        Ok(Lanes { one: self.one.as_ref().parse()?, two: self.two.as_ref().parse()? })
+    }
 }
 
 impl<T> Lanes<T> {
@@ -93,23 +137,20 @@ impl Ran {
 
 impl Fixtures {
     fn new() -> Result<Fixtures, Failed> {
-        let sha = |spelled: String| -> Result<CommitSha, Failed> { Ok(spelled.parse::<CommitSha>()?) };
-        let marked = |mark: char| -> Result<Lanes<CommitSha>, Failed> {
-            Ok(Lanes { one: sha(format!("{mark}{:039x}", 1_u8))?, two: sha(format!("{mark}{:039x}", 2_u8))? })
-        };
-        let branch = |named: &str| named.parse::<Branch>();
+        let Named { main, moved, heads: Heads { old, new, other }, updated, merged, branches, .. } =
+            Named::configured()?;
         Ok(Fixtures {
-            heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
-            main: sha(format!("a{:039x}", 1_u8))?,
-            moved: sha(format!("a{:039x}", 2_u8))?,
-            updated: marked('b')?,
-            merged: marked('c')?,
-            branches: Lanes { one: branch("graph/one")?, two: branch("graph/two")? },
+            heads: Heads { old: old.as_ref().parse()?, new: new.as_ref().parse()?, other: other.as_ref().parse()? },
+            main: main.as_ref().parse()?,
+            moved: moved.as_ref().parse()?,
+            updated: updated.parsed()?,
+            merged: merged.parsed()?,
+            branches: branches.parsed()?,
         })
     }
 
     fn placed<Held>(&self, lane: Lane, head: Head, built: impl FnOnce(PullNumber, Branch, CommitSha) -> Held) -> Held {
-        let [old, new, other] = self.heads;
+        let Heads { old, new, other } = self.heads;
         let sha = match head {
             Head::Old => old,
             Head::New => new,
@@ -150,7 +191,7 @@ impl Fixtures {
     }
 
     fn checkout(&self, lane: Lane, at: Head) -> Checkout {
-        let path = Location::from(format!("wt-{lane:?}-{at:?}"));
+        let path = Location::from(&Text::told(&Placed { lane, head: at }));
         self.placed(lane, at, |_number, branch, head| Checkout { path, branch, head })
     }
 
@@ -243,7 +284,7 @@ impl Plans {
 }
 
 impl Ran {
-    fn any() -> Drawn<Ran> {
+    fn any(ages: Vec<Minutes>) -> Drawn<Ran> {
         let attempts = [Ordinal::default(), Ordinal::default().next()];
         Drawn::of((
             Drawn::chosen(Lane::every()),
@@ -251,20 +292,16 @@ impl Ran {
             Drawn::chosen(Workflow::every()),
             Drawn::chosen(attempts.to_vec()),
             Drawn::chosen(Status::every()),
-            Drawn::chosen(Ran::ages()),
+            Drawn::chosen(ages),
         ))
-        .mapped(|(lane, head, workflow, attempt, status, since)| Ran {
+        .mapped(|(lane, head, workflow, attempt, status, age)| Ran {
             lane,
             head,
             workflow,
             attempt,
             status,
-            since,
+            since: Elapsed::from(age),
         })
-    }
-
-    fn ages() -> Vec<Elapsed> {
-        [0, 5, 19, 20, 25, 30].map(|count| Elapsed::from(Duration::from_mins(count))).to_vec()
     }
 }
 
@@ -275,45 +312,45 @@ impl Opening {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(derive_more::Display, Clone, Copy, Debug)]
+#[display("wt-{lane:?}-{head:?}")]
 struct Placed {
     lane: Lane,
     head: Head,
 }
 
 impl Placed {
-    fn some() -> Drawn<Vec<Placed>> {
+    fn any() -> Drawn<Placed> {
         Drawn::of((Drawn::chosen(Lane::every()), Drawn::chosen(Head::every())))
             .mapped(|(lane, head)| Placed { lane, head })
-            .many(Count::new(2))
     }
 }
 
 #[test]
 fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    let Named { spelled: Spellings { sha, repository, branch }, .. } = Named::configured()?;
     Passed::all([
-        Passed::spelled::<CommitSha>(Pattern::new("[0-9a-f]{40}")),
-        Passed::spelled::<Repository>(Pattern::new(
-            "[A-Za-z0-9_-]{1,8}/[A-Za-z0-9_-]{1,8}(\\.[A-Za-z0-9_-]{1,4}){0,2}",
-        )),
-        Passed::spelled::<Branch>(Pattern::new("[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}")),
+        Passed::spelled::<CommitSha>(&sha),
+        Passed::spelled::<Repository>(&repository),
+        Passed::spelled::<Branch>(&branch),
     ])
 }
 
 #[test]
 fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<Passed, Failed> {
+    let Named { drawn: Sampled { ages, openings: most, runs: ran, placed: standing }, .. } = Named::configured()?;
+    let fixtures = Fixtures::new()?;
     let cases = Drawn::of((
-        Opening::any().many(Count::new(2)),
-        Ran::any().many(Count::new(7)),
-        Drawn::<bool>::any(),
-        Placed::some(),
-        Placed::some(),
+        Opening::any().many(most),
+        Ran::any(ages).many(ran),
+        Drawn::chosen(vec![fixtures.main, fixtures.moved]),
+        Placed::any().many(standing),
+        Placed::any().many(standing),
     ));
-    Passed::always(&cases, |(openings, runs, current, landings, checkouts)| {
-        let fixtures = Fixtures::new()?;
+    Passed::always(&cases, |(openings, runs, installed, landings, checkouts)| {
         let seen = fixtures.observed(&openings, &runs);
         let observed = Observed {
-            installed: Versioned::read(&Text::told(if current { &fixtures.main } else { &fixtures.moved })),
+            installed: Versioned::read(&Text::told(&installed)),
             landed: landings.iter().map(|placed| fixtures.landed(placed.lane, placed.head)).collect(),
             checkouts: checkouts.iter().map(|placed| fixtures.checkout(placed.lane, placed.head)).collect(),
             ..seen

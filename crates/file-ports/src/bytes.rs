@@ -3,7 +3,8 @@ use std::str::Utf8Error;
 
 use crate::Text;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(transparent)]
 pub struct Bytes(Vec<u8>);
 
 impl Bytes {

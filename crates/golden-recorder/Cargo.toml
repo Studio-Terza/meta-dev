@@ -32,6 +32,8 @@ dispatch-ports = { path = "../dispatch-ports" }
 scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
+toml-derive = { path = "../toml-derive" }
+toml-ports = { path = "../toml-ports" }
 
 [lints]
 workspace = true

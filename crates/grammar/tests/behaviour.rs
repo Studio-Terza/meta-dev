@@ -7,7 +7,7 @@ use file_ports::{Joint, Location, Text};
 use grammar::Grammar;
 use grammar::bare::Bare;
 use grammar::detail::{Cited, Delivery};
-use grammar::git::{Blames, Hunks, Range, Worktree, Worktrees};
+use grammar::git::{Blames, Hunks, Range, Worktrees};
 use grammar::github::{Remote, Slug};
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::memory::{Citations, Memory};
@@ -17,7 +17,7 @@ use grammar::prose::{Length, Prose};
 use grammar::report::{BranchName, JobLink};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
-use grammar::shell::{Plain, Ran, Reach, Target};
+use grammar::shell::{Plain, Ran, Reach};
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
@@ -31,22 +31,18 @@ struct Goldens;
 
 #[test]
 fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed> {
+    let [lines, cited, branches, ranges] = [
+        "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?",
+        "[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}",
+        "[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}",
+        "[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}",
+    ]
+    .map(|pattern| Pattern::new(Text::from(pattern)));
     Passed::all([
-        Passed::read(
-            Pattern::new(
-                "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?",
-            ),
-            |text| SpecLine::read(text).map(|line| Text::told(&line)),
-        ),
-        Passed::read(Pattern::new("[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}"), |text| {
-            Cited::read(text).map(|cited| Text::told(&cited))
-        }),
-        Passed::read(Pattern::new("[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}"), |text| {
-            BranchName::read(text).map(|branch| Text::told(&branch))
-        }),
-        Passed::read(Pattern::new("[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}"), |text| {
-            Range::read(text).map(|range| Text::told(&range))
-        }),
+        Passed::read(&lines, |text| SpecLine::read(text).map(|line| Text::told(&line))),
+        Passed::read(&cited, |text| Cited::read(text).map(|read| Text::told(&read))),
+        Passed::read(&branches, |text| BranchName::read(text).map(|branch| Text::told(&branch))),
+        Passed::read(&ranges, |text| Range::read(text).map(|range| Text::told(&range))),
     ])
 }
 
@@ -111,45 +107,63 @@ struct Texts {
     paths: Vec<Text>,
 }
 
-#[derive(Debug)]
-struct Said;
+#[derive(derive_more::Display, Debug)]
+#[display("{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended} {unruled} {interpreted} {merges}")]
+struct Said {
+    spoken: Vec<Text>,
+    pushed: Vec<Text>,
+    branched: Vec<Text>,
+    edits: Vec<Text>,
+    named: Vec<Text>,
+    ended: Text,
+    unruled: Count,
+    interpreted: Count,
+    merges: Count,
+}
 
-impl Said {
-    fn plain(plain: &Plain) -> Text {
-        let spoken: Vec<Text> = plain.ran().iter().map(Said::ran).collect();
-        let pushed: Vec<String> = plain.pushes().iter().map(|pushed| pushed.made(|at| format!("{at:?}"))).collect();
-        let branched: Vec<String> =
-            plain.branched().iter().map(|branched| format!("{} {:?}", branched.branch, branched.directory)).collect();
-        let edits: Vec<String> =
-            plain.edits().iter().map(|edited| edited.made(|edit, at| format!("{edit:?} {at:?}"))).collect();
-        let named: Vec<String> = plain.named().iter().map(Target::to_string).collect();
-        plain.ending(|ended| {
-            Text::told(&format_args!(
-                "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended:?} {:?} {:?} {:?}",
-                plain.unruled().len(),
-                plain.interpreted().len(),
-                plain.merges().len()
-            ))
-        })
-    }
+#[derive(derive_more::Display, Debug)]
+#[display("{_0:?}")]
+struct Shown<Held>(Held);
 
-    fn ran(ran: &Ran) -> Text {
-        Text::told(&format_args!("{} {:?}", ran.program, ran.said(Text::clone)))
-    }
+#[derive(derive_more::Display, Debug)]
+#[display("{_0} {_1:?}")]
+struct Beside<First, Second>(First, Second);
 
-    fn worktree(worktree: &Worktree) -> Text {
-        worktree.made(|path, head, branch| {
-            Text::told(&format_args!("{path} {head:?} {:?}", branch.map(ToString::to_string)))
-        })
+impl From<&Plain> for Said {
+    fn from(plain: &Plain) -> Said {
+        let (spoken, branched) = (plain.ran(), plain.branched());
+        Said {
+            spoken: spoken.iter().map(|ran| Text::told(&Beside(&ran.program, ran.said(Text::clone)))).collect(),
+            pushed: plain.pushes().iter().map(|pushed| pushed.made(|at| Text::told(&Shown(at)))).collect(),
+            branched: branched.iter().map(|made| Text::told(&Beside(&made.branch, &made.directory))).collect(),
+            edits: plain
+                .edits()
+                .iter()
+                .map(|edited| edited.made(|edit, at| Text::told(&Beside(Shown(edit), at))))
+                .collect(),
+            named: plain.named().iter().map(Text::told).collect(),
+            ended: plain.ending(|ended| Text::told(&Shown(ended))),
+            unruled: Count::of(plain.unruled()),
+            interpreted: Count::of(plain.interpreted()),
+            merges: Count::of(plain.merges()),
+        }
     }
 }
 
 #[derive(Debug)]
 struct Lexed<'texts, Named>(Named, &'texts [Text]);
 
+#[derive(derive_more::Display, Debug)]
+#[display("{named} {text:?}: {read}")]
+struct Line<'texts, Named, Spelled> {
+    named: Named,
+    text: &'texts Text,
+    read: Spelled,
+}
+
 impl<Named: Display> Lexed<'_, Named> {
     fn shown<Spelled: Display>(&self, read: impl Fn(&Text) -> Spelled) -> impl Iterator<Item = Text> {
-        self.1.iter().map(move |text| Text::told(&format_args!("{} {text:?}: {}", self.0, read(text))))
+        self.1.iter().map(move |text| Text::told(&Line { named: &self.0, text, read: read(text) }))
     }
 }
 
@@ -220,11 +234,18 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         )
         .chain(Lexed("plain parts", &texts.shell).shown(|text| {
             let read = Plain::read(text, Reach::Plain);
-            format!("{:?}", read.as_ref().map(Said::plain).map_err(ToString::to_string))
+            format!("{:?}", read.as_ref().map(|plain| Text::told(&Said::from(plain))).map_err(ToString::to_string))
         }))
         .chain(Lexed("worktrees", &texts.worktrees).shown(|text| {
             let worktrees = Worktrees::read(text);
-            let listed: Vec<Text> = worktrees.iter().flat_map(Worktrees::listed).map(Said::worktree).collect();
+            let each = worktrees.iter().flat_map(Worktrees::listed);
+            let listed: Vec<Text> = each
+                .map(|held| {
+                    held.made(|path, head, branch| {
+                        Text::told(&Beside(Beside(path, head), branch.map(|named| Text::told(&named))))
+                    })
+                })
+                .collect();
             format!("{listed:?}")
         }))
         .chain(Lexed("prose", &texts.prose).shown(|text| {
