@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use dispatch_ports::{Printed, Ran};
+use dispatch_ports::Ran;
 use failure_derive::Embedded;
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
     Absent, Aged, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Statement, Tail, Tape, Unlock, Unstored, Word,
-    Write, Written,
+    Make, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Statement, Tail, Tape, Unlock, Unstored, Write,
+    Written,
 };
 use newtype_derive::Newtype;
 use number_ports::Count;
@@ -71,7 +71,7 @@ impl Answers {
     }
 
     fn at() -> Result<Wall, Failed> {
-        Wall::read(START).ok_or("the start is not a time".into())
+        Ok(START.parse()?)
     }
 
     fn written() -> Commit {
@@ -79,10 +79,10 @@ impl Answers {
     }
 }
 
-impl Edge<Word> for Opened {
+impl Edge<Text> for Opened {
     type Next = Shut;
 
-    fn take(self, _: Word) -> Shut {
+    fn take(self, _: Text) -> Shut {
         Shut { turns: Turns::new(self.turns.0.saturating_add(1)) }
     }
 }
@@ -193,7 +193,7 @@ fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched
     let file = File::new(Location::from("/w/a.log"));
     let tail = Tail(file.clone(), Size::new(8), Timeout::new(3));
     let tailed = tail.heard(&answers.tailed, at);
-    let spans = |aged: Aged| aged.made(|born, touched| [born, touched].map(|held| Duration::from(held).as_secs()));
+    let spans = |aged: Aged| [aged.born, aged.touched].map(|held| Duration::from(held).as_secs());
     let aged = tailed.as_ref().map(|read| spans(read.aged));
     Passed::all([
         Passed::equal(&tail.asked(at), &Asked::Tailed(file, Size::new(8), Timeout::new(3))),
@@ -213,11 +213,11 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Pass
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let spawn = |named: &str| Spawn {
-        program: Program::new("cargo".to_owned()),
-        arguments: vec![Word::new(named.to_owned())],
+        program: Text::from("cargo"),
+        arguments: vec![Text::from(named)],
         directory: File::new(Location::from("/w")),
     };
-    let printing = ["one", "two"].map(|said| Ok(Ran::Succeeded(Printed::new(said.to_owned()))));
+    let printing = ["one", "two"].map(|said| Ok(Ran::Succeeded(Text::from(said))));
     let ran = Answered::Ran(Elapsed::default(), printing.to_vec());
     let spawned = spawn("test").heard(&answers.after, at);
     let fanned = Fanned(vec![spawn("one"), spawn("two")]).heard(&ran, at);
@@ -227,21 +227,15 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Pass
     };
     let printed: Vec<Result<Ran, Refusal>> = fanned.iter().map(|each| each.ran.clone()).collect();
     Passed::all([
-        Passed::equal(&spawned.ran, &Ok(Ran::Succeeded(Printed::default()))),
+        Passed::equal(&spawned.ran, &Ok(Ran::Succeeded(Text::default()))),
         Passed::equal(&Duration::from(spawned.took).as_secs(), &5),
         Passed::equal(&spawned.ended, &at),
         Passed::equal(
             &words,
             &vec![String::from("+4294967295 cargo one in /w\n"), String::from("+4294967295 cargo two in /w\n")],
         ),
-        Passed::equal(
-            &printed,
-            &vec![
-                Ok(Ran::Succeeded(Printed::new("one".to_owned()))),
-                Ok(Ran::Succeeded(Printed::new("two".to_owned()))),
-            ],
-        ),
-        Passed::equal(&ran.ran(), &Some(&Ran::Succeeded(Printed::new("one".to_owned())))),
+        Passed::equal(&printed.as_slice(), &printing.as_slice()),
+        Passed::equal(&ran.ran(), &Some(&Ran::Succeeded(Text::from("one")))),
         Passed::equal(&answers.written.ran(), &None),
         Passed::equal(&Duration::from(spawn("test").heard(&answers.written, at).took).as_secs(), &0),
     ])
@@ -319,7 +313,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 #[test]
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Passed, Failed> {
     let key = Named::new("a-worker".to_owned());
-    let said = || Word::new("said".to_owned());
+    let said = || Text::from("said");
     let mut opening = Opening::default();
     let unheld = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
     let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns: Turns::new(2) });

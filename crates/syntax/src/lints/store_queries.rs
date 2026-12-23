@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::mem;
 
+use file_ports::Text;
 use pipeline::Measure;
 
 use crate::hooks::{Descent, Hooks};
@@ -11,12 +12,12 @@ use crate::source::Source;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub(crate) struct QueryFacts {
-    pub queries: BTreeSet<String>,
+    pub queries: BTreeSet<Text>,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct StoreQueries {
-    queries: BTreeSet<String>,
+    queries: BTreeSet<Text>,
 }
 
 impl QueryFacts {

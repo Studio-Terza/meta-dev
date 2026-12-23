@@ -1,4 +1,4 @@
-Refused
+Failed
 --- out
 --- err
 cannot parse src/bad.rs:1: cannot parse string into token stream

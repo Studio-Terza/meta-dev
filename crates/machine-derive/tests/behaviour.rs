@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use dispatch_ports::{Printed, Ran};
+use dispatch_ports::Ran;
 use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
@@ -113,11 +113,11 @@ impl Said {
     const START: &'static str = "2026-12-12T00:00:00Z";
 
     fn at() -> Option<Wall> {
-        Wall::read(Said::START)
+        Said::START.parse().into_iter().next()
     }
 
     fn read(text: &Text) -> Answered {
-        Answered::Filed(Ok(Bytes::from(text.read())))
+        Answered::Filed(Ok(Bytes::from(text)))
     }
 
     fn reading() -> Reading {
@@ -129,7 +129,7 @@ impl Said {
     }
 
     fn ran() -> Answered {
-        Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Printed::new(String::from("said hello"))))])
+        Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Text::from("said hello")))])
     }
 
     fn played(answers: &[Answered]) -> Option<Played<Result<Text, Refusal>>> {
@@ -142,13 +142,13 @@ fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
     let asked = Said::at().map(|now| Said::echoed().asked(now));
     let words = match asked {
         Some(Asked::Ran(calls)) => {
-            calls.first().map(|call| call.made(|program, arguments| (program.to_owned(), arguments.to_vec())))
+            calls.first().map(|call| call.made(|program, arguments, _fed| (program.clone(), arguments.to_vec())))
         }
         _unran => None,
     };
     let heard = Said::at().map(|now| Said::echoed().heard(&Said::ran(), now));
-    assert_eq!(words, Some((String::from("echo"), vec![String::from("said"), String::from("hello")])));
-    assert_eq!(heard, Some(Some(Ran::Succeeded(Printed::new(String::from("said hello"))))));
+    assert_eq!(words, Some((Text::from("echo"), vec![Text::from("said"), Text::from("hello")])));
+    assert_eq!(heard, Some(Some(Ran::Succeeded(Text::from("said hello")))));
 }
 
 #[test]
@@ -188,8 +188,8 @@ fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
     let key = Named::new(String::from("a worker"));
     let _placed = <Opening as Keyed<Shut, Named>>::placed(&mut opening, key, Shut { turns: Turns::new(4) });
     let written = Json::Compact.written(&opening).map_err(|unwritten| unwritten.to_string());
-    let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
-    assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
+    let read = written.as_ref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
+    assert_eq!(written, Ok(Text::from(r#"{"held":[{"shut":{"turns":4}}]}"#)));
     assert_eq!(read, Ok(Ok(opening)));
 }
 

@@ -1,14 +1,14 @@
 mod ignored;
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
 use std::{io, thread};
 use test_failure::{Drawn, Failed, Passed, Scratch};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Part, Renaming, Rooting, Size, Stamp,
-    Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Moment, Naming, Part, Renaming, Rooting,
+    Size, Text,
 };
 use invariants::Ignoring;
 
@@ -35,7 +35,7 @@ impl Checks {
         assert_eq!(files.write(&at("note.txt"), Bytes::from("written"))?, note);
         assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
-        assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
+        assert_eq!(files.read_text(&at("note.txt"))?, Text::from("written"));
         files.append(&at("log.txt"), &Bytes::from("one "))?;
         files.append(&at("log.txt"), &Bytes::from("two"))?;
         assert_eq!(files.read_text(&at("log.txt"))?, Text::new("one two".to_owned()));
@@ -57,7 +57,7 @@ impl Checks {
         };
         let [real, dotted] = thread::scope(|scope| scope.spawn(resolved).join())
             .ignoring(Ignored::Panicked)
-            .unwrap_or_else(|| Err(FileFailure::Failed(io::Error::from(io::ErrorKind::Other))))?;
+            .unwrap_or_else(|| Err(FileFailure::from(io::ErrorKind::Other)))?;
         assert_eq!(dotted, real);
         let absent = at("absent.txt");
         let missing = [
@@ -78,7 +78,7 @@ impl Checks {
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
         let here = files.canonical(&at("here.txt"))?;
         Passed::all([
-            Passed::equal(&here.name(Naming::Whole), &Some(OsStr::new("here.txt"))),
+            Passed::equal(&here.name(Naming::Whole), &Some(Location::from("here.txt"))),
             Batches::on(files, &root.join("batch")),
         ])
     }
@@ -112,31 +112,20 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<Passe
     let relative = Location::from("crates/ci");
     let winding = Location::from("/w/crates/../ci");
     let here = Location::from("./crates/../ci");
-    let parts: Vec<String> = here.components().map(|part| format!("{part:?}")).collect();
-    let ancestors: Vec<String> = base.ancestors().map(|above| above.display().to_string()).collect();
+    let parts: Vec<Part> = here.components().collect();
+    let ancestors: Vec<Location> = base.ancestors().collect();
+    let named = |name: &str| Part::Named(Location::from(name));
     Passed::all([
-        Passed::equal(&path.parent().map(|above| above.display().to_string()), &Some(String::from("/w/crates/ci/src"))),
+        Passed::equal(&path.parent(), &Some(Location::from("/w/crates/ci/src"))),
         Passed::equal(&Location::from("/").parent(), &None),
-        Passed::equal(&path.to_str(), &Some("/w/crates/ci/src/mutants.rs")),
-        Passed::equal(path.to_string_lossy().as_ref(), "/w/crates/ci/src/mutants.rs"),
+        Passed::equal(path.to_string().as_str(), "/w/crates/ci/src/mutants.rs"),
+        Passed::equal(&parts, &vec![Part::Current, named("crates"), Part::Up, named("ci")]),
+        Passed::equal(&winding.normalized().to_string(), &String::from("/w/ci")),
+        Passed::equal(&here.normalized().to_string(), &String::from("ci")),
+        Passed::equal(&winding.components().collect::<Location>().to_string(), &String::from("/w/crates/../ci")),
+        Passed::equal(&ancestors, &["/w/crates", "/w", "/"].map(Location::from).to_vec()),
         Passed::equal(
-            &parts,
-            &vec![
-                String::from("Current"),
-                String::from("Named(\"crates\")"),
-                String::from("Up"),
-                String::from("Named(\"ci\")"),
-            ],
-        ),
-        Passed::equal(&winding.normalized().display().to_string(), &String::from("/w/ci")),
-        Passed::equal(&here.normalized().display().to_string(), &String::from("ci")),
-        Passed::equal(
-            &winding.components().map(Part::spelled).collect::<Location>().display().to_string(),
-            &String::from("/w/crates/../ci"),
-        ),
-        Passed::equal(&ancestors, &vec![String::from("/w/crates"), String::from("/w"), String::from("/")]),
-        Passed::equal(
-            &path.strip_prefix(&base).map(|inside| inside.display().to_string()).map_err(|outside| outside.to_string()),
+            &path.strip_prefix(&base).map(|inside| inside.to_string()).map_err(|outside| outside.to_string()),
             &Ok(String::from("ci/src/mutants.rs")),
         ),
         Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
@@ -148,30 +137,26 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<Passe
 #[test]
 fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Passed, Failed> {
     let path = Location::from(String::from("/w/crates/ci/src/mutants.rs"));
-    let named = |naming| path.name(naming).map(|part| part.to_string_lossy().into_owned());
-    let renamed = |renaming| path.renamed(renaming).display().to_string();
+    let named = |naming| path.name(naming).map(|part| part.to_string());
+    let renamed = |renaming: fn(Text) -> Renaming, said: &str| path.renamed(&renaming(Text::from(said))).to_string();
     Passed::all([
         Passed::equal(&named(Naming::Whole), &Some(String::from("mutants.rs"))),
         Passed::equal(&named(Naming::Stem), &Some(String::from("mutants"))),
         Passed::equal(&named(Naming::Extension), &Some(String::from("rs"))),
-        Passed::equal(&renamed(Renaming::Extension("json")), &String::from("/w/crates/ci/src/mutants.json")),
-        Passed::equal(&renamed(Renaming::AddedExtension("bak")), &String::from("/w/crates/ci/src/mutants.rs.bak")),
-        Passed::equal(&renamed(Renaming::Suffix("-old")), &String::from("/w/crates/ci/src/mutants.rs-old")),
-        Passed::equal(&Location::new(OsString::from("/w")).display().to_string(), &String::from("/w")),
-        Passed::equal(&Location::from(OsString::from("/w")).display().to_string(), &String::from("/w")),
+        Passed::equal(&renamed(Renaming::Extension, "json"), &String::from("/w/crates/ci/src/mutants.json")),
+        Passed::equal(&renamed(Renaming::AddedExtension, "bak"), &String::from("/w/crates/ci/src/mutants.rs.bak")),
+        Passed::equal(&renamed(Renaming::Suffix, "-old"), &String::from("/w/crates/ci/src/mutants.rs-old")),
+        Passed::equal(&Location::from(OsString::from("/w")), &Location::from("/w")),
         Passed::equal(&Size::from(&Bytes::from("abcd")), &Size::new(4)),
     ])
 }
 
 #[test]
-fn a_failure_gives_back_its_error() {
-    let missing = io::Error::from(FileFailure::from(io::Error::from(io::ErrorKind::NotFound)));
-    let denied = io::Error::from(FileFailure::from(io::Error::from(io::ErrorKind::PermissionDenied)));
-    assert_eq!((missing.kind(), denied.kind()), (io::ErrorKind::NotFound, io::ErrorKind::PermissionDenied));
-    assert_eq!(
-        FileFailure::from(io::Error::from(io::ErrorKind::NotFound)).to_string(),
-        io::Error::from(io::ErrorKind::NotFound).to_string()
-    );
+fn a_failure_says_what_its_error_says_and_only_an_absent_file_is_missing() {
+    let kinds = [io::ErrorKind::NotFound, io::ErrorKind::PermissionDenied];
+    let failures = kinds.map(|kind| FileFailure::from(io::Error::from(kind)));
+    assert_eq!(failures.each_ref().map(ToString::to_string), kinds.map(|kind| io::Error::from(kind).to_string()));
+    assert!(matches!(failures, [FileFailure::Missing(_), FileFailure::Failed(_)]));
 }
 
 #[test]
@@ -189,8 +174,7 @@ fn absent_holds_nothing_and_takes_nothing() {
     assert!(matches!(Absent.canonical(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.stamps(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.touched(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.retouch(path, SystemTime::UNIX_EPOCH), Err(FileFailure::Missing(_))));
+    assert!(matches!(Absent.retouch(path, Moment::from(SystemTime::UNIX_EPOCH)), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
     assert_eq!(Absent.kind(path), Kind::Missing);
@@ -213,30 +197,14 @@ fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Resu
 }
 
 #[test]
-fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Passed, Failed> {
-    let scratch = Scratch::made()?;
-    let written = scratch.root().join("touched.txt");
-    Disk.write(&written, Bytes::from("now"))?;
-    let touched = Disk.touched(&written)?;
-    let stamps = Disk.stamps(&written)?;
-    let gap = Duration::from_secs(90);
-    let since = [touched, touched + gap, touched - gap].map(|now| stamps.since(Stamp::Touched, now));
-    let absent = Checks::named(&Disk.touched(&scratch.root().join("absent.txt")));
-    Passed::equal(
-        &(touched > Written::after(), since, absent.as_str()),
-        &(true, [Duration::default(), gap, Duration::default()], "missing"),
-    )
-}
-
-#[test]
 fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let written = scratch.root().join("aged.txt");
     let filed = Disk.write(&written, Bytes::from("aged"))?;
-    let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
+    let then = Moment::from(SystemTime::UNIX_EPOCH + Duration::from_hours(24));
     let retouched = Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&scratch.root().join("absent.txt"), then));
-    Passed::equal(&(retouched, Disk.touched(&written)?, absent.as_str()), &(filed, then, "missing"))
+    Passed::equal(&(retouched, Disk.stamps(&written)?.touched, absent.as_str()), &(filed, then, "missing"))
 }
 
 #[test]
@@ -274,8 +242,8 @@ struct Written;
 impl Written {
     const AFTER: Duration = Duration::from_hours(490_896);
 
-    fn after() -> SystemTime {
-        SystemTime::UNIX_EPOCH + Written::AFTER
+    fn after() -> Moment {
+        Moment::from(SystemTime::UNIX_EPOCH + Written::AFTER)
     }
 }
 
@@ -284,29 +252,10 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
     let scratch = Scratch::made()?;
     let written = scratch.root().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
-    let stamped = [Disk.stamps(&written), Disk.stamps(&scratch.root().join("absent.txt"))];
-    let dated = |stamps: &Stamps| {
-        [Stamp::Born, Stamp::Touched].map(|stamp| stamps.since(stamp, Written::after()) == Duration::default())
-    };
-    let missing = matches!(stamped.get(1), Some(Err(FileFailure::Missing(_))));
-    let held = match stamped.first() {
-        Some(Ok(stamps)) => Some(dated(stamps)),
-        Some(Err(_unstamped)) => None,
-        None => None,
-    };
-    Passed::equal(&(held, missing), &(Some([true, true]), true))
-}
-
-#[test]
-fn the_span_since_a_stamp_is_never_negative() -> Result<Passed, Failed> {
-    let born = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
-    let touched = born + Duration::from_hours(12);
-    let stamps = Stamps::new(born, touched);
-    let since = [touched, touched + Duration::from_hours(3), born].map(|now| stamps.since(Stamp::Touched, now));
-    Passed::equal(
-        &(since, stamps.since(Stamp::Born, touched)),
-        &([Duration::default(), Duration::from_hours(3), Duration::default()], Duration::from_hours(12)),
-    )
+    let stamps = Disk.stamps(&written)?;
+    let absent = Checks::named(&Disk.stamps(&scratch.root().join("absent.txt")));
+    let dated = [stamps.born, stamps.touched].map(|moment| moment > Written::after());
+    Passed::equal(&(dated, absent.as_str()), &([true, true], "missing"))
 }
 
 struct Tails;

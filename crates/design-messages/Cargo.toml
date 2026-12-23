@@ -11,6 +11,7 @@ doctest = false
 bench = false
 
 [dependencies]
+file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 grammar = { path = "../grammar" }
 json-derive = { path = "../json-derive" }
@@ -30,7 +31,6 @@ transcript-ports = { path = "../transcript-ports" }
 
 [dev-dependencies]
 failure-derive = { path = "../failure-derive" }
-file-ports = { path = "../file-ports" }
 machine = { path = "../machine" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }

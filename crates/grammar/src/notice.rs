@@ -1,90 +1,70 @@
+use file_ports::Text;
 use invariants::Ignoring;
 use json_derive::Foreign;
-use logos::{Lexer, Logos};
+use logos::Logos;
 
 use crate::{Grammar, Unlexed, Unread, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Piece<'text> {
-    #[regex("<task-id>[^<]+</task-id>", Piece::inner)]
-    Task(&'text str),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Piece {
+    #[regex("<task-id>[^<]+</task-id>", |lexer| {
+        let closing = lexer.slice().len().saturating_sub("</task-id>".len());
+        lexer.slice().get("<task-id>".len()..closing).map(Text::from)
+    })]
+    Task(Text),
     #[regex("[^<]+")]
     Other,
     #[token("<")]
     Open,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stem<'text> {
-    Background(&'text str),
-    Teammate(Named<'text>),
-    Plain(&'text str),
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Stem {
+    Background(Text),
+    Teammate(Named),
+    Plain(Text),
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Backgrounded<'text> {
-    #[regex("agent-a[0-9a-f]{16}", |lexer| lexer.slice().get(Stem::AGENT..))]
-    Id(&'text str),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Backgrounded {
+    #[regex("agent-a[0-9a-f]{16}", |lexer| lexer.slice().get("agent-".len()..).map(Text::from))]
+    Id(Text),
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Teamed<'text> {
-    #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", Stem::teammate)]
-    Named(Named<'text>),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Teamed {
+    #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", |lexer| {
+        let hashed = lexer.slice().len().saturating_sub("-0123456789abcdef".len());
+        let id = lexer.slice().get("agent-".len()..).map(Text::from);
+        let name = lexer.slice().get("agent-a".len()..hashed).map(Text::from);
+        id.zip(name).map(|(agent, called)| Named { id: agent, name: called })
+    })]
+    Named(Named),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Named<'text> {
-    id: &'text str,
-    name: &'text str,
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Unstepped {
+    #[regex("[^/]+", |lexer| Text::from(lexer.slice()), allow_greedy = true)]
+    Stem(Text),
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TaskNotice<'text>(&'text str);
-
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TaskFile<'text>(Stem<'text>);
-
-impl<'text> Piece<'text> {
-    const OPEN: usize = "<task-id>".len();
-    const CLOSE: usize = "</task-id>".len();
-
-    fn inner(lexer: &Lexer<'text, Piece<'text>>) -> Option<&'text str> {
-        let slice = lexer.slice();
-        slice.get(Self::OPEN..slice.len().saturating_sub(Self::CLOSE))
-    }
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Named {
+    id: Text,
+    name: Text,
 }
 
-impl<'text> Stem<'text> {
-    const AGENT: usize = "agent-".len();
-    const NAMED: usize = "agent-a".len();
-    const HASH: usize = "-0123456789abcdef".len();
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct TaskNotice(Text);
 
-    const DIRECTORY: char = '/';
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct TaskFile(Stem);
 
-    fn of(stem: &'text str) -> Option<Stem<'text>> {
-        let background =
-            Whole::exactly(stem).map(|[Backgrounded::Id(id)]: [Backgrounded<'text>; 1]| Stem::Background(id));
-        background
-            .or_else(|| Whole::exactly(stem).map(|[Teamed::Named(named)]: [Teamed<'text>; 1]| Stem::Teammate(named)))
-            .or_else(|| {
-                Some(stem).filter(|plain| !plain.is_empty() && !plain.contains(Stem::DIRECTORY)).map(Stem::Plain)
-            })
-    }
-
-    fn teammate(lexer: &Lexer<'text, Teamed<'text>>) -> Option<Named<'text>> {
-        let slice = lexer.slice();
-        let id = slice.get(Self::AGENT..)?;
-        let name = slice.get(Self::NAMED..slice.len().saturating_sub(Self::HASH))?;
-        Some(Named { id, name })
-    }
-}
-
-impl<'text> Grammar<'text> for TaskNotice<'text> {
+impl Grammar for TaskNotice {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<TaskNotice<'text>, Unread> {
-        Piece::lexer(text)
+    fn parsed(text: &Text) -> Result<TaskNotice, Unread> {
+        Piece::lexer(text.as_ref())
             .filter_map(|piece| piece.ignoring(Unlexed::NotThisGrammar))
             .find_map(|piece| match piece {
                 Piece::Task(task) => Some(TaskNotice(task)),
@@ -94,24 +74,29 @@ impl<'text> Grammar<'text> for TaskNotice<'text> {
     }
 }
 
-impl<'text> TaskNotice<'text> {
-    pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Held {
-        built(self.0)
+impl TaskNotice {
+    pub fn made<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
+        built(&self.0)
     }
 }
 
-impl<'text> Grammar<'text> for TaskFile<'text> {
+impl Grammar for TaskFile {
     type Unread = Unread;
 
-    fn parsed(stem: &'text str) -> Result<TaskFile<'text>, Unread> {
-        Stem::of(stem).map(TaskFile).ok_or(Unread)
+    fn parsed(stem: &Text) -> Result<TaskFile, Unread> {
+        let background = Whole::exactly(stem).map(|[Backgrounded::Id(id)]| Stem::Background(id));
+        background
+            .or_else(|| Whole::exactly(stem).map(|[Teamed::Named(named)]| Stem::Teammate(named)))
+            .or_else(|| Whole::exactly(stem).map(|[Unstepped::Stem(plain)]| Stem::Plain(plain)))
+            .map(TaskFile)
+            .ok_or(Unread)
     }
 }
 
-impl<'text> TaskFile<'text> {
+impl TaskFile {
     #[must_use]
-    pub fn ids(&self) -> [Option<&'text str>; 2] {
-        match self.0 {
+    pub fn ids(&self) -> [Option<&Text>; 2] {
+        match &self.0 {
             Stem::Background(id) | Stem::Plain(id) => [Some(id), None],
             Stem::Teammate(Named { id, name }) => [Some(id), Some(name)],
         }

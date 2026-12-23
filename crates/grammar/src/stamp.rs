@@ -1,8 +1,9 @@
+use file_ports::Text;
 use json_derive::Foreign;
 use logos::Logos;
 
 use crate::day::Lexeme as Dated;
-use crate::{Grammar, Unread, Whole};
+use crate::{Grammar, Prefixed, Unread, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Clock {
@@ -10,10 +11,10 @@ enum Clock {
     Time,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
 enum Hex {
-    #[regex("[0-9a-f]{8}")]
-    Head,
+    #[regex("[0-9a-f]{8}", |lexer| Text::from(lexer.slice()))]
+    Head(Text),
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,34 +23,32 @@ enum Groups {
     Tail,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stamp<'text> {
-    pub day: &'text str,
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    pub day: Text,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Short<'text> {
-    pub head: &'text str,
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Short {
+    pub head: Text,
 }
 
-impl<'text> Grammar<'text> for Stamp<'text> {
+impl Grammar for Stamp {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<Stamp<'text>, Unread> {
-        let prefixed = Whole::prefixed::<Dated>(text).ok_or(Unread)?;
-        let timed = prefixed.rest.is_empty() || Whole::exactly::<Clock, 1>(prefixed.rest).is_some();
-        let day = text.get(..text.len().checked_sub(prefixed.rest.len()).ok_or(Unread)?).ok_or(Unread)?;
+    fn parsed(text: &Text) -> Result<Stamp, Unread> {
+        let Prefixed { token: Dated::Day(day), rest } = Whole::prefixed(text).ok_or(Unread)?;
+        let timed = rest == Text::default() || Whole::exactly::<Clock, 1>(&rest).is_some();
         timed.then_some(Stamp { day }).ok_or(Unread)
     }
 }
 
-impl<'text> Grammar<'text> for Short<'text> {
+impl Grammar for Short {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<Short<'text>, Unread> {
-        let prefixed = Whole::prefixed::<Hex>(text).ok_or(Unread)?;
-        let grouped = prefixed.rest.is_empty() || Whole::exactly::<Groups, 1>(prefixed.rest).is_some();
-        let head = text.get(..text.len().checked_sub(prefixed.rest.len()).ok_or(Unread)?).ok_or(Unread)?;
+    fn parsed(text: &Text) -> Result<Short, Unread> {
+        let Prefixed { token: Hex::Head(head), rest } = Whole::prefixed(text).ok_or(Unread)?;
+        let grouped = rest == Text::default() || Whole::exactly::<Groups, 1>(&rest).is_some();
         grouped.then_some(Short { head }).ok_or(Unread)
     }
 }

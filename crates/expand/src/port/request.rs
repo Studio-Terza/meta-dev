@@ -120,7 +120,7 @@ impl Request {
             .iter()
             .find(|name| **name == Request::DIRECTORY)
             .ok_or_else(|| Error::new_spanned(fields, Request::UNPLACED))?;
-        let handed = |said: &Expr| quote!(.fed(::std::string::ToString::to_string(&(#said))));
+        let handed = |said: &Expr| quote!(.fed(::file_ports::Text::told(&(#said))));
         let shown = quote!(.printing(::dispatch_ports::Output::Inherited));
         let feeding = match (fed, lifetime) {
             (Some(said), Lifetime::Awaited) => handed(said),
@@ -136,9 +136,10 @@ impl Request {
         Ok(quote! {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
-                let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
+                let program = ::file_ports::Text::told(&(#program));
+                let words = vec![#(::file_ports::Text::told(&(#words))),*];
                 let timeout = #timeout;
-                ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), timeout)#feeding
+                ::dispatch_ports::Call::new(program, words,::core::clone::Clone::clone(directory), timeout)#feeding
             }
         })
     }
@@ -167,17 +168,17 @@ impl Answering {
             },
             Answering::Json(read) => Answered {
                 answer: quote!(::core::result::Result<#read, ::dispatch_ports::Unanswered<::json_ports::JsonFailure>>),
-                read: quote!(::json_ports::Json::read(#unrun.read()).map_err(::dispatch_ports::Unanswered::Unheard)),
+                read: quote!(::json_ports::Json::read(#unrun).map_err(::dispatch_ports::Unanswered::Unheard)),
             },
             Answering::Heard(read) => Answered {
                 answer: quote! {
                     ::core::result::Result<
                         #read,
-                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar<'static>>::Unread>,
+                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar>::Unread>,
                     >
                 },
                 read: quote! {
-                    <#read as ::json_ports::Grammar<'_>>::parsed(#unrun.read())
+                    <#read as ::json_ports::Grammar>::parsed(#unrun)
                         .map_err(::dispatch_ports::Unanswered::Unheard)
                 },
             },

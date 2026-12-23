@@ -1,5 +1,6 @@
 use std::{iter, slice};
 
+use file_ports::Text;
 use pipeline::{Frontier, Stepping, Walk as Stepped, Walked};
 
 use super::lexeme::Assigning;
@@ -21,7 +22,7 @@ enum Depth {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Assigned {
-    name: String,
+    name: Text,
     parts: Vec<Part>,
 }
 
@@ -144,11 +145,11 @@ struct Found {
 }
 
 impl Plain {
-    pub fn read(command: &str, reach: Reach) -> Result<Plain, Unreadable> {
+    pub fn read(command: &Text, reach: Reach) -> Result<Plain, Unreadable> {
         Plain::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach })
     }
 
-    fn scanned(command: &str, scope: Scope<'_>) -> Result<Plain, Unreadable> {
+    fn scanned(command: &Text, scope: Scope<'_>) -> Result<Plain, Unreadable> {
         Plain::walked(&Reading::simples(command, scope.reach)?, scope)
     }
 
@@ -176,7 +177,7 @@ impl Ran {
         let (head, rest) = run.split_first()?;
         let named = Target::of(head, assigned).resolved(|_unassigned| None).unwrap_or_else(|| head.text.clone());
         let program = match Pathed::last(&named) {
-            Some(Pathed::Base(base)) => base.to_owned(),
+            Some(Pathed::Base(base)) => base,
             Some(Pathed::Directory) | None => named,
         };
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
@@ -204,8 +205,8 @@ impl Target {
             Part::Text(written) => Whole::prefixed(written).map(|Prefixed { token: Joined::Repository, rest }| rest),
             Part::Variable(_) | Part::Opaque => None,
         }?;
-        let parts = iter::once(Part::Text(kept.to_owned())).chain(later.iter().cloned()).collect();
-        Some(Target { text: text.to_owned(), parts })
+        let parts = iter::once(Part::Text(kept)).chain(later.iter().cloned()).collect();
+        Some(Target { text, parts })
     }
 }
 
@@ -291,7 +292,7 @@ enum Placing {
 impl Word {
     fn placing(&self) -> Placing {
         let variable = matches!(self.parts.first(), Some(Part::Variable(_)));
-        let rooted = matches!(self.text.chars().next(), Some('/' | '~'));
+        let rooted = matches!(self.text.as_ref().chars().next(), Some('/' | '~'));
         if variable || rooted { Placing::Rooted } else { Placing::Loose }
     }
 }
@@ -312,12 +313,11 @@ impl Assigned {
             Part::Text(text) => Some(text),
             Part::Variable(_) | Part::Opaque => None,
         }?;
-        let prefixed: Prefixed<'_, Assigning<'_>> = Whole::prefixed(text)?;
-        let Assigning::Name(name) = prefixed.token;
-        let head = Some(prefixed.rest).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
-        let value = head.into_iter().chain(rest.iter().cloned());
-        let parts = value.flat_map(|part| Part::substituted(&part, earlier)).collect();
-        Some(Assigned { name: name.to_owned(), parts })
+        let Prefixed { token: Assigning::Name(name), rest: value } = Whole::prefixed(text)?;
+        let head = Some(value).filter(|spelled| *spelled != Text::default()).map(Part::Text);
+        let whole = head.into_iter().chain(rest.iter().cloned());
+        let parts = whole.flat_map(|part| Part::substituted(&part, earlier)).collect();
+        Some(Assigned { name, parts })
     }
 }
 
@@ -449,7 +449,7 @@ impl Found {
         Found { unruled: unruled.into_iter().collect(), ..Found::default() }
     }
 
-    fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
+    fn scripted(script: &Text, scope: Scope<'_>) -> Result<Found, Unreadable> {
         let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
         Ok(Found {
             unruled: plain.unruled,

@@ -7,7 +7,7 @@ use machine_derive::Request;
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = "cargo",
-    words("install", "--path", package.display(), "--locked", "--force", "--config", format!("env.DESIGN_HEAD=\"{head}\"")),
+    words("install", "--path", package, "--locked", "--force", "--config", format!("env.DESIGN_HEAD=\"{head}\"")),
     timeout = 1200,
     answer = ran,
 )]

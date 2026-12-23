@@ -1,16 +1,20 @@
-use dispatch_ports::{Printed, Ran, Unanswered};
-use file_ports::Location;
+use digest_ports::Unhexed;
+use dispatch_ports::{Ran, Unanswered};
+use file_ports::{Location, Naming, Text};
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, CheckedOutPull, ChecksList, ChecksWatch, Closed, ClosedPulls, CommitSha,
-    Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff,
-    PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus,
-    Standing, State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
+    Compare, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff, PullFiles,
+    PullHead, PullList, PullNumber, PullState, RecentRuns, Reference, RemoteHead, Repository, Run, RunList, RunStatus,
+    Standing, State, Unowned, Viewed, Workflow, Workflowed,
 };
 use git_ports::{Branch, Unbranched};
+use grammar::Grammar;
+use grammar::git::Hunks;
+use grammar::github::Remote;
 use json_ports::JsonFailure;
 use machine::{Answered, Asked, Request};
 use number_ports::{Amount, Unnumbered};
-use timer_ports::{Elapsed, Wall};
+use timer_ports::{Elapsed, Unstamped, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "89abcdef0123456789abcdef0123456789abcdef";
@@ -29,6 +33,8 @@ enum Unread {
     Number(#[from] Unnumbered),
     #[error(transparent)]
     Answer(#[from] Unanswered<JsonFailure>),
+    #[error(transparent)]
+    Unstamped(#[from] Unstamped),
     #[error("the fixtures name no {0}")]
     Absent(&'static str),
 }
@@ -42,15 +48,11 @@ struct Gh {
 
 impl Gh {
     fn of() -> Result<Gh, Unread> {
-        Ok(Gh {
-            repository: "Studio-Terza/meta-dev".parse()?,
-            directory: Location::from("/w"),
-            now: Wall::read(NOW).ok_or(Unread::Absent("hour the requests are made"))?,
-        })
+        Ok(Gh { repository: "Studio-Terza/meta-dev".parse()?, directory: Location::from("/w"), now: NOW.parse()? })
     }
 
     fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
-        let ran = Ran::Succeeded(Printed::new(printed.to_owned()));
+        let ran = Ran::Succeeded(Text::from(printed));
         asking.heard(&Answered::Ran(Elapsed::default(), vec![Ok(ran)]), self.now)
     }
 
@@ -90,31 +92,23 @@ impl Gh {
 
 #[test]
 fn a_repository_is_an_owner_and_a_name_however_it_is_read_and_it_shows_both() {
-    let checked = || -> Result<(), Unread> {
-        let read = Repository::remote("git@github.com:Studio-Terza/meta-dev.git");
-        let named = |repository: &Repository| repository.made(|owner, name| format!("{owner}/{name}"));
-        let spelled =
-            |text: &str| text.parse::<Repository>().map(|owned| owned.to_string()).map_err(|why| why.to_string());
-        let unowned = Err(String::from(
-            "a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too",
-        ));
-        assert_eq!(read.as_ref().map(named), Some(String::from("Studio-Terza/meta-dev")));
-        assert_eq!(spelled("Studio-Terza/meta-dev"), Ok(String::from("Studio-Terza/meta-dev")));
-        assert_eq!(
-            "o/n.rs".parse::<Repository>().map_err(|why| why.to_string()),
-            Ok(Repository::remote("https://github.com/o/n.rs").ok_or(Unread::Absent("slug of a remote url"))?)
-        );
-        assert_eq!(spelled("no-slash"), unowned);
-        assert_eq!(Repository::remote("git@example.com:o/n.git"), None);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+    let remote = |url: &str| Remote::read(&Text::from(url)).as_ref().map(Repository::from).map(|read| read.to_string());
+    let spelled = |text: &str| text.parse::<Repository>().map(|owned| owned.to_string()).map_err(|why| why.to_string());
+    let unowned = Err(String::from(
+        "a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too",
+    ));
+    assert_eq!(remote("git@github.com:Studio-Terza/meta-dev.git"), Some(String::from("Studio-Terza/meta-dev")));
+    assert_eq!(remote("https://github.com/o/n.rs"), Some(String::from("o/n.rs")));
+    assert_eq!(remote("git@example.com:o/n.git"), None);
+    assert_eq!(spelled("Studio-Terza/meta-dev"), Ok(String::from("Studio-Terza/meta-dev")));
+    assert_eq!(spelled("o/n.rs"), Ok(String::from("o/n.rs")));
+    assert_eq!(spelled("no-slash"), unowned);
 }
 
 #[test]
 fn a_check_name_is_one_or_more_letters_none_of_them_a_control_character() {
     let named =
-        |text: &str| CheckName::try_new(text.to_owned()).map(|read| read.to_string()).map_err(|why| why.to_string());
+        |text: &str| CheckName::try_new(Text::from(text)).map(|read| read.to_string()).map_err(|why| why.to_string());
     let unnamed = Err(String::from("a check name is blank or holds a control character"));
     assert_eq!(named("mutants"), Ok(String::from("mutants")));
     assert_eq!(named("the whole workspace builds"), Ok(String::from("the whole workspace builds")));
@@ -130,9 +124,8 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
         let spoken = "+60 gh pr diff 851 --repo Studio-Terza/meta-dev in /w\n";
         assert_eq!(gh.spoken(&asking), vec![String::from(spoken)]);
         let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
-        let read = gh.heard(&asking, printed).map(|diff| {
-            let hunks = diff.hunks();
-            hunks.read().iter().map(|hunk| hunk.made(|path, range| format!("{path} {range}"))).collect()
+        let read = gh.heard(&asking, printed).map(|hunks: Hunks| {
+            hunks.listed().iter().map(|hunk| hunk.made(|path, range| format!("{path} {range}"))).collect()
         });
         assert_eq!(read.map_err(|unheard| unheard.to_string()), Ok(vec![String::from("crates/one.rs 12,+7")]));
         Ok(())
@@ -156,9 +149,10 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         let branched = head.made(|branch, sha| format!("{branch} {sha}"));
         assert_eq!(branched, format!("architecture/own-tests {HEAD}"));
         assert_eq!(viewed.made(|sha, body| format!("{sha} {body}")), format!("{HEAD} spec: architecture#D10"));
-        assert_eq!(viewed.net(|path| path.contains("crates/").then_some(path.len())), Amount::new(7));
-        assert_eq!(viewed.net(|every| Some(every.len())), Amount::new(8));
-        assert_eq!(viewed.net(|none| none.contains("no such path").then_some(none.len())), Amount::default());
+        let named = |path: &Location, extension: &str| path.name(Naming::Extension) == Some(Location::from(extension));
+        assert_eq!(viewed.net(|path| named(path, "rs").then(|| path.clone())), Amount::new(7));
+        assert_eq!(viewed.net(|every| Some(every.clone())), Amount::new(8));
+        assert_eq!(viewed.net(|path| named(path, "none").then(|| path.clone())), Amount::default());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -195,8 +189,8 @@ fn every_pull_gh_listed_says_its_number_state_title_branch_and_first_body_line()
         let printed = r#"[{"number":851,"state":"OPEN","title":"own tests","headRefName":"architecture/own-tests","body":"spec: architecture#D10\n\nmore"},{"number":850,"state":"MERGED","title":"own crate","headRefName":"architecture/own-crate","body":""}]"#;
         let listed: Vec<Listed> = gh.heard(&asking, printed)?;
         let shown = |pull: &Listed| {
-            pull.made(|number, state, branch| {
-                format!("{number} {state:?} {} {} {:?}", pull.title(), branch.as_ref(), pull.summary())
+            pull.made(|number, state, title, branch| {
+                format!("{number} {state:?} {title} {branch} {:?}", pull.summary())
             })
         };
         assert_eq!(
@@ -206,7 +200,7 @@ fn every_pull_gh_listed_says_its_number_state_title_branch_and_first_body_line()
                 String::from("850 Merged own crate architecture/own-crate None"),
             ]
         );
-        let stated = listed.iter().map(|pull| pull.made(|_number, state, _branch| state));
+        let stated = listed.iter().map(|pull| pull.made(|_number, state, _title, _branch| state));
         assert_eq!(stated.collect::<Vec<PullState>>(), vec![PullState::Open, PullState::Merged]);
         Ok(())
     };
@@ -233,9 +227,7 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
             })
         };
         let ended = |pull: &Closed| {
-            pull.made(|number, branch, head, merged| {
-                format!("{number} {} {head} {:?}", branch.as_ref(), merged.is_some())
-            })
+            pull.made(|number, branch, head, merged| format!("{number} {branch} {head} {:?}", merged.is_some()))
         };
         assert_eq!(
             opened.iter().map(shown).collect::<Vec<String>>(),
@@ -277,7 +269,7 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
         let runs: Vec<Workflowed> = gh.heard(&asking, &printed)?;
         let shown = |held: &Workflowed| {
             held.made(|id, branch, head, workflow, attempt, _updated, status| {
-                format!("{id} {} {head} {workflow} {attempt} {status:?}", branch.as_ref())
+                format!("{id} {branch} {head} {workflow} {attempt} {status:?}")
             })
         };
         assert_eq!(
@@ -309,11 +301,8 @@ fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_says_each_message()
         let level = r#"{"commits":[]}"#;
         let compared = gh.heard(&asking, behind)?;
         let same = gh.heard(&asking, level)?;
-        let messages = |held: Compared| {
-            held.messages().iter().map(|message| AsRef::<str>::as_ref(message).to_owned()).collect::<Vec<String>>()
-        };
         assert_eq!([compared.standing(), same.standing()], [Standing::Behind, Standing::Level]);
-        assert_eq!(messages(compared), vec![String::from("a first commit"), String::from("a second commit")]);
+        assert_eq!(compared.messages(), ["a first commit", "a second commit"].map(Text::from));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -323,8 +312,11 @@ fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_says_each_message()
 fn the_head_of_a_remote_branch_is_the_oid_the_graph_named_or_nothing() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
-        let asking =
-            RemoteHead { branch: Gh::branch()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
+        let asking = RemoteHead {
+            reference: Reference::Topic(Gh::branch()?),
+            repository: gh.repository.clone(),
+            directory: gh.directory.clone(),
+        };
         let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{HEAD}"}}}}}}}}}}"#);
         let absent = r#"{"data":{"repository":{"ref":null}}}"#;
         let head: Found = gh.heard(&asking, &found)?;

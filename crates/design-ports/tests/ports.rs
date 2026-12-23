@@ -9,7 +9,7 @@ const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
 #[test]
 fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
     let agent = Agent::reconciling(Location::from("/w"), Location::from("/usr/bin:/bin"));
-    let listed = agent.listed().map(|text: Text| text.read().to_owned()).map_err(|unlisted| unlisted.to_string());
+    let listed = agent.listed().map(String::from).map_err(|unlisted| unlisted.to_string());
     let held = |fragment: &str| listed.as_ref().map(|shown| shown.contains(fragment)).map_err(ToString::to_string);
     assert_eq!(held("<key>Label</key>\n\t<string>design.reconcile</string>"), Ok(true));
     assert_eq!(held("<key>StartInterval</key>\n\t<integer>60</integer>"), Ok(true));
@@ -24,7 +24,7 @@ fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
 fn the_installed_head_is_the_commit_sha_design_version_printed_on_its_first_line() {
     let held = |spelled: &str| spelled.parse::<CommitSha>().map_err(|unhexed| unhexed.to_string());
     let read = |printed: &str, sha: &str| {
-        let installed = Versioned::parsed(printed).map_err(|unversioned| unversioned.to_string());
+        let installed = Versioned::parsed(&Text::from(printed)).map_err(|unversioned| unversioned.to_string());
         let wanted = held(sha)?;
         installed.map(|read| read == Versioned::new(wanted))
     };

@@ -1,3 +1,4 @@
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::path::WorkPath as Stepped;
 use json_derive::Ours;
@@ -96,7 +97,7 @@ pub(crate) struct Unspanned;
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-pub(crate) struct WorkPath(String);
+pub(crate) struct WorkPath(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error(
@@ -107,7 +108,7 @@ pub(crate) struct Unpathed;
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-pub(crate) struct Commit(String);
+pub(crate) struct Commit(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a commit is forty hexadecimal digits")]
@@ -149,7 +150,8 @@ impl Checked for Commit {
     type Error = Unhashed;
 
     fn checked(text: &Self::Inner) -> Result<Passed, Unhashed> {
-        let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() == Commit::DIGITS).then_some(Passed).ok_or(Unhashed)
+        let spelled: &str = text.as_ref();
+        let hexadecimal = spelled.chars().all(|letter| letter.is_ascii_hexdigit());
+        (hexadecimal && spelled.len() == Commit::DIGITS).then_some(Passed).ok_or(Unhashed)
     }
 }

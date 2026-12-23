@@ -1,29 +1,32 @@
-use std::io::{self, Read, Write};
+use std::io::{Read, Write};
 use std::iter;
-use std::process::{ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use file_ports::{Fault, Text};
 use invariants::Ignoring;
 use port_core::{Pass, Serve};
 use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::ignored::Ignored;
-use crate::shell::Output;
-use crate::{Call, Complained, DispatchFailure, Fan, Printed, Ran};
+use crate::{Call, DispatchFailure, Fan, Ran};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct SystemShell;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Exited(ExitStatus);
+
 #[derive(Debug)]
 struct Running {
-    pid: u32,
-    waiting: Receiver<io::Result<ExitStatus>>,
+    pid: Text,
+    waiting: Receiver<Result<Exited, Fault>>,
     deadline: Deadline,
-    reading: Option<JoinHandle<io::Result<String>>>,
-    complaining: Option<JoinHandle<io::Result<String>>>,
+    reading: Option<JoinHandle<Result<Text, Fault>>>,
+    complaining: Option<JoinHandle<Result<Text, Fault>>>,
 }
 
 #[derive(Debug)]
@@ -34,102 +37,51 @@ enum Launched {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Waited {
-    Exited(ExitStatus),
+    Exited(Exited),
     Overdue,
 }
 
 impl SystemShell {
-    const KILL: &'static str = "kill";
-    const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
-    const SLICE: Timeout = Timeout::new(60);
-
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
-        call.commanded(|output, mut command| match output {
-            Output::Captured => {
-                SystemShell::started(call, command.stdout(Stdio::piped()).stderr(Stdio::piped())).map(Launched::Running)
+        let mut child = Command::from(call).spawn().map_err(|refused| DispatchFailure::Spawn(Fault::from(refused)))?;
+        let pid = Text::told(&child.id());
+        match call.deadline(Wall::now()) {
+            None => Ok(Launched::Detached(Ran::Succeeded(pid))),
+            Some(deadline) => {
+                let fed = call.made(|_program, _arguments, fed| fed.cloned());
+                fed.zip(child.stdin.take()).map_or_default(|(input, mut stdin)| {
+                    thread::spawn(move || stdin.write_all(input.as_ref().as_bytes()).ignoring(Ignored::Unfed));
+                });
+                let reading = child.stdout.take().map(SystemShell::read);
+                let complaining = child.stderr.take().map(SystemShell::read);
+                let (sending, waiting) = mpsc::channel();
+                let mut waited = move || child.wait().map(Exited).map_err(Fault::from);
+                thread::spawn(move || sending.send(waited()).ignoring(Ignored::Unsent));
+                Ok(Launched::Running(Running { pid, waiting, deadline, reading, complaining }))
             }
-            Output::Inherited => {
-                let inherited = command.stdout(Stdio::inherit()).stderr(Stdio::inherit());
-                SystemShell::started(call, inherited).map(Launched::Running)
-            }
-            Output::Detached => SystemShell::detached(command).map(Launched::Detached),
-        })
+        }
     }
 
-    fn detached(mut command: Command) -> Result<Ran, DispatchFailure> {
-        let child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(DispatchFailure::Spawn)?;
-        Ok(Ran::Succeeded(Printed::new(child.id().to_string())))
-    }
-
-    fn started(call: &Call, command: &mut Command) -> Result<Running, DispatchFailure> {
-        let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
-        let mut child = command.stdin(input).spawn().map_err(DispatchFailure::Spawn)?;
-        call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
-        let reading = child.stdout.take().map(SystemShell::read);
-        let complaining = child.stderr.take().map(SystemShell::read);
-        let pid = child.id();
-        let (sending, waiting) = mpsc::channel();
-        thread::spawn(move || sending.send(child.wait()).ignoring(Ignored::Unsent));
-        let deadline = call.deadline(Wall::now());
-        Ok(Running { pid, waiting, deadline, reading, complaining })
-    }
-
-    fn fed(input: String, mut stdin: ChildStdin) {
-        thread::spawn(move || stdin.write_all(input.as_bytes()).ignoring(Ignored::Unfed));
-    }
-
-    fn read(mut stream: impl Read + Send + 'static) -> JoinHandle<io::Result<String>> {
+    fn read(mut stream: impl Read + Send + 'static) -> JoinHandle<Result<Text, Fault>> {
         thread::spawn(move || {
             let mut text = String::new();
-            stream.read_to_string(&mut text).map(|_read| text)
+            stream.read_to_string(&mut text)?;
+            Ok(Text::new(text))
         })
+    }
+
+    fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
+        match launched {
+            Launched::Running(running) => running.exited(),
+            Launched::Detached(ran) => Ok(ran),
+        }
     }
 
     fn awaited(launched: Vec<Result<Launched, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
         launched.into_iter().map(|started| started.and_then(SystemShell::finished)).collect()
     }
 
-    fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
-        match launched {
-            Launched::Running(running) => SystemShell::exited(running),
-            Launched::Detached(ran) => Ok(ran),
-        }
-    }
-
-    fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
-        match SystemShell::waited(&running.waiting, running.deadline)? {
-            Waited::Exited(status) => {
-                let printed = Printed::new(SystemShell::collected(running.reading.take())?);
-                let complained = Complained::new(SystemShell::collected(running.complaining.take())?);
-                Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
-            }
-            Waited::Overdue => Ok(Ran::Overdue),
-        }
-    }
-
-    fn waited(waiting: &Receiver<io::Result<ExitStatus>>, deadline: Deadline) -> Result<Waited, DispatchFailure> {
-        let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
-            .map_while(|now| deadline.slice(now, SystemShell::SLICE))
-            .find_map(|left| SystemShell::sliced(waiting, left));
-        heard.unwrap_or(Ok(Waited::Overdue))
-    }
-
-    fn sliced(waiting: &Receiver<io::Result<ExitStatus>>, left: Elapsed) -> Option<Result<Waited, DispatchFailure>> {
-        let slice = Duration::from(left).min(Duration::from(Elapsed::from(SystemShell::SLICE)));
-        match waiting.recv_timeout(slice) {
-            Ok(Ok(status)) => Some(Ok(Waited::Exited(status))),
-            Ok(Err(failure)) => Some(Err(DispatchFailure::Collect(failure))),
-            Err(RecvTimeoutError::Timeout) => None,
-            Err(RecvTimeoutError::Disconnected) => Some(Err(DispatchFailure::Unjoined)),
-        }
-    }
-
-    fn collected(reading: Option<JoinHandle<io::Result<String>>>) -> Result<String, DispatchFailure> {
+    fn collected(reading: Option<JoinHandle<Result<Text, Fault>>>) -> Result<Text, DispatchFailure> {
         let text = reading
             .map(|handle| handle.join().map_err(|_panicked| DispatchFailure::Unjoined))
             .transpose()?
@@ -140,26 +92,43 @@ impl SystemShell {
 }
 
 impl Running {
-    const REAPING: Timeout = Timeout::new(1);
-
-    fn slain(pid: u32) -> io::Result<ExitStatus> {
-        Command::new(SystemShell::KILL).args(SystemShell::SIGNAL).arg(format!("-{pid}")).stderr(Stdio::null()).status()
+    fn exited(mut self) -> Result<Ran, DispatchFailure> {
+        match self.waited()? {
+            Waited::Exited(Exited(status)) => {
+                let printed = SystemShell::collected(self.reading.take())?;
+                let complained = SystemShell::collected(self.complaining.take())?;
+                Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
+            }
+            Waited::Overdue => Ok(Ran::Overdue),
+        }
     }
 
-    fn alive(&self) -> Option<Waited> {
-        match self.waiting.recv_timeout(Duration::ZERO) {
-            Err(RecvTimeoutError::Timeout) => Some(Waited::Overdue),
-            Ok(..) | Err(RecvTimeoutError::Disconnected) => None,
+    fn waited(&self) -> Result<Waited, DispatchFailure> {
+        let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
+            .map_while(|now| self.deadline.slice(now, Timeout::new(60)))
+            .find_map(|slice| self.sliced(slice).transpose());
+        heard.unwrap_or(Ok(Waited::Overdue))
+    }
+
+    fn sliced(&self, slice: Elapsed) -> Result<Option<Waited>, DispatchFailure> {
+        match self.waiting.recv_timeout(Duration::from(slice)) {
+            Ok(Ok(exited)) => Ok(Some(Waited::Exited(exited))),
+            Ok(Err(failure)) => Err(DispatchFailure::Collect(failure)),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(DispatchFailure::Unjoined),
         }
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let signalled = self.alive().and_then(|_running| Running::slain(self.pid).ignoring(Ignored::Unsignalled));
-        let reaping = Duration::from(Elapsed::from(Running::REAPING));
+        let alive = matches!(self.waiting.recv_timeout(Duration::ZERO), Err(RecvTimeoutError::Timeout));
+        let group = format!("-{}", self.pid);
+        let mut killing = Command::new("kill");
+        killing.args(["-KILL", "--", &group]).stderr(Stdio::null());
+        let signalled = alive.then(|| killing.status().ignoring(Ignored::Unsignalled)).flatten();
         signalled.map_or_default(|_sent| {
-            self.waiting.recv_timeout(reaping).ignoring(Ignored::Unreaped);
+            self.waiting.recv_timeout(Duration::from_secs(1)).ignoring(Ignored::Unreaped);
         });
     }
 }

@@ -11,7 +11,6 @@ protocols = [
     "std::io::stdout",
     "std::io::stderr",
     "std::env::args_os",
-    "std::env::var_os",
     "std::env::vars_os",
 ]
 
@@ -21,16 +20,16 @@ doctest = false
 bench = false
 
 [dependencies]
+derive_more.workspace = true
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
-proptest.workspace = true
+pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 serde.workspace = true
-variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
 number-ports = { path = "../number-ports" }

@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 use std::ops::Deref;
 use std::sync::Arc;
 
+use file_ports::Location;
 use newtype_derive::{Display, Newtype};
 use proc_macro2::Ident;
 
@@ -20,6 +21,18 @@ impl Named {
 impl From<&str> for Named {
     fn from(spelled: &str) -> Named {
         Named(Shared(Arc::from(spelled)))
+    }
+}
+
+impl From<&Location> for Named {
+    fn from(path: &Location) -> Named {
+        Named(Shared(Arc::from(path.to_string())))
+    }
+}
+
+impl From<&Named> for Location {
+    fn from(named: &Named) -> Location {
+        Location::from(named.read())
     }
 }
 

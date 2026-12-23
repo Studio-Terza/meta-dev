@@ -4,8 +4,9 @@ mod agent;
 
 pub use agent::{Agent, AgentLoad, AgentUnload, Label, Unlisted};
 
-use file_ports::Location;
-use gh_ports::{CommitSha, Unhexed};
+use digest_ports::Unhexed;
+use file_ports::{Location, Text};
+use gh_ports::CommitSha;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
@@ -35,11 +36,11 @@ pub enum Unversioned {
     Unhexed(#[from] Unhexed),
 }
 
-impl Grammar<'_> for Versioned {
+impl Grammar for Versioned {
     type Unread = Unversioned;
 
-    fn parsed(printed: &str) -> Result<Versioned, Unversioned> {
+    fn parsed(printed: &Text) -> Result<Versioned, Unversioned> {
         let first = Lines::from(printed).into_iter().next().ok_or(Unversioned::Empty)?;
-        Ok(Versioned(first.parse()?))
+        Ok(Versioned(first.as_ref().parse()?))
     }
 }

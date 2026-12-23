@@ -1,21 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsStr;
+use std::vec::IntoIter;
 
 use json_derive::Ours;
 
-use console_ports::{Answer, Exit, Shown};
+use console_ports::{Answer, Exit};
 use file_ports::{Location, Part, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::lines::{Fields, Lines};
 use json_ports::Json;
-use machine::Word;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata, Reached};
 use crate::failure::Failure;
 use crate::kills::Mutant;
-use crate::named::{File, Row};
+use crate::named::{File, Unsplit};
 use crate::transform::{Filing, Outputs, Transform};
 use number_ports::Count;
 
@@ -71,11 +69,14 @@ struct Partition {
 }
 
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Scope(Vec<Word>);
+pub(crate) struct Scope(Vec<Text>);
 
-impl Scope {
-    pub(crate) fn words(&self) -> &[Word] {
-        &self.0
+impl IntoIterator for Scope {
+    type Item = Text;
+    type IntoIter = IntoIter<Text>;
+
+    fn into_iter(self) -> IntoIter<Text> {
+        self.0.into_iter()
     }
 }
 
@@ -179,9 +180,9 @@ impl Plan {
         let planning = Count::shared(Count::of(&selected), Plan::PER_SHARD);
         let shards = Shards::planned(&selected, planning);
         let lines = unselected.iter().map(|mutant| format!("{}\n", mutant.name));
-        let names = Text::new(lines.collect::<String>());
+        let names = Text::default().separating(lines);
         let planned = shards.written()?;
-        let output = Text::new(Shown::said(shards.output()?).read().to_owned());
+        let output = Text::told(&shards.output()?);
         let telling = Planned {
             changed: &changed,
             selected: &selected,
@@ -198,7 +199,7 @@ impl Plan {
 
 impl Listed {
     pub(crate) fn all(text: &Text) -> Result<Vec<Listed>, Failure> {
-        Ok(Json::first(text.read()).unwrap_or_else(|| Ok(Vec::new()))?)
+        Ok(Json::every(text).next().unwrap_or_else(|| Ok(Vec::new()))?)
     }
 }
 
@@ -212,7 +213,7 @@ impl Census {
     }
 
     pub(crate) fn said(&self) -> Result<Message, Failure> {
-        Json::Compact.written(self).map(Message::new).map_err(Failure::Unserialized)
+        Json::Compact.written(self).map(|said| Message::new(said.into())).map_err(Failure::Unserialized)
     }
 }
 
@@ -233,13 +234,7 @@ impl<'cone> Changed<'cone> {
     const TESTS: &'static str = "tests";
 
     fn read(numstat: &Text, metadata: &Metadata, cone: &'cone Reached) -> Result<Changed<'cone>, Failure> {
-        let paths: Vec<Location> = Lines::from(numstat.read())
-            .into_iter()
-            .map(|line| match Fields::from(line.as_str()).as_ref() {
-                [_, _, path] => Ok(Location::from(path.as_str())),
-                _ => Err(Failure::Numstat(Row::new(Text::new(line)))),
-            })
-            .collect::<Result<_, Failure>>()?;
+        let paths = Unsplit::paths(numstat)?;
         let inside = metadata.inside();
         let depended: BTreeMap<Crate, Root> = match cone {
             Reached::Every { .. } => BTreeMap::new(),
@@ -247,9 +242,9 @@ impl<'cone> Changed<'cone> {
                 depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
             }
         };
-        let tests = Part::Named(OsStr::new(Changed::TESTS));
+        let tests = Part::Named(Location::from(Changed::TESTS));
         let inside_tests = paths.iter().filter(|path| path.components().any(|part| part == tests));
-        let above = |path: &Location| path.components().take_while(|part| *part != tests).map(Part::spelled).collect();
+        let above = |path: &Location| path.components().take_while(|part| *part != tests).collect();
         let tested = inside_tests.map(|path| Root(above(path)));
         Ok(Changed { tested: tested.collect(), depended, cone })
     }
@@ -264,7 +259,7 @@ impl Changed<'_> {
             Reached::Crates { .. } => {
                 let tested = self.tested.iter().cloned().collect();
                 let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
-                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
+                Json::Compact.written(&picked).map(|said| Message::new(said.into())).map_err(Failure::Unserialized)
             }
         }
     }
@@ -293,12 +288,12 @@ impl Shards {
     }
 
     pub(crate) fn read(text: &Text) -> Result<Shards, Failure> {
-        Json::read(text.read()).map_err(Failure::Shards)
+        Json::read(text).map_err(Failure::Shards)
     }
 
     pub(crate) fn written(&self) -> Result<Text, Failure> {
         let listed = Json::Compact.written(self).map_err(Failure::Unserialized)?;
-        Ok(Text::new(format!("{listed}\n")))
+        Ok(Text::told(&format_args!("{listed}\n")))
     }
 
     pub(crate) fn scopes(&self, shard: Count) -> Option<&[Scope]> {
@@ -308,7 +303,7 @@ impl Shards {
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
         let indices: Vec<Count> = Count::of(&self.0).each().collect();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
-        let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
+        let value = OutputValue::try_new(String::from(listed)).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
@@ -363,7 +358,7 @@ impl Sharing {
         let scoped =
             [Sharing::PACKAGE, Sharing::TESTED].into_iter().flat_map(|flag| [String::from(flag), mutated.to_string()]);
         let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(scoped);
-        let scope = Scope::new(said.map(Word::new).collect());
+        let scope = Scope::new(said.map(Text::new).collect());
         Piece { scope, tally: Count::shared(*tally, *slices) }
     }
 }

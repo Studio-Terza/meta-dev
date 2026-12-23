@@ -804,9 +804,9 @@ link "https://github.com/o/n/actions/runs/1/job/2?pr=3": Some("2")
 link "/job/0": None
 link "https://github.com/o/n/actions/runs/4242": None
 link "": None
-path "crates/design/src/cli/request/findings.rs": Some("crates/design/src/cli/request/findings.rs")
-path "Cargo.toml": Some("Cargo.toml")
-path ".github/workflows/ci.yml": Some(".github/workflows/ci.yml")
+path "crates/design/src/cli/request/findings.rs": Some(Location("crates/design/src/cli/request/findings.rs"))
+path "Cargo.toml": Some(Location("Cargo.toml"))
+path ".github/workflows/ci.yml": Some(Location(".github/workflows/ci.yml"))
 path "crates/design/": None
 path "/crates/design/src/cli.rs": None
 path "crates/../outside.rs": None

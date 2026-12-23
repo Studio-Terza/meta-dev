@@ -1,12 +1,10 @@
 mod rerun;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::str::FromStr;
 
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{PullNumber, Repository};
@@ -48,10 +46,7 @@ struct Input {
     command: Option<ShellLine>,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Written(String);
-
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 enum Spawner {
     Claude,
@@ -90,7 +85,7 @@ enum Denial {
     #[strum(serialize = "Refused: a shell write or move onto the path below, which cannot be worked out (a variable \
                          that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute \
                          paths, or edit files with the Edit or Write tools.")]
-    Unresolved { written: Written },
+    Unresolved { written: Line },
     #[strum(serialize = "Refused: the merge of the pull request below names no repository it can read, so the gate \
                          cannot tell whose pull request it would check. Name it: gh pr merge <number> -R \
                          <owner>/<name>.")]
@@ -193,8 +188,8 @@ impl<'ground> Judging<'ground> {
     const REPOSITORY: &'static str = ".git";
 
     fn spawner(ran: &Ran) -> Option<Denial> {
-        let spawned = Spawner::from_str(ran.program()).ignoring(Ignored::Unplain)?;
-        Some(Denial::Unspawned(Line::new(spawned.to_string())))
+        let _spawner: Spawner = ran.program.as_ref().parse().ignoring(Ignored::Unplain)?;
+        Some(Denial::Unspawned(Line::new(ran.program.clone())))
     }
 
     fn plain(input: &Input) -> Option<Plain> {
@@ -223,13 +218,13 @@ impl<'ground> Judging<'ground> {
         let line = input.command.clone().unwrap_or_default();
         let plain = match line.plain(Reach::Plain) {
             Ok(plain) => plain,
-            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
+            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(Text::told(&unreadable)))),
         };
         let refused = plain
             .unruled()
             .first()
-            .map(|deletion| Denial::Unruled(Line::new(deletion.to_string())))
-            .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(program.to_string()))))
+            .map(|deletion| Denial::Unruled(Line::new(Text::told(deletion))))
+            .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(Text::told(program)))))
             .or_else(|| plain.ran().iter().find_map(Judging::spawner))
             .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)));
         let merging = || {
@@ -245,9 +240,9 @@ impl<'ground> Judging<'ground> {
 
     fn refusal(&self, edited: &Edited) -> Option<Denial> {
         edited.made(|edit, directory| {
-            let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
+            let unresolved = |written: &Target| Denial::Unresolved { written: Line::new(Text::told(written)) };
             match edit {
-                Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
+                Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(Text::told(editor)))),
                 Edit::Wrote(written) => match self.resolved(written, directory) {
                     Some(path) => {
                         self.repository(&path).map(|repository| Denial::Wrote(self.placed(&path, &repository)))

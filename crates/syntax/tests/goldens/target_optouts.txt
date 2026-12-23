@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 --- err
 every lib and bin target opts out of test, doctest and bench:

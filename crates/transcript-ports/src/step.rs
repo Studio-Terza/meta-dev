@@ -1,3 +1,4 @@
+use file_ports::Text;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
 use number_ports::Count;
@@ -5,19 +6,19 @@ use number_ports::Count;
 use crate::{Body, Instant, SessionId, Uuid};
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MessageId(String);
+pub struct MessageId(Text);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ToolUseId(String);
+pub struct ToolUseId(Text);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ModelName(String);
+pub struct ModelName(Text);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ToolName(String);
+pub struct ToolName(Text);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct WorkingDirectory(String);
+pub struct WorkingDirectory(Text);
 
 #[derive(
     Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
@@ -134,7 +135,7 @@ impl Tokens {
 }
 
 impl ToolName {
-    pub fn named<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
+    pub fn named<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
         built(&self.0)
     }
 }

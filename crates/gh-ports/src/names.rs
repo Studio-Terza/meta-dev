@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::github::{Remote, Slug};
 use newtype::{Checked, Passed};
@@ -14,7 +15,7 @@ pub struct RunId(Ordinal);
 
 #[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
-pub struct CheckName(String);
+pub struct CheckName(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a check name is blank or holds a control character")]
@@ -23,15 +24,9 @@ pub struct Unnamed;
 #[derive(derive_more::Display, Parsed, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[display("{owner}/{name}")]
 pub struct Repository {
-    owner: Owner,
-    name: Named,
+    owner: Text,
+    name: Text,
 }
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Owner(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Named(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
@@ -44,19 +39,20 @@ impl PullNumber {
 }
 
 impl Repository {
-    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Owner, &'held Named) -> Held) -> Held {
+    pub(crate) fn made<Held>(&self, built: impl FnOnce(&Text, &Text) -> Held) -> Held {
         built(&self.owner, &self.name)
-    }
-
-    #[must_use]
-    pub fn remote(url: &str) -> Option<Repository> {
-        Remote::read(url).map(|remote| remote.made(Repository::from))
     }
 }
 
-impl From<Slug<'_>> for Repository {
-    fn from(slug: Slug<'_>) -> Repository {
-        Repository { owner: Owner(slug.owner.to_owned()), name: Named(slug.name.to_owned()) }
+impl From<&Slug> for Repository {
+    fn from(slug: &Slug) -> Repository {
+        Repository { owner: slug.owner.clone(), name: slug.name.clone() }
+    }
+}
+
+impl From<&Remote> for Repository {
+    fn from(remote: &Remote) -> Repository {
+        remote.made(|slug| Repository::from(slug))
     }
 }
 
@@ -64,15 +60,16 @@ impl FromStr for Repository {
     type Err = Unowned;
 
     fn from_str(text: &str) -> Result<Repository, Unowned> {
-        Slug::read(text).map(Repository::from).ok_or(Unowned)
+        Slug::read(&Text::from(text)).as_ref().map(Repository::from).ok_or(Unowned)
     }
 }
 
 impl Checked for CheckName {
     type Error = Unnamed;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Unnamed> {
-        let named = text.chars().next().is_some() && text.chars().all(|letter| !letter.is_control());
+    fn checked(text: &Text) -> Result<Passed, Unnamed> {
+        let said = text.as_ref();
+        let named = !said.is_empty() && said.chars().all(|letter| !letter.is_control());
         named.then_some(Passed).ok_or(Unnamed)
     }
 }

@@ -1,32 +1,32 @@
-use std::ffi::{OsStr, OsString};
-use std::io::{self, Stderr, Stdout, stderr, stdin, stdout};
+use std::env::{args_os, vars_os};
+use std::io::{self, stderr, stdin, stdout};
 
-use crate::{Answer, Argument, Environment, Exit, Heard, Inherited, Variables};
+use file_ports::{Fault, Text};
+use invariants::Ignoring;
 use port_derive::Real;
+
+use crate::ignored::Ignored;
+use crate::{Answer, Argument, Environment, Exit, Flushed, Variable, Variables};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
 pub struct Process;
 
 impl Process {
-    pub fn stream<Ended>(respond: impl FnOnce(Vec<Argument>, &mut Stdout, &mut Stderr) -> Ended) -> Ended {
-        respond(Inherited.arguments(), &mut stdout(), &mut stderr())
-    }
-
-    pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> Exit {
-        Process::stream(|arguments, out, err| parse(arguments).written(out, err).made(|_shown, _complaint, code| code))
+    pub fn tell(answered: impl FnOnce(Vec<Argument>) -> Answer) -> Exit {
+        let arguments = args_os().skip(1).map(Argument::new).collect();
+        let answer = answered(arguments);
+        let written = answer.written(&mut stdout(), &mut stderr()).ignoring(Ignored::Unwritable);
+        written.map_or(Exit::Failed, |Flushed| answer.code)
     }
 }
 
 impl Environment for Process {
-    fn variable(&self, name: &OsStr) -> Option<OsString> {
-        Inherited.variable(name)
-    }
-
     fn variables(&self) -> Variables {
-        Inherited.variables()
+        let named = vars_os().map(|(name, value)| [name, value].map(Argument::new));
+        named.map(|[name, value]| Variable { name, value }).collect()
     }
 
-    fn input(&self) -> io::Result<Heard> {
-        io::read_to_string(stdin()).map(Heard::new)
+    fn input(&self) -> Result<Text, Fault> {
+        Ok(Text::new(io::read_to_string(stdin())?))
     }
 }

@@ -3,8 +3,9 @@ mod manifest;
 
 use std::sync::Arc;
 
-use file_ports::Location;
+use file_ports::{Location, Text};
 use invariants::Ignoring;
+use number_ports::Count;
 use toml_ports::Toml;
 
 use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
@@ -25,14 +26,16 @@ struct Listed {
 #[derive(Clone, Copy, Debug)]
 struct Lined<'text> {
     cargo: &'text Cargo,
-    text: &'text str,
+    text: &'text Text,
 }
 
 impl Workspace {
     pub(crate) fn found(tree: &Tree) -> Result<Workspace, Failure> {
         let Manifests { inside, above } = tree.manifests();
-        let read: Vec<Listed> =
-            inside.into_iter().map(|manifest| Workspace::listed(tree, manifest)).collect::<Result<_, _>>()?;
+        let read: Vec<Listed> = inside
+            .into_iter()
+            .filter_map(|manifest| tree.text(manifest).map(|text| Workspace::listed(tree, manifest, text)))
+            .collect::<Result<_, _>>()?;
         let outer = above.into_iter().filter_map(|manifest| {
             let cargo: Cargo = Toml::read(tree.text(manifest)?).ignoring(Ignored::Unparsed)?;
             Some(Manifest::new(Workspace::directory(manifest), &cargo))
@@ -49,13 +52,12 @@ impl Workspace {
         }
     }
 
-    fn listed(tree: &Tree, manifest: &Location) -> Result<Listed, Failure> {
-        let text = tree.text(manifest).unwrap_or_default();
+    fn listed(tree: &Tree, manifest: &Location, text: &Text) -> Result<Listed, Failure> {
         let cargo: Cargo = Toml::read(text)
             .map_err(|source| Failure::Manifest { path: Location::clone(&tree.shown(manifest)), source })?;
         let directory = Workspace::directory(manifest);
         let package = cargo.named().map(|named| Package {
-            name: named.to_owned(),
+            name: named.clone(),
             krate: Item::krate(named),
             manifest: tree.shown(manifest),
             dependencies: cargo.dependencies(text),
@@ -85,11 +87,14 @@ impl Section {
             entries.iter().flat_map(|entry| entry.read().located(self, directory, named)).collect();
         let missing = self.built(tree, directory).into_iter().filter(|root| !declared.contains(root)).map(|root| {
             let inside = root.strip_prefix(directory).ignoring(Ignored::Outside);
-            let file = inside.as_ref().unwrap_or(&root).display().to_string();
-            Feature { name: format!("{file} is built with no {shown} section"), line: Line::new(1) }
+            let file = inside.as_ref().unwrap_or(&root);
+            Feature {
+                name: Text::told(&format_args!("{file} is built with no {shown} section")),
+                line: Line::new(Count::new(1)),
+            }
         });
         let open = entries.iter().filter(|entry| entry.read().harness() == Harness::Built).map(|entry| Feature {
-            name: format!("{shown} target without test, doctest and bench set false"),
+            name: Text::told(&format_args!("{shown} target without test, doctest and bench set false")),
             line: Line::new(entry.line(lined.text)),
         });
         missing.chain(open).collect()

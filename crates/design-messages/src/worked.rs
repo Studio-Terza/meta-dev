@@ -1,3 +1,4 @@
+use file_ports::Text;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
 use number_ports::Ordinal;
 use port_derive::Op;
@@ -6,13 +7,13 @@ use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Writt
 use transcript_ports::{Body, Instant, WorkingDirectory};
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Headed(String);
+pub struct Headed(Text);
 
 #[derive(Newtype, Display, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PullId(Ordinal);
 
 #[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ProjectName(String);
+pub struct ProjectName(Text);
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DetailId(Ordinal);

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
-use file_ports::{Bytes, Size};
+use file_ports::{Bytes, Size, Text};
 use json_derive::Ours;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal};
 use machine_derive::{Driven, Edge, State};
@@ -34,7 +34,7 @@ struct ReadTo {
 }
 
 #[derive(Newtype, Serialize, Clone, Debug)]
-struct Named(String);
+struct Named(Text);
 
 #[derive(Ours, serde::Serialize, Debug)]
 struct Reached {
@@ -270,7 +270,7 @@ impl Ingest {
         let Reading { sessions, rest, held, persistence, then, .. } = state;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
-                let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start);
+                let complete = Read::complete(&bytes.map_err(Failure::Refused)?, start);
                 let cursor = complete.reached(|reached| reached);
                 let lifted = SessionRecords::read(&session, &complete, reach);
                 Ok((cursor != start).then_some(Lifted { end: ReadTo { session, cursor }, records: lifted }))
@@ -336,7 +336,7 @@ impl Resumed {
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom(self.file.clone(), Size::new(self.cursor.position()))
+        ReadFrom(self.file.clone(), Size::from(self.cursor))
     }
 }
 
@@ -357,23 +357,24 @@ impl Told {
 
 impl Tally {
     fn shown(&self) -> Shown {
-        let reached =
-            |end: &ReadTo| Reached { session: Named(end.session.to_string()), read_to: Named(end.cursor.to_string()) };
-        let counted = |name: Named, count: &Count| Counted { counted: name, count: *count };
+        let reached = |end: &ReadTo| Reached {
+            session: Named(Text::told(&end.session)),
+            read_to: Named(Text::told(&end.cursor)),
+        };
         let ingested = Ingested {
             ends: self.ends.iter().map(reached).collect(),
             authorship: self
                 .authorship
                 .iter()
-                .map(|(author, count)| counted(Named(author.to_string()), count))
+                .map(|(author, count)| Counted { counted: Named(Text::told(author)), count: *count })
                 .collect(),
             unrecognised: self
                 .unrecognised
                 .iter()
-                .map(|(kind, count)| counted(Named(kind.to_string()), count))
+                .map(|(kind, count)| Counted { counted: Named(Text::told(kind)), count: *count })
                 .collect(),
             written: self.written.counted(|count| count),
         };
-        Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
+        Shown::said(format_args!("{}\n", Encoded::lines([&ingested])))
     }
 }

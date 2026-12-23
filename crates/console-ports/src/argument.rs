@@ -1,9 +1,10 @@
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
+use std::str::FromStr;
 
 use file_ports::Location;
-use variant_ports::Enumerated;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[display("{}", _0.display())]
 pub struct Argument(OsString);
 
 impl Argument {
@@ -13,27 +14,13 @@ impl Argument {
     }
 
     #[must_use]
-    pub fn as_os_str(&self) -> &OsStr {
-        &self.0
+    pub fn named<Named: FromStr>(&self) -> Option<Named> {
+        self.0.to_str()?.parse().into_iter().next()
     }
+}
 
-    #[must_use]
-    pub fn path(&self) -> Location {
-        Location::new(&self.0)
-    }
-
-    #[must_use]
-    pub fn text(&self) -> Option<&str> {
-        self.0.to_str()
-    }
-
-    #[must_use]
-    pub fn lossy(&self) -> String {
-        self.0.to_string_lossy().into_owned()
-    }
-
-    #[must_use]
-    pub fn named<Named: Enumerated + Copy + Into<&'static str>>(&self) -> Option<Named> {
-        Named::VARIANTS.iter().copied().find(|known| self.0 == (*known).into())
+impl From<&Argument> for Location {
+    fn from(argument: &Argument) -> Location {
+        Location::from(argument.0.clone())
     }
 }

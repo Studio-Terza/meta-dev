@@ -5,15 +5,13 @@ use std::ops::RangeInclusive;
 use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
+use number_ports::Count;
 use pipeline::Measure;
 
 use crate::claims::{Grain, Item, Kind, Mark, Step};
 use crate::finding::Line;
 use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
-
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Filed(Location);
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spot(usize);
@@ -23,7 +21,7 @@ pub(crate) struct Spelling(String);
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
 pub(crate) struct Site {
-    path: Filed,
+    path: Location,
     start: Line,
     end: Line,
 }
@@ -156,7 +154,7 @@ impl<'held> Pipelines<'held> {
     }
 
     fn site(&self, member: &Member) -> Site {
-        let path = Filed::new(Location::clone(&self.graph.filing(member.file).path));
+        let path = Location::clone(&self.graph.filing(member.file).path);
         let (start, end) = self.graph.spanned(member).into_inner();
         Site { path, start, end }
     }
@@ -225,13 +223,13 @@ impl Family {
         &self.sites
     }
 
-    pub(crate) fn standing(&self, covered: usize, after: &[Family], files: &BTreeSet<&str>) -> Standing {
+    pub(crate) fn standing(&self, covered: Count, after: &[Family], files: &BTreeSet<&Location>) -> Standing {
         let within = |family: &Family| {
-            let sited = family.sites.iter().filter(|site| files.iter().any(|file| site.holding(file).is_some()));
-            sited.count()
+            Count::of(family.sites.iter().filter(|site| files.iter().any(|file| site.holding(file).is_some())))
         };
-        let kept = || after.iter().any(|later| later.shape == self.shape && within(later) >= Pipelines::LEAST);
-        match covered >= Pipelines::LEAST {
+        let least = Count::new(Pipelines::LEAST);
+        let kept = || after.iter().any(|later| later.shape == self.shape && within(later) >= least);
+        match covered >= least {
             true if kept() => Standing::Kept(self.shape.clone()),
             true => Standing::Gone(self.shape.clone()),
             false => Standing::Missed,
@@ -240,8 +238,7 @@ impl Family {
 }
 
 impl Site {
-    pub(crate) fn holding(&self, file: &str) -> Option<RangeInclusive<Line>> {
-        let named = self.path.0 == Location::from(file);
-        named.then_some(self.start..=self.end)
+    pub(crate) fn holding(&self, file: &Location) -> Option<RangeInclusive<Line>> {
+        (self.path == *file).then_some(self.start..=self.end)
     }
 }

@@ -11,6 +11,6 @@ impl Root {
 
     #[must_use]
     pub fn joined(&self, below: &Root) -> Root {
-        Root(self.0.join(below.0.as_os_str()).normalized())
+        Root(self.0.join(&below.0).normalized())
     }
 }

@@ -35,7 +35,7 @@ impl Schema {
         let span = self.name.span();
         let read = files.read_text(&base.join(self.relative.value()));
         let text = read.map_err(|unread| Error::new(span, unread))?;
-        let (name, sql) = (&self.name, text.read());
+        let (name, sql) = (&self.name, text.as_ref());
         Ok(quote! {
             impl ::store_ports::Schema for #name {
                 const SQL: &'static str = #sql;

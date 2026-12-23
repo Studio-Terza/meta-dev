@@ -1,23 +1,13 @@
-use std::ffi::OsStr;
+use file_ports::{Location, Text};
+use newtype_derive::Display;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProjectSlug(String);
+#[derive(Display, Clone, Debug, PartialEq, Eq)]
+pub struct ProjectSlug(Text);
 
-impl ProjectSlug {
-    const JOINER: char = '-';
-
-    #[must_use]
-    pub fn of(workspace: &str) -> ProjectSlug {
-        let slugged = workspace
-            .chars()
-            .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { ProjectSlug::JOINER })
-            .collect();
-        ProjectSlug(slugged)
-    }
-}
-
-impl AsRef<OsStr> for ProjectSlug {
-    fn as_ref(&self) -> &OsStr {
-        OsStr::new(&self.0)
+impl From<&Location> for ProjectSlug {
+    fn from(workspace: &Location) -> ProjectSlug {
+        let spelled = workspace.to_string();
+        let slugged = spelled.chars().map(|letter| if letter.is_ascii_alphanumeric() { letter } else { '-' });
+        ProjectSlug(Text::new(slugged.collect()))
     }
 }

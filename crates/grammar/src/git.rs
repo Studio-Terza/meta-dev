@@ -1,27 +1,15 @@
+use std::convert::Infallible;
+
+use file_ports::{Location, Text};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::{Logos, skip};
 use number_ports::Ordinal;
 use pipeline::{Stepping, Walk};
 
+use crate::lines::Lines;
 use crate::report::BranchName;
 use crate::{Grammar, Prefixed, Unlexed, Unread, Whole};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Porcelain<'text> {
-    Path(&'text str),
-    Head(&'text str),
-    Branch(&'text str),
-    Other,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Lined<'text> {
-    #[regex("[^\n]+", |lexer| lexer.slice(), allow_greedy = true)]
-    Line(&'text str),
-    #[token("\n")]
-    Break,
-}
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Key {
@@ -33,10 +21,10 @@ enum Key {
     Branch,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Commit<'text> {
-    #[regex("[0-9a-f]{40}", |lexer| lexer.slice())]
-    Sha(&'text str),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Commit {
+    #[regex("[0-9a-f]{40}", |lexer| Text::from(lexer.slice()))]
+    Sha(Text),
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +39,7 @@ enum Diffed {
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Ranged {
-    #[regex("[0-9]+", |lexer| Reading::counted(lexer.slice()))]
+    #[regex("[0-9]+", |lexer| lexer.slice().parse::<Ordinal>().ignoring(Unlexed::OutOfRange))]
     Count(Ordinal),
     #[token(",")]
     Comma,
@@ -61,23 +49,23 @@ enum Ranged {
     Rest,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Blamed<'text> {
-    #[regex("[0-9a-f]{40}", |lexer| lexer.slice())]
-    #[regex(r"\^[0-9a-f]{40}", |lexer| lexer.slice().get(1..))]
-    Sha(&'text str),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Blamed {
+    #[regex("[0-9a-f]{40}", |lexer| Text::from(lexer.slice()))]
+    #[regex(r"\^[0-9a-f]{40}", |lexer| lexer.slice().get(1..).map(Text::from))]
+    Sha(Text),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Worktree<'text> {
-    path: &'text str,
-    head: Option<&'text str>,
-    branch: Option<BranchName<'text>>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Worktree {
+    path: Location,
+    head: Option<Text>,
+    branch: Option<BranchName>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hunk<'text> {
-    path: &'text str,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hunk {
+    path: Location,
     range: Range,
 }
 
@@ -88,124 +76,98 @@ pub struct Range {
     lines: Ordinal,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hunks<'text>(Vec<Hunk<'text>>);
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Hunks(Vec<Hunk>);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Reading<'text> {
-    path: Option<&'text str>,
-    hunks: Vec<Hunk<'text>>,
+struct Reading {
+    path: Option<Location>,
+    hunks: Vec<Hunk>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Blames<'text>(Vec<&'text str>);
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Blames(Vec<Text>);
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Worktrees<'text>(Vec<Worktree<'text>>);
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct Worktrees(Vec<Worktree>);
 
-#[derive(Debug)]
-struct Listing<'text>(Worktrees<'text>);
+#[derive(Debug, Default)]
+struct Listing(Vec<Worktree>);
 
-impl<'text> From<&'text str> for Worktrees<'text> {
-    fn from(listed: &'text str) -> Worktrees<'text> {
-        let lines: Vec<Lined<'text>> = Whole::tokens(listed).unwrap_or_default();
-        let read = lines.into_iter().filter_map(|lined| match lined {
-            Lined::Line(line) => Some(Porcelain::of(line)),
-            Lined::Break => None,
-        });
-        Walk::stepped(Listing(Worktrees::default()), read).0
+impl Grammar for Worktrees {
+    type Unread = Infallible;
+
+    fn parsed(listed: &Text) -> Result<Worktrees, Infallible> {
+        let keyed = Lines::from(listed).into_iter().filter_map(|line| Whole::prefixed::<Key>(&line));
+        Ok(Worktrees(Walk::stepped(Listing::default(), keyed).0))
     }
 }
 
-impl<'text> Porcelain<'text> {
-    fn of(line: &'text str) -> Porcelain<'text> {
-        let keyed = Whole::prefixed::<Key>(line).filter(|prefixed| !prefixed.rest.is_empty());
-        match keyed.map(|prefixed| (prefixed.token, prefixed.rest)) {
-            Some((Key::Worktree, path)) => Porcelain::Path(path),
-            Some((Key::Head, sha)) => Whole::exactly(sha)
-                .map_or(Porcelain::Other, |[Commit::Sha(head)]: [Commit<'text>; 1]| Porcelain::Head(head)),
-            Some((Key::Branch, branch)) => Porcelain::Branch(branch),
-            None => Porcelain::Other,
-        }
-    }
-}
+impl Stepping for Listing {
+    type Item = Prefixed<Key>;
 
-impl<'text> Stepping for Listing<'text> {
-    type Item = Porcelain<'text>;
-
-    fn stepped(self, line: Porcelain<'text>) -> Listing<'text> {
-        Listing(self.0.heard(line))
-    }
-}
-
-impl<'text> Worktrees<'text> {
-    fn heard(self, line: Porcelain<'text>) -> Worktrees<'text> {
-        let Worktrees(mut listed) = self;
-        let kept: Vec<Worktree<'text>> = match (line, listed.pop()) {
-            (Porcelain::Path(path), open) => {
-                open.into_iter().chain([Worktree { path, head: None, branch: None }]).collect()
+    fn stepped(self, Prefixed { token, rest }: Prefixed<Key>) -> Listing {
+        let Listing(mut listed) = self;
+        let kept: Vec<Worktree> = match (token, listed.pop()) {
+            (Key::Worktree, open) => {
+                let begun = Worktree { path: Location::from(&rest), head: None, branch: None };
+                open.into_iter().chain([begun]).collect()
             }
-            (Porcelain::Head(head), Some(open)) => vec![Worktree { head: Some(head), ..open }],
-            (Porcelain::Branch(branch), Some(open)) => vec![Worktree { branch: BranchName::read(branch), ..open }],
-            (Porcelain::Head(_) | Porcelain::Branch(_) | Porcelain::Other, open) => open.into_iter().collect(),
+            (Key::Head, Some(open)) => {
+                let head = Whole::exactly(&rest).map(|[Commit::Sha(sha)]| sha);
+                vec![Worktree { head: head.or(open.head), ..open }]
+            }
+            (Key::Branch, Some(open)) => vec![Worktree { branch: BranchName::read(&rest), ..open }],
+            (Key::Head | Key::Branch, None) => Vec::new(),
         };
-        Worktrees(listed.into_iter().chain(kept).collect())
+        Listing(listed.into_iter().chain(kept).collect())
     }
 }
 
-impl<'text> Worktrees<'text> {
+impl Worktrees {
     #[must_use]
-    pub fn listed(&self) -> &[Worktree<'text>] {
+    pub fn listed(&self) -> &[Worktree] {
         &self.0
     }
 }
 
-impl<'text> From<&'text str> for Hunks<'text> {
-    fn from(diff: &'text str) -> Hunks<'text> {
-        let lines: Vec<Lined<'text>> = Whole::tokens(diff).unwrap_or_default();
-        let read = lines.into_iter().filter_map(|lined| match lined {
-            Lined::Line(line) => Some(line),
-            Lined::Break => None,
-        });
-        Hunks(Walk::stepped(Reading::default(), read).hunks)
+impl Grammar for Hunks {
+    type Unread = Infallible;
+
+    fn parsed(diff: &Text) -> Result<Hunks, Infallible> {
+        let keyed = Lines::from(diff).into_iter().filter_map(|line| Whole::prefixed::<Diffed>(&line));
+        Ok(Hunks(Walk::stepped(Reading::default(), keyed).hunks))
     }
 }
 
-impl<'text> From<&'text str> for Blames<'text> {
-    fn from(blamed: &'text str) -> Blames<'text> {
-        let lines: Vec<Lined<'text>> = Whole::tokens(blamed).unwrap_or_default();
-        let read = lines.into_iter().filter_map(|lined| match lined {
-            Lined::Line(line) => Whole::prefixed(line).map(|Prefixed { token: Blamed::Sha(sha), .. }| sha),
-            Lined::Break => None,
-        });
-        Blames(read.collect())
+impl Grammar for Blames {
+    type Unread = Infallible;
+
+    fn parsed(blamed: &Text) -> Result<Blames, Infallible> {
+        let read = Lines::from(blamed).into_iter().filter_map(|line| Whole::prefixed(&line));
+        Ok(Blames(read.map(|Prefixed { token: Blamed::Sha(sha), .. }| sha).collect()))
     }
 }
 
-impl<'text> Stepping for Reading<'text> {
-    type Item = &'text str;
+impl Stepping for Reading {
+    type Item = Prefixed<Diffed>;
 
-    fn stepped(self, line: &'text str) -> Reading<'text> {
+    fn stepped(self, Prefixed { token, rest }: Prefixed<Diffed>) -> Reading {
         let Reading { path, hunks } = self;
-        let keyed = Whole::prefixed::<Diffed>(line).map(|prefixed| (prefixed.token, prefixed.rest));
-        match (keyed, path) {
-            (Some((Diffed::Base, named)), _path) => Reading { path: Some(named), hunks },
-            (Some((Diffed::Added, _dev)), _path) => Reading { path: None, hunks },
-            (Some((Diffed::Hunk, range)), Some(named)) => {
-                let hunk = Reading::ranged(range).map(|read| Hunk { path: named, range: read });
+        match (token, path) {
+            (Diffed::Base, _path) => Reading { path: Some(Location::from(&rest)), hunks },
+            (Diffed::Added, _path) => Reading { path: None, hunks },
+            (Diffed::Hunk, Some(named)) => {
+                let hunk = Range::removed(&rest).map(|range| Hunk { path: named.clone(), range });
                 Reading { path: Some(named), hunks: hunks.into_iter().chain(hunk).collect() }
             }
-            (Some((Diffed::Hunk, _)), None) | (None, _) => Reading { path, hunks },
+            (Diffed::Hunk, None) => Reading { path: None, hunks },
         }
     }
 }
 
-impl Reading<'_> {
-    fn counted(digits: &str) -> Option<Ordinal> {
-        digits.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)
-    }
-
-    fn ranged(range: &str) -> Option<Range> {
+impl Range {
+    fn removed(range: &Text) -> Option<Range> {
         match Whole::tokens::<Ranged>(range)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
             [Ranged::Count(from)] => Some(Range { from: *from, lines: Ordinal::default() }),
@@ -214,30 +176,30 @@ impl Reading<'_> {
     }
 }
 
-impl<'text> Hunks<'text> {
+impl Hunks {
     #[must_use]
-    pub fn read(&self) -> &[Hunk<'text>] {
+    pub fn listed(&self) -> &[Hunk] {
         &self.0
     }
 }
 
-impl<'text> Blames<'text> {
+impl Blames {
     #[must_use]
-    pub fn read(&self) -> &[&'text str] {
+    pub fn listed(&self) -> &[Text] {
         &self.0
     }
 }
 
-impl<'text> Hunk<'text> {
-    pub fn made<Held>(&self, built: impl FnOnce(&'text str, Range) -> Held) -> Held {
-        built(self.path, self.range)
+impl Hunk {
+    pub fn made<Held>(&self, built: impl FnOnce(&Location, Range) -> Held) -> Held {
+        built(&self.path, self.range)
     }
 }
 
-impl Grammar<'_> for Range {
+impl Grammar for Range {
     type Unread = Unread;
 
-    fn parsed(text: &str) -> Result<Range, Unread> {
+    fn parsed(text: &Text) -> Result<Range, Unread> {
         match Whole::tokens::<Ranged>(text).ok_or(Unread)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Plus, Ranged::Count(lines)] => {
                 Ok(Range { from: *from, lines: *lines })
@@ -247,11 +209,8 @@ impl Grammar<'_> for Range {
     }
 }
 
-impl<'text> Worktree<'text> {
-    pub fn made<Held>(
-        &self,
-        built: impl FnOnce(&'text str, Option<&'text str>, Option<BranchName<'text>>) -> Held,
-    ) -> Held {
-        built(self.path, self.head, self.branch)
+impl Worktree {
+    pub fn made<Held>(&self, built: impl FnOnce(&Location, Option<&Text>, Option<&BranchName>) -> Held) -> Held {
+        built(&self.path, self.head.as_ref(), self.branch.as_ref())
     }
 }

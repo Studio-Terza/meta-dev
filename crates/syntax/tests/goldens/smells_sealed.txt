@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 {"half":"test","smell":{"owner":"f434952e-0000-4000-8000-000000000001","words":"the shape trait is sus","path":"src/held.rs","item":"Shape","fixed":null},"shown":"src/held.rs","standing":{"flagged":[]}}
 {"half":"test","smell":{"owner":"f434952e-0000-4000-8000-000000000003","words":"a newtype over a byte is sus","path":"src/plain.rs","item":"Plain","fixed":null},"shown":"src/plain.rs","standing":{"flagged":["type_shape"]}}

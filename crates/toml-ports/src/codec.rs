@@ -1,3 +1,4 @@
+use file_ports::Text;
 use json_ports::{Decode, Encode};
 use toml::{de, from_str, ser, to_string};
 
@@ -5,19 +6,19 @@ use toml::{de, from_str, ser, to_string};
 pub struct Toml;
 
 #[derive(Debug, thiserror::Error)]
-pub enum TomlFailure {
-    #[error(transparent)]
-    Read(#[from] de::Error),
-    #[error(transparent)]
-    Write(#[from] ser::Error),
-}
+#[error(transparent)]
+pub struct Unread(#[from] de::Error);
+
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+pub struct Unwritten(#[from] ser::Error);
 
 impl Toml {
-    pub fn read<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
-        Ok(from_str(text)?)
+    pub fn read<Read: Decode>(text: &Text) -> Result<Read, Unread> {
+        Ok(from_str(text.as_ref())?)
     }
 
-    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, TomlFailure> {
-        Ok(to_string(value)?)
+    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<Text, Unwritten> {
+        Ok(Text::new(to_string(value)?))
     }
 }

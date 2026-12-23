@@ -1,5 +1,4 @@
-use console_ports::Shown;
-use file_ports::{Bytes, Naming, Size};
+use file_ports::{Bytes, Naming, Size, Text};
 use grammar::Grammar;
 use grammar::notice::TaskFile;
 use invariants::Ignoring;
@@ -67,35 +66,26 @@ pub struct Tasks {
     hung: BTreeSet<Body>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {
+    #[strum(serialize = "output")]
     Output,
+    #[strum(serialize = "jsonl")]
     Transcript,
 }
 
-impl Written {
-    const OUTPUT: &'static str = "output";
-    const TRANSCRIPT: &'static str = "jsonl";
-
-    fn read(path: &Place) -> Option<Written> {
-        let extension = path.named(Naming::Extension)?.shown();
-        (extension.read() == Self::OUTPUT)
-            .then_some(Written::Output)
-            .or_else(|| (extension.read() == Self::TRANSCRIPT).then_some(Written::Transcript))
-    }
-}
-
 impl Runner {
-    const SHELL: u8 = b'b';
-    const AGENT: u8 = b'a';
-
     fn spawned(path: &Place) -> Option<Runner> {
-        let whole = path.named(Naming::Whole).map(|named| named.shown());
-        let first = whole.and_then(|shown| shown.read().bytes().next())?;
-        match (first, Written::read(path)?) {
-            (Self::SHELL, Written::Output) => Some(Runner::Shell),
-            (Self::AGENT, Written::Output | Written::Transcript) => Some(Runner::Agent),
-            (_, Written::Output | Written::Transcript) => None,
+        let named = Text::told(&path.named(Naming::Whole)?);
+        let extension = Text::told(&path.named(Naming::Extension)?);
+        let runner = match named.as_ref().chars().next()? {
+            'b' => Runner::Shell,
+            'a' => Runner::Agent,
+            _unnamed => return None,
+        };
+        match (runner, extension.as_ref().parse().ignoring(Ignored::Untasked)?) {
+            (Runner::Shell, Written::Transcript) => None,
+            (Runner::Shell | Runner::Agent, Written::Output) | (Runner::Agent, Written::Transcript) => Some(runner),
         }
     }
 
@@ -106,10 +96,9 @@ impl Runner {
         })
     }
 
-    fn ending(self, said: &Shown) -> Option<Ended> {
-        let text: &str = said.read();
+    fn ending(self, text: &Text) -> Option<Ended> {
         match self {
-            Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
+            Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.as_ref().contains(trailer)).then_some(Ended),
             Runner::Agent => (Turn::from(text) == Turn::Ended).then_some(Ended),
         }
     }
@@ -129,8 +118,7 @@ impl Runner {
 impl Output {
     pub fn listed(path: &Place) -> Option<Output> {
         let runner = Runner::spawned(path)?;
-        let stem = path.named(Naming::Stem)?.shown();
-        let name = Body::try_new(stem.read().to_owned()).ignoring(Ignored::Untasked)?;
+        let name = Body::try_new(Text::told(&path.named(Naming::Stem)?)).ignoring(Ignored::Untasked)?;
         Some(Output { runner, path: path.clone(), name })
     }
 
@@ -141,7 +129,7 @@ impl Output {
 
 impl Grown {
     fn of(aged: Aged) -> Grown {
-        let within = |limit: Timeout| aged.made(|_born, touched| touched) < Elapsed::from(limit);
+        let within = |limit: Timeout| aged.touched < Elapsed::from(limit);
         match (within(Task::QUIET), within(Task::GONE)) {
             (true, true | false) => Grown::Lately,
             (false, true) => Grown::Quiet,
@@ -154,25 +142,18 @@ impl Task {
     const TRAILERS: [&'static str; 2] = ["[exited with code", "[killed]"];
     const QUIET: Timeout = Timeout::new(20 * 60);
     const GONE: Timeout = Timeout::new(60 * 60);
-    const CONTINUATION: u8 = 0b1100_0000;
-    const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
-        let whole: Vec<u8> =
-            tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
-        let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
-        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(aged)), name })
+    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Task {
+        let ending = runner.ending(&tail.mended());
+        Task { runner, status: runner.status(ending, Grown::of(aged)), name }
     }
 }
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        let file = TaskFile::read(name.read())?;
-        file.ids()
-            .into_iter()
-            .flatten()
-            .find_map(|id| self.0.iter().find(|task| AsRef::<str>::as_ref(*task) == id))
-            .map(|_stopped| Ended)
+        let file = name.said(TaskFile::read)?;
+        let ids = file.ids();
+        self.0.iter().any(|task| ids.contains(&Some(&Text::told(task)))).then_some(Ended)
     }
 }
 

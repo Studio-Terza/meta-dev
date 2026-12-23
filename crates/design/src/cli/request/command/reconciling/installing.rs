@@ -1,7 +1,7 @@
 use cargo_ports::Install;
 use design_ports::HookInstall;
-use dispatch_ports::{Printed, Ran};
-use file_ports::Location;
+use dispatch_ports::Ran;
+use file_ports::{Location, Text};
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, Refusal, Written};
@@ -53,13 +53,11 @@ where
 impl Installer {
     const PACKAGE: &'static str = "crates/lint";
 
-    fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Printed, Unmade> {
+    fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Text, Unmade> {
         match ran {
             Some(Ran::Succeeded(printed)) => Ok(printed),
             Some(Ran::Failed(_printed, complained)) => {
-                let read = Some(complained.read()).filter(|text| !text.is_empty());
-                let said = read.map(|text| Complaint::new(text.to_owned()));
-                Err(Unmade::said(step, said))
+                Err(Unmade::said(step, (complained != Text::default()).then(|| Complaint::new(complained))))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),
         }
@@ -134,7 +132,7 @@ where
 {
     #[asks]
     removal: WorktreeRemove,
-    built: Result<Printed, Unmade>,
+    built: Result<Text, Unmade>,
     steps: Steps<K>,
 }
 

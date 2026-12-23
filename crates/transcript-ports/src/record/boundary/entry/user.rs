@@ -1,3 +1,4 @@
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::opening::Harnessed;
 use invariants::Ignoring;
@@ -66,7 +67,7 @@ pub(crate) struct User {
 }
 
 impl User {
-    pub fn read(line: &str) -> Result<User, JsonFailure> {
+    pub fn read(line: &Text) -> Result<User, JsonFailure> {
         let spoke: Spoke = Json::read(line)?;
         Ok(User {
             stamp: Json::read(line)?,
@@ -80,7 +81,7 @@ impl User {
 
     pub fn step(&self) -> Option<Step> {
         let opening = self.content.opening()?;
-        let trigger = match (self.compacted, Harnessed::read(opening), self.turn) {
+        let trigger = match (self.compacted, Harnessed::read(&opening), self.turn) {
             (Switch::On, _, _) => Trigger::Compacted,
             (Switch::Off, Some(Harnessed::Continuation), _) => Trigger::Restarted,
             (Switch::Off, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
@@ -108,13 +109,13 @@ impl User {
 }
 
 impl Wording {
-    fn opening(&self) -> Option<&str> {
+    fn opening(&self) -> Option<Text> {
         match self {
-            Wording::Typed(text) => Some(text.read()),
+            Wording::Typed(text) => Some(text.said(Text::clone)),
             Wording::Blocks(blocks) => {
                 let answered = blocks.iter().any(|block| matches!(block, Block::Known(Heard::ToolResult)));
                 let first = blocks.iter().find_map(|block| match block {
-                    Block::Known(Heard::Text { text }) => Some(text.read()),
+                    Block::Known(Heard::Text { text }) => Some(text.said(Text::clone)),
                     Block::Known(Heard::ToolResult | Heard::Image) | Block::Unknown(_) => None,
                 });
                 (!answered).then(|| first.unwrap_or_default())

@@ -1,6 +1,7 @@
+use file_ports::Text;
 use json_derive::Ours;
 use json_ports::Switch;
-use newtype_derive::{Newtype, Serialize};
+use number_ports::Count;
 use rusqlite::{Connection, Error, Statement};
 use store_ports::StoreFailure;
 
@@ -8,12 +9,9 @@ use super::failed::{Unbuilt, Unexecuted, Unopened};
 
 #[derive(Debug, serde::Serialize, Ours)]
 pub struct Described {
-    query: Sql,
+    query: Text,
     describe: Description,
 }
-
-#[derive(Newtype, Serialize, Debug)]
-struct Sql(String);
 
 #[derive(Debug, serde::Serialize, Ours)]
 struct Description {
@@ -24,15 +22,9 @@ struct Description {
 
 #[derive(Debug, serde::Serialize, Ours)]
 struct Column {
-    name: Name,
+    name: Text,
     type_info: Storage,
 }
-
-#[derive(Newtype, Serialize, Debug)]
-struct Name(String);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Count(usize);
 
 #[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
 enum Storage {
@@ -49,15 +41,15 @@ enum Parameters {
 }
 
 impl Described {
-    pub fn all(schema: &str, queries: &[&str]) -> Result<Vec<Described>, StoreFailure> {
+    pub fn all(schema: &Text, queries: &[&Text]) -> Result<Vec<Described>, StoreFailure> {
         let connection = Connection::open_in_memory().map_err(Unopened::from)?;
-        connection.execute_batch(schema).map_err(Unbuilt::from)?;
+        connection.execute_batch(schema.as_ref()).map_err(Unbuilt::from)?;
         queries
             .iter()
             .map(|query| {
-                let statement = connection.prepare(query).map_err(Unexecuted::from)?;
+                let statement = connection.prepare(query.as_ref()).map_err(Unexecuted::from)?;
                 let describe = Description::of(&statement).map_err(Unexecuted::from)?;
-                Ok(Described { query: Sql::new((*query).to_owned()), describe })
+                Ok(Described { query: Text::clone(query), describe })
             })
             .collect()
     }
@@ -67,7 +59,7 @@ impl Description {
     fn of(statement: &Statement<'_>) -> Result<Description, Error> {
         let described = (0..statement.column_count())
             .map(|at| {
-                let name = Name::new(statement.column_name(at)?.to_owned());
+                let name = Text::from(statement.column_name(at)?);
                 let origin = statement.column_metadata(at)?;
                 let declared = origin.and_then(|(_, _, _, declared, _, _, _, _)| declared);
                 let type_info = declared.map_or(Storage::Null, |spelled| Storage::of(spelled.to_bytes()));

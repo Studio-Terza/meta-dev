@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use std::io;
 use std::sync::{Arc, Mutex};
 use std::{iter, mem};
 
-use file_ports::{FileFailure, Location, Naming};
+use file_ports::{FileFailure, Location, Naming, Renaming, Text};
 use invariants::Unpoisoned;
 use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
@@ -16,7 +15,7 @@ use crate::model::{Reach, Visibility};
 use crate::named::Named;
 use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
-use crate::tree::Tree;
+use crate::tree::{Filed, Tree};
 use crate::walk::{Facts, Walker};
 use crate::workspace::{CrateKind, CrateRoot, Package};
 
@@ -62,7 +61,7 @@ impl Stepping for Nested {
     type Item = Named;
 
     fn stepped(self, name: Named) -> Nested {
-        Nested(self.0.join(name.read()))
+        Nested(self.0.join(&name))
     }
 }
 
@@ -152,8 +151,6 @@ pub(crate) struct Reader<'run> {
 }
 
 impl<'run> Reader<'run> {
-    const MODULE_FILE: &'static str = "mod.rs";
-
     pub(crate) fn new(tree: &'run Tree) -> Reader<'run> {
         Reader { tree, seen: Mutex::default() }
     }
@@ -199,9 +196,9 @@ impl<'run> Reader<'run> {
 
     fn parsed(&self, module: &Module) -> Parsed {
         let shown = self.tree.shown(&module.real);
-        let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
+        let text = self.tree.text(&module.real).cloned().unwrap_or_default();
         let mut spent = Spent::default();
-        let parsed = spent.timed(Stage::Parse, || parse_file(&text));
+        let parsed = spent.timed(Stage::Parse, || parse_file(text.as_ref()));
         match parsed {
             Ok(file) => {
                 let declared = Nest { items: &file.items, within: Vec::new(), reach: module.path.reach }.below();
@@ -237,21 +234,19 @@ impl<'run> Reader<'run> {
             Nesting::Below => directory.join(real.name(Naming::Stem).unwrap_or_default()),
         };
         let nested = Walk::stepped(Nested(own), declared.inline.iter().cloned()).0;
-        let candidates =
-            [nested.join(format!("{}.rs", declared.name)), nested.join(declared.name.read()).join(Reader::MODULE_FILE)];
+        let inside = nested.join(&declared.name);
+        let rust = Renaming::AddedExtension(Text::told(&Location::from(Filed::Rust)));
+        let candidates = [inside.renamed(&rust), inside.join(Filed::Module)];
         let chosen = candidates
             .iter()
             .map(Location::normalized)
             .find(|resolved| self.tree.text(resolved).is_some())
             .ok_or_else(|| Failure::Read {
                 path: candidates.first().map_or_default(|first| Location::clone(&self.tree.shown(first))),
-                source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
+                source: FileFailure::from(io::ErrorKind::NotFound),
             })?;
-        let nesting = if chosen.name(Naming::Whole) == Some(OsStr::new(Reader::MODULE_FILE)) {
-            Nesting::Beside
-        } else {
-            Nesting::Below
-        };
+        let whole = chosen.name(Naming::Whole);
+        let nesting = if whole == Some(Location::from(Filed::Module)) { Nesting::Beside } else { Nesting::Below };
         let below: Vec<Named> = declared.inline.iter().chain([&declared.name]).cloned().collect();
         Ok(Module {
             real: Arc::new(chosen),

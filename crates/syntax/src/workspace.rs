@@ -1,9 +1,8 @@
 mod boundary;
 
-use std::ffi::OsStr;
 use std::sync::Arc;
 
-use file_ports::{Location, Naming, Part};
+use file_ports::{Location, Naming, Part, Text};
 use invariants::Ignoring;
 use json_ports::Switch;
 use variant_ports::Enumerated;
@@ -13,7 +12,7 @@ use crate::finding::{Finding, Found, Line};
 use crate::ignored::Ignored;
 use crate::named::Named;
 use crate::rule::Rule;
-use crate::tree::Tree;
+use crate::tree::{Filed, Tree};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CrateKind {
@@ -27,7 +26,7 @@ pub(crate) enum CrateKind {
 
 #[derive(Debug)]
 pub(crate) struct Feature {
-    pub name: String,
+    pub name: Text,
     pub line: Line,
 }
 
@@ -49,7 +48,7 @@ pub(crate) enum Claimed {
 #[derive(Debug)]
 pub(crate) struct Claim {
     pub claimed: Claimed,
-    pub name: String,
+    pub name: Text,
     pub path: Vec<Named>,
     pub line: Line,
 }
@@ -73,7 +72,7 @@ pub(crate) struct Dependency {
     pub line: Line,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::VariantArray, strum::Display, Clone, Copy, Debug)]
 #[strum(serialize_all = "snake_case")]
 enum Section {
     Lib,
@@ -106,7 +105,7 @@ pub(crate) enum Folder {
 #[derive(Clone, Copy, Debug)]
 struct Read<'manifest> {
     directory: &'manifest Location,
-    named: &'manifest str,
+    named: &'manifest Text,
 }
 
 #[derive(Clone, Debug)]
@@ -120,9 +119,9 @@ pub(crate) struct Package {
     pub directory: Location,
     pub manifest: Arc<Location>,
     pub proc_macro: Switch,
-    pub expands_with: Vec<String>,
+    pub expands_with: Vec<Text>,
     pub declared: Vec<Target>,
-    pub name: String,
+    pub name: Text,
     pub krate: Item,
     pub dependencies: Vec<Dependency>,
     pub claims: Vec<Claim>,
@@ -151,7 +150,7 @@ impl Package {
     }
 
     pub(crate) fn built_over(&self) -> impl Iterator<Item = Item> {
-        self.expands_with.iter().map(|name| Item::krate(name))
+        self.expands_with.iter().map(Item::krate)
     }
 
     pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
@@ -179,11 +178,10 @@ pub(crate) struct Workspace {
 impl CrateRoot {
     fn among(tree: &Tree, package: &Arc<Package>) -> Vec<CrateRoot> {
         let directory = &package.directory;
-        let fixed = Fixed::VARIANTS
-            .iter()
-            .map(|file| Target { path: directory.join(file.spelled()), kind: CrateKind::from(*file) });
+        let fixed =
+            Fixed::VARIANTS.iter().map(|file| Target { path: directory.join(*file), kind: CrateKind::from(*file) });
         let targets = Folder::VARIANTS.iter().flat_map(|folder| {
-            let inside = directory.join(folder.spelled());
+            let inside = directory.join(*folder);
             let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
             roots.map(|path| Target { path: path.clone(), kind: CrateKind::from(*folder) }).collect::<Vec<Target>>()
         });
@@ -195,62 +193,55 @@ impl CrateRoot {
 }
 
 impl Workspace {
-    const SOURCE_EXTENSION: &'static str = "rs";
-    const MAIN: &'static str = "main.rs";
-
     fn directory(manifest: &Location) -> Location {
         manifest.parent().unwrap_or_default()
     }
 
     fn target_root(folder: &Location, path: &Location) -> Option<Location> {
         let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
-        let parts: Vec<Part<'_>> = inside.components().collect();
-        match parts.as_slice() {
-            [Part::Named(file)] => Some(Location::new(file))
-                .filter(|root| root.name(Naming::Extension) == Some(OsStr::new(Workspace::SOURCE_EXTENSION))),
-            [_, Part::Named(main)] => Some(Location::new(main)).filter(|root| root.as_os_str() == Workspace::MAIN),
+        let parts: Vec<Part> = inside.components().collect();
+        let root = match parts.as_slice() {
+            [Part::Named(file)] => (file.name(Naming::Extension) == Some(Location::from(Filed::Rust))).then_some(file),
+            [_, Part::Named(main)] => (*main == Location::from(Filed::Main)).then_some(main),
             _ => None,
-        }
+        };
+        root.cloned()
     }
 }
 
 impl Section {
     fn built(self, tree: &Tree, directory: &Location) -> Vec<Location> {
-        let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
+        let file = |fixed: Fixed| Some(directory.join(fixed)).filter(|root| tree.text(root).is_some());
         match self {
             Section::Bin => {
-                let bins = directory.join(Folder::Bins.spelled());
+                let bins = directory.join(Folder::Bins);
                 let nested: Vec<Location> =
                     tree.below(&bins).filter(|path| Workspace::target_root(&bins, path).is_some()).cloned().collect();
-                file(Fixed::Binary.spelled()).into_iter().chain(nested).collect()
+                file(Fixed::Binary).into_iter().chain(nested).collect()
             }
             Section::Lib | Section::Test | Section::Example | Section::Bench => {
-                file(Fixed::Library.spelled()).into_iter().collect()
+                file(Fixed::Library).into_iter().collect()
             }
         }
     }
 
-    fn key(self) -> &'static str {
-        self.into()
-    }
-
-    fn shown(self) -> String {
+    fn shown(self) -> Text {
         match self {
-            Section::Lib => format!("[{}]", self.key()),
-            Section::Bin | Section::Test | Section::Example | Section::Bench => format!("[[{}]]", self.key()),
+            Section::Lib => Text::told(&format_args!("[{self}]")),
+            Section::Bin | Section::Test | Section::Example | Section::Bench => Text::told(&format_args!("[[{self}]]")),
         }
     }
 }
 
-impl Fixed {
-    fn spelled(self) -> &'static str {
-        self.into()
+impl From<Fixed> for Location {
+    fn from(file: Fixed) -> Location {
+        Location::from(<&str>::from(file))
     }
 }
 
-impl Folder {
-    fn spelled(self) -> &'static str {
-        self.into()
+impl From<Folder> for Location {
+    fn from(folder: Folder) -> Location {
+        Location::from(<&str>::from(folder))
     }
 }
 

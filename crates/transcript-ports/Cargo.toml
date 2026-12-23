@@ -24,7 +24,6 @@ newtype-derive = { path = "../newtype-derive" }
 number-ports = { path = "../number-ports" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
-proptest.workspace = true
 serde.workspace = true
 strum.workspace = true
 thiserror.workspace = true

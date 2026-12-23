@@ -25,10 +25,10 @@ use number_ports::{Count, Ordinal};
 pub struct NodeId(Count);
 
 #[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq)]
-pub struct Label(String);
+pub struct Label(Text);
 
 #[derive(
-    Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize, strum::AsRefStr,
+    Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize, strum::Display,
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
@@ -169,10 +169,9 @@ enum Task {
 }
 
 impl Task {
-    fn said(self, listed: &impl Encode) -> Shown {
+    fn said(self, listed: &impl Encode) -> Text {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
-        let asked: &'static str = self.into();
-        Shown::said(format!("{asked}\n\n{json}"))
+        Text::told(&format_args!("{}\n\n{json}", <&'static str>::from(self)))
     }
 }
 
@@ -188,25 +187,26 @@ impl Entry {
 
 impl Tree {
     pub fn building(history: &[Said], scratch: &Place) -> Long {
-        let asked = Task::Building.said(&Entry::numbered(history));
-        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
+        let said = Task::Building.said(&Entry::numbered(history));
+        scratch.at(|directory| Long { said, model: Model::Sonnet, directory })
     }
 
     pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        let asked = Task::Attaching.said(&attaching);
-        scratch.at(|at| Long::new(&asked.read(), Model::Sonnet, &at))
+        let said = Task::Attaching.said(&attaching);
+        scratch.at(|directory| Long { said, model: Model::Sonnet, directory })
     }
 
     pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        let asked = Task::Attaching.said(&attaching);
-        scratch.at(|at| Prompt::new(&asked.read(), Model::Haiku, &at))
+        let said = Task::Attaching.said(&attaching);
+        scratch.at(|directory| Prompt { said, model: Model::Haiku, directory })
     }
 
-    pub fn searching(&self, said: &Body, scratch: &Place) -> Prompt {
-        let asked = format!("{}\n{said}\n\n{}", Asked::STOPPED, Task::Searching.said(&self.outline()).read());
-        scratch.at(|at| Prompt::new(&asked, Model::Haiku, &at))
+    pub fn searching(&self, message: &Body, scratch: &Place) -> Prompt {
+        let searching = Task::Searching.said(&self.outline());
+        let said = Text::told(&format_args!("{}\n{message}\n\n{searching}", Asked::STOPPED));
+        scratch.at(|directory| Prompt { said, model: Model::Haiku, directory })
     }
 
     #[must_use]
@@ -219,7 +219,7 @@ impl Tree {
 
     pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
         let text = planted.ignoring(Ignored::Unplanted)?;
-        Json::read::<Tree>(text.read()).ignoring(Ignored::Unplanted)
+        Json::read::<Tree>(&text).ignoring(Ignored::Unplanted)
     }
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
@@ -268,23 +268,20 @@ impl Tree {
         let mut tops: Vec<&Node> =
             self.nodes.iter().filter(|node| matches!(node.level, Level::Ideal | Level::High)).collect();
         tops.sort_by_key(|node| node.level);
-        let lines: Vec<String> = tops
-            .into_iter()
-            .map(|node| {
-                let below = self.under(node.id);
-                let nodes = below.iter().filter_map(|id| self.node(*id));
-                let under: BTreeSet<&Uuid> = nodes.flat_map(|each| &each.quotes).collect();
-                let newest = history
-                    .iter()
-                    .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
-                    .max_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
-                let cited = newest.map_or_else(String::new, |said| {
-                    said.made(|uuid, at, _body| format!(" ({}, {})", Cited::short(uuid), Cited::day(at)))
-                });
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
-            })
-            .collect();
-        Shown::said(lines.concat())
+        let lines = tops.into_iter().map(|node| {
+            let below = self.under(node.id);
+            let nodes = below.iter().filter_map(|id| self.node(*id));
+            let under: BTreeSet<&Uuid> = nodes.flat_map(|each| &each.quotes).collect();
+            let newest = history
+                .iter()
+                .filter(|said| said.made(|uuid, _at, _body| under.contains(uuid)))
+                .max_by_key(|said| said.made(|_uuid, at, _body| at.clone()));
+            let cited = newest.map_or_default(|said| {
+                said.made(|uuid, at, _body| Text::told(&format_args!(" ({}, {})", Cited::short(uuid), Cited::day(at))))
+            });
+            Text::told(&format_args!("- {}: {}{cited}\n", node.level, node.label))
+        });
+        Shown::said(Text::default().separating(lines))
     }
 
     fn under(&self, id: NodeId) -> Vec<NodeId> {
@@ -374,7 +371,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
+        let heading = Heading::new(Text::told(&format_args!("{}: {}", self.level, self.label)));
         Shelf::new(heading, self.quotes.clone())
     }
 

@@ -1,7 +1,10 @@
-use crate::Offset;
-use newtype_derive::{Arbitrary, Display, Newtype};
+use file_ports::Size;
+use newtype_derive::{Display, Newtype};
+use number_ports::Count;
 
-#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+use crate::Offset;
+
+#[derive(Newtype, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Cursor(Offset);
 
 impl Cursor {
@@ -10,12 +13,13 @@ impl Cursor {
     }
 
     #[must_use]
-    pub fn position(self) -> u64 {
-        self.0.position()
-    }
-
-    #[must_use]
-    pub fn advanced(self, consumed: usize) -> Cursor {
+    pub(crate) fn advanced(self, consumed: Count) -> Cursor {
         Cursor(self.0.advanced(consumed))
+    }
+}
+
+impl From<Cursor> for Size {
+    fn from(cursor: Cursor) -> Size {
+        Size::from(cursor.0)
     }
 }

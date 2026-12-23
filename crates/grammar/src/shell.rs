@@ -5,7 +5,7 @@ mod walk;
 
 use std::str::FromStr;
 
-use file_ports::{Location, Rooting};
+use file_ports::{Location, Rooting, Text};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
 
@@ -26,14 +26,14 @@ pub struct Plain {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Branched {
-    directory: Directory,
-    branch: String,
+    pub directory: Directory,
+    pub branch: Text,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ran {
-    program: String,
-    spoken: Vec<String>,
+    pub program: Text,
+    pub spoken: Vec<Text>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,9 +47,9 @@ pub struct Pushed {
     directory: Directory,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq)]
 pub struct Unreadable {
-    span: String,
+    span: Text,
 }
 
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,9 +89,10 @@ pub enum Edit {
     Moved { sources: Vec<Target>, destination: Target },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq)]
+#[display("{text}")]
 pub struct Target {
-    text: String,
+    text: Text,
     parts: Vec<Part>,
 }
 
@@ -111,8 +112,8 @@ pub enum Directory {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Part {
-    Text(String),
-    Variable(String),
+    Text(Text),
+    Variable(Text),
     Opaque,
 }
 
@@ -131,7 +132,7 @@ struct Simple {
 
 #[derive(Clone, Debug, Default)]
 struct Word {
-    text: String,
+    text: Text,
     quoting: Quoting,
     expanding: Expanding,
     parts: Vec<Part>,
@@ -205,20 +206,15 @@ impl Plain {
 }
 
 impl Ran {
-    #[must_use]
-    pub fn program(&self) -> &str {
-        &self.program
-    }
-
-    pub fn said<Held>(&self, built: impl FnOnce(&str) -> Held) -> Held {
-        let said = self.spoken.first().map_or_else(|| self.program.clone(), |verb| format!("{} {verb}", self.program));
-        built(&said)
+    pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
+        built(&Text::from(" ").separating([&self.program].into_iter().chain(self.spoken.first())))
     }
 
     #[must_use]
     pub fn verbed<Verb: FromStr>(&self) -> Option<Verb> {
-        let both = Verb::from_str(&self.spoken.join(" ")).ignoring(Unlexed::NotThisGrammar);
-        both.or_else(|| self.spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Unlexed::NotThisGrammar)))
+        let read = |spoken: &str| Verb::from_str(spoken).ignoring(Unlexed::NotThisGrammar);
+        let words: Vec<&str> = self.spoken.iter().map(AsRef::as_ref).collect();
+        read(&words.join(" ")).or_else(|| words.first().and_then(|verb| read(verb)))
     }
 }
 
@@ -233,24 +229,8 @@ impl Pushed {
 }
 
 impl Branched {
-    pub fn made<Held>(&self, built: impl FnOnce(&Directory) -> Held) -> Held {
-        built(&self.directory)
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &str {
-        &self.branch
-    }
-
     fn beneath(self, outer: &Directory) -> Branched {
         Branched { directory: outer.clone().within(self.directory), branch: self.branch }
-    }
-}
-
-impl Unreadable {
-    #[must_use]
-    pub fn span(&self) -> &str {
-        &self.span
     }
 }
 
@@ -266,20 +246,13 @@ impl Edited {
 
 impl Target {
     #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    #[must_use]
-    pub fn resolved(&self, variable: impl Fn(&str) -> Option<String>) -> Option<String> {
-        self.parts
-            .iter()
-            .map(|part| match part {
-                Part::Text(text) => Some(text.clone()),
-                Part::Variable(name) => variable(name),
-                Part::Opaque => None,
-            })
-            .collect()
+    pub fn resolved(&self, variable: impl Fn(&Text) -> Option<Text>) -> Option<Text> {
+        let read = self.parts.iter().map(|part| match part {
+            Part::Text(text) => Some(text.to_string()),
+            Part::Variable(name) => variable(name).map(String::from),
+            Part::Opaque => None,
+        });
+        read.collect::<Option<String>>().map(Text::new)
     }
 
     fn opaque(&self) -> Option<&Part> {
@@ -298,7 +271,7 @@ impl Directory {
 
     fn changed(self, changed: Changed) -> Directory {
         match (self, changed) {
-            (_, Changed::To(step)) if Location::from(step.text.as_str()).rooting() == Rooting::Absolute => {
+            (_, Changed::To(step)) if Location::from(&step.text).rooting() == Rooting::Absolute => {
                 Directory::Changed(vec![step])
             }
             (Directory::Started, Changed::To(step)) => Directory::Changed(vec![step]),

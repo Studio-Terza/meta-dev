@@ -1,9 +1,9 @@
 use std::fmt;
 
 use console_ports::Shown;
-use dispatch_ports::{Call, Complained, Output, Printed, Ran};
+use dispatch_ports::{Call, Output, Ran};
 use file_ports::{Bytes, FileFailure, Kind, Location, LockFailure, Size, Text};
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::Newtype;
 use number_ports::Count;
 use store_ports::{Value, Written as Stored};
 use timer_ports::{Elapsed, Minutes, Pause, Timeout, Wall};
@@ -60,8 +60,8 @@ pub struct Tailed {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Aged {
-    born: Elapsed,
-    touched: Elapsed,
+    pub born: Elapsed,
+    pub touched: Elapsed,
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -73,22 +73,10 @@ impl File {
     }
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Reason(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Program(String);
-
-#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Word(String);
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Recording(String);
-
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     #[error("{0}")]
-    Said(Reason),
+    Said(Text),
     #[error("nothing was recorded")]
     Unrecorded,
     #[error("it does not exist")]
@@ -99,24 +87,24 @@ pub enum Refusal {
 
 #[derive(Debug, serde::Deserialize)]
 enum Recorded {
-    Succeeded(Recording),
+    Succeeded(Text),
     SucceededAfter(Elapsed),
-    Failed(Recording),
-    Refused(Recording),
+    Failed(Text),
+    Refused(Text),
     Overdue,
     Unrun,
-    Unstarted(Recording),
+    Unstarted(Text),
     Paused(Elapsed),
     Said,
-    Read(Recording),
-    Unreadable(Recording),
+    Read(Text),
+    Unreadable(Text),
     Written,
-    Unwritable(Recording),
+    Unwritable(Text),
     Missing,
     Taken,
-    Tailed { text: Recording, born: Minutes, touched: Minutes },
+    Tailed { text: Text, born: Minutes, touched: Minutes },
     Kind(Kinded),
-    Listed(Vec<Recording>),
+    Listed(Vec<Location>),
     Rows(Vec<Vec<Cell>>),
     Committed(Count),
     All(Vec<Answered>),
@@ -172,8 +160,8 @@ pub struct Unlock(pub File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawn {
-    pub program: Program,
-    pub arguments: Vec<Word>,
+    pub program: Text,
+    pub arguments: Vec<Text>,
     pub directory: File,
 }
 
@@ -233,24 +221,10 @@ impl Answered {
     }
 }
 
-impl Aged {
-    pub(crate) fn new(born: Elapsed, touched: Elapsed) -> Aged {
-        Aged { born, touched }
-    }
-
-    fn recorded(born: Minutes, touched: Minutes) -> Aged {
-        Aged::new(born.into(), touched.into())
-    }
-
-    pub fn made<Held>(self, built: impl FnOnce(Elapsed, Elapsed) -> Held) -> Held {
-        built(self.born, self.touched)
-    }
-}
-
 impl Refusal {
     #[must_use]
     pub fn said(reason: impl fmt::Display) -> Refusal {
-        Refusal::Said(Reason(reason.to_string()))
+        Refusal::Said(Text::told(&reason))
     }
 }
 
@@ -387,8 +361,7 @@ impl Request for Read {
     }
 
     fn heard(&self, answered: &Answered, _: Wall) -> Result<Text, Refusal> {
-        let text = answered.filed(|bytes| String::from_utf8(bytes.read().to_vec()))?;
-        text.map(Text::new).map_err(Refusal::said)
+        answered.filed(|bytes| Text::try_from(bytes))?.map_err(Refusal::said)
     }
 }
 
@@ -507,8 +480,8 @@ impl Request for Spawn {
     type Answer = Spawned;
 
     fn asked(&self, _: Wall) -> Asked {
-        let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
-        let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), Timeout::new(u32::MAX));
+        let Spawn { program, arguments, directory: File(directory) } = self.clone();
+        let call = Call::new(program, arguments, directory, Timeout::new(u32::MAX));
         Asked::Ran(vec![call.printing(Output::Inherited)])
     }
 
@@ -522,30 +495,26 @@ impl From<Recorded> for Answered {
     fn from(recorded: Recorded) -> Answered {
         let ran = |ran: Result<Ran, Refusal>| Answered::Ran(Elapsed::default(), vec![ran]);
         match recorded {
-            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(Printed::new(printed.0)))),
-            Recorded::SucceededAfter(took) => Answered::Ran(took, vec![Ok(Ran::Succeeded(Printed::default()))]),
-            Recorded::Failed(printed) => ran(Ok(Ran::Failed(Printed::new(printed.0), Complained::default()))),
-            Recorded::Refused(complained) => ran(Ok(Ran::Failed(Printed::default(), Complained::new(complained.0)))),
+            Recorded::Succeeded(printed) => ran(Ok(Ran::Succeeded(printed))),
+            Recorded::SucceededAfter(took) => Answered::Ran(took, vec![Ok(Ran::Succeeded(Text::default()))]),
+            Recorded::Failed(printed) => ran(Ok(Ran::Failed(printed, Text::default()))),
+            Recorded::Refused(complained) => ran(Ok(Ran::Failed(Text::default(), complained))),
             Recorded::Overdue => ran(Ok(Ran::Overdue)),
             Recorded::Unrun => ran(Err(Refusal::Unrecorded)),
-            Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),
+            Recorded::Unstarted(said) => ran(Err(Refusal::Said(said))),
             Recorded::Paused(waited) => Answered::Waited(waited),
             Recorded::Said => Answered::Waited(Elapsed::default()),
-            Recorded::Read(text) => Answered::Filed(Ok(Bytes::new(text.0.into_bytes()))),
-            Recorded::Unreadable(said) | Recorded::Unwritable(said) => {
-                Answered::Filed(Err(Refusal::Said(Reason(said.0))))
-            }
+            Recorded::Read(text) => Answered::Filed(Ok(Bytes::from(&text))),
+            Recorded::Unreadable(said) | Recorded::Unwritable(said) => Answered::Filed(Err(Refusal::Said(said))),
             Recorded::Written => Answered::Filed(Ok(Bytes::default())),
             Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
             Recorded::Taken => Answered::Filed(Err(Refusal::Taken)),
             Recorded::Tailed { text, born, touched } => {
-                let bytes = Bytes::new(text.0.into_bytes());
-                Answered::Tailed(Ok(Tailed { bytes, aged: Aged::recorded(born, touched) }))
+                let aged = Aged { born: Elapsed::from(born), touched: Elapsed::from(touched) };
+                Answered::Tailed(Ok(Tailed { bytes: Bytes::from(&text), aged }))
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
-            Recorded::Listed(paths) => {
-                Answered::Listed(Ok(paths.into_iter().map(|path| File(Location::from(path.0))).collect()))
-            }
+            Recorded::Listed(paths) => Answered::Listed(Ok(paths.into_iter().map(File).collect())),
             Recorded::Rows(rows) => {
                 Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
             }

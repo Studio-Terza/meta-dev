@@ -1,36 +1,23 @@
+use file_ports::Text;
 use json_derive::Ours;
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use number_ports::Count;
 use toml_ports::{Placed, Toml};
-
-#[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Headline(String);
-
-#[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Said(String);
 
 #[derive(Ours, serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Notice {
-    headline: Headline,
-    lines: Vec<Said>,
+    headline: Text,
+    lines: Vec<Text>,
 }
 
 #[derive(serde::Deserialize, Debug)]
 struct Spoken {
-    name: Placed<Said>,
+    name: Placed<Text>,
     held: Held,
 }
 
 #[derive(serde::Deserialize, Debug)]
 struct Held {
-    word: Placed<Said>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Reading {
-    name: Said,
-    named: usize,
-    word: Said,
-    worded: usize,
+    word: Placed<Text>,
 }
 
 impl Notice {
@@ -38,29 +25,15 @@ impl Notice {
     const SPOKEN: &'static str = "name = \"a line\"\n\n[held]\nword = \"spoken\"\n";
 
     fn told() -> Notice {
-        Notice {
-            headline: Headline::new(String::from("a gate tripped")),
-            lines: vec![Said::new(String::from("first")), Said::new(String::from("second"))],
-        }
-    }
-}
-
-impl Reading {
-    fn of(spoken: &Spoken) -> Reading {
-        Reading {
-            name: spoken.name.read().clone(),
-            named: spoken.name.line(Notice::SPOKEN),
-            word: spoken.held.word.read().clone(),
-            worded: spoken.held.word.line(Notice::SPOKEN),
-        }
+        Notice { headline: Text::from("a gate tripped"), lines: ["first", "second"].map(Text::from).to_vec() }
     }
 }
 
 #[test]
 fn a_value_reads_back_from_the_toml_it_is_written_as() {
     let written = Toml::written(&Notice::told()).map_err(|unwritten| unwritten.to_string());
-    let read = |text: &str| Toml::read::<Notice>(text).map_err(|unread| unread.to_string());
-    assert_eq!(written.as_deref(), Ok(Notice::WRITTEN));
+    let read = |text: &str| Toml::read::<Notice>(&Text::from(text)).map_err(|unread| unread.to_string());
+    assert_eq!(written, Ok(Text::from(Notice::WRITTEN)));
     assert_eq!(read(Notice::WRITTEN), Ok(Notice::told()));
     assert!(read("headline = 7").is_err());
     assert!(read("[").is_err());
@@ -68,13 +41,9 @@ fn a_value_reads_back_from_the_toml_it_is_written_as() {
 
 #[test]
 fn a_placed_value_keeps_what_it_read_and_the_line_of_the_text_it_was_read_from() {
-    let read = Toml::read::<Spoken>(Notice::SPOKEN).map_err(|unread| unread.to_string());
-    let placed = read.as_ref().map(Reading::of).map_err(ToString::to_string);
-    let said = Reading {
-        name: Said::new(String::from("a line")),
-        named: 1,
-        word: Said::new(String::from("spoken")),
-        worded: 4,
-    };
-    assert_eq!(placed, Ok(said));
+    let text = Text::from(Notice::SPOKEN);
+    let read = Toml::read::<Spoken>(&text).map_err(|unread| unread.to_string());
+    let placed = read
+        .map(|spoken| [spoken.name, spoken.held.word].map(|placed| (placed.read().to_string(), placed.line(&text))));
+    assert_eq!(placed, Ok([("a line".to_owned(), Count::new(1)), ("spoken".to_owned(), Count::new(4))]));
 }

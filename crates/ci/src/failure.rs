@@ -1,10 +1,11 @@
+use file_ports::Text;
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::{Program, Refusal};
+use machine::Refusal;
 use number_ports::Count;
-use toml_ports::TomlFailure;
+use toml_ports::Unread;
 
-use crate::named::{File, Row, StageName};
+use crate::named::{File, StageName, Unsplit};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -12,12 +13,12 @@ pub(crate) enum Failure {
         "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <base> <head> <unselected> <shards> <output>\n       ci mutants-sweep <workspace> <shards-held> <unselected> <shards> <output>\n       ci mutants-shard (gate | sweep) <shards> <shard> <unselected> <output>\n       ci kill-matrix <report> <shard>...\n       ci cone <base> <head> <changed> <output>\n       ci crate-budgets <limits> <metadata> <timings>\n       ci crate-tests <limits> <metadata> <artifacts> [<crate>...]"
     )]
     Usage,
-    #[error("cannot read {}: {said}", .path.shown().read())]
+    #[error("cannot read {path}: {said}")]
     Unreadable { path: File, said: Refusal },
-    #[error("cannot write {}: {said}", .path.shown().read())]
+    #[error("cannot write {path}: {said}")]
     Unwritable { path: File, said: Refusal },
     #[error("cannot read the limits: {0}")]
-    Limits(#[from] TomlFailure),
+    Limits(#[from] Unread),
     #[error("the limits hold no stage named {0}")]
     Unlimited(StageName),
     #[error("a stage sits within {0}, which the limits do not hold")]
@@ -26,17 +27,17 @@ pub(crate) enum Failure {
     Looped(StageName),
     #[error("the stages within {0} block above its own block; a child's budget is a part of its parent's")]
     Overspent(StageName),
-    #[error("{} does not hold a start time in seconds since 1970, before now", .0.shown().read())]
+    #[error("{0} does not hold a start time in seconds since 1970, before now")]
     Unmarked(File),
     #[error("cannot start {program}: {said}")]
-    Unstarted { program: Program, said: Refusal },
+    Unstarted { program: Text, said: Refusal },
     #[error("cannot read the mutants: {0}")]
     Mutants(#[from] JsonFailure),
     #[error("cannot read the planned shards: {0}")]
     Shards(JsonFailure),
     #[error("the plan holds no shard {0}")]
     Unplanned(Count),
-    #[error("cannot read the outcomes in {}: {source}", .path.shown().read())]
+    #[error("cannot read the outcomes in {path}: {source}")]
     Outcomes { path: File, source: JsonFailure },
     #[error("cannot read the cargo metadata: {0}")]
     Metadata(JsonFailure),
@@ -48,8 +49,8 @@ pub(crate) enum Failure {
     Unserialized(JsonFailure),
     #[error("cannot write a step output: {0}")]
     Unassigned(Unassignable),
-    #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
-    Numstat(Row),
+    #[error(transparent)]
+    Numstat(#[from] Unsplit),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
 }

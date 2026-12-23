@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use file_ports::{Location, Text};
+
 pub trait Provenance {
     type Origin;
 }
@@ -9,6 +11,14 @@ pub enum Ours {}
 
 #[derive(Debug)]
 pub enum Foreign {}
+
+impl Provenance for Text {
+    type Origin = Ours;
+}
+
+impl Provenance for Location {
+    type Origin = Ours;
+}
 
 impl<Borrowed: Provenance + ?Sized> Provenance for &Borrowed {
     type Origin = Borrowed::Origin;

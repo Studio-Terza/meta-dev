@@ -39,8 +39,7 @@ impl Barred {
         let green = checks.iter().filter(|check| check.state() == Bucket::Passed);
         let passed = green.map(|check| check.made(CheckName::clone)).collect();
         let first = viewed.made(|_head, body| body.summary()).unwrap_or_default();
-        let cited = SpecLine::read(&first)
-            .map_or_default(|line| line.cited().iter().copied().map(|cited| cited.made()).collect());
+        let cited = SpecLine::read(&first).map_or_default(|line| line.cited().iter().map(Detail::from).collect());
         Barred { pull, viewed, passed, cited }
     }
 
@@ -70,6 +69,6 @@ impl Barred {
 
     pub fn specs(read: Vec<Result<Text, Refusal>>) -> Vec<Spec> {
         let texts = read.into_iter().filter_map(|text| text.ignoring(Ignored::Unbarred));
-        texts.filter_map(|text| Toml::read(text.read()).ignoring(Ignored::Unbarred)).collect()
+        texts.filter_map(|text| Toml::read(&text).ignoring(Ignored::Unbarred)).collect()
     }
 }

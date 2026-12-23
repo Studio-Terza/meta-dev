@@ -1,8 +1,10 @@
-use newtype::{Checked, Passed};
-use newtype_derive::{Arbitrary, Display, Newtype};
+use file_ports::Size;
+use newtype::{Checked, Passed, Wrapping};
+use newtype_derive::{Display, Newtype};
+use number_ports::Count;
 
-#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked, strategy = 0..=i64::MAX)]
+#[derive(Newtype, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[newtype(checked)]
 pub struct Offset(i64);
 
 #[derive(Debug, thiserror::Error)]
@@ -19,15 +21,16 @@ impl Checked for Offset {
 
 impl Offset {
     #[must_use]
-    pub fn advanced(self, consumed: usize) -> Offset {
-        match i64::try_from(consumed) {
+    pub fn advanced(self, consumed: Count) -> Offset {
+        match i64::try_from(consumed.taken()) {
             Ok(counted) => Offset(self.0.saturating_add(counted)),
             Err(_beyond) => Offset(i64::MAX),
         }
     }
+}
 
-    #[must_use]
-    pub fn position(self) -> u64 {
-        self.0.unsigned_abs()
+impl From<Offset> for Size {
+    fn from(offset: Offset) -> Size {
+        Size::new(offset.0.unsigned_abs())
     }
 }

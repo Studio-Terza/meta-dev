@@ -1,12 +1,10 @@
-use std::io;
-
 use design_ports::Unlisted;
 use json_ports::JsonFailure;
 use machine::Refusal;
 use timer_ports::Timeout;
-use toml_ports::TomlFailure;
+use toml_ports::{Unread, Unwritten};
 
-use file_ports::Location;
+use file_ports::{Fault, Location};
 
 use super::missed::{Axis, Missed};
 use number_ports::Permille;
@@ -21,12 +19,10 @@ pub enum Failure {
     Homeless,
     #[error("the environment does not name \"PWD\"")]
     Unwhere,
-    #[error("the workspace path is not text")]
-    Unreadable,
     #[error("cannot reach the transcripts or the design store: {0}")]
     Refused(#[source] Refusal),
     #[error("cannot hear the hook input: {0}")]
-    Deaf(#[source] io::Error),
+    Deaf(#[source] Fault),
     #[error("cannot read the hook input: {0}")]
     Unheard(#[source] JsonFailure),
     #[error("cannot write the queue: {0}")]
@@ -34,7 +30,7 @@ pub enum Failure {
     #[error("cannot write the queue: the workspace local.toml names no queue path")]
     Unplaced,
     #[error("the queue does not read as its typed TOML, so it is left as it is: {0}")]
-    Unparsed(#[source] TomlFailure),
+    Unparsed(#[source] Unread),
     #[error("cannot read the findings file: {0}")]
     Unfound(#[source] Refusal),
     #[error(
@@ -42,9 +38,9 @@ pub enum Failure {
          with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and \
          a spec detail: {0}"
     )]
-    Unfindable(#[source] TomlFailure),
+    Unfindable(#[source] Unread),
     #[error("cannot render the queue as TOML: {0}")]
-    Unwritten(#[source] TomlFailure),
+    Unwritten(#[source] Unwritten),
     #[error("cannot read the user id that names the harness folder")]
     Unidentified,
     #[error("cannot render the hook settings: {0}")]
@@ -80,7 +76,7 @@ pub enum Failure {
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
     #[error(
-        "nothing has written {} for twenty minutes, so the job this wait watches is gone; read where it got to from git, gh and the queue", .0.display()
+        "nothing has written {0} for twenty minutes, so the job this wait watches is gone; read where it got to from git, gh and the queue"
     )]
     Stalled(Location),
     #[error(
@@ -92,7 +88,7 @@ pub enum Failure {
     #[error("cannot read the recall record crates/design/recall.toml: {0}")]
     Unfiled(#[source] Refusal),
     #[error("the recall record does not read as its typed TOML: {0}")]
-    Unrecorded(#[source] TomlFailure),
+    Unrecorded(#[source] Unread),
     #[error(
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]

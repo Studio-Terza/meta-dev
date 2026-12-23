@@ -4,25 +4,53 @@ mod ignored;
 mod root;
 
 use std::collections::BTreeMap;
-use std::fmt;
-use std::io::{self, Write};
 
-use console_ports::Argument;
-use file_ports::{Filed, Files, Location};
-use invariants::Ignoring;
-use json_ports::Json;
+use console_ports::{Argument, Told};
+use file_ports::{FileFailure, Filed, Files, Location, Part, Text};
+use json_ports::{Json, JsonFailure};
+use pipeline::Measure;
 use syntax::{Families, Gold, Half, Judged, Scored, Shown};
+use toml_ports::Unread;
 
 use cache::{Cache, Compared, Drift, Recording};
 use gathering::Gathering;
-use ignored::Ignored;
 pub use root::Root;
-pub use syntax::{Holding, Verdict};
+pub use syntax::Holding;
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {
     #[strum(serialize = "lint")]
     Lint,
+}
+
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+enum Flag {
+    #[strum(serialize = "--timings")]
+    Timings,
+    #[strum(serialize = "--record-queries")]
+    Record,
+    #[strum(serialize = "--smells")]
+    Smells,
+    #[strum(serialize = "--smells=test")]
+    Sealed,
+    #[strum(serialize = "--families")]
+    Families,
+    #[strum(serialize = "--pipelines=tune")]
+    PipelinesTune,
+    #[strum(serialize = "--pipelines=test")]
+    PipelinesTest,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Unlinted {
+    #[error("usage: lint --pipelines=<tune|test> <gold.toml> <checkouts directory>")]
+    Unscored,
+    #[error(transparent)]
+    Unloaded(#[from] FileFailure),
+    #[error(transparent)]
+    Unread(#[from] Unread),
+    #[error("cannot write the output: {0}")]
+    Unwritten(#[from] JsonFailure),
 }
 
 #[derive(Debug)]
@@ -40,16 +68,6 @@ pub struct Lint {
 }
 
 impl Lint {
-    const TIMINGS: &'static str = "--timings";
-    const RECORD: &'static str = "--record-queries";
-    const SMELLS: &'static str = "--smells";
-    const SEALED: &'static str = "--smells=test";
-    const CURRENT: &'static str = ".";
-    const FAMILIES: &'static str = "--families";
-    const PIPELINES_TUNE: &'static str = "--pipelines=tune";
-    const PIPELINES_TEST: &'static str = "--pipelines=test";
-    const PIPELINES_USAGE: &'static str = "usage: lint --pipelines=<tune|test> <gold.toml> <checkouts directory>";
-
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
@@ -60,38 +78,39 @@ impl Lint {
 
     #[must_use]
     pub fn from_args(given: &[Argument]) -> Lint {
-        let flag = |argument: &Argument| match argument.text() {
-            Some(Lint::TIMINGS) => Some(Shown::Timings),
-            Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
-            Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
-            Some(Lint::FAMILIES) => Some(Shown::Families),
-            Some(_) | None => None,
-        };
-        let scored = |argument: &Argument| match argument.text() {
-            Some(Lint::PIPELINES_TUNE) => Some(Half::Tune),
-            Some(Lint::PIPELINES_TEST) => Some(Half::Test),
-            Some(_) | None => None,
-        };
-        let recorded = |argument: &Argument| (argument.text() == Some(Lint::RECORD)).then_some(Recording::Recorded);
-        let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
-        let scoring = given.iter().find_map(scored);
-        let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
+        let flags: Vec<Flag> = given.iter().filter_map(Argument::named).collect();
+        let shown = flags.iter().find_map(|flag| match flag {
+            Flag::Timings => Some(Shown::Timings),
+            Flag::Smells => Some(Shown::Smells(Half::Tune)),
+            Flag::Sealed => Some(Shown::Smells(Half::Test)),
+            Flag::Families => Some(Shown::Families),
+            Flag::Record | Flag::PipelinesTune | Flag::PipelinesTest => None,
+        });
+        let scoring = flags.iter().find_map(|flag| match flag {
+            Flag::PipelinesTune => Some(Half::Tune),
+            Flag::PipelinesTest => Some(Half::Test),
+            Flag::Timings | Flag::Record | Flag::Smells | Flag::Sealed | Flag::Families => None,
+        });
+        let recording = if flags.contains(&Flag::Record) { Recording::Recorded } else { Recording::Checked };
         let named: Vec<Root> = given
             .iter()
-            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none() && scored(argument).is_none())
-            .map(|argument| Root::new(argument.path()))
+            .filter(|argument| argument.named::<Flag>().is_none())
+            .map(|argument| Root::new(Location::from(argument)))
             .collect();
         let roots = match named.first() {
             Some(_) => named,
-            None => vec![Root::new(Location::from(Lint::CURRENT))],
+            None => vec![Root::new(Location::from(Part::Current))],
         };
-        Lint { roots, shown, scoring, recording }
+        Lint { roots, shown: shown.unwrap_or(Shown::Gate), scoring, recording }
     }
 
-    pub fn run(&self, files: &impl Files, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
+    pub fn run(&self, files: &impl Files, working: &Root) -> Result<Told, Unlinted> {
         match (self.scoring, self.roots.as_slice()) {
-            (Some(half), [gold, checkouts]) => Lint::pipelines(files, half, gold, checkouts, out, err),
-            (Some(_half), _) => Lint::refused(Lint::PIPELINES_USAGE, err),
+            (Some(half), [gold, checkouts]) => {
+                let below = |root: &Root| root.at(|named| working.at(|at| at.join(named)));
+                Lint::pipelines(files, half, &below(gold), &below(checkouts))
+            }
+            (Some(_half), _) => Err(Unlinted::Unscored),
             (None, _) => {
                 let holding = self.gathered(files, working);
                 let Judging { judged, compared } = self.compared(&holding, working);
@@ -102,55 +121,26 @@ impl Lint {
                     Err(drift) => vec![drift],
                 };
                 let drifts: Vec<Drift> = compared.into_iter().flat_map(|held| held.drifts).chain(unfiled).collect();
-                self.ruled(judged, &drifts, out, err)
+                self.ruled(judged, &drifts)
             }
         }
     }
 
-    fn pipelines(
-        files: &impl Files,
-        half: Half,
-        gold: &Root,
-        checkouts: &Root,
-        out: &mut impl Write,
-        err: &mut impl Write,
-    ) -> Verdict {
-        let loaded = gold.at(|at| files.read_text(at)).map_err(|failure| failure.to_string());
-        let read = loaded.and_then(|text| Gold::read(text.read()).map_err(|failure| failure.to_string()));
-        match read {
-            Ok(mined) => {
-                let commits = mined.commits(half);
-                let flagged: BTreeMap<&str, Families> = commits
-                    .into_iter()
-                    .map(|commit| {
-                        let working = checkouts.at(|at| at.join(commit));
-                        let roots = [Location::from(Lint::CURRENT)];
-                        let judged = Gathering::read(files, &working, &roots, |holding| {
-                            Judged::read(&holding, &working, &roots, Shown::Families)
-                        });
-                        judged.made(|families| (commit, families))
-                    })
-                    .collect();
-                let scored = mined.scored(half, &flagged);
-                let tally = Scored::tally(&scored);
-                let written = scored
-                    .iter()
-                    .map(|each| Json::Compact.written(each))
-                    .chain([Json::Compact.written(&tally)])
-                    .map(|line| writeln!(out, "{}", line.map_err(io::Error::other)?))
-                    .find(Result::is_err);
-                match written {
-                    Some(Err(failure)) => Lint::refused(failure, err),
-                    Some(Ok(())) | None => Verdict::Clean,
-                }
-            }
-            Err(failure) => Lint::refused(failure, err),
-        }
-    }
-
-    fn refused(said: impl fmt::Display, err: &mut impl Write) -> Verdict {
-        writeln!(err, "{said}").ignoring(Ignored::Unwritable);
-        Verdict::Refused
+    fn pipelines(files: &impl Files, half: Half, gold: &Location, checkouts: &Location) -> Result<Told, Unlinted> {
+        let mined = Gold::read(&files.read_text(gold)?)?;
+        let judged = mined.commits(half).into_iter().map(|commit| {
+            let working = checkouts.join(commit);
+            let roots = [Location::from(Part::Current)];
+            let judged = Gathering::read(files, &working, &roots, |holding| {
+                Judged::read(&holding, &working, &roots, Shown::Families)
+            });
+            judged.made(|families| (commit, families))
+        });
+        let flagged: BTreeMap<&Text, Families> = judged.collect();
+        let scored = mined.scored(half, &flagged);
+        let tally = Json::Compact.written(&Scored::tally(&scored));
+        let written = scored.iter().map(|each| Json::Compact.written(each)).chain([tally]);
+        Ok(Told { shown: written.collect::<Result<Vec<Text>, JsonFailure>>()?, complaints: Vec::new() })
     }
 
     #[must_use]
@@ -161,10 +151,10 @@ impl Lint {
         working.at(|at| Gathering::read(files, at, &roots, added))
     }
 
-    pub fn verdict(&self, holding: &Holding, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
+    pub fn told(&self, holding: &Holding, working: &Root) -> Result<Told, Unlinted> {
         let Judging { judged, compared } = self.compared(holding, working);
         let drifts: Vec<Drift> = compared.into_iter().flat_map(|held| held.drifts).collect();
-        self.ruled(judged, &drifts, out, err)
+        self.ruled(judged, &drifts)
     }
 
     fn compared<'run>(&self, holding: &Holding, working: &'run Root) -> Judging<'run> {
@@ -175,21 +165,8 @@ impl Lint {
         Judging { judged, compared }
     }
 
-    fn ruled(&self, judged: Judged, drifts: &[Drift], out: &mut impl Write, err: &mut impl Write) -> Verdict {
-        let written = judged.written(self.shown, out, err).and_then(|verdict| {
-            let drifted = drifts.iter().map(|drift| writeln!(err, "{drift}")).find(Result::is_err);
-            drifted.transpose()?;
-            Ok(match (verdict, drifts.first()) {
-                (Verdict::Clean, Some(_drifted)) => Verdict::Violations,
-                (decided, _) => decided,
-            })
-        });
-        match written {
-            Ok(verdict) => verdict,
-            Err(failure) => {
-                writeln!(err, "cannot write the output: {failure}").ignoring(Ignored::Unwritable);
-                Verdict::Refused
-            }
-        }
+    fn ruled(&self, judged: Judged, drifts: &[Drift]) -> Result<Told, Unlinted> {
+        let drifted = Told { complaints: drifts.iter().map(Text::told).collect(), ..Told::default() };
+        Ok(judged.told(self.shown)?.joined(drifted))
     }
 }

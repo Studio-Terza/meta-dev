@@ -7,7 +7,7 @@ use crate::kills::log::Log;
 use crate::named::File;
 
 #[derive(Newtype, Deserialize, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Mutant(String);
+pub(crate) struct Mutant(Text);
 
 #[derive(Debug)]
 pub(crate) struct Shard;
@@ -71,7 +71,7 @@ impl Shard {
     }
 
     pub(crate) fn outcomes(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {
-        let outcomes: Outcomes = Json::read(text.read()).map_err(|source| Failure::Outcomes { path, source })?;
+        let outcomes: Outcomes = Json::read(text).map_err(|source| Failure::Outcomes { path, source })?;
         Ok(outcomes.outcomes)
     }
 }

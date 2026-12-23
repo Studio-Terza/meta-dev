@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 --- err
 every proc macro of ours is a trait derive, so the graph reads it as an impl edge:

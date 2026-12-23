@@ -2,6 +2,7 @@ use std::error::Error;
 use std::fmt::Display;
 use std::str::FromStr;
 
+use file_ports::Text;
 use newtype::{Guarded, Inner, Newtype, Optional, Spelled, Stored, Validated, Wrapping};
 use number_ports::{Count, Ordinal, Unnumbered};
 
@@ -109,6 +110,18 @@ impl Primitive for String {
 
     fn read<Made>(raw: String, made: impl FnOnce(String) -> Made) -> Result<Made, ColumnFailure> {
         Ok(made(raw))
+    }
+}
+
+impl Primitive for Text {
+    type Raw = String;
+
+    fn into_raw(self) -> String {
+        String::from(self)
+    }
+
+    fn read<Made>(raw: String, made: impl FnOnce(Text) -> Made) -> Result<Made, ColumnFailure> {
+        Ok(made(Text::new(raw)))
     }
 }
 

@@ -1,27 +1,28 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use file_ports::{Location, Part};
+use file_ports::{Location, Part, Renaming, Text};
 use json_ports::Switch;
 use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
 use variant_ports::Enumerated;
 
-use super::super::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target, Workspace};
+use super::super::{Claim, Claimed, CrateKind, Dependency, Fixed, Folder, Requires, Section, Target};
 use crate::claims::Item;
 use crate::finding::Line;
 use crate::model::Path;
 use crate::named::Named;
+use crate::tree::Filed;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
-struct Requirements(BTreeMap<Placed<String>, Requirement>);
+struct Requirements(BTreeMap<Placed<Text>, Requirement>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
 pub(super) struct Members {
     #[serde(default, rename = "members")]
-    listed: Vec<String>,
+    listed: Vec<Location>,
     #[serde(default, rename = "exclude")]
-    excluded: Vec<String>,
+    excluded: Vec<Location>,
     #[serde(default)]
     dependencies: Requirements,
 }
@@ -51,7 +52,7 @@ pub(super) struct Cargo {
 
 #[derive(Debug, serde::Deserialize)]
 pub(super) struct Packaged {
-    name: Option<String>,
+    name: Option<Text>,
     metadata: Option<Metadata>,
 }
 
@@ -63,7 +64,7 @@ struct Metadata {
 #[derive(Debug, serde::Deserialize)]
 struct Ported {
     #[serde(default)]
-    owns: BTreeMap<Placed<Claimed>, Vec<String>>,
+    owns: BTreeMap<Placed<Claimed>, Vec<Text>>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -74,12 +75,12 @@ enum Requirement {
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
-#[serde(from = "String")]
+#[serde(from = "Text")]
 struct Registered;
 
 #[derive(Clone, Debug, serde::Deserialize)]
 struct Detailed {
-    path: Option<String>,
+    path: Option<Location>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,8 +92,8 @@ pub(super) enum Harness {
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Targeted {
-    name: Option<String>,
-    path: Option<String>,
+    name: Option<Text>,
+    path: Option<Location>,
     #[serde(default)]
     proc_macro: Switch,
     test: Option<Switch>,
@@ -101,8 +102,8 @@ pub(super) struct Targeted {
 }
 
 impl Cargo {
-    pub(super) fn named(&self) -> Option<&str> {
-        self.package.as_ref().and_then(|package| package.name.as_deref())
+    pub(super) fn named(&self) -> Option<&Text> {
+        self.package.as_ref().and_then(|package| package.name.as_ref())
     }
 
     pub(super) fn made<Held>(&self, built: impl FnOnce(Option<&Packaged>, Option<&Members>) -> Held) -> Held {
@@ -123,13 +124,13 @@ impl Cargo {
         }
     }
 
-    pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
+    pub(super) fn paths(&self) -> impl Iterator<Item = &Location> {
         let shared = self.members.as_ref().map(|members| &members.dependencies);
         let sections = [&self.dependencies, &self.dev_dependencies, &self.build_dependencies].into_iter().chain(shared);
         sections.flat_map(|listed| listed.0.values()).filter_map(Requirement::path)
     }
 
-    pub(super) fn claims(&self, text: &str) -> Vec<Claim> {
+    pub(super) fn claims(&self, text: &Text) -> Vec<Claim> {
         let package = self.package.as_ref();
         let port = package.and_then(|inner| inner.metadata.as_ref()).and_then(|metadata| metadata.port.as_ref());
         let owns = port.into_iter().flat_map(|ported| ported.owns.iter());
@@ -144,7 +145,7 @@ impl Cargo {
         .collect()
     }
 
-    pub(super) fn dependencies(&self, text: &str) -> Vec<Dependency> {
+    pub(super) fn dependencies(&self, text: &Text) -> Vec<Dependency> {
         Requires::VARIANTS
             .iter()
             .flat_map(|section| {
@@ -156,7 +157,7 @@ impl Cargo {
             .collect()
     }
 
-    pub(super) fn local(&self, section: Requires) -> Vec<String> {
+    pub(super) fn local(&self, section: Requires) -> Vec<Text> {
         self.required(section, |name, requirement| requirement.path().map(|_local| name.read().clone()))
     }
 
@@ -165,7 +166,7 @@ impl Cargo {
             .iter()
             .flat_map(|section| {
                 let kind = CrateKind::from(*section);
-                let given = self.targets(*section).iter().filter_map(|target| target.read().path.as_deref());
+                let given = self.targets(*section).iter().filter_map(|target| target.read().path.as_ref());
                 given.map(|path| Target { path: directory.join(path), kind }).collect::<Vec<Target>>()
             })
             .collect()
@@ -174,7 +175,7 @@ impl Cargo {
     fn required<Read>(
         &self,
         section: Requires,
-        read: impl Fn(&Placed<String>, &Requirement) -> Option<Read>,
+        read: impl Fn(&Placed<Text>, &Requirement) -> Option<Read>,
     ) -> Vec<Read> {
         let listed = match section {
             Requires::Dependencies => &self.dependencies,
@@ -186,49 +187,60 @@ impl Cargo {
 }
 
 impl Members {
-    const ANY: char = '*';
-
-    pub(super) fn admits(&self, relative: &Location) -> Option<&String> {
-        let excluded = Members::matching(&self.excluded, relative);
-        Members::matching(&self.listed, relative).filter(|_| excluded.is_none())
+    pub(super) fn admits(&self, relative: &Location) -> Fit {
+        let [listed, excluded] = [&self.listed, &self.excluded].map(|patterns| Members::matching(patterns, relative));
+        if excluded == Fit::Whole { Fit::Broken } else { listed }
     }
 
-    fn matching<'list>(patterns: &'list [String], relative: &Location) -> Option<&'list String> {
-        let found: Vec<Part<'_>> = relative.components().collect();
-        patterns.iter().find(|pattern| {
-            let written = Location::from(pattern.as_str());
-            let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
-            let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
-                let letters: Vec<char> = expected.spelled().chars().collect();
-                Matching::fit(&letters, &part.spelled()) == Fit::Whole
-            });
+    fn matching(patterns: &[Location], relative: &Location) -> Fit {
+        let found: Vec<Part> = relative.components().collect();
+        let matched = patterns.iter().any(|pattern| {
+            let wanted: Vec<Part> = pattern.components().filter(|part| matches!(part, Part::Named(_))).collect();
+            let fitting = wanted.iter().zip(&found).all(|(expected, part)| Matching::fit(expected, part) == Fit::Whole);
             wanted.len() == found.len() && fitting
-        })
+        });
+        if matched { Fit::Whole } else { Fit::Broken }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Fit {
+pub(super) enum Fit {
     Whole,
     Broken,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Glyph {
+    Any,
+    One(char),
 }
 
 #[derive(Debug)]
 struct Matching<'pattern> {
     positions: BTreeSet<usize>,
-    pattern: &'pattern [char],
+    pattern: &'pattern [Glyph],
+}
+
+impl From<char> for Glyph {
+    fn from(letter: char) -> Glyph {
+        match letter {
+            '*' => Glyph::Any,
+            other => Glyph::One(other),
+        }
+    }
 }
 
 impl<'pattern> Matching<'pattern> {
-    fn fit(pattern: &'pattern [char], text: &str) -> Fit {
-        let first = Matching { positions: BTreeSet::from([0]), pattern }.widened();
-        let reached = Walk::stepped(first, text.chars());
-        if reached.positions.contains(&pattern.len()) { Fit::Whole } else { Fit::Broken }
+    fn fit(pattern: &Part, text: &Part) -> Fit {
+        let glyphs: Vec<Glyph> = pattern.to_string().chars().map(Glyph::from).collect();
+        let first = Matching { positions: BTreeSet::from([0]), pattern: &glyphs }.widened();
+        let reached = Walk::stepped(first, text.to_string().chars());
+        if reached.positions.contains(&glyphs.len()) { Fit::Whole } else { Fit::Broken }
     }
 
     fn widened(self) -> Matching<'pattern> {
         let Matching { positions, pattern } = self;
-        let starred = |at: &usize| pattern.get(*at) == Some(&Members::ANY);
+        let starred = |at: &usize| pattern.get(*at) == Some(&Glyph::Any);
         let skips: Vec<usize> = positions
             .iter()
             .flat_map(|at| (*at..pattern.len()).take_while(|next| starred(next)).map(|star| star + 1))
@@ -242,26 +254,25 @@ impl<'pattern> Stepping for Matching<'pattern> {
 
     fn stepped(self, letter: char) -> Matching<'pattern> {
         let Matching { positions, pattern } = self;
-        let stepped = positions.iter().filter_map(|at| match pattern.get(*at) {
-            Some(&Members::ANY) => Some(*at),
-            Some(expected) if *expected == letter => Some(at + 1),
-            Some(_) | None => None,
+        let stepped = positions.iter().filter_map(|at| match pattern.get(*at)? {
+            Glyph::Any => Some(*at),
+            Glyph::One(expected) => (*expected == letter).then_some(at + 1),
         });
         Matching { positions: stepped.collect(), pattern }.widened()
     }
 }
 
-impl From<String> for Registered {
-    fn from(_version: String) -> Registered {
+impl From<Text> for Registered {
+    fn from(_version: Text) -> Registered {
         Registered
     }
 }
 
 impl Requirement {
-    fn path(&self) -> Option<&str> {
+    fn path(&self) -> Option<&Location> {
         match self {
             Requirement::Versioned(_) => None,
-            Requirement::Detailed(detailed) => detailed.path.as_deref(),
+            Requirement::Detailed(detailed) => detailed.path.as_ref(),
         }
     }
 }
@@ -272,18 +283,16 @@ impl Targeted {
         if off { Harness::Off } else { Harness::Built }
     }
 
-    pub(super) fn located(&self, section: Section, directory: &Location, named: &str) -> Vec<Location> {
-        let name = self.name.as_deref().unwrap_or(named);
-        let bins = directory.join(Folder::Bins.spelled());
-        self.path.as_deref().map_or_else(
+    pub(super) fn located(&self, section: Section, directory: &Location, named: &Text) -> Vec<Location> {
+        let nested = directory.join(Folder::Bins).join(self.name.as_ref().unwrap_or(named));
+        let rust = Renaming::AddedExtension(Text::told(&Location::from(Filed::Rust)));
+        self.path.as_ref().map_or_else(
             || match section {
-                Section::Bin => vec![
-                    directory.join(Fixed::Binary.spelled()),
-                    bins.join(format!("{name}.{}", Workspace::SOURCE_EXTENSION)),
-                    bins.join(name).join(Workspace::MAIN),
-                ],
+                Section::Bin => {
+                    vec![directory.join(Fixed::Binary), nested.renamed(&rust), nested.join(Filed::Main)]
+                }
                 Section::Lib | Section::Test | Section::Example | Section::Bench => {
-                    vec![directory.join(Fixed::Library.spelled())]
+                    vec![directory.join(Fixed::Library)]
                 }
             },
             |path| vec![directory.join(path)],

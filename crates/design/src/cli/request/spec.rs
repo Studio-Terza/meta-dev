@@ -1,5 +1,5 @@
 use design_messages::DetailId;
-use file_ports::Location;
+use file_ports::{Location, Text};
 use gh_ports::{CheckName, Viewed};
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -171,10 +171,10 @@ pub(crate) enum Asker {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Prose(String);
+pub(crate) struct Prose(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Heading(String);
+pub(crate) struct Heading(Text);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Lane {
@@ -244,7 +244,7 @@ impl Bar {
             }
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
-                let within = |path: &str| under.iter().find_map(|given| given.inside(&Location::from(path)));
+                let within = |path: &Location| under.iter().find_map(|given| given.inside(path));
                 let measured = viewed.net(within);
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }

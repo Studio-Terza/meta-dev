@@ -30,7 +30,7 @@ impl Stage {
     }
 
     pub(crate) fn read_all(text: &Text) -> Result<BTreeMap<StageName, Stage>, Failure> {
-        let limits: Limits = Toml::read(text.read())?;
+        let limits: Limits = Toml::read(text)?;
         limits.fitted()
     }
 }

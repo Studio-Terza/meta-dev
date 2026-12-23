@@ -1,8 +1,6 @@
-use std::ffi::OsStr;
-
-use console_ports::{Environment, Variables};
+use console_ports::Variables;
 use design_ports::Label;
-use file_ports::{Location, Naming};
+use file_ports::{Location, Naming, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
@@ -31,7 +29,7 @@ pub struct Ground {
     now: Wall,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "UPPERCASE")]
 enum Variable {
     Home,
@@ -85,10 +83,7 @@ impl Ground {
         workspace: Option<&Given>,
         harness: Option<&Given>,
     ) -> Result<Ground, Failure> {
-        let named = |variable: Variable| {
-            let spelled: &'static str = variable.into();
-            variables.variable(OsStr::new(spelled)).map(|value| Place::new(Location::from(value)))
-        };
+        let named = |variable: Variable| variables.variable(variable).map(|value| Place::new(Location::from(value)));
         let home = named(Variable::Home).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, named(Variable::Pwd)) {
             (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(Location::default())).joined(given)),
@@ -96,9 +91,8 @@ impl Ground {
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalised();
-        let slugged = |at: Location| at.to_str().map(ProjectSlug::of);
-        let slug = root.at(slugged).ok_or(Failure::Unreadable)?;
-        let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
+        let slug = root.at(|at| ProjectSlug::from(&at));
+        let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(&Text::told(&slug));
         Ok(Ground {
             transcripts: Root::of(&home.joined(&Given::new(projects))),
             workspace: Root::of(&root),
@@ -114,8 +108,7 @@ impl Ground {
     }
 
     pub fn searched(&self) -> Option<Location> {
-        let spelled: &'static str = Variable::Path.into();
-        self.variables.variable(OsStr::new(spelled)).map(Location::from)
+        self.variables.variable(Variable::Path).map(Location::from)
     }
 
     pub fn typed(&self, given: &Given, local: &Local) -> Option<Typed> {
@@ -184,20 +177,18 @@ impl Ground {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let written = self.expanded(merged.pull.as_ref()?)?.shown();
-        written.read().parse::<Ordinal>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        let written = Text::told(&self.expanded(merged.pull.as_ref()?)?);
+        written.as_ref().parse::<Ordinal>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {
-        let written = self.expanded(merged.repository.as_ref()?)?.shown();
-        written.read().parse::<Repository>().ignoring(Ignored::Unowned)
+        let written = Text::told(&self.expanded(merged.repository.as_ref()?)?);
+        written.as_ref().parse::<Repository>().ignoring(Ignored::Unowned)
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {
-        let written = target.resolved(|name| {
-            self.variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
-        });
-        written.map(|text| Given::new(Location::from(text)))
+        let written = target.resolved(|name| self.variables.variable(name).map(Text::told));
+        written.map(|text| Given::new(Location::from(&text)))
     }
 
     pub fn directed(&self, cwd: &Place, directory: &shell::Directory) -> Option<Place> {
@@ -231,6 +222,6 @@ impl Kept {
             Kept::Sapling => (Ground::META, Ground::SAPLING),
             Kept::Reconcile => (Ground::META, Ground::RECONCILE),
         };
-        Given::new([folder, name].iter().collect())
+        Given::new(Location::from(folder).join(name))
     }
 }

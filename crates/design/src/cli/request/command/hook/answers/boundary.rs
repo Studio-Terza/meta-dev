@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
-use std::iter;
 
 use design_messages::{Quote, Said};
-use file_ports::Location;
+use file_ports::{Location, Text};
 use json_derive::Ours;
 use json_ports::{Decode, Json};
 use newtype_derive::{Display, Newtype};
@@ -14,8 +13,8 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
 use crate::cli::Missed;
-use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::request::{Encoded, Place};
 use invariants::Ignoring;
 use number_ports::Count;
 
@@ -51,7 +50,7 @@ pub struct Shelf {
 }
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Heading(String);
+pub struct Heading(Text);
 
 #[derive(Debug)]
 pub struct Parts {
@@ -91,19 +90,21 @@ impl Asked {
 
     pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
         let whole = self.said(history);
-        let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
+        let shards = whole.as_ref().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
         let asked = |at: Location| {
-            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, &at)).collect()
+            let prompted =
+                |chunk: &Vec<Said>| Prompt { said: self.said(chunk), model: Model::Haiku, directory: at.clone() };
+            chunks.iter().map(prompted).collect()
         };
         let prompts = scratch.at(asked);
         Reading { chunks, prompts }
     }
 
-    fn said(&self, history: &[Said]) -> Shown {
+    fn said(&self, history: &[Said]) -> Text {
         let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Shown::said(format!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
+        Text::told(&format_args!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
     }
 }
 
@@ -157,14 +158,14 @@ impl Replied<'_> {
     }
 
     pub fn listed<T: Decode>(self) -> Option<Vec<T>> {
-        Json::read(self.braced().read()).ignoring(Ignored::Unpicked)
+        Json::read(&self.0.said(Self::braced)).ignoring(Ignored::Unpicked)
     }
 
-    fn braced(self) -> Shown {
-        let letters: Vec<char> = self.0.as_ref().chars().collect();
+    fn braced(said: &Text) -> Text {
+        let letters: Vec<char> = said.as_ref().chars().collect();
         let start = letters.iter().position(|letter| *letter == Self::OPEN).unwrap_or(letters.len());
         let end = letters.iter().rposition(|letter| *letter == Self::CLOSE).map_or(start, |last| last + 1);
-        Shown::said(letters.get(start..end).unwrap_or_default().iter().collect::<String>())
+        Text::default().separating(letters.get(start..end).unwrap_or_default())
     }
 }
 
@@ -198,11 +199,13 @@ impl Answers {
                                    with JSON only, no prose and no code fence: the list of the uuids of the excerpts \
                                    that bear on it, such as [\"uuid\"]. Reply [] if none do.";
 
-    pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt> {
-        let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
-        let asked = format!("{}\n{said}\n\n{}\n\n{excerpts}", Asked::STOPPED, Answers::JUDGING);
-        self.quotes.first().map(|_first| scratch.at(|at| Prompt::new(&asked, Model::Opus, &at)))
+    pub fn judge(&self, message: &Body, scratch: &Place) -> Option<Prompt> {
+        self.quotes.first().map(|_first| {
+            let excerpts = Encoded::lines(&self.quotes);
+            let said =
+                Text::told(&format_args!("{}\n{message}\n\n{}\n\n{excerpts}\n", Asked::STOPPED, Answers::JUDGING));
+            scratch.at(|directory| Prompt { said, model: Model::Opus, directory })
+        })
     }
 
     pub fn bearing(&self, reply: &Reply) -> Option<Count> {
@@ -227,18 +230,18 @@ impl Answers {
     }
 
     pub fn shown(self) -> Option<Shown> {
-        let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
+        self.quotes.first()?;
         let home =
             |quote: &Quote| quote.made(|uuid, _at| self.shelves.iter().position(|shelf| shelf.quotes.contains(uuid)));
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
-            let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();
-            shown.chars().next().map(|_first| format!("{titled}\n{shown}"))
+            let cited: Vec<Text> = lines.map(|quote| Text::told(&format_args!("  {}\n", quote.cited()))).collect();
+            cited.first().map(|_first| Text::told(&format_args!("{titled}\n{}", Text::default().separating(&cited))))
         };
         let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
-        let unfiled = section(None, &Heading::new(Answers::UNFILED.to_owned()));
-        let shown = iter::once(heading).chain(shelved).chain(unfiled).collect::<Vec<String>>().concat();
-        Some(Shown::said(shown))
+        let unfiled = section(None, &Heading::new(Text::from(Answers::UNFILED)));
+        let sections = Text::default().separating(shelved.chain(unfiled));
+        Some(Shown::said(format_args!("{}\n{sections}", Answers::HEADING)))
     }
 }
 

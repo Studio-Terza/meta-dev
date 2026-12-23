@@ -15,12 +15,12 @@ use grammar::prose::{Length, Prose};
 use grammar::report::{BranchName, JobLink};
 use grammar::repository::SpecTrailer;
 use grammar::served::Served;
-use grammar::shell::{Plain, Ran, Reach, Target, Unreadable};
+use grammar::shell::{Plain, Ran, Reach, Target};
 use grammar::span::Span;
 use grammar::spec_line::SpecLine;
 use grammar::stamp::{Short, Stamp};
 use grammar::test_log::TestLine;
-use number_ports::Ordinal;
+use number_ports::{Count, Ordinal};
 use test_failure::{Drawn, Embedded, Failed, Passed, Pattern, Text};
 
 #[derive(Embedded)]
@@ -34,23 +34,23 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
             Pattern::new(
                 "spec: ([a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?(, [a-z0-9-]{1,8}#D[1-9][0-9]{0,5}( \\(part\\))?){0,3})?",
             ),
-            |text| SpecLine::read(text.read()).map(|line| Text::new(line.to_string())),
+            |text| SpecLine::read(text).map(|line| Text::told(&line)),
         ),
         Passed::read(Pattern::new("[a-z0-9-]{1,12}#D[1-9][0-9]{0,8}"), |text| {
-            Cited::read(text.read()).map(|cited| Text::new(cited.to_string()))
+            Cited::read(text).map(|cited| Text::told(&cited))
         }),
         Passed::read(Pattern::new("[a-z0-9][a-z0-9-]{0,8}(/[a-z0-9][a-z0-9-]{0,8}){1,3}"), |text| {
-            BranchName::read(text.read()).map(|branch| Text::new(branch.to_string()))
+            BranchName::read(text).map(|branch| Text::told(&branch))
         }),
         Passed::read(Pattern::new("[1-9][0-9]{0,8},\\+[1-9][0-9]{0,8}"), |text| {
-            Range::read(text.read()).map(|range| Text::new(range.to_string()))
+            Range::read(text).map(|range| Text::told(&range))
         }),
     ])
 }
 
 #[test]
 fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<Passed, Failed> {
-    let verbed = |line: &str| match Plain::read(line, Reach::Plain) {
+    let verbed = |line: &str| match Plain::read(&Text::from(line), Reach::Plain) {
         Ok(plain) => plain.ran().first().and_then(Ran::verbed::<Ordinal>),
         Err(_unreadable) => None,
     };
@@ -67,15 +67,15 @@ fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, F
     let names = Drawn::of("[a-z0-9-]{1,12}");
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|");
     Passed::always(&Drawn::of((names, misnames, Drawn::<Ordinal>::any())), |(named, misnamed, detail)| {
-        let cited = |project: &str| Cited::new(project, detail, Delivery::Complete).is_some();
-        Passed::equal(&[cited(&named), cited(&misnamed)], &[true, false])
+        let cited = |project: String| Cited::new(&Text::new(project), detail, Delivery::Complete).is_some();
+        Passed::equal(&[cited(named), cited(misnamed)], &[true, false])
     })
 }
 
 #[test]
 fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed> {
     Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), Drawn::<Ordinal>::any())), |(project, detail)| {
-        let cited = Cited::new(&project, detail, Delivery::Partial);
+        let cited = Cited::new(&Text::told(&project), detail, Delivery::Partial);
         let line = SpecLine::new(cited.into_iter().collect());
         Passed::equal(&line.to_string(), &format!("spec: {project}#D{detail} (part)"))
     })
@@ -83,29 +83,29 @@ fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed>
 
 #[derive(Debug, serde::Deserialize)]
 struct Texts {
-    bare: Vec<String>,
-    cited: Vec<String>,
-    spans: Vec<String>,
-    spec_lines: Vec<String>,
-    lines: Vec<String>,
-    notices: Vec<String>,
-    stems: Vec<String>,
-    served: Vec<String>,
-    shell: Vec<String>,
-    logs: Vec<String>,
-    trailers: Vec<String>,
-    slugs: Vec<String>,
-    remotes: Vec<String>,
-    memories: Vec<String>,
-    citations: Vec<String>,
-    stamps: Vec<String>,
-    shorts: Vec<String>,
-    diffs: Vec<String>,
-    blames: Vec<String>,
-    worktrees: Vec<String>,
-    prose: Vec<String>,
-    links: Vec<String>,
-    paths: Vec<String>,
+    bare: Vec<Text>,
+    cited: Vec<Text>,
+    spans: Vec<Text>,
+    spec_lines: Vec<Text>,
+    lines: Vec<Text>,
+    notices: Vec<Text>,
+    stems: Vec<Text>,
+    served: Vec<Text>,
+    shell: Vec<Text>,
+    logs: Vec<Text>,
+    trailers: Vec<Text>,
+    slugs: Vec<Text>,
+    remotes: Vec<Text>,
+    memories: Vec<Text>,
+    citations: Vec<Text>,
+    stamps: Vec<Text>,
+    shorts: Vec<Text>,
+    diffs: Vec<Text>,
+    blames: Vec<Text>,
+    worktrees: Vec<Text>,
+    prose: Vec<Text>,
+    links: Vec<Text>,
+    paths: Vec<Text>,
 }
 
 #[derive(Debug)]
@@ -115,14 +115,11 @@ impl Said {
     fn plain(plain: &Plain) -> String {
         let spoken: Vec<String> = plain.ran().iter().map(Said::ran).collect();
         let pushed: Vec<String> = plain.pushes().iter().map(|pushed| pushed.made(|at| format!("{at:?}"))).collect();
-        let branched: Vec<String> = plain
-            .branched()
-            .iter()
-            .map(|branched| branched.made(|at| format!("{} {at:?}", branched.branch())))
-            .collect();
+        let branched: Vec<String> =
+            plain.branched().iter().map(|branched| format!("{} {:?}", branched.branch, branched.directory)).collect();
         let edits: Vec<String> =
             plain.edits().iter().map(|edited| edited.made(|edit, at| format!("{edit:?} {at:?}"))).collect();
-        let named: Vec<&str> = plain.named().iter().map(Target::text).collect();
+        let named: Vec<String> = plain.named().iter().map(Target::to_string).collect();
         plain.ending(|ended| {
             format!(
                 "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended:?} {:?} {:?} {:?}",
@@ -134,19 +131,19 @@ impl Said {
     }
 
     fn ran(ran: &Ran) -> String {
-        format!("{} {:?}", ran.program(), ran.said(str::to_owned))
+        format!("{} {:?}", ran.program, ran.said(Text::clone))
     }
 
-    fn worktree(worktree: &Worktree<'_>) -> String {
-        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(|named| named.to_string())))
+    fn worktree(worktree: &Worktree) -> String {
+        worktree.made(|path, head, branch| format!("{path} {head:?} {:?}", branch.map(ToString::to_string)))
     }
 }
 
 #[derive(Debug)]
-struct Lexed<'texts>(&'static str, &'texts [String]);
+struct Lexed<'texts>(&'static str, &'texts [Text]);
 
 impl Lexed<'_> {
-    fn shown(&self, read: impl Fn(&str) -> String) -> impl Iterator<Item = String> {
+    fn shown(&self, read: impl Fn(&Text) -> String) -> impl Iterator<Item = String> {
         self.1.iter().map(move |text| format!("{} {text:?}: {}", self.0, read(text)))
     }
 }
@@ -167,17 +164,19 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
             format!("{cited:?}")
         }))
         .chain(Lexed("lines", &texts.lines).shown(|text| {
-            let lines: Vec<String> = Lines::from(text).into_iter().collect();
-            let kept: Vec<String> = KeptLines::from(text).into_iter().collect();
-            let fields: Vec<Vec<String>> =
-                lines.iter().map(|line| Fields::from(line.as_str()).as_ref().to_vec()).collect();
+            let lines: Vec<Text> = Lines::from(text).into_iter().collect();
+            let kept: Vec<Text> = KeptLines::from(text).into_iter().collect();
+            let fields: Vec<Vec<Text>> = lines.iter().map(|line| Fields::from(line).as_ref().to_vec()).collect();
             format!("{lines:?} {kept:?} {fields:?}")
         }))
         .chain(
             Lexed("notice", &texts.notices)
-                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.made(str::to_owned)))),
+                .shown(|text| format!("{:?}", TaskNotice::read(text).map(|notice| notice.made(Text::clone)))),
         )
-        .chain(Lexed("stem", &texts.stems).shown(|text| format!("{:?}", TaskFile::read(text).map(|file| file.ids()))))
+        .chain(Lexed("stem", &texts.stems).shown(|text| {
+            let file = TaskFile::read(text);
+            format!("{:?}", file.as_ref().map(TaskFile::ids))
+        }))
         .chain(Lexed("served", &texts.served).shown(|text| format!("{:?}", Served::read(text))))
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Plain::read(text, Reach::Compound))))
@@ -197,28 +196,35 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         .chain(Lexed("stamp", &texts.stamps).shown(|text| format!("{:?}", Stamp::read(text).map(|stamp| stamp.day))))
         .chain(Lexed("short", &texts.shorts).shown(|text| format!("{:?}", Short::read(text).map(|short| short.head))))
         .chain(Lexed("diff", &texts.diffs).shown(|text| {
-            let hunks = Hunks::from(text);
-            let read: Vec<String> =
-                hunks.read().iter().map(|hunk| hunk.made(|path, range| format!("{path} -L {range}"))).collect();
+            let hunks = Hunks::read(text);
+            let read: Vec<String> = hunks
+                .iter()
+                .flat_map(Hunks::listed)
+                .map(|hunk| hunk.made(|path, range| format!("{path} -L {range}")))
+                .collect();
             format!("{read:?}")
         }))
-        .chain(Lexed("blame", &texts.blames).shown(|text| format!("{:?}", Blames::from(text).read())))
+        .chain(Lexed("blame", &texts.blames).shown(|text| {
+            let blames = Blames::read(text);
+            format!("{:?}", blames.iter().flat_map(Blames::listed).collect::<Vec<&Text>>())
+        }))
         .chain(
             Lexed("verb", &texts.served)
-                .shown(|text| format!("{:?}", Served::read(text).map(|served| served.verb().to_owned()))),
+                .shown(|text| format!("{:?}", Served::read(text).map(|served| served.made(Text::clone)))),
         )
         .chain(Lexed("plain parts", &texts.shell).shown(|text| {
             let read = Plain::read(text, Reach::Plain);
-            format!("{:?}", read.as_ref().map(Said::plain).map_err(Unreadable::span))
+            format!("{:?}", read.as_ref().map(Said::plain).map_err(ToString::to_string))
         }))
         .chain(Lexed("worktrees", &texts.worktrees).shown(|text| {
-            let listed: Vec<String> = Worktrees::from(text).listed().iter().map(Said::worktree).collect();
+            let worktrees = Worktrees::read(text);
+            let listed: Vec<String> = worktrees.iter().flat_map(Worktrees::listed).map(Said::worktree).collect();
             format!("{listed:?}")
         }))
         .chain(Lexed("prose", &texts.prose).shown(|text| {
             let read = Prose::from(text);
-            let brief = [1, 5, 20].map(|long| read.length(long) == Length::Short);
-            format!("{brief:?} {:?}", read.made(str::to_owned))
+            let brief = [1, 5, 20].map(|long| read.length(Count::new(long)) == Length::Short);
+            format!("{brief:?} {:?}", read.made(Text::clone))
         }))
         .chain(
             Lexed("link", &texts.links)
@@ -226,7 +232,7 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, 
         )
         .chain(
             Lexed("path", &texts.paths)
-                .shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.made(str::to_owned)))),
+                .shown(|text| format!("{:?}", WorkPath::read(text).map(|read| read.made(Location::clone)))),
         )
         .collect();
     Goldens::tree().golden(&Location::from("lexed.txt")).checked(shown.join("\n"))

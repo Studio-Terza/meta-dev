@@ -5,7 +5,7 @@ use design_messages::DetailId;
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use grammar::Grammar;
-use grammar::detail::{Cited, Delivery};
+use grammar::detail::Delivery;
 use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use json_derive::Ours;
@@ -86,16 +86,16 @@ pub(crate) struct Uninstalled {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Complaint(String);
+pub(crate) struct Complaint(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct WorkDirectory(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct BranchName(String);
+pub(crate) struct BranchName(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Segment(String);
+pub(crate) struct Segment(Text);
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
@@ -214,7 +214,7 @@ pub(crate) enum Open {
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
         let text = read.ignoring(Ignored::Unqueued);
-        text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
+        text.map_or(Ok(Queue::default()), |queued| Toml::read(&queued).map_err(Failure::Unparsed))
     }
 
     pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
@@ -267,12 +267,12 @@ impl Queue {
 
     #[must_use]
     pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
-        let settled: Vec<&Listed> =
-            landed.iter().filter(|listed| listed.made(|_number, state, _branch| state != PullState::Open)).collect();
+        let open = |listed: &&Listed| listed.made(|_number, state, _title, _branch| state == PullState::Open);
+        let settled: Vec<&Listed> = landed.iter().filter(|listed| !open(listed)).collect();
         let citing: Vec<Citation> = settled
             .iter()
             .flat_map(|listed| {
-                let pull = listed.made(|number, _state, _branch| number);
+                let pull = listed.made(|number, _state, _title, _branch| number);
                 Detail::delivered(listed, &[Delivery::Complete])
                     .into_iter()
                     .map(move |detail| Citation { detail, pull })
@@ -287,7 +287,7 @@ impl Queue {
         let stranded = queue.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
         let closing = Closing {
             cited: citing.iter().filter_map(closed).collect(),
-            watched: settled.iter().map(|listed| listed.made(|number, _state, _branch| number)).collect(),
+            watched: settled.iter().map(|listed| listed.made(|number, _state, _title, _branch| number)).collect(),
             scoped: settled.iter().flat_map(|listed| Scope::landed(listed)).chain(stranded.cloned()).collect(),
             removed: queue.worktrees.keys().filter(|path| gone(path)).cloned().collect(),
             ruled: queue.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
@@ -297,13 +297,13 @@ impl Queue {
 
     pub fn holding(&self, open: &OpenPull) -> Option<PullNumber> {
         let summary = open.summary();
-        let line = summary.as_deref().and_then(SpecLine::read)?;
+        let line = summary.as_ref().and_then(SpecLine::read)?;
         let asked = |detail: Detail| {
             let question = Cause::Blocker(Blocker::Question(detail));
             self.escalations.values().any(|escalated| escalated.cause == question)
         };
         let pull = open.made(|number, _head, _branch, _mergeable| number);
-        line.cited().iter().copied().map(|cited| cited.made()).any(asked).then_some(pull)
+        line.cited().iter().map(Detail::from).any(asked).then_some(pull)
     }
 
     #[must_use]
@@ -314,10 +314,13 @@ impl Queue {
 
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
         let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
-        let merged = landed.iter().filter(|listed| listed.made(|_number, state, _branch| state == PullState::Merged));
-        let last = merged.max_by_key(|listed| listed.made(|number, _state, _branch| number)).and_then(|listed| {
-            Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
-        });
+        let last = landed
+            .iter()
+            .filter(|listed| listed.made(|_number, state, _title, _branch| state == PullState::Merged))
+            .max_by_key(|listed| listed.made(|number, _state, _title, _branch| number))
+            .and_then(|listed| {
+                Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
+            });
         let ready: Vec<(&Detail, Lane)> = self
             .specs
             .keys()
@@ -330,10 +333,9 @@ impl Queue {
 
     pub fn listed(&self, landed: &[Listed], named: &impl Named) -> Vec<Open> {
         let titled = |pull: &PullNumber| {
-            landed
-                .iter()
-                .find(|listed| listed.made(|number, _state, _branch| number == *pull))
-                .map(|listed| Line::new(listed.title().to_owned()))
+            landed.iter().find_map(|listed| {
+                listed.made(|number, _state, title, _branch| (number == *pull).then(|| Line::new(title.clone())))
+            })
         };
         let pulled = |escalated: &Escalated| match &escalated.at {
             Some(Target::Pull(pull)) => titled(pull),
@@ -559,18 +561,18 @@ impl From<&Uninstalled> for PullNumber {
 
 impl Detail {
     fn delivered(listed: &Listed, deliveries: &[Delivery]) -> Vec<Detail> {
-        let merged = listed.made(|_number, state, _branch| state == PullState::Merged);
+        let merged = listed.made(|_number, state, _title, _branch| state == PullState::Merged);
         let first = merged.then(|| listed.summary()).flatten();
-        let line = first.as_deref().and_then(SpecLine::read);
-        let cited = line.map_or_default(|read| read.cited().iter().map(Cited::made).collect::<Vec<Delivered>>());
+        let line = first.as_ref().and_then(SpecLine::read);
+        let cited = line.map_or_default(|read| read.cited().iter().map(Delivered::from).collect::<Vec<Delivered>>());
         cited.into_iter().filter(|each| deliveries.contains(&each.delivery)).map(|each| each.detail).collect()
     }
 }
 
 impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
-        listed.made(|number, _state, headed| {
-            let branch = BranchName(headed.as_ref().to_owned());
+        listed.made(|number, _state, _title, headed| {
+            let branch = BranchName(headed.clone());
             [Scope::Target(Target::Pull(number)), Scope::Target(Target::Branch(branch))]
         })
     }

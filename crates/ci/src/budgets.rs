@@ -67,13 +67,11 @@ impl Budgets {
     }
 
     fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
-        let lines = Lines::from(timings.read()).into_iter();
-        let data: Vec<String> = lines
-            .skip_while(|line| line != Budgets::OPENING)
-            .skip(1)
-            .take_while(|line| line != Budgets::CLOSING)
-            .collect();
-        Json::read(&format!("[{}]", data.join("\n"))).map_err(Failure::Timings)
+        let [opening, closing] = [Budgets::OPENING, Budgets::CLOSING].map(Text::from);
+        let lines = Lines::from(timings).into_iter();
+        let data = lines.skip_while(|line| *line != opening).skip(1).take_while(|line| *line != closing);
+        let listed = Text::from("\n").separating(data);
+        Json::read(&Text::told(&format_args!("[{listed}]"))).map_err(Failure::Timings)
     }
 
     fn budgeted([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
@@ -119,7 +117,7 @@ impl Measured {
     }
 
     fn within(self) -> StageName {
-        StageName::new(Text::told(match self {
+        StageName::new(Text::from(match self {
             Measured::Compile => Measured::COMPILING,
             Measured::Test => Measured::RUNNING,
         }))

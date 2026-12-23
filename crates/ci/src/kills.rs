@@ -4,7 +4,7 @@ mod report;
 
 pub(crate) use outcomes::Mutant;
 
-use console_ports::{Answer, Exit, Shown};
+use console_ports::{Answer, Exit};
 use file_ports::Text;
 use json_ports::Json;
 use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, Write, Written};
@@ -27,8 +27,8 @@ struct KillMatrix;
 
 #[derive(Debug)]
 struct Reported {
-    json: Shown,
-    summary: Shown,
+    json: Text,
+    summary: Text,
 }
 
 #[derive(Debug)]
@@ -105,8 +105,8 @@ impl Gathered {
             }
             (_, None) => match KillMatrix.run(ran) {
                 Ok(Reported { json, summary }) => {
-                    let write = Write(kills.report.asked(), Text::new(json.read().to_owned()));
-                    let answer = Answer::from(Exit::Clean).showing(summary.read());
+                    let write = Write(kills.report.asked(), json);
+                    let answer = Answer::from(Exit::Clean).showing(summary);
                     Followed::Reporting(Reporting { write, file: kills.report, answer })
                 }
                 Err(failure) => Followed::Ended(Ended(Err(failure))),
@@ -169,6 +169,7 @@ impl Pipeline for KillMatrix {
     fn act(&self, report: Report) -> Result<Reported, Failure> {
         let json = Json::Pretty.written(&report).map_err(Failure::Unserialized)?;
         let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
-        Ok(Reported { json: Shown::said(format_args!("{json}\n")), summary: Shown::said(format_args!("{summary}\n")) })
+        let [ended, told] = [json, summary].map(|written| Text::told(&format_args!("{written}\n")));
+        Ok(Reported { json: ended, summary: told })
     }
 }

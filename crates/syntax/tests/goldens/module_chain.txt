@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 --- err
 modules inside a crate never import each other in a cycle:

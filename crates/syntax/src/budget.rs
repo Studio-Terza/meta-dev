@@ -34,7 +34,10 @@ impl Fact for Budget {
         let most = Permille::new(180);
         let over = packages.first().filter(|_package| Permille::of(test_lines, lines) > most);
         let found = over.map(|package| {
-            package.flagged(Rule::TestBudget, Line::new(1).found(&Overspent::Tests { lines, test_lines, most }))
+            package.flagged(
+                Rule::TestBudget,
+                Line::new(Count::new(1)).found(&Overspent::Tests { lines, test_lines, most }),
+            )
         });
         found.into_iter().collect()
     }
@@ -52,7 +55,7 @@ impl<'file> Telling<'file> for TestBudget {
     type Fact = Budget;
 
     fn fact(self, source: &'file Source) -> Budget {
-        let lines = Count::of(source.text().bytes().filter(|byte| *byte == b'\n'));
+        let lines = source.text(|text| Count::of(text.as_ref().bytes().filter(|byte| *byte == b'\n')));
         let test_lines = match source.place() {
             Place::Shipped => Count::default(),
             Place::Tests | Place::Elsewhere => lines,

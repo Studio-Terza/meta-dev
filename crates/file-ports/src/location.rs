@@ -1,8 +1,9 @@
-use std::borrow::Cow;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::path::{self, Component, Path, PathBuf};
 
-use pipeline::{Frontier, Walk, Walked};
+use pipeline::{Stepping, Walk};
+
+use crate::Text;
 
 #[derive(
     derive_more::Display,
@@ -25,17 +26,15 @@ pub struct Location(PathBuf);
 #[error("the path is not inside the base")]
 pub struct Outside(#[from] path::StripPrefixError);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part<'location> {
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq)]
+pub enum Part {
+    #[display("/")]
     Root,
+    #[display(".")]
     Current,
+    #[display("..")]
     Up,
-    Named(&'location OsStr),
-}
-
-impl Part<'_> {
-    const CURRENT: &'static str = ".";
-    const UP: &'static str = "..";
+    Named(Location),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,21 +50,17 @@ pub enum Naming {
     Extension,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Renaming<'part> {
-    Extension(&'part str),
-    AddedExtension(&'part str),
-    Suffix(&'part str),
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Renaming {
+    Extension(Text),
+    AddedExtension(Text),
+    Suffix(Text),
 }
 
 impl Location {
-    pub fn new(path: impl Into<OsString>) -> Location {
-        Location(PathBuf::from(path.into()))
-    }
-
     #[must_use]
-    pub fn join(&self, more: impl AsRef<Path>) -> Location {
-        Location(self.0.join(more))
+    pub fn join(&self, more: impl Into<Location>) -> Location {
+        Location(self.0.join(more.into().0))
     }
 
     #[must_use]
@@ -74,27 +69,28 @@ impl Location {
     }
 
     #[must_use]
-    pub fn name(&self, naming: Naming) -> Option<&OsStr> {
-        match naming {
+    pub fn name(&self, naming: Naming) -> Option<Location> {
+        let named = match naming {
             Naming::Whole => self.0.file_name(),
             Naming::Stem => self.0.file_stem(),
             Naming::Extension => self.0.extension(),
-        }
+        };
+        named.map(|name| Location(PathBuf::from(name)))
     }
 
     #[must_use]
-    pub fn renamed(&self, renaming: Renaming<'_>) -> Location {
+    pub fn renamed(&self, renaming: &Renaming) -> Location {
         match renaming {
-            Renaming::Extension(extension) => Location(self.0.with_extension(extension)),
-            Renaming::AddedExtension(extension) => Location(self.0.with_added_extension(extension)),
+            Renaming::Extension(extension) => Location(self.0.with_extension(extension.as_ref())),
+            Renaming::AddedExtension(extension) => Location(self.0.with_added_extension(extension.as_ref())),
             Renaming::Suffix(suffix) => {
-                let named: OsString = [self.0.as_os_str(), OsStr::new(suffix)].into_iter().collect();
-                Location::from(named)
+                let pieces = [self.0.as_os_str(), suffix.as_ref().as_ref()];
+                Location(PathBuf::from(pieces.into_iter().collect::<OsString>()))
             }
         }
     }
 
-    pub fn components(&self) -> impl Iterator<Item = Part<'_>> {
+    pub fn components(&self) -> impl Iterator<Item = Part> {
         self.0.components().map(Part::from)
     }
 
@@ -113,92 +109,64 @@ impl Location {
 
     #[must_use]
     pub fn normalized(&self) -> Location {
-        Location(Walk::walked(Normalizing { resolved: PathBuf::new(), rest: self.0.components() }))
-    }
-
-    #[must_use]
-    pub fn display(&self) -> path::Display<'_> {
-        self.0.display()
-    }
-
-    #[must_use]
-    pub fn to_str(&self) -> Option<&str> {
-        self.0.to_str()
-    }
-
-    #[must_use]
-    pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        self.0.to_string_lossy()
-    }
-
-    #[must_use]
-    pub fn as_os_str(&self) -> &OsStr {
-        self.0.as_os_str()
+        Walk::stepped(Location::default(), self.components())
     }
 }
 
-#[derive(Debug)]
-struct Normalizing<'path> {
-    resolved: PathBuf,
-    rest: path::Components<'path>,
-}
+impl Stepping for Location {
+    type Item = Part;
 
-impl Frontier for Normalizing<'_> {
-    type Reached = PathBuf;
-
-    fn stepped(mut self) -> Walked<Self, PathBuf> {
-        match self.rest.next() {
-            None => Walked::Reached(self.resolved),
-            Some(Component::CurDir) => Walked::Going(self),
-            Some(Component::ParentDir) => {
-                let up = match (self.resolved.file_name(), self.resolved.has_root()) {
-                    (Some(_named), _) => self.resolved.parent().map(Path::to_path_buf),
-                    (None, true) => None,
-                    (None, false) => Some(self.resolved.join(Component::ParentDir)),
-                };
-                Walked::Going(Normalizing { resolved: up.unwrap_or(self.resolved), rest: self.rest })
-            }
-            Some(named @ (Component::Prefix(_) | Component::RootDir | Component::Normal(_))) => {
-                let joined = self.resolved.join(named);
-                Walked::Going(Normalizing { resolved: joined, rest: self.rest })
-            }
+    fn stepped(self, part: Part) -> Location {
+        match (part, self.components().last()) {
+            (Part::Current, _) | (Part::Up, Some(Part::Root)) => self,
+            (Part::Up, Some(Part::Named(_))) => self.parent().unwrap_or(self),
+            (up @ Part::Up, Some(Part::Up | Part::Current) | None) => self.join(up),
+            (named @ (Part::Root | Part::Named(_)), _) => self.join(named),
         }
     }
 }
 
-impl Part<'_> {
-    #[must_use]
-    pub fn spelled(self) -> String {
-        match self {
-            Part::Root => path::MAIN_SEPARATOR_STR.to_owned(),
-            Part::Current => Part::CURRENT.to_owned(),
-            Part::Up => Part::UP.to_owned(),
-            Part::Named(name) => name.to_string_lossy().into_owned(),
-        }
-    }
-}
-
-impl<'location> From<Component<'location>> for Part<'location> {
-    fn from(component: Component<'location>) -> Part<'location> {
+impl From<Component<'_>> for Part {
+    fn from(component: Component<'_>) -> Part {
         match component {
-            Component::Prefix(prefix) => Part::Named(prefix.as_os_str()),
+            Component::Prefix(_) | Component::Normal(_) => Part::Named(Location(PathBuf::from(component.as_os_str()))),
             Component::RootDir => Part::Root,
             Component::CurDir => Part::Current,
             Component::ParentDir => Part::Up,
-            Component::Normal(name) => Part::Named(name),
         }
     }
 }
 
-impl<Piece: AsRef<OsStr>> FromIterator<Piece> for Location {
-    fn from_iter<I: IntoIterator<Item = Piece>>(pieces: I) -> Location {
-        Location(pieces.into_iter().map(|piece| PathBuf::from(piece.as_ref())).collect())
+impl From<Part> for Location {
+    fn from(part: Part) -> Location {
+        match part {
+            Part::Named(name) => name,
+            spelled @ (Part::Root | Part::Current | Part::Up) => Location(PathBuf::from(spelled.to_string())),
+        }
+    }
+}
+
+impl<Piece: Into<Location>> FromIterator<Piece> for Location {
+    fn from_iter<Pieces: IntoIterator<Item = Piece>>(pieces: Pieces) -> Location {
+        Location(pieces.into_iter().map(|piece| piece.into().0).collect())
     }
 }
 
 impl AsRef<Path> for Location {
     fn as_ref(&self) -> &Path {
         &self.0
+    }
+}
+
+impl From<&Location> for Location {
+    fn from(path: &Location) -> Location {
+        path.clone()
+    }
+}
+
+impl From<&Text> for Location {
+    fn from(path: &Text) -> Location {
+        Location(PathBuf::from(path.as_ref()))
     }
 }
 

@@ -7,6 +7,7 @@ mod stamp;
 mod user;
 mod voice;
 
+use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 
@@ -88,7 +89,7 @@ impl Entry {
 }
 
 impl Known {
-    fn read(line: &str) -> Option<Known> {
+    fn read(line: &Text) -> Option<Known> {
         let Kinded { tag } = Json::read(line).ignoring(Ignored::NotKnown)?;
         let read = match tag {
             Tag::User => User::read(line).map(Known::User),
@@ -122,7 +123,7 @@ impl Known {
 }
 
 impl Entry {
-    pub fn read(line: &str) -> Result<Entry, JsonFailure> {
+    pub fn read(line: &Text) -> Result<Entry, JsonFailure> {
         Known::read(line).map_or_else(|| Json::read(line).map(Entry::Unknown), |known| Ok(Entry::Known(known)))
     }
 }

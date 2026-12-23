@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 --- err
 types carry their meaning: no primitive leaves outside newtypes and ports:

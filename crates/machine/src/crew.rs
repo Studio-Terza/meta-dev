@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::SystemTime;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
-use file_ports::{Bytes, FileFailure, Files, Locked, Size, Stamp, Stamps, Trailing};
+use file_ports::{Bytes, FileFailure, Files, Locked, Size, Stamps, Trailing};
 use invariants::{Ignoring, Unpoisoned};
 use pipeline::Measure;
 use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write, Written};
-use timer_ports::{Due, Elapsed, Now, Pause, Wall};
+use timer_ports::{Due, Now, Pause, Wall};
 
 use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
@@ -95,8 +94,8 @@ where
             Asked::Tailed(file, length, bound) => {
                 let tail = |last: Size| file.at(|at| self.files.tail(&at, last)).map_err(Refusal::from);
                 let read = tail(Size::new(0)).and_then(|stamped| {
-                    let now = SystemTime::from(self.clock.ask(Now));
-                    match Due::within(Elapsed::from(stamped.stamps.since(Stamp::Touched, now)), *bound) {
+                    let idle = self.clock.ask(Now).since(Wall::from(stamped.stamps.touched));
+                    match Due::within(idle, *bound) {
                         Due::Pending => tail(*length),
                         Due::Passed => Ok(stamped),
                     }
@@ -110,11 +109,11 @@ where
             }
             Asked::Made(file) => filed(file.at(|at| self.files.create_directories(&at)).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
-                let wrote = file.at(|at| self.files.write(&at, Bytes::from(text.read())));
+                let wrote = file.at(|at| self.files.write(&at, Bytes::from(text)));
                 filed(wrote.map(|_filed| Bytes::default()))
             }
             Asked::Appended(file, text) => {
-                let appended = file.at(|at| self.files.append(&at, &Bytes::from(text.read())));
+                let appended = file.at(|at| self.files.append(&at, &Bytes::from(text)));
                 filed(appended.map(|_filed| Bytes::default()))
             }
             Asked::Fetched(statement) => Answered::Rows(self.store.ask(Read(statement.clone())).map_err(Refusal::said)),
@@ -142,9 +141,9 @@ where
     }
 
     fn aged(&self, stamps: Stamps) -> Aged {
-        let now = SystemTime::from(self.clock.ask(Now));
-        let aged = |stamp: Stamp| Elapsed::from(stamps.since(stamp, now));
-        Aged::new(aged(Stamp::Born), aged(Stamp::Touched))
+        let now = self.clock.ask(Now);
+        let [born, touched] = [stamps.born, stamps.touched].map(|moment| now.since(Wall::from(moment)));
+        Aged { born, touched }
     }
 
     fn refused(failure: DispatchFailure) -> Refusal {

@@ -3,7 +3,7 @@ mod connected;
 use std::time::Duration;
 
 use digest_ports::Digested;
-use file_ports::Location;
+use file_ports::{Location, Text};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
 use store_ports::{Batch, Query, Schema, StoreFailure};
@@ -24,7 +24,7 @@ pub(super) struct Stamped {
 
 impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
-        Stamped { sql: S::SQL, stamp: Digested::of(S::SQL.as_bytes()).leading() }
+        Stamped { sql: S::SQL, stamp: i32::from(Digested::of(&Text::from(S::SQL))) }
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {

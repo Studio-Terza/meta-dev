@@ -1,7 +1,8 @@
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, ParseError, SecondsFormat, TimeDelta, Utc};
+use file_ports::Moment;
 use invariants::Ignoring;
 use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Parsed};
 use port_derive::{Ask, Op};
@@ -15,7 +16,7 @@ use crate::ignored::Ignored;
 #[display("{}", self.at().to_rfc3339_opts(SecondsFormat::AutoSi, true))]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
 #[derive(Newtype, Arbitrary, Deserialize, Display, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,8 +27,8 @@ pub struct Pause(u32);
 pub struct Deadline(Wall);
 
 #[derive(Debug, thiserror::Error)]
-#[error("not an RFC 3339 time")]
-pub struct Unstamped;
+#[error("not an RFC 3339 time: {0}")]
+pub struct Unstamped(ParseError);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Due {
@@ -36,11 +37,9 @@ pub enum Due {
 }
 
 impl Wall {
-    const CLOCK: fn() -> SystemTime = SystemTime::now;
-
     #[must_use]
     pub fn now() -> Wall {
-        Wall::from(Wall::CLOCK())
+        Wall::from(SystemTime::now())
     }
 
     #[must_use]
@@ -55,11 +54,6 @@ impl Wall {
         later.map_or(Wall(i64::MAX), Wall::from)
     }
 
-    #[must_use]
-    pub fn read(text: &str) -> Option<Wall> {
-        DateTime::parse_from_rfc3339(text).ignoring(Ignored::Unstamped).map(|at| Wall::from(at.to_utc()))
-    }
-
     fn at(self) -> DateTime<Utc> {
         DateTime::from_timestamp_nanos(self.0)
     }
@@ -69,7 +63,7 @@ impl FromStr for Wall {
     type Err = Unstamped;
 
     fn from_str(text: &str) -> Result<Wall, Unstamped> {
-        Wall::read(text).ok_or(Unstamped)
+        DateTime::parse_from_rfc3339(text).map(|at| Wall::from(at.to_utc())).map_err(Unstamped)
     }
 }
 
@@ -85,9 +79,15 @@ impl From<SystemTime> for Wall {
     }
 }
 
-impl From<Wall> for SystemTime {
-    fn from(wall: Wall) -> SystemTime {
-        SystemTime::from(wall.at())
+impl From<Moment> for Wall {
+    fn from(moment: Moment) -> Wall {
+        Wall::from(SystemTime::from(moment))
+    }
+}
+
+impl From<Wall> for Moment {
+    fn from(wall: Wall) -> Moment {
+        Moment::from(SystemTime::from(wall.at()))
     }
 }
 

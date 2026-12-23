@@ -62,7 +62,7 @@ impl Recall {
     pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
         match self {
             Recall::Measured => {
-                let session = SessionId::try_new(Recall::SESSION.to_owned()).map_err(|_bad| Failure::Usage)?;
+                let session = SessionId::try_new(Text::from(Recall::SESSION)).map_err(|_bad| Failure::Usage)?;
                 let place = ground.kept(Kept::Agents);
                 let file = ground.kept(Kept::Sapling);
                 Ok(Recalling::Gathering(Gathering {
@@ -136,7 +136,7 @@ impl Recall {
         planted: Result<Text, Refusal>,
     ) -> Scoring {
         let Gathering { place, file, .. } = state;
-        let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
+        let after = Instant::try_new(Text::from(Recall::AFTER)).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
                 Some(_rooted) => {
@@ -155,12 +155,11 @@ impl Recall {
     }
 
     pub fn checking(_: Checking, record: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
-        let read = record
-            .map_err(Failure::Unfiled)
-            .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
+        let read =
+            record.map_err(Failure::Unfiled).and_then(|text| Toml::read::<Record>(&text).map_err(Failure::Unrecorded));
         Ended(read.and_then(|measured| match measured.judged() {
             Verdict::Held => {
-                let shown = Shown::said(format!("{}\n", measured.measures().read()));
+                let shown = Shown::said(format_args!("{}\n", measured.measures()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
             }
             Verdict::Unread(unread) => Err(Failure::Unread(unread)),

@@ -25,14 +25,16 @@ fn every_rendered_value_reads_back_as_it_was_rendered() -> Result<Passed, Failed
 
 #[test]
 fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
-    let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(Wall::read);
-    assert_eq!(
-        read.map(|wall| wall.map(|at| at.to_string())),
-        [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00.500Z".to_owned()), None, None]
+    let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(str::parse::<Wall>);
+    let [whole, half, zoneless, empty] = read.map(|wall| wall.map_err(|unstamped| unstamped.to_string()));
+    let shown = [&whole, &half].map(|wall| wall.as_ref().map(ToString::to_string));
+    assert_eq!(shown, [Ok("2026-12-01T18:00:00Z".to_owned()), Ok("2026-12-01T18:00:00.500Z".to_owned())]);
+    assert!(
+        [zoneless, empty].iter().all(|refused| matches!(refused, Err(why) if why.contains("not an RFC 3339 time: ")))
     );
     assert_eq!(
-        read[1].map(|half| half.since(Wall::new(0))),
-        read[0].map(|whole| whole.since(Wall::new(0)).joined(Elapsed::from(Duration::from_millis(500))))
+        half.map(|at| at.since(Wall::new(0))),
+        whole.map(|at| at.since(Wall::new(0)).joined(Elapsed::from(Duration::from_millis(500))))
     );
 }
 

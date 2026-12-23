@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
-use std::io::{self, Write};
 use std::mem;
 
+use file_ports::Text;
 use json_derive::Ours;
-use json_ports::Json;
-use newtype_derive::{Newtype, Serialize};
 use number_ports::Count;
 use pipeline::Measure;
 use timer_ports::{Elapsed, Unit, Wall};
@@ -57,25 +55,15 @@ pub(crate) enum Stage {
     Reduce,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Said(String);
-
 #[derive(Debug, serde::Serialize, Ours)]
 pub(crate) struct Timing {
     stage: Stage,
     micros: Count,
-    said: Said,
+    said: Text,
 }
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub(crate) struct Spent(BTreeMap<Stage, Elapsed>);
-
-impl Timing {
-    fn of(stage: Stage, spent: Elapsed) -> Timing {
-        let said = Said::new(stage.meaning().to_string());
-        Timing { stage, micros: spent.whole(Unit::Micros), said }
-    }
-}
 
 impl Spent {
     pub(crate) fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
@@ -86,12 +74,11 @@ impl Spent {
         made
     }
 
-    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Vec<Timing>> {
-        let timings = self.0.iter().map(|(stage, spent)| Timing::of(*stage, *spent));
-        let lines = timings.map(|timing| {
-            let shown = Json::Compact.written(&timing).map_err(io::Error::other)?;
-            writeln!(out, "{shown}").map(|()| timing)
-        });
-        lines.collect()
+    pub(crate) fn timings(&self) -> impl Iterator<Item = Timing> {
+        self.0.iter().map(|(stage, spent)| Timing {
+            stage: *stage,
+            micros: spent.whole(Unit::Micros),
+            said: Text::told(&stage.meaning()),
+        })
     }
 }

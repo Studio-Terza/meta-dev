@@ -2,7 +2,7 @@ use json_derive::Ours;
 
 #[derive(
     strum::Display,
-    strum::IntoStaticStr,
+    strum::EnumString,
     strum::VariantArray,
     serde::Serialize,
     Ours,

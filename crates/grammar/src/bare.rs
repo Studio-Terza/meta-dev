@@ -1,3 +1,4 @@
+use file_ports::Text;
 use json_derive::Foreign;
 use logos::Logos;
 
@@ -12,10 +13,10 @@ enum Lexeme {
 #[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bare;
 
-impl Grammar<'_> for Bare {
+impl Grammar for Bare {
     type Unread = Unread;
 
-    fn parsed(text: &str) -> Result<Bare, Unread> {
+    fn parsed(text: &Text) -> Result<Bare, Unread> {
         Whole::exactly(text).map(|[Lexeme::Bare]| Bare).ok_or(Unread)
     }
 }

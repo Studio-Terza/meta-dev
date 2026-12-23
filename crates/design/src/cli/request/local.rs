@@ -2,7 +2,7 @@ use file_ports::Text;
 use gh_ports::Repository;
 use invariants::Ignoring;
 use machine::Refusal;
-use toml_ports::{Toml, TomlFailure};
+use toml_ports::{Toml, Unread};
 
 use super::ignored::Ignored;
 use super::place::{Given, Place};
@@ -27,8 +27,8 @@ impl Local {
         text.and_then(|written| Local::read(&written).ignoring(Ignored::Unconfigured)).unwrap_or_default()
     }
 
-    pub fn read(text: &Text) -> Result<Local, TomlFailure> {
-        Toml::read(text.read())
+    pub fn read(text: &Text) -> Result<Local, Unread> {
+        Toml::read(text)
     }
 
     pub fn origin(&self, resolved: impl Fn(&Given) -> Place) -> Option<Origin> {

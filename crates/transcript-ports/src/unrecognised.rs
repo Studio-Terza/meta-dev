@@ -12,8 +12,6 @@ pub struct Unrecognised {
 }
 
 impl Unrecognised {
-    const UNREADABLE: &'static str = "unreadable";
-
     pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Kind) -> Held) -> Held {
         built(&self.kind)
     }

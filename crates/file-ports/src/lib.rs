@@ -14,9 +14,9 @@ mod stamps;
 mod text;
 
 pub use absent::Absent;
-pub use bytes::Bytes;
+pub use bytes::{Bytes, Untexted};
 pub use disk::Disk;
-pub use file_failure::FileFailure;
+pub use file_failure::{Fault, FileFailure};
 pub use filed::{Directory, Filed, Removed};
 pub use files::Files;
 pub use kind::Kind;
@@ -24,5 +24,5 @@ pub use location::{Location, Naming, Outside, Part, Renaming, Rooting};
 pub use locked::{LockFailure, Locked, Unlocked};
 pub use real::Real;
 pub use size::Size;
-pub use stamps::{Stamp, Stamps, Trailing};
+pub use stamps::{Moment, Stamps, Trailing};
 pub use text::Text;

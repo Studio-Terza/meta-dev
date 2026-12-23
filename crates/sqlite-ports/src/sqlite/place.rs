@@ -1,9 +1,8 @@
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
 
-use file_ports::{Files, Location, LockFailure, Naming, Renaming};
+use file_ports::{Files, Location, LockFailure, Naming, Renaming, Text};
 use invariants::Ignoring;
-use timer_ports::Wall;
+use timer_ports::{Due, Timeout, Wall};
 
 use super::ignored::Ignored;
 use super::opened::{Opened, Stamped};
@@ -25,24 +24,11 @@ pub(super) struct Filed<F> {
     files: F,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Unused {
-    before: SystemTime,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Age {
-    Fresh,
-    Stale,
-}
-
 impl<F: Files> Place<F> {
-    const LOCK: &'static str = "lock";
-
     pub(super) fn opened(&self, schema: Stamped) -> Result<Opened, StoreFailure> {
         match self {
             Place::File(filed) => {
-                filed.pruned(Unused::since(SystemTime::from(Wall::now())));
+                filed.pruned(Wall::now());
                 filed.files.create_directories(&filed.own).map_err(StoreFailure::Directory)?;
                 Opened::filed(&filed.store, schema)
             }
@@ -52,33 +38,36 @@ impl<F: Files> Place<F> {
 
     pub(super) fn locked(&self, claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
         match self {
-            Place::File(filed) => StoreLock::filed(filed.store.renamed(Renaming::AddedExtension(Self::LOCK)), |path| {
-                let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
-                folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
-            }),
+            Place::File(filed) => {
+                let lock = filed.store.renamed(&Renaming::AddedExtension(Text::from("lock")));
+                StoreLock::filed(lock, |path| {
+                    let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
+                    folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
+                })
+            }
             Place::Memory => StoreLock::claimed(claim),
         }
     }
 }
 
 impl<F: Files> Filed<F> {
-    const BESIDE: [&'static str; 3] = ["-wal", "-shm", ".lock"];
-
     pub(super) fn new(named: Location, schema: Stamped, files: F) -> Filed<F> {
-        let shelf = named.renamed(Renaming::Extension(""));
+        let shelf = named.renamed(&Renaming::Extension(Text::default()));
         let own = schema.shelved(&shelf);
         let store = own.join(named.name(Naming::Whole).unwrap_or_default());
         Filed { named, shelf, own, store, files }
     }
 
-    fn pruned(&self, unused: Unused) {
+    fn pruned(&self, now: Wall) {
         let others = self.listed(&self.shelf).into_iter().filter(|other| *other != self.own);
-        let unshelved = self.beside();
-        let beside = match unused.aged(&self.files, &unshelved) {
-            Age::Stale => unshelved,
-            Age::Fresh => Vec::new(),
+        let siblings =
+            ["-wal", "-shm", ".lock"].map(|suffix| self.named.renamed(&Renaming::Suffix(Text::from(suffix))));
+        let unshelved: Vec<Location> = [self.named.clone()].into_iter().chain(siblings).collect();
+        let beside = match self.unused(&unshelved, now) {
+            Due::Passed => unshelved,
+            Due::Pending => Vec::new(),
         };
-        let stale = others.filter(|other| unused.aged(&self.files, &self.listed(other)) == Age::Stale).chain(beside);
+        let stale = others.filter(|other| self.unused(&self.listed(other), now) == Due::Passed).chain(beside);
         let _pruned: usize = stale
             .map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()))
             .count();
@@ -88,24 +77,9 @@ impl<F: Files> Filed<F> {
         self.files.entries(folder).ignoring(Ignored::Unshelved).unwrap_or_default()
     }
 
-    fn beside(&self) -> Vec<Location> {
-        let siblings = Self::BESIDE.iter().map(|suffix| self.named.renamed(Renaming::Suffix(suffix)));
-        [self.named.clone()].into_iter().chain(siblings).collect()
-    }
-}
-
-impl Unused {
-    const FOR: Duration = Duration::from_hours(24);
-
-    fn since(now: SystemTime) -> Unused {
-        Unused { before: now.checked_sub(Unused::FOR).unwrap_or(SystemTime::UNIX_EPOCH) }
-    }
-
-    fn aged(self, disk: &impl Files, files: &[Location]) -> Age {
-        let touched = files.iter().filter_map(|file| disk.touched(file).ignoring(Ignored::Unshelved));
-        match touched.max() {
-            Some(last) if last <= self.before => Age::Stale,
-            Some(_) | None => Age::Fresh,
-        }
+    fn unused(&self, files: &[Location], now: Wall) -> Due {
+        let stamps = files.iter().filter_map(|file| self.files.stamps(file).ignoring(Ignored::Unshelved));
+        let last = stamps.map(|stamped| Wall::from(stamped.touched)).max();
+        last.map_or(Due::Pending, |touched| Due::within(now.since(touched), Timeout::new(24 * 60 * 60)))
     }
 }

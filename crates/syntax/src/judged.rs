@@ -1,21 +1,20 @@
 use std::collections::BTreeSet;
-use std::io::{self, Write};
 
-use file_ports::Location;
-use json_ports::Json;
+use console_ports::Told;
+use file_ports::{Location, Text};
+use json_ports::{Json, JsonFailure};
 use pipeline::Measure;
 
 use crate::audit::Audit;
 use crate::failure::Failure;
-use crate::families::{Families, Family};
+use crate::families::Families;
 use crate::finding::Findings;
 use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
-use crate::spent::{Spent, Stage};
+use crate::spent::{Spent, Stage, Timing};
 use crate::tree::{Holding, Rooted, Tree};
-use crate::verdict::Verdict;
 use crate::walk::Facts;
 use crate::workspace::Workspace;
 
@@ -107,7 +106,7 @@ impl Judging<'_> {
 
 impl Judged {
     #[must_use]
-    pub fn queries(&self) -> &BTreeSet<String> {
+    pub fn queries(&self) -> &BTreeSet<Text> {
         &self.queries.queries
     }
 
@@ -115,20 +114,20 @@ impl Judged {
         built(self.families)
     }
 
-    pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
+    pub fn told(self, shown: Shown) -> Result<Told, JsonFailure> {
         let Judged { failures, findings, families, smelled, spent, .. } = self;
-        let listed = |family: &Family| Json::Compact.written(family).map_err(io::Error::other);
-        families.listed().iter().map(|family| writeln!(out, "{}", listed(family)?)).find(Result::is_err).transpose()?;
-        let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
-        said.sort();
-        said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;
-        let told = findings.written(err)?;
-        let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
-        smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
-        let decided = said.first().map_or(told, |_failed| Verdict::Refused);
-        match shown {
-            Shown::Timings => spent.written(out).map(|_| decided),
-            Shown::Gate | Shown::Smells(_) | Shown::Families => Ok(decided),
-        }
+        let timings: Vec<Timing> = match shown {
+            Shown::Timings => spent.timings().collect(),
+            Shown::Gate | Shown::Smells(_) | Shown::Families => Vec::new(),
+        };
+        let listed = families.listed().iter().map(|family| Json::Compact.written(family));
+        let smells = smelled.iter().map(|smell| Json::Compact.written(smell));
+        let timed = timings.iter().map(|timing| Json::Compact.written(timing));
+        let mut failed: Vec<Text> = failures.iter().map(Text::told).collect();
+        failed.sort();
+        Ok(Told {
+            shown: listed.chain(smells).chain(timed).collect::<Result<Vec<Text>, JsonFailure>>()?,
+            complaints: failed.into_iter().chain(findings.lines()).collect(),
+        })
     }
 }

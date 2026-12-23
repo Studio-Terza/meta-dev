@@ -1,4 +1,5 @@
-use gh_ports::{CommitMessage, PullBody};
+use file_ports::Text;
+use gh_ports::PullBody;
 use grammar::repository::SpecTrailer;
 use grammar::spec_line::SpecLine;
 use pipeline::{Stepping, Walk};
@@ -21,10 +22,9 @@ impl Stepping for Joining {
 }
 
 impl Cites {
-    pub fn read(messages: &[CommitMessage]) -> Cites {
-        let trailers = messages.iter().flat_map(|message| SpecTrailer::each(message.as_ref()));
-        let cited = trailers.flat_map(|trailer| trailer.cited());
-        Cites(Walk::stepped(Joining::default(), cited.map(|each| each.made())).0)
+    pub fn read(messages: &[Text]) -> Cites {
+        let cited = messages.iter().flat_map(SpecTrailer::each).flat_map(|trailer| trailer.cited());
+        Cites(Walk::stepped(Joining::default(), cited.map(|each| Delivered::from(&each))).0)
     }
 
     pub fn first(&self) -> Option<&Detail> {
@@ -36,7 +36,7 @@ impl Cites {
         Some(PullBody::generated(&self.line())).filter(|respelled| respelled != body)
     }
 
-    pub fn line(&self) -> SpecLine<'_> {
+    pub fn line(&self) -> SpecLine {
         SpecLine::new(self.0.iter().filter_map(|citation| citation.detail.cited(citation.delivery)).collect())
     }
 }

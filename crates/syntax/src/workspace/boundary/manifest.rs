@@ -3,7 +3,7 @@ use std::iter;
 
 use file_ports::Location;
 
-use super::cargo::{Cargo, Members};
+use super::cargo::{Cargo, Fit, Members};
 
 #[derive(Debug)]
 pub(crate) struct Manifest {
@@ -47,8 +47,8 @@ impl Manifest {
             .filter(|manifest| {
                 let relative = manifest.directory.strip_prefix(&self.directory);
                 relative.is_ok_and(|inside| {
-                    inside.as_os_str().is_empty()
-                        || self.members.as_ref().and_then(|members| members.admits(&inside)).is_some()
+                    inside == Location::default()
+                        || self.members.as_ref().is_some_and(|members| members.admits(&inside) == Fit::Whole)
                 })
             })
             .map(|manifest| manifest.directory.clone())

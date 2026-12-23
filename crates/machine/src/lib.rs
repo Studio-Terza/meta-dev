@@ -9,8 +9,8 @@ mod statement;
 mod stored;
 
 pub use asked::{
-    Aged, Answered, Append, Asked, Both, Fanned, File, List, Lock, Make, Program, Read, ReadFrom, Reason, Refusal,
-    Request, Say, Spawn, Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
+    Aged, Answered, Append, Asked, Both, Fanned, File, List, Lock, Make, Read, ReadFrom, Refusal, Request, Say, Spawn,
+    Spawned, Stat, Tail, Tailed, Unlock, Write, Written,
 };
 pub use crew::{Crew, Unstored};
 pub use keyed::{Absent, Edge, Keyed, Patch};

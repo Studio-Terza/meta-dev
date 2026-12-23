@@ -1,9 +1,11 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
+use file_ports::{Location, Text};
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
-use toml_ports::{Toml, TomlFailure};
+use number_ports::{Count, Ordinal};
+use toml_ports::{Toml, Unread};
 
 use crate::families::{Families, Family, Standing};
 use crate::finding::Line;
@@ -17,36 +19,24 @@ pub struct Gold {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Pull(u32);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Commit(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Said(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Held(String);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Count(usize);
+struct Pull(Ordinal);
 
 #[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(deny_unknown_fields)]
 struct Golden {
     pull: Pull,
     half: Half,
-    before: Commit,
-    after: Commit,
-    name: Said,
-    owner: Vec<Said>,
+    before: Text,
+    after: Text,
+    name: Text,
+    owner: Vec<Text>,
     members: Vec<Member>,
 }
 
 #[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 #[serde(deny_unknown_fields)]
 struct Member {
-    path: Held,
+    path: Location,
     line: Line,
 }
 
@@ -65,50 +55,49 @@ pub struct Tally {
 }
 
 impl Gold {
-    pub fn read(text: &str) -> Result<Gold, TomlFailure> {
+    pub fn read(text: &Text) -> Result<Gold, Unread> {
         Toml::read(text)
     }
 
     #[must_use]
-    pub fn commits(&self, half: Half) -> BTreeSet<&str> {
+    pub fn commits(&self, half: Half) -> BTreeSet<&Text> {
         self.family
             .iter()
             .filter(|golden| golden.half == half)
-            .flat_map(|golden| [golden.before.0.as_str(), golden.after.0.as_str()])
+            .flat_map(|golden| [&golden.before, &golden.after])
             .collect()
     }
 
     #[must_use]
-    pub fn scored<'gold>(&'gold self, half: Half, flagged: &BTreeMap<&str, Families>) -> Vec<Scored<'gold>> {
+    pub fn scored<'gold>(&'gold self, half: Half, flagged: &BTreeMap<&Text, Families>) -> Vec<Scored<'gold>> {
         self.family.iter().filter(|golden| golden.half == half).map(|golden| golden.scored(flagged)).collect()
     }
 }
 
 impl Golden {
-    fn scored<'gold>(&'gold self, flagged: &BTreeMap<&str, Families>) -> Scored<'gold> {
+    fn scored<'gold>(&'gold self, flagged: &BTreeMap<&Text, Families>) -> Scored<'gold> {
         let members = self.members.as_slice();
-        let before = flagged.get(self.before.0.as_str()).map_or(&[][..], Families::listed);
-        let after = flagged.get(self.after.0.as_str()).map_or(&[][..], Families::listed);
+        let before = flagged.get(&self.before).map_or(&[][..], Families::listed);
+        let after = flagged.get(&self.after).map_or(&[][..], Families::listed);
         let best = before
             .iter()
             .map(|family| (family.covering(members), family))
             .max_by_key(|(covered, family)| (*covered, Reverse(family.sites().len())));
-        let files: BTreeSet<&str> = members.iter().map(|member| member.path.0.as_str()).collect();
-        let (covered, standing) =
-            best.map_or((0, Standing::Missed), |(covered, family)| (covered, family.standing(covered, after, &files)));
-        Scored { golden: self, covered: Count(covered), standing }
+        let files: BTreeSet<&Location> = members.iter().map(|member| &member.path).collect();
+        let (covered, standing) = best.map_or_else(
+            || (Count::default(), Standing::Missed),
+            |(covered, family)| (covered, family.standing(covered, after, &files)),
+        );
+        Scored { golden: self, covered, standing }
     }
 }
 
 impl Family {
-    fn covering(&self, members: &[Member]) -> usize {
+    fn covering(&self, members: &[Member]) -> Count {
         let held = |member: &&Member| {
-            self.sites()
-                .iter()
-                .filter_map(|site| site.holding(member.path.0.as_str()))
-                .any(|span| span.contains(&member.line))
+            self.sites().iter().filter_map(|site| site.holding(&member.path)).any(|span| span.contains(&member.line))
         };
-        members.iter().filter(held).count()
+        Count::of(members.iter().filter(held))
     }
 }
 
@@ -116,9 +105,9 @@ impl Scored<'_> {
     #[must_use]
     pub fn tally(scored: &[Scored<'_>]) -> Tally {
         Tally {
-            families: Count(scored.len()),
-            found: Count(scored.iter().filter(|each| !matches!(each.standing, Standing::Missed)).count()),
-            gone: Count(scored.iter().filter(|each| matches!(each.standing, Standing::Gone(_))).count()),
+            families: Count::of(scored),
+            found: Count::of(scored.iter().filter(|each| !matches!(each.standing, Standing::Missed))),
+            gone: Count::of(scored.iter().filter(|each| matches!(each.standing, Standing::Gone(_)))),
         }
     }
 }

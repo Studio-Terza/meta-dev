@@ -5,9 +5,9 @@ use std::str::FromStr;
 #[derive(
     serde::Deserialize,
     serde::Serialize,
+    derive_more::Debug,
     derive_more::Display,
     Clone,
-    Debug,
     Default,
     PartialEq,
     Eq,
@@ -15,6 +15,8 @@ use std::str::FromStr;
     Ord,
     Hash,
 )]
+#[serde(transparent)]
+#[debug("{_0:?}")]
 pub struct Text(String);
 
 impl Text {
@@ -29,7 +31,14 @@ impl Text {
     }
 
     #[must_use]
-    pub fn read(&self) -> &str {
+    pub fn separating(&self, parts: impl IntoIterator<Item: Display>) -> Text {
+        let spelled: Vec<String> = parts.into_iter().map(|part| part.to_string()).collect();
+        Text(spelled.join(&self.0))
+    }
+}
+
+impl AsRef<str> for Text {
+    fn as_ref(&self) -> &str {
         &self.0
     }
 }
@@ -40,10 +49,16 @@ impl From<Text> for String {
     }
 }
 
+impl From<&str> for Text {
+    fn from(text: &str) -> Text {
+        Text(text.to_owned())
+    }
+}
+
 impl FromStr for Text {
     type Err = Infallible;
 
     fn from_str(text: &str) -> Result<Text, Infallible> {
-        Ok(Text(text.to_owned()))
+        Ok(Text::from(text))
     }
 }

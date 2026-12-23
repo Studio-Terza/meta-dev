@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use design_messages::Said;
-use file_ports::Text;
+use file_ports::{Bytes, Text};
 use pipeline::{Stepping, Walk};
 use transcript_ports::{Authorship, Body, Cursor, Fed, Instant, Line, Read, Uuid};
 
@@ -24,7 +24,7 @@ impl Log {
     const OFFSET: usize = 1;
 
     pub fn read(log: &Text) -> Log {
-        Walk::stepped(Log::default(), Read::complete(log.read().as_bytes(), Cursor::default()))
+        Walk::stepped(Log::default(), Read::complete(&Bytes::from(log), Cursor::default()))
     }
 
     pub fn held_out(self, after: &Instant) -> impl Iterator<Item = Stop> {
@@ -35,7 +35,7 @@ impl Log {
 
     fn injected(self, fed: &Fed) -> Log {
         let stop = fed.made(|_placed, at, text| {
-            let injected = Some(text).filter(|said| said.read().contains(Log::INJECTED));
+            let injected = Some(text).filter(|said| said.said(|read| read.as_ref().contains(Log::INJECTED)));
             self.last.clone().zip(injected).map(|(said, quotes)| Stop {
                 said,
                 at: at.clone(),
@@ -72,6 +72,8 @@ impl Stop {
 
     pub fn gold<'history>(&self, history: &'history [Said]) -> BTreeSet<&'history Uuid> {
         let named = history.iter().map(|said| said.made(|uuid, _at, _body| uuid));
-        named.filter(|uuid| self.injected.read().contains(&format!("\n{uuid} "))).collect()
+        self.injected.said(|quotes| {
+            named.filter(|uuid| quotes.as_ref().contains(Text::told(&format_args!("\n{uuid} ")).as_ref())).collect()
+        })
     }
 }

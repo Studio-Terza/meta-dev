@@ -1,60 +1,51 @@
 use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
-use std::io;
+use std::ffi::OsString;
+use std::fmt::Display;
 
-use crate::Heard;
+use file_ports::{Fault, Text};
+
+use crate::Argument;
 
 pub trait Environment {
-    fn variable(&self, name: &OsStr) -> Option<OsString>;
-
     fn variables(&self) -> Variables;
 
-    fn input(&self) -> io::Result<Heard>;
+    fn input(&self) -> Result<Text, Fault>;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Variables(BTreeMap<Argument, Argument>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Variable {
+    pub name: Argument,
+    pub value: Argument,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Variables {
-    named: BTreeMap<OsString, OsString>,
-    heard: Heard,
+pub struct Rehearsed {
+    pub variables: Vec<Variable>,
+    pub input: Text,
 }
 
 impl Variables {
     #[must_use]
-    pub fn hearing(self, heard: Heard) -> Variables {
-        Variables { heard, ..self }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Variable {
-    name: OsString,
-    value: OsString,
-}
-
-impl Variable {
-    #[must_use]
-    pub fn new(name: OsString, value: OsString) -> Variable {
-        Variable { name, value }
+    pub fn variable(&self, name: impl Display) -> Option<&Argument> {
+        self.0.get(&Argument::new(OsString::from(name.to_string())))
     }
 }
 
 impl FromIterator<Variable> for Variables {
     fn from_iter<Named: IntoIterator<Item = Variable>>(variables: Named) -> Variables {
-        let named = variables.into_iter().map(|Variable { name, value }| (name, value)).collect();
-        Variables { named, heard: Heard::default() }
+        Variables(variables.into_iter().map(|Variable { name, value }| (name, value)).collect())
     }
 }
 
-impl Environment for Variables {
-    fn variable(&self, name: &OsStr) -> Option<OsString> {
-        self.named.get(name).cloned()
-    }
-
+impl Environment for Rehearsed {
     fn variables(&self) -> Variables {
-        self.clone()
+        self.variables.iter().cloned().collect()
     }
 
-    fn input(&self) -> io::Result<Heard> {
-        Ok(self.heard.clone())
+    fn input(&self) -> Result<Text, Fault> {
+        Ok(self.input.clone())
     }
 }

@@ -1,36 +1,41 @@
 use std::collections::BTreeSet;
-use std::io::{self, Write};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 use std::{fmt, vec};
 
-use file_ports::Location;
+use file_ports::{Location, Text};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use number_ports::Count;
 use proc_macro2::Span;
 use variant_ports::Meaning;
 
 use crate::rule::Rule;
-use crate::verdict::Verdict;
 
 #[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Line(usize);
+pub(crate) struct Line(Count);
 
 #[derive(Debug)]
 pub(crate) struct Found {
     line: Line,
-    problem: String,
-    fix: String,
+    problem: Text,
+    fix: Text,
 }
 
 impl Line {
     pub(crate) fn found(self, problem: &(impl fmt::Display + Meaning)) -> Found {
-        Found { line: self, problem: problem.to_string(), fix: problem.meaning().to_string() }
+        Found { line: self, problem: Text::told(problem), fix: Text::told(&problem.meaning()) }
     }
 }
 
 impl From<Span> for Line {
     fn from(span: Span) -> Line {
-        Line(span.start().line)
+        Line(Count::new(span.start().line))
+    }
+}
+
+impl Line {
+    pub(crate) fn spanning(span: Span) -> RangeInclusive<Line> {
+        Line::from(span)..=Line(Count::new(span.end().line))
     }
 }
 
@@ -58,21 +63,20 @@ impl Findings {
         flagging.map(|finding| finding.rule).collect()
     }
 
-    pub(crate) fn written(mut self, err: &mut impl Write) -> io::Result<Verdict> {
+    pub(crate) fn lines(mut self) -> Vec<Text> {
         self.0.sort_by(|earlier, later| {
             (earlier.rule, &earlier.path, earlier.found.line).cmp(&(later.rule, &later.path, later.found.line))
         });
         let groups = self.0.chunk_by(|earlier, later| earlier.rule == later.rule);
         let lines = groups.flat_map(|group| {
-            let headed = group.first().map(|leading| format!("{}:", leading.rule));
+            let headed = group.first().map(|leading| Text::told(&format_args!("{}:", leading.rule)));
             let listed = group.iter().map(|finding| {
                 let Found { line, problem, fix } = &finding.found;
-                format!("{}:{line}: {problem}; {fix}", finding.path.display())
+                Text::told(&format_args!("{}:{line}: {problem}; {fix}", finding.path))
             });
-            headed.into_iter().chain(listed).collect::<Vec<String>>()
+            headed.into_iter().chain(listed).collect::<Vec<Text>>()
         });
-        lines.map(|line| writeln!(err, "{line}")).find(Result::is_err).transpose()?;
-        Ok(if self.0.is_empty() { Verdict::Clean } else { Verdict::Violations })
+        lines.collect()
     }
 }
 

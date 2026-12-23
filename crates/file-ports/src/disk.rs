@@ -1,13 +1,13 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Seek, Write};
-use std::time::SystemTime;
 
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
+use crate::locked::Lock;
 use crate::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Removed, Size, Stamps,
-    Text, Trailing,
+    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Moment, Real, Removed, Size,
+    Stamps, Text, Trailing,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -26,28 +26,26 @@ impl Files for Disk {
 
     fn read_from(&self, path: &Location, position: Size) -> Result<Bytes, FileFailure> {
         let mut file = File::open(path)?;
-        file.seek(position.sought())?;
+        file.seek(position.into())?;
         let mut bytes = Vec::new();
         io::copy(&mut file, &mut bytes)?;
         Ok(Bytes::new(bytes))
     }
 
     fn tail(&self, path: &Location, length: Size) -> Result<Trailing, FileFailure> {
-        let metadata = fs::metadata(path)?;
-        let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
-        let from = Size::new(metadata.len()).before(length);
+        let stamps = self.stamps(path)?;
+        let from = Size::new(fs::metadata(path)?.len()).before(length);
         Ok(Trailing { bytes: self.read_from(path, from)?, stamps })
     }
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {
-        let filed = Filed::holding(path, &bytes);
-        fs::write(path, bytes.read())?;
-        Ok(filed)
+        fs::write(path, &bytes)?;
+        Ok(Filed::sized(path, Size::from(&bytes)))
     }
 
     fn append(&self, path: &Location, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.read())?;
-        Ok(Filed::holding(path, bytes))
+        OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.as_ref())?;
+        Ok(Filed::sized(path, Size::from(bytes)))
     }
 
     fn create_directories(&self, path: &Location) -> Result<Directory, FileFailure> {
@@ -80,16 +78,12 @@ impl Files for Disk {
 
     fn stamps(&self, path: &Location) -> Result<Stamps, FileFailure> {
         let metadata = fs::metadata(path)?;
-        Ok(Stamps::new(metadata.created()?, metadata.modified()?))
+        Ok(Stamps { born: metadata.created()?.into(), touched: metadata.modified()?.into() })
     }
 
-    fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure> {
-        Ok(fs::metadata(path)?.modified()?)
-    }
-
-    fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure> {
+    fn retouch(&self, path: &Location, at: Moment) -> Result<Filed, FileFailure> {
         let file = File::options().write(true).open(path)?;
-        file.set_modified(at)?;
+        file.set_modified(at.into())?;
         Ok(Filed::sized(path, Size::new(file.metadata()?.len())))
     }
 
@@ -106,6 +100,6 @@ impl Files for Disk {
         let opened = OpenOptions::new().create(true).truncate(false).write(true).open(path);
         let file = opened.map_err(FileFailure::from)?;
         file.try_lock()?;
-        Ok(Locked::holding(file, path))
+        Ok(Locked::holding(Lock::from(file), path))
     }
 }

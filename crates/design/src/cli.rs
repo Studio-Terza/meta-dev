@@ -5,10 +5,10 @@ pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
-use console_ports::{Argument, Environment, Heard, Shown};
+use console_ports::{Argument, Environment, Shown};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
-use file_ports::Files;
+use file_ports::{Files, Text};
 use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
@@ -39,7 +39,7 @@ pub struct Cli<'environment, E: Environment> {
 struct Invoked {
     request: Request,
     ground: Ground,
-    heard: Option<Heard>,
+    heard: Option<Text>,
     built: Built,
 }
 

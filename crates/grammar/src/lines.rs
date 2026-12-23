@@ -1,5 +1,6 @@
 use std::vec::IntoIter;
 
+use file_ports::Text;
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
 
@@ -13,10 +14,10 @@ enum Piece {
     Break,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
 enum Cell {
-    #[regex("[^\t]+", allow_greedy = true)]
-    Text,
+    #[regex("[^\t]+", |lexer| Text::from(lexer.slice()), allow_greedy = true)]
+    Text(Text),
     #[token("\t")]
     Tab,
 }
@@ -25,83 +26,83 @@ enum Cell {
 struct Broken<'text>(Lexer<'text, Piece>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fields(Vec<String>);
+pub struct Fields(Vec<Text>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lines(Vec<String>);
+pub struct Lines(Vec<Text>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeptLines(Vec<String>);
+pub struct KeptLines(Vec<Text>);
 
 #[derive(Clone, Debug)]
 struct Line {
-    text: String,
-    kept: String,
-}
-
-impl Piece {
-    fn line(self, lexer: &mut Lexer<'_, Piece>) -> Line {
-        match self {
-            Piece::Break => Line { text: String::new(), kept: lexer.slice().to_owned() },
-            Piece::Text => Piece::broken(lexer),
-        }
-    }
-
-    fn broken(lexer: &mut Lexer<'_, Piece>) -> Line {
-        let text = lexer.slice();
-        let ending = lexer.next().map_or_default(|_break| lexer.slice());
-        Line { text: text.to_owned(), kept: [text, ending].concat() }
-    }
+    text: Text,
+    kept: Text,
 }
 
 impl Iterator for Broken<'_> {
     type Item = Line;
 
     fn next(&mut self) -> Option<Line> {
-        let piece = self.0.next()?.ignoring(Unlexed::NotThisGrammar).unwrap_or(Piece::Text);
-        Some(piece.line(&mut self.0))
+        let Broken(lexer) = self;
+        let piece = lexer.next()?.ignoring(Unlexed::NotThisGrammar).unwrap_or(Piece::Text);
+        let slice = lexer.slice();
+        Some(match piece {
+            Piece::Break => Line { text: Text::default(), kept: Text::from(slice) },
+            Piece::Text => {
+                let ending = lexer.next().map_or_default(|_break| lexer.slice());
+                Line { text: Text::from(slice), kept: Text::new([slice, ending].concat()) }
+            }
+        })
     }
 }
 
-impl From<&str> for Lines {
-    fn from(text: &str) -> Lines {
-        Lines(Broken(Piece::lexer(text)).map(|line| line.text).collect())
+impl From<&Text> for Lines {
+    fn from(text: &Text) -> Lines {
+        Lines(Broken(Piece::lexer(text.as_ref())).map(|line| line.text).collect())
     }
 }
 
-impl From<&str> for KeptLines {
-    fn from(text: &str) -> KeptLines {
-        KeptLines(Broken(Piece::lexer(text)).map(|line| line.kept).collect())
+impl From<&Text> for KeptLines {
+    fn from(text: &Text) -> KeptLines {
+        KeptLines(Broken(Piece::lexer(text.as_ref())).map(|line| line.kept).collect())
     }
 }
 
-impl From<&str> for Fields {
-    fn from(text: &str) -> Fields {
-        let cells = Cell::lexer(text).spanned().filter(|(cell, _)| *cell == Ok(Cell::Text));
-        Fields(cells.filter_map(|(_, span)| text.get(span)).map(str::to_owned).collect())
+impl From<&Text> for Fields {
+    fn from(text: &Text) -> Fields {
+        let cells = Cell::lexer(text.as_ref()).filter_map(|cell| cell.ignoring(Unlexed::NotThisGrammar));
+        Fields(
+            cells
+                .filter_map(|cell| match cell {
+                    Cell::Text(held) => Some(held),
+                    Cell::Tab => None,
+                })
+                .collect(),
+        )
     }
 }
 
-impl AsRef<[String]> for Fields {
-    fn as_ref(&self) -> &[String] {
+impl AsRef<[Text]> for Fields {
+    fn as_ref(&self) -> &[Text] {
         &self.0
     }
 }
 
 impl IntoIterator for Lines {
-    type Item = String;
-    type IntoIter = IntoIter<String>;
+    type Item = Text;
+    type IntoIter = IntoIter<Text>;
 
-    fn into_iter(self) -> IntoIter<String> {
+    fn into_iter(self) -> IntoIter<Text> {
         self.0.into_iter()
     }
 }
 
 impl IntoIterator for KeptLines {
-    type Item = String;
-    type IntoIter = IntoIter<String>;
+    type Item = Text;
+    type IntoIter = IntoIter<Text>;
 
-    fn into_iter(self) -> IntoIter<String> {
+    fn into_iter(self) -> IntoIter<Text> {
         self.0.into_iter()
     }
 }

@@ -1,30 +1,31 @@
+use file_ports::{Location, Text};
 use json_derive::Foreign;
 use logos::Logos;
 
 use crate::{Grammar, Unread, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Stepped<'text> {
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Stepped {
     #[regex(
         r"[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*)*",
-        |lexer| lexer.slice()
+        |lexer| Location::from(lexer.slice())
     )]
-    Steps(&'text str),
+    Steps(Location),
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorkPath<'text>(&'text str);
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub struct WorkPath(Location);
 
-impl<'text> Grammar<'text> for WorkPath<'text> {
+impl Grammar for WorkPath {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<WorkPath<'text>, Unread> {
-        Whole::exactly(text).map(|[Stepped::Steps(steps)]: [Stepped<'text>; 1]| WorkPath(steps)).ok_or(Unread)
+    fn parsed(text: &Text) -> Result<WorkPath, Unread> {
+        Whole::exactly(text).map(|[Stepped::Steps(steps)]| WorkPath(steps)).ok_or(Unread)
     }
 }
 
-impl<'text> WorkPath<'text> {
-    pub fn made<Held>(&self, built: impl FnOnce(&'text str) -> Held) -> Held {
-        built(self.0)
+impl WorkPath {
+    pub fn made<Held>(&self, built: impl FnOnce(&Location) -> Held) -> Held {
+        built(&self.0)
     }
 }

@@ -7,7 +7,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Data, DeriveInput, Error, Fields, Ident, LitStr, Result as Read, Token, Type, parse2};
 
-use file_ports::Files;
+use file_ports::{Files, Text};
 
 use crate::store::cache::{Entry, Unexpanded};
 use bound::{Bound, Quoted};
@@ -36,7 +36,7 @@ impl Statement {
 
     #[must_use]
     pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
-        let found = |statement: &Statement| Entry::found(&statement.source.value(), files);
+        let found = |statement: &Statement| Entry::found(&Text::new(statement.source.value()), files);
         let expanded = parse2::<Statement>(tokens).and_then(|statement| {
             let entry = found(&statement);
             statement.expanded(entry)

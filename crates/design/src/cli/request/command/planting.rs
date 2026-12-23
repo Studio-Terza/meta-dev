@@ -50,7 +50,7 @@ impl Rooting {
     fn cutoff(self) -> Result<Option<Instant>, Failure> {
         match self {
             Rooting::Live => Ok(None),
-            Rooting::Measured => Instant::try_new(Plant::CUTOFF.to_owned()).map(Some).map_err(|_bad| Failure::Usage),
+            Rooting::Measured => Instant::try_new(Text::from(Plant::CUTOFF)).map(Some).map_err(|_bad| Failure::Usage),
         }
     }
 }
@@ -106,7 +106,7 @@ impl Filing {
             None => {
                 let census = tree.census();
                 match Json::Compact.written(&tree) {
-                    Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),
+                    Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), json), census }),
                     Err(unrendered) => Planting::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
                 }
             }

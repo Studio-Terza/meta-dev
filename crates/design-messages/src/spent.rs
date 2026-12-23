@@ -1,3 +1,4 @@
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::day::Day as Dated;
 use newtype::{Checked, Passed};
@@ -12,7 +13,7 @@ use transcript_ports::{
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
-pub struct Day(String);
+pub struct Day(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a day is written YYYY-MM-DD")]

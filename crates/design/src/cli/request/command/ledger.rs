@@ -238,26 +238,25 @@ impl Spending {
     }
 
     fn row(listed: &Listed) -> PullRow {
-        listed.made(|_number, state, headed| {
+        listed.made(|_number, state, _title, headed| {
             let standing = match state {
                 PullState::Open => Standing::Open,
                 PullState::Merged => Standing::Merged,
                 PullState::Closed => Standing::Closed,
             };
-            PullRow::new(Spending::numbered(listed), Headed::new(headed.as_ref().to_owned()), standing)
+            PullRow::new(Spending::numbered(listed), Headed::new(headed.clone()), standing)
         })
     }
 
     fn cited(listed: &Listed) -> Vec<PullDetail> {
         let summary = listed.summary();
-        let line = summary.as_deref().and_then(SpecLine::read);
-        let details: Vec<Detail> =
-            line.map_or_default(|read| read.cited().iter().copied().map(|cited| cited.made()).collect());
+        let line = summary.as_ref().and_then(SpecLine::read);
+        let details: Vec<Detail> = line.map_or_default(|read| read.cited().iter().map(Detail::from).collect());
         details
             .iter()
             .map(|detail| {
                 detail.made(|project, held| {
-                    let named = ProjectName::new(project.to_string());
+                    let named = ProjectName::new(Text::told(project));
                     PullDetail::new(Spending::numbered(listed), named, held)
                 })
             })
@@ -265,6 +264,6 @@ impl Spending {
     }
 
     fn numbered(listed: &Listed) -> PullId {
-        listed.made(|number, _state, _headed| number.counted(PullId::new))
+        listed.made(|number, _state, _title, _headed| number.counted(PullId::new))
     }
 }

@@ -1,6 +1,6 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
-use file_ports::Files;
+use file_ports::{Files, Location, Text};
 use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
@@ -31,7 +31,7 @@ pub enum Cli {
     Usage,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {
     #[strum(serialize = "timed")]
     Timed,
@@ -51,7 +51,7 @@ enum Verb {
     Suites,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Since {
     #[strum(serialize = "--since")]
     Mark,
@@ -74,14 +74,14 @@ impl Cli {
                 let files = [workspace, diff, changed, base, head, unselected, shards, output];
                 Cli::Plan(Plan::new(files.map(Cli::file)))
             }
-            (Some(Verb::Sweep), [workspace, count, unselected, shards, output]) => match Cli::count(count) {
+            (Some(Verb::Sweep), [workspace, count, unselected, shards, output]) => match count.named::<Count>() {
                 Some(holding) => {
                     Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
                 }
                 None => Cli::Usage,
             },
             (Some(Verb::Shard), [bearing, shards, held, carried, output]) => {
-                match (bearing.named::<Bearing>(), Cli::count(held)) {
+                match (bearing.named::<Bearing>(), held.named::<Count>()) {
                     (Some(borne), Some(holding)) => {
                         Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
                     }
@@ -99,18 +99,14 @@ impl Cli {
             }
             (Some(Verb::Suites), [limits, metadata, artifacts, cone @ ..]) => Cli::Suites(Suites::new(
                 [limits, metadata, artifacts].map(Cli::file),
-                cone.iter().map(|named| Crate::new(named.lossy())).collect(),
+                cone.iter().map(|named| Crate::new(Text::told(named))).collect(),
             )),
             _ => Cli::Usage,
         }
     }
 
     fn file(argument: &Argument) -> File {
-        File::new(argument.path())
-    }
-
-    fn count(argument: &Argument) -> Option<Count> {
-        argument.lossy().parse().into_iter().next()
+        File::new(Location::from(argument))
     }
 
     pub fn answer(
@@ -150,6 +146,6 @@ impl Cli {
     }
 
     fn answered(ended: Option<Result<Answer, Failure>>) -> Answer {
-        Answer::answered(ended.unwrap_or(Err(Failure::Unanswered)))
+        Answer::from(ended.unwrap_or(Err(Failure::Unanswered)))
     }
 }

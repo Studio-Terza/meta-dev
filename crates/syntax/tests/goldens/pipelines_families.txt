@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"threaded":0}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":31,"end":31},{"path":"alpha/src/lib.rs","start":65,"end":65}]}
 {"shape":[{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"threaded":1}]}]},{"marks":[],"leaves":[{"marks":["borrowed"],"held":[{"named":"std::path::PathBuf"}]}]}]}},{"worn":[],"shaped":{"borne":[{"borne":"observed"}],"taken":[{"marks":["returned"],"leaves":[{"marks":[],"held":[{"named":"beta::Ledger"}]}]}]}}],"sites":[{"path":"alpha/src/lib.rs","start":172,"end":172},{"path":"alpha/src/lib.rs","start":178,"end":178},{"path":"alpha/src/lib.rs","start":184,"end":184},{"path":"alpha/src/lib.rs","start":190,"end":190}]}

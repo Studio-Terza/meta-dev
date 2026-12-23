@@ -3,11 +3,11 @@ use std::fmt;
 use std::process::{ExitCode, Termination};
 use std::str::FromStr;
 
-use console_ports::{Exit, Shown};
+use console_ports::Exit;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
-use grammar::test_log::TestLine;
-use json_ports::Decode;
+use grammar::test_log::Phrase;
+use json_ports::{Decode, Json};
 use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
@@ -42,8 +42,8 @@ pub struct Nesting {
 }
 
 #[derive(derive_more::Debug, PartialEq, Eq)]
-#[debug("{}", _0.read())]
-pub struct Failed(Shown);
+#[debug("{_0}")]
+pub struct Failed(Text);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -67,7 +67,7 @@ pub trait Embedded {
 
 #[derive(Debug)]
 pub struct Golden {
-    held: Shown,
+    held: Text,
     path: Location,
 }
 
@@ -77,18 +77,9 @@ pub struct Pattern(&'static str);
 #[derive(Debug)]
 pub struct Scratch(TempDir);
 
-#[derive(Debug)]
-struct Machine;
-
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
-        Failed::said(failure)
-    }
-}
-
-impl Failed {
-    fn said(reason: impl fmt::Display) -> Failed {
-        Failed(Shown::said(format_args!("{reason}\n")))
+        Failed(Text::told(&format_args!("{failure}\n")))
     }
 }
 
@@ -104,22 +95,20 @@ impl Tree {
 
     #[must_use]
     pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
-        let depth = directory.components().count();
-        let inside = self.files.keys().filter(|path| path.strip_prefix(directory).is_ok());
-        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.spelled()))).collect()
+        let inside = self.files.keys().filter_map(|path| path.strip_prefix(directory).into_iter().next());
+        inside.filter_map(|path| path.components().next().map(|first| directory.join(first))).collect()
     }
 
     #[must_use]
     pub fn golden(&self, relative: &Location) -> Golden {
-        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
-        Golden { held: Shown::said(held), path: self.base.join(relative) }
+        let held = self.files.get(relative).cloned().unwrap_or_default();
+        Golden { held, path: self.base.join(relative) }
     }
 
     pub fn cases<Read: Decode>(&self, relative: &Location) -> Result<Read, Failed> {
-        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
-        let rendered = Machine::rendered(relative, held)?;
-        let vetted: &str = rendered.read();
-        Ok(Toml::read(vetted)?)
+        let held = self.files.get(relative).cloned().unwrap_or_default();
+        Golden::unleaked(relative, &held)?;
+        Ok(Toml::read(&held)?)
     }
 }
 
@@ -134,46 +123,41 @@ impl Scratch {
     }
 }
 
-impl Machine {
-    const RECORDING: Option<&'static str> = option_env!("RECORD_GOLDENS");
-    const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
+impl Golden {
+    pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
+        let rendered = Text::told(&shown);
+        Golden::unleaked(&self.path, &rendered)?;
+        match (self.held == rendered, option_env!("RECORD_GOLDENS")) {
+            (true, _) => Ok(Passed),
+            (false, Some(_recording)) => {
+                let record = Record { path: self.path.clone(), text: rendered };
+                Err(Failed(Text::told(&format_args!("{}\n{}\n", Phrase::Differed, Json::Compact.written(&record)?))))
+            }
+            (false, None) => Err(Failed::from(format_args!(
+                "{}\n{} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{rendered}",
+                Phrase::Differed,
+                self.path
+            ))),
+        }
+    }
 
-    fn rendered(named: &Location, said: impl fmt::Display) -> Result<Shown, Failed> {
-        let shown = Shown::said(said);
-        let text: &str = shown.read();
+    fn unleaked(named: &Location, shown: &Text) -> Result<Passed, Failed> {
+        let text: &str = shown.as_ref();
         let continued = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Location::from(root).normalized());
+        let machine = [option_env!("HOME"), option_env!("TMPDIR")];
+        let roots = machine.into_iter().flatten().map(|root| Location::from(root).normalized());
         let leaked = roots.filter(|root| root.parent().is_some()).find(|root| {
-            let spelled = root.to_string_lossy();
-            text.match_indices(spelled.as_ref()).any(|(at, _)| {
+            let spelled = root.to_string();
+            text.match_indices(&spelled).any(|(at, _)| {
                 let before = text.get(..at).and_then(|head| head.chars().next_back());
                 let after = text.get(at + spelled.len()..).and_then(|tail| tail.chars().next());
                 !before.is_some_and(continued) && !after.is_some_and(continued)
             })
         });
         match leaked {
-            None => Ok(shown),
-            Some(root) => Err(Failed::said(format_args!(
-                "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",
-                named.display(),
-                root.display()
-            ))),
-        }
-    }
-}
-
-impl Golden {
-    pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
-        let rendered = Machine::rendered(&self.path, shown)?;
-        let text: &str = rendered.read();
-        let named = self.path.display();
-        match (self.held.read() == text, Machine::RECORDING) {
-            (true, _) => Ok(Passed),
-            (false, Some(_recording)) => Err(Failed::said(Record::new(&self.path, &rendered).marked()?.read())),
-            (false, None) => Err(Failed::said(format_args!(
-                "{}\n{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{}",
-                TestLine::DIFFERED,
-                rendered.read()
+            None => Ok(Passed),
+            Some(root) => Err(Failed::from(format_args!(
+                "{named} shows {root}, a directory of the machine running the test; show paths relative to the test's own root"
             ))),
         }
     }
@@ -189,11 +173,11 @@ impl Passed {
     pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Passed, Failed> {
         (actual == expected)
             .then_some(Passed)
-            .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
+            .ok_or_else(|| Failed::from(format_args!("{actual:?} is not {expected:?}")))
     }
 
     pub fn found<Value>(evidence: Option<Value>) -> Result<Passed, Failed> {
-        evidence.map(|_value| Passed).ok_or_else(|| Failed::said(Passed::MISSING))
+        evidence.map(|_value| Passed).ok_or_else(|| Failed::from("the evidence the check looked for was not found"))
     }
 
     pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Passed, Failed> {
@@ -217,8 +201,8 @@ impl Passed {
         Spelled::Err: fmt::Display,
     {
         Passed::all(Passed::samples(texts)?.into_iter().map(|text| {
-            let parsed = text.read().parse::<Spelled>();
-            let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
+            let parsed = text.as_ref().parse::<Spelled>();
+            let reread = parsed.map(|read| Text::told(&read)).map_err(|unread| unread.to_string());
             Passed::equal(&reread, &Ok(text))
         }))
     }
@@ -244,18 +228,15 @@ impl Passed {
             .iter()
             .filter_map(|check| match check {
                 Ok(_passed) => None,
-                Err(Failed(shown)) => Some(shown.read()),
+                Err(Failed(shown)) => Some(shown.as_ref()),
             })
             .collect();
         match (checked.as_slice(), faults.as_slice()) {
-            ([], _) => Err(Failed::said(Passed::NONE)),
+            ([], _) => Err(Failed::from("no check ran, so nothing passed")),
             (_, []) => Ok(Passed),
-            (_, [..]) => Err(Failed(Shown::said(faults.concat()))),
+            (_, [..]) => Err(Failed(Text::new(faults.concat()))),
         }
     }
-
-    const NONE: &'static str = "no check ran, so nothing passed";
-    const MISSING: &'static str = "the evidence the check looked for was not found";
 }
 
 impl<Value: fmt::Debug + 'static> Drawn<Value> {

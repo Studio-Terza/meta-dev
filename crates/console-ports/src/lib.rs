@@ -3,14 +3,11 @@ mod argument;
 mod console;
 mod environment;
 mod exit;
-mod heard;
-mod inherited;
+mod ignored;
 mod process;
 
-pub use answer::{Answer, Complaint, Flushed, Shown};
+pub use answer::{Answer, Flushed, Shown, Told};
 pub use argument::Argument;
-pub use environment::{Environment, Variable, Variables};
+pub use environment::{Environment, Rehearsed, Variable, Variables};
 pub use exit::Exit;
-pub use heard::Heard;
-pub use inherited::Inherited;
 pub use process::Process;

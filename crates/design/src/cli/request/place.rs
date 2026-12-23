@@ -1,17 +1,16 @@
 use std::fmt;
 
-use console_ports::Shown;
-use file_ports::{Location, Naming, Renaming, Rooting};
+use file_ports::{Location, Naming, Renaming, Rooting, Text};
 use invariants::Ignoring;
 use machine::File;
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use super::ignored::Ignored;
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place(Location);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Given(Location);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,13 +57,13 @@ impl Place {
 
     #[must_use]
     pub fn named(&self, naming: Naming) -> Option<Given> {
-        self.0.name(naming).map(|part| Given(Location::new(part)))
+        self.0.name(naming).map(Given)
     }
 
     #[must_use]
     pub fn format(&self) -> Format {
         match self.0.name(Naming::Extension) {
-            Some(extension) if extension == Given::SPEC => Format::Toml,
+            Some(extension) if extension == Location::from(Given::SPEC) => Format::Toml,
             Some(_) | None => Format::Other,
         }
     }
@@ -99,11 +98,6 @@ impl Given {
     }
 
     #[must_use]
-    pub fn shown(&self) -> Shown {
-        Shown::said(self.0.display())
-    }
-
-    #[must_use]
     pub fn inside(&self, path: &Location) -> Option<Given> {
         path.strip_prefix(&self.0).ignoring(Ignored::Outside).map(Given)
     }
@@ -118,6 +112,6 @@ impl Given {
 
     #[must_use]
     pub fn spec(&self, project: &impl fmt::Display) -> Given {
-        Given(self.0.join(project.to_string()).renamed(Renaming::Extension(Given::SPEC)))
+        Given(self.0.join(&Text::told(project)).renamed(&Renaming::Extension(Text::from(Given::SPEC))))
     }
 }

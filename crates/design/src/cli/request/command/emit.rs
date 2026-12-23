@@ -65,7 +65,7 @@ impl Locked {
         let written = (after != before).then(|| Toml::written(after)).transpose();
         let rewrite = match written {
             Ok(text) => {
-                let write = text.map(|toml| Write(file.file(), Text::new(toml)));
+                let write = text.map(|toml| Write(file.file(), toml));
                 Rewrite { write, unlock, patched: Ok(Vec::new()) }
             }
             Err(failure) => Rewrite { write: None, unlock, patched: Err(Failure::Unwritten(failure)) },

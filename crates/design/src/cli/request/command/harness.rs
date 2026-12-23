@@ -1,8 +1,6 @@
 mod boundary;
 
-use std::ffi::OsStr;
-
-use file_ports::{Location, Naming, Renaming};
+use file_ports::{Location, Naming, Renaming, Text};
 use invariants::Ignoring;
 use machine::{File, List, Refusal};
 
@@ -19,14 +17,13 @@ impl Harness {
 
     pub fn folders(root: Option<&Place>, transcript: &Place) -> Vec<List> {
         let folded = |written: Location| {
-            let stem = written.name(Naming::Stem).map(OsStr::to_os_string);
-            let parent = written.parent();
-            let slug = parent.as_ref().and_then(|folder| folder.name(Naming::Whole).map(OsStr::to_os_string));
+            let stem = written.name(Naming::Stem);
+            let slug = written.parent().and_then(|folder| folder.name(Naming::Whole));
             let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
-                let within = [project.as_os_str(), session.as_os_str(), OsStr::new(Self::TASKS)].iter().collect();
-                harness.joined(&Given::new(within))
+                harness.joined(&Given::new(project.join(session).join(Self::TASKS)))
             });
-            let subagents = Place::new(written.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
+            let bare = written.renamed(&Renaming::Extension(Text::default()));
+            let subagents = Place::new(bare.join(Self::SUBAGENTS));
             tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()
         };
         transcript.at(folded)

@@ -153,18 +153,18 @@ dependencies = [
 name = "console-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "file-ports",
  "invariants",
  "json-ports",
  "newtype",
  "newtype-derive",
  "number-ports",
+ "pipeline",
  "port-core",
  "port-derive",
- "proptest",
  "serde",
  "strum",
- "variant-ports",
 ]
 
 [[package]]
@@ -340,6 +340,7 @@ dependencies = [
 name = "design-ports"
 version = "0.1.0"
 dependencies = [
+ "digest-ports",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
@@ -371,14 +372,18 @@ dependencies = [
 name = "digest-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
+ "file-ports",
  "hex",
  "sha2",
+ "thiserror",
 ]
 
 [[package]]
 name = "dispatch-ports"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "failure-derive",
  "file-ports",
  "invariants",
@@ -564,6 +569,7 @@ name = "gh-ports"
 version = "0.1.0"
 dependencies = [
  "derive_more",
+ "digest-ports",
  "dispatch-ports",
  "file-ports",
  "git-ports",
@@ -622,12 +628,12 @@ name = "golden-recorder"
 version = "0.1.0"
 dependencies = [
  "console-ports",
+ "derive_more",
  "dispatch-ports",
  "file-ports",
+ "grammar",
  "json-derive",
  "json-ports",
- "newtype",
- "newtype-derive",
  "number-ports",
  "port-core",
  "serde",
@@ -787,6 +793,7 @@ dependencies = [
 name = "json-ports"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "invariants",
  "serde",
  "serde_json",
@@ -833,6 +840,7 @@ dependencies = [
  "test-failure",
  "thiserror",
  "timer-ports",
+ "toml-ports",
  "transcript-ports",
  "variant-ports",
 ]
@@ -939,6 +947,7 @@ name = "newtype-derive"
 version = "0.1.0"
 dependencies = [
  "expand",
+ "file-ports",
  "json-ports",
  "newtype",
  "proptest",
@@ -1537,6 +1546,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "derive_more",
+ "file-ports",
  "invariants",
  "newtype",
  "newtype-derive",
@@ -1569,10 +1579,11 @@ dependencies = [
 name = "toml-ports"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "json-derive",
  "json-ports",
- "newtype",
- "newtype-derive",
+ "number-ports",
+ "pipeline",
  "serde",
  "thiserror",
  "toml",
@@ -1617,7 +1628,6 @@ dependencies = [
  "number-ports",
  "port-core",
  "port-derive",
- "proptest",
  "serde",
  "strum",
  "test-failure",

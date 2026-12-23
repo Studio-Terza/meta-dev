@@ -1,41 +1,41 @@
-use hex::{FromHex, encode};
+use std::str::FromStr;
+
+use file_ports::Text;
+use hex::{FromHex, FromHexError, encode};
 use sha2::{Digest, Sha256};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Digested([u8; 32]);
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[display("{}", encode(_0))]
+pub struct Hexed<const COUNT: usize>([u8; COUNT]);
 
-#[derive(Debug)]
-pub struct Hex;
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+#[error(transparent)]
+pub struct Unhexed(#[from] FromHexError);
+
+#[derive(derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Digested(Hexed<32>);
 
 impl Digested {
     #[must_use]
-    pub fn of(bytes: &[u8]) -> Digested {
-        Digested(Sha256::digest(bytes).into())
+    pub fn of(text: &Text) -> Digested {
+        Digested(Hexed(Sha256::digest(text.as_ref()).into()))
     }
+}
 
-    #[must_use]
-    pub fn shown(self) -> String {
-        Hex::encoded(self.0)
-    }
-
-    #[must_use]
-    pub fn leading(self) -> i32 {
-        let [first, second, third, fourth, ..] = self.0;
+impl From<Digested> for i32 {
+    fn from(digested: Digested) -> i32 {
+        let [first, second, third, fourth, ..] = digested.0.0;
         i32::from_be_bytes([first, second, third, fourth])
     }
 }
 
-impl Hex {
-    #[must_use]
-    pub fn encoded(bytes: impl AsRef<[u8]>) -> String {
-        encode(bytes)
-    }
+impl<const COUNT: usize> FromStr for Hexed<COUNT>
+where
+    [u8; COUNT]: FromHex<Error = FromHexError>,
+{
+    type Err = Unhexed;
 
-    #[must_use]
-    pub fn decoded<const COUNT: usize>(text: &str) -> Option<[u8; COUNT]>
-    where
-        [u8; COUNT]: FromHex,
-    {
-        <[u8; COUNT]>::from_hex(text).into_iter().next()
+    fn from_str(text: &str) -> Result<Hexed<COUNT>, Unhexed> {
+        Ok(Hexed(FromHex::from_hex(text)?))
     }
 }

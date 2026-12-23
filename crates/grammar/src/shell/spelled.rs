@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use file_ports::Text;
 use invariants::Ignoring;
 use logos::Logos;
 
@@ -188,12 +189,12 @@ enum Assigned {
     Assignment,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Pathed<'text> {
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+pub(super) enum Pathed {
     #[regex(r"[^/\x00]*/")]
     Directory,
-    #[regex(r"[^/\x00]+", |lexer| lexer.slice())]
-    Base(&'text str),
+    #[regex(r"[^/\x00]+", |lexer| Text::from(lexer.slice()))]
+    Base(Text),
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -230,35 +231,30 @@ enum Home {
 struct Written;
 
 impl Written {
-    const NUL: char = '\0';
-
-    fn spelled<Spelled: FromStr>(text: &str) -> Option<Spelled> {
-        Some(text)
-            .filter(|word| !word.contains(Written::NUL))
-            .and_then(|word| Spelled::from_str(word).ignoring(Unlexed::NotThisGrammar))
+    fn spelled<Spelled: FromStr>(text: &Text) -> Option<Spelled> {
+        Spelled::from_str(text.as_ref()).ignoring(Unlexed::NotThisGrammar)
     }
 }
 
-impl<'text> Pathed<'text> {
-    pub(super) fn last(text: &'text str) -> Option<Pathed<'text>> {
-        let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
-        match pieces.as_slice() {
-            [Pathed::Directory, .., last] => Some(*last),
+impl Pathed {
+    pub(super) fn last(text: &Text) -> Option<Pathed> {
+        match Whole::tokens(text)?.as_slice() {
+            [Pathed::Directory, .., last] => Some(last.clone()),
             [..] => None,
         }
     }
 
-    fn spelled<Spelled: FromStr>(text: &'text str) -> Option<Spelled> {
+    fn spelled<Spelled: FromStr>(text: &Text) -> Option<Spelled> {
         match Pathed::last(text)? {
-            Pathed::Base(base) => Written::spelled(base),
+            Pathed::Base(base) => Written::spelled(&base),
             Pathed::Directory => None,
         }
     }
 }
 
 impl Spelling {
-    pub(super) fn of(text: &str) -> Option<Spelling> {
-        let assigned = Whole::exactly(text).map(|[Assigned::Assignment]: [Assigned; 1]| Spelling::Assignment);
+    pub(super) fn of(text: &Text) -> Option<Spelling> {
+        let assigned = Whole::exactly(text).map(|[Assigned::Assignment]| Spelling::Assignment);
         let filed = || Pathed::spelled(text).filter(|spelled: &Spelling| spelled.home() == Home::File);
         assigned.or_else(|| Written::spelled(text)).or_else(filed)
     }
@@ -282,62 +278,69 @@ impl Spelling {
 }
 
 impl Listing {
-    pub(super) fn of(text: &str) -> Option<Listing> {
+    pub(super) fn of(text: &Text) -> Option<Listing> {
         Written::spelled(text)
     }
 }
 
 impl SedFlag {
-    pub(super) fn of(text: &str) -> Option<SedFlag> {
-        let in_place = Whole::exactly(text).map(|[SedInPlace::InPlace]: [SedInPlace; 1]| SedFlag::InPlace);
-        in_place.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| SedFlag::Other))
+    pub(super) fn of(text: &Text) -> Option<SedFlag> {
+        let in_place = Whole::exactly(text).map(|[SedInPlace::InPlace]| SedFlag::InPlace);
+        in_place.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]| SedFlag::Other))
     }
 }
 
 impl Flag {
-    pub(super) fn of(text: &str) -> Option<Flag> {
-        Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Flag)
+    pub(super) fn of(text: &Text) -> Option<Flag> {
+        Whole::exactly(text).map(|[Dashed::Flag]| Flag)
     }
 }
 
 impl Interpreter {
-    pub(super) fn of(text: &str) -> Option<Interpreter> {
+    pub(super) fn of(text: &Text) -> Option<Interpreter> {
         Written::spelled(text).or_else(|| Pathed::spelled(text))
     }
 }
 
 impl Argued {
-    pub(super) fn of(text: &str) -> Option<Argued> {
+    pub(super) fn of(text: &Text) -> Option<Argued> {
         let spelled = Written::spelled(text);
         spelled
-            .or_else(|| Whole::exactly(text).map(|[Scripted::Script]: [Scripted; 1]| Argued::Script))
-            .or_else(|| Whole::exactly(text).map(|[Signed::Flag]: [Signed; 1]| Argued::Flag))
+            .or_else(|| Whole::exactly(text).map(|[Scripted::Script]| Argued::Script))
+            .or_else(|| Whole::exactly(text).map(|[Signed::Flag]| Argued::Flag))
     }
 }
 
 pub(super) trait Flagged: FromStr {
-    const FLAG: Self;
+    fn flag() -> Self;
 
-    fn of(text: &str) -> Option<Self> {
-        let spelled = Written::spelled(text);
-        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Self::FLAG))
+    fn of(text: &Text) -> Option<Self> {
+        Written::spelled(text).or_else(|| Flag::of(text).map(|Flag| Self::flag()))
     }
 }
 
 impl Flagged for Merging {
-    const FLAG: Merging = Merging::Flag;
+    fn flag() -> Merging {
+        Merging::Flag
+    }
 }
 
 impl Flagged for Gitting {
-    const FLAG: Gitting = Gitting::Flag;
+    fn flag() -> Gitting {
+        Gitting::Flag
+    }
 }
 
 impl Flagged for Branching {
-    const FLAG: Branching = Branching::Flag;
+    fn flag() -> Branching {
+        Branching::Flag
+    }
 }
 
 impl Flagged for Speaking {
-    const FLAG: Speaking = Speaking::Flag;
+    fn flag() -> Speaking {
+        Speaking::Flag
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -347,11 +350,11 @@ pub(super) enum Skip {
 }
 
 pub(super) trait Skipping {
-    fn skip(text: &str) -> Option<Skip>;
+    fn skip(text: &Text) -> Option<Skip>;
 }
 
 impl Skipping for Merging {
-    fn skip(text: &str) -> Option<Skip> {
+    fn skip(text: &Text) -> Option<Skip> {
         match Merging::of(text) {
             Some(Merging::Valued | Merging::Repository) => Some(Skip::Valued),
             Some(Merging::Flag) => Some(Skip::Flag),
@@ -361,7 +364,7 @@ impl Skipping for Merging {
 }
 
 impl Skipping for Argued {
-    fn skip(text: &str) -> Option<Skip> {
+    fn skip(text: &Text) -> Option<Skip> {
         match Argued::of(text)? {
             Argued::Valued => Some(Skip::Valued),
             Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete => Some(Skip::Flag),
@@ -371,7 +374,7 @@ impl Skipping for Argued {
 }
 
 impl Skipping for Speaking {
-    fn skip(text: &str) -> Option<Skip> {
+    fn skip(text: &Text) -> Option<Skip> {
         match Speaking::of(text)? {
             Speaking::Valued => Some(Skip::Valued),
             Speaking::Flag => Some(Skip::Flag),
@@ -380,7 +383,7 @@ impl Skipping for Speaking {
 }
 
 impl Skipping for Branching {
-    fn skip(text: &str) -> Option<Skip> {
+    fn skip(text: &Text) -> Option<Skip> {
         match Branching::of(text) {
             Some(Branching::Named | Branching::Valued) => Some(Skip::Valued),
             Some(Branching::Flag) => Some(Skip::Flag),

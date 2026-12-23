@@ -41,15 +41,15 @@ impl Embedded {
         found.sort();
         let span = self.name.span();
         let read = found.iter().map(|path| {
-            let text = files.read_text(&base.join(path.display().to_string()));
+            let text = files.read_text(&base.join(path));
             text.map(|held| (path, held)).map_err(|unread| Error::new(span, unread))
         });
         let held: Vec<(&Location, Text)> = read.collect::<Result<_>>()?;
         let entries = held.iter().map(|(path, text)| {
-            let (shown, spelled) = (path.display().to_string(), text.read());
-            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::new(::std::string::String::from(#spelled))))
+            let (shown, spelled) = (path.to_string(), text.as_ref());
+            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::from(#spelled)))
         });
-        let shown = base.display().to_string();
+        let shown = base.to_string();
         let name = &self.name;
         Ok(quote! {
             impl ::test_failure::Embedded for #name {

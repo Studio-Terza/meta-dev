@@ -1,6 +1,7 @@
 use std::marker::PhantomData;
 use std::{iter, mem};
 
+use file_ports::Text;
 use invariants::Ignoring;
 use pipeline::Measure;
 use proc_macro2::{Ident, Literal as RawLiteral, TokenStream, TokenTree};
@@ -794,9 +795,9 @@ impl Token {
 }
 
 impl Lexeme {
-    pub(crate) fn text(&self) -> Option<String> {
+    pub(crate) fn text(&self) -> Option<Text> {
         match Lit::new(self.0.clone()) {
-            Lit::Str(text) => Some(text.value()),
+            Lit::Str(text) => Some(Text::new(text.value())),
             _ => None,
         }
     }

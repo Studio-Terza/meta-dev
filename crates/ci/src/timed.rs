@@ -3,7 +3,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Step, Tape, Word};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Step, Tape};
 use machine_derive::{Driven, State};
 use pipeline::Verdict;
 use timer_ports::{Elapsed, Wall};
@@ -17,8 +17,8 @@ pub struct Timed {
     limits: File,
     stage: StageName,
     since: Option<File>,
-    program: Program,
-    arguments: Vec<Word>,
+    program: Text,
+    arguments: Vec<Text>,
 }
 
 #[derive(Debug)]
@@ -77,11 +77,11 @@ impl Timed {
         arguments: &[Argument],
     ) -> Timed {
         Timed {
-            limits: File::new(limits.path()),
-            stage: StageName::new(Text::new(stage.lossy())),
-            since: since.map(|mark| File::new(mark.path())),
-            program: Program::new(program.lossy()),
-            arguments: arguments.iter().map(|argument| Word::new(argument.lossy())).collect(),
+            limits: File::new(Location::from(limits)),
+            stage: StageName::new(Text::told(stage)),
+            since: since.map(|mark| File::new(Location::from(mark))),
+            program: Text::told(program),
+            arguments: arguments.iter().map(Text::told).collect(),
         }
     }
 
@@ -142,8 +142,8 @@ impl Timed {
         let Marking { file, timed, limit, ran, ended, .. } = state;
         let unmarked = || Failure::Unmarked(file.clone());
         let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
-            let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();
-            let marked = first.parse::<Elapsed>().map_err(|_unspanned| unmarked())?;
+            let first = Lines::from(&text).into_iter().next().unwrap_or_default();
+            let marked = first.as_ref().parse::<Elapsed>().map_err(|_unspanned| unmarked())?;
             let start = Wall::default().after(marked);
             (start <= ended).then_some(start).ok_or_else(unmarked)
         });

@@ -60,22 +60,20 @@ pub enum Unlisted {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = "launchctl", words("unload", agent.display()), timeout = 30, answer = ran)]
+#[request(program = "launchctl", words("unload", agent), timeout = 30, answer = ran)]
 pub struct AgentUnload {
     pub agent: Location,
     pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = "launchctl", words("load", "-w", agent.display()), timeout = 30, answer = ran)]
+#[request(program = "launchctl", words("load", "-w", agent), timeout = 30, answer = ran)]
 pub struct AgentLoad {
     pub agent: Location,
     pub directory: Location,
 }
 
 impl Agent {
-    const INTERVAL: Interval = Interval(60);
-
     #[must_use]
     pub fn reconciling(workspace: Location, path: Location) -> Agent {
         let words = [Word::Fixed(Fixed::Env), Word::Fixed(Fixed::Design), Word::Fixed(Fixed::Workspace)];
@@ -83,7 +81,7 @@ impl Agent {
         Agent {
             label: Label::Reconcile,
             program_arguments: arguments.collect(),
-            start_interval: Agent::INTERVAL,
+            start_interval: Interval(60),
             working_directory: workspace,
             environment_variables: Searched { path },
         }

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
-use file_ports::Location;
+use file_ports::{Location, Text};
 use json_derive::Ours;
 use newtype_derive::Measure;
 use number_ports::{Count, Permille};
@@ -216,7 +216,7 @@ impl Ledger {
             .map(|call| {
                 let found = call.made(|message, _session, _at, _model| used.get(message));
                 let tooled = found.map_or(&[][..], Vec::as_slice);
-                let at = |place: &WorkingDirectory| Location::from(place.to_string());
+                let at = |place: &WorkingDirectory| Location::from(&Text::told(place));
                 let cwd = call.placed(|place, _opening, _trigger, _elapsed| place.map_or_default(at));
                 let located = tooled.iter().find_map(|tool| Activity::located(tool, &cwd));
                 Charged { call, activity: Activity::of(tooled), located }
@@ -234,7 +234,7 @@ impl Ledger {
     }
 
     pub fn shown(&self) -> Shown {
-        Shown::said(format!("{}\n", Encoded::lines(&self.rows).read()))
+        Shown::said(format_args!("{}\n", Encoded::lines(&self.rows)))
     }
 }
 
@@ -271,7 +271,7 @@ impl<'call> Billed<'call> {
             charged.call.placed(|_place, _opening, _trigger, elapsed| elapsed.unwrap_or_default())
         };
         let cwd = |charged: &Charged<'_>| {
-            charged.call.placed(|place, _opening, _trigger, _elapsed| place.map(|at| Location::from(at.to_string())))
+            charged.call.placed(|place, _opening, _trigger, _elapsed| place.map(|at| Location::from(&Text::told(at))))
         };
         let at = |charged: &Charged<'call>| charged.call.made(|_message, _session, at, _model| at);
         let own: Vec<Option<Location>> = turn

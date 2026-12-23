@@ -5,13 +5,11 @@ use console_ports::{Answer, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
-use machine::{
-    Answerer, Driven, Ended, Make, Played, Program, Read, Refusal, Spawn, Spawned, Tape, Word, Write, Written,
-};
+use machine::{Answerer, Driven, Ended, Make, Played, Read, Refusal, Spawn, Spawned, Tape, Write, Written};
 use machine_derive::{Driven, State};
 use number_ports::Count;
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "kebab-case")]
 pub(crate) enum Bearing {
     Gate,
@@ -98,19 +96,18 @@ impl Shard {
         Reading { reads: File::reads(&files), files, shard: self }.driven(tape)
     }
 
-    fn spawn(&self, scope: &Scope, done: &[Ran]) -> Spawn {
+    fn spawn(&self, scope: impl IntoIterator<Item = Text>, done: &[Ran]) -> Spawn {
         let borne: &[&str] = match self.bearing {
             Bearing::Gate => &Shard::GATING,
             Bearing::Sweep => &Shard::SWEEPING,
         };
-        let fixed = Shard::FIXED.iter().map(|word| (*word).to_owned());
-        let named = [String::from(Shard::OUTPUT), self.output.numbered(Count::of(done)).shown().read().to_owned()];
-        let scoped = scope.words().iter().map(Word::to_string);
-        let passed = borne.iter().map(|word| (*word).to_owned());
-        let arguments = fixed.chain(named).chain(scoped).chain(passed);
+        let fixed = Shard::FIXED.map(Text::from);
+        let named = [Text::from(Shard::OUTPUT), Text::told(&self.output.numbered(Count::of(done)))];
+        let passed = borne.iter().copied().map(Text::from);
+        let arguments = fixed.into_iter().chain(named).chain(scope).chain(passed);
         Spawn {
-            program: Program::new(String::from(Shard::PROGRAM)),
-            arguments: arguments.map(Word::new).collect(),
+            program: Text::from(Shard::PROGRAM),
+            arguments: arguments.collect(),
             directory: File::new(Location::from(Shard::CURRENT)).asked(),
         }
     }
@@ -179,7 +176,7 @@ impl Shard {
         let Running { shard, scopes, carried, done } = running;
         match written {
             Ok(Written) => {
-                let spawn = shard.spawn(&scope, &done);
+                let spawn = shard.spawn(scope, &done);
                 Followed::Mutating(Mutating { spawn, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {
@@ -195,7 +192,7 @@ impl Shard {
         match spawned.ran {
             Ok(ran) => shard.following(&scopes, carried, done.into_iter().chain([ran]).collect()),
             Err(said) => {
-                let program = Program::new(String::from(Shard::PROGRAM));
+                let program = Text::from(Shard::PROGRAM);
                 Followed::Ended(Ended(Err(Failure::Unstarted { program, said })))
             }
         }

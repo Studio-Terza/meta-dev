@@ -27,7 +27,7 @@ impl Writing {
     const WRITTEN: &'static str = r#"{"word":"a line","at":7}"#;
 
     fn written(line: &Line) -> Result<Shown, JsonFailure> {
-        Json::Compact.written(line).map(Shown::new)
+        Json::Compact.written(line).map(|written| Shown::new(written.to_string()))
     }
 
     fn line() -> Line {

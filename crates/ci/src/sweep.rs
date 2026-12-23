@@ -1,4 +1,4 @@
-use console_ports::{Answer, Exit, Shown};
+use console_ports::{Answer, Exit};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
@@ -79,7 +79,7 @@ impl Sweep {
         let workspace = Listed::all(&listed)?;
         let shards = Shards::planned(&workspace, count);
         let planned = shards.written()?;
-        let output = Text::new(Shown::said(shards.output()?).read().to_owned());
+        let output = Text::told(&shards.output()?);
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally());
         let [told, counted] =
             [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
@@ -104,7 +104,7 @@ impl Sweep {
         let Filing { append, sweep, answer, .. } = state;
         match written {
             Ok(Written) => {
-                let write = Write(sweep.carried.asked(), Text::new(String::new()));
+                let write = Write(sweep.carried.asked(), Text::default());
                 Step::Next(Carrying { write, append, sweep, answer })
             }
             Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: sweep.shards, said }))),

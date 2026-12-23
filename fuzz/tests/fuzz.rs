@@ -5,7 +5,7 @@ use std::time::Duration;
 use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use invariants::{Ignoring, ignored};
-use lint::{Holding, Lint, Root, Verdict};
+use lint::{Holding, Lint, Root};
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
 use test_failure::{Bound, Drawn, Failed, Nesting, Passed, Runs, Trials};
@@ -86,12 +86,6 @@ struct Input {
     file: Named,
     manifest: Bytes,
     source: Bytes,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Run {
-    verdict: Verdict,
-    err: Bytes,
 }
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
@@ -213,22 +207,12 @@ impl Input {
         ]))
     }
 
-    fn run(holding: &Holding, root: &Root) -> Run {
-        let mut err = Vec::new();
-        let named = [Argument::new(OsString::from(ROOT))];
-        let verdict = Lint::from_args(&named).verdict(holding, root, &mut Vec::new(), &mut err);
-        Run { verdict, err: Bytes::new(err) }
-    }
-
     fn checked(self) -> Result<Passed, Failed> {
         let files = self.placed();
         let root = Root::new(Location::from(PLACE));
-        let run = Input::run(&files, &root);
-        let explained = run.err.read().escape_ascii().to_string();
-        Passed::all([
-            Passed::equal(&run, &Input::run(&files, &root)),
-            Passed::equal(&(run.err.read().is_empty(), &explained), &(run.verdict == Verdict::Clean, &explained)),
-        ])
+        let lint = Lint::from_args(&[Argument::new(OsString::from(ROOT))]);
+        let [once, again] = [lint.told(&files, &root)?, lint.told(&files, &root)?];
+        Passed::equal(&once, &again)
     }
 }
 

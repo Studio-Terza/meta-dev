@@ -8,12 +8,12 @@ use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::{Location, Text};
 use gh_ports::{
-    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Diff, Found, MainHead, Mergeability,
-    MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Standing,
-    Viewed, Workflowed,
+    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Found, Mergeability, MutantsDispatch,
+    Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, Reference, RemoteHead, RunCancel,
+    Standing, Viewed, Workflowed,
 };
-use git_ports::{Blame, Blamed, Branch, BranchDelete, Fetch, Listing, Log, Logged, WorktreeList, WorktreeRemove};
-use grammar::git::Worktree;
+use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, Logged, WorktreeList, WorktreeRemove};
+use grammar::git::{Blames, Hunks, Worktree, Worktrees};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
@@ -46,7 +46,7 @@ struct Telling(Persistence);
 struct Seen {
     installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
     closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
-    worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
+    worktrees: Vec<Result<Worktrees, Unanswered<Infallible>>>,
 }
 
 #[derive(Driven, Debug)]
@@ -147,12 +147,11 @@ impl Reconciling {
         })
     }
 
-    fn checkouts(listing: &Listing) -> Vec<Checkout> {
-        let worktrees = listing.worktrees();
-        let checkout = |listed: &Worktree<'_>| -> Option<Checkout> {
+    fn checkouts(worktrees: &Worktrees) -> Vec<Checkout> {
+        let checkout = |listed: &Worktree| -> Option<Checkout> {
             listed.made(|path, sha, branch| {
-                let head = sha?.parse().ignoring(Ignored::Unheaded)?;
-                Some(Checkout { path: Location::from(path), branch: Branch::from(branch?), head })
+                let head = sha?.as_ref().parse().ignoring(Ignored::Unheaded)?;
+                Some(Checkout { path: path.clone(), branch: Branch::from(branch?.clone()), head })
             })
         };
         worktrees.listed().iter().filter_map(checkout).collect()
@@ -211,7 +210,11 @@ where
         let repository = origin.repository.clone();
         let directory = origin.checkout.at(|at| at);
         let (main, installed, landed, worktrees) = (
-            vec![MainHead { repository: repository.clone(), directory: directory.clone() }],
+            vec![RemoteHead {
+                reference: Reference::Main,
+                repository: repository.clone(),
+                directory: directory.clone(),
+            }],
             vec![InstalledHead { directory: installs.workspace.at(|at| at) }],
             vec![ClosedPulls { repository: repository.clone(), directory: directory.clone() }],
             vec![WorktreeList { directory: directory.clone() }],
@@ -417,7 +420,7 @@ where
     #[asks]
     pulls: OpenPulls,
     #[asks]
-    main: Vec<MainHead>,
+    main: Vec<RemoteHead>,
     #[asks]
     installed: Vec<InstalledHead>,
     #[asks]
@@ -593,7 +596,7 @@ impl Reconciling {
         main: Vec<Result<Found, Unanswered<JsonFailure>>>,
         installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
         closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
-        worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
+        worktrees: Vec<Result<Worktrees, Unanswered<Infallible>>>,
     ) -> Judged<K>
     where
         K::Next: Driven,
@@ -646,7 +649,7 @@ impl Reconciling {
         state: Viewing<K>,
         viewed: Vec<Result<Viewed, Unanswered<JsonFailure>>>,
         listed: Vec<Result<Vec<Check>, Unanswered<JsonFailure>>>,
-        diffs: Vec<Result<Diff, Unanswered<Infallible>>>,
+        diffs: Vec<Result<Hunks, Unanswered<Infallible>>>,
         _fetched: Option<Ran>,
     ) -> Judged<K>
     where
@@ -680,7 +683,7 @@ impl Reconciling {
     pub fn reading<K: Edge<Result<Reconciled, Failure>>>(
         state: Reading<K>,
         read: Vec<Result<Text, Refusal>>,
-        blamed: Vec<Result<Blamed, Unanswered<Infallible>>>,
+        blamed: Vec<Result<Blames, Unanswered<Infallible>>>,
     ) -> Judged<K>
     where
         K::Next: Driven,

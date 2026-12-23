@@ -1,5 +1,6 @@
 use console_ports::Shown;
-use gh_ports::{CommitSha, Unhexed};
+use digest_ports::Unhexed;
+use gh_ports::CommitSha;
 use invariants::Ignoring;
 
 use super::failure::Failure;

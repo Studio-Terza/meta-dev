@@ -21,6 +21,7 @@ pub mod stamp;
 pub mod test_log;
 mod unlexed;
 
+use file_ports::Text;
 use invariants::Ignoring;
 pub use json_ports::{Grammar, Unread};
 use logos::Logos;
@@ -31,27 +32,25 @@ use unlexed::Unlexed;
 struct Whole;
 
 #[derive(Debug)]
-struct Prefixed<'text, Token> {
+struct Prefixed<Token> {
     token: Token,
-    rest: &'text str,
+    rest: Text,
 }
 
 impl Whole {
-    fn prefixed<'text, Token: Logos<'text, Source = str, Extras = ()> + Copy>(
-        text: &'text str,
-    ) -> Option<Prefixed<'text, Token>> {
-        let mut lexer = Token::lexer(text);
-        let first = lexer.next().and_then(|lexed| lexed.ignoring(Unlexed::NotThisGrammar))?;
-        let rest = text.get(lexer.span().end..)?;
-        Some(Prefixed { token: first, rest })
+    fn prefixed<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text Text) -> Option<Prefixed<Token>> {
+        let mut lexer = Token::lexer(text.as_ref());
+        let token = lexer.next().and_then(|lexed| lexed.ignoring(Unlexed::NotThisGrammar))?;
+        let rest = text.as_ref().get(lexer.span().end..).map(Text::from)?;
+        Some(Prefixed { token, rest })
     }
 
-    fn tokens<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Vec<Token>> {
-        Token::lexer(text).collect::<Result<Vec<Token>, Token::Error>>().ignoring(Unlexed::NotThisGrammar)
+    fn tokens<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text Text) -> Option<Vec<Token>> {
+        Token::lexer(text.as_ref()).collect::<Result<Vec<Token>, Token::Error>>().ignoring(Unlexed::NotThisGrammar)
     }
 
     fn exactly<'text, Token: Logos<'text, Source = str, Extras = ()>, const COUNT: usize>(
-        text: &'text str,
+        text: &'text Text,
     ) -> Option<[Token; COUNT]> {
         <[Token; COUNT]>::try_from(Whole::tokens(text)?).ignoring(Unlexed::OtherShape)
     }

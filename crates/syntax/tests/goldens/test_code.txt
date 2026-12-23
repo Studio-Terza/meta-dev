@@ -1,4 +1,4 @@
-Refused
+Failed
 --- out
 --- err
 cannot read tests/common.rs: entity not found

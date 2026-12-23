@@ -5,7 +5,6 @@ use std::ops::Not;
 use claude_ports::{Long, Prompt, Reply, Unreplied};
 use design_messages::{Quote, Said};
 use dispatch_ports::Unanswered;
-use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
 use machine::{Boxed, Driven, Edge, Fanned, Refusal, Write, Written};
@@ -212,7 +211,7 @@ impl Grove {
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
         let reading = asked.reading(&Tree::among(said, fresh), scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
-        let write = json.map(|written| Write(file.file(), Text::new(written)));
+        let write = json.map(|written| Write(file.file(), written));
         match reading.prompts().first() {
             Some(_first) => {
                 let fanned = Fanned(reading.prompts().to_vec());

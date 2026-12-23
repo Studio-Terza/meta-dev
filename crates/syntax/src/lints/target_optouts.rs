@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use file_ports::Text;
+
 use crate::finding::Finding;
 use crate::resolved::Resolved;
 use crate::rule::Rule;
@@ -11,7 +13,7 @@ pub(crate) struct TargetOptouts;
 #[derive(strum::Display, strum::EnumMessage, Clone, Copy, Debug)]
 enum Building<'held> {
     #[strum(to_string = "{0}", message = "declare the target with test = false, doctest = false and bench = false")]
-    Unopted(&'held str),
+    Unopted(&'held Text),
 }
 
 impl TargetOptouts {

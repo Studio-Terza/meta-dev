@@ -8,7 +8,6 @@ mod fed;
 mod instant;
 mod kind;
 mod line;
-mod lossy_text;
 mod offset;
 mod project_slug;
 mod read;

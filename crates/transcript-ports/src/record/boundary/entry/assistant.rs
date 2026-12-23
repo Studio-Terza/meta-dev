@@ -1,3 +1,4 @@
+use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient, Switch};
 
@@ -12,7 +13,7 @@ use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 struct Synthetic;
 
 #[derive(Clone, Debug, serde::Deserialize)]
-#[serde(from = "String")]
+#[serde(from = "Text")]
 struct Model {
     name: ModelName,
     synthetic: Option<Synthetic>,
@@ -116,7 +117,7 @@ struct Answer {
 }
 
 impl Assistant {
-    pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
+    pub fn read(line: &Text) -> Result<Assistant, JsonFailure> {
         let Answered { failed, cwd, message } = Json::read(line)?;
         let place = cwd.and_then(|read| read.ignoring(Ignored::Unplaced));
         let stamp = Json::read(line)?;
@@ -160,7 +161,7 @@ impl From<Using> for Used {
     fn from(using: Using) -> Used {
         match using {
             Using::Stopping(stop) => {
-                let name = ToolName::new(<&str>::from(&stop).to_owned());
+                let name = ToolName::new(Text::from(<&str>::from(&stop)));
                 let Stop::TaskStop { id, input } = stop;
                 let used = id.and_then(|read| read.ignoring(Ignored::NotKnown));
                 Used { stopped: Some(input.task_id), tool: used.map(|known| Tool::new(known, name, None)) }
@@ -202,16 +203,14 @@ impl Block<Written> {
     }
 }
 
-impl From<String> for Model {
-    fn from(name: String) -> Model {
-        let synthetic = (name == Model::SYNTHETIC).then_some(Synthetic);
+impl From<Text> for Model {
+    fn from(name: Text) -> Model {
+        let synthetic = (name == Text::from("<synthetic>")).then_some(Synthetic);
         Model { name: ModelName::new(name), synthetic }
     }
 }
 
 impl Model {
-    const SYNTHETIC: &str = "<synthetic>";
-
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self.synthetic {
             None => stamp.said(Authorship::Lead, text),

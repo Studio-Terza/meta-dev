@@ -1,7 +1,7 @@
 use std::slice;
 use std::sync::Arc;
 
-use file_ports::{Location, Naming, Part};
+use file_ports::{Location, Naming, Text};
 use invariants::Ignoring;
 use json_ports::Switch;
 use pipeline::Measure;
@@ -12,6 +12,7 @@ use crate::ignored::Ignored;
 use crate::model::{Module, Reach, Rooting};
 use crate::named::Named;
 use crate::rule::Rule;
+use crate::tree::Filed;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +33,7 @@ pub(crate) struct Source {
     file: Named,
     real: Arc<Location>,
     shown: Arc<Location>,
-    text: String,
+    text: Text,
     package: Arc<Package>,
     kind: CrateKind,
     module: ModulePath,
@@ -51,42 +52,37 @@ impl ModulePath {
     }
 
     pub(crate) fn rooted(package: &Package, shown: &Location) -> ModulePath {
-        let spelled = Named::from(shown.display().to_string().as_str());
-        let root = package.krate.below(Kind::Module, &[spelled]);
+        let root = package.krate.below(Kind::Module, &[Named::from(shown)]);
         ModulePath { own: root.clone(), root, reach: Reach::Exported }
     }
 }
 
 impl Source {
-    const MAIN: &'static str = "main.rs";
-    const SOURCE: &'static str = "src";
-
     pub(crate) fn new(
         package: Arc<Package>,
         real: Arc<Location>,
         shown: Arc<Location>,
         module: ModulePath,
         reached: CrateKind,
-        text: String,
+        text: Text,
     ) -> Source {
         let kind = Source::situated(&package, &real).unwrap_or(reached);
-        let file = Named::from(shown.display().to_string().as_str());
+        let file = Named::from(&*shown);
         Source { file, real, shown, text, package, kind, module, reached }
     }
 
     fn situated(package: &Package, real: &Location) -> Option<CrateKind> {
-        let inside = package.inside(real)?;
-        let first = inside.components().next().map(Part::spelled)?;
-        let folder = || first.parse::<Folder>().ignoring(Ignored::Unfiled).map(CrateKind::from);
-        (first == Source::SOURCE).then_some(CrateKind::Library).or_else(folder)
+        let first = Location::from(package.inside(real)?.components().next()?);
+        let folder = || first.to_string().parse::<Folder>().ignoring(Ignored::Unfiled).map(CrateKind::from);
+        (first == Location::from(Filed::Sources)).then_some(CrateKind::Library).or_else(folder)
     }
 
     pub(crate) fn opened(&self) -> Opened<'_> {
         Opened { source: self, open: Vec::new() }
     }
 
-    pub(crate) fn text(&self) -> &str {
-        &self.text
+    pub(crate) fn text<Held>(&self, read: impl FnOnce(&Text) -> Held) -> Held {
+        read(&self.text)
     }
 
     pub(crate) fn item(&self, kind: Kind, path: &[Named]) -> Item {
@@ -127,7 +123,7 @@ impl Source {
 
     pub(crate) fn program_root(&self) -> Option<&Location> {
         let started = match self.reached {
-            CrateKind::Binary => self.real.name(Naming::Whole)? == Source::MAIN,
+            CrateKind::Binary => self.real.name(Naming::Whole)? == Location::from(Filed::Main),
             CrateKind::Library => self.seat() == Seat::Root && self.package.proc_macro == Switch::On,
             CrateKind::Build | CrateKind::Tests | CrateKind::Examples | CrateKind::Benches => false,
         };

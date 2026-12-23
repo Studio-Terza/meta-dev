@@ -1,3 +1,4 @@
+use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
 
@@ -77,7 +78,7 @@ pub(crate) struct Attached {
 }
 
 impl Attached {
-    pub fn read(line: &str) -> Result<Attached, JsonFailure> {
+    pub fn read(line: &Text) -> Result<Attached, JsonFailure> {
         let Attaching { attachment } = Json::read(line)?;
         let hooked: Attaching<Hooked> = Json::read(line)?;
         let event = hooked.attachment.event.and_then(|read| read.ignoring(Ignored::NotKnown));

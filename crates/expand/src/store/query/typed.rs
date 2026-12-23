@@ -38,7 +38,7 @@ struct Unmapped(Ident);
 
 impl Typed {
     pub fn described(described: &Described, span: Span) -> Result<Typed> {
-        let read = parse_str::<ColumnName>(described.as_ref().read());
+        let read = parse_str::<ColumnName>(described.as_ref().as_ref());
         let ColumnName { ident, nullability, overridden } = read.map_err(|why| Error::new(span, why))?;
         let spelled = described.storage().spelled().map(parse_str::<Type>).transpose()?;
         let base = overridden.or(spelled).ok_or_else(|| Error::new(span, Unmapped(ident.clone())))?;

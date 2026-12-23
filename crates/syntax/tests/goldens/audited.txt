@@ -1,4 +1,4 @@
-Refused
+Failed
 --- out
 --- err
 an audit proposal into Shared covers "keep two values", which Shared does not list

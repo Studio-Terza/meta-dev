@@ -15,11 +15,6 @@ impl Size {
     }
 
     #[must_use]
-    pub fn sought(self) -> SeekFrom {
-        SeekFrom::Start(self.0)
-    }
-
-    #[must_use]
     pub fn before(self, length: Size) -> Size {
         Size(self.0.saturating_sub(length.0))
     }
@@ -27,6 +22,12 @@ impl Size {
 
 impl From<&Bytes> for Size {
     fn from(bytes: &Bytes) -> Size {
-        Size(u64::try_from(bytes.read().len()).ignoring(Ignored::BeyondRange).unwrap_or(u64::MAX))
+        Size(u64::try_from(bytes.as_ref().len()).ignoring(Ignored::BeyondRange).unwrap_or(u64::MAX))
+    }
+}
+
+impl From<Size> for SeekFrom {
+    fn from(size: Size) -> SeekFrom {
+        SeekFrom::Start(size.0)
     }
 }

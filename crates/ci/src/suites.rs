@@ -5,7 +5,7 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
-use machine::{Answerer, Driven, Ended, Played, Program, Read, Refusal, Spawn, Spawned, Tape};
+use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Tape};
 use machine_derive::{Driven, State};
 use pipeline::Measure;
 use timer_ports::Elapsed;
@@ -97,7 +97,7 @@ impl Suites {
     fn running(&self, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
         let stages = Stage::read_all(&limits)?;
         let manifests = Metadata::read(&metadata)?.manifests();
-        let messages = Lines::from(artifacts.read())
+        let messages = Lines::from(&artifacts)
             .into_iter()
             .map(|line| Json::read(&line))
             .collect::<Result<Vec<Emitted>, _>>()
@@ -128,7 +128,7 @@ impl Suites {
     fn spawning(state: Spawning, spawned: Spawned) -> Gathered {
         let Spawning { suite, running, .. } = state;
         let Spawned { ran, took, .. } = spawned;
-        let program = Program::new(suite.executable.display().to_string());
+        let program = Text::told(&suite.executable);
         match ran {
             Ok(finished) => running.ran(&suite, &finished, took).following(),
             Err(said) => Gathered::Ended(Ended(Err(Failure::Unstarted { program, said }))),
@@ -144,7 +144,7 @@ impl Running {
             return Gathered::Ended(Ended(Ok(Budgets::answered(&stages, Measured::Test, spent, unfinished))));
         };
         let spawn = Spawn {
-            program: Program::new(suite.executable.display().to_string()),
+            program: Text::told(&suite.executable),
             arguments: Vec::new(),
             directory: File::new(suite.directory.clone()).asked(),
         };

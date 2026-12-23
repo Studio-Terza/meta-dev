@@ -1,8 +1,8 @@
-use std::convert::Infallible;
-
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumber, Repository};
-use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
+use git_ports::{Branch, CurrentBranch, OriginRemote, Unbranched};
+use grammar::Unread;
+use grammar::github::Remote;
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge};
@@ -110,13 +110,13 @@ impl Respelled {
     pub fn locating<K: Edge<Respelled>>(
         state: Locating<K>,
         current: Result<Branch, Unanswered<Unbranched>>,
-        remote: Result<Remote, Unanswered<Infallible>>,
+        remote: Result<Remote, Unanswered<Unread>>,
     ) -> Pushing<K>
     where
         K::Next: Driven,
     {
         let Locating { pushes, place, .. } = state;
-        let owned = remote.ignoring(Ignored::Unrespelled).and_then(|read| Repository::remote(read.url()));
+        let owned = remote.ignoring(Ignored::Unrespelled).map(|read| Repository::from(&read));
         match (current.ignoring(Ignored::Unrespelled), owned) {
             (Some(branch), Some(repository)) => {
                 let held = repository.clone();

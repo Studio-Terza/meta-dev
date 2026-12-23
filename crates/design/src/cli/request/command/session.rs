@@ -1,5 +1,6 @@
 use claude_ports::{Opened, Session};
 use dispatch_ports::Ran;
+use file_ports::Text;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 use machine_derive::State;
 use timer_ports::Timeout;
@@ -34,8 +35,13 @@ impl Spawning {
 
     pub fn spawned<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
         let Spawning { cap, brief, opened, said } = self;
-        let read = ground.resolved(&brief);
-        let session = read.at(|file| ground.workspace().at(|within| Session::new(&said, opened, &file, cap, &within)));
+        let session = Session {
+            said: said.said(Text::clone),
+            opened,
+            brief: ground.resolved(&brief).at(|file| file),
+            cap,
+            directory: ground.workspace().at(|within| within),
+        };
         Sitting { session, cap }.driven(tape)
     }
 

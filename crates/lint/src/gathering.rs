@@ -4,7 +4,7 @@ use std::iter;
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
 use pipeline::{Measure, Stepping, Walk};
-use syntax::{Holding, Reading, Reads, Rooted};
+use syntax::{Filed, Holding, Reading, Reads, Rooted};
 use variant_ports::Enumerated;
 
 use crate::ignored::Ignored;
@@ -48,7 +48,7 @@ impl<Held: Files> Gathering<'_, Held> {
     }
 
     fn entered(files: &Held, directory: &Location) -> Level {
-        let beside = directory.join(Reads::MANIFEST);
+        let beside = directory.join(Filed::Manifest);
         let manifest = Some(&beside).filter(|manifest| files.kind(manifest) == Kind::File);
         let entries = files.entries(directory).ignoring(Ignored::Unlisted).unwrap_or_default();
         let kinded: Vec<Entry> =
@@ -80,7 +80,7 @@ impl<'files, Held: Files> Stepping for Gathering<'files, Held> {
         let found = files.canonical(&joined);
         let walked: Vec<Location> = match found.as_ref() {
             Ok(canonical) => {
-                let documents = Rooted::VARIANTS.iter().map(|document| canonical.join(document.as_ref()));
+                let documents = Rooted::VARIANTS.iter().map(|document| canonical.join(*document));
                 let below = Gathering::listed(files, canonical).into_iter().chain(documents);
                 Reads::above(canonical).into_iter().chain(below).collect()
             }

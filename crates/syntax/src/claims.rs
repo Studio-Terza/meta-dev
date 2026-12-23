@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::iter;
 use std::mem::discriminant;
 use std::sync::Arc;
+use std::{fmt, iter};
 
 use file_ports::Location;
 use json_derive::Ours;
@@ -174,8 +174,8 @@ impl Step {
 impl Item {
     const STANDARD: &'static str = "std";
 
-    pub(crate) fn krate(name: &str) -> Item {
-        let spelled: String = name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
+    pub(crate) fn krate(name: &(impl fmt::Display + ?Sized)) -> Item {
+        let spelled: String = name.to_string().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
         Item { krate: Named::from(spelled.as_str()), path: iter::empty().collect() }
     }
 
@@ -468,7 +468,7 @@ pub(crate) struct Claimed {
 
 impl Claimed {
     pub(crate) fn at(file: &Location, claims: Claims) -> Claimed {
-        Claimed { files: BTreeMap::from([(Named::from(file.display().to_string().as_str()), claims)]) }
+        Claimed { files: BTreeMap::from([(Named::from(file), claims)]) }
     }
 
     pub(crate) fn files(&self) -> impl Iterator<Item = Filed<'_>> {

@@ -33,7 +33,7 @@ impl Placed {
 impl Named {
     pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Vec<RangeInclusive<Line>> {
         let mut placing = Placing { name: self, spans: Vec::new() };
-        let parsed = tree.text(real).and_then(|text| parse_file(text).ignoring(Ignored::Unparsed));
+        let parsed = tree.text(real).and_then(|text| parse_file(text.as_ref()).ignoring(Ignored::Unparsed));
         parsed.map_or_default(|file| placing.visit_file(&file));
         placing.spans
     }
@@ -41,9 +41,8 @@ impl Named {
 
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
-        let span = whole.span();
         let matched = ident.filter(|named| **named == *self.name);
-        self.spans.joining(Vec::from_iter(matched.map(|_| Line::from(span)..=Line::new(span.end().line))));
+        self.spans.joining(Vec::from_iter(matched.map(|_| Line::spanning(whole.span()))));
     }
 
     fn last(written: &Type) -> Option<&Ident> {

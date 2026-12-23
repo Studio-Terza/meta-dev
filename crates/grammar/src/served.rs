@@ -1,13 +1,11 @@
-use std::ops::Range;
-
-use invariants::Ignoring;
+use file_ports::Text;
 use json_derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Unlexed, Unread};
+use crate::{Grammar, Unread, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Lexeme<'text> {
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Lexeme {
     #[token("mcp", priority = 3)]
     Mcp,
     #[token("__")]
@@ -15,34 +13,32 @@ enum Lexeme<'text> {
     #[token("_")]
     #[token("-")]
     Mark,
-    #[regex("[A-Za-z0-9]+", |lexer| lexer.slice())]
-    Word(&'text str),
+    #[regex("[A-Za-z0-9]+", |lexer| Text::from(lexer.slice()))]
+    Word(Text),
 }
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Served {
-    verb: String,
+    verb: Text,
 }
 
 impl Served {
-    #[must_use]
-    pub fn verb(&self) -> &str {
-        &self.verb
+    pub fn made<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
+        built(&self.verb)
     }
 }
 
-impl<'text> Grammar<'text> for Served {
+impl Grammar for Served {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<Served, Unread> {
-        let lexed = Lexeme::lexer(text).spanned().map(|(token, span)| token.map(|read| (read, span)));
-        let spanned: Vec<(Lexeme<'text>, Range<usize>)> =
-            lexed.collect::<Result<_, _>>().ignoring(Unlexed::NotThisGrammar).ok_or(Unread)?;
-        let [(Lexeme::Mcp, _), (Lexeme::Joint, _), (Lexeme::Word(_), _), named @ ..] = spanned.as_slice() else {
+    fn parsed(text: &Text) -> Result<Served, Unread> {
+        let lexed = Whole::tokens(text).ok_or(Unread)?;
+        let [Lexeme::Mcp, Lexeme::Joint, Lexeme::Word(_), named @ ..] = lexed.as_slice() else {
             return Err(Unread);
         };
-        let joint = named.iter().position(|(token, _span)| *token == Lexeme::Joint).ok_or(Unread)?;
-        let Some((Lexeme::Word(verb), _span)) = named.get(joint + 1) else { return Err(Unread) };
-        Ok(Served { verb: (*verb).to_owned() })
+        match named.iter().skip_while(|token| **token != Lexeme::Joint).nth(1) {
+            Some(Lexeme::Word(verb)) => Ok(Served { verb: verb.clone() }),
+            Some(Lexeme::Mcp | Lexeme::Joint | Lexeme::Mark) | None => Err(Unread),
+        }
     }
 }

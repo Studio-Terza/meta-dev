@@ -15,6 +15,7 @@ doctest = false
 bench = false
 
 [dependencies]
+digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }

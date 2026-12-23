@@ -1,16 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use console_ports::{Answer, Exit, Shown};
+use console_ports::{Answer, Exit};
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::lines::{Fields, Lines};
 use json_derive::Ours;
 use json_ports::Json;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Frontier, Measure, Walk, Walked};
 
 use crate::failure::Failure;
-use crate::named::{File, Row};
+use crate::named::{File, Unsplit};
 use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Clone, Debug)]
@@ -22,13 +21,10 @@ pub struct Cone {
 }
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Crate(String);
+pub(crate) struct Crate(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Id(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Unread(String);
+pub(crate) struct Id(Text);
 
 #[derive(Debug, serde::Deserialize)]
 pub(crate) struct Metadata {
@@ -65,7 +61,7 @@ struct Node {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Reached {
-    Every { unread: Unread, every: BTreeSet<Crate> },
+    Every { unread: Text, every: BTreeSet<Crate> },
     Crates { changed: BTreeSet<Crate>, depended: BTreeMap<Crate, BTreeSet<Id>> },
 }
 
@@ -109,20 +105,20 @@ impl Cone {
 
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
-        Ok(Text::new(Shown::said(StepOutput::new(name, reached.spelled()?)).read().to_owned()))
+        Ok(Text::told(&StepOutput::new(name, reached.spelled()?)))
     }
 }
 
 impl Metadata {
     pub(crate) fn read(text: &Text) -> Result<Metadata, Failure> {
-        Json::read(text.read()).map_err(Failure::Metadata)
+        Json::read(text).map_err(Failure::Metadata)
     }
 
     pub(crate) fn reached(&self, base: &Text, numstat: &Text) -> Result<Reached, Failure> {
         let changed = self.risen(self.owned(numstat)?);
         match Metadata::read(base) {
             Ok(before) => Ok(Reached::Crates { changed, depended: self.depended(&before) }),
-            Err(unread) => Ok(Reached::Every { unread: Unread::new(unread.to_string()), every: self.members() }),
+            Err(unread) => Ok(Reached::Every { unread: Text::told(&unread), every: self.members() }),
         }
     }
 
@@ -150,16 +146,11 @@ impl Metadata {
     fn owned(&self, numstat: &Text) -> Result<BTreeSet<Crate>, Failure> {
         let homes: Vec<(Location, &Crate)> =
             self.membered().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
-        let paths = Lines::from(numstat.read())
-            .into_iter()
-            .map(|line| match Fields::from(line.as_str()).as_ref() {
-                [_, _, path] => Ok(self.workspace_root.join(path.as_str())),
-                _ => Err(Failure::Numstat(Row::new(Text::new(line)))),
-            })
-            .collect::<Result<Vec<Location>, Failure>>()?;
+        let paths = Unsplit::paths(numstat)?;
         Ok(paths
             .into_iter()
-            .filter_map(|path| {
+            .filter_map(|below| {
+                let path = self.workspace_root.join(below);
                 let owner = homes
                     .iter()
                     .filter(|(home, _name)| path.strip_prefix(home).is_ok())
@@ -257,7 +248,7 @@ impl Reached {
                         .map(|(name, ids)| (name.clone(), ids.iter().cloned().collect()))
                         .collect(),
                 };
-                Message::new(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?)
+                Message::new(String::from(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?))
             }
         };
         Ok(Annotation::new(Level::Notice, said))

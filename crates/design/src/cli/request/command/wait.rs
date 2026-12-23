@@ -99,7 +99,7 @@ impl Watch {
         match self.deadline.due(now) {
             Due::Passed => {
                 let waited = Waited { waited: now.since(self.start).whole(Unit::Seconds) };
-                let said = Shown::said(format!("{}\n", Encoded::lines([&waited]).read()));
+                let said = Shown::said(format_args!("{}\n", Encoded::lines([&waited])));
                 Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
@@ -125,7 +125,7 @@ impl Watch {
     fn pausing(Pausing { watch, .. }: Pausing, now: Wall, read: Vec<Result<Tailed, Refusal>>) -> Watched {
         let quiet = Elapsed::from(Watch::PROGRESS);
         let silent = |heard: Result<Tailed, Refusal>| match heard {
-            Ok(tailed) => tailed.aged.made(|_born, touched| touched) >= quiet,
+            Ok(tailed) => tailed.aged.touched >= quiet,
             Err(_gone) => true,
         };
         let stalled = read.into_iter().any(silent).then(|| watch.log.clone()).flatten();

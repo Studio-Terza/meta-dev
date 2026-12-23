@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::str::FromStr;
 
+use file_ports::Text;
 use json_ports::{Decode, Encode, Json, JsonFailure};
 use newtype::{Checked, Passed, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
@@ -213,11 +214,11 @@ impl Spelling {
     }
 
     fn written<Value: Encode>(value: &Value) -> Result<Written, JsonFailure> {
-        Json::Compact.written(value).map(Written::new)
+        Json::Compact.written(value).map(|written| Written::new(written.to_string()))
     }
 
     fn read<Value: Decode>(text: Spelt) -> Result<Value, JsonFailure> {
-        Json::read(text.taken())
+        Json::read(&Text::from(text.taken()))
     }
 }
 

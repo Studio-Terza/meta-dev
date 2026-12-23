@@ -1,6 +1,7 @@
 use console_ports::Shown;
 use design_ports::Versioned;
 use dispatch_ports::Ran;
+use file_ports::Text;
 use gh_ports::{CommitSha, PullNumber, RunId};
 use invariants::Ignoring;
 use machine::{Driven, Edge, Refusal, Unlock, Written};
@@ -322,7 +323,7 @@ impl Carrying {
     }
 
     fn told(&self) -> Vec<Told> {
-        let sha = |head: &CommitSha| Sha::new(head.to_string());
+        let sha = |head: &CommitSha| Sha::new(Text::told(head));
         let install =
             self.install.iter().map(|carried| Told::Install { head: sha(&carried.effect), carried: carried.outcome });
         let cancels = self.cancels.iter().map(|carried| Told::Cancel { run: carried.effect, carried: carried.outcome });
@@ -330,7 +331,7 @@ impl Carrying {
             self.updates.iter().map(|carried| Told::Update { pull: carried.effect, carried: carried.outcome });
         let dispatches = self.dispatches.iter().map(|carried| Told::Dispatch {
             pull: carried.effect.pull,
-            branch: BranchName::new(carried.effect.branch.to_string()),
+            branch: BranchName::new(Text::told(&carried.effect.branch)),
             carried: carried.outcome,
         });
         let escalations = self.escalations.iter().map(|carried| Told::Escalate {
@@ -429,9 +430,8 @@ impl Reconciled {
             Ok(_installed) => None,
             Err(failed) => Some(Told::Unmade { step: failed.step, said: failed.said.clone() }),
         };
-        let told = self.carrying.told().into_iter().chain(unmade);
-        let lines = told.flat_map(|step| [Encoded::lines([&step]).read().to_owned(), String::from("\n")]);
-        Shown::said(lines.collect::<String>())
+        let told: Vec<Told> = self.carrying.told().into_iter().chain(unmade).collect();
+        told.first().map_or_default(|_first| Shown::said(format_args!("{}\n", Encoded::lines(&told))))
     }
 }
 

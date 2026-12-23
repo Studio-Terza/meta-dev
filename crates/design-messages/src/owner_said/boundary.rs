@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use file_ports::Text;
 use grammar::Grammar;
 use grammar::stamp::{Short, Stamp};
 use invariants::Ignoring;
@@ -94,7 +95,7 @@ pub struct Quote {
     asked: Option<Asked>,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Asked(Body);
 
 impl Query for OwnerHistory {
@@ -167,18 +168,8 @@ impl Query for LastSaid {
 impl Said {
     #[must_use]
     pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.read();
-        let excerpt: &str = quote.read();
-        (self.uuid == *uuid)
-            .then_some(excerpt)
-            .and_then(|text| text.chars().next())
-            .filter(|_| body.contains(excerpt))
-            .map(|_| Quote {
-                uuid: self.uuid.clone(),
-                at: self.at.clone(),
-                excerpt: quote.clone(),
-                asked: self.asked.clone(),
-            })
+        let found = (self.uuid == *uuid).then(|| self.body.excerpt(quote)).flatten();
+        found.map(|excerpt| Quote { uuid: self.uuid.clone(), at: self.at.clone(), excerpt, asked: self.asked.clone() })
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {
@@ -204,26 +195,24 @@ impl Quote {
 
 impl Quote {
     #[must_use]
-    pub fn cited(&self) -> Citation {
-        let asked = self.asked.as_ref().map_or_else(String::new, |asked| format!(" (answering: {})", asked.0));
-        Citation::new(format!("{} {} {}{asked}", Cited::short(&self.uuid), Cited::day(&self.at), self.excerpt))
+    pub fn cited(&self) -> Text {
+        let asked = self.asked.as_ref().map(|asked| Text::told(&format_args!(" (answering: {asked})")));
+        let [short, day] = [Cited::short(&self.uuid), Cited::day(&self.at)];
+        Text::told(&format_args!("{short} {day} {}{}", self.excerpt, asked.unwrap_or_default()))
     }
 }
 
 #[derive(Debug)]
 pub struct Cited;
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Citation(String);
-
 impl Cited {
     #[must_use]
-    pub fn short(uuid: &Uuid) -> Citation {
-        uuid.said(|whole| Citation::new(Short::read(whole).map_or(whole, |short| short.head).to_owned()))
+    pub fn short(uuid: &Uuid) -> Text {
+        uuid.said(|whole| Short::read(whole).map_or_else(|| whole.clone(), |short| short.head))
     }
 
     #[must_use]
-    pub fn day(at: &Instant) -> Citation {
-        at.said(|whole| Citation::new(Stamp::read(whole).map_or(whole, |stamp| stamp.day).to_owned()))
+    pub fn day(at: &Instant) -> Text {
+        at.said(|whole| Stamp::read(whole).map_or_else(|| whole.clone(), |stamp| stamp.day))
     }
 }

@@ -1,12 +1,10 @@
-use std::convert::Infallible;
 use std::fmt;
 
+use file_ports::{Location, Text};
 use git_ports::{Branch, CommitSha};
 use grammar::Grammar;
-use grammar::git::Hunks;
 use grammar::lines::Lines;
 use grammar::report::JobLink;
-use json_derive::Foreign;
 use newtype_derive::{Display, Newtype};
 use number_ports::{Amount, Count, Ordinal};
 use pipeline::Measure;
@@ -22,9 +20,6 @@ pub struct Head {
     head: CommitSha,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Diff(String);
-
 #[derive(Debug, serde::Deserialize)]
 pub struct Viewed {
     #[serde(rename = "headRefOid")]
@@ -34,8 +29,8 @@ pub struct Viewed {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
-pub struct Changed {
-    path: String,
+struct Changed {
+    path: Location,
     additions: Count,
     deletions: Count,
 }
@@ -66,9 +61,9 @@ pub struct Opened {
 pub struct Listed {
     number: PullNumber,
     state: PullState,
-    title: String,
+    title: Text,
     #[serde(rename = "headRefName")]
-    branch: HeadName,
+    branch: Text,
     body: PullBody,
 }
 
@@ -76,7 +71,7 @@ pub struct Listed {
 pub struct Closed {
     number: PullNumber,
     #[serde(rename = "headRefName")]
-    branch: HeadName,
+    branch: Text,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
     #[serde(rename = "mergedAt")]
@@ -100,7 +95,7 @@ pub struct Workflowed {
     #[serde(rename = "databaseId")]
     id: RunId,
     #[serde(rename = "headBranch")]
-    branch: HeadName,
+    branch: Text,
     #[serde(rename = "headSha")]
     head: CommitSha,
     #[serde(rename = "workflowName")]
@@ -162,29 +157,18 @@ pub struct Described {
 
 #[derive(Newtype, Display, Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
-pub struct PullBody(String);
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(transparent)]
-pub struct HeadName(String);
+pub struct PullBody(Text);
 
 impl PullBody {
-    const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
-
     #[must_use]
     pub fn generated(spec: &impl fmt::Display) -> PullBody {
-        PullBody(format!("{spec}\n\n{}", PullBody::GENERATED))
+        let generated = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+        PullBody(Text::told(&format_args!("{spec}\n\n{generated}")))
     }
 
     #[must_use]
-    pub fn summary(&self) -> Option<String> {
-        Lines::from(self.0.as_str()).into_iter().next()
-    }
-}
-
-impl AsRef<str> for HeadName {
-    fn as_ref(&self) -> &str {
-        &self.0
+    pub fn summary(&self) -> Option<Text> {
+        Lines::from(&self.0).into_iter().next()
     }
 }
 
@@ -226,16 +210,7 @@ struct Committed {
 
 #[derive(Debug, serde::Deserialize)]
 struct Message {
-    message: CommitMessage,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-pub struct CommitMessage(String);
-
-impl AsRef<str> for CommitMessage {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
+    message: Text,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -263,7 +238,7 @@ pub enum State {
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "String")]
+#[serde(from = "Text")]
 struct Link(Option<JobId>);
 
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,28 +276,13 @@ enum Conclusion {
     Unfinished,
 }
 
-impl Grammar<'_> for Diff {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Diff, Infallible> {
-        Ok(Diff(printed.to_owned()))
-    }
-}
-
-impl Diff {
-    #[must_use]
-    pub fn hunks(&self) -> Hunks<'_> {
-        Hunks::from(self.0.as_str())
-    }
-}
-
 impl Viewed {
     pub fn made<Held>(&self, built: impl FnOnce(CommitSha, &PullBody) -> Held) -> Held {
         built(self.head, &self.body)
     }
 
     #[must_use]
-    pub fn net<Under>(&self, under: impl Fn(&str) -> Option<Under>) -> Amount {
+    pub fn net<Under>(&self, under: impl Fn(&Location) -> Option<Under>) -> Amount {
         let changed = || self.files.iter().filter(|file| under(&file.path).is_some());
         let gained = Count::total(changed().map(|file| file.additions));
         Amount::net(gained, Count::total(changed().map(|file| file.deletions)))
@@ -343,17 +303,12 @@ impl Opened {
 }
 
 impl Listed {
-    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, PullState, &HeadName) -> Held) -> Held {
-        built(self.number, self.state, &self.branch)
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, PullState, &Text, &Text) -> Held) -> Held {
+        built(self.number, self.state, &self.title, &self.branch)
     }
 
     #[must_use]
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    #[must_use]
-    pub fn summary(&self) -> Option<String> {
+    pub fn summary(&self) -> Option<Text> {
         self.body.summary()
     }
 }
@@ -364,13 +319,13 @@ impl Open {
     }
 
     #[must_use]
-    pub fn summary(&self) -> Option<String> {
+    pub fn summary(&self) -> Option<Text> {
         self.body.summary()
     }
 }
 
 impl Closed {
-    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, &HeadName, CommitSha, Option<Wall>) -> Held) -> Held {
+    pub fn made<Held>(&self, built: impl FnOnce(PullNumber, &Text, CommitSha, Option<Wall>) -> Held) -> Held {
         built(self.number, &self.branch, self.head, self.merged)
     }
 }
@@ -378,7 +333,7 @@ impl Closed {
 impl Workflowed {
     pub fn made<Held>(
         &self,
-        built: impl FnOnce(RunId, &HeadName, CommitSha, Workflow, Ordinal, Wall, RunStatus) -> Held,
+        built: impl FnOnce(RunId, &Text, CommitSha, Workflow, Ordinal, Wall, RunStatus) -> Held,
     ) -> Held {
         built(self.id, &self.branch, self.head, self.workflow, self.attempt, self.updated, self.status())
     }
@@ -428,7 +383,7 @@ impl Compared {
     }
 
     #[must_use]
-    pub fn messages(self) -> Vec<CommitMessage> {
+    pub fn messages(self) -> Vec<Text> {
         self.commits.into_iter().map(|committed| committed.commit.message).collect()
     }
 }
@@ -453,8 +408,8 @@ impl Check {
     }
 }
 
-impl From<String> for Link {
-    fn from(link: String) -> Link {
+impl From<Text> for Link {
+    fn from(link: Text) -> Link {
         Link(JobLink::read(&link).map(|linked| linked.made(JobId::new)))
     }
 }

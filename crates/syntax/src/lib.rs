@@ -29,7 +29,6 @@ mod spent;
 mod standard;
 mod tokens;
 mod tree;
-mod verdict;
 mod walk;
 mod workspace;
 
@@ -37,5 +36,4 @@ pub use families::Families;
 pub use judged::{Judged, Shown};
 pub use pipelines::{Gold, Scored, Tally};
 pub use smells::Half;
-pub use tree::{Holding, Reading, Reads, Rooted};
-pub use verdict::Verdict;
+pub use tree::{Filed, Holding, Reading, Reads, Rooted};

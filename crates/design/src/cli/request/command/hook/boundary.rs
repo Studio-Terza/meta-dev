@@ -73,7 +73,7 @@ enum Handling {
 }
 
 #[derive(Newtype, Serialize, Debug)]
-struct Command(String);
+struct Command(Text);
 
 #[derive(Newtype, Serialize, Clone, Copy, Debug)]
 struct Seconds(u32);
@@ -368,10 +368,9 @@ impl Settings {
     fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Given) -> Handler {
         Handler {
             kind: Handling::Command,
-            command: Command(format!(
-                "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
-                harness.shown().read()
-            )),
+            command: Command(Text::told(&format_args!(
+                "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{harness}\" hook {event}"
+            ))),
             timeout: Settings::seconds(event, matcher),
         }
     }
@@ -454,14 +453,15 @@ impl<'ground> Identified<'ground> {
         let (held, before) =
             opened.map_or((None, Ok(None)), |Taken { locked: holding, queue }| (Some(holding), queue.map(Some)));
         let configured = match read {
-            Ok(text) => Json::read(text.read()).map_err(Failure::Unsettled),
+            Ok(text) => Json::read(&text).map_err(Failure::Unsettled),
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
         ground.workspace().at(|workspace| {
             let rendered = before.and_then(|queue| {
                 let fields = configured?;
-                let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
+                let listed =
+                    Settings::listed(HookEvent::VARIANTS, &harness, fields.without(&Text::from(Settings::HOOKS)));
                 let path = ground.searched().ok_or(Failure::Pathless)?;
                 let agent = Agent::reconciling(workspace.clone(), path).listed().map_err(Failure::Unlisted)?;
                 Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
@@ -469,7 +469,7 @@ impl<'ground> Identified<'ground> {
             match rendered {
                 Ok((queue, written, listed)) => {
                     let folder = file.parent().map(|directory| Make(directory.file()));
-                    let settings = Write(file.file(), Text::new(format!("{written}\n")));
+                    let settings = Write(file.file(), Text::told(&format_args!("{written}\n")));
                     let place = ground.homed(Homed::Agent);
                     let agents = place.parent().map(|directory| Make(directory.file()));
                     let agent = Write(place.file(), listed);
@@ -513,7 +513,7 @@ impl Stopping {
 
     fn decided(lines: &[Shown]) -> Reply {
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        let joined = || lines.iter().map(Shown::read).collect::<Vec<&str>>().join("\n");
+        let joined = || Text::from("\n").separating(lines);
         lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
     }
 
@@ -526,8 +526,7 @@ impl Stopping {
     }
 
     fn overran(fresh: &[Body]) -> Shown {
-        let listed = fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", ");
-        Shown::said(format_args!("{} {listed}", Self::OVERRUN))
+        Shown::said(format_args!("{} {}", Self::OVERRUN, Text::from(", ").separating(fresh)))
     }
 }
 
@@ -598,7 +597,7 @@ impl<'ground> Measuring<'ground> {
         let tasks = outputs.map(|listed| {
             let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
                 let Tailed { bytes, aged } = tail.ignoring(Ignored::Untasked)?;
-                Task::new(output, &bytes, aged)
+                Some(Task::new(output, &bytes, aged))
             });
             read.collect::<Tasks>().unstopped(&stopped)
         });
@@ -683,7 +682,7 @@ impl<'ground> Measuring<'ground> {
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
         let drained = queue.clone().drained(&landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
         let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
-        let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
+        let typed = read.filter_map(|text| Toml::read::<Spec>(&text).ignoring(Ignored::Untitled));
         let naming = Naming { specs: typed.collect(), owners: &stop.owners };
         let next = drained.next(&naming.specs, &landed);
         let queued = Queued { queue: &drained, landed: &landed, naming: &naming, next };
@@ -703,11 +702,12 @@ impl Finishing {
 
 impl Named for Naming<'_> {
     fn spec(&self, cited: &Detail) -> Option<Line> {
-        cited.heading(&self.specs).map(|heading| Line::new(heading.to_string()))
+        cited.heading(&self.specs).map(|heading| Line::new(Text::told(heading)))
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
-        message.found(self.owners)?.made(|_uuid, _at, body| Lines::from(body.read()).into_iter().next().map(Line::new))
+        let first = |text: &Text| Lines::from(text).into_iter().next().map(Line::new);
+        message.found(self.owners)?.made(|_uuid, _at, body| body.said(first))
     }
 }
 

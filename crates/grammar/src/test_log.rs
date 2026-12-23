@@ -1,106 +1,118 @@
+use file_ports::Text;
+use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
 
-use crate::{Grammar, Unread, Whole};
+use crate::{Grammar, Unlexed, Unread, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Ran<'text> {
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Ran {
     #[token("test ")]
     Test,
     #[token(" ... ")]
     Dots,
     #[token(" ")]
     Space,
-    #[regex("[^ ]+", |lexer| lexer.slice())]
-    Word(&'text str),
+    #[regex("[^ ]+", |lexer| Text::from(lexer.slice()))]
+    Word(Text),
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Running<'text> {
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Running {
     #[regex(" *Running `")]
     Open,
     #[token("/")]
     Slash,
     #[token("`")]
     Close,
-    #[regex("[^/` ]+", |lexer| lexer.slice())]
-    Segment(&'text str),
+    #[regex("[^/` ]+", |lexer| Text::from(lexer.slice()))]
+    Segment(Text),
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TestLine<'text> {
-    Running { package: &'text str, binary: &'text str },
-    Ran { name: &'text str, verdict: Verdict },
-    Failing { name: &'text str },
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+pub enum TestLine {
+    Running { package: Text, binary: Text },
+    Ran { name: Text, verdict: Verdict },
+    Failing { name: Text },
     Differed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Verdict {
+    #[strum(serialize = "ok")]
     Passed,
+    #[strum(serialize = "FAILED")]
     Failed,
+    #[strum(serialize = "ignored", serialize = "ignored,")]
     Ignored,
 }
 
-impl<'text> Running<'text> {
-    const HASH: usize = "-0123456789abcdef".len();
+#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phrase {
+    #[strum(serialize = "golden-differs")]
+    Differed,
+    #[strum(serialize = "----")]
+    Rule,
+    #[strum(serialize = "stdout")]
+    Stdout,
+    #[strum(serialize = "Error:")]
+    Error,
+}
 
-    fn segment(&self) -> Option<&'text str> {
-        match *self {
-            Running::Segment(segment) => Some(segment),
-            Running::Open | Running::Slash | Running::Close => None,
+impl Ran {
+    fn read(line: &Text) -> Option<TestLine> {
+        let said = |word: &Text| word.as_ref().parse::<Phrase>().ignoring(Unlexed::NotThisGrammar);
+        match Whole::tokens(line)?.as_slice() {
+            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word(ended), rest @ ..] => {
+                let verdict = ended.as_ref().parse::<Verdict>().ignoring(Unlexed::NotThisGrammar)?;
+                let whole = rest.is_empty() || verdict == Verdict::Ignored;
+                whole.then(|| TestLine::Ran { name: name.clone(), verdict })
+            }
+            [
+                Ran::Word(opened),
+                Ran::Space,
+                Ran::Word(name),
+                Ran::Space,
+                Ran::Word(stream),
+                Ran::Space,
+                Ran::Word(closed),
+            ] => {
+                let ruled =
+                    [opened, stream, closed].map(said) == [Phrase::Rule, Phrase::Stdout, Phrase::Rule].map(Some);
+                ruled.then(|| TestLine::Failing { name: name.clone() })
+            }
+            [Ran::Word(errored), Ran::Space, Ran::Word(differed)] => {
+                let marked = [errored, differed].map(said) == [Phrase::Error, Phrase::Differed].map(Some);
+                marked.then_some(TestLine::Differed)
+            }
+            [Ran::Word(differed)] => (said(differed)? == Phrase::Differed).then_some(TestLine::Differed),
+            [..] => None,
         }
     }
 }
 
-impl<'text> Grammar<'text> for TestLine<'text> {
-    type Unread = Unread;
-
-    fn parsed(line: &'text str) -> Result<TestLine<'text>, Unread> {
-        let ran = match Whole::tokens(line).unwrap_or_default().as_slice() {
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ok")] => Some(TestLine::ran(name, Verdict::Passed)),
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("FAILED")] => Some(TestLine::ran(name, Verdict::Failed)),
-            [Ran::Test, Ran::Word(name), Ran::Dots, Ran::Word("ignored" | "ignored,"), ..] => {
-                Some(TestLine::ran(name, Verdict::Ignored))
-            }
-            [
-                Ran::Word(TestLine::RULE),
-                Ran::Space,
-                Ran::Word(name),
-                Ran::Space,
-                Ran::Word(TestLine::STDOUT),
-                Ran::Space,
-                Ran::Word(TestLine::RULE),
-            ] => Some(TestLine::Failing { name }),
-            [Ran::Word(TestLine::DIFFERED)]
-            | [Ran::Word(TestLine::ERROR), Ran::Space, Ran::Word(TestLine::DIFFERED)] => Some(TestLine::Differed),
-            _ => None,
-        };
-        let running = || {
-            let segments: Vec<&'text str> = match Whole::tokens(line)?.as_slice() {
-                [Running::Open, path @ .., Running::Close] => path.iter().filter_map(Running::segment).collect(),
-                _ => Vec::new(),
-            };
-            match segments.as_slice() {
-                [.., "build", package, hash, "out", file] => {
-                    let binary = file.get(..file.len().checked_sub(Running::HASH)?)?;
-                    let hashed = file.get(binary.len()..)? == ["-", hash].concat();
-                    hashed.then_some(TestLine::Running { package, binary })
-                }
-                _ => None,
-            }
-        };
-        ran.or_else(running).ok_or(Unread)
+impl Running {
+    fn read(line: &Text) -> Option<TestLine> {
+        let tokens = Whole::tokens(line)?;
+        let [Running::Open, path @ .., Running::Close] = tokens.as_slice() else { return None };
+        let segments: Vec<&str> = path
+            .iter()
+            .filter_map(|token| match token {
+                Running::Segment(segment) => Some(segment.as_ref()),
+                Running::Open | Running::Slash | Running::Close => None,
+            })
+            .collect();
+        let [.., "build", package, hash, "out", file] = segments.as_slice() else { return None };
+        let binary = file.get(..file.len().checked_sub("-0123456789abcdef".len())?)?;
+        let hashed = *file == format!("{binary}-{hash}");
+        hashed.then(|| TestLine::Running { package: Text::from(*package), binary: Text::from(binary) })
     }
 }
 
-impl<'text> TestLine<'text> {
-    pub const DIFFERED: &'static str = "golden-differs";
-    const RULE: &'static str = "----";
-    const STDOUT: &'static str = "stdout";
-    const ERROR: &'static str = "Error:";
+impl Grammar for TestLine {
+    type Unread = Unread;
 
-    fn ran(name: &'text str, verdict: Verdict) -> TestLine<'text> {
-        TestLine::Ran { name, verdict }
+    fn parsed(line: &Text) -> Result<TestLine, Unread> {
+        Ran::read(line).or_else(|| Running::read(line)).ok_or(Unread)
     }
 }

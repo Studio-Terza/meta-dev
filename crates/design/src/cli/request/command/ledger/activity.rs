@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
-use std::str::FromStr;
 
 use design_messages::ToolSpent;
-use file_ports::{Location, Rooting};
+use file_ports::{Location, Rooting, Text};
 use grammar::Grammar;
 use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
@@ -36,7 +35,7 @@ pub enum Unknown {
 }
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Spoken(String);
+pub struct Spoken(Text);
 
 #[derive(strum::EnumString, Clone, Copy, Debug)]
 enum Tool {
@@ -387,6 +386,12 @@ enum DesignVerb {
     Drives,
 }
 
+impl Tool {
+    fn used(name: &ToolName) -> Option<Tool> {
+        name.named(|tool| tool.as_ref().parse().ignoring(Ignored::Unclassed))
+    }
+}
+
 impl Activity {
     pub fn of(tools: &[&ToolSpent]) -> Activity {
         let kinds: BTreeSet<Activity> = tools.iter().flat_map(|tool| Activity::used(tool)).collect();
@@ -400,7 +405,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        tool.made(|_message, name, target| match name.named(Tool::from_str).ignoring(Ignored::Unclassed) {
+        tool.made(|_message, name, target| match Tool::used(name) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -412,7 +417,7 @@ impl Activity {
 
     fn served(name: &ToolName) -> Activity {
         let served = name.named(Served::read);
-        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).ignoring(Ignored::Unclassed));
+        let verb = served.and_then(|tool| tool.made(|verb| verb.as_ref().parse().ignoring(Ignored::Unclassed)));
         match verb {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
@@ -425,17 +430,16 @@ impl Activity {
     }
 
     fn locating(name: &ToolName, said: &Body, cwd: &Location) -> Option<Location> {
-        let target = said.read();
-        match name.named(Tool::from_str).ignoring(Ignored::Unclassed)? {
+        match Tool::used(name)? {
             Tool::Looked | Tool::Wrote => {
-                let place = Location::from(target);
+                let place = said.said(|target| Location::from(target));
                 match place.rooting() {
                     Rooting::Absolute => Some(place.normalized()),
                     Rooting::Relative => None,
                 }
             }
             Tool::Shell => {
-                let read = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
+                let read = said.said(|line| Plain::read(line, Reach::Compound)).ignoring(Ignored::Unclassed)?;
                 read.ending(|ended| match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, ended),
@@ -446,21 +450,20 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let said = command.map_or("", Body::read);
-        let plain = Plain::read(said, Reach::Compound);
+        let said = command.map_or_default(|body| body.said(Text::clone));
+        let plain = Plain::read(&said, Reach::Compound);
         let ran = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect::<BTreeSet<_>>());
         match ran {
-            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.span().to_owned())))],
+            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(Text::told(&unreadable))))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }
     }
 
     fn ran(ran: &Ran) -> Option<Activity> {
-        let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
-        let said = ran.said(str::to_owned);
-        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
-        match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
+        let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program.clone())));
+        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(ran.said(Text::clone))));
+        match ran.program.as_ref().parse().ignoring(Ignored::Unclassed) {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
             Some(Program::Neutral) => None,

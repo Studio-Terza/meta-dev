@@ -1,14 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
-use std::io;
+use std::{io, slice};
 
-use console_ports::Argument;
+use console_ports::{Answer, Argument, Exit};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
-use newtype_derive::{Deserialize, Newtype};
-use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
+use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown};
 use test_failure::{Embedded, Failed, Passed, Tree};
 
 const FIXTURES: &str = ".fixtures";
@@ -58,12 +57,9 @@ struct Held;
 #[derive(Debug)]
 struct Walked;
 
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(String);
-
 #[derive(Debug, serde::Deserialize)]
 struct Timed {
-    stage: Named,
+    stage: Text,
 }
 
 #[derive(Debug)]
@@ -73,50 +69,41 @@ struct Linted;
 fn every_lint_fixture_prints_its_golden_findings() -> Result<Passed, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
-    let holding = Holding::from(texts);
+    let holding = Scoring::holding(&fixtures);
     Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
-        let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
+        let name = fixture.name(Naming::Whole).ok_or("a fixture is a named folder")?;
         goldens
             .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
-            .checked(Linted::said(&holding, fixture, SMELLS)?)
+            .checked(Linted::said(&holding, fixture, SMELLS))
     }))
 }
 
 #[test]
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Passed, Failed> {
-    let fixtures = Fixtures::tree();
-    let goldens = Goldens::tree();
-    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
-    let holding = Holding::from(texts);
-    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
+    let holding = Scoring::holding(&Fixtures::tree());
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED);
+    Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted)
 }
 
 #[test]
 fn the_pipelines_fixture_reports_its_golden_families() -> Result<Passed, Failed> {
-    let fixtures = Fixtures::tree();
-    let goldens = Goldens::tree();
-    let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
-    let holding = Holding::from(texts);
-    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted)
+    let holding = Scoring::holding(&Fixtures::tree());
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES);
+    Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted)
 }
 
 #[test]
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<Passed, Failed> {
-    let fixtures = Fixtures::tree();
-    let goldens = Goldens::tree();
-    let holding = Scoring::holding(&fixtures);
-    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted)
+    let holding = Scoring::holding(&Fixtures::tree());
+    let linted = Linted::said(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS);
+    Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted)
 }
 
 #[test]
 fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<Passed, Failed> {
     let held = Location::from(WALKED).join(LIBRARY);
     let absent = Location::from(WALKED).join(GONE);
-    let text = Text::new(SAID.to_owned());
+    let text = Text::from(SAID);
     let missing = io::Error::from(io::ErrorKind::NotFound);
     let read = BTreeMap::from([(held.clone(), Ok(text.clone())), (absent.clone(), Err(missing.into()))]);
     let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(read);
@@ -132,91 +119,71 @@ fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() ->
         (undecoded.clone(), Bytes::new(Walked::UNDECODED.to_vec())),
     ]);
     let holding = Holding::from(held);
-    let said = Text::new(SAID.to_owned());
+    let said = Text::from(SAID);
     Passed::all([Passed::equal(&holding.text(&text), &Some(&said)), Passed::equal(&holding.text(&undecoded), &None)])
 }
 
 #[test]
 fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<Passed, Failed> {
     let given = Location::from(NOWHERE);
-    let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
-    let unrooted = Walked::held(&Held::tree());
-    Passed::all([
-        Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Violations),
-        Passed::equal(&Walked::verdict(&unrooted, &given)?, &Verdict::Refused),
-    ])
+    let unrooted = Scoring::holding(&Held::tree());
+    let rooted = Scoring::holding(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
+    let judged = |holding: &Holding| Ok(Walked::complaint(holding, &given)?.as_ref().contains(LIBRARY));
+    let found: Result<Vec<bool>, Failed> = [&rooted, &unrooted].into_iter().map(judged).collect();
+    Passed::equal(&found?, &vec![true, false])
 }
 
 #[test]
 fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<Passed, Failed> {
-    let held = Walked::held(&Held::tree());
-    let here = Location::from(HERE);
-    let staged = Timed::staged(&held, &here, &[Location::from(WALKED)])?;
-    let refused = Timed::staged(&held, &here, &[Location::from(NOWHERE)])?;
+    let held = Scoring::holding(&Held::tree());
+    let [staged, refused] = [WALKED, NOWHERE].map(|root| Timed::staged(&held, &Location::from(root)));
     Passed::all([
-        Passed::equal(&Timed::named(&staged), &Walked::named(&STAGES)),
-        Passed::equal(&Timed::named(&refused), &Walked::named(&[FOUND, RAN])),
+        Passed::equal(&staged?, &Walked::texts(&STAGES)),
+        Passed::equal(&refused?, &Walked::texts(&[FOUND, RAN])),
     ])
 }
 
 #[test]
 fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<Passed, Failed> {
-    let held = Walked::held(&Held::tree());
-    let here = Location::from(HERE);
-    let roots = [Location::from(WALKED)];
-    let judged = Judged::read(&held, &here, &roots, Shown::Gate);
-    let asked = Walked::asked(&[COUNTED, NAMED, TAKEN]);
-    Passed::equal(judged.queries(), &asked)
+    let held = Scoring::holding(&Held::tree());
+    let judged = Judged::read(&held, &Location::from(HERE), &[Location::from(WALKED)], Shown::Gate);
+    Passed::equal(judged.queries(), &Walked::texts(&[COUNTED, NAMED, TAKEN]))
 }
 
 impl Walked {
     const UNDECODED: [u8; 2] = [0xf0, 0x9f];
 
-    fn held(tree: &Tree) -> Holding {
-        Scoring::holding(tree)
+    fn complaint(holding: &Holding, root: &Location) -> Result<Text, Failed> {
+        let judged = Judged::read(holding, &Location::from(HERE), slice::from_ref(root), Shown::Gate);
+        let Answer { complaint, code, .. } = Answer::from(judged.told(Shown::Gate)?);
+        Passed::equal(&code, &Exit::Failed)?;
+        Ok(complaint)
     }
 
-    fn verdict(holding: &Holding, root: &Location) -> Result<Verdict, Failed> {
-        let roots = [root.clone()];
-        let judged = Judged::read(holding, &Location::from(HERE), &roots, Shown::Gate);
-        Ok(judged.written(Shown::Gate, &mut Vec::new(), &mut Vec::new())?)
-    }
-
-    fn named(said: &[&str]) -> BTreeSet<Named> {
-        said.iter().map(|word| Named::new((*word).to_owned())).collect()
-    }
-
-    fn asked(queries: &[&str]) -> BTreeSet<String> {
-        queries.iter().map(|query| (*query).to_owned()).collect()
+    fn texts(said: &[&str]) -> BTreeSet<Text> {
+        said.iter().map(|word| Text::from(*word)).collect()
     }
 }
 
 impl Timed {
-    fn staged(holding: &Holding, working: &Location, roots: &[Location]) -> Result<Vec<Timed>, Failed> {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let judged = Judged::read(holding, working, roots, Shown::Timings);
-        judged.written(Shown::Timings, &mut out, &mut err)?;
-        let shown = String::from_utf8(out)?;
-        Ok(Json::every(&shown).collect::<Result<Vec<Timed>, _>>()?)
-    }
-
-    fn named(timed: &[Timed]) -> BTreeSet<Named> {
-        timed.iter().map(|each| each.stage.clone()).collect()
+    fn staged(holding: &Holding, root: &Location) -> Result<BTreeSet<Text>, Failed> {
+        let judged = Judged::read(holding, &Location::from(HERE), slice::from_ref(root), Shown::Timings);
+        let shown = Text::told(&Answer::from(judged.told(Shown::Timings)?).shown);
+        let timed = Json::every(&shown).collect::<Result<Vec<Timed>, _>>()?;
+        Ok(timed.into_iter().map(|each| each.stage).collect())
     }
 }
 
 #[test]
 fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<Passed, Failed> {
     let scoring = Scoring::tree();
-    let goldens = Goldens::tree();
     let holding = Scoring::holding(&scoring);
     let golden = Location::from(GOLD);
     let read = scoring.held().find(|held| held.path == golden).ok_or("the gold is embedded beside its checkouts")?;
-    let gold = Gold::read(read.text.read())?;
+    let gold = Gold::read(&read.text)?;
     let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
     let said = shown.collect::<Result<String, Failed>>()?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
+    Goldens::tree().golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
 }
 
 impl Scoring {
@@ -226,7 +193,7 @@ impl Scoring {
 
     fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<String, Failed> {
         let roots = [Location::from(HERE)];
-        let flagged: BTreeMap<&str, Families> = gold
+        let flagged: BTreeMap<&Text, Families> = gold
             .commits(half)
             .into_iter()
             .map(|commit| {
@@ -244,11 +211,10 @@ impl Scoring {
 }
 
 impl Linted {
-    fn said(holding: &Holding, fixture: &Location, flag: &str) -> Result<String, Failed> {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let arguments = [Argument::new(OsString::from(flag))];
-        let verdict = Lint::from_args(&arguments).verdict(holding, &Root::new(fixture.clone()), &mut out, &mut err);
-        Ok(format!("{verdict:?}\n--- out\n{}--- err\n{}", String::from_utf8(out)?, String::from_utf8(err)?))
+    fn said(holding: &Holding, fixture: &Location, flag: &str) -> String {
+        let lint = Lint::from_args(&[Argument::new(OsString::from(flag))]);
+        let told = lint.told(holding, &Root::new(fixture.clone()));
+        let Answer { shown, complaint, code } = Answer::from(told.map(Answer::from));
+        format!("{code:?}\n--- out\n{shown}--- err\n{complaint}")
     }
 }

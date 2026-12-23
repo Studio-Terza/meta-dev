@@ -5,13 +5,13 @@ mod names;
 mod requests;
 
 pub use answers::{
-    Attempted, Check, Closed, CommitMessage, Compared, Described, Diff, Found, Head, HeadName, JobId, Listed,
-    Mergeability, Open, Opened, PullBody, PullState, Run, RunStatus, Standing, State, Viewed, Workflow, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, JobId, Listed, Mergeability, Open, Opened, PullBody,
+    PullState, Run, RunStatus, Standing, State, Viewed, Workflow, Workflowed,
 };
-pub use git_ports::{CommitSha, Unhexed};
-pub use names::{CheckName, Named, Owner, PullNumber, Repository, RunId, Unnamed, Unowned};
+pub use git_ports::CommitSha;
+pub use names::{CheckName, PullNumber, Repository, RunId, Unnamed, Unowned};
 pub use requests::{
-    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, ClosedPulls, Compare, MainHead,
-    MutantsDispatch, OpenPulls, PullDiff, PullFiles, PullHead, PullList, PullMerge, RecentRuns, RemoteHead, RunAttempt,
+    BodyEdit, BranchPull, BranchUpdate, CheckedOutPull, ChecksList, ChecksWatch, ClosedPulls, Compare, MutantsDispatch,
+    OpenPulls, PullDiff, PullFiles, PullHead, PullList, PullMerge, RecentRuns, Reference, RemoteHead, RunAttempt,
     RunCancel, RunList,
 };

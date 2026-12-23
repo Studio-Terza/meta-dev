@@ -1,33 +1,19 @@
 use file_ports::Location;
 use git_ports::{Branch, CommitSha};
+use grammar::git::Hunks;
 use machine_derive::Request;
 use number_ports::Ordinal;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Diff, Found, Head, Listed, Open, Opened, PullBody, Run, Viewed,
-    Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, Listed, Open, Opened, PullBody, Run, Viewed, Workflowed,
 };
 use crate::names::{PullNumber, Repository, RunId};
 
-#[derive(Debug)]
-struct Gh;
-
-impl Gh {
-    const PROGRAM: &'static str = "gh";
-    const BASE: &'static str = "main";
-    const MUTANTS: &'static str = "mutants.yml";
-    const REPO: &'static str = "--repo";
-    const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
-                                  {ref(qualifiedName:$ref){target{oid}}}}";
-    const QUICK: u32 = 60;
-    const WATCH: u32 = 20 * 60;
-}
-
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", pull, Gh::REPO, repository, "--json", "headRefName,headRefOid"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "view", pull, "--repo", repository, "--json", "headRefName,headRefOid"),
+    timeout = 60,
     answer = json(Head),
 )]
 pub struct PullHead {
@@ -38,9 +24,9 @@ pub struct PullHead {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", pull, Gh::REPO, repository, "--json", "headRefOid,body,files"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "view", pull, "--repo", repository, "--json", "headRefOid,body,files"),
+    timeout = 60,
     answer = json(Viewed),
 )]
 pub struct PullFiles {
@@ -51,9 +37,9 @@ pub struct PullFiles {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", branch, Gh::REPO, repository, "--json", "number"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "view", branch, "--repo", repository, "--json", "number"),
+    timeout = 60,
     answer = json(Opened),
 )]
 pub struct BranchPull {
@@ -64,12 +50,12 @@ pub struct BranchPull {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
+    program = "gh",
     words(
-        "pr", "list", Gh::REPO, repository, "--state", "all", "--limit", "100", "--json",
+        "pr", "list", "--repo", repository, "--state", "all", "--limit", "100", "--json",
         "number,state,title,headRefName,body",
     ),
-    timeout = Gh::QUICK,
+    timeout = 60,
     answer = json(Vec<Listed>),
 )]
 pub struct PullList {
@@ -77,49 +63,41 @@ pub struct PullList {
     pub directory: Location,
 }
 
+#[derive(derive_more::Display, Clone, Debug, PartialEq, Eq)]
+pub enum Reference {
+    #[display("refs/heads/main")]
+    Main,
+    #[display("refs/heads/{_0}")]
+    Topic(Branch),
+}
+
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
+    program = "gh",
     words(
         "api", "graphql",
         "-F", repository.made(|owner, _name| format!("owner={owner}")),
         "-F", repository.made(|_owner, name| format!("name={name}")),
-        "-f", format!("ref=refs/heads/{branch}"), "-f", format!("query={}", Gh::REMOTE),
+        "-f", format!("ref={reference}"),
+        "-f", "query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}}",
     ),
-    timeout = Gh::QUICK,
+    timeout = 60,
     answer = json(Found),
 )]
 pub struct RemoteHead {
-    pub branch: Branch,
+    pub reference: Reference,
     pub repository: Repository,
     pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
+    program = "gh",
     words(
-        "api", "graphql",
-        "-F", repository.made(|owner, _name| format!("owner={owner}")),
-        "-F", repository.made(|_owner, name| format!("name={name}")),
-        "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
-    ),
-    timeout = Gh::QUICK,
-    answer = json(Found),
-)]
-pub struct MainHead {
-    pub repository: Repository,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words(
-        "pr", "list", Gh::REPO, repository, "--state", "open", "--base", Gh::BASE, "--limit", "100", "--json",
+        "pr", "list", "--repo", repository, "--state", "open", "--base", "main", "--limit", "100", "--json",
         "number,headRefOid,headRefName,mergeable,body",
     ),
-    timeout = Gh::QUICK,
+    timeout = 60,
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
@@ -129,12 +107,12 @@ pub struct OpenPulls {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
+    program = "gh",
     words(
-        "pr", "list", Gh::REPO, repository, "--state", "closed", "--base", Gh::BASE, "--limit", "100", "--json",
+        "pr", "list", "--repo", repository, "--state", "closed", "--base", "main", "--limit", "100", "--json",
         "number,headRefName,headRefOid,mergedAt",
     ),
-    timeout = Gh::QUICK,
+    timeout = 60,
     answer = json(Vec<Closed>),
 )]
 pub struct ClosedPulls {
@@ -144,12 +122,12 @@ pub struct ClosedPulls {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
+    program = "gh",
     words(
-        "run", "list", Gh::REPO, repository, "--limit", "200", "--json",
+        "run", "list", "--repo", repository, "--limit", "200", "--json",
         "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt",
     ),
-    timeout = Gh::QUICK,
+    timeout = 60,
     answer = json(Vec<Workflowed>),
 )]
 pub struct RecentRuns {
@@ -158,7 +136,7 @@ pub struct RecentRuns {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, words("run", "cancel", run, Gh::REPO, repository), timeout = Gh::QUICK, answer = ran)]
+#[request(program = "gh", words("run", "cancel", run, "--repo", repository), timeout = 60, answer = ran)]
 pub struct RunCancel {
     pub run: RunId,
     pub repository: Repository,
@@ -167,9 +145,9 @@ pub struct RunCancel {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "merge", pull, Gh::REPO, repository, "--merge", "--match-head-commit", head),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "merge", pull, "--repo", repository, "--merge", "--match-head-commit", head),
+    timeout = 60,
     answer = ran,
 )]
 pub struct PullMerge {
@@ -180,12 +158,7 @@ pub struct PullMerge {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "update-branch", pull, Gh::REPO, repository),
-    timeout = Gh::QUICK,
-    answer = ran,
-)]
+#[request(program = "gh", words("pr", "update-branch", pull, "--repo", repository), timeout = 60, answer = ran)]
 pub struct BranchUpdate {
     pub pull: PullNumber,
     pub repository: Repository,
@@ -193,7 +166,7 @@ pub struct BranchUpdate {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, words("pr", "diff", pull, Gh::REPO, repository), timeout = Gh::QUICK, answer = heard(Diff))]
+#[request(program = "gh", words("pr", "diff", pull, "--repo", repository), timeout = 60, answer = heard(Hunks))]
 pub struct PullDiff {
     pub pull: PullNumber,
     pub repository: Repository,
@@ -202,9 +175,9 @@ pub struct PullDiff {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", branch, Gh::REPO, repository, "--json", "number,headRefOid,body"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "view", branch, "--repo", repository, "--json", "number,headRefOid,body"),
+    timeout = 60,
     answer = json(Described),
 )]
 pub struct CheckedOutPull {
@@ -214,12 +187,7 @@ pub struct CheckedOutPull {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "edit", pull, Gh::REPO, repository, "--body", body),
-    timeout = Gh::QUICK,
-    answer = ran,
-)]
+#[request(program = "gh", words("pr", "edit", pull, "--repo", repository, "--body", body), timeout = 60, answer = ran)]
 pub struct BodyEdit {
     pub pull: PullNumber,
     pub body: PullBody,
@@ -228,19 +196,19 @@ pub struct BodyEdit {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Gh::PROGRAM, timeout = Gh::QUICK, answer = json(Compared))]
+#[request(program = "gh", timeout = 60, answer = json(Compared))]
 pub enum Compare {
-    #[request(words("api", format!("repos/{repository}/compare/{}...{head}", Gh::BASE)))]
+    #[request(words("api", format!("repos/{repository}/compare/main...{head}")))]
     Ahead { head: CommitSha, repository: Repository, directory: Location },
-    #[request(words("api", format!("repos/{repository}/compare/{head}...{}", Gh::BASE)))]
+    #[request(words("api", format!("repos/{repository}/compare/{head}...main")))]
     Behind { head: CommitSha, repository: Repository, directory: Location },
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "checks", pull, Gh::REPO, repository, "--json", "name,bucket,link"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("pr", "checks", pull, "--repo", repository, "--json", "name,bucket,link"),
+    timeout = 60,
     answer = json(Vec<Check>),
     failed,
 )]
@@ -252,9 +220,9 @@ pub struct ChecksList {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("pr", "checks", pull, Gh::REPO, repository, "--watch", "--fail-fast"),
-    timeout = Gh::WATCH,
+    program = "gh",
+    words("pr", "checks", pull, "--repo", repository, "--watch", "--fail-fast"),
+    timeout = 1200,
     answer = ran,
 )]
 pub struct ChecksWatch {
@@ -265,9 +233,9 @@ pub struct ChecksWatch {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("run", "list", Gh::REPO, repository, "--commit", commit, "--json", "databaseId,attempt"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("run", "list", "--repo", repository, "--commit", commit, "--json", "databaseId,attempt"),
+    timeout = 60,
     answer = json(Vec<Run>),
 )]
 pub struct RunList {
@@ -278,9 +246,9 @@ pub struct RunList {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("workflow", "run", Gh::MUTANTS, Gh::REPO, repository, "--ref", branch, "-f", format!("pull={pull}")),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("workflow", "run", "mutants.yml", "--repo", repository, "--ref", branch, "-f", format!("pull={pull}")),
+    timeout = 60,
     answer = ran,
 )]
 pub struct MutantsDispatch {
@@ -292,9 +260,9 @@ pub struct MutantsDispatch {
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
-    program = Gh::PROGRAM,
-    words("run", "view", run, Gh::REPO, repository, "--attempt", number, "--json", "jobs"),
-    timeout = Gh::QUICK,
+    program = "gh",
+    words("run", "view", run, "--repo", repository, "--attempt", number, "--json", "jobs"),
+    timeout = 60,
     answer = json(Attempted),
 )]
 pub struct RunAttempt {

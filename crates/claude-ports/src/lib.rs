@@ -1,8 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::fmt;
-
-use file_ports::Location;
+use file_ports::{Location, Text};
 use json_derive::Foreign;
 use json_ports::{Grammar, Json, JsonFailure, Switch};
 use machine_derive::Request;
@@ -22,9 +20,9 @@ use transcript_ports::SessionId;
     failed,
 )]
 pub struct Prompt {
-    said: String,
-    model: Model,
-    directory: Location,
+    pub said: Text,
+    pub model: Model,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -40,19 +38,19 @@ pub struct Prompt {
     failed,
 )]
 pub struct Long {
-    said: String,
-    model: Model,
-    directory: Location,
+    pub said: Text,
+    pub model: Model,
+    pub directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = "claude",
     words(
-        "-p", <&str>::from(opened), opened, "--model", model,
+        "-p", <&str>::from(opened), opened, "--model", "opus",
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
-        "--append-system-prompt-file", brief.display(),
+        "--append-system-prompt-file", brief,
         "--output-format", "stream-json", "--verbose",
     ),
     fed = said,
@@ -61,12 +59,11 @@ pub struct Long {
     answer = ran,
 )]
 pub struct Session {
-    said: String,
-    opened: Opened,
-    model: Model,
-    brief: Location,
-    cap: Timeout,
-    directory: Location,
+    pub said: Text,
+    pub opened: Opened,
+    pub brief: Location,
+    pub cap: Timeout,
+    pub directory: Location,
 }
 
 #[derive(strum::IntoStaticStr, derive_more::Display, Clone, Debug, PartialEq, Eq)]
@@ -86,7 +83,7 @@ pub enum Model {
 }
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Reply(String);
+pub struct Reply(Text);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unreplied {
@@ -103,7 +100,7 @@ struct Envelope {
     subtype: Subtype,
     #[serde(default)]
     is_error: Switch,
-    result: Option<String>,
+    result: Option<Text>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,42 +111,10 @@ enum Subtype {
     Other,
 }
 
-impl Prompt {
-    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt {
-        Prompt { said: shown.to_string(), model, directory: directory.clone() }
-    }
-}
-
-impl Long {
-    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long {
-        Long { said: shown.to_string(), model, directory: directory.clone() }
-    }
-}
-
-impl Session {
-    #[must_use]
-    pub fn new(
-        said: &impl fmt::Display,
-        opened: Opened,
-        brief: &Location,
-        cap: Timeout,
-        directory: &Location,
-    ) -> Session {
-        Session {
-            said: said.to_string(),
-            opened,
-            model: Model::Opus,
-            brief: brief.clone(),
-            cap,
-            directory: directory.clone(),
-        }
-    }
-}
-
-impl Grammar<'_> for Reply {
+impl Grammar for Reply {
     type Unread = Unreplied;
 
-    fn parsed(printed: &str) -> Result<Reply, Unreplied> {
+    fn parsed(printed: &Text) -> Result<Reply, Unreplied> {
         let envelope: Envelope = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype, envelope.result) {
             (Switch::On, _subtype, _result) => Err(Unreplied::Errored),
@@ -159,8 +124,8 @@ impl Grammar<'_> for Reply {
     }
 }
 
-impl AsRef<str> for Reply {
-    fn as_ref(&self) -> &str {
-        &self.0
+impl Reply {
+    pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
+        built(&self.0)
     }
 }

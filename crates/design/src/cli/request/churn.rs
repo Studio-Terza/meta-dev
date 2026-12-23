@@ -3,8 +3,9 @@ use std::convert::Infallible;
 
 use dispatch_ports::Unanswered;
 use file_ports::Location;
-use gh_ports::{CommitSha, Diff, PullNumber};
-use git_ports::{Blame, Blamed, Log, Logged};
+use gh_ports::{CommitSha, PullNumber};
+use git_ports::{Blame, Log, Logged};
+use grammar::git::{Blames, Hunks};
 use grammar::repository::SpecTrailer;
 use invariants::Ignoring;
 
@@ -27,7 +28,7 @@ pub(crate) struct Traced {
 #[derive(Debug)]
 pub(crate) struct Diffed {
     pub pull: PullNumber,
-    pub diff: Result<Diff, Unanswered<Infallible>>,
+    pub diff: Result<Hunks, Unanswered<Infallible>>,
 }
 
 #[derive(Debug)]
@@ -52,7 +53,7 @@ struct Citing {
 struct Measured {
     pull: PullNumber,
     areas: Vec<Detail>,
-    diff: Diff,
+    diff: Hunks,
 }
 
 impl Measuring {
@@ -77,14 +78,8 @@ impl Measuring {
             measured
                 .iter()
                 .flat_map(|each| {
-                    let hunks = each.diff.hunks();
-                    let blames = hunks.read().iter().map(|hunk| {
-                        hunk.made(|path, range| Blame {
-                            range,
-                            base,
-                            path: Location::from(path),
-                            directory: directory.clone(),
-                        })
+                    let blames = each.diff.listed().iter().map(|hunk| {
+                        hunk.made(|path, range| Blame { range, base, path: path.clone(), directory: directory.clone() })
                     });
                     blames.map(|blame| Asked { pull: each.pull, blame }).collect::<Vec<Asked>>()
                 })
@@ -98,7 +93,7 @@ impl Measuring {
         self.asked.iter().map(|asked| asked.blame.clone()).collect()
     }
 
-    pub fn traced(self, answered: Vec<Result<Blamed, Unanswered<Infallible>>>) -> Traced {
+    pub fn traced(self, answered: Vec<Result<Blames, Unanswered<Infallible>>>) -> Traced {
         let Measuring { areas, asked } = self;
         let read = asked
             .into_iter()
@@ -106,8 +101,7 @@ impl Measuring {
             .filter_map(|(each, heard)| Some((each.pull, heard.ignoring(Ignored::Unblamed)?)));
         let changed = read
             .flat_map(|(pull, heard)| {
-                let blames = heard.blames();
-                let shas = blames.read().iter().filter_map(|sha| sha.parse().ignoring(Ignored::Unblamed));
+                let shas = heard.listed().iter().filter_map(|sha| sha.as_ref().parse().ignoring(Ignored::Unblamed));
                 shas.map(|last| Changed { pull, last }).collect::<Vec<Changed>>()
             })
             .collect();
@@ -126,9 +120,9 @@ impl Traced {
             logs.iter().zip(logged).filter_map(|(log, heard)| Some((log.commit, heard.ignoring(Ignored::Unblamed)?)));
         let cited: BTreeSet<Citing> = read
             .flat_map(|(commit, message)| {
-                let trailers = SpecTrailer::each(message.as_ref());
-                let details = trailers.iter().flat_map(SpecTrailer::cited).map(|cited| cited.made());
-                details.map(|area| Citing { commit, area }).collect::<Vec<Citing>>()
+                let trailers = message.said(SpecTrailer::each);
+                let details = trailers.iter().flat_map(SpecTrailer::cited);
+                details.map(|cited| Citing { commit, area: Detail::from(&cited) }).collect::<Vec<Citing>>()
             })
             .collect();
         let Traced { areas, changed } = self;

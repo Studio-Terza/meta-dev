@@ -1,13 +1,13 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::ffi::OsStr;
 use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use failure_derive::Embedded;
-use file_ports::{Location, Text};
+use file_ports::{Bytes, Location, Text};
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
+use number_ports::Count;
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
     Skipped, Step, TaskId, Turn, Unrecognised,
@@ -87,7 +87,7 @@ impl Transcript {
 
 #[derive(Debug, serde::Deserialize)]
 struct Slugs {
-    workspaces: Vec<String>,
+    workspaces: Vec<Location>,
 }
 
 #[test]
@@ -96,11 +96,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
     let shown: Vec<String> = slugs
         .workspaces
         .iter()
-        .map(|workspace| {
-            let slug = ProjectSlug::of(workspace);
-            let named: &OsStr = slug.as_ref();
-            format!("{workspace:?}: {}\n", named.display())
-        })
+        .map(|workspace| format!("{:?}: {}\n", workspace.to_string(), ProjectSlug::from(workspace)))
         .collect();
     Goldens::tree().golden(&Location::from("slugs.txt")).checked(shown.concat())
 }
@@ -108,7 +104,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passe
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
     let fixture = Goldens::read("lines.jsonl")?;
-    let read = Read::complete(fixture.read().as_bytes(), Cursor::default());
+    let read = Read::complete(&Bytes::from(&fixture), Cursor::default());
     let shown: String =
         read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
     Goldens::tree().golden(&Location::from("lines.txt")).checked(shown)
@@ -117,7 +113,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Fai
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
-    let read = Read::complete(steps.read().as_bytes(), Cursor::default());
+    let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
     Goldens::tree().golden(&Location::from("steps.txt")).checked(shown.collect::<Result<String, Failed>>()?)
 }
@@ -125,7 +121,7 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Pass
 #[test]
 fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
-    let read = Read::complete(steps.read().as_bytes(), Cursor::default());
+    let read = Read::complete(&Bytes::from(&steps), Cursor::default());
     let called = |step: &Step| match step {
         Step::Called(call) => Some(Transcript::called(call)),
         Step::Opened(_) => None,
@@ -161,25 +157,26 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
     );
     let trailing = format!("{{\"type\":\"attachment\",{head},\"attachment\":{{\"type\":\"prompt_snapshot\"}}}}\n");
     let asked = format!("{{\"type\":\"user\",{head},\"message\":{{\"content\":\"and again\"}}}}\n");
+    let turn = |entries: &[&String]| Turn::from(&Text::default().separating(entries));
     Passed::all([
-        Passed::equal(&Turn::from(ended.as_str()), &Turn::Ended),
-        Passed::equal(&Turn::from(format!("{ended}{trailing}{trailing}").as_str()), &Turn::Ended),
-        Passed::equal(&Turn::from(going.as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(format!("{ended}{asked}").as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(trailing.as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(""), &Turn::Open),
+        Passed::equal(&turn(&[&ended]), &Turn::Ended),
+        Passed::equal(&turn(&[&ended, &trailing, &trailing]), &Turn::Ended),
+        Passed::equal(&turn(&[&going]), &Turn::Open),
+        Passed::equal(&turn(&[&ended, &asked]), &Turn::Open),
+        Passed::equal(&turn(&[&trailing]), &Turn::Open),
+        Passed::equal(&turn(&[]), &Turn::Open),
     ])
 }
 
 #[test]
 fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<Passed, Failed> {
-    let said = |words: usize| Body::try_new(["yes"; 16].get(..words).unwrap_or_default().join(" "));
-    let lead = Body::try_new(String::from("The sweep is green. Shall I merge it now?"))?;
+    let said = |words: usize| Body::try_new(Text::from(" ").separating(["yes"; 16].iter().take(words)));
+    let lead = Body::try_new(Text::from("The sweep is green. Shall I merge it now?"))?;
     let answered = |words: usize| {
         said(words).and_then(|reply| reply.answered(Some(&lead))).map(|asked| asked.map(|body| body.to_string()))
     };
-    let unasked = Body::try_new(String::from("The sweep is green. I will hold."))?;
-    let alone = Body::try_new(String::from("yes"))?;
+    let unasked = Body::try_new(Text::from("The sweep is green. I will hold."))?;
+    let alone = Body::try_new(Text::from("yes"))?;
     Passed::all([
         Passed::equal(&answered(1).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
         Passed::equal(&answered(7).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
@@ -218,7 +215,7 @@ fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from(
         Passed::equal(&made(0), &Ok(String::from("0"))),
         Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
         Passed::equal(
-            &Offset::try_new(7).map(|offset| offset.advanced(5).to_string()).map_err(|why| why.to_string()),
+            &Offset::try_new(7).map(|offset| offset.advanced(Count::new(5)).to_string()).map_err(|why| why.to_string()),
             &Ok(String::from("12")),
         ),
     ])
@@ -226,7 +223,7 @@ fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from(
 
 #[test]
 fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
-    let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| AsRef::<str>::as_ref(&task).to_owned());
+    let named = |text: &str| TaskId::try_new(Text::from(text)).map(|task| task.to_string());
     Passed::all([
         Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
         Passed::equal(
@@ -240,12 +237,14 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
     let fixture = Goldens::read("lines.jsonl")?;
-    let lines: Vec<String> = KeptLines::from(fixture.read()).into_iter().take(4).collect();
-    let text = lines.concat();
-    Passed::all((0..=text.len()).map(|cut| {
-        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default());
-        let resumed = first.reached(|cursor| usize::try_from(cursor.position()))?;
-        let second = first.reached(|cursor| Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), cursor));
+    let bytes: Vec<u8> =
+        KeptLines::from(&fixture).into_iter().take(4).flat_map(|line| line.to_string().into_bytes()).collect();
+    let read =
+        |held: Option<&[u8]>, cursor: Cursor| Read::complete(&Bytes::new(held.unwrap_or_default().to_vec()), cursor);
+    Passed::all((0..=bytes.len()).map(|cut| {
+        let first = read(bytes.get(..cut), Cursor::default());
+        let resumed: usize = first.reached(|cursor| cursor.to_string()).parse()?;
+        let second = first.reached(|cursor| read(bytes.get(resumed..), cursor));
         let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
         Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
     }))
@@ -253,29 +252,25 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed,
 
 #[test]
 fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<Passed, Failed> {
-    let cases = Drawn::of((
-        Drawn::of("[a-z]{1,8}-unheard"),
-        Drawn::of("[a-z]{1,8}_unheard"),
-        Drawn::<Instant>::any(),
-        Drawn::<Kind>::any(),
-        Drawn::<SessionId>::any(),
-    ));
-    Passed::always(&cases, |(kind, block, instant, named, session)| {
+    let cases =
+        Drawn::of((Drawn::of("[a-z]{1,8}-unheard"), Drawn::of("[a-z]{1,8}_unheard"), Drawn::of("[a-z0-9:-]{1,16}")));
+    Passed::always(&cases, |(kind, block, named)| {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!(
             "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
         );
         let shown = |text: String| {
-            let read = Read::complete(text.as_bytes(), Cursor::default());
+            let read = Read::complete(&Bytes::from(&text), Cursor::default());
             read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>()
         };
+        let reads = |made: Option<String>| Passed::equal(&made.as_deref(), &Some(named.as_str()));
         Passed::all([
             Passed::equal(&shown(unknown), &vec![format!("unrecognised {kind}"), "8 after 1".to_owned()]),
             Passed::equal(&shown(blocked), &vec![format!("unrecognised {block}"), "8 after 1".to_owned()]),
-            Passed::equal(&Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), &Some(instant)),
-            Passed::equal(&Kind::try_new(named.to_string()).ignoring(Ignored::Refused), &Some(named)),
-            Passed::equal(&SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), &Some(session)),
+            reads(Instant::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),
+            reads(Kind::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),
+            reads(SessionId::try_new(Text::told(&named)).ignoring(Ignored::Refused).map(|made| made.to_string())),
         ])
     })
 }
@@ -284,12 +279,12 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
 fn values_are_built_only_from_the_texts_they_admit() {
     let built = |text: &str| {
         [
-            Instant::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            Kind::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            SessionId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            Body::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            Instant::try_new(Text::from(text)).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            Kind::try_new(Text::from(text)).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            SessionId::try_new(Text::from(text)).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            Body::try_new(Text::from(text)).ignoring(Ignored::Refused).map(|made| made.to_string()),
             text.parse::<Authorship>().ignoring(Ignored::Refused).map(|made| made.to_string()),
-            AgentId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            AgentId::try_new(Text::from(text)).ignoring(Ignored::Refused).map(|made| made.to_string()),
         ]
     };
     let all = |text: &str, admitted: [u8; 6]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));

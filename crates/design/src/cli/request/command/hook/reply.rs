@@ -1,10 +1,10 @@
-use console_ports::{Heard, Shown};
+use console_ports::Shown;
+use file_ports::Text;
 use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::{Decode, Json};
 use machine::{Answerer, Ended, Played, Tape};
 use machine_derive::Edge;
-use newtype_derive::{Newtype, Serialize};
 
 use super::super::Ground;
 use super::super::emit::Applied;
@@ -14,8 +14,8 @@ use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
 pub trait Hook: Decode {
-    fn heard(heard: Heard) -> Result<Self, Failure> {
-        heard.read().map_err(Failure::Unheard)
+    fn heard(heard: Text) -> Result<Self, Failure> {
+        Json::read(&heard).map_err(Failure::Unheard)
     }
 
     fn answered<'hook, A: Answerer>(
@@ -43,9 +43,6 @@ impl Concluding {
     }
 }
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Reason<'reply>(&'reply str);
-
 #[derive(Debug)]
 pub enum Reply {
     Pass(Outcome),
@@ -59,7 +56,7 @@ pub enum Reply {
 enum Envelope<'reply> {
     Decided {
         decision: Decision,
-        reason: Reason<'reply>,
+        reason: &'reply Shown,
     },
     Specific {
         #[serde(rename = "hookSpecificOutput")]
@@ -82,13 +79,13 @@ enum Specific<'reply> {
         #[serde(rename = "permissionDecision")]
         decision: Permission,
         #[serde(rename = "permissionDecisionReason")]
-        reason: Reason<'reply>,
+        reason: &'reply Shown,
     },
     Contextual {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "additionalContext")]
-        context: Reason<'reply>,
+        context: &'reply Shown,
     },
 }
 
@@ -103,19 +100,14 @@ impl Reply {
         match self {
             Reply::Pass(outcome) => Ok(Uttered::silent(Ok(outcome.clone()))),
             Reply::Block { reason } => {
-                let decided = Envelope::Decided { decision: Decision::Block, reason: Reason(reason.read()) };
-                decided.uttered(Outcome::Blocked)
+                Envelope::Decided { decision: Decision::Block, reason }.uttered(Outcome::Blocked)
             }
             Reply::Deny { reason } => {
-                let denied = Specific::Denied {
-                    event: HookEvent::PreToolUse,
-                    decision: Permission::Deny,
-                    reason: Reason(reason.read()),
-                };
+                let denied = Specific::Denied { event: HookEvent::PreToolUse, decision: Permission::Deny, reason };
                 Envelope::Specific { output: denied }.uttered(Outcome::Blocked)
             }
             Reply::Context { told, outcome } => {
-                let contextual = Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) };
+                let contextual = Specific::Contextual { event: HookEvent::PostToolUse, context: told };
                 Envelope::Specific { output: contextual }.uttered(outcome.clone())
             }
         }

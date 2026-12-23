@@ -1,16 +1,17 @@
+use file_ports::Text;
 use newtype::{Checked, Passed};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype};
+use newtype_derive::{CheckedDeserialize, Display, Newtype};
 
 use crate::blank::Blank;
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Newtype, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
-pub struct Kind(String);
+pub struct Kind(Text);
 
 impl Checked for Kind {
     type Error = Blank;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Blank> {
-        text.chars().next().map(|_first| Passed).ok_or(Blank)
+    fn checked(text: &Text) -> Result<Passed, Blank> {
+        Blank::none(text)
     }
 }

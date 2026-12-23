@@ -113,7 +113,7 @@ fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and
         Ok(_held) => String::new(),
         Err(failure) => format!("{failure:?}"),
     };
-    let first = Lines::from(said.as_str()).into_iter().next().unwrap_or_default();
+    let first = Lines::from(&Text::told(&said)).into_iter().next().unwrap_or_default();
     let marked = TestLine::read(&first);
     Passed::all([
         Passed::equal(&marked, &Some(TestLine::Differed)),

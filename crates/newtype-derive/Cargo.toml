@@ -15,6 +15,7 @@ bench = false
 expand = { path = "../expand" }
 
 [dev-dependencies]
+file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 proptest.workspace = true

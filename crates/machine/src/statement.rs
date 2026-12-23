@@ -1,3 +1,4 @@
+use file_ports::Text;
 use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
 use port_derive::Op;
@@ -19,14 +20,11 @@ pub struct Commit(Vec<Statement>);
 #[serde(untagged)]
 pub(crate) enum Cell {
     Integer(Whole),
-    Text(Spelled),
+    Text(Text),
 }
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Whole(i64);
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Spelled(String);
 
 #[derive(Debug, Default)]
 pub(crate) struct Capture(Vec<Statement>);
@@ -108,7 +106,7 @@ impl From<Cell> for Value {
     fn from(cell: Cell) -> Value {
         match cell {
             Cell::Integer(integer) => Value::Integer(integer.0),
-            Cell::Text(text) => Value::Text(text.0),
+            Cell::Text(text) => Value::Text(String::from(text)),
         }
     }
 }

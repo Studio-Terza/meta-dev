@@ -1,6 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use file_ports::Location;
+use file_ports::{Location, Text};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
@@ -25,11 +25,11 @@ pub enum Unidentified {
     Unnumbered(#[from] Unnumbered),
 }
 
-impl Grammar<'_> for Uid {
+impl Grammar for Uid {
     type Unread = Unidentified;
 
-    fn parsed(printed: &str) -> Result<Uid, Unidentified> {
+    fn parsed(printed: &Text) -> Result<Uid, Unidentified> {
         let first = Lines::from(printed).into_iter().next().ok_or(Unidentified::Empty)?;
-        Ok(Uid::new(first.parse()?))
+        Ok(Uid::new(first.as_ref().parse()?))
     }
 }

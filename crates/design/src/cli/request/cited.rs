@@ -1,5 +1,6 @@
 use design_messages::{DetailId, Said};
-use grammar::detail::{Cited, Citing, Delivery};
+use file_ports::Text;
+use grammar::detail::{Cited, Delivery};
 use json_derive::Ours;
 use newtype::{Checked, Passed};
 use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
@@ -20,7 +21,7 @@ pub(crate) struct Delivered {
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
-pub(crate) struct Project(String);
+pub(crate) struct Project(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a project is named in lowercase letters, digits and hyphens")]
@@ -28,7 +29,7 @@ pub(crate) struct Unprojected;
 
 #[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
-pub(crate) struct MessageRef(String);
+pub(crate) struct MessageRef(Text);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a message id is eight or more hexadecimal digits")]
@@ -43,20 +44,23 @@ impl Detail {
         built(&self.project, self.detail)
     }
 
-    pub fn cited(&self, delivery: Delivery) -> Option<Cited<'_>> {
+    pub fn cited(&self, delivery: Delivery) -> Option<Cited> {
         self.detail.counted(|detail| Cited::new(&self.project.0, detail, delivery))
     }
 }
 
-impl Citing<'_> for Detail {
-    fn cited(project: &str, detail: Ordinal, _delivery: Delivery) -> Detail {
-        Detail { project: Project(project.to_owned()), detail: DetailId::new(detail) }
+impl From<&Cited> for Detail {
+    fn from(cited: &Cited) -> Detail {
+        cited.made(|project, detail, _delivery| Detail {
+            project: Project(project.clone()),
+            detail: DetailId::new(detail),
+        })
     }
 }
 
-impl Citing<'_> for Delivered {
-    fn cited(project: &str, detail: Ordinal, delivery: Delivery) -> Delivered {
-        Delivered { detail: <Detail as Citing<'_>>::cited(project, detail, delivery), delivery }
+impl From<&Cited> for Delivered {
+    fn from(cited: &Cited) -> Delivered {
+        Delivered { detail: Detail::from(cited), delivery: cited.made(|_project, _detail, delivery| delivery) }
     }
 }
 
@@ -82,7 +86,8 @@ impl MessageRef {
     const SHORTEST: usize = 8;
 
     pub fn found<'said>(&self, owners: &'said [Said]) -> Option<&'said Said> {
-        let prefixed = |uuid: &Uuid| uuid.said(|whole| whole.get(..self.0.len()) == Some(self.0.as_str()));
+        let short: &str = self.0.as_ref();
+        let prefixed = |uuid: &Uuid| uuid.said(|whole| whole.as_ref().get(..short.len()) == Some(short));
         owners.iter().find(|said| said.made(|uuid, _at, _body| prefixed(uuid)))
     }
 }
@@ -91,8 +96,9 @@ impl Checked for MessageRef {
     type Error = Unreferenced;
 
     fn checked(text: &Self::Inner) -> Result<Passed, Unreferenced> {
-        let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(Passed).ok_or(Unreferenced)
+        let spelled: &str = text.as_ref();
+        let hexadecimal = spelled.chars().all(|letter| letter.is_ascii_hexdigit());
+        (hexadecimal && spelled.len() >= MessageRef::SHORTEST).then_some(Passed).ok_or(Unreferenced)
     }
 }
 

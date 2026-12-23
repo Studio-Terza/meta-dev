@@ -6,7 +6,7 @@ mod reply;
 pub(super) mod tree;
 mod unroll;
 
-use console_ports::Heard;
+use file_ports::Text;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 
 use super::Ground;
@@ -27,7 +27,7 @@ pub enum Hooked {
 impl Hooked {
     pub fn answered<A: Answerer>(
         self,
-        heard: Option<&Heard>,
+        heard: Option<&Text>,
         ground: &Ground,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
@@ -41,7 +41,7 @@ impl Hooked {
     }
 
     fn replied<H: Hook, A: Answerer>(
-        input: Result<Heard, Failure>,
+        input: Result<Text, Failure>,
         ground: &Ground,
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {

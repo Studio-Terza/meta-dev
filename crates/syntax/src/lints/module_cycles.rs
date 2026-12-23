@@ -167,7 +167,7 @@ impl Edges {
             .iter()
             .map(|(edge, spot)| {
                 let [from, to] = [&edge.from, &edge.to].map(|module| Edges::shown(module));
-                format!("{from} names {to} at {}:{}", spot.path.display(), spot.line)
+                format!("{from} names {to} at {}:{}", spot.path, spot.line)
             })
             .collect();
         inside.first().map(|(_, spot)| {

@@ -1,14 +1,12 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-mod command;
-mod dispatch_failure;
+mod call;
+mod failure;
 mod ignored;
-mod shell;
 mod started;
 mod system_shell;
 
-pub use command::Unanswered;
-pub use dispatch_failure::DispatchFailure;
-pub use shell::{Call, Complained, Fan, Output, Printed, Ran, Spoken};
+pub use call::{Call, Fan, Output, Ran};
+pub use failure::{DispatchFailure, Unanswered};
 pub use started::Started;
 pub use system_shell::SystemShell;

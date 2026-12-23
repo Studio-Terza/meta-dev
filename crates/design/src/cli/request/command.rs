@@ -11,7 +11,8 @@ mod reconciling;
 mod session;
 mod wait;
 
-use console_ports::{Argument, Environment, Heard};
+use console_ports::{Argument, Environment};
+use file_ports::{Location, Text};
 use grammar::Grammar;
 use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
@@ -56,7 +57,7 @@ pub enum Command {
     Version,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
     #[strum(serialize = "ingest")]
     Ingest,
@@ -112,7 +113,7 @@ impl Command {
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
             ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
-                let dated = day.text().and_then(|text| Day::try_new(text.to_owned()).ignoring(Ignored::Undated));
+                let dated = Day::try_new(Text::told(day)).ignoring(Ignored::Undated);
                 dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
@@ -125,36 +126,36 @@ impl Command {
             ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
             ([Some(Word::Version)], _) => Ok(Command::Version),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
-                at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
+                at.named::<Wall>().map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                let timeout = span.text().and_then(Span::read).map(Span::timeout);
+                let timeout = Span::read(&Text::told(span)).map(Span::timeout);
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
-                let timeout = span.text().and_then(Span::read).map(Span::timeout);
-                let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
+                let timeout = Span::read(&Text::told(span)).map(Span::timeout);
+                let watched = timeout.map(|bound| Growing::new(bound, Given::new(Location::from(log))));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
             (
                 [Some(Word::Session), Some(Word::For), _, Some(Word::Brief), None, Some(opening), None, _],
                 [_, _, span, _, brief, _, session, said],
             ) => {
-                let timeout = span.text().and_then(Span::read).map(Span::timeout);
-                let appended = Given::new(brief.path());
+                let timeout = Span::read(&Text::told(span)).map(Span::timeout);
+                let appended = Given::new(Location::from(brief));
                 let opened = Word::opened(*opening, session);
-                let text = said.text().and_then(|spoken| Body::try_new(spoken.to_owned()).ignoring(Ignored::Unspoken));
+                let text = Body::try_new(Text::told(said)).ignoring(Ignored::Unspoken);
                 let spoken = timeout.zip(opened).zip(text);
                 let spawning = spoken.map(|((cap, how), told)| Spawning::new(cap, appended, how, told));
                 spawning.map(Command::Session).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
-            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(file.path()))),
+            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::new(Location::from(file)))),
             _ => Err(Failure::Usage),
         }
     }
 
-    pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
+    pub fn heard(self, environment: &impl Environment) -> Result<Option<Text>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
             Command::Ingest(_)
@@ -173,7 +174,7 @@ impl Command {
 
     pub fn written<A: Answerer>(
         self,
-        heard: Option<&Heard>,
+        heard: Option<&Text>,
         ground: &Ground,
         built: Built,
         tape: Tape<A>,
@@ -199,7 +200,7 @@ impl Command {
 
 impl Word {
     fn opened(opening: Word, session: &Argument) -> Option<Opened> {
-        let named = session.text().and_then(|text| SessionId::try_new(text.to_owned()).ignoring(Ignored::Unspoken))?;
+        let named = SessionId::try_new(Text::told(session)).ignoring(Ignored::Unspoken)?;
         match opening {
             Word::Fresh => Some(Opened::Fresh(named)),
             Word::Resume => Some(Opened::Resumed(named)),

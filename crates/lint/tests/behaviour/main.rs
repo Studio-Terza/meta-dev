@@ -1,36 +1,30 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::{OsStr, OsString};
-use std::io::{self, Write};
+use std::ffi::OsString;
+use std::fmt::Display;
 
-use console_ports::{Argument, Shown};
+use console_ports::{Answer, Argument, Exit};
 use dispatch_ports::{Call, Ran as Spoke, SystemShell};
 use failure_derive::Embedded;
-use file_ports::{Bytes, Directory, Disk, Files, Location};
+use file_ports::{Bytes, Directory, Disk, Files, Location, Text};
 use json_ports::{Json, JsonFailure};
-use lint::{Holding, Lint, Root, Verdict};
-use newtype_derive::{Deserialize, Display, Newtype};
+use lint::{Holding, Lint, Root};
+use newtype_derive::{Deserialize, Newtype};
 use port_core::Run;
-use test_failure::{Embedded, Failed, Passed, Scratch, Tree};
+use test_failure::{Embedded, Failed, Passed, Scratch};
 use timer_ports::Timeout;
 use transcript_ports::ProjectSlug;
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
 
-#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq)]
-struct Text(String);
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Named(String);
-
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Spent(u128);
 
 #[derive(Debug, serde::Deserialize)]
 struct Timed {
-    stage: Named,
+    stage: Text,
     micros: Spent,
-    said: Named,
+    said: Text,
 }
 
 const RUNS: [&[&str]; 4] =
@@ -42,9 +36,6 @@ const SCORED: [&[&str]; 3] = [
     &["--pipelines=test", "pipelines/gold.toml"],
 ];
 
-#[derive(Debug)]
-struct Fixtures(Tree);
-
 #[derive(Embedded)]
 #[embedded("../.lint")]
 struct Linted;
@@ -52,16 +43,6 @@ struct Linted;
 #[derive(Embedded)]
 #[embedded("read.txt", "pipelines.txt", "runs.txt")]
 struct Goldens;
-
-#[derive(Debug)]
-struct Ran {
-    verdict: Verdict,
-    out: Text,
-    err: Text,
-}
-
-#[derive(Debug)]
-struct Unwritable;
 
 #[derive(Debug)]
 struct Placed {
@@ -81,56 +62,42 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
     let home = manifest.join("tests/.home");
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
-    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
-    let ran = words(&["--workspace", WORKSPACE, "hook", "pre-tool-use"]);
+    let hooked = ["--workspace", WORKSPACE, "hook", "pre-tool-use"];
     let [fed_edit, fed_garbage] =
-        [edit, "not json"].map(|input| Design::fed(&home, &manifest, &ran, &Text(input.to_owned())));
-    let denied = fed_edit?.succeeded().is_some_and(|printed| !printed.read().is_empty());
-    let unreadable = matches!(fed_garbage?, Spoke::Failed(printed, _complained) if printed.read().is_empty());
-    let fixtures = Fixtures(Linted::tree());
-    let linted = ["nowhere", "clean"].map(|root| fixtures.ran(&words(&[root])));
-    let codes = linted.into_iter().map(|run| Ok(run?.verdict)).collect::<Result<Vec<Verdict>, Failed>>()?;
+        [edit, "not json"].map(|input| Design::fed(&home, &manifest, hooked, Text::from(input)));
+    let denied = fed_edit?.succeeded().is_some_and(|printed| *printed != Text::default());
+    let unreadable = matches!(fed_garbage?, Spoke::Failed(printed, _complained) if printed == Text::default());
+    let linted = ["nowhere", "clean"].map(|root| Linted::ran([root]));
+    let codes = linted.into_iter().map(|run| Ok(run?.code)).collect::<Result<Vec<Exit>, Failed>>()?;
     Passed::all([
         Passed::equal(&(denied, unreadable), &(true, true)),
-        Passed::equal(&codes, &vec![Verdict::Refused, Verdict::Clean]),
+        Passed::equal(&codes, &vec![Exit::Failed, Exit::Clean]),
     ])
 }
 
 #[test]
 fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<Passed, Failed> {
-    let fixtures = Fixtures(Linted::tree());
-    let ran = fixtures.ran(&[Text("queries".to_owned())])?;
-    let shown = format!("--- out\n{}--- err\n{}", ran.out, ran.err);
-    Passed::all([Goldens::tree().golden(&Location::from("read.txt")).checked(shown)])
+    let Answer { shown, complaint, .. } = Linted::ran(["queries"])?;
+    Goldens::tree().golden(&Location::from("read.txt")).checked(format_args!("--- out\n{shown}--- err\n{complaint}"))
 }
 
 #[test]
 fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<Passed, Failed> {
-    let fixtures = Fixtures(Linted::tree());
-    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
-    let shown = SCORED.iter().map(|said| {
-        let spoken = words(said);
-        Ok(fixtures.ran(&spoken)?.shown(&spoken).read().to_owned())
-    });
-    Passed::all([Goldens::tree()
-        .golden(&Location::from("pipelines.txt"))
-        .checked(shown.collect::<Result<String, Failed>>()?)])
+    let shown = SCORED.iter().map(|said| Linted::shown(*said)).collect::<Result<Vec<Text>, Failed>>()?;
+    Goldens::tree().golden(&Location::from("pipelines.txt")).checked(Text::default().separating(shown))
 }
 
 #[test]
 fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, Failed> {
-    let fixtures = Fixtures(Linted::tree());
-    let arguments = [Text("--timings".to_owned()), Text("workspace".to_owned())];
-    let ran = fixtures.ran(&arguments)?;
-    let timed = Json::every(&ran.out.0).collect::<Result<Vec<Timed>, JsonFailure>>()?;
-    let spent: BTreeSet<String> =
-        timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| stage.stage.0.clone()).collect();
+    let timed = Timed::told(&Linted::ran(["--timings", "workspace"])?)?;
+    let spent: BTreeSet<&Text> = timed.iter().filter(|stage| stage.micros.0 > 0).map(|stage| &stage.stage).collect();
     let walked = [
         "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
         "reduce",
-    ];
-    let told: Vec<bool> = walked.iter().map(|stage| spent.contains(*stage)).collect();
-    let parsed = timed.iter().find(|stage| stage.stage.0 == "parse").map(|stage| stage.said.0.clone());
+    ]
+    .map(Text::from);
+    let told: Vec<bool> = walked.iter().map(|stage| spent.contains(stage)).collect();
+    let parsed = timed.iter().find(|stage| stage.stage == Text::from("parse")).map(|stage| stage.said.to_string());
     Passed::all([
         Passed::equal(&told, &vec![true; walked.len()]),
         Passed::equal(&parsed, &Some("parse each file once".to_owned())),
@@ -139,51 +106,29 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, F
 
 #[test]
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<Passed, Failed> {
-    let fixtures = Fixtures(Linted::tree());
-    let bytes: BTreeMap<Location, Bytes> =
-        fixtures.0.held().map(|held| (held.path, Bytes::from(held.text.read()))).collect();
+    let texts: BTreeMap<Location, Text> = Linted::tree().held().map(|held| (held.path, held.text)).collect();
+    let bytes: BTreeMap<Location, Bytes> = texts.iter().map(|(path, text)| (path.clone(), Bytes::from(text))).collect();
     let root = Root::new(Location::from(LINTED).join("queries"));
-    let linted = |holding: &Holding| {
-        let mut err = Vec::new();
-        let verdict = Lint::from_args(&[]).verdict(holding, &root, &mut Vec::new(), &mut err);
-        (verdict, err)
-    };
-    let (verdict, err) = linted(&Holding::from(bytes));
+    let linted = |holding: &Holding| Answer::from(Lint::from_args(&[]).told(holding, &root).map(Answer::from));
+    let answer = linted(&Holding::from(bytes));
     Passed::all([
-        Passed::equal(&(verdict, err.clone()), &linted(&fixtures.held())),
-        Passed::equal(&(verdict, err.is_empty()), &(Verdict::Violations, false)),
+        Passed::equal(&answer, &linted(&Holding::from(texts))),
+        Passed::equal(&(answer.code, answer.complaint == Text::default()), &(Exit::Failed, false)),
     ])
 }
 
 #[test]
-fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<Passed, Failed> {
-    let fixtures = Fixtures(Linted::tree());
-    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
-    let shown = RUNS.iter().map(|arguments| {
-        let spoken = words(arguments);
-        Ok(fixtures.ran(&spoken)?.shown(&spoken).read().to_owned())
-    });
-    let golden =
-        Goldens::tree().golden(&Location::from("runs.txt")).checked(shown.collect::<Result<String, Failed>>()?);
-    let timing = fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?;
-    let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
-    let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
-    let mut err = Vec::new();
-    let clean = Root::new(Location::from(LINTED).join("clean"));
-    let timings = [Argument::new(OsString::from("--timings"))];
-    let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
-    let staged = |told: &str| Json::every(told).collect::<Result<Vec<Timed>, JsonFailure>>();
-    let [whole, refused] = [staged(&timed.0)?, staged(&failed.0)?];
-    let ran = whole.iter().find(|stage| stage.stage.0 == "run").map(|stage| stage.micros.0 > 0);
-    let found = refused.iter().any(|stage| stage.stage.0 == "find");
+fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_exit() -> Result<Passed, Failed> {
+    let shown = RUNS.iter().map(|said| Linted::shown(*said)).collect::<Result<Vec<Text>, Failed>>()?;
+    let timing = Linted::ran(["--timings", "workspace/store-ports"])?;
+    let untimed = Linted::ran(["workspace/store-ports"])?;
+    let [whole, refused] = [Timed::told(&timing)?, Timed::told(&Linted::ran(["--timings", "nowhere"])?)?];
+    let ran = whole.iter().find(|stage| stage.stage == Text::from("run")).map(|stage| stage.micros.0 > 0);
+    let found = refused.iter().any(|stage| stage.stage == Text::from("find"));
     Passed::all([
-        golden,
+        Goldens::tree().golden(&Location::from("runs.txt")).checked(Text::default().separating(shown)),
         Passed::equal(&(ran, found), &(Some(true), true)),
-        Passed::equal(&(timing.verdict, timing.err), &(untimed.verdict, untimed.err)),
-        Passed::equal(
-            &(unwritten, String::from_utf8(err)?),
-            &(Verdict::Refused, "cannot write the output: refused\n".to_owned()),
-        ),
+        Passed::equal(&(timing.code, timing.complaint), &(untimed.code, untimed.complaint)),
     ])
 }
 
@@ -192,19 +137,17 @@ fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_give
     let scratch = Scratch::made()?;
     let Placed { home, at, transcripts, .. } = Placed::made(&scratch.root())?;
     let session = "11111111-2222-3333-4444-555555555555";
-    let said = |uuid: &str| {
+    let said = |uuid: char| {
         format!(
             "{{\"type\":\"user\",\"uuid\":\"{uuid}\",\"parentUuid\":null,\"sessionId\":\"{session}\",\"timestamp\":\"2026-01-01T00:00:0{uuid}Z\",\"origin\":{{\"kind\":\"human\"}},\"message\":{{\"model\":\"claude\",\"content\":\"words\"}}}}\n"
         )
     };
     let transcript = transcripts.join(format!("{session}.jsonl"));
-    let [opened, grown]: [String; 2] =
-        ["12", "123"].map(|uuids| uuids.chars().map(|uuid| said(&uuid.to_string())).collect());
+    let [opened, grown]: [String; 2] = ["12", "123"].map(|uuids| uuids.chars().map(said).collect());
     let ingested = |written: &String| -> Result<String, Failed> {
-        Disk.write(&transcript, Bytes::from(written.as_str()))?;
-        let asked = ["--workspace", WORKSPACE, "ingest"].map(|word| Text(word.to_owned()));
-        let printed = Design::fed(&home, &at, &asked, &Text::default())?.printed();
-        Ok(printed.ok_or("the transcripts were not ingested")?.read().to_owned())
+        Disk.write(&transcript, Bytes::from(written))?;
+        let ran = Design::fed(&home, &at, ["--workspace", WORKSPACE, "ingest"], Text::default())?;
+        Ok(ran.succeeded().ok_or("the transcripts were not ingested")?.to_string())
     };
     let read_to = |written: &String| format!("\"read_to\":\"{}\"", written.len());
     let [first, second] = [ingested(&opened)?, ingested(&grown)?];
@@ -218,18 +161,12 @@ fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and
     let Placed { home, at, record, planted, recalled, .. } = Placed::made(&scratch.root())?;
     Disk.write(&planted, Bytes::from("{\"through\":null,\"nodes\":[]}"))?;
     Disk.write(&recalled, Bytes::default())?;
-    let ran = |word: &str| {
-        let asked: Vec<Text> = ["--workspace", WORKSPACE, "recall", word]
-            .iter()
-            .filter(|said| !said.is_empty())
-            .map(|said| Text((*said).to_owned()))
-            .collect();
-        Design::fed(&home, &at, &asked, &Text::default())
-    };
-    let measured = ran("")?.printed().ok_or("the record was not measured")?;
-    Disk.write(&record, Bytes::from(measured.read()))?;
-    let held = ran("--check")?.printed().ok_or("the record does not hold")?;
-    Passed::equal(&held.read().contains("judged precision 0 per mille"), &true)
+    let measured = Design::fed(&home, &at, ["--workspace", WORKSPACE, "recall"], Text::default())?;
+    let measure = measured.succeeded().ok_or("the record was not measured")?;
+    Disk.write(&record, Bytes::from(measure))?;
+    let checked = Design::fed(&home, &at, ["--workspace", WORKSPACE, "recall", "--check"], Text::default())?;
+    let held = checked.succeeded().ok_or("the record does not hold")?.to_string();
+    Passed::equal(&held.contains("judged precision 0 per mille"), &true)
 }
 
 impl Placed {
@@ -239,8 +176,7 @@ impl Placed {
         let at = scratch.clone();
         let home = at.join("home");
         let workspace = at.join(WORKSPACE);
-        let slug = ProjectSlug::of(&workspace.to_string_lossy());
-        let transcripts = home.join(".claude/projects").join(AsRef::<OsStr>::as_ref(&slug));
+        let transcripts = home.join(".claude/projects").join(ProjectSlug::from(&workspace).to_string());
         let placed = Placed {
             home,
             at,
@@ -255,54 +191,37 @@ impl Placed {
     }
 }
 
-impl Fixtures {
-    fn ran(&self, arguments: &[Text]) -> Result<Ran, Failed> {
-        let mut out = Vec::new();
-        let mut err = Vec::new();
-        let asked: Vec<Argument> = ["lint"]
-            .into_iter()
-            .chain(arguments.iter().map(|word| word.0.as_str()))
-            .map(|word| Argument::new(OsString::from(word)))
-            .collect();
-        let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&self.held(), &Root::new(Location::from(LINTED)), &mut out, &mut err);
-        Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
-    }
-
-    fn held(&self) -> Holding {
-        Holding::from(self.0.held().map(|held| (held.path, held.text)).collect::<BTreeMap<_, _>>())
+impl Timed {
+    fn told(answer: &Answer) -> Result<Vec<Timed>, JsonFailure> {
+        Json::every(&Text::told(&answer.shown)).collect()
     }
 }
 
-impl Ran {
-    fn shown(&self, arguments: &[Text]) -> Shown {
-        let spoken: Vec<&str> = arguments.iter().map(|word| word.0.as_str()).collect();
-        Shown::said(format!(
-            "$ design lint {}\n{:?}\n--- out\n{}--- err\n{}",
-            spoken.join(" "),
-            self.verdict,
-            self.out,
-            self.err
-        ))
+impl Linted {
+    fn ran(words: impl IntoIterator<Item: Display>) -> Result<Answer, Failed> {
+        let said = words.into_iter().map(|word| Argument::new(OsString::from(word.to_string())));
+        let asked: Vec<Argument> = [Argument::new(OsString::from("lint"))].into_iter().chain(said).collect();
+        let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
+        Ok(Answer::from(lint.run(&Disk, &Root::new(Location::from("tests/.lint"))).map(Answer::from)))
+    }
+
+    fn shown(words: impl IntoIterator<Item: Display> + Clone) -> Result<Text, Failed> {
+        let Answer { shown, complaint, code } = Linted::ran(words.clone())?;
+        let asked = Text::from(" ").separating(words);
+        Ok(Text::told(&format_args!("$ design lint {asked}\n{code:?}\n--- out\n{shown}--- err\n{complaint}")))
     }
 }
 
 impl Design {
-    fn fed(home: &Location, at: &Location, arguments: &[Text], input: &Text) -> Result<Spoke, Failed> {
-        let homed = [format!("HOME={}", home.display()), env!("CARGO_BIN_EXE_design").to_owned()];
-        let spoken = homed.into_iter().chain(arguments.iter().map(|word| word.0.clone())).collect();
-        let call = Call::new("env", spoken, at.clone(), Timeout::new(300)).fed(input.0.clone());
-        let run = Run::root();
-        Ok(run.port(SystemShell).ask(call)?)
-    }
-}
-
-impl Write for Unwritable {
-    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-        Err(io::Error::other("refused"))
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+    fn fed(
+        home: &Location,
+        at: &Location,
+        words: impl IntoIterator<Item: Display>,
+        input: Text,
+    ) -> Result<Spoke, Failed> {
+        let homed = [format!("HOME={home}"), env!("CARGO_BIN_EXE_design").to_owned()].map(|word| Text::told(&word));
+        let spoken = homed.into_iter().chain(words.into_iter().map(|word| Text::told(&word))).collect();
+        let call = Call::new(Text::from("env"), spoken, at.clone(), Timeout::new(300)).fed(input);
+        Ok(Run::root().port(SystemShell).ask(call)?)
     }
 }

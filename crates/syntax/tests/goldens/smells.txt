@@ -1,4 +1,4 @@
-Violations
+Failed
 --- out
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000000","words":"dyn hides the type","path":"src/held.rs","item":"Held","fixed":null},"shown":"src/held.rs","standing":{"flagged":["no_dyn"]}}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000002","words":"this file is a mess","path":"src/held.rs","item":null,"fixed":null},"shown":"src/held.rs","standing":{"flagged":["no_dyn"]}}

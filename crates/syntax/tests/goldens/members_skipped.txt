@@ -1,4 +1,4 @@
-Refused
+Failed
 --- out
 --- err
 no Rust sources found under .

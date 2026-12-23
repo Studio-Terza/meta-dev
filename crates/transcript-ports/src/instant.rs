@@ -1,14 +1,15 @@
+use file_ports::Text;
 use newtype::{Checked, Passed};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
-pub struct Instant(String);
+pub struct Instant(Text);
 
 impl Instant {
-    pub fn said<'held, Held>(&'held self, built: impl FnOnce(&'held str) -> Held) -> Held {
+    pub fn said<Held>(&self, built: impl FnOnce(&Text) -> Held) -> Held {
         built(&self.0)
     }
 }
@@ -16,7 +17,7 @@ impl Instant {
 impl Checked for Instant {
     type Error = Blank;
 
-    fn checked(text: &Self::Inner) -> Result<Passed, Blank> {
-        text.chars().next().map(|_first| Passed).ok_or(Blank)
+    fn checked(text: &Text) -> Result<Passed, Blank> {
+        Blank::none(text)
     }
 }

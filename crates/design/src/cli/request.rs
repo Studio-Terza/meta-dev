@@ -14,6 +14,7 @@ mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
+use file_ports::Location;
 use timer_ports::Wall;
 
 use super::failure::Failure;
@@ -44,10 +45,11 @@ struct Words {
     flagged: Option<Given>,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "kebab-case", prefix = "--")]
+#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
+    #[strum(serialize = "--workspace")]
     Workspace,
+    #[strum(serialize = "--harness")]
     Harness,
 }
 
@@ -76,7 +78,7 @@ impl Words {
             match after {
                 [_flag, path, rest @ ..] => Ok(Words {
                     spoken: before.iter().chain(rest).cloned().collect(),
-                    flagged: Some(Given::new(path.path())),
+                    flagged: Some(Given::new(Location::from(path))),
                 }),
                 [] | [_] => Err(Failure::Usage),
             }

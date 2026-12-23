@@ -1,12 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
-use file_ports::Location;
+use file_ports::{Location, Text};
 use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype_derive::Newtype;
 use number_ports::Count;
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};
@@ -64,14 +63,11 @@ struct Sighting {
 #[derive(Debug)]
 struct Stepped(Location);
 
-#[derive(Newtype, Debug)]
-struct Resolved(String);
-
 impl Stepping for Stepped {
-    type Item = Resolved;
+    type Item = Text;
 
-    fn stepped(self, step: Resolved) -> Stepped {
-        Stepped(self.0.join(step.0))
+    fn stepped(self, step: Text) -> Stepped {
+        Stepped(self.0.join(&step))
     }
 }
 
@@ -93,7 +89,7 @@ impl Worktrees {
         let sightings = branchings.iter().flat_map(Sighting::of).collect();
         let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
             row.made(|pull, project, number| {
-                let named = Project::try_new(project.to_string()).ignoring(Ignored::Unclassed);
+                let named = Project::try_new(Text::told(project)).ignoring(Ignored::Unclassed);
                 let detail = named.map(|held| Detail::new(held, number));
                 BTreeMap::from([(pull, detail.into_iter().collect())])
             })
@@ -111,7 +107,7 @@ impl Worktrees {
         BTreeMap::total(runs.iter().filter_map(|run| {
             run.made(|_id, branch, _head, workflow, attempt, _updated, _status| {
                 Some(workflow).filter(|ran| *ran == Workflow::Ci)?;
-                let pull = self.pulls.get(&Headed::new(branch.as_ref().to_owned()))?;
+                let pull = self.pulls.get(&Headed::new(branch.clone()))?;
                 Some(BTreeMap::from([(pull.number, Count::from(attempt))]))
             })
         }))
@@ -156,9 +152,8 @@ impl Worktrees {
         match directory {
             Directory::Started => Some(cwd.clone()),
             Directory::Changed(steps) => {
-                let resolved: Option<Vec<String>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
-                let parts = resolved.map(|read| read.into_iter().map(Resolved));
-                parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
+                let resolved: Option<Vec<Text>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
+                resolved.map(|parts| Walk::stepped(Stepped(cwd.clone()), parts).0.normalized())
             }
             Directory::Unknown => None,
         }
@@ -179,14 +174,14 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         row.made(|place, at, target| {
-            let cwd = Location::from(place.to_string());
-            let plain = Plain::read(target.read(), Reach::Compound).ignoring(Ignored::Unclassed);
+            let cwd = Location::from(&Text::told(place));
+            let plain = target.said(|line| Plain::read(line, Reach::Compound)).ignoring(Ignored::Unclassed);
             plain.map_or_default(|read| {
                 read.branched()
                     .iter()
                     .filter_map(|made| {
-                        let root = made.made(|directory| Worktrees::directed(&cwd, directory))?;
-                        Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: at.clone() })
+                        let root = Worktrees::directed(&cwd, &made.directory)?;
+                        Some(Sighting { root, branch: Headed::new(made.branch.clone()), at: at.clone() })
                     })
                     .collect()
             })

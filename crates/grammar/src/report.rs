@@ -1,3 +1,4 @@
+use file_ports::Text;
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
@@ -5,15 +6,15 @@ use number_ports::Ordinal;
 
 use crate::{Grammar, Unlexed, Unread, Whole};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Branched<'text> {
-    #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |lexer| lexer.slice())]
-    Branch(&'text str),
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Branched {
+    #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |lexer| Text::from(lexer.slice()))]
+    Branch(Text),
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Linked {
-    #[regex("/job/[0-9]+", |lexer| lexer.slice().get(5..).and_then(Linked::numbered))]
+    #[regex("/job/[0-9]+", |lexer| lexer.slice().get(5..).and_then(|number| number.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)))]
     Job(Ordinal),
     #[regex("[^/]+")]
     Text,
@@ -21,31 +22,25 @@ enum Linked {
     Slash,
 }
 
-#[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BranchName<'text>(&'text str);
+#[derive(Foreign, derive_more::Display, Clone, Debug, PartialEq, Eq)]
+pub struct BranchName(Text);
 
 #[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JobLink(Ordinal);
 
-impl<'text> Grammar<'text> for BranchName<'text> {
+impl Grammar for BranchName {
     type Unread = Unread;
 
-    fn parsed(text: &'text str) -> Result<BranchName<'text>, Unread> {
-        Whole::exactly(text).map(|[Branched::Branch(branch)]: [Branched<'text>; 1]| BranchName(branch)).ok_or(Unread)
+    fn parsed(text: &Text) -> Result<BranchName, Unread> {
+        Whole::exactly(text).map(|[Branched::Branch(branch)]| BranchName(branch)).ok_or(Unread)
     }
 }
 
-impl Linked {
-    fn numbered(digits: &str) -> Option<Ordinal> {
-        digits.parse::<Ordinal>().ignoring(Unlexed::OutOfRange)
-    }
-}
-
-impl Grammar<'_> for JobLink {
+impl Grammar for JobLink {
     type Unread = Unread;
 
-    fn parsed(text: &str) -> Result<JobLink, Unread> {
-        Linked::lexer(text)
+    fn parsed(text: &Text) -> Result<JobLink, Unread> {
+        Linked::lexer(text.as_ref())
             .filter_map(|linked| linked.ignoring(Unlexed::NotThisGrammar))
             .filter_map(|linked| match linked {
                 Linked::Job(job) => Some(JobLink(job)),

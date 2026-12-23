@@ -1,23 +1,17 @@
+use file_ports::Text;
 use json_derive::Foreign;
 use json_ports::Grammar;
 use number_ports::{Ordinal, Unnumbered};
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, derive_more::Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Started {
     pid: Ordinal,
 }
 
-impl Started {
-    #[must_use]
-    pub fn shown(self) -> String {
-        self.pid.to_string()
-    }
-}
-
-impl Grammar<'_> for Started {
+impl Grammar for Started {
     type Unread = Unnumbered;
 
-    fn parsed(printed: &str) -> Result<Started, Unnumbered> {
-        printed.parse().map(|pid| Started { pid })
+    fn parsed(printed: &Text) -> Result<Started, Unnumbered> {
+        printed.as_ref().parse().map(|pid| Started { pid })
     }
 }
