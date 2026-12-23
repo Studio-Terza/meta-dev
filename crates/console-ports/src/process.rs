@@ -1,8 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Stderr, Stdout, stderr, stdin, stdout};
-use std::process::ExitCode;
 
-use crate::{Answer, Argument, Environment, Heard, Inherited, Variables};
+use crate::{Answer, Argument, Environment, Exit, Heard, Inherited, Variables};
 use port_derive::Real;
 
 #[derive(Real, Clone, Copy, Debug, Default)]
@@ -13,7 +12,7 @@ impl Process {
         respond(Inherited.arguments(), &mut stdout(), &mut stderr())
     }
 
-    pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> ExitCode {
+    pub fn tell(parse: impl FnOnce(Vec<Argument>) -> Answer) -> Exit {
         Process::stream(|arguments, out, err| parse(arguments).written(out, err).made(|_shown, _complaint, code| code))
     }
 }

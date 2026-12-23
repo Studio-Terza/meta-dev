@@ -1,6 +1,4 @@
-use std::process::ExitCode;
-
-use console_ports::{Answer, Shown};
+use console_ports::{Answer, Exit, Shown};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
@@ -84,7 +82,7 @@ impl Sweep {
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally());
         let [told, counted] =
             [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
-        let answer = Answer::new(ExitCode::SUCCESS).showing(told).showing(counted);
+        let answer = Answer::from(Exit::Clean).showing(told).showing(counted);
         Ok(Swept { planned, output, answer })
     }
 

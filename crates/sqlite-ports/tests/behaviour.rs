@@ -1,7 +1,6 @@
 use failure_derive::Embedded;
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
-use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Drawn, Embedded, Failed, Passed, Scratch};
 
@@ -127,7 +126,7 @@ impl Place {
 }
 
 #[test]
-fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<ExitCode, Failed> {
+fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let store = run.port(place.opened::<StreamSchema>());
@@ -144,7 +143,7 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
+fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(1));
@@ -153,7 +152,7 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, F
 }
 
 #[test]
-fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<ExitCode, Failed> {
+fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write(Resumed))?, Written::new(1));
@@ -166,7 +165,7 @@ fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -
 }
 
 #[test]
-fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<ExitCode, Failed>
+fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unused_for_a_day() -> Result<Passed, Failed>
 {
     let place = Place::new()?;
     let run = Run::root();
@@ -191,7 +190,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
 }
 
 #[test]
-fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> {
+fn a_failing_statement_rolls_back_the_whole_batch() -> Result<Passed, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     assert!(store.ask(Write(HalfWritten)).is_err());
@@ -200,7 +199,7 @@ fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> 
 
 #[test]
 fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped()
--> Result<ExitCode, Failed> {
+-> Result<Passed, Failed> {
     let place = Place::new()?;
     let run = Run::root();
     let (first, second, memory) = (
@@ -224,7 +223,7 @@ impl Stored {
 }
 
 #[test]
-fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode, Failed> {
+fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<Passed, Failed> {
     let held = Drawn::of((
         Drawn::<Uuid>::any(),
         Drawn::<SessionId>::any(),
@@ -259,7 +258,7 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
 }
 
 #[test]
-fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
+fn every_named_column_reads_back_as_its_variant() -> Result<Passed, Failed> {
     Passed::all(
         [Authorship::Owner, Authorship::Lead]
             .map(|author| Passed::equal(&Stored::back::<Authorship>(&author.raw()), &Some(author))),
@@ -267,7 +266,7 @@ fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<ExitCode, Failed> {
+fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<Passed, Failed> {
     let pull = NonZeroU32::new(u32::MAX).map(PullNumber::new);
     let check = CheckName::try_new("CI / test (macos)".to_owned())?;
     assert_eq!(pull.and_then(|number| Stored::back::<PullNumber>(&number.raw())), pull);
@@ -280,7 +279,7 @@ fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_ch
 }
 
 #[test]
-fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<ExitCode, Failed>
+fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_is_continued() -> Result<Passed, Failed>
 {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
@@ -323,7 +322,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
 }
 
 #[test]
-fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares() -> Result<ExitCode, Failed> {
+fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares() -> Result<Passed, Failed> {
     let schema = "CREATE TABLE held (counted INTEGER NOT NULL, whole INT, measured REAL, said TEXT NOT NULL, \
                   held BLOB, anything ANY) STRICT;";
     let queries = [
@@ -336,7 +335,7 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 }
 
 #[test]
-fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<ExitCode, Failed> {
+fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Passed, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     let at = Wall::read("2026-12-02T00:00:00Z").ok_or("the start is not a time")?;

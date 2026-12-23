@@ -1,7 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::num::NonZeroU32;
-use std::process::ExitCode;
 
 use failure_derive::Embedded;
 use file_ports::Location;
@@ -37,7 +36,7 @@ test_failure::round_trips! {
 }
 
 #[test]
-fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<ExitCode, Failed> {
+fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() -> Result<Passed, Failed> {
     let verbed = |line: &str| match Plain::read(line, Reach::Plain) {
         Ok(plain) => plain.ran().first().and_then(Ran::verbed::<NonZeroU32>),
         Err(_unreadable) => None,
@@ -51,7 +50,7 @@ fn a_run_reads_its_verb_from_all_it_spoke_or_else_from_the_first_word_of_it() ->
 }
 
 #[test]
-fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode, Failed> {
+fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<Passed, Failed> {
     let names = Drawn::of("[a-z0-9-]{1,12}");
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|");
     Passed::always(&Drawn::of((names, misnames, Drawn::<NonZeroU32>::any())), |(named, misnamed, detail)| {
@@ -61,7 +60,7 @@ fn a_cited_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode,
 }
 
 #[test]
-fn a_spec_line_renders_the_details_it_was_built_from() -> Result<ExitCode, Failed> {
+fn a_spec_line_renders_the_details_it_was_built_from() -> Result<Passed, Failed> {
     Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), Drawn::<NonZeroU32>::any())), |(project, detail)| {
         let cited = Cited::new(&project, detail, Delivery::Partial);
         let line = SpecLine::new(cited.into_iter().collect());
@@ -140,7 +139,7 @@ impl Lexed<'_> {
 }
 
 #[test]
-fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
+fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<Passed, Failed> {
     let texts: Texts = Goldens::tree().cases(&Location::from("texts.toml"))?;
     let shown: Vec<String> = Lexed("bare", &texts.bare)
         .shown(|text| format!("{:?}", Bare::read(text).map(|_bare| text)))

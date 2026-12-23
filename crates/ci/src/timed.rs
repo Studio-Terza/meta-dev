@@ -1,6 +1,4 @@
-use std::process::ExitCode;
-
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
@@ -98,11 +96,11 @@ impl Timed {
             Ran::Failed(..) | Ran::Overdue => Some(Unfinished(&self.stage)),
         };
         let code = match (&unfinished, verdict) {
-            (None, Verdict::Within | Verdict::Warned) => ExitCode::SUCCESS,
-            (Some(_), _) | (None, Verdict::Over) => ExitCode::FAILURE,
+            (None, Verdict::Within | Verdict::Warned) => Exit::Clean,
+            (Some(_), _) | (None, Verdict::Over) => Exit::Failed,
         };
         let judged = Judged { stage: &self.stage, limit, verdict, spent };
-        let opened = Answer::new(code);
+        let opened = Answer::from(code);
         let told = match unfinished {
             Some(failed) => opened.showing(failed.annotation()),
             None => opened,

@@ -1,12 +1,12 @@
 use std::fmt::Display;
 use std::io::Write;
-use std::process::ExitCode;
 
 use invariants::Ignoring;
 use newtype_derive::Serialize;
 use port_derive::{Ask, Op};
 
 use super::ignored::Ignored;
+use crate::Exit;
 
 #[derive(Serialize, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = std::io::Result<crate::Said>)]
@@ -19,25 +19,26 @@ pub struct Complaint(String);
 pub struct Answer {
     shown: Shown,
     complaint: Complaint,
-    code: ExitCode,
+    code: Exit,
+}
+
+impl From<Exit> for Answer {
+    fn from(code: Exit) -> Answer {
+        Answer { shown: Shown::default(), complaint: Complaint::default(), code }
+    }
 }
 
 impl Answer {
     #[must_use]
-    pub fn new(code: ExitCode) -> Answer {
-        Answer { shown: Shown::default(), complaint: Complaint::default(), code }
-    }
-
-    #[must_use]
     pub fn reported<Outcome, Failure: Display>(result: Result<Outcome, Failure>) -> Answer {
-        Answer::answered(result.map(|_outcome| Answer::new(ExitCode::SUCCESS)))
+        Answer::answered(result.map(|_outcome| Answer::from(Exit::Clean)))
     }
 
     #[must_use]
     pub fn answered<Failure: Display>(result: Result<Answer, Failure>) -> Answer {
         match result {
             Ok(answer) => answer,
-            Err(failure) => Answer::complained(ExitCode::FAILURE, format_args!("{failure}\n")),
+            Err(failure) => Answer { complaint: Complaint(format!("{failure}\n")), ..Answer::from(Exit::Failed) },
         }
     }
 
@@ -46,22 +47,14 @@ impl Answer {
         Answer { shown: Shown(format!("{}{text}", self.shown.0)), ..self }
     }
 
-    #[must_use]
-    pub fn complained(code: ExitCode, complaint: impl Display) -> Answer {
-        Answer { shown: Shown::default(), complaint: Complaint(complaint.to_string()), code }
-    }
-
-    pub fn made<'held, Held>(
-        &'held self,
-        built: impl FnOnce(&'held Shown, &'held Complaint, ExitCode) -> Held,
-    ) -> Held {
+    pub fn made<'held, Held>(&'held self, built: impl FnOnce(&'held Shown, &'held Complaint, Exit) -> Held) -> Held {
         built(&self.shown, &self.complaint, self.code)
     }
 
     #[must_use]
     pub fn written(self, out: &mut impl Write, err: &mut impl Write) -> Answer {
         let written = out.write_all(self.shown.0.as_bytes()).and_then(|()| err.write_all(self.complaint.0.as_bytes()));
-        written.ignoring(Ignored::Unwritable).map_or_else(|| Answer::new(ExitCode::FAILURE), |()| self)
+        written.ignoring(Ignored::Unwritable).map_or_else(|| Answer::from(Exit::Failed), |()| self)
     }
 }
 

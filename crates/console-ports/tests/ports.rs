@@ -1,8 +1,7 @@
 use std::ffi::{OsStr, OsString};
+use std::process::{ExitCode, Termination};
 
-use std::process::ExitCode;
-
-use console_ports::{Answer, Argument, Environment, Inherited, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Environment, Exit, Inherited, Process, Shown, Variable, Variables};
 use port_core::{Calls, Run};
 
 #[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -16,16 +15,17 @@ enum Flag {
 #[test]
 fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
     let expected = Inherited.arguments();
-    let code = Process::tell(|arguments| Answer::new(ExitCode::from(u8::from(arguments != expected))));
-    assert_eq!(code, ExitCode::SUCCESS);
-    assert_eq!(Process::tell(|_| Answer::new(ExitCode::FAILURE)), ExitCode::FAILURE);
+    let code = Process::tell(|arguments| Answer::from(if arguments == expected { Exit::Clean } else { Exit::Failed }));
+    assert_eq!(code, Exit::Clean);
+    assert_eq!(Process::tell(|_| Answer::from(Exit::Failed)), Exit::Failed);
+    assert_eq!([Exit::Clean, Exit::Failed].map(Exit::report), [ExitCode::SUCCESS, ExitCode::FAILURE]);
 }
 
 #[test]
 fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
-    let answer = Answer::complained(ExitCode::FAILURE, "c").showing("a").showing("b");
+    let answer = Answer::answered(Err("c")).showing("a").showing("b");
     let shown = answer.made(|shown, complaint, code| (shown.read().to_owned(), complaint.read().to_owned(), code));
-    assert_eq!(shown, ("ab".to_owned(), "c".to_owned(), ExitCode::FAILURE));
+    assert_eq!(shown, ("ab".to_owned(), "c\n".to_owned(), Exit::Failed));
 }
 
 #[test]

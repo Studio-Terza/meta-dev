@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
-use std::process::ExitCode;
 use std::time::Duration;
 
-use console_ports::Answer;
+use console_ports::{Answer, Exit};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
@@ -116,9 +115,9 @@ impl Budgets {
         });
         let annotated = judged.collect::<Result<Vec<(Verdict, Annotation)>, Failure>>()?;
         let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
-        let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
+        let code = if over || !unfinished.is_empty() { Exit::Failed } else { Exit::Clean };
         let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
-        Ok(Walk::stepped(Showing(Answer::new(code)), shown).0)
+        Ok(Walk::stepped(Showing(Answer::from(code)), shown).0)
     }
 }
 

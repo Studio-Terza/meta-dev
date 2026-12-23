@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::process::ExitCode;
 
 use grammar::Grammar;
 use grammar::lines::Lines;
@@ -23,7 +22,7 @@ impl Held {
 }
 
 #[test]
-fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
+fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<Passed, Failed> {
     let padded = Passed::spelled::<u8>(Pattern::new("0[1-9]")).is_ok();
     let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
     let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
@@ -34,7 +33,7 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
 }
 
 #[test]
-fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed> {
+fn drawn_values_compose_into_every_shape_they_name() -> Result<Passed, Failed> {
     let one = |value: u8| Drawn::chosen(vec![value]);
     let nesting = Nesting { depth: Bound::new(3), size: Bound::new(8), branch: Bound::new(2) };
     let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(drawn.samples()?.into_iter().collect());
@@ -60,7 +59,7 @@ fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed>
 
 #[test]
 fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_draws()
--> Result<ExitCode, Failed> {
+-> Result<Passed, Failed> {
     let never = |drawn: u8| Passed::equal(&drawn, &drawn.wrapping_add(1));
     let [unrun, run] = [0, 1].map(|runs| Drawn::<u8>::any().tried(Trials::Fresh(Runs::new(runs)), never).is_ok());
     let failing = Passed::always(&Drawn::of(0..10_u8), |drawn| Passed::equal(&(drawn < 5), &true));
@@ -74,15 +73,14 @@ fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_genera
 }
 
 #[test]
-fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
+fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<Passed, Failed> {
     let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
     let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
     Passed::equal(&(varied, first == again), &(Ok(true), true))
 }
 
 #[test]
-fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_goldens_it_holds() -> Result<ExitCode, Failed>
-{
+fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_goldens_it_holds() -> Result<Passed, Failed> {
     let said = |named: &str, text: &str| (Location::from(named), Text::new(String::from(text)));
     let files =
         BTreeMap::from([said("a/one.txt", "first"), said("a/b/two.txt", "second"), said("c/three.txt", "third")]);
@@ -102,14 +100,14 @@ fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_golden
 }
 
 #[test]
-fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {
+fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<Passed, Failed> {
     let recorded = Held::golden(&Location::from("golden.txt"), &Text::new(String::from("recorded")));
     Passed::equal(&(recorded.checked("recorded").is_ok(), recorded.checked("shown").is_ok()), &(true, false))
 }
 
 #[test]
 fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and_what_was_shown()
--> Result<ExitCode, Failed> {
+-> Result<Passed, Failed> {
     let recorded = Held::golden(&Location::from("golden.txt"), &Text::new(String::from("recorded")));
     let said = match recorded.checked("shown") {
         Ok(_held) => String::new(),
@@ -127,7 +125,7 @@ fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and
 }
 
 #[test]
-fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<ExitCode, Failed> {
+fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() -> Result<Passed, Failed> {
     let home = HOME.ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
     let named = Location::from("cases.toml");
@@ -138,7 +136,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
 }
 
 #[test]
-fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Result<ExitCode, Failed> {
+fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Result<Passed, Failed> {
     let home = HOME.ok_or("the build names its home")?;
     let padding = " ".repeat(home.len());
     let shown = format!("nested = /h{home}/x\nsibling = {home}-x\n{padding}{home}x\n");
@@ -146,7 +144,7 @@ fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Re
 }
 
 #[test]
-fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<ExitCode, Failed> {
+fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<Passed, Failed> {
     let refused: Result<u8, &str> = Err("refused");
     let verdicts = [
         Passed::equal(&1_u8, &1_u8),

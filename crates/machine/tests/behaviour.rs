@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::process::ExitCode;
 use std::time::Duration;
 
 use dispatch_ports::{Printed, Ran};
@@ -136,7 +135,7 @@ impl State for Reading {
 }
 
 #[test]
-fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<ExitCode, Failed> {
+fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<Passed, Failed> {
     let at = Answers::at()?;
     let written = Answers::written();
     let statement = written.statements().first().cloned().ok_or("a batch asks for one statement")?;
@@ -157,7 +156,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
 }
 
 #[test]
-fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<ExitCode, Failed> {
+fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let file = File::new(Location::from("/w/a.txt"));
@@ -187,7 +186,7 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
 }
 
 #[test]
-fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched() -> Result<ExitCode, Failed> {
+fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let file = File::new(Location::from("/w/a.log"));
@@ -209,7 +208,7 @@ fn a_tail_hears_the_bytes_it_read_and_how_long_ago_the_file_was_born_and_touched
 }
 
 #[test]
-fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<ExitCode, Failed> {
+fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let spawn = |named: &str| Spawn {
@@ -248,7 +247,7 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
 }
 
 #[test]
-fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitCode, Failed> {
+fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let reads = vec![Read(File::new(Location::from("/w/a.txt"))), Read(File::new(Location::from("/w/b.txt")))];
@@ -270,7 +269,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
 }
 
 #[test]
-fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<ExitCode, Failed> {
+fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let commit = Answers::written();
@@ -295,7 +294,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
 }
 
 #[test]
-fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<ExitCode, Failed> {
+fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<Passed, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let recorded = [answers.read.clone(), answers.gathered];
@@ -317,7 +316,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 }
 
 #[test]
-fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<ExitCode, Failed> {
+fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<Passed, Failed> {
     let key = Named::new("a-worker".to_owned());
     let said = || Word::new("said".to_owned());
     let mut opening = Opening::default();

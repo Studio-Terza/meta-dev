@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::process::ExitCode;
+use std::process::{ExitCode, Termination};
 use std::str::FromStr;
 
-use console_ports::Shown;
+use console_ports::{Exit, Shown};
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use grammar::test_log::TestLine;
@@ -45,7 +45,7 @@ pub struct Nesting {
 #[debug("{}", _0.read())]
 pub struct Failed(Shown);
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Passed;
 
@@ -88,7 +88,7 @@ macro_rules! round_trips {
     ($($kind:ident $spelled:ty => $strategy:expr;)+) => {
         #[test]
         fn every_rendered_value_reads_back_as_it_was_rendered()
-        -> ::std::result::Result<::std::process::ExitCode, $crate::Failed> {
+        -> ::std::result::Result<$crate::Passed, $crate::Failed> {
             $crate::Passed::all([$($crate::round_trips!(@ $kind $spelled, $strategy)),+])
         }
     };
@@ -191,12 +191,12 @@ impl Machine {
 }
 
 impl Golden {
-    pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
+    pub fn checked(&self, shown: impl fmt::Display) -> Result<Passed, Failed> {
         let rendered = Shown::said(shown);
         let text: &str = Machine::unleaked(&self.path, &rendered)?.read();
         let named = self.path.display();
         match (self.held.read() == text, Machine::RECORDING) {
-            (true, _) => Ok(ExitCode::SUCCESS),
+            (true, _) => Ok(Passed),
             (false, Some(_recording)) => Err(Failed::said(Record::new(&self.path, &rendered).marked()?.read())),
             (false, None) => Err(Failed::said(format_args!(
                 "{}\n{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{}",
@@ -207,22 +207,28 @@ impl Golden {
     }
 }
 
+impl Termination for Passed {
+    fn report(self) -> ExitCode {
+        Exit::Clean.report()
+    }
+}
+
 impl Passed {
-    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<ExitCode, Failed> {
+    pub fn equal<Value: PartialEq + fmt::Debug + ?Sized>(actual: &Value, expected: &Value) -> Result<Passed, Failed> {
         (actual == expected)
-            .then_some(ExitCode::SUCCESS)
+            .then_some(Passed)
             .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
     }
 
-    pub fn found<Value>(evidence: Option<Value>) -> Result<ExitCode, Failed> {
-        evidence.map(|_value| ExitCode::SUCCESS).ok_or_else(|| Failed::said(Passed::MISSING))
+    pub fn found<Value>(evidence: Option<Value>) -> Result<Passed, Failed> {
+        evidence.map(|_value| Passed).ok_or_else(|| Failed::said(Passed::MISSING))
     }
 
-    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
-        outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
+    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<Passed, Failed> {
+        outcome.map(|_value| Passed).map_err(Failed::from)
     }
 
-    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<ExitCode, Failed>
+    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<Passed, Failed>
     where
         Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug + 'static,
         Spelled::Err: fmt::Display,
@@ -233,7 +239,7 @@ impl Passed {
         }))
     }
 
-    pub fn spelled<Spelled>(texts: Pattern) -> Result<ExitCode, Failed>
+    pub fn spelled<Spelled>(texts: Pattern) -> Result<Passed, Failed>
     where
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
@@ -245,7 +251,7 @@ impl Passed {
         }))
     }
 
-    pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
+    pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<Passed, Failed> {
         Passed::all(Passed::samples(texts)?.into_iter().map(|text| Passed::equal(&reread(&text), &Some(text))))
     }
 
@@ -255,13 +261,13 @@ impl Passed {
 
     pub fn always<Value: fmt::Debug + 'static>(
         values: &Drawn<Value>,
-        holds: impl Fn(Value) -> Result<ExitCode, Failed>,
-    ) -> Result<ExitCode, Failed> {
+        holds: impl Fn(Value) -> Result<Passed, Failed>,
+    ) -> Result<Passed, Failed> {
         values.tried(Trials::Seeded, holds)
     }
 
-    pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
-        let checked: Vec<Result<ExitCode, Failed>> = checks.into_iter().collect();
+    pub fn all(checks: impl IntoIterator<Item = Result<Passed, Failed>>) -> Result<Passed, Failed> {
+        let checked: Vec<Result<Passed, Failed>> = checks.into_iter().collect();
         let faults: Vec<&str> = checked
             .iter()
             .filter_map(|check| match check {
@@ -271,7 +277,7 @@ impl Passed {
             .collect();
         match (checked.as_slice(), faults.as_slice()) {
             ([], _) => Err(Failed::said(Passed::NONE)),
-            (_, []) => Ok(ExitCode::SUCCESS),
+            (_, []) => Ok(Passed),
             (_, [..]) => Err(Failed(Shown::said(faults.concat()))),
         }
     }
@@ -333,7 +339,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
         (0..cases).map(draw).collect()
     }
 
-    pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<ExitCode, Failed>) -> Result<ExitCode, Failed> {
+    pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<Passed, Failed>) -> Result<Passed, Failed> {
         let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
         Passed::succeeded(trials.runner().run(&self.0, held))
     }

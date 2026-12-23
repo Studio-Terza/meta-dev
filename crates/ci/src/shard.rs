@@ -1,9 +1,7 @@
-use std::process::ExitCode;
-
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards};
 use crate::named::{Count, File, Program, Word};
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Exit};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
@@ -152,10 +150,10 @@ impl Shard {
             (Bearing::Gate, false) => Level::Error,
         };
         let code = match (self.bearing, whole) {
-            (Bearing::Gate, false) => ExitCode::FAILURE,
-            (Bearing::Gate | Bearing::Sweep, _) => ExitCode::SUCCESS,
+            (Bearing::Gate, false) => Exit::Failed,
+            (Bearing::Gate | Bearing::Sweep, _) => Exit::Clean,
         };
-        Answer::new(code).showing(Annotation::new(level, Message::new(said)))
+        Answer::from(code).showing(Annotation::new(level, Message::new(said)))
     }
 
     fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Followed {

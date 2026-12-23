@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Argument;
@@ -133,7 +132,7 @@ struct Function;
 struct Batches {
     deadline: Wall,
     inputs: Drawn<Input>,
-    ran: Option<Result<ExitCode, Failed>>,
+    ran: Option<Result<Passed, Failed>>,
 }
 
 struct Item;
@@ -141,16 +140,16 @@ struct Item;
 struct File;
 
 #[test]
-fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<ExitCode, Failed> {
+fn no_input_panics_the_runner_or_breaks_its_promises() -> Result<Passed, Failed> {
     let seconds = SECONDS.and_then(|text| text.parse().ignoring(Ignored::Unset));
     let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));
     Walk::walked(Batches { deadline, inputs: Input::all(), ran: None })
 }
 
 impl Frontier for Batches {
-    type Reached = Result<ExitCode, Failed>;
+    type Reached = Result<Passed, Failed>;
 
-    fn stepped(self) -> Walked<Batches, Result<ExitCode, Failed>> {
+    fn stepped(self) -> Walked<Batches, Result<Passed, Failed>> {
         let Batches { deadline, inputs, ran } = self;
         match ran {
             Some(Err(failed)) => Walked::Reached(Err(failed)),
@@ -221,7 +220,7 @@ impl Input {
         Run { verdict, err: Bytes::new(err) }
     }
 
-    fn checked(self) -> Result<ExitCode, Failed> {
+    fn checked(self) -> Result<Passed, Failed> {
         let files = self.placed();
         let root = Root::new(Location::from(PLACE));
         let run = Input::run(&files, &root);

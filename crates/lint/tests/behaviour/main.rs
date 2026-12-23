@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
-use std::process::ExitCode;
 
 use console_ports::{Argument, Shown};
 use dispatch_ports::{Call, Ran as Spoke, SystemShell};
@@ -78,7 +77,7 @@ struct Placed {
 struct Design;
 
 #[test]
-fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
+fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<Passed, Failed> {
     let manifest = Location::from(env!("CARGO_MANIFEST_DIR"));
     let home = manifest.join("tests/.home");
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
@@ -98,7 +97,7 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
 }
 
 #[test]
-fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<ExitCode, Failed> {
+fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output() -> Result<Passed, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let ran = fixtures.ran(&[Text("queries".to_owned())])?;
     let shown = format!("--- out\n{}--- err\n{}", ran.out, ran.err);
@@ -106,7 +105,7 @@ fn a_lint_run_reads_the_query_cache_and_every_source_but_a_crate_s_build_output(
 }
 
 #[test]
-fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<ExitCode, Failed> {
+fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<Passed, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = SCORED.iter().map(|said| {
@@ -119,7 +118,7 @@ fn a_lint_run_scores_each_half_of_a_gold_against_the_families_on_its_checkouts()
 }
 
 #[test]
-fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode, Failed> {
+fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<Passed, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let arguments = [Text("--timings".to_owned()), Text("workspace".to_owned())];
     let ran = fixtures.ran(&arguments)?;
@@ -139,7 +138,7 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
 }
 
 #[test]
-fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
+fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<Passed, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let bytes: BTreeMap<Location, Bytes> =
         fixtures.0.held().map(|held| (held.path, Bytes::from(held.text.read()))).collect();
@@ -157,7 +156,7 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
 }
 
 #[test]
-fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
+fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<Passed, Failed> {
     let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = RUNS.iter().map(|arguments| {
@@ -189,7 +188,7 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
 }
 
 #[test]
-fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<ExitCode, Failed> {
+fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_given() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let Placed { home, at, transcripts, .. } = Placed::made(&scratch.root())?;
     let session = "11111111-2222-3333-4444-555555555555";
@@ -214,7 +213,7 @@ fn the_design_binary_lists_and_resumes_the_transcripts_under_the_home_it_is_give
 
 #[test]
 fn the_design_binary_measures_a_recall_record_that_then_passes_its_own_check_and_says_what_it_measured()
--> Result<ExitCode, Failed> {
+-> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let Placed { home, at, record, planted, recalled, .. } = Placed::made(&scratch.root())?;
     Disk.write(&planted, Bytes::from("{\"through\":null,\"nodes\":[]}"))?;

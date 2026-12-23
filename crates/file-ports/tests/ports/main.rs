@@ -2,7 +2,6 @@ mod ignored;
 
 use std::ffi::OsString;
 use std::io;
-use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed, Scratch};
 
@@ -25,7 +24,7 @@ impl Checks {
         }
     }
 
-    fn kept(files: &(impl Files + Sync), root: &Location) -> Result<ExitCode, Failed> {
+    fn kept(files: &(impl Files + Sync), root: &Location) -> Result<Passed, Failed> {
         let contract = root.join("contract");
         files.create_directories(&contract)?;
         files.create_directories(&root.join("batch"))?;
@@ -83,13 +82,13 @@ impl Checks {
 }
 
 #[test]
-fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<ExitCode, Failed> {
+fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<Passed, Failed> {
     let disk = Scratch::made()?;
     Checks::kept(&Disk, &disk.root())
 }
 
 #[test]
-fn disk_names_a_link() -> Result<ExitCode, Failed> {
+fn disk_names_a_link() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let target = scratch.root().join("target.txt");
     Disk.write(&target, Bytes::from("t"))?;
@@ -103,7 +102,7 @@ test_failure::round_trips! {
 }
 
 #[test]
-fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitCode, Failed> {
+fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<Passed, Failed> {
     let path = Location::from("/w/crates/ci/src/mutants.rs");
     let base = Location::from("/w/crates");
     let relative = Location::from("crates/ci");
@@ -145,7 +144,7 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
 }
 
 #[test]
-fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<ExitCode, Failed> {
+fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Passed, Failed> {
     let path = Location::from(String::from("/w/crates/ci/src/mutants.rs"));
     let named = |naming| path.name(naming).map(|part| part.to_string_lossy().into_owned());
     let renamed = |renaming| path.renamed(renaming).display().to_string();
@@ -196,7 +195,7 @@ fn absent_holds_nothing_and_takes_nothing() {
 }
 
 #[test]
-fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let at = |name: &str| scratch.root().join(name);
     Disk.create_directories(&at("tree/inner"))?;
@@ -212,7 +211,7 @@ fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Resu
 }
 
 #[test]
-fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let written = scratch.root().join("touched.txt");
     Disk.write(&written, Bytes::from("now"))?;
@@ -228,7 +227,7 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
 }
 
 #[test]
-fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCode, Failed> {
+fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let written = scratch.root().join("aged.txt");
     Disk.write(&written, Bytes::from("aged"))?;
@@ -240,7 +239,7 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCo
 }
 
 #[test]
-fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<ExitCode, Failed> {
+fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let path = scratch.root().join("held.lock");
     Disk.write(&path, Bytes::from("kept"))?;
@@ -262,7 +261,7 @@ fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<Ex
 struct Batches;
 
 impl Batches {
-    fn on(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
+    fn on(files: &impl Files, root: &Location) -> Result<Passed, Failed> {
         files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
         assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
         Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
@@ -280,7 +279,7 @@ impl Written {
 }
 
 #[test]
-fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
+fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let written = scratch.root().join("stamped.txt");
     Disk.write(&written, Bytes::from("now"))?;
@@ -297,8 +296,8 @@ fn disk_stamps_each_file_with_the_time_it_was_written_and_misses_an_absent_one()
 }
 
 #[test]
-fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_never_negative()
--> Result<ExitCode, Failed> {
+fn a_stamp_is_after_a_time_it_stands_strictly_beyond_and_the_span_since_it_is_never_negative() -> Result<Passed, Failed>
+{
     let born = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
     let touched = born + Duration::from_hours(12);
     let stamps = Stamps::new(born, touched);
@@ -320,7 +319,7 @@ impl Tails {
 }
 
 #[test]
-fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
+fn read_from_returns_the_bytes_after_the_offset() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let path = scratch.root().join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
@@ -331,7 +330,7 @@ fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Result<ExitCode, Failed> {
+fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let path = scratch.root().join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;

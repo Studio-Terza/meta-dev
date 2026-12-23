@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::io;
-use std::process::ExitCode;
 
 use console_ports::Argument;
 use failure_derive::Embedded;
@@ -71,7 +70,7 @@ struct Timed {
 struct Linted;
 
 #[test]
-fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
+fn every_lint_fixture_prints_its_golden_findings() -> Result<Passed, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
@@ -85,7 +84,7 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
+fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Passed, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
@@ -95,7 +94,7 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
 }
 
 #[test]
-fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
+fn the_pipelines_fixture_reports_its_golden_families() -> Result<Passed, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
     let texts: BTreeMap<Location, Text> = fixtures.held().map(|held| (held.path, held.text)).collect();
@@ -105,7 +104,7 @@ fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Faile
 }
 
 #[test]
-fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
+fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<Passed, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
     let holding = Scoring::holding(&fixtures);
@@ -114,7 +113,7 @@ fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<Exi
 }
 
 #[test]
-fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<ExitCode, Failed> {
+fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<Passed, Failed> {
     let held = Location::from(WALKED).join(LIBRARY);
     let absent = Location::from(WALKED).join(GONE);
     let text = Text::new(SAID.to_owned());
@@ -125,7 +124,7 @@ fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was
 }
 
 #[test]
-fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<ExitCode, Failed> {
+fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<Passed, Failed> {
     let text = Location::from(WALKED).join(LIBRARY);
     let undecoded = Location::from(WALKED).join(GONE);
     let held = BTreeMap::from([
@@ -138,7 +137,7 @@ fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() ->
 }
 
 #[test]
-fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<ExitCode, Failed> {
+fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<Passed, Failed> {
     let given = Location::from(NOWHERE);
     let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
     let unrooted = Walked::held(&Held::tree());
@@ -149,7 +148,7 @@ fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<
 }
 
 #[test]
-fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<ExitCode, Failed> {
+fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<Passed, Failed> {
     let held = Walked::held(&Held::tree());
     let here = Location::from(HERE);
     let staged = Timed::staged(&held, &here, &[Location::from(WALKED)])?;
@@ -161,7 +160,7 @@ fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_i
 }
 
 #[test]
-fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<ExitCode, Failed> {
+fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<Passed, Failed> {
     let held = Walked::held(&Held::tree());
     let here = Location::from(HERE);
     let roots = [Location::from(WALKED)];
@@ -208,7 +207,7 @@ impl Timed {
 }
 
 #[test]
-fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<ExitCode, Failed> {
+fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<Passed, Failed> {
     let scoring = Scoring::tree();
     let goldens = Goldens::tree();
     let holding = Scoring::holding(&scoring);

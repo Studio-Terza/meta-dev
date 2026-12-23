@@ -2,8 +2,7 @@
 
 use failure_derive::Embedded;
 use std::ffi::{OsStr, OsString};
-use std::process::ExitCode;
-use test_failure::{Embedded, Failed};
+use test_failure::{Embedded, Failed, Passed};
 
 use console_ports::{Argument, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
@@ -157,7 +156,7 @@ impl Story {
 }
 
 #[test]
-fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
+fn every_story_says_what_its_golden_says() -> Result<Passed, Failed> {
     let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
     let shown: String = Story::all()?.iter().map(|story| story.shown(&home).read().to_owned()).collect();
     Goldens::tree().golden(&Location::from("stories.txt")).checked(shown)

@@ -1,5 +1,3 @@
-use std::process::ExitCode;
-
 use console_ports::Shown;
 use dispatch_ports::{Call, Printed, Ran, SystemShell};
 use file_ports::{Disk, Files, Location, Text};
@@ -9,7 +7,7 @@ use test_failure::{Failed, Passed, Scratch};
 use timer_ports::Timeout;
 
 #[test]
-fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Failed> {
+fn a_recorded_golden_is_written_where_its_record_says() -> Result<Passed, Failed> {
     let record = Record::new(&Location::from("goldens/g.txt"), &Shown::said("shown\n"));
     let marked = record.marked()?;
     let output = Shown::said(format_args!("running 1 test\nError: {}\nnoise\n", marked.read()));
@@ -17,7 +15,7 @@ fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Fail
 }
 
 #[test]
-fn the_recorder_says_how_many_goldens_it_heard_and_writes_each_where_its_record_says() -> Result<ExitCode, Failed> {
+fn the_recorder_says_how_many_goldens_it_heard_and_writes_each_where_its_record_says() -> Result<Passed, Failed> {
     let scratch = Scratch::made()?;
     let record = Record::new(&Location::from("goldens/g.txt"), &Shown::said("shown\n"));
     let told = format!("running 1 test\nError: {}\nnoise\n", record.marked()?.read());

@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
-use std::process::ExitCode;
 
 use json_derive::Ours;
 
-use console_ports::{Answer, Shown};
+use console_ports::{Answer, Exit, Shown};
 use file_ports::{Location, Part, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
@@ -193,7 +192,7 @@ impl Plan {
             census: &census,
         };
         let [scope, plan, counted] = telling.annotations()?;
-        let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan).showing(counted);
+        let answer = Answer::from(Exit::Clean).showing(scope).showing(plan).showing(counted);
         Ok(Selection { names, planned, output, answer })
     }
 }

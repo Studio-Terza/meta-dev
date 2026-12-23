@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
-use std::process::ExitCode;
 
 use ci::Cli;
-use console_ports::{Argument, Shown};
+use console_ports::{Argument, Exit, Shown};
 use dispatch_ports::{Call, Ran, SystemShell};
 use failure_derive::Embedded;
 use file_ports::Location;
@@ -60,7 +59,7 @@ enum Filing {
 }
 
 #[test]
-fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
+fn every_case_exits_prints_and_writes_as_expected() -> Result<Passed, Failed> {
     let cases: Fixture = Goldens::tree().cases(&Location::from("cases.toml"))?;
     let start = Wall::now();
     let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
@@ -68,7 +67,7 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 }
 
 #[test]
-fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
+fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<Passed, Failed> {
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let call = Call::new(env!("CARGO_BIN_EXE_ci"), vec![String::from("unknown")], here, Timeout::new(60));
     let run = Run::root();
@@ -128,7 +127,7 @@ impl Case {
         let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
             expected.iter().all(|(path, text)| seen.get(path) == Some(text))
         };
-        let held = code == ExitCode::from(self.code.0)
+        let held = (code == Exit::Clean) == (self.code == Code(0))
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && kept(&self.written, &written)

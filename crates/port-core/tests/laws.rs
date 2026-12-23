@@ -1,4 +1,3 @@
-use std::process::ExitCode;
 use std::sync::Mutex;
 
 use failure_derive::Embedded;
@@ -8,7 +7,7 @@ use port_core::{
     Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
     Snapshot,
 };
-use test_failure::{Embedded, Failed, Location};
+use test_failure::{Embedded, Failed, Location, Passed};
 
 #[derive(Embedded)]
 #[embedded("laws.txt")]
@@ -319,7 +318,7 @@ impl Session {
 }
 
 #[test]
-fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<ExitCode, Failed> {
+fn every_scenario_counts_and_releases_as_its_golden_says() -> Result<Passed, Failed> {
     let shown: String = Scenario::ALL.iter().map(|scenario| scenario.shown().0).collect();
     Goldens::tree().golden(&Location::from("laws.txt")).checked(shown)
 }

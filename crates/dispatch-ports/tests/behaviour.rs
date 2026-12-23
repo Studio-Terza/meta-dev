@@ -1,5 +1,3 @@
-use std::process::ExitCode;
-
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use failure_derive::Embedded;
 use file_ports::Location;
@@ -56,7 +54,7 @@ impl Spoken {
 
 #[test]
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
--> Result<ExitCode, Failed> {
+-> Result<Passed, Failed> {
     let cases: Fixture = Goldens::tree().cases(&Location::from("calls.toml"))?;
     let run = Run::root();
     let shown = {
@@ -99,8 +97,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
 }
 
 #[test]
-fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_its_deadline() -> Result<ExitCode, Failed>
-{
+fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_its_deadline() -> Result<Passed, Failed> {
     let run = Run::root();
     let shell = run.port(SystemShell);
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
@@ -117,7 +114,7 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
 }
 
 #[test]
-fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<ExitCode, Failed> {
+fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<Passed, Failed> {
     let run = Run::root();
     let shell = run.port(SystemShell);
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));

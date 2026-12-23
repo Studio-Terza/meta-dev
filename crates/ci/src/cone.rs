@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::process::ExitCode;
 
-use console_ports::{Answer, Shown};
+use console_ports::{Answer, Exit, Shown};
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::lines::{Fields, Lines};
@@ -99,7 +98,7 @@ impl Transform for Cone {
     fn judged(&self, [base, head, numstat]: [Text; 3]) -> Result<Outputs, Failure> {
         let reached = Metadata::read(&head)?.reached(&base, &numstat)?;
         let output = Cone::outputs(&reached)?;
-        let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
+        let answer = Answer::from(Exit::Clean).showing(reached.annotation()?);
         Ok(Outputs::new(answer).filing(Filing::Appended, self.output.clone(), output))
     }
 }

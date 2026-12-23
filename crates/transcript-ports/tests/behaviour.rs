@@ -1,7 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::ffi::OsStr;
-use std::process::ExitCode;
 use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use failure_derive::Embedded;
@@ -92,7 +91,7 @@ struct Slugs {
 }
 
 #[test]
-fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
+fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<Passed, Failed> {
     let slugs: Slugs = Goldens::tree().cases(&Location::from("slugs.toml"))?;
     let shown: Vec<String> = slugs
         .workspaces
@@ -107,7 +106,7 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 }
 
 #[test]
-fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
+fn every_fixture_line_reads_as_its_golden_classification() -> Result<Passed, Failed> {
     let fixture = Goldens::read("lines.jsonl")?;
     let read = Read::complete(fixture.read().as_bytes(), Cursor::default())?;
     let shown: String =
@@ -116,7 +115,7 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 }
 
 #[test]
-fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<ExitCode, Failed> {
+fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
     let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
     let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
@@ -124,7 +123,7 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Exit
 }
 
 #[test]
-fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<ExitCode, Failed> {
+fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<Passed, Failed> {
     let steps = Goldens::read("steps.jsonl")?;
     let read = Read::complete(steps.read().as_bytes(), Cursor::default())?;
     let called = |step: &Step| match step {
@@ -152,7 +151,7 @@ fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Re
 }
 
 #[test]
-fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<ExitCode, Failed> {
+fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<Passed, Failed> {
     let head = "\"uuid\":\"9\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:09Z\"";
     let ended = format!(
         "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}}}\n"
@@ -173,7 +172,7 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
 }
 
 #[test]
-fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<ExitCode, Failed> {
+fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<Passed, Failed> {
     let said = |words: usize| Body::try_new(["yes"; 16].get(..words).unwrap_or_default().join(" "));
     let lead = Body::try_new(String::from("The sweep is green. Shall I merge it now?"))?;
     let answered = |words: usize| {
@@ -201,7 +200,7 @@ fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_n
 }
 
 #[test]
-fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
+fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<Passed, Failed> {
     let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
     Passed::all([
         Passed::equal(&named("/p/-h-work/a-session.jsonl"), &Some(String::from("a-session"))),
@@ -212,7 +211,7 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 }
 
 #[test]
-fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
+fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<Passed, Failed> {
     let made = |count: i64| Offset::try_new(count).map(|held| held.to_string()).map_err(|why| why.to_string());
     Passed::all([
         Passed::equal(&made(7), &Ok(String::from("7"))),
@@ -228,7 +227,7 @@ fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from(
 }
 
 #[test]
-fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
+fn a_task_id_reads_back_as_the_text_it_names() -> Result<Passed, Failed> {
     let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| AsRef::<str>::as_ref(&task).to_owned());
     Passed::all([
         Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
@@ -241,7 +240,7 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
+fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<Passed, Failed> {
     let fixture = Goldens::read("lines.jsonl")?;
     let lines: Vec<String> = KeptLines::from(fixture.read()).into_iter().take(4).collect();
     let text = lines.concat();
@@ -256,7 +255,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
 }
 
 #[test]
-fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
+fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<Passed, Failed> {
     let cases = Drawn::of((
         Drawn::of("[a-z]{1,8}-unheard"),
         Drawn::of("[a-z]{1,8}_unheard"),

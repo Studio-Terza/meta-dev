@@ -1,5 +1,3 @@
-use std::process::ExitCode;
-
 use expand::edge::Edge;
 use expand::machine::Keyed;
 use expand::newtype::{
@@ -54,7 +52,7 @@ struct Derived {
 }
 
 #[test]
-fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
+fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<Passed, Failed> {
     let entry: Entry<String> = serde_json::from_str(TWO_PARAMETERS)?;
     let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
     let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
@@ -75,7 +73,7 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
 }
 
 #[test]
-fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Failed> {
+fn every_derive_expands_its_items_as_the_golden_says() -> Result<Passed, Failed> {
     let derived: Derived = Goldens::tree().cases(&Location::from("derived.toml"))?;
     let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
         Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
