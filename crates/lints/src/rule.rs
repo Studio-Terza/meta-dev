@@ -2,7 +2,7 @@ use json_derive::Ours;
 
 #[derive(strum::Display, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Rule {
+pub enum Rule {
     #[strum(to_string = "comments are not allowed in this repository")]
     NoComments,
     #[strum(to_string = "free functions are not allowed; make them associated functions or methods")]

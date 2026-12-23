@@ -12,7 +12,7 @@ use crate::rule::Rule;
 
 #[derive(Display, Debug)]
 #[display("{path}:{line}: {problem}; {fix}")]
-pub(crate) struct Finding {
+pub struct Finding {
     rule: Rule,
     path: Arc<Location>,
     line: Line,
@@ -25,7 +25,7 @@ pub(crate) struct Finding {
 struct Headed(Rule);
 
 #[derive(newtype_derive::Measure, Debug, Default)]
-pub(crate) struct Findings(Vec<Finding>);
+pub struct Findings(Vec<Finding>);
 
 impl Rule {
     pub(crate) fn found(self, path: &Arc<Location>, line: Line, problem: &(impl fmt::Display + Meaning)) -> Finding {
@@ -40,13 +40,15 @@ impl Rule {
 }
 
 impl Findings {
-    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<Rule> {
+    #[must_use]
+    pub fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<Line>]>) -> BTreeSet<Rule> {
         let within = |line: Line| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
         let flagging = self.0.iter().filter(|finding| finding.path.strip_prefix(place).is_ok() && within(finding.line));
         flagging.map(|finding| finding.rule).collect()
     }
 
-    pub(crate) fn lines(mut self) -> Vec<Text> {
+    #[must_use]
+    pub fn lines(mut self) -> Vec<Text> {
         self.0.sort_by(|earlier, later| {
             (earlier.rule, &earlier.path, earlier.line).cmp(&(later.rule, &later.path, later.line))
         });

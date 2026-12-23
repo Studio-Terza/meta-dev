@@ -883,6 +883,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "lints"
+version = "0.1.0"
+dependencies = [
+ "derive_more",
+ "file-ports",
+ "graph",
+ "json-derive",
+ "json-ports",
+ "newtype-derive",
+ "number-ports",
+ "pipeline",
+ "serde",
+ "strum",
+ "thread-ports",
+ "toml-derive",
+ "toml-ports",
+ "variant-ports",
+ "workspace",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1464,7 +1485,6 @@ name = "syntax"
 version = "0.1.0"
 dependencies = [
  "console-ports",
- "derive_more",
  "failure-derive",
  "file-ports",
  "graph",
@@ -1472,6 +1492,7 @@ dependencies = [
  "json-derive",
  "json-ports",
  "lint",
+ "lints",
  "newtype",
  "newtype-derive",
  "number-ports",
@@ -1486,7 +1507,6 @@ dependencies = [
  "thiserror",
  "thread-ports",
  "toml-ports",
- "variant-ports",
  "workspace",
 ]
 

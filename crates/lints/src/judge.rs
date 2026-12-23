@@ -1,20 +1,3 @@
-mod bare_outcomes;
-mod foreign_leaves;
-mod functions;
-mod habits;
-mod marker_homes;
-mod module_cycles;
-mod no_spills;
-mod one_edge;
-mod parsed_values;
-mod port_claims;
-mod port_model;
-mod public_surface;
-mod real_adapters;
-mod target_optouts;
-mod test_budget;
-mod trait_bound_params;
-
 use std::sync::Arc;
 
 use graph::Program;
@@ -22,26 +5,26 @@ use thread_ports::Spread;
 use variant_ports::Enumerated;
 use workspace::Package;
 
+use crate::bare_outcomes::BareOutcomes;
 use crate::finding::{Finding, Findings};
-use crate::lints::bare_outcomes::BareOutcomes;
-use crate::lints::foreign_leaves::ForeignLeaves;
-use crate::lints::functions::Functions;
-use crate::lints::habits::Habits;
-use crate::lints::marker_homes::MarkerHomes;
-use crate::lints::module_cycles::ModuleCycles;
-use crate::lints::no_spills::NoSpills;
-use crate::lints::one_edge::OneEdge;
-use crate::lints::parsed_values::ParsedValues;
-use crate::lints::port_claims::PortClaims;
-use crate::lints::port_model::PortModel;
-use crate::lints::public_surface::PublicSurface;
-use crate::lints::real_adapters::RealAdapters;
-use crate::lints::target_optouts::TargetOptouts;
-use crate::lints::test_budget::TestBudget;
-use crate::lints::trait_bound_params::TraitBoundParams;
+use crate::foreign_leaves::ForeignLeaves;
+use crate::functions::Functions;
+use crate::habits::Habits;
+use crate::marker_homes::MarkerHomes;
+use crate::module_cycles::ModuleCycles;
+use crate::no_spills::NoSpills;
+use crate::one_edge::OneEdge;
+use crate::parsed_values::ParsedValues;
+use crate::port_claims::PortClaims;
+use crate::port_model::PortModel;
+use crate::public_surface::PublicSurface;
+use crate::real_adapters::RealAdapters;
+use crate::target_optouts::TargetOptouts;
+use crate::test_budget::TestBudget;
+use crate::trait_bound_params::TraitBoundParams;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
-pub(crate) enum Judge {
+pub enum Judge {
     BareOutcomes,
     ForeignLeaves,
     Functions,
@@ -61,7 +44,8 @@ pub(crate) enum Judge {
 }
 
 impl Judge {
-    pub(crate) fn found(program: &Program, packages: &[Arc<Package>]) -> Findings {
+    #[must_use]
+    pub fn found(program: &Program, packages: &[Arc<Package>]) -> Findings {
         let judged = Judge::every().spread(|judge| judge.judged(program, packages));
         judged.into_iter().flatten().collect()
     }

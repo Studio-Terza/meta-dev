@@ -1,12 +1,11 @@
 use file_ports::{Location, Text};
 use graph::Program;
 use json_derive::Ours;
+use lints::{Findings, Rule};
 use number_ports::Ordinal;
 use workspace::{Spotted, Tree};
 
 use crate::cited::{Named, Placed};
-use crate::finding::Findings;
-use crate::rule::Rule;
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

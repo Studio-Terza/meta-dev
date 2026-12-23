@@ -4,6 +4,7 @@ use console_ports::Told;
 use file_ports::{Location, Text};
 use graph::{Program, Queries, Spent, Stage, Timing};
 use json_ports::{Json, JsonFailure};
+use lints::{Findings, Judge};
 use pipeline::Measure;
 use thread_ports::Threads;
 use workspace::{Holding, Rooted, Tree, Workspace};
@@ -11,8 +12,6 @@ use workspace::{Holding, Rooted, Tree, Workspace};
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::families::Families;
-use crate::finding::Findings;
-use crate::lints::Judge;
 use crate::reading::{Read, Reader};
 use crate::smells::{Half, Smelled, Smells};
 

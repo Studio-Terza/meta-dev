@@ -18,12 +18,12 @@ bench = false
 
 [dependencies]
 console-ports = { path = "../console-ports" }
-derive_more.workspace = true
 file-ports = { path = "../file-ports" }
 graph = { path = "../graph" }
 invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
+lints = { path = "../lints" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 number-ports = { path = "../number-ports" }
@@ -37,7 +37,6 @@ syn.workspace = true
 thiserror.workspace = true
 thread-ports = { path = "../thread-ports" }
 toml-ports = { path = "../toml-ports" }
-variant-ports = { path = "../variant-ports" }
 workspace = { path = "../workspace" }
 
 [dev-dependencies]
