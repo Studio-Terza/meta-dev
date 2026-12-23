@@ -9,7 +9,7 @@ use crate::cited::{Named, Placed};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Smells {
+pub struct Smells {
     #[serde(default)]
     smell: Vec<Smell>,
 }
@@ -34,6 +34,12 @@ pub enum Half {
     Test,
 }
 
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Sealed {
+    #[strum(to_string = "b")]
+    From,
+}
+
 #[derive(Debug, serde::Serialize, Ours)]
 #[serde(rename_all = "kebab-case")]
 enum Standing {
@@ -44,7 +50,7 @@ enum Standing {
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
-pub(crate) struct Smelled {
+pub struct Smelled {
     half: Half,
     smell: Smell,
     shown: Placed,
@@ -52,7 +58,8 @@ pub(crate) struct Smelled {
 }
 
 impl Smells {
-    pub(crate) fn judged(self, half: Half, tree: &Tree, program: &Program, findings: &Findings) -> Vec<Smelled> {
+    #[must_use]
+    pub fn judged(self, half: Half, tree: &Tree, program: &Program, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
             let Spotted { real, shown } = smell.path.spotted(tree);
             let placed = smell.item.as_ref().map(|named| named.placed(program, &shown));
@@ -73,9 +80,6 @@ impl Smells {
 
 impl From<&Text> for Half {
     fn from(owner: &Text) -> Half {
-        match owner.as_ref().as_bytes() {
-            [b'0'..=b'9' | b'a' | b'A', ..] => Half::Tune,
-            [..] => Half::Test,
-        }
+        if *owner < Text::told(&Sealed::From) { Half::Tune } else { Half::Test }
     }
 }

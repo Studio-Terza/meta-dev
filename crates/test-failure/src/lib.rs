@@ -18,7 +18,6 @@ use proptest::sample::select;
 use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union, ValueTree};
 use proptest::string::string_regex;
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
-use tempfile::TempDir;
 use toml_ports::Toml;
 
 #[derive(Debug)]
@@ -76,9 +75,6 @@ pub struct Golden {
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pattern(&'static str);
 
-#[derive(Debug)]
-pub struct Scratch(TempDir);
-
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
         Failed(Text::told(&format_args!("{failure}\n")))
@@ -111,17 +107,6 @@ impl Tree {
         let held = self.files.get(relative).cloned().unwrap_or_default();
         Golden::unleaked(relative, &held)?;
         Ok(Toml::read(&held)?)
-    }
-}
-
-impl Scratch {
-    pub fn made() -> Result<Scratch, Failed> {
-        Ok(Scratch(TempDir::new()?))
-    }
-
-    #[must_use]
-    pub fn root(&self) -> Location {
-        Location::from(self.0.path())
     }
 }
 

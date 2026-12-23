@@ -3,7 +3,8 @@ use file_ports::{Disk, Files, Location, Text};
 use golden_recorder::{Record, Records};
 use json_ports::Json;
 use port_core::Serve;
-use test_failure::{Failed, Passed, Scratch};
+use scratch_ports::Scratch;
+use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
 #[test]

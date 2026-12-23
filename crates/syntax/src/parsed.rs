@@ -12,7 +12,7 @@ pub(crate) struct Parsed(File);
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{line}: {said}")]
-pub(crate) struct Misread {
+pub struct Misread {
     line: Line,
     said: Text,
 }

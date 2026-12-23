@@ -1,8 +1,9 @@
 use failure_derive::Embedded;
+use scratch_ports::Scratch;
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::time::{Duration, SystemTime};
-use test_failure::{Drawn, Embedded, Failed, Passed, Scratch};
+use test_failure::{Drawn, Embedded, Failed, Passed};
 
 use design_messages::{DayCalls, Overran, Overruns, Reach, SessionCursors, SessionRecords, StreamSchema};
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Moment, Naming, Renaming, Text};
@@ -98,7 +99,7 @@ struct Place {
 
 impl Place {
     fn new() -> Result<Place, Failed> {
-        Scratch::made().map(|directory| Place { directory })
+        Ok(Place { directory: Scratch::made()? })
     }
 
     fn store(&self) -> Location {

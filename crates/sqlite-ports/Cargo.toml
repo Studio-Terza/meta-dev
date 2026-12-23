@@ -37,6 +37,7 @@ machine = { path = "../machine" }
 port-derive = { path = "../port-derive" }
 proptest.workspace = true
 store-derive = { path = "../store-derive" }
+scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
 transcript-ports = { path = "../transcript-ports" }
 

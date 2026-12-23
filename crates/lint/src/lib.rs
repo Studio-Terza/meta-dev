@@ -1,21 +1,24 @@
 mod cache;
+mod failure;
 mod gathering;
 mod ignored;
+mod judged;
 mod root;
 
 use std::collections::BTreeMap;
 
 use console_ports::{Argument, Told};
+use detectors::{Families, Gold, Half, Scored};
 use file_ports::{FileFailure, Filed, Files, Location, Part, Text};
 use json_ports::{Json, JsonFailure};
 use pipeline::Measure;
-use syntax::{Families, Gold, Half, Judged, Scored, Shown};
 use toml_ports::Unread;
+use workspace::Holding;
 
 use cache::{Cache, Compared, Drift, Recording};
 use gathering::Gathering;
+pub use judged::{Judged, Shown};
 pub use root::Root;
-use workspace::Holding;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 enum Verb {

@@ -23,6 +23,7 @@ thiserror.workspace = true
 [dev-dependencies]
 json-ports = { path = "../json-ports" }
 proptest.workspace = true
+scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
 
 [lints]

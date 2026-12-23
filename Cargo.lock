@@ -370,6 +370,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "detectors"
+version = "0.1.0"
+dependencies = [
+ "failure-derive",
+ "file-ports",
+ "graph",
+ "json-derive",
+ "json-ports",
+ "lint",
+ "lint-fixtures",
+ "lints",
+ "newtype",
+ "newtype-derive",
+ "number-ports",
+ "pipeline",
+ "serde",
+ "strum",
+ "test-failure",
+ "thiserror",
+ "toml-ports",
+ "workspace",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -490,6 +514,7 @@ dependencies = [
  "json-ports",
  "pipeline",
  "proptest",
+ "scratch-ports",
  "serde",
  "test-failure",
  "thiserror",
@@ -648,6 +673,7 @@ dependencies = [
  "json-ports",
  "number-ports",
  "port-core",
+ "scratch-ports",
  "serde",
  "test-failure",
  "timer-ports",
@@ -683,12 +709,14 @@ dependencies = [
  "invariants",
  "json-derive",
  "json-ports",
+ "lint-fixtures",
  "newtype",
  "newtype-derive",
  "number-ports",
  "pipeline",
  "serde",
  "strum",
+ "test-failure",
  "thread-ports",
  "timer-ports",
  "variant-ports",
@@ -857,17 +885,21 @@ dependencies = [
  "console-ports",
  "derive_more",
  "design",
+ "detectors",
  "digest-ports",
  "dispatch-ports",
  "failure-derive",
  "file-ports",
+ "graph",
  "invariants",
  "json-ports",
+ "lints",
  "newtype",
  "newtype-derive",
  "number-ports",
  "pipeline",
  "port-core",
+ "scratch-ports",
  "serde",
  "sqlite-ports",
  "store-ports",
@@ -875,9 +907,26 @@ dependencies = [
  "syntax",
  "test-failure",
  "thiserror",
+ "thread-ports",
  "timer-ports",
  "toml-ports",
  "transcript-ports",
+ "variant-ports",
+ "workspace",
+]
+
+[[package]]
+name = "lint-fixtures"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "derive_more",
+ "failure-derive",
+ "file-ports",
+ "invariants",
+ "lint",
+ "strum",
+ "test-failure",
  "variant-ports",
  "workspace",
 ]
@@ -891,11 +940,13 @@ dependencies = [
  "graph",
  "json-derive",
  "json-ports",
+ "lint-fixtures",
  "newtype-derive",
  "number-ports",
  "pipeline",
  "serde",
  "strum",
+ "test-failure",
  "thread-ports",
  "toml-derive",
  "toml-ports",
@@ -1293,6 +1344,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "scratch-ports"
+version = "0.1.0"
+dependencies = [
+ "file-ports",
+ "tempfile",
+ "test-failure",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1399,6 +1459,7 @@ dependencies = [
  "port-derive",
  "proptest",
  "rusqlite",
+ "scratch-ports",
  "serde",
  "store-derive",
  "store-ports",
@@ -1484,29 +1545,22 @@ dependencies = [
 name = "syntax"
 version = "0.1.0"
 dependencies = [
- "console-ports",
- "failure-derive",
  "file-ports",
  "graph",
  "invariants",
- "json-derive",
  "json-ports",
- "lint",
- "lints",
- "newtype",
+ "lint-fixtures",
  "newtype-derive",
  "number-ports",
  "pipeline",
  "proc-macro2",
  "quote",
  "ra-ap-rustc_lexer",
- "serde",
  "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
  "thread-ports",
- "toml-ports",
  "workspace",
 ]
 
@@ -1537,7 +1591,6 @@ dependencies = [
  "newtype-derive",
  "number-ports",
  "proptest",
- "tempfile",
  "toml-ports",
 ]
 
@@ -1885,9 +1938,11 @@ dependencies = [
  "graph",
  "invariants",
  "json-ports",
+ "lint-fixtures",
  "pipeline",
  "serde",
  "strum",
+ "test-failure",
  "thiserror",
  "toml-ports",
  "variant-ports",

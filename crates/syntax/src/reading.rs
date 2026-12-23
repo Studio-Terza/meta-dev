@@ -11,13 +11,13 @@ use pipeline::{Frontier, Measure, Stepping, Walk, Walked};
 use thread_ports::Spread;
 use workspace::{CrateKind, CrateRoot, Filed, Package, Tree, Unfound};
 
-use crate::failure::Failure;
+use crate::failure::Unheard;
 use crate::listener::Sourced;
 use crate::parsed::Parsed;
 
 #[derive(newtype_derive::Measure, Debug, Default)]
-pub(crate) struct Read {
-    pub failures: Vec<Failure>,
+pub struct Read {
+    pub failures: Vec<Unheard>,
     pub heard: Vec<Heard>,
     pub spent: Spent,
 }
@@ -51,14 +51,14 @@ impl Stepping for Nested {
 #[derive(Debug)]
 struct Round<'reader, 'run> {
     reader: &'reader Reader<'run>,
-    pending: Vec<Result<Module, Failure>>,
+    pending: Vec<Result<Module, Unheard>>,
     reads: Vec<Read>,
 }
 
 #[derive(Debug, Default)]
 struct Opened {
     read: Read,
-    children: Vec<Result<Module, Failure>>,
+    children: Vec<Result<Module, Unheard>>,
 }
 
 impl<'reader, 'run> Frontier for Round<'reader, 'run> {
@@ -70,7 +70,7 @@ impl<'reader, 'run> Frontier for Round<'reader, 'run> {
             None => Walked::Reached(reads),
             Some(_first) => {
                 let opened: Vec<Opened> = pending.spread(|child| reader.opened(child));
-                let (found, children): (Vec<Read>, Vec<Vec<Result<Module, Failure>>>) =
+                let (found, children): (Vec<Read>, Vec<Vec<Result<Module, Unheard>>>) =
                     opened.into_iter().map(|each| (each.read, each.children)).unzip();
                 let all = reads.into_iter().chain(found).collect();
                 Walked::Going(Round { reader, pending: children.into_iter().flatten().collect(), reads: all })
@@ -80,13 +80,13 @@ impl<'reader, 'run> Frontier for Round<'reader, 'run> {
 }
 
 #[derive(Debug)]
-pub(crate) struct Reader<'run> {
+pub struct Reader<'run> {
     tree: &'run Tree,
     seen: Mutex<BTreeSet<Arc<Location>>>,
 }
 
-impl From<Failure> for Opened {
-    fn from(failure: Failure) -> Opened {
+impl From<Unheard> for Opened {
+    fn from(failure: Unheard) -> Opened {
         Opened { read: Read { failures: vec![failure], ..Read::default() }, children: Vec::new() }
     }
 }
@@ -117,11 +117,13 @@ impl Module {
 }
 
 impl<'run> Reader<'run> {
-    pub(crate) fn new(tree: &'run Tree) -> Reader<'run> {
+    #[must_use]
+    pub fn new(tree: &'run Tree) -> Reader<'run> {
         Reader { tree, seen: Mutex::default() }
     }
 
-    pub(crate) fn read(&self, roots: Vec<CrateRoot>) -> Read {
+    #[must_use]
+    pub fn read(&self, roots: Vec<CrateRoot>) -> Read {
         let (libraries, rest): (Vec<Module>, Vec<Module>) = roots
             .into_iter()
             .map(|CrateRoot { target, package }| Module {
@@ -143,7 +145,7 @@ impl<'run> Reader<'run> {
         every
     }
 
-    fn opened(&self, child: Result<Module, Failure>) -> Opened {
+    fn opened(&self, child: Result<Module, Unheard>) -> Opened {
         match child {
             Ok(module) => {
                 let mut seen = self.seen.lock().unpoisoned();
@@ -167,11 +169,11 @@ impl<'run> Reader<'run> {
                 let children = heard.declared.iter().map(|declared| self.child(module, declared)).collect();
                 Opened { read: Read { failures: Vec::new(), heard: vec![heard], spent }, children }
             }
-            Err(source) => Opened::from(Failure::Parse { path: Location::clone(&shown), source }),
+            Err(source) => Opened::from(Unheard::Parse { path: Location::clone(&shown), source }),
         }
     }
 
-    fn child(&self, parent: &Module, declared: &Declared) -> Result<Module, Failure> {
+    fn child(&self, parent: &Module, declared: &Declared) -> Result<Module, Unheard> {
         let real = &parent.real;
         let directory = real.parent().unwrap_or_default();
         let own = match parent.nesting {

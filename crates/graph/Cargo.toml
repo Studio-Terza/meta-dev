@@ -25,5 +25,9 @@ thread-ports = { path = "../thread-ports" }
 timer-ports = { path = "../timer-ports" }
 variant-ports = { path = "../variant-ports" }
 
+[dev-dependencies]
+lint-fixtures = { path = "../lint-fixtures" }
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true

@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-crates = ["proptest", "tempfile"]
+crates = ["proptest"]
 
 [lib]
 test = false
@@ -24,7 +24,6 @@ newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 number-ports = { path = "../number-ports" }
 proptest.workspace = true
-tempfile.workspace = true
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]

@@ -8,11 +8,20 @@ use newtype_derive::{Deserialize, Newtype, Serialize};
 use workspace::{Spotted, Tree};
 
 use crate::cited::{Behaviour, Named, Placed};
-use crate::failure::Failure;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Unsettled {
+    #[error("{path}: the audit cites {item}, which no item there is named")]
+    Unplaced { path: Location, item: Named },
+    #[error("an audit proposal merges into {into}, which no audit abstraction is named")]
+    Unnamed { into: Named },
+    #[error("an audit proposal into {into} covers \"{behaviour}\", which {into} does not list")]
+    Uncovered { into: Named, behaviour: Behaviour },
+}
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Audit {
+pub struct Audit {
     #[serde(default)]
     abstraction: Vec<Abstraction>,
     #[serde(default)]
@@ -54,20 +63,21 @@ enum Target<'audit> {
 }
 
 impl Audit {
-    pub(crate) fn unplaced(self, tree: &Tree, program: &Program) -> Vec<Failure> {
+    #[must_use]
+    pub fn unsettled(self, tree: &Tree, program: &Program) -> Vec<Unsettled> {
         let Audit { abstraction, proposal } = self;
         let homes = abstraction.iter().filter_map(|named| named.home.as_ref());
         let merged = proposal.iter().flat_map(|each| each.merges.iter());
         let missing = homes.chain(merged).filter_map(|cited| {
             let Spotted { shown, .. } = cited.path.spotted(tree);
-            let unplaced = || Failure::Unplaced { path: Location::clone(&shown), item: cited.item.clone() };
+            let unplaced = || Unsettled::Unplaced { path: Location::clone(&shown), item: cited.item.clone() };
             cited.item.placed(program, &shown).is_empty().then(unplaced)
         });
         let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
             Target::Covered => None,
-            Target::Unnamed => Some(Failure::Unnamed { into: each.into.clone() }),
+            Target::Unnamed => Some(Unsettled::Unnamed { into: each.into.clone() }),
             Target::Uncovered(behaviour) => {
-                Some(Failure::Uncovered { into: each.into.clone(), behaviour: behaviour.clone() })
+                Some(Unsettled::Uncovered { into: each.into.clone(), behaviour: behaviour.clone() })
             }
         });
         missing.chain(unnamed).collect()

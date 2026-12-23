@@ -40,7 +40,7 @@ pub(crate) struct Stage<Held> {
 pub(crate) struct Shape(Vec<Stage<Role<Spelling>>>);
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, Ours)]
-pub(crate) struct Family {
+pub struct Family {
     shape: Shape,
     sites: Vec<Site>,
 }
@@ -74,11 +74,13 @@ struct Pipelines<'held> {
 }
 
 impl Families {
-    pub(crate) fn of(graph: &Resolved) -> Families {
+    #[must_use]
+    pub fn of(graph: &Resolved) -> Families {
         Pipelines::of(graph).families()
     }
 
-    pub(crate) fn listed(&self) -> &[Family] {
+    #[must_use]
+    pub fn listed(&self) -> &[Family] {
         &self.0
     }
 }

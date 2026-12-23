@@ -1,0 +1,11 @@
+Failed
+--- out
+--- err
+a crate exports exactly what another crate uses:
+src/inner/mod.rs:1: Deeper is exported but no other crate names it; export it when a user appears
+src/lib.rs:1: inner is exported but no other crate names it; export it when a user appears
+src/lib.rs:2: target is exported but no other crate names it; export it when a user appears
+src/lib.rs:4: Walked is exported but no other crate names it; export it when a user appears
+src/lib.rs:8: NamedPerson is exported but no other crate names it; export it when a user appears
+src/lib.rs:12: People is exported but no other crate names it; export it when a user appears
+src/target/mod.rs:3: Readings is exported but no other crate names it; export it when a user appears

@@ -1,0 +1,36 @@
+[package]
+name = "detectors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+file-ports = { path = "../file-ports" }
+graph = { path = "../graph" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+lints = { path = "../lints" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+number-ports = { path = "../number-ports" }
+pipeline = { path = "../pipeline" }
+serde.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+toml-ports = { path = "../toml-ports" }
+workspace = { path = "../workspace" }
+
+[dev-dependencies]
+failure-derive = { path = "../failure-derive" }
+lint = { path = "../lint" }
+lint-fixtures = { path = "../lint-fixtures" }
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

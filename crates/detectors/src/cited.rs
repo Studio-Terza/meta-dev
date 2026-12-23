@@ -6,10 +6,10 @@ use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use workspace::{Spotted, Tree};
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Named(Text);
+pub struct Named(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Behaviour(Text);
+pub struct Behaviour(Text);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Placed(Location);

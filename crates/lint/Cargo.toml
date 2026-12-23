@@ -22,11 +22,14 @@ cargo-ports = { path = "../cargo-ports" }
 console-ports = { path = "../console-ports" }
 derive_more.workspace = true
 design = { path = "../design" }
+detectors = { path = "../detectors" }
 digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
+graph = { path = "../graph" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
+lints = { path = "../lints" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
@@ -35,6 +38,7 @@ store-ports = { path = "../store-ports" }
 strum.workspace = true
 syntax = { path = "../syntax" }
 thiserror.workspace = true
+thread-ports = { path = "../thread-ports" }
 timer-ports = { path = "../timer-ports" }
 toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
@@ -45,6 +49,7 @@ failure-derive = { path = "../failure-derive" }
 number-ports = { path = "../number-ports" }
 port-core = { path = "../port-core" }
 serde.workspace = true
+scratch-ports = { path = "../scratch-ports" }
 test-failure = { path = "../test-failure" }
 transcript-ports = { path = "../transcript-ports" }
 

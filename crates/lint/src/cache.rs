@@ -6,10 +6,10 @@ use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
-use syntax::Judged;
 use workspace::Holding;
 
 use crate::ignored::Ignored;
+use crate::judged::Judged;
 use crate::root::Root;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

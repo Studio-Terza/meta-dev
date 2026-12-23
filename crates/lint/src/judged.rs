@@ -1,19 +1,17 @@
 use std::collections::BTreeSet;
 
 use console_ports::Told;
+use detectors::{Audit, Families, Half, Smelled, Smells};
 use file_ports::{Location, Text};
 use graph::{Program, Queries, Spent, Stage, Timing};
 use json_ports::{Json, JsonFailure};
 use lints::{Findings, Judge};
 use pipeline::Measure;
+use syntax::{Read, Reader};
 use thread_ports::Threads;
 use workspace::{Holding, Rooted, Tree, Workspace};
 
-use crate::audit::Audit;
 use crate::failure::Failure;
-use crate::families::Families;
-use crate::reading::{Read, Reader};
-use crate::smells::{Half, Smelled, Smells};
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 pub struct Judged {
@@ -88,10 +86,10 @@ impl Judging<'_> {
                         None => (Vec::new(), None),
                     };
                 let audited = match tree.rooted::<Audit>(holding, Rooted::Audit) {
-                    Ok(audit) => audit.unplaced(&tree, &program),
+                    Ok(audit) => audit.unsettled(&tree, &program).into_iter().map(Failure::from).collect(),
                     Err(failure) => vec![failure.into()],
                 };
-                let failures = unparsed.into_iter().chain(unread).chain(audited).collect();
+                let failures = unparsed.into_iter().map(Failure::from).chain(unread).chain(audited).collect();
                 Judged { failures, findings, queries, families, smelled, spent: spent.joined(reading) }
             }
             Err(failure) => Judged { spent, ..Judged::failed(failure.into()) },

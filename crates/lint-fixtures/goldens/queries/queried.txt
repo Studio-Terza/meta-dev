@@ -1,0 +1,3 @@
+SELECT count(*) AS counted FROM people
+SELECT name FROM people WHERE id = ?1
+SELECT taken FROM readings

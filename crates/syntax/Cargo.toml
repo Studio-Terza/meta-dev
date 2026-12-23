@@ -17,32 +17,24 @@ doctest = false
 bench = false
 
 [dependencies]
-console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
 graph = { path = "../graph" }
 invariants = { path = "../invariants" }
-json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
-lints = { path = "../lints" }
-newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 number-ports = { path = "../number-ports" }
 pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
 quote.workspace = true
 rustc_lexer.workspace = true
-serde.workspace = true
 strum.workspace = true
 syn.workspace = true
 thiserror.workspace = true
 thread-ports = { path = "../thread-ports" }
-toml-ports = { path = "../toml-ports" }
 workspace = { path = "../workspace" }
 
 [dev-dependencies]
-failure-derive = { path = "../failure-derive" }
-file-ports = { path = "../file-ports" }
-lint = { path = "../lint" }
+lint-fixtures = { path = "../lint-fixtures" }
 test-failure = { path = "../test-failure" }
 
 [lints]

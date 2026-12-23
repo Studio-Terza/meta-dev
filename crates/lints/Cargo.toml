@@ -27,5 +27,9 @@ toml-ports = { path = "../toml-ports" }
 variant-ports = { path = "../variant-ports" }
 workspace = { path = "../workspace" }
 
+[dev-dependencies]
+lint-fixtures = { path = "../lint-fixtures" }
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true

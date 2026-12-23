@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
 use std::{io, thread};
-use test_failure::{Drawn, Failed, Passed, Scratch};
+use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{
     Bytes, Disk, FileFailure, Files, Fit, Held, Kind, Location, LockFailure, Moment, Naming, Part, Pattern, Renaming,
@@ -13,6 +13,7 @@ use file_ports::{
 };
 use invariants::Ignoring;
 use json_ports::Json;
+use scratch_ports::Scratch;
 
 use ignored::Ignored;
 
