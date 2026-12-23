@@ -1,9 +1,5 @@
 mod ask;
-mod protocol;
-mod real;
 mod request;
 
-pub use ask::Ask;
-pub use protocol::Protocol;
-pub use real::Real;
-pub use request::Request;
+pub(crate) use ask::{Ask, Protocol, Real};
+pub(crate) use request::Request;

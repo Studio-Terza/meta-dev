@@ -3,6 +3,12 @@ Failed
 --- err
 a crate exports exactly what another crate uses:
 first/src/lib.rs:3: serde is exported but no other crate names it; export it when a user appears
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+derived/src/lib.rs:3: Derived names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+first/src/lib.rs:5: Parsed names Table, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+generated/src/lib.rs:1: Generated names Error, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+generated/src/lib.rs:1: Generated names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+second/src/lib.rs:1: Shown names Error, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 a foreign crate named in code lives in exactly one port crate per stage, expansion or run:
 expander/Cargo.toml:6: quote is a foreign interface named in the code of expander, generated; confine it to one port crate that wraps it in our own types, and depend on that crate
 first/Cargo.toml:5: serde is a foreign interface named in the code of first, second; confine it to one port crate that wraps it in our own types, and depend on that crate

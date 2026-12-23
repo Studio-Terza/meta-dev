@@ -138,9 +138,9 @@ impl Package {
     }
 
     pub(crate) fn charter(&self) -> Charter {
-        match self.claims.first() {
-            Some(_claim) => Charter::Port,
-            None => Charter::Plain,
+        match (self.claims.first(), self.proc_macro) {
+            (Some(_), _) | (None, Switch::On) => Charter::Port,
+            (None, Switch::Off) => Charter::Plain,
         }
     }
 

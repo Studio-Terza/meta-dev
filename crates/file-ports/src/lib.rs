@@ -1,9 +1,9 @@
-mod absent;
 mod bytes;
 mod disk;
 mod file_failure;
 mod filed;
 mod files;
+mod held;
 mod ignored;
 mod kind;
 mod location;
@@ -13,12 +13,12 @@ mod size;
 mod stamps;
 mod text;
 
-pub use absent::Absent;
 pub use bytes::{Bytes, Untexted};
 pub use disk::Disk;
 pub use file_failure::{Fault, FileFailure};
 pub use filed::{Directory, Filed, Removed};
 pub use files::Files;
+pub use held::Held;
 pub use kind::Kind;
 pub use location::{Location, Naming, Outside, Part, Renaming, Rooting};
 pub use locked::{LockFailure, Locked, Unlocked};

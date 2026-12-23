@@ -9,3 +9,10 @@ exporter/src/lib.rs:2: Unused is exported but no other crate names it; export it
 exporter/src/lib.rs:6: Spelled is exported but no other crate names it; export it when a user appears
 a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
 exporter/src/inner.rs:13: Used holds a conversion that can fail from a standard type; parse the text once, through FromStr or a Grammar
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+exporter/src/inner.rs:13: Used names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+exporter/src/inner.rs:16: try_from names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+exporter/src/inner.rs:16: try_from names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+exporter/src/lib.rs:9: derive_used names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+exporter/src/lib.rs:9: derive_used names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+user/src/lib.rs:6: expansion names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

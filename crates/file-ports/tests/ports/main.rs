@@ -1,5 +1,6 @@
 mod ignored;
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
@@ -7,8 +8,8 @@ use std::{io, thread};
 use test_failure::{Drawn, Failed, Passed, Scratch};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Moment, Naming, Part, Renaming, Rooting,
-    Size, Text,
+    Bytes, Disk, FileFailure, Files, Held, Kind, Location, LockFailure, Moment, Naming, Part, Renaming, Rooting, Size,
+    Text,
 };
 use invariants::Ignoring;
 
@@ -168,24 +169,30 @@ fn a_failure_says_what_its_error_says_and_only_an_absent_file_is_missing() {
 }
 
 #[test]
-fn absent_holds_nothing_and_takes_nothing() {
+fn held_gives_back_its_texts_and_takes_nothing() -> Result<Passed, Failed> {
     let path = &Location::from("a.txt");
-    assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.read_text(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.read_from(path, Size::new(0)), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.tail(path, Size::new(0)), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.write(path, Bytes::from("a")), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.append(path, &Bytes::from("a")), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.create_directories(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.copy(path, path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.entries(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.canonical(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.stamps(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.retouch(path, Moment::from(SystemTime::UNIX_EPOCH)), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
-    assert_eq!(Absent.kind(path), Kind::Missing);
+    let empty = Held::default();
+    assert!(matches!(empty.read(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.read_text(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.read_from(path, Size::new(0)), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.tail(path, Size::new(0)), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.write(path, Bytes::from("a")), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.append(path, &Bytes::from("a")), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.create_directories(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.copy(path, path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.entries(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.canonical(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.size(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.stamps(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.retouch(path, Moment::from(SystemTime::UNIX_EPOCH)), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.remove(path), Err(FileFailure::Missing(_))));
+    assert!(matches!(empty.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
+    assert_eq!(empty.kind(path), Kind::Missing);
+    let held = Held::from(BTreeMap::from([(path.clone(), Text::from("kept"))]));
+    Passed::equal(
+        &(held.read_text(path)?, held.read(path)?, held.kind(path)),
+        &(Text::from("kept"), Bytes::from("kept"), Kind::File),
+    )
 }
 
 #[test]

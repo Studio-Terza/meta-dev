@@ -426,10 +426,10 @@ dependencies = [
 name = "expand"
 version = "0.1.0"
 dependencies = [
+ "derive_more",
  "digest-ports",
  "failure-derive",
  "file-ports",
- "invariants",
  "json-ports",
  "proc-macro2",
  "quote",

@@ -26,3 +26,9 @@ rival/Cargo.toml:5: crates serde_json is claimed by claimed, rival; keep each fo
 rival/Cargo.toml:6: programs gh is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/Cargo.toml:7: protocols std::io is claimed by claimed, rival; keep each foreign interface in one port crate, and have the others use that port
 rival/src/lib.rs:2: names gh, which claimed claims; keep each foreign interface in one port crate, and have the others use that port
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+named-ports/src/lib.rs:1: Spawned names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+rival/src/lib.rs:3: Pulls names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+rival/src/lib.rs:3: Pulls names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+rival/src/lib.rs:6: heard names Repository, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+rival/src/lib.rs:8: serialized names Serialized, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

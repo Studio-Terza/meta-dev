@@ -1,0 +1,21 @@
+Failed
+--- out
+--- err
+a crate exports exactly what another crate uses:
+core/src/lib.rs:5: Sentence is exported but no other crate names it; export it when a user appears
+core/src/lib.rs:10: Measured is exported but no other crate names it; export it when a user appears
+word-ports/src/lib.rs:4: Pair is exported but no other crate names it; export it when a user appears
+a port names every crate, program, std item and protocol it claims to own, and no other crate holds it:
+core/src/lib.rs:1: names std::string, which word-ports claims; keep each foreign interface in one port crate, and have the others use that port
+core/src/lib.rs:16: names std::string, which word-ports claims; keep each foreign interface in one port crate, and have the others use that port
+core/src/lib.rs:17: names std::string, which word-ports claims; keep each foreign interface in one port crate, and have the others use that port
+a type in an affordance says what was found or made: no bool, no Result<(), E> or string error, no Option<()> or Option of a failure, no tuple, no &mut Vec, no TryFrom a standard type:
+core/src/lib.rs:24: nested holds a bool; an enum names both cases, and one port reads the bool into it
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+core/src/lib.rs:7: Sentence names usize, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+core/src/lib.rs:12: measured names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+core/src/lib.rs:16: aliased names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+core/src/lib.rs:24: nested names bool, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+core/src/lib.rs:34: measured names u32, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+word-ports/src/lib.rs:5: Pair names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+word-ports/src/lib.rs:14: spelled names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

@@ -17,7 +17,7 @@ ask #[ask(Answer = Wall)] struct Now;
 ask #[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);
   impl < Q : Query > :: port_core :: Ask for Read < Q > { type Answer = Result < Q :: Rows , StoreFailure > ; }
 ask #[ask(Reply = Wall)] struct Misnamed;
-  :: core :: compile_error ! { "an op names its answer: #[ask(Answer = Type)]" }
+  :: core :: compile_error ! { "the settings here are Answer" }
 ask struct Unmarked;
   :: core :: compile_error ! { "an op names its answer: #[ask(Answer = Type)]" }
 protocol #[protocol(name = "github-actions")] struct Annotation;
@@ -25,9 +25,9 @@ protocol #[protocol(name = "github-actions")] struct Annotation;
 protocol #[protocol(name = "")] struct Blank;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
 protocol #[protocol(other = "x")] struct Unnamed;
-  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+  :: core :: compile_error ! { "the settings here are name" }
 protocol #[protocol(name = Constant)] struct Spoken;
-  :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
+  :: core :: compile_error ! { "expected string literal" }
 protocol struct Unmarked;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
 edge #[edge(from = Absent, on = Opened, by = Absent::opened)] #[edge(on = Cleared, to = Absent, by = Absent::closed)] struct Opened { pull: u8 }
@@ -39,7 +39,7 @@ edge #[edge(on = Cleared, by = Open::closed)] struct Open;
 edge #[edge(on = Cleared, to = Absent)] struct Unstepped;
   :: core :: compile_error ! { "an edge names `on = Input` and `by = function`, and may name `from` and `to`" }
 edge #[edge(at = Cleared, by = Open::closed)] struct Misnamed;
-  :: core :: compile_error ! { "a machine attribute names from, on, to and by" }
+  :: core :: compile_error ! { "the settings here are from, on, to, by" }
 keyed #[keyed(list = "item")] struct Queue { #[keyed(tag = "pull")] pulls: BTreeMap<PullNumber, Watched> }
   impl :: machine :: Keyed < Watched , PullNumber > for Queue { fn taken (& mut self , key : & PullNumber) -> :: core :: option :: Option < Watched > { self . pulls . remove (key) } fn placed (& mut self , key : PullNumber , state : Watched) -> PullNumber { let kept : :: std :: vec :: Vec < _ > = :: core :: mem :: take (& mut self . pulls) . into_iter () . filter (| (held , _state) | * held != key) . collect () ; let placed = (:: core :: clone :: Clone :: clone (& key) , state) ; self . pulls = kept . into_iter () . chain ([placed]) . collect () ; key } } const _ : () = { # [derive (:: serde :: Serialize , :: serde :: Deserialize)] enum Entry { # [serde (rename = "pull")] Held0 (Watched) , } # [derive (:: serde :: Serialize , :: serde :: Deserialize)] struct Listed { # [serde (default , rename = "item" , skip_serializing_if = "Vec::is_empty")] entries : :: std :: vec :: Vec < Entry > , } impl :: serde :: Serialize for Queue { fn serialize < Writing : :: serde :: Serializer > (& self , writing : Writing) -> :: core :: result :: Result < Writing :: Ok , Writing :: Error > { let entries = :: core :: iter :: empty () . chain (self . pulls . values () . cloned () . map (Entry :: Held0)) . collect () ; :: serde :: Serialize :: serialize (& Listed { entries } , writing) } } impl < 'arriving > :: serde :: Deserialize < 'arriving > for Queue { fn deserialize < Reading : :: serde :: Deserializer < 'arriving >> (reading : Reading) -> :: core :: result :: Result < Queue , Reading :: Error > { let listed = < Listed as :: serde :: Deserialize > :: deserialize (reading) ? ; let mut collection = Queue { pulls : :: std :: collections :: BTreeMap :: new () , } ; let _filed : () = listed . entries . into_iter () . map (| entry | match entry { Entry :: Held0 (held) => { let key = < PullNumber as :: core :: convert :: From < & _ >> :: from (& held) ; let _placed = :: machine :: Keyed :: < Watched , _ > :: placed (& mut collection , key , held) ; } }) . collect () ; :: core :: result :: Result :: Ok (collection) } } } ;
 keyed #[keyed(list = "item")] struct Untagged { pulls: BTreeMap<PullNumber, Watched> }
@@ -69,7 +69,7 @@ step #[state(Next = Viewed)] struct Unled { #[asks] head: PullHead }
 step #[state(by = Watch::viewing)] struct Nowhere { #[asks] head: PullHead }
   :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
 step #[state(Next = Viewed, by = Watch::viewing, then = Other)] struct Extra { #[asks] head: PullHead }
-  :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
+  :: core :: compile_error ! { "the settings here are Next, by" }
 step struct Unstepped { head: PullHead }
   :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
 patch struct Queue { pulls: BTreeMap<PullNumber, Watched>, read: Option<Cursor> }
@@ -131,7 +131,7 @@ request #[request(program = "gh", words("pr"), timeout = 60, answer = json)] str
 request #[request(program = "gh", words("pr"), timeout = 60, answer = text)] struct Untyped { directory: PathBuf }
   :: core :: compile_error ! { "a request names its answer: #[request(answer = ran | json(Type) | heard(Type))]" }
 request #[request(program = "gh", words("pr"), retries = 2, answer = ran)] struct Unknown { directory: PathBuf }
-  :: core :: compile_error ! { "a request setting is program, words, fed, detached, inherited, timeout, answer or failed" }
+  :: core :: compile_error ! { "the settings here are program, words, fed, detached, inherited, timeout, answer, failed" }
 request #[request(program = "gh", words("pr"), timeout = 60, answer = ran)] union Merged { directory: u8 }
   :: core :: compile_error ! { "a request's fields are named" }
 constructors struct Rounds(usize);
@@ -155,7 +155,7 @@ generating #[newtype(checked, strategy = "[0-9a-f]{40}")] struct Digest(String);
 generating #[newtype(strategy = Strategy::prop_map(0u32..100, |half| half * 2))] struct Even(u32);
   impl :: proptest :: arbitrary :: Arbitrary for Even where Self : :: core :: fmt :: Debug , Self : 'static { type Parameters = () ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (parameters : Self :: Parameters) -> Self :: Strategy { let _ = parameters ; let inner = Strategy :: prop_map (0u32 .. 100 , | half | half * 2) ; :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_map (inner , < Self as :: newtype :: Newtype > :: new)) } }
 generating #[newtype(strategy)] struct Unsaid(u32);
-  :: core :: compile_error ! { "expected `=`" }
+  :: core :: compile_error ! { "strategy takes a value" }
 generating enum Shape<Mark> { Dot, Line(Mark) }
   impl < Mark > :: proptest :: arbitrary :: Arbitrary for Shape < Mark > where Self : :: core :: fmt :: Debug + 'static , Mark : :: proptest :: arbitrary :: Arbitrary + 'static , < Mark as :: proptest :: arbitrary :: Arbitrary > :: Strategy : 'static { type Parameters = () ; type Strategy = :: proptest :: strategy :: BoxedStrategy < Self > ; fn arbitrary_with (() : Self :: Parameters) -> Self :: Strategy { :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Union :: new ([:: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_filter_map (:: proptest :: strategy :: Just (()) , "the constructor refuses this value" , | () | :: core :: option :: Option :: Some (Self :: Dot { }) ,)) , :: proptest :: strategy :: Strategy :: boxed (:: proptest :: strategy :: Strategy :: prop_filter_map ((:: proptest :: arbitrary :: any :: < Mark > () ,) , "the constructor refuses this value" , | (drawn0 ,) | :: core :: option :: Option :: Some (Self :: Line { 0 : drawn0 }) ,))])) } }
 generating #[newtype(generate = Parity::sampled)] struct Parity(bool);
@@ -175,21 +175,21 @@ formatting struct Tagged<Tag>(Tag);
 formatting enum Kinds { One }
   :: core :: compile_error ! { "a newtype is a struct with exactly one field" }
 deserializing struct Rounds(usize);
-  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Rounds where usize : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < usize as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Rounds where usize : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < usize as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
 deserializing struct Wrapper<Wrapped>(Wrapped);
-  impl < 'newtype , Wrapped > :: serde :: Deserialize < 'newtype > for Wrapper < Wrapped > where Wrapped : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < Wrapped as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
+  impl < 'newtype , Wrapped > :: serde :: Deserialize < 'newtype > for Wrapper < Wrapped > where Wrapped : :: serde :: Deserialize < 'newtype > { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < Wrapped as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ; :: core :: result :: Result :: map (read , < Self as :: newtype :: Newtype > :: new) } }
 checked-deserializing #[newtype(checked)] struct Said(String);
-  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Said where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Said where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
 checked-deserializing struct Unchecked(String);
-  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Unchecked where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype >> :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Unchecked where String : :: serde :: Deserialize < 'newtype > , Self : :: newtype :: Guarded { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let read = < String as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ; :: core :: result :: Result :: and_then (read , | inner | { :: core :: result :: Result :: map_err (< Self as :: newtype :: Guarded > :: try_new (inner) , < Arriving :: Error as :: serde :: de :: Error > :: custom ,) }) } }
 serializing struct Rounds(usize);
   impl :: json_ports :: Provenance for Rounds { type Origin = :: json_ports :: Ours ; } impl :: serde :: Serialize for Rounds where usize : :: serde :: Serialize { fn serialize < Leaving : :: serde :: Serializer > (& self , leaving : Leaving ,) -> :: core :: result :: Result < Leaving :: Ok , Leaving :: Error > { :: serde :: Serialize :: serialize (& self . 0 , leaving) } }
 serializing struct Wrapper<Wrapped>(Wrapped);
   impl < Wrapped > :: json_ports :: Provenance for Wrapper < Wrapped > { type Origin = :: json_ports :: Ours ; } impl < Wrapped > :: serde :: Serialize for Wrapper < Wrapped > where Wrapped : :: serde :: Serialize { fn serialize < Leaving : :: serde :: Serializer > (& self , leaving : Leaving ,) -> :: core :: result :: Result < Leaving :: Ok , Leaving :: Error > { :: serde :: Serialize :: serialize (& self . 0 , leaving) } }
 parsed struct Port(u16);
-  impl < 'arriving > :: serde :: Deserialize < 'arriving > for Port { fn deserialize < Arriving : :: serde :: Deserializer < 'arriving >> (arriving : Arriving ,) -> :: core :: result :: Result < Port , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize > :: deserialize (arriving) ? ; < Port as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Port { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ? ; < Self as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
 parsed struct Unwrapped { port: u16 }
-  impl < 'arriving > :: serde :: Deserialize < 'arriving > for Unwrapped { fn deserialize < Arriving : :: serde :: Deserializer < 'arriving >> (arriving : Arriving ,) -> :: core :: result :: Result < Unwrapped , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize > :: deserialize (arriving) ? ; < Unwrapped as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
+  impl < 'newtype > :: serde :: Deserialize < 'newtype > for Unwrapped { fn deserialize < Arriving : :: serde :: Deserializer < 'newtype >> (arriving : Arriving ,) -> :: core :: result :: Result < Self , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize < 'newtype > > :: deserialize (arriving) ? ; < Self as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
 spelled enum Kind { Dot, Line, Box }
   impl :: newtype :: Stored for Kind { type Kind = :: newtype :: Spelled ; }
 spelled struct Unspelt(u8);
@@ -207,7 +207,7 @@ statement #[statement("SELECT 1", Row = Read)] struct Named { said: Body }
 statement #[statement(Row = Read)] struct Sourceless { said: Body }
   :: core :: compile_error ! { "a statement names its SQL: #[statement(\"SQL\")], or #[statement(\"SQL\", Row = Type)]" }
 statement #[statement("SELECT 1", Rows = Read)] struct Miskeyed { said: Body }
-  :: core :: compile_error ! { "a statement names its SQL: #[statement(\"SQL\")], or #[statement(\"SQL\", Row = Type)]" }
+  :: core :: compile_error ! { "the settings here are Row" }
 statement struct Unmarked { said: Body }
   :: core :: compile_error ! { "a statement names its SQL: #[statement(\"SQL\")], or #[statement(\"SQL\", Row = Type)]" }
 embedded #[embedded("goldens")] struct Tree;

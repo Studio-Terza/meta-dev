@@ -1,187 +1,125 @@
-use std::mem;
-
-use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::punctuated::Punctuated;
-use syn::{
-    Data, DeriveInput, Error, Expr, Fields, Generics, Ident, Result, Token, Variant, WherePredicate, parse_quote,
-};
+use syn::Expr;
 
-use crate::Expansion;
-use crate::newtype::settings::{Checking, Expressed, Settings};
-use crate::newtype::wrapped::Strategy;
+use crate::expansion::Expansion;
+use crate::item::{Fields, Item, Shape};
+use crate::marks::{Marker, Settings};
+use crate::named::Named;
+use crate::newtype::wrapped::{Setting, Strategy};
+use crate::refused::Refused;
+use crate::typed::Typed;
+use crate::written::Written;
 
 #[derive(Debug)]
-pub struct Generating;
+pub(crate) struct Generating;
+
+#[derive(Debug)]
+struct Drawn {
+    source: Written,
+    names: Vec<Named>,
+    required: Vec<Written>,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum Refusal {
+    #[error("`from` names a struct's constructor; an enum generates its variants")]
+    Constructed,
+    #[error("an enum with no variants has no values to generate")]
+    Empty,
+}
+
+impl Generating {
+    fn arbitrary(item: Item, required: Vec<Written>, strategy: &Written) -> Written {
+        let Item { own, generic, .. } = item;
+        let bounds = [quote!(Self: ::core::fmt::Debug + 'static).into()].into_iter().chain(required);
+        let body = quote! {
+            type Parameters = ();
+            type Strategy = ::proptest::strategy::BoxedStrategy<Self>;
+
+            fn arbitrary_with((): Self::Parameters) -> Self::Strategy {
+                ::proptest::strategy::Strategy::boxed(#strategy)
+            }
+        };
+        generic.bounded(bounds).implemented(&quote!(::proptest::arbitrary::Arbitrary for #own), &body)
+    }
+
+    fn filtered(drawn: &Drawn, kept: &Written) -> Written {
+        let Drawn { source, names, .. } = drawn;
+        let filtered = quote! {
+            ::proptest::strategy::Strategy::prop_filter_map(
+                #source,
+                "the constructor refuses this value",
+                |(#(#names,)*)| #kept,
+            )
+        };
+        filtered.into()
+    }
+}
 
 impl Expansion for Generating {
-    fn expansion(input: DeriveInput) -> Result<TokenStream> {
-        Settings::declared(&input.attrs).and_then(|settings| Generator::from(&settings).routed(&input))
-    }
-}
-
-pub struct Generated<'input> {
-    ident: &'input Ident,
-    generics: &'input Generics,
-}
-
-enum Generator<'settings> {
-    Shaped,
-    Constructed(&'settings Expr, Checking),
-    Escaped(&'settings Expr),
-}
-
-struct Drawn {
-    source: TokenStream,
-    names: Vec<Ident>,
-    required: Vec<WherePredicate>,
-}
-
-impl Generated<'_> {
-    const CONSTRUCTED_ENUM: &str = "`from` names a struct's constructor; an enum generates its variants";
-    const EMPTY_ENUM: &str = "an enum with no variants has no values to generate";
-
-    fn escaped(&self, generate: &Expr) -> TokenStream {
-        self.implemented(Vec::new(), &quote!(#generate()))
-    }
-
-    fn constructed(&self, from: &Expr, checking: Checking, fields: &Fields) -> TokenStream {
-        let drawn = Drawn::from(fields);
-        let names = &drawn.names;
-        let strategy = Generated::drawing(&drawn, &quote!(#from(#(#names),*)), checking);
-        self.implemented(drawn.required, &strategy)
-    }
-
-    fn enumerated(&self, variants: &Punctuated<Variant, Token![,]>) -> Result<TokenStream> {
-        let drawn: Vec<(TokenStream, Vec<WherePredicate>)> = variants
-            .iter()
-            .map(|Variant { ident, fields, .. }| {
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let settings: Settings<Setting> = item.marks.read(Marker::Newtype)?;
+        let constructor = settings.valued::<Expr>(Setting::From)?;
+        match (settings.valued::<Expr>(Setting::Generate)?, constructor, &item.shape) {
+            (Some(generate), _, _) => Ok(Generating::arbitrary(item, Vec::new(), &quote!(#generate()).into())),
+            (None, Some(from), Shape::Struct(fields)) => {
                 let drawn = Drawn::from(fields);
-                let members = fields.members();
                 let names = &drawn.names;
-                let built = quote!(Self::#ident { #(#members: #names),* });
-                (Generated::drawing(&drawn, &built, Checking::Unchecked), drawn.required)
-            })
-            .collect();
-        let strategies = drawn.iter().map(|(strategy, _)| strategy);
-        let union = quote! {
-            ::proptest::strategy::Union::new([
-                #(::proptest::strategy::Strategy::boxed(#strategies)),*
-            ])
-        };
-        let required = drawn.iter().flat_map(|(_, required)| required.iter().cloned()).collect();
-        variants
-            .first()
-            .map(|_| self.implemented(required, &union))
-            .ok_or_else(|| Error::new_spanned(self.ident, Self::EMPTY_ENUM))
-    }
-
-    fn implemented(&self, required: Vec<WherePredicate>, strategy: &TokenStream) -> TokenStream {
-        let name = self.ident;
-        let mut generics = self.generics.clone();
-        let predicates = &mut generics.make_where_clause().predicates;
-        *predicates = mem::take(predicates)
-            .into_iter()
-            .chain([parse_quote!(Self: ::core::fmt::Debug + 'static)])
-            .chain(required)
-            .collect();
-        let (implemented, arguments, bounds) = generics.split_for_impl();
-        quote! {
-            impl #implemented ::proptest::arbitrary::Arbitrary for #name #arguments #bounds {
-                type Parameters = ();
-                type Strategy = ::proptest::strategy::BoxedStrategy<Self>;
-
-                fn arbitrary_with((): Self::Parameters) -> Self::Strategy {
-                    ::proptest::strategy::Strategy::boxed(#strategy)
-                }
+                let built = quote!(#from(#(#names),*));
+                let kept = settings.said(Setting::Checked).map_or_else(
+                    || quote!(::core::option::Option::Some(#built)),
+                    |_checked| {
+                        quote! {
+                            match #built {
+                                ::core::result::Result::Ok(made) => ::core::option::Option::Some(made),
+                                ::core::result::Result::Err(_) => ::core::option::Option::None,
+                            }
+                        }
+                    },
+                );
+                let strategy = Generating::filtered(&drawn, &kept.into());
+                Ok(Generating::arbitrary(item, drawn.required, &strategy))
             }
-        }
-    }
-}
-
-impl<'input> From<&'input DeriveInput> for Generated<'input> {
-    fn from(input: &'input DeriveInput) -> Generated<'input> {
-        Generated { ident: &input.ident, generics: &input.generics }
-    }
-}
-
-impl<'settings> From<&'settings Settings> for Generator<'settings> {
-    fn from(settings: &'settings Settings) -> Generator<'settings> {
-        settings.expressed(Expressed::Generate).map_or_else(
-            || {
-                settings
-                    .expressed(Expressed::From)
-                    .map_or(Generator::Shaped, |from| settings.made(|checking| Generator::Constructed(from, checking)))
-            },
-            Generator::Escaped,
-        )
-    }
-}
-
-impl Generator<'_> {
-    fn routed(self, input: &DeriveInput) -> Result<TokenStream> {
-        match self {
-            Generator::Escaped(generate) => Ok(Generated::from(input).escaped(generate)),
-            Generator::Constructed(from, checking) => Generator::constructing(from, checking, input),
-            Generator::Shaped => Generator::shaping(input),
-        }
-    }
-
-    fn constructing(from: &Expr, checking: Checking, input: &DeriveInput) -> Result<TokenStream> {
-        match &input.data {
-            Data::Struct(shape) => Ok(Generated::from(input).constructed(from, checking, &shape.fields)),
-            Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&input.ident, Generated::CONSTRUCTED_ENUM)),
-        }
-    }
-
-    fn shaping(input: &DeriveInput) -> Result<TokenStream> {
-        match &input.data {
-            Data::Enum(shape) => Generated::from(input).enumerated(&shape.variants),
-            Data::Struct(_) | Data::Union(_) => Strategy::expansion(input.clone()),
+            (None, Some(_), Shape::Enum(_) | Shape::Union(_)) => Err(Refused::at(&item.name, Refusal::Constructed)),
+            (None, None, Shape::Enum(branches)) => {
+                branches.first().ok_or_else(|| Refused::at(&item.name, Refusal::Empty))?;
+                let drawn: Vec<Drawn> = branches.iter().map(|branch| Drawn::from(&branch.fields)).collect();
+                let strategies = branches.iter().zip(&drawn).map(|(branch, held)| {
+                    let (name, names) = (&branch.name, &held.names);
+                    let members = branch.fields.as_ref().iter().map(|field| &field.name);
+                    let built = quote!(::core::option::Option::Some(Self::#name { #(#members: #names),* }));
+                    Generating::filtered(held, &built.into())
+                });
+                let union = quote! {
+                    ::proptest::strategy::Union::new([
+                        #(::proptest::strategy::Strategy::boxed(#strategies)),*
+                    ])
+                };
+                let required = drawn.into_iter().flat_map(|held| held.required).collect();
+                Ok(Generating::arbitrary(item, required, &union.into()))
+            }
+            (None, None, Shape::Struct(_) | Shape::Union(_)) => Strategy::expansion(item),
         }
     }
 }
 
 impl From<&Fields> for Drawn {
     fn from(fields: &Fields) -> Drawn {
-        let types: Vec<_> = fields.iter().map(|field| &field.ty).collect();
+        let types: Vec<&Typed> = fields.as_ref().iter().map(|field| &field.held).collect();
+        let source = types.first().map_or_else(
+            || quote!(::proptest::strategy::Just(())),
+            |_| quote!((#(::proptest::arbitrary::any::<#types>(),)*)),
+        );
+        let required = types.iter().flat_map(|held| {
+            [
+                quote!(#held: ::proptest::arbitrary::Arbitrary + 'static).into(),
+                quote!(<#held as ::proptest::arbitrary::Arbitrary>::Strategy: 'static).into(),
+            ]
+        });
         Drawn {
-            source: types.first().map_or_else(
-                || quote!(::proptest::strategy::Just(())),
-                |_| quote!((#(::proptest::arbitrary::any::<#types>(),)*)),
-            ),
-            names: (0..types.len()).map(|index| format_ident!("drawn{}", index)).collect(),
-            required: types
-                .iter()
-                .flat_map(|ty| {
-                    vec![
-                        parse_quote!(#ty: ::proptest::arbitrary::Arbitrary + 'static),
-                        parse_quote!(<#ty as ::proptest::arbitrary::Arbitrary>::Strategy: 'static),
-                    ]
-                })
-                .collect(),
-        }
-    }
-}
-
-impl Generated<'_> {
-    fn drawing(drawn: &Drawn, built: &TokenStream, checking: Checking) -> TokenStream {
-        let Drawn { source, names, .. } = drawn;
-        let kept = match checking {
-            Checking::Unchecked => quote!(::core::option::Option::Some(#built)),
-            Checking::Checked => quote! {
-                match #built {
-                    ::core::result::Result::Ok(made) => ::core::option::Option::Some(made),
-                    ::core::result::Result::Err(_) => ::core::option::Option::None,
-                }
-            },
-        };
-        quote! {
-            ::proptest::strategy::Strategy::prop_filter_map(
-                #source,
-                "the constructor refuses this value",
-                |(#(#names,)*)| #kept,
-            )
+            source: source.into(),
+            names: (0..types.len()).map(|index| Named::from(format_ident!("drawn{}", index))).collect(),
+            required: required.collect(),
         }
     }
 }

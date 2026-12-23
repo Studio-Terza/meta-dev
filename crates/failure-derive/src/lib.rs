@@ -1,4 +1,4 @@
-use expand::tree::Embedded;
+use expand::Embed;
 use file_ports::{Disk, Files, Location};
 use proc_macro::TokenStream;
 
@@ -10,5 +10,5 @@ pub fn derive_embedded(input: TokenStream) -> TokenStream {
         Ok(resolved) => resolved,
         Err(_unresolved) => written,
     };
-    Embedded::read(input.into(), &Disk, &base).into()
+    Embed::Tree.embedded(&input.into(), &Disk, &base).into()
 }

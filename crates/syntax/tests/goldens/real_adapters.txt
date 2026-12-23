@@ -16,3 +16,5 @@ app/tests/story.rs:2: impl Clock by hand; derive it, or implement it in the crat
 app/tests/story.rs:2: impl Files by hand; derive it, or implement it in the crate that defines the trait
 clock-ports/src/lib.rs:1: impl Ask by hand; derive it, or implement it in the crate that defines the trait
 clock-ports/src/lib.rs:17: impl Real by hand; derive it, or implement it in the crate that defines the trait
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+store-ports/src/lib.rs:5: FileStore names File, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

@@ -1,29 +1,36 @@
-use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, Error, Result};
 
-use crate::Expansion;
+use crate::expansion::Expansion;
+use crate::item::Item;
+use crate::refused::Refused;
+use crate::written::Written;
 
 #[derive(Debug)]
-pub struct Parsed;
+pub(crate) struct Parsed;
+
+#[derive(Debug)]
+pub(crate) struct Spelled;
 
 impl Expansion for Parsed {
-    fn expansion(input: DeriveInput) -> Result<TokenStream> {
-        let name = &input.ident;
-        match input.generics.params.first() {
-            Some(parameter) => {
-                Err(Error::new_spanned(parameter, "a Parsed type reads from text and has no parameters"))
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let Item { own, generic, .. } = item;
+        let deserialize = quote!(::serde::Deserialize<'newtype>);
+        let body = quote! {
+            fn deserialize<Arriving: ::serde::Deserializer<'newtype>>(
+                arriving: Arriving,
+            ) -> ::core::result::Result<Self, Arriving::Error> {
+                let text = <::std::string::String as #deserialize>::deserialize(arriving)?;
+                <Self as ::core::str::FromStr>::from_str(&text).map_err(::serde::de::Error::custom)
             }
-            None => Ok(quote! {
-                impl<'arriving> ::serde::Deserialize<'arriving> for #name {
-                    fn deserialize<Arriving: ::serde::Deserializer<'arriving>>(
-                        arriving: Arriving,
-                    ) -> ::core::result::Result<#name, Arriving::Error> {
-                        let text = <::std::string::String as ::serde::Deserialize>::deserialize(arriving)?;
-                        <#name as ::core::str::FromStr>::from_str(&text).map_err(::serde::de::Error::custom)
-                    }
-                }
-            }),
-        }
+        };
+        Ok(generic.lent().implemented(&quote!(#deserialize for #own), &body))
+    }
+}
+
+impl Expansion for Spelled {
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let Item { own, generic, .. } = item;
+        let stored = quote!(::newtype::Spelled);
+        Ok(generic.implemented(&quote!(::newtype::Stored for #own), &quote!(type Kind = #stored;)))
     }
 }

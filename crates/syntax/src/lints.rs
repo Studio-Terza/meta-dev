@@ -1,4 +1,5 @@
 mod bare_outcomes;
+mod foreign_leaves;
 mod functions;
 mod habits;
 mod marker_homes;
@@ -21,6 +22,7 @@ use variant_ports::Enumerated;
 
 use crate::finding::{Finding, Findings};
 use crate::lints::bare_outcomes::BareOutcomes;
+use crate::lints::foreign_leaves::ForeignLeaves;
 use crate::lints::functions::Functions;
 use crate::lints::habits::Habits;
 use crate::lints::marker_homes::MarkerHomes;
@@ -41,6 +43,7 @@ use crate::workspace::Package;
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 pub(crate) enum Judge {
     BareOutcomes,
+    ForeignLeaves,
     Functions,
     Habits,
     MarkerHomes,
@@ -67,6 +70,7 @@ impl Judge {
     fn judged(self, program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         match self {
             Judge::BareOutcomes => BareOutcomes::judged(program, packages),
+            Judge::ForeignLeaves => ForeignLeaves::judged(program, packages),
             Judge::Functions => Functions::judged(program, packages),
             Judge::Habits => Habits::judged(program, packages),
             Judge::MarkerHomes => MarkerHomes::judged(program, packages),

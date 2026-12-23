@@ -1,57 +1,56 @@
 use std::iter;
 
-use file_ports::{Files, Kind, Location, Text};
-use proc_macro2::TokenStream;
+use file_ports::{FileFailure, Files, Kind, Location, Text};
 use quote::quote;
-use syn::parse::{Parse, ParseStream};
-use syn::punctuated::Punctuated;
-use syn::{DeriveInput, Error, Ident, LitStr, Result, Token, parse2};
+
+use crate::expansion::Embedding;
+use crate::item::Item;
+use crate::marks::{Listed, Marker, Worded};
+use crate::refused::Refused;
+use crate::written::Written;
 
 #[derive(Debug)]
-pub struct Embedded {
-    name: Ident,
-    named: Punctuated<LitStr, Token![,]>,
-}
+pub(crate) struct Embedded;
 
-impl Parse for Embedded {
-    fn parse(input: ParseStream<'_>) -> Result<Embedded> {
-        let derived = input.parse::<DeriveInput>()?;
-        let marked = derived.attrs.iter().find(|attribute| attribute.path().is_ident(Embedded::ATTRIBUTE));
-        let listed = marked.ok_or_else(|| Error::new_spanned(&derived.ident, Embedded::UNMARKED))?;
-        let named = listed.parse_args_with(Punctuated::parse_terminated)?;
-        Ok(Embedded { name: derived.ident, named })
-    }
+#[derive(Debug, thiserror::Error)]
+enum Refusal {
+    #[error("an embedded tree names the files and folders it holds: #[embedded(\"folder\", \"file.txt\")]")]
+    Unmarked,
 }
 
 impl Embedded {
-    const ATTRIBUTE: &'static str = "embedded";
-    const UNMARKED: &'static str =
-        "an embedded tree names the files and folders it holds: #[embedded(\"folder\", \"file.txt\")]";
-
-    #[must_use]
-    pub fn read(tokens: TokenStream, files: &impl Files, base: &Location) -> TokenStream {
-        match parse2::<Embedded>(tokens).and_then(|embedded| embedded.expansion(files, base)) {
-            Ok(expansion) => expansion,
-            Err(error) => error.to_compile_error(),
-        }
+    fn walked(roots: &[Location], files: &impl Files) -> Result<Vec<Location>, FileFailure> {
+        let held = |entry: &Location| matches!(files.kind(entry), Kind::File | Kind::Link);
+        let inside = |entries: &[Location]| -> Result<Vec<Location>, FileFailure> {
+            let folders = entries.iter().filter(|entry| !held(entry));
+            let lists = folders.map(|folder| files.entries(folder)).collect::<Result<Vec<_>, _>>();
+            lists.map(|listed| listed.into_iter().flatten().collect())
+        };
+        let levels = iter::successors(Some(Ok(roots.to_vec())), |level| match level {
+            Ok(entries) => entries.first().map(|_entry| inside(entries)),
+            Err(_unlisted) => None,
+        });
+        let entries: Vec<Vec<Location>> = levels.collect::<Result<_, _>>()?;
+        Ok(entries.into_iter().flatten().filter(|entry| held(entry)).collect())
     }
+}
 
-    fn expansion(self, files: &impl Files, base: &Location) -> Result<TokenStream> {
-        let mut found = self.walked(files, base)?;
-        found.sort();
-        let span = self.name.span();
-        let read = found.iter().map(|path| {
-            let text = files.read_text(&base.join(path));
-            text.map(|held| (path, held)).map_err(|unread| Error::new(span, unread))
+impl Embedding for Embedded {
+    fn embedding(item: Item, files: &impl Files, base: &Location) -> Result<Written, Refused> {
+        let Item { name, marks, .. } = item;
+        let marked: Vec<Listed<Worded>> = marks.read(Marker::Embedded)?;
+        let named = marked.into_iter().next().ok_or_else(|| Refused::at(&name, Refusal::Unmarked))?;
+        let roots: Vec<Location> = named.into_iter().map(|root| base.join(&Text::from(&root))).collect();
+        let walked = Embedded::walked(&roots, files).map_err(|unread| Refused::at(&name, unread))?;
+        let read = walked.iter().map(|path| {
+            let relative = path.strip_prefix(base).map_err(|outside| Refused::at(&name, outside))?;
+            let text = files.read_text(path).map_err(|unread| Refused::at(&name, unread))?;
+            let (shown, spelled) = (relative.to_string(), text.as_ref());
+            Ok(quote!((::file_ports::Location::from(#shown), ::file_ports::Text::from(#spelled))))
         });
-        let held: Vec<(&Location, Text)> = read.collect::<Result<_>>()?;
-        let entries = held.iter().map(|(path, text)| {
-            let (shown, spelled) = (path.to_string(), text.as_ref());
-            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::from(#spelled)))
-        });
+        let entries = read.collect::<Result<Vec<_>, Refused>>()?;
         let shown = base.to_string();
-        let name = &self.name;
-        Ok(quote! {
+        let expansion = quote! {
             impl ::test_failure::Embedded for #name {
                 fn tree() -> ::test_failure::Tree {
                     ::test_failure::Tree::new(
@@ -60,30 +59,7 @@ impl Embedded {
                     )
                 }
             }
-        })
-    }
-
-    fn walked(&self, files: &impl Files, base: &Location) -> Result<Vec<Location>> {
-        let span = self.name.span();
-        let listed = |directories: Vec<&Location>| -> Result<Vec<Location>> {
-            let entered = |directory| files.entries(directory).map_err(|failure| Error::new(span, failure));
-            let lists = directories.into_iter().map(entered).collect::<Result<Vec<Vec<Location>>>>();
-            lists.map(|entries| entries.into_iter().flatten().collect())
         };
-        let held = |entry: &Location| matches!(files.kind(entry), Kind::File | Kind::Link);
-        let roots: Vec<Location> = self.named.iter().map(|named| base.join(named.value())).collect();
-        let (named, folders): (Vec<&Location>, Vec<&Location>) = roots.iter().partition(|root| held(root));
-        let levels = iter::successors(Some(listed(folders)), |level| match level {
-            Ok(entries) => {
-                let directories: Vec<&Location> =
-                    entries.iter().filter(|entry| matches!(files.kind(entry), Kind::Directory)).collect();
-                directories.first().map(|_deeper| listed(directories.clone()))
-            }
-            Err(_unlisted) => None,
-        });
-        let entries: Vec<Vec<Location>> = levels.collect::<Result<_>>()?;
-        let kept = entries.into_iter().flatten().filter(|entry| held(entry));
-        let found = kept.chain(named.into_iter().cloned());
-        found.map(|entry| entry.strip_prefix(base).map_err(|outside| Error::new(span, outside))).collect()
+        Ok(expansion.into())
     }
 }

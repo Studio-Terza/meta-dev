@@ -10,15 +10,15 @@ Failed
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000013","words":"macros hide code","path":"src/kinds.rs","item":"made","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000014","words":"inline modules sprawl","path":"src/kinds.rs","item":"inner","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["public_surface"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000015","words":"statics are globals","path":"src/kinds.rs","item":"COUNT","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["hidden_types"]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000016","words":"aliases rename types","path":"src/kinds.rs","item":"Alias","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["hidden_types","foreign_leaves"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000017","words":"unions are unsafe","path":"src/kinds.rs","item":"Both","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["foreign_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000018","words":"trait constants are numbers","path":"src/kinds.rs","item":"SIDES","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000019","words":"associated types hide the type","path":"src/kinds.rs","item":"Unit","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000020","words":"counting sides is sus","path":"src/kinds.rs","item":"sides","fixed":null},"shown":"src/kinds.rs","standing":{"flagged":["foreign_leaves"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000021","words":"impls on references are sus","path":"src/impls.rs","item":"Plainer","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000022","words":"the shaped impl is sus","path":"src/impls.rs","item":"Shaped","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
 {"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000023","words":"four is a magic number","path":"src/impls.rs","item":"SIDES","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
-{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":[]}}
+{"half":"tune","smell":{"owner":"a434952e-0000-4000-8000-000000000024","words":"the unit is a primitive","path":"src/impls.rs","item":"Unit","fixed":null},"shown":"src/impls.rs","standing":{"flagged":["foreign_leaves"]}}
 {"half":"tune","smell":{"owner":"5434952e-0000-4000-8000-000000000006","words":"tests duping prod flow","path":"src/lib.rs","item":"whole","fixed":752},"shown":"src/lib.rs","standing":{"fixed":752}}
 --- err
 free functions are not allowed; make them associated functions or methods:
@@ -40,3 +40,11 @@ src/lib.rs:7: COUNT is exported but no other crate names it; export it when a us
 src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
 src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
 src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+src/impls.rs:6: Plainer names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/impls.rs:8: sides names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/kinds.rs:23: Alias names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/kinds.rs:26: Both names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/kinds.rs:27: Both names u16, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/kinds.rs:37: sides names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/plain.rs:1: Plain names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

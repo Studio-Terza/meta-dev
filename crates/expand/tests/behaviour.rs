@@ -1,131 +1,89 @@
-use expand::edge::Edge;
-use expand::machine::Keyed;
-use expand::newtype::{
-    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Spelled,
-};
-use expand::patch::Patch;
-use expand::port::{Ask, Protocol, Real, Request};
-use expand::provenance::{Foreign, Ours};
-use expand::state::Next;
-use expand::step::Step;
-use expand::store::{Columns, Entry, Nullable, Statement};
-use expand::{Expansion, tree};
+use std::collections::BTreeMap;
+
+use digest_ports::Digested;
+use expand::{Derive, Embed};
 use failure_derive::Embedded;
-use file_ports::{Absent, Location};
-use proc_macro2::TokenStream;
-use serde_json::from_str;
-use syn::parse2;
+use file_ports::{Held, Location, Text};
 use test_failure::{Embedded, Failed, Passed};
 
 #[derive(Embedded)]
-#[embedded("derived.toml", "derived.txt")]
+#[embedded("derived.toml", "derived.txt", "cached.json")]
 struct Goldens;
-
-const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
-const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
-const ONE_PARAMETER: &str = r#"{"describe": {"columns": [{"name": "said", "type_info": "Text"}], "parameters": {"Right": 1}, "nullable": [false]}}"#;
 
 #[derive(Debug, serde::Deserialize)]
 struct Derived {
-    ours: Vec<String>,
-    foreign: Vec<String>,
-    real: Vec<String>,
-    ask: Vec<String>,
-    protocol: Vec<String>,
-    edge: Vec<String>,
-    keyed: Vec<String>,
-    step: Vec<String>,
-    patch: Vec<String>,
-    next: Vec<String>,
-    request: Vec<String>,
-    constructors: Vec<String>,
-    generating: Vec<String>,
-    formatting: Vec<String>,
-    deserializing: Vec<String>,
-    checked_deserializing: Vec<String>,
-    serializing: Vec<String>,
-    parsed: Vec<String>,
-    spelled: Vec<String>,
-    columns: Vec<String>,
-    statement: Vec<String>,
-    embedded: Vec<String>,
-    cached: Vec<String>,
-}
-
-#[test]
-fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<Passed, Failed> {
-    let counted = |given: usize| -> Result<Result<usize, String>, Failed> {
-        let entry: Entry = from_str(TWO_PARAMETERS)?;
-        Ok(entry.columns(given).map(|columns| columns.len()).map_err(|refusal| refusal.to_string()))
-    };
-    let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
-    assert_eq!([counted(1)?, counted(2)?, counted(3)?], [unbound(1), Ok(0), unbound(3)]);
-    let described: Entry = from_str(COLUMNS)?;
-    let columns: Vec<String> = described
-        .columns(0)?
-        .iter()
-        .map(|column| {
-            let nullable: Nullable = column.made(|nullable| nullable);
-            format!("{} {:?} {nullable:?}", column.as_ref(), column.storage().spelled())
-        })
-        .collect();
-    Passed::equal(
-        columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::file_ports::Text\") Possible", "b Some(\"::store_ports::Integer\") Never", "c None Possible"],
-    )
+    ours: Vec<Text>,
+    foreign: Vec<Text>,
+    real: Vec<Text>,
+    ask: Vec<Text>,
+    protocol: Vec<Text>,
+    edge: Vec<Text>,
+    keyed: Vec<Text>,
+    step: Vec<Text>,
+    patch: Vec<Text>,
+    next: Vec<Text>,
+    request: Vec<Text>,
+    constructors: Vec<Text>,
+    generating: Vec<Text>,
+    formatting: Vec<Text>,
+    deserializing: Vec<Text>,
+    checked_deserializing: Vec<Text>,
+    serializing: Vec<Text>,
+    parsed: Vec<Text>,
+    spelled: Vec<Text>,
+    columns: Vec<Text>,
+    statement: Vec<Text>,
+    embedded: Vec<Text>,
+    cached: Vec<Text>,
 }
 
 #[test]
 fn every_derive_expands_its_items_as_the_golden_says() -> Result<Passed, Failed> {
     let derived: Derived = Goldens::tree().cases(&Location::from("derived.toml"))?;
-    let expanded = |kind: &str, item: &String, made: fn(TokenStream) -> TokenStream| -> Result<String, Failed> {
-        Ok(format!("{kind} {item}\n  {}\n", made(item.parse::<TokenStream>()?)))
-    };
-    let shown = derived
-        .ours
-        .iter()
-        .map(|item| expanded("ours", item, Ours::derived))
-        .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Foreign::derived)))
-        .chain(derived.real.iter().map(|item| expanded("real", item, Real::derived)))
-        .chain(derived.ask.iter().map(|item| expanded("ask", item, Ask::derived)))
-        .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Protocol::derived)))
-        .chain(derived.edge.iter().map(|item| expanded("edge", item, Edge::derived)))
-        .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Keyed::derived)))
-        .chain(derived.step.iter().map(|item| expanded("step", item, Step::derived)))
-        .chain(derived.patch.iter().map(|item| expanded("patch", item, Patch::derived)))
-        .chain(derived.next.iter().map(|item| expanded("next", item, Next::derived)))
-        .chain(derived.request.iter().map(|item| expanded("request", item, Request::derived)))
-        .chain(derived.constructors.iter().map(|item| expanded("constructors", item, Constructors::derived)))
-        .chain(derived.generating.iter().map(|item| expanded("generating", item, Generating::derived)))
-        .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Formatting::derived)))
-        .chain(derived.deserializing.iter().map(|item| expanded("deserializing", item, Deserializing::derived)))
-        .chain(
-            derived
-                .checked_deserializing
-                .iter()
-                .map(|item| expanded("checked-deserializing", item, CheckedDeserializing::derived)),
-        )
-        .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Serializing::derived)))
-        .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Parsed::derived)))
-        .chain(derived.spelled.iter().map(|item| expanded("spelled", item, Spelled::derived)))
-        .chain(derived.columns.iter().map(|item| expanded("columns", item, Columns::derived)))
-        .chain(
-            derived.statement.iter().map(|item| expanded("statement", item, |tokens| Statement::read(tokens, &Absent))),
-        )
-        .chain(derived.embedded.iter().map(|item| {
-            expanded("embedded", item, |tokens| tree::Embedded::read(tokens, &Absent, &Location::from(".")))
-        }))
-        .chain(derived.cached.iter().map(|item| {
-            let held = |tokens: TokenStream| -> Result<TokenStream, Failed> {
-                let entry: Entry = from_str(ONE_PARAMETER)?;
-                let read = parse2::<Statement>(tokens).and_then(|statement| statement.expanded(Ok(entry)));
-                Ok(match read {
-                    Ok(expansion) => expansion,
-                    Err(error) => error.to_compile_error(),
-                })
-            };
-            Ok(format!("cached {item}\n  {}\n", held(item.parse::<TokenStream>()?)?))
-        }))
-        .collect::<Result<String, Failed>>()?;
+    let kinds = [
+        (Derive::Ours, derived.ours),
+        (Derive::Foreign, derived.foreign),
+        (Derive::Real, derived.real),
+        (Derive::Ask, derived.ask),
+        (Derive::Protocol, derived.protocol),
+        (Derive::Edge, derived.edge),
+        (Derive::Keyed, derived.keyed),
+        (Derive::Step, derived.step),
+        (Derive::Patch, derived.patch),
+        (Derive::Next, derived.next),
+        (Derive::Request, derived.request),
+        (Derive::Constructors, derived.constructors),
+        (Derive::Generating, derived.generating),
+        (Derive::Formatting, derived.formatting),
+        (Derive::Deserializing, derived.deserializing),
+        (Derive::CheckedDeserializing, derived.checked_deserializing),
+        (Derive::Serializing, derived.serializing),
+        (Derive::Parsed, derived.parsed),
+        (Derive::Spelled, derived.spelled),
+        (Derive::Columns, derived.columns),
+    ];
+    let pure = kinds.into_iter().flat_map(|(kind, items)| {
+        items.into_iter().map(move |item| -> Result<String, Failed> {
+            Ok(format!("{kind} {item}\n  {}\n", kind.derived(&item.as_ref().parse()?)))
+        })
+    });
+    let (nowhere, empty) = (Location::default(), Held::default());
+    let statements = derived.statement.iter().map(|item| -> Result<String, Failed> {
+        let expanded = Embed::Statement.embedded(&item.as_ref().parse()?, &empty, &nowhere);
+        Ok(format!("statement {item}\n  {expanded}\n"))
+    });
+    let trees = derived.embedded.iter().map(|item| -> Result<String, Failed> {
+        let expanded = Embed::Tree.embedded(&item.as_ref().parse()?, &empty, &nowhere);
+        Ok(format!("embedded {item}\n  {expanded}\n"))
+    });
+    let query = Location::from(format!(".sqlx/query-{}.json", Digested::of(&Text::from("SELECT said"))));
+    let described = Goldens::tree().held().find(|held| held.path == Location::from("cached.json"));
+    let entry = described.ok_or_else(|| Failed::from("the cached entry is embedded"))?;
+    let cache = Held::from(BTreeMap::from([(query, entry.text)]));
+    let cached = derived.cached.iter().map(|item| -> Result<String, Failed> {
+        let expanded = Embed::Statement.embedded(&item.as_ref().parse()?, &cache, &nowhere);
+        Ok(format!("cached {item}\n  {expanded}\n"))
+    });
+    let shown = pure.chain(statements).chain(trees).chain(cached).collect::<Result<String, Failed>>()?;
     Goldens::tree().golden(&Location::from("derived.txt")).checked(&shown)
 }

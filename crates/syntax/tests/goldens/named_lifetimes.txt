@@ -12,3 +12,9 @@ a crate exports exactly what another crate uses:
 src/lib.rs:1: short is exported but no other crate names it; export it when a user appears
 src/lib.rs:2: named is exported but no other crate names it; export it when a user appears
 src/lib.rs:3: accented is exported but no other crate names it; export it when a user appears
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+src/accented.rs:1: A names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/named.rs:1: A names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/named.rs:2: f names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/short.rs:1: A names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/short.rs:2: f names str, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

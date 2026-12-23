@@ -17,5 +17,18 @@ src/renamed.rs:3: Counted is exported but no other crate names it; export it whe
 src/renamed.rs:5: Counter is exported but no other crate names it; export it when a user appears
 src/untyped.rs:4: Loose is exported but no other crate names it; export it when a user appears
 src/untyped.rs:21: After is exported but no other crate names it; export it when a user appears
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+src/boundary.rs:3: Edge names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/erased.rs:6: named names TypeId, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/erased.rs:10: read names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/renamed.rs:1: Count names u8, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:5: Loose names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:6: Loose names String, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:6: Loose names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:7: Loose names DeTable, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:8: Loose names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:12: absent names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:18: Kept names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/untyped.rs:21: After names Value, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
 no type spills its fields: no affordance of a type returns the type one of its fields holds:
 src/untyped.rs:12: absent hands out Value, the type a field of its owner holds; move the caller's work into the type, so the field never leaves it

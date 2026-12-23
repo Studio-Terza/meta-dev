@@ -53,6 +53,10 @@ pub(crate) enum Rule {
         to_string = "an edge that needs only a trait takes a generic: a parameter whose type offers only one trait's methods is bounded by that trait"
     )]
     TraitBoundParams,
+    #[strum(
+        to_string = "a primitive or foreign type appears only in a port crate, in the one constructor of its newtype"
+    )]
+    ForeignLeaves,
     #[strum(to_string = "no type spills its fields: no affordance of a type returns the type one of its fields holds")]
     NoSpills,
     #[strum(to_string = "a check parses: no affordance gives back the type it was given behind an Option or a Result")]

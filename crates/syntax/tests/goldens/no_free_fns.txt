@@ -18,3 +18,6 @@ src/lib.rs:3: nested is exported but no other crate names it; export it when a u
 src/lib.rs:4: required is exported but no other crate names it; export it when a user appears
 src/nested.rs:1: A is exported but no other crate names it; export it when a user appears
 src/required.rs:1: Foo is exported but no other crate names it; export it when a user appears
+a primitive or foreign type appears only in a port crate, in the one constructor of its newtype:
+src/required.rs:2: foo names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it
+src/required.rs:2: foo names TokenStream, a type we do not own; take or give one of our own types; a port wraps the foreign one in the single field of a newtype, and only the newtype's constructor and the foreign interface's own signatures name it

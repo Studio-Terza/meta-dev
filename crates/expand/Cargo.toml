@@ -17,9 +17,9 @@ doctest = false
 bench = false
 
 [dependencies]
+derive_more.workspace = true
 digest-ports = { path = "../digest-ports" }
 file-ports = { path = "../file-ports" }
-invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 proc-macro2.workspace = true
 quote.workspace = true

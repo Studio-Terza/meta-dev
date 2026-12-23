@@ -1,42 +1,63 @@
-use proc_macro2::TokenStream;
+use file_ports::Text;
 use quote::quote;
-use syn::parse::{Parse, ParseStream};
-use syn::{DeriveInput, Error, Ident, Result, Token, Type};
 
-use crate::Expansion;
+use crate::expansion::Expansion;
+use crate::item::Item;
+use crate::marks::{Marker, Settings, Worded};
+use crate::refused::Refused;
+use crate::typed::Typed;
+use crate::written::Written;
 
 #[derive(Debug)]
-pub struct Ask;
+pub(crate) struct Ask;
 
 #[derive(Debug)]
-struct Answer(Type);
+pub(crate) struct Protocol;
 
-impl Ask {
-    const ATTRIBUTE: &'static str = "ask";
-    const ANSWER: &'static str = "Answer";
-    const UNMARKED: &'static str = "an op names its answer: #[ask(Answer = Type)]";
+#[derive(Debug)]
+pub(crate) struct Real;
+
+#[derive(strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+enum Asking {
+    Answer,
 }
 
-impl Parse for Answer {
-    fn parse(input: ParseStream<'_>) -> Result<Answer> {
-        let key = input.parse::<Ident>()?;
-        input.parse::<Token![=]>()?;
-        let answer = Answer(input.parse::<Type>()?);
-        (key == Ask::ANSWER).then_some(answer).ok_or_else(|| Error::new(key.span(), Ask::UNMARKED))
-    }
+#[derive(strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[strum(serialize_all = "lowercase")]
+enum Speaking {
+    Name,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum Refusal {
+    #[error("an op names its answer: #[ask(Answer = Type)]")]
+    Unanswered,
+    #[error("a protocol names the text format it parses or renders: #[protocol(name = \"...\")]")]
+    Unnamed,
 }
 
 impl Expansion for Ask {
-    fn expansion(input: DeriveInput) -> Result<TokenStream> {
-        let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Ask::ATTRIBUTE));
-        let unmarked = || Error::new_spanned(&input.ident, Ask::UNMARKED);
-        let Answer(answer) = marked.ok_or_else(unmarked)?.parse_args::<Answer>()?;
-        let name = &input.ident;
-        let (implemented, arguments, bounds) = input.generics.split_for_impl();
-        Ok(quote! {
-            impl #implemented ::port_core::Ask for #name #arguments #bounds {
-                type Answer = #answer;
-            }
-        })
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let Item { name, own, marks, generic, .. } = item;
+        let settings: Settings<Asking> = marks.read(Marker::Ask)?;
+        let answer: Typed = settings.valued(Asking::Answer)?.ok_or_else(|| Refused::at(&name, Refusal::Unanswered))?;
+        Ok(generic.implemented(&quote!(::port_core::Ask for #own), &quote!(type Answer = #answer;)))
+    }
+}
+
+impl Expansion for Protocol {
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let Item { name, own, marks, generic, .. } = item;
+        let settings: Settings<Speaking> = marks.read(Marker::Protocol)?;
+        let spoken = settings.valued::<Worded>(Speaking::Name)?.filter(|said| Text::from(said) != Text::default());
+        spoken.ok_or_else(|| Refused::at(&name, Refusal::Unnamed))?;
+        Ok(generic.implemented(&quote!(::port_core::Protocol for #own), &quote!()))
+    }
+}
+
+impl Expansion for Real {
+    fn expansion(item: Item) -> Result<Written, Refused> {
+        let Item { own, generic, .. } = item;
+        Ok(generic.implemented(&quote!(::port_core::Real for #own), &quote!()))
     }
 }
