@@ -3,11 +3,13 @@ use std::sync::Arc;
 
 use pipeline::{Gathered, Measure};
 
-use crate::claims::{Anchor, Claim, Claims, Item, Kind, Mark, Relation, Step};
+use crate::claims::{Anchor, Claim, Claims, Grain, Item, Kind, Mark, Relation, Step};
 use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
-use crate::model::{Enum, Field, Function, Held, Impl, Leaf, Macro, Module, Name, Signature, Struct, Trait, Type};
+use crate::model::{
+    Alias, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Signature, Spoken, Struct, Trait, Type,
+};
 use crate::resolved::{Id, Member, Resolved, Shaped};
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
@@ -17,12 +19,25 @@ struct Naming {
     item: Item,
     anchor: Anchor,
     marks: Vec<Step>,
+    applied: Option<Mark>,
+}
+
+#[derive(Clone, Debug)]
+struct Scoped {
+    owner: Item,
+    parameters: Vec<String>,
+}
+
+#[derive(Debug)]
+struct Declaring {
+    scoped: Scoped,
+    stated: Vec<Claim>,
 }
 
 #[derive(Debug)]
 struct Within {
-    owner: Option<Item>,
     colour: Vec<Naming>,
+    scoped: Scoped,
 }
 
 #[derive(Debug)]
@@ -46,29 +61,32 @@ impl OneEdge<'_> {
         Some(node.stepping(given.map(|named| Step::of(Kind::Type, &named)).collect::<Vec<Step>>()))
     }
 
-    fn naming(&self, kind: Kind, owner: &Item, leaf: &Leaf<'_>) -> Option<Naming> {
+    fn naming(&self, kind: Kind, scoped: &Scoped, leaf: &Leaf<'_>) -> Option<Naming> {
         let spelled = leaf.path.spelled();
         let (first, rest) = spelled.split_first()?;
         let marks: Vec<Step> = leaf.borrows.iter().map(|borrowed| Step::Marked(borrowed.mark())).collect();
+        let applied = leaf.path.applied().map(|_argument| Mark::Applied);
         let own = Some(first.as_str()).filter(|written| *written == OneEdge::SELF);
-        let within = own.map(|_own| {
+        let grown = scoped.parameters.iter().position(|parameter| parameter == first);
+        let bound = own.map(|_own| scoped.owner.clone()).or_else(|| grown.map(Item::parameter));
+        let within = bound.map(|held| {
             let deeper = rest.iter().map(|named| Step::of(kind, named));
-            Naming { item: owner.stepping(deeper), anchor: Anchor::Known, marks: marks.clone() }
+            Naming { item: held.stepping(deeper), anchor: Anchor::Known, marks: marks.clone(), applied }
         });
         let reached = || {
             let path = self.opened.spelling(leaf.path.rooting(), &spelled)?;
             let item = self.source.item(kind, &path.names);
-            Some(Naming { item, anchor: Anchor::Written(path.writing), marks })
+            Some(Naming { item, anchor: Anchor::Written(path.writing), marks, applied })
         };
         within.map_or_else(reached, Some)
     }
 
-    fn written(&self, head: Kind, owner: &Item, leaves: &[Leaf<'_>]) -> Vec<Naming> {
-        let kinds = leaves.iter().enumerate().map(|(at, leaf)| match at {
-            0 => (head, leaf),
-            _argument => (Kind::Type, leaf),
+    fn written(&self, scoped: &Scoped, leaves: &[Leaf<'_>]) -> Vec<Naming> {
+        let kinds = leaves.iter().map(|leaf| match leaf.spoken {
+            Spoken::Trait => (Kind::Trait, leaf),
+            Spoken::Type => (Kind::Type, leaf),
         });
-        kinds.filter_map(|(kind, leaf)| self.naming(kind, owner, leaf)).collect()
+        kinds.filter_map(|(kind, leaf)| self.naming(kind, scoped, leaf)).collect()
     }
 
     fn taking(held: &Item, leaves: &[Naming], line: Line) -> Vec<Claim> {
@@ -77,31 +95,47 @@ impl OneEdge<'_> {
             .flat_map(|(at, leaf)| {
                 let spot = held.stepping([Step::spot(at)].into_iter().chain(leaf.marks.iter().cloned()));
                 let grown = Claim::new(held.clone(), Relation::Declares, spot.clone(), line);
-                [grown, Claim::new(spot, Relation::Names(leaf.anchor), leaf.item.clone(), line)]
+                let applied = leaf.applied.map(|mark| {
+                    let filled = held.crated(Grain::Whole).marking(mark);
+                    Claim::new(spot.clone(), Relation::Holds, filled, line)
+                });
+                let named = Claim::new(spot, Relation::Names(leaf.anchor), leaf.item.clone(), line);
+                [grown, named].into_iter().chain(applied)
             })
             .collect()
     }
 
-    fn declaring(&self, kind: Kind, name: Name<'_>) -> Claim {
-        let declared = self.opened.item(kind, &[name.text()]);
-        Claim::new(self.opened.item(Kind::Module, &[]), Relation::Declares, declared, name.line())
+    fn apart(&self, scoped: &Scoped, leaves: &[Leaf<'_>], line: Line) -> Vec<Claim> {
+        OneEdge::taking(&scoped.owner.marking(Mark::Bounded), &self.written(scoped, leaves), line)
     }
 
-    fn holding<'node>(&self, name: Name<'_>, fields: impl Iterator<Item = Field<'node>>) -> Vec<Claim> {
-        let declared = self.declaring(Kind::Type, name);
-        let owner = &declared.object.clone();
+    fn declaring(&self, kind: Kind, header: Header<'_>) -> Declaring {
+        let owner = self.opened.item(kind, &[header.name.text()]);
+        let module = self.opened.item(Kind::Module, &[]);
+        let declared = Claim::new(module, Relation::Declares, owner.clone(), header.name.line());
+        let scoped = Scoped { owner, parameters: header.generics.names() };
+        let bounds = self.apart(&scoped, &header.generics.leaves(), header.generics.line());
+        Declaring { stated: [declared].into_iter().chain(bounds).collect(), scoped }
+    }
+
+    fn holding<'node>(&self, header: Header<'_>, fields: impl Iterator<Item = Field<'node>>) -> Vec<Claim> {
+        let Declaring { scoped, stated } = &self.declaring(Kind::Type, header);
         let spotted = fields.enumerate();
         let held = spotted.flat_map(|(at, field)| {
-            let held = owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
-            let grown = Claim::new(owner.clone(), Relation::Declares, held.clone(), field.line());
-            let leaves = self.written(Kind::Type, owner, &field.ty().leaves());
+            let held = scoped.owner.stepping([Step::spot(at), Step::Marked(Mark::Held)]);
+            let grown = Claim::new(scoped.owner.clone(), Relation::Declares, held.clone(), field.line());
+            let leaves = self.written(scoped, &field.ty().leaves());
             [grown].into_iter().chain(OneEdge::taking(&held, &leaves, field.line()))
         });
-        [declared].into_iter().chain(held).collect()
+        stated.iter().cloned().chain(held).collect()
     }
 
     fn stating(&self, within: &Within, signature: Signature<'_>) -> Vec<Claim> {
-        let owner = within.owner.clone().unwrap_or_else(|| self.source.item(Kind::Crate, &[]));
+        let owner = &within.scoped.owner;
+        let generics = signature.generics();
+        let parameters = within.scoped.parameters.iter().cloned().chain(generics.names()).collect();
+        let scoped = &Scoped { owner: owner.clone(), parameters };
+        let bounds = self.apart(scoped, &generics.leaves(), generics.line());
         let coloured = within.colour.iter().enumerate().map(|(at, leaf)| match at {
             0 => Step::of(Kind::Trait, leaf.item.shown()),
             _argument => Step::of(Kind::Type, leaf.item.shown()),
@@ -119,38 +153,59 @@ impl OneEdge<'_> {
         let gives = method.marking(Mark::Returned);
         let returned = signature.output().map(|ty| {
             let grown = Claim::new(method.clone(), Relation::Declares, gives.clone(), name.line());
-            let leaves = self.written(Kind::Type, &owner, &ty.leaves());
+            let leaves = self.written(scoped, &ty.leaves());
             [grown].into_iter().chain(OneEdge::taking(&gives, &leaves, name.line()))
         });
         let taken = signature.parameters().enumerate().flat_map(|(at, parameter)| {
             let bound = parameter.binding().map(|named| Step::of(Kind::Local, &named.text()));
             let taken = method.stepping([Step::spot(at)].into_iter().chain(bound));
             let line = parameter.line();
-            let leaves = self.written(Kind::Type, &owner, &parameter.ty().leaves());
+            let leaves = self.written(scoped, &parameter.ty().leaves());
             let grown = Claim::new(method.clone(), Relation::Declares, taken.clone(), line);
             [grown].into_iter().chain(OneEdge::taking(&taken, &leaves, line))
         });
         let shown = colour.into_iter().flatten().chain(returned.into_iter().flatten());
-        [declared, holds].into_iter().chain(shown).chain(taken).collect()
+        [declared, holds].into_iter().chain(shown).chain(taken).chain(bounds).collect()
     }
 }
 
 impl Hooks for OneEdge<'_> {
-    const READS: Nodes =
-        Nodes::of(&[Node::Module, Node::Trait, Node::Impl, Node::Function, Node::Struct, Node::Enum, Node::Macro]);
+    const READS: Nodes = Nodes::of(&[
+        Node::Module,
+        Node::Trait,
+        Node::Impl,
+        Node::Function,
+        Node::Struct,
+        Node::Enum,
+        Node::Alias,
+        Node::Macro,
+    ]);
 
     fn item_trait(&mut self, item: Trait<'_>) -> Descent {
-        self.claims.gathering(vec![self.declaring(Kind::Trait, item.name())]);
+        let Declaring { scoped, stated } = self.declaring(Kind::Trait, item.header());
+        self.claims.gathering(stated);
+        self.within = Some(Within { scoped, colour: Vec::new() });
         Descent::Into
     }
 
+    fn left_item_trait(&mut self, _: Trait<'_>) {
+        self.within = None;
+    }
+
     fn structure(&mut self, item: Struct<'_>) -> Descent {
-        self.claims.gathering(self.holding(item.name(), item.fields()));
+        self.claims.gathering(self.holding(item.header(), item.fields()));
         Descent::Into
     }
 
     fn enumeration(&mut self, item: Enum<'_>) -> Descent {
-        self.claims.gathering(self.holding(item.name(), item.fields()));
+        self.claims.gathering(self.holding(item.header(), item.fields()));
+        Descent::Into
+    }
+
+    fn alias(&mut self, item: Alias<'_>) -> Descent {
+        let Declaring { scoped, stated } = self.declaring(Kind::Type, item.header());
+        self.claims.gathering(stated);
+        self.claims.gathering(self.apart(&scoped, &item.ty().leaves(), item.ty().line()));
         Descent::Into
     }
 
@@ -164,17 +219,38 @@ impl Hooks for OneEdge<'_> {
     }
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        let owner = self.owning(item.ty());
-        let worn = owner.as_ref().zip(item.implemented());
-        let colour = worn.map_or_default(|(held, written)| self.written(Kind::Trait, held, &written.leaves()));
-        self.within = Some(Within { owner, colour });
+        let generics = item.generics();
+        let scoping = self.owning(item.ty()).map(|owner| Scoped { owner, parameters: generics.names() });
+        let within = scoping.map(|scoped| {
+            let colour = self.written(&scoped, &item.colour());
+            Within { colour, scoped }
+        });
+        let apart = within.as_ref().map_or_default(|open| {
+            let associated = item.associated().flat_map(Type::leaves);
+            let written: Vec<Leaf<'_>> = generics.leaves().into_iter().chain(associated).collect();
+            let worn = open.scoped.owner.marking(Mark::Bounded);
+            let coloured = OneEdge::taking(&worn, &open.colour, item.line());
+            self.apart(&open.scoped, &written, item.line()).into_iter().chain(coloured).collect::<Vec<Claim>>()
+        });
+        self.claims.gathering(apart);
+        self.within = within;
         Descent::Into
     }
 
+    fn left_implementation(&mut self, _: Impl<'_>) {
+        self.within = None;
+    }
+
     fn function(&mut self, method: Function<'_>) -> Descent {
-        let member = self.within.as_ref().filter(|_| method.held() == Held::Member);
-        let within = member.filter(|open| open.owner.is_some());
-        let stated = within.map_or_default(|open| self.stating(open, method.signature()));
+        let stated = match method.held() {
+            Held::Free => {
+                let scoped = Scoped { owner: self.opened.item(Kind::Module, &[]), parameters: Vec::new() };
+                self.stating(&Within { scoped, colour: Vec::new() }, method.signature())
+            }
+            Held::Member | Held::Declared => {
+                self.within.as_ref().map_or_default(|open| self.stating(open, method.signature()))
+            }
+        };
         self.claims.gathering(stated);
         Descent::Into
     }

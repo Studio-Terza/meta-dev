@@ -58,6 +58,9 @@ pub(crate) enum Mark {
     Returned,
     Coloured,
     Held,
+    Applied,
+    Bounded,
+    Prelude,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -181,9 +184,19 @@ impl Step {
 }
 
 impl Item {
+    const STANDARD: &'static str = "std";
+
     pub(crate) fn krate(name: &str) -> Item {
         let spelled = name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
         Item { krate: Named::new(spelled), path: Vec::new() }
+    }
+
+    pub(crate) fn preluded(kind: Kind, name: &str) -> Item {
+        Item::krate(Item::STANDARD).stepping([Step::Marked(Mark::Prelude), Step::of(kind, name)])
+    }
+
+    pub(crate) fn parameter(at: usize) -> Item {
+        Item::preluded(Kind::Local, &at.to_string())
     }
 
     pub(crate) fn below(&self, kind: Kind, path: &[String]) -> Item {

@@ -150,7 +150,8 @@ impl<'held> Pipelines<'held> {
             Role::Threaded(_spot) => None,
             Role::Borne(_mark) => None,
         }?;
-        Some(named).filter(|item| !item.steps().is_empty())
+        let placed = named.steps().first().filter(|first| first.marked(Mark::Prelude).is_none());
+        placed.map(|_first| named)
     }
 
     fn site(&self, member: &Member) -> Site {

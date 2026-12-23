@@ -52,6 +52,12 @@ struct Memory {
 #[derive(Debug)]
 struct Spoken;
 
+#[derive(Debug, PartialEq, Eq)]
+struct Rendered<Written>(Written);
+
+#[derive(Debug, PartialEq, Eq)]
+struct Adapted<Adapter>(Adapter);
+
 impl Release for SessionLock {
     type Failure = Gone;
 
@@ -80,16 +86,20 @@ impl Serve<Locking> for Memory {
 }
 
 impl Spoken {
-    fn rendered<Written: Protocol>(written: Written) -> Written {
-        written
-    }
-
-    fn real<Adapted: Real>(adapter: Adapted) -> Adapted {
-        adapter
-    }
-
     fn answer<Asking: Ask>() -> OpName {
         Asking::NAME
+    }
+}
+
+impl<Written: Protocol> From<Written> for Rendered<Written> {
+    fn from(written: Written) -> Rendered<Written> {
+        Rendered(written)
+    }
+}
+
+impl<Adapter: Real> From<Adapter> for Adapted<Adapter> {
+    fn from(adapter: Adapter) -> Adapted<Adapter> {
+        Adapted(adapter)
     }
 }
 
@@ -126,6 +136,6 @@ fn a_derived_resource_is_released_once_through_the_hold_that_took_it() {
 #[test]
 fn a_derived_protocol_renders_a_text_format_and_a_derived_real_marks_a_real_adapter() {
     let listing = Listing(vec![Session::new(String::from("a"))]);
-    assert_eq!(Spoken::rendered(listing.clone()), listing);
-    assert_eq!(Spoken::real(Sessioned), Sessioned);
+    assert_eq!(Rendered::from(listing.clone()), Rendered(listing));
+    assert_eq!(Adapted::from(Sessioned), Adapted(Sessioned));
 }

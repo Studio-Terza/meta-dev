@@ -36,7 +36,7 @@ impl MarkerHomes<'_> {
         let spelled = bare.path().map_or_else(|| vec![bare.tokens().text()], Path::spelled);
         let implements = Relation::Implements(Anchor::Written(reached.writing));
         let worn = self.source.item(Kind::Trait, &reached.names);
-        Some(Claim::new(self.source.item(Kind::Type, &spelled), implements, worn, opening))
+        Some(Claim::new(self.opened.item(Kind::Type, &spelled), implements, worn, opening))
     }
 }
 

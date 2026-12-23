@@ -1,5 +1,5 @@
-use std::iter;
 use std::marker::PhantomData;
+use std::{iter, mem};
 
 use invariants::Ignoring;
 use pipeline::Measure;
@@ -88,10 +88,19 @@ views! {
             _ => None,
         });
         line -> Line = Line::from(item.impl_token.span);
+        generics -> Generics<'node> = Generics(&item.generics);
+        colour -> Vec<Leaf<'node>> = item.trait_.as_ref().map_or_default(|(_, path, _)| {
+            Pathing::of(|written| {
+                written.spoken = Spoken::Trait;
+                written.visit_path(path);
+            })
+            .found
+        });
     }
 
     Trait(item: syn::ItemTrait) {
         name -> Name<'node> = Name(&item.ident);
+        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
         actions -> usize = item
             .items
             .iter()
@@ -102,11 +111,13 @@ views! {
     Struct(item: syn::ItemStruct) {
         attributes -> Attributes<'node> = Attributes(&item.attrs);
         name -> Name<'node> = Name(&item.ident);
+        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
         fields -> impl Iterator<Item = Field<'node>> = item.fields.iter().map(Field);
     }
 
     Enum(item: syn::ItemEnum) {
         name -> Name<'node> = Name(&item.ident);
+        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
         fields -> impl Iterator<Item = Field<'node>> =
             item.variants.iter().flat_map(|variant| variant.fields.iter().map(Field));
     }
@@ -120,6 +131,7 @@ views! {
 
     Alias(item: syn::ItemType) {
         name -> Name<'node> = Name(&item.ident);
+        header -> Header<'node> = Header { name: Name(&item.ident), generics: Generics(&item.generics) };
         ty -> Type<'node> = Type(&item.ty);
     }
 
@@ -130,6 +142,7 @@ views! {
 
     Signature(signature: syn::Signature) {
         name -> Name<'node> = Name(&signature.ident);
+        generics -> Generics<'node> = Generics(&signature.generics);
         parameters -> impl Iterator<Item = Parameter<'node>> =
             signature.inputs.iter().filter_map(|input| match input {
                 syn::FnArg::Typed(typed) => Some(Parameter(typed)),
@@ -153,6 +166,16 @@ views! {
 
     Generics(generics: syn::Generics) {
         line -> Line = Line::from(generics.span());
+        names -> Vec<String> = generics
+            .params
+            .iter()
+            .filter_map(|parameter| match parameter {
+                syn::GenericParam::Type(taken) => Some(taken.ident.to_string()),
+                syn::GenericParam::Const(taken) => Some(taken.ident.to_string()),
+                syn::GenericParam::Lifetime(_) => None,
+            })
+            .collect();
+        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_generics(generics)).found;
     }
 
     Block(block: syn::Block) {
@@ -305,7 +328,8 @@ views! {
         last -> Option<Segment<'node>> = path.segments.last().map(Segment);
         single -> Option<Name<'node>> = path.get_ident().map(Name);
         spelled -> Vec<String> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
-        leaves -> Vec<Leaf<'node>> = Pathing::of(|written| written.visit_path(path)).found;
+        applied -> Option<Type<'node>> =
+            path.segments.iter().flat_map(|segment| Segment(segment).types()).next();
         line -> Line = Line::from(path.span());
         rooting -> Rooting = Rooting::of(path.leading_colon);
     }
@@ -425,10 +449,24 @@ pub(crate) enum Mutability {
     Shared,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Spoken {
+    #[default]
+    Type,
+    Trait,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Header<'node> {
+    pub name: Name<'node>,
+    pub generics: Generics<'node>,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Leaf<'node> {
     pub borrows: Vec<Mutability>,
     pub path: Path<'node>,
+    pub spoken: Spoken,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -647,6 +685,7 @@ impl Receiver {
 
 #[derive(Debug, Default)]
 struct Pathing<'node> {
+    spoken: Spoken,
     borrows: Vec<Mutability>,
     found: Vec<Leaf<'node>>,
 }
@@ -667,8 +706,14 @@ impl<'node> Visit<'node> for Pathing<'node> {
     }
 
     fn visit_path(&mut self, written: &'node syn::Path) {
-        self.found.joining(vec![Leaf { borrows: self.borrows.clone(), path: Path(written) }]);
+        let spoken = mem::replace(&mut self.spoken, Spoken::Type);
+        self.found.joining(vec![Leaf { borrows: self.borrows.clone(), path: Path(written), spoken }]);
         syn::visit::visit_path(self, written);
+    }
+
+    fn visit_trait_bound(&mut self, bound: &'node syn::TraitBound) {
+        self.spoken = Spoken::Trait;
+        syn::visit::visit_trait_bound(self, bound);
     }
 }
 

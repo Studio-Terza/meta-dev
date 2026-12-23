@@ -389,7 +389,12 @@ impl Resolving {
                 let within = names.get(modules.len()..)?;
                 Some(object.reaching(&root, &modules, within))
             }
-            Reached::Foreign { krate, names } => Some(Item::krate(krate).below(object.kind(), names)),
+            Reached::Foreign { krate, names } => {
+                let lone = names.is_empty().then(|| object.kind());
+                let spoken = lone.filter(|kind| matches!(kind, Kind::Type | Kind::Trait));
+                let below = || Item::krate(krate).below(object.kind(), names);
+                Some(spoken.map_or_else(below, |kind| Item::preluded(kind, krate)))
+            }
         }
     }
 }
@@ -405,27 +410,8 @@ impl Scope {
     }
 
     fn of(&self, claim: &Claim) -> Scope {
-        let subject = &claim.subject;
-        let naming = subject.kinded(Kind::Module).map(|module| module.spelled(Grain::Rooted));
-        let binding = match claim.relation {
-            Relation::Binds(_anchor) => {
-                let alias = subject.spelled(Grain::Rooted);
-                alias.split_last().map(|(_name, under)| under.to_vec())
-            }
-            Relation::Names(_anchor) | Relation::Fills(_anchor) | Relation::Implements(_anchor) => None,
-            Relation::Declares
-            | Relation::Exports
-            | Relation::Mentions
-            | Relation::Calls
-            | Relation::Builds
-            | Relation::Returns
-            | Relation::Holds
-            | Relation::Situates => None,
-        };
-        let modules = binding.or(naming).unwrap_or_else(|| self.modules.clone());
-        let stated = subject.crated(Grain::Rooted);
-        let under = Some(stated).filter(|held| *held != subject.crated(Grain::Whole));
-        let rooted = under.unwrap_or_else(|| self.rooted.clone());
-        Scope { rooted, modules, file: self.file.clone() }
+        let within =
+            |held: &Item| Scope { rooted: held.crated(Grain::Rooted), modules: held.inside(), file: self.file.clone() };
+        claim.subject.under().map_or_else(|| self.clone(), within)
     }
 }
