@@ -116,7 +116,7 @@ impl<'file> Telling<'file> for Bodies<'file> {
 }
 
 impl Spoken {
-    pub(crate) fn of(bodies: &Claimed, outside: Resolving) -> Spoken {
+    pub(crate) fn of(bodies: &Claimed, outside: &Resolving) -> Spoken {
         let files: Vec<Filed<'_>> = bodies.files().collect();
         let within = outside.within(&files);
         let speeches = files.par_iter().map(|filed| {

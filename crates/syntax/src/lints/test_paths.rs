@@ -10,14 +10,15 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
+use crate::named::Named;
 use crate::source::Source;
 
 #[derive(Debug)]
 pub(crate) struct TestPaths {
     place: Place,
     from: Base,
-    consts: BTreeMap<String, Text>,
-    named: Gathered<String>,
+    consts: BTreeMap<Named, Text>,
+    named: Gathered<Named>,
     found: Gathered<Found>,
 }
 
@@ -82,8 +83,8 @@ impl TestPaths {
                     _ => None,
                 };
                 let called = named.filter(|segments| {
-                    let tail: Vec<&str> = segments.iter().rev().take(2).rev().map(String::as_str).collect();
-                    let filed = segments.iter().rev().nth(1).is_some_and(|module| module == TestPaths::FILES);
+                    let tail: Vec<&str> = segments.iter().rev().take(2).rev().map(Named::read).collect();
+                    let filed = segments.iter().rev().nth(1).is_some_and(|module| module.read() == TestPaths::FILES);
                     filed || TestPaths::CALLED.iter().any(|entry| entry.as_slice() == tail.as_slice())
                 });
                 called.map(|_called| call.args().collect())

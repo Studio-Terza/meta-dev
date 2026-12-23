@@ -11,6 +11,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro};
+use crate::named::Named;
 use crate::program::Program;
 use crate::resolved::{Filing, Id, Resolved};
 use crate::source::Source;
@@ -18,15 +19,15 @@ use crate::workspace::{Claim, Claimed, Package};
 
 #[derive(Debug, Default)]
 pub(crate) struct PortClaims {
-    protocols: BTreeSet<String>,
-    programs: Gathered<Named>,
-    constants: BTreeMap<String, String>,
+    protocols: BTreeSet<Named>,
+    programs: Gathered<Valued>,
+    constants: BTreeMap<Named, Named>,
 }
 
 #[derive(Clone, Debug)]
-enum Named {
-    Text(String),
-    Constant(String),
+enum Valued {
+    Text(Named),
+    Constant(Named),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -64,28 +65,28 @@ impl Marker {
     const PROGRAM: Marker = Marker { attribute: Known::Request, key: Known::Program };
     const PROTOCOL: Marker = Marker { attribute: Known::Protocol, key: Known::Name };
 
-    fn named(self, attribute: Attribute<'_>) -> Option<Named> {
+    fn named(self, attribute: Attribute<'_>) -> Option<Valued> {
         attribute.known()?.only(self.attribute)?;
-        attribute.assigned(self.key, Named::of)
+        attribute.assigned(self.key, Valued::of)
     }
 }
 
-impl Named {
-    fn of(value: Expr<'_>) -> Option<Named> {
+impl Valued {
+    fn of(value: Expr<'_>) -> Option<Valued> {
         match value.kind() {
             ExprKind::Lit(literal) => match literal.kind() {
-                LiteralKind::Text(text) => Some(Named::Text(text.value)),
+                LiteralKind::Text(text) => Some(Valued::Text(Named::from(text.value.as_str()))),
                 LiteralKind::Integer(_) | LiteralKind::Flag | LiteralKind::Other => None,
             },
-            ExprKind::Path(path) => path.names().next_back().map(|last| Named::Constant(last.text())),
+            ExprKind::Path(path) => path.names().next_back().map(|last| Valued::Constant(last.text())),
             _ => None,
         }
     }
 
-    fn text(&self, constants: &BTreeMap<String, String>) -> Option<String> {
+    fn text(&self, constants: &BTreeMap<Named, Named>) -> Option<Named> {
         match self {
-            Named::Text(text) => Some(text.clone()),
-            Named::Constant(name) => constants.get(name).cloned(),
+            Valued::Text(text) => Some(text.clone()),
+            Valued::Constant(name) => constants.get(name).cloned(),
         }
     }
 }
@@ -106,9 +107,9 @@ impl Hooks for PortClaims {
     }
 
     fn constant(&mut self, constant: Constant<'_>) -> Descent {
-        let text = match Named::of(constant.value()) {
-            Some(Named::Text(text)) => Some(text),
-            Some(Named::Constant(_)) | None => None,
+        let text = match Valued::of(constant.value()) {
+            Some(Valued::Text(text)) => Some(text),
+            Some(Valued::Constant(_)) | None => None,
         };
         let earlier = mem::take(&mut self.constants);
         self.constants = earlier.into_iter().chain(text.map(|found| (constant.name().text(), found))).collect();
@@ -165,7 +166,7 @@ impl PortClaims {
     pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let every = packages.iter().flat_map(|package| {
             let spoken = package.claims.iter().filter(|claim| claim.claimed == Claimed::Protocols);
-            spoken.map(|claim| Claiming { krate: package.krate(), package, claim })
+            spoken.map(|claim| Claiming { krate: package.krate.clone(), package, claim })
         });
         let claiming: Vec<Claiming<'_>> = every.collect();
         let heard = program.bodies.heard().flat_map(|speech| {
@@ -203,7 +204,7 @@ impl<'graph> Seen<'graph> {
     }
 
     fn naming(&self, package: &Package, claim: &Claim) -> impl Iterator<Item = Place> {
-        let used = self.used.get(&package.krate()).into_iter().flatten();
+        let used = self.used.get(&package.krate).into_iter().flatten();
         used.flat_map(|(named, uses)| {
             let reached = self.graph.item(*named);
             let met = uses.iter().filter(|held| claim.meets(self.graph.item(held.namer), reached).is_some());

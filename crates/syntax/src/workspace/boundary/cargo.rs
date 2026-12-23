@@ -12,6 +12,7 @@ use super::super::{
 use crate::claims::Item;
 use crate::finding::Line;
 use crate::model::Path;
+use crate::named::Named;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
@@ -133,8 +134,8 @@ impl Cargo {
         owns.flat_map(|(claimed, names)| {
             let line = Line::new(claimed.line(text));
             names.iter().map(move |name| {
-                let spelled = Item::krate(name).shown().to_owned();
-                let path = Path::parsed(&spelled).unwrap_or_else(|| vec![spelled]);
+                let parsed = |spelled: &Named| Path::parsed(spelled.read()).unwrap_or_else(|| vec![spelled.clone()]);
+                let path = Item::krate(name).naming(parsed);
                 Claim { claimed: *claimed.read(), name: name.clone(), path, line }
             })
         })

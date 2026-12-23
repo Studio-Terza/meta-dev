@@ -11,6 +11,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::known::Known;
 use crate::lint::{Graph, Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, MacroItem, Module};
+use crate::named::Named;
 use crate::resolved::{Resolved, Row};
 use crate::source::Source;
 use crate::workspace::Package;
@@ -18,14 +19,11 @@ use crate::workspace::Package;
 #[derive(Debug)]
 struct Within(Location);
 
-#[derive(Debug)]
-struct Inline(String);
-
 impl Stepping for Within {
-    type Item = Inline;
+    type Item = Named;
 
-    fn stepped(self, name: Inline) -> Within {
-        Within(self.0.join(name.0))
+    fn stepped(self, name: Named) -> Within {
+        Within(self.0.join(name.read()))
     }
 }
 
@@ -34,7 +32,7 @@ pub(crate) struct PublicApiTests<'file> {
     source: &'file Source,
     found: Gathered<Found>,
     claims: Gathered<Claim>,
-    inline: Vec<String>,
+    inline: Vec<Named>,
     hidden: usize,
 }
 
@@ -80,7 +78,7 @@ impl<'file> PublicApiTests<'file> {
         let own = self.source.inside()?;
         let directory = own.parent().unwrap_or_default();
         let source = Location::from(PublicApiTests::SOURCE_DIRECTORY);
-        let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned().map(Inline)).0;
+        let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned()).0;
         let written = module.attributes().text(Known::Path)?;
         directory.join(&within).join(&written.value).normalized().under(&source)?;
         let said = "test file includes a module from src with #[path]";

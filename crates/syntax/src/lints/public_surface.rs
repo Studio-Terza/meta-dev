@@ -14,6 +14,7 @@ use crate::lint::{Graph, Lint};
 use crate::model::{
     Block, Enum, Field, File, Function, Held, Impl, Item, Items, Macro, Module, Name, Reach, Struct, Trait, Visibility,
 };
+use crate::named::Named as Spelled;
 use crate::resolved::Resolved;
 use crate::source::Source;
 use crate::workspace::Package;
@@ -45,7 +46,7 @@ pub(crate) struct PublicSurface<'file> {
 
 #[derive(Debug)]
 struct Holder {
-    name: Option<String>,
+    name: Option<Spelled>,
     members: Members,
 }
 
@@ -94,8 +95,8 @@ impl Reader {
 }
 
 impl PublicSurface<'_> {
-    fn sighting(&self, krate: &str, reached: Step, line: Line) -> Option<Claim> {
-        let foreign = Some(Named::krate(krate)).filter(|named| Some(named) != self.own_crate.as_ref())?;
+    fn sighting(&self, krate: &Spelled, reached: Step, line: Line) -> Option<Claim> {
+        let foreign = Some(Named::krate(krate.read())).filter(|named| Some(named) != self.own_crate.as_ref())?;
         Some(self.source.states(Relation::Mentions, foreign.stepping([reached]), line))
     }
 
@@ -120,7 +121,7 @@ impl PublicSurface<'_> {
     }
 
     fn names(krate: &Named, item: Item<'_>) -> Vec<Claim> {
-        let export = |name: String, line: Line| {
+        let export = |name: Spelled, line: Line| {
             Claim::new(krate.clone(), Relation::Exports, krate.below(Kind::Term, &[name]), line)
         };
         let head = item.head().filter(|head| head.visibility.reach() == Reach::Exported);
@@ -135,7 +136,7 @@ impl PublicSurface<'_> {
         imported.unwrap_or_else(|| named.into_iter().collect())
     }
 
-    fn holding(&mut self, name: Option<String>, members: Members) -> Descent {
+    fn holding(&mut self, name: Option<Spelled>, members: Members) -> Descent {
         self.holders.joining(vec![Holder { name, members }]);
         Descent::Into
     }
@@ -150,7 +151,7 @@ impl PublicSurface<'_> {
         Descent::Into
     }
 
-    fn holder(&self) -> Option<String> {
+    fn holder(&self) -> Option<Spelled> {
         let shown = self.sights.iter().all(|sight| *sight == Sight::Shown);
         self.holders.last().and_then(|holder| holder.name.clone()).filter(|_| shown)
     }
@@ -177,7 +178,7 @@ impl Hooks for PublicSurface<'_> {
     }
 
     fn path(&mut self, path: crate::model::Path<'_>) -> Descent {
-        let first = path.names().next().map_or_default(Name::text);
+        let first = path.names().next().map(Name::text);
         let interface: Vec<Claim> = self.own_crate.as_ref().zip(self.holder()).map_or_default(|(krate, named)| {
             let holding = krate.below(Kind::Type, &[named]);
             let mentioned = path.names().map(|held| krate.below(Kind::Term, &[held.text()]));
@@ -186,7 +187,7 @@ impl Hooks for PublicSurface<'_> {
         let sightings: Vec<Claim> = path
             .names()
             .skip(1)
-            .filter_map(|named| self.sighting(&first, Step::of(Kind::Term, &named.text()), named.line()))
+            .filter_map(|named| self.sighting(first.as_ref()?, Step::of(Kind::Term, &named.text()), named.line()))
             .chain(interface)
             .collect();
         self.claims.gathering(sightings);

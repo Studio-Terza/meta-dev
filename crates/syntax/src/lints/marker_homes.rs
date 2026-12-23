@@ -8,6 +8,7 @@ use crate::finding::Finding;
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Attribute, Impl, Macro, Module, Path, Trait};
+use crate::named::Named;
 use crate::resolved::Resolved;
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
@@ -33,7 +34,7 @@ impl MarkerHomes<'_> {
         let reached = self.opened.spelling(path.rooting(), &path.spelled())?;
         let opening = item.attributes().iter().next().map_or(item.line(), Attribute::line);
         let bare = item.ty().bare();
-        let spelled = bare.path().map_or_else(|| vec![bare.tokens().text()], Path::spelled);
+        let spelled = bare.path().map_or_else(|| vec![Named::from(bare.tokens().text().as_str())], Path::spelled);
         let implements = Relation::Implements(Anchor::Written(reached.writing));
         let worn = self.source.item(Kind::Trait, &reached.names);
         Some(Claim::new(self.opened.item(Kind::Type, &spelled), implements, worn, opening))

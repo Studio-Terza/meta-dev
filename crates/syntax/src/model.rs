@@ -14,6 +14,7 @@ use crate::finding::Line;
 use crate::gate::{Gate, TestMark};
 use crate::ignored::Ignored;
 use crate::known::Known;
+use crate::named::Named;
 use crate::tokens::Tokens;
 
 macro_rules! views {
@@ -166,12 +167,12 @@ views! {
 
     Generics(generics: syn::Generics) {
         line -> Line = Line::from(generics.span());
-        names -> Vec<String> = generics
+        names -> Vec<Named> = generics
             .params
             .iter()
             .filter_map(|parameter| match parameter {
-                syn::GenericParam::Type(taken) => Some(taken.ident.to_string()),
-                syn::GenericParam::Const(taken) => Some(taken.ident.to_string()),
+                syn::GenericParam::Type(taken) => Some(Named::from(&taken.ident)),
+                syn::GenericParam::Const(taken) => Some(Named::from(&taken.ident)),
                 syn::GenericParam::Lifetime(_) => None,
             })
             .collect();
@@ -327,7 +328,7 @@ views! {
         segments -> impl Iterator<Item = Segment<'node>> = path.segments.iter().map(Segment);
         last -> Option<Segment<'node>> = path.segments.last().map(Segment);
         single -> Option<Name<'node>> = path.get_ident().map(Name);
-        spelled -> Vec<String> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+        spelled -> Vec<Named> = path.segments.iter().map(|segment| Named::from(&segment.ident)).collect();
         applied -> Option<Type<'node>> =
             path.segments.iter().flat_map(|segment| Segment(segment).types()).next();
         line -> Line = Line::from(path.span());
@@ -536,7 +537,7 @@ pub(crate) struct Text {
 
 #[derive(Clone, Debug)]
 pub(crate) struct Spelling {
-    pub names: Vec<String>,
+    pub names: Vec<Named>,
     pub rooting: Rooting,
     pub line: Line,
 }
@@ -744,8 +745,8 @@ impl Name<'_> {
         Known::word(self.0)
     }
 
-    pub(crate) fn text(self) -> String {
-        self.0.to_string()
+    pub(crate) fn text(self) -> Named {
+        Named::from(self.0)
     }
 }
 
@@ -764,8 +765,8 @@ impl Word {
         Known::word(&self.0)
     }
 
-    pub(crate) fn text(&self) -> String {
-        self.0.to_string()
+    pub(crate) fn text(&self) -> Named {
+        Named::from(&self.0)
     }
 }
 
@@ -1042,7 +1043,7 @@ impl<'tree> UseLeaf<'tree> {
 }
 
 impl Path<'_> {
-    pub(crate) fn parsed(written: &str) -> Option<Vec<String>> {
+    pub(crate) fn parsed(written: &str) -> Option<Vec<Named>> {
         let path = syn::parse_str::<syn::Path>(written).ignoring(Ignored::Unparsed)?;
         Some(Path(&path).spelled())
     }
@@ -1110,8 +1111,8 @@ impl Macro<'_> {
 
 #[derive(Debug, Clone)]
 pub(crate) struct Absolute {
-    pub root: String,
-    pub leaf: String,
+    pub root: Named,
+    pub leaf: Named,
 }
 
 impl Absolute {

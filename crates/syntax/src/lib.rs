@@ -15,6 +15,7 @@ mod known;
 mod lint;
 mod lints;
 mod model;
+mod named;
 mod pipelines;
 mod placed;
 mod pool;

@@ -1,3 +1,5 @@
+use pipeline::Measure;
+
 use crate::bodies::Spoken;
 use crate::claims::{Claimed, Filed};
 use crate::resolved::Resolved;
@@ -14,8 +16,12 @@ impl Program {
     pub(crate) fn of(claimed: &Claimed, bodies: &Claimed, spent: &mut Spent) -> Program {
         let files: Vec<Filed<'_>> = claimed.files().collect();
         let resolving = spent.timed(Stage::Read, || Resolving::of(&files));
-        let graph = Resolved::of(&files, &resolving, spent);
-        let spoken = spent.timed(Stage::Speak, || Spoken::of(bodies, resolving));
+        let mut speaking = Spent::default();
+        let (graph, spoken) = rayon::join(
+            || Resolved::of(&files, &resolving, spent),
+            || speaking.timed(Stage::Speak, || Spoken::of(bodies, &resolving)),
+        );
+        spent.joining(speaking);
         Program { graph, bodies: spoken }
     }
 }

@@ -9,6 +9,7 @@ use toml_ports::Toml;
 use variant_ports::Enumerated;
 
 use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
+use crate::claims::Item;
 use crate::failure::Failure;
 use crate::finding::Line;
 use crate::ignored::Ignored;
@@ -57,6 +58,7 @@ impl Workspace {
         let directory = Workspace::directory(manifest);
         let package = cargo.named().map(|named| Package {
             name: named.to_owned(),
+            krate: Item::krate(named),
             manifest: tree.shown(manifest),
             features: cargo.features(text),
             dependencies: cargo.dependencies(text),

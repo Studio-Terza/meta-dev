@@ -1,3 +1,4 @@
+use std::slice;
 use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
@@ -10,6 +11,7 @@ use crate::finding::{Findings, Found, Line};
 use crate::gate::Gate;
 use crate::ignored::Ignored;
 use crate::model::{Module, Reach, Rooting, Visibility};
+use crate::named::Named;
 use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,13 +22,14 @@ pub(crate) struct Standing {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ModulePath {
-    pub root: Arc<Location>,
-    pub names: Vec<String>,
+    pub root: Item,
+    pub own: Item,
     pub standing: Standing,
 }
 
 #[derive(Debug)]
 pub(crate) struct Source {
+    file: Named,
     real: Arc<Location>,
     shown: Arc<Location>,
     text: String,
@@ -39,7 +42,7 @@ pub(crate) struct Source {
 #[derive(Debug)]
 pub(crate) struct Opened<'file> {
     source: &'file Source,
-    open: Vec<Vec<String>>,
+    open: Vec<Item>,
 }
 
 impl Standing {
@@ -57,9 +60,14 @@ impl From<&ItemMod> for Standing {
 }
 
 impl ModulePath {
-    pub(crate) fn child(&self, below: impl IntoIterator<Item = String>, standing: Standing) -> ModulePath {
-        let names = self.names.iter().cloned().chain(below).collect();
-        ModulePath { root: Arc::clone(&self.root), names, standing }
+    pub(crate) fn child(&self, below: &[Named], standing: Standing) -> ModulePath {
+        ModulePath { root: self.root.clone(), own: self.own.below(Kind::Module, below), standing }
+    }
+
+    pub(crate) fn rooted(package: &Package, shown: &Location) -> ModulePath {
+        let spelled = Named::from(shown.display().to_string().as_str());
+        let root = package.krate.below(Kind::Module, &[spelled]);
+        ModulePath { own: root.clone(), root, standing: Standing::OPEN }
     }
 }
 
@@ -76,7 +84,8 @@ impl Source {
         text: String,
     ) -> Source {
         let kind = Source::situated(&package, &real).unwrap_or(reached);
-        Source { real, shown, text, package, kind, module, reached }
+        let file = Named::from(shown.display().to_string().as_str());
+        Source { file, real, shown, text, package, kind, module, reached }
     }
 
     fn situated(package: &Package, real: &Location) -> Option<CrateKind> {
@@ -87,7 +96,7 @@ impl Source {
     }
 
     pub(crate) fn opened(&self) -> Opened<'_> {
-        Opened { source: self, open: vec![self.module.names.clone()] }
+        Opened { source: self, open: Vec::new() }
     }
 
     pub(crate) fn text(&self) -> &str {
@@ -98,22 +107,21 @@ impl Source {
         self.package.inside(&self.real)
     }
 
-    pub(crate) fn item(&self, kind: Kind, path: &[String]) -> Item {
-        self.package.krate().below(kind, path)
+    pub(crate) fn item(&self, kind: Kind, path: &[Named]) -> Item {
+        self.package.krate.below(kind, path)
     }
 
     pub(crate) fn states(&self, relation: Relation, object: Item, line: Line) -> Claim {
-        let file = self.item(Kind::File, &[self.shown.display().to_string()]);
-        Claim::new(file, relation, object, line)
+        Claim::new(self.item(Kind::File, slice::from_ref(&self.file)), relation, object, line)
     }
 
     pub(crate) fn builds(&self) -> impl Iterator<Item = Claim> {
         let over = self.package.built_over();
-        over.map(|built| Claim::new(self.package.krate(), Relation::Builds, built, Line::default()))
+        over.map(|built| Claim::new(self.package.krate.clone(), Relation::Builds, built, Line::default()))
     }
 
     pub(crate) fn claimed(&self, claims: Claims) -> Claimed {
-        let placed = self.package.krate().marking(self.place().mark());
+        let placed = self.package.krate.marking(self.place().mark());
         let situated = [placed].into_iter().chain(self.compiled());
         let situation = situated.map(|item| self.states(Relation::Situates, item, Line::default()));
         Claimed::at(&self.shown, claims.joined(Claims::of(situation)))
@@ -132,7 +140,7 @@ impl Source {
     }
 
     pub(crate) fn crate_root(&self) -> Option<&Source> {
-        self.module.names.is_empty().then_some(self)
+        (self.module.own == self.module.root).then_some(self)
     }
 
     pub(crate) fn program_root(&self) -> Option<&Location> {
@@ -143,7 +151,7 @@ impl Source {
     }
 
     pub(crate) fn compiled(&self) -> Option<Item> {
-        (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.krate())
+        (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.krate.clone())
     }
 
     pub(crate) fn charter(&self) -> Charter {
@@ -152,13 +160,8 @@ impl Source {
 }
 
 impl Opened<'_> {
-    fn within<'held>(&'held self, below: &'held [String]) -> impl Iterator<Item = String> {
-        self.open.last().into_iter().flatten().chain(below).cloned()
-    }
-
-    fn rooted(&self, kind: Kind, names: impl Iterator<Item = String>) -> Item {
-        let root = self.source.module.root.display().to_string();
-        self.source.item(kind, &[root].into_iter().chain(names).collect::<Vec<String>>())
+    fn module(&self) -> &Item {
+        self.open.last().unwrap_or(&self.source.module.own)
     }
 
     pub(crate) fn standing(&self) -> Standing {
@@ -167,27 +170,27 @@ impl Opened<'_> {
 
     pub(crate) fn entered(&mut self, module: Module<'_>) -> Option<Item> {
         let name = module.items().map(|_inline| module.name().text());
-        let below = self.within(name.as_slice()).collect();
-        self.open.joining(vec![below]);
-        name.map(|_inline| self.item(Kind::Module, &[]))
+        let below = self.item(Kind::Module, name.as_slice());
+        self.open.joining(vec![below.clone()]);
+        name.map(|_inline| below)
     }
 
     pub(crate) fn left(&mut self) {
         self.open.pop();
     }
 
-    pub(crate) fn item(&self, kind: Kind, below: &[String]) -> Item {
-        self.rooted(kind, self.within(below))
+    pub(crate) fn item(&self, kind: Kind, below: &[Named]) -> Item {
+        self.module().below(kind, below)
     }
 
     pub(crate) fn reached(&self, kind: Kind, written: &Written) -> Item {
         match written.writing {
-            Writing::Rooted => self.rooted(kind, written.names.iter().cloned()),
+            Writing::Rooted => self.source.module.root.below(kind, &written.names),
             Writing::Below | Writing::Global => self.item(kind, &written.names),
         }
     }
 
-    pub(crate) fn spelling(&self, rooting: Rooting, segments: &[String]) -> Option<Written> {
-        Written::spelling(rooting, segments, &self.within(&[]).collect::<Vec<String>>())
+    pub(crate) fn spelling(&self, rooting: Rooting, segments: &[Named]) -> Option<Written> {
+        Written::spelling(rooting, segments, &self.module().inside())
     }
 }

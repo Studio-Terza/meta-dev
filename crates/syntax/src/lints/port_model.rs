@@ -35,18 +35,18 @@ impl PortModel {
     pub(crate) fn heard(program: &Program, packages: &[Arc<Package>]) -> Vec<Finding> {
         let resolved = &program.graph;
         let by_name: BTreeMap<Item, &Arc<Package>> =
-            packages.iter().map(|package| (package.krate(), package)).collect();
+            packages.iter().map(|package| (package.krate.clone(), package)).collect();
         let namings: Vec<Naming<'_>> = PortModel::namings(resolved, &by_name).collect();
         let signed = namings.iter().map(|naming| ForeignFact {
             foreign: naming.foreign.crated(Grain::Whole),
-            package: naming.package.krate(),
+            package: naming.package.krate.clone(),
         });
         let spoken = program.bodies.heard().flat_map(|speech| {
             let declaring = by_name.get(&speech.filing.krate);
             let named = speech.claims.iter().filter_map(move |claim| {
                 let package = declaring?;
                 let foreign = package.declares(&claim.object)?;
-                Some(ForeignFact { foreign, package: package.krate() })
+                Some(ForeignFact { foreign, package: package.krate.clone() })
             });
             named.collect::<Vec<ForeignFact>>()
         });

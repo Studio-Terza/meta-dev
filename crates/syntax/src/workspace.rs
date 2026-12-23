@@ -10,6 +10,7 @@ use variant_ports::Enumerated;
 use crate::claims::Item;
 use crate::finding::{Finding, Found, Line};
 use crate::ignored::Ignored;
+use crate::named::Named;
 use crate::tree::Tree;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,7 +62,7 @@ pub(crate) enum Claimed {
 pub(crate) struct Claim {
     pub claimed: Claimed,
     pub name: String,
-    pub path: Vec<String>,
+    pub path: Vec<Named>,
     pub line: Line,
 }
 
@@ -134,6 +135,7 @@ pub(crate) struct Package {
     pub expands_with: Vec<String>,
     pub declared: Vec<Target>,
     pub name: String,
+    pub krate: Item,
     pub features: Vec<Feature>,
     pub dependencies: Vec<Dependency>,
     pub claims: Vec<Claim>,
@@ -141,10 +143,6 @@ pub(crate) struct Package {
 }
 
 impl Package {
-    pub(crate) fn krate(&self) -> Item {
-        Item::krate(&self.name)
-    }
-
     pub(crate) fn inside(&self, real: &Location) -> Option<Location> {
         real.strip_prefix(&self.directory).ignoring(Ignored::Outside)
     }

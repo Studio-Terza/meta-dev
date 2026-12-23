@@ -10,20 +10,21 @@ use crate::finding::{Finding, Line};
 use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
 use crate::lint::{Graph, Lint};
 use crate::model::{Macro, Module, Name, Reach, Restricted, Spelling, Taken, Use};
+use crate::named::Named;
 use crate::resolved::{Resolved, Row};
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
 
 #[derive(Clone, Debug)]
 struct Naming {
-    from: Vec<String>,
-    named: Vec<String>,
+    from: Vec<Named>,
+    named: Vec<Named>,
     spot: Spot,
 }
 
 #[derive(Clone, Debug)]
 enum Binding {
-    Named(String),
+    Named(Named),
     Whole,
     Nothing,
 }
@@ -36,13 +37,13 @@ struct Spot {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Edge {
-    from: Vec<String>,
-    to: Vec<String>,
+    from: Vec<Named>,
+    to: Vec<Named>,
 }
 
 #[derive(newtype_derive::Measure, Debug, Default)]
 struct Crate {
-    modules: BTreeSet<Vec<String>>,
+    modules: BTreeSet<Vec<Named>>,
     namings: Gathered<Naming>,
 }
 
@@ -117,13 +118,13 @@ impl Crate {
     fn found(&self) -> Vec<Finding> {
         let edges = self.edges();
         let onward = edges.onward();
-        let reaches: BTreeMap<&[String], BTreeSet<&[String]>> =
+        let reaches: BTreeMap<&[Named], BTreeSet<&[Named]>> =
             self.modules.iter().map(|module| (module.as_slice(), Edges::reach(&onward, module))).collect();
-        let cycles: BTreeSet<BTreeSet<Vec<String>>> = reaches
+        let cycles: BTreeSet<BTreeSet<Vec<Named>>> = reaches
             .iter()
             .filter(|(module, reached)| reached.contains(*module))
             .map(|(module, reached)| {
-                let back = |other: &&&[String]| reaches.get(**other).is_some_and(|known| known.contains(*module));
+                let back = |other: &&&[Named]| reaches.get(**other).is_some_and(|known| known.contains(*module));
                 reached.iter().filter(back).map(|other| other.to_vec()).collect()
             })
             .collect();
@@ -132,26 +133,26 @@ impl Crate {
 }
 
 impl Edges {
-    fn onward(&self) -> BTreeMap<&[String], Vec<&[String]>> {
+    fn onward(&self) -> BTreeMap<&[Named], Vec<&[Named]>> {
         Measure::total(self.0.keys().map(|edge| BTreeMap::from([(edge.from.as_slice(), vec![edge.to.as_slice()])])))
     }
 
-    fn reach<'edge>(onward: &BTreeMap<&[String], Vec<&'edge [String]>>, start: &[String]) -> BTreeSet<&'edge [String]> {
-        let first: BTreeSet<&[String]> = onward.get(start).into_iter().flatten().copied().collect();
+    fn reach<'edge>(onward: &BTreeMap<&[Named], Vec<&'edge [Named]>>, start: &[Named]) -> BTreeSet<&'edge [Named]> {
+        let first: BTreeSet<&[Named]> = onward.get(start).into_iter().flatten().copied().collect();
         let grown = iter::successors(Some(first), |known| {
-            let next: BTreeSet<&[String]> =
+            let next: BTreeSet<&[Named]> =
                 known.iter().flat_map(|module| onward.get(*module).into_iter().flatten().copied()).collect();
-            let fresh: Vec<&[String]> = next.difference(known).copied().collect();
+            let fresh: Vec<&[Named]> = next.difference(known).copied().collect();
             fresh.first().map(|_| known.iter().copied().chain(fresh.iter().copied()).collect())
         });
         grown.last().unwrap_or_default()
     }
 
-    fn shown(module: &[String]) -> String {
-        [Written::CRATE].into_iter().chain(module.iter().map(String::as_str)).collect::<Vec<&str>>().join("::")
+    fn shown(module: &[Named]) -> String {
+        [Written::CRATE].into_iter().chain(module.iter().map(Named::read)).collect::<Vec<&str>>().join("::")
     }
 
-    fn cycle(&self, cycle: &BTreeSet<Vec<String>>) -> Option<Finding> {
+    fn cycle(&self, cycle: &BTreeSet<Vec<Named>>) -> Option<Finding> {
         let inside: Vec<(&Edge, &Spot)> =
             self.0.iter().filter(|(edge, _)| cycle.contains(&edge.from) && cycle.contains(&edge.to)).collect();
         let modules: Vec<String> = cycle.iter().map(|module| Edges::shown(module)).collect();

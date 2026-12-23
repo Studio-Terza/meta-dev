@@ -1,20 +1,22 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use pipeline::{Frontier, Measure, Walk, Walked};
 use rayon::prelude::*;
 
 use crate::claims::{Anchor, Claim, Filed, Grain, Item, Kind, Mark, Relation, Trim, Writing, Written};
+use crate::named::Named;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Keying {
     krate: Item,
-    names: Vec<String>,
+    names: Vec<Named>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Scoping {
-    file: String,
-    name: String,
+    file: Named,
+    name: Named,
 }
 
 #[derive(Clone, Debug)]
@@ -43,7 +45,7 @@ struct Following<'held> {
 }
 
 #[derive(Debug, Default)]
-struct Exports(BTreeMap<Item, BTreeSet<String>>);
+struct Exports(BTreeMap<Item, BTreeSet<Named>>);
 
 #[derive(Clone, Debug)]
 struct Bound<'held> {
@@ -65,12 +67,12 @@ struct Scoped(BTreeMap<Scoping, Binding>);
 
 #[derive(Debug, Default)]
 struct Bindings {
-    crated: Crated,
+    crated: Arc<Crated>,
     scoped: Scoped,
 }
 
 #[derive(Debug, Default)]
-struct Paths(BTreeMap<Item, BTreeSet<Vec<String>>>);
+struct Paths(BTreeMap<Item, BTreeSet<Vec<Named>>>);
 
 #[derive(Debug, Default)]
 struct Declared {
@@ -81,7 +83,7 @@ struct Declared {
 #[derive(Debug)]
 pub(crate) struct Resolving {
     bindings: Bindings,
-    declared: Declared,
+    declared: Arc<Declared>,
 }
 
 #[derive(Debug)]
@@ -89,21 +91,21 @@ struct Homes(BTreeMap<Item, Item>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Reached {
-    Inside(Vec<String>),
-    Foreign { krate: String, names: Vec<String> },
+    Inside(Vec<Named>),
+    Foreign { krate: Named, names: Vec<Named> },
 }
 
 #[derive(Clone, Debug)]
 struct Scope {
     rooted: Item,
-    modules: Vec<String>,
-    file: String,
+    modules: Vec<Named>,
+    file: Named,
 }
 
 impl Crated {
     fn bound(&self, scope: &Scope, written: &Written) -> Option<Stepped> {
         let root = scope.rooted.spelled(Grain::Whole).first().cloned()?;
-        let keyed: Vec<String> = [root].into_iter().chain(written.names.iter().cloned()).collect();
+        let keyed: Vec<Named> = [root].into_iter().chain(written.names.iter().cloned()).collect();
         let lengths = (1..=keyed.len()).rev();
         lengths.filter_map(|length| keyed.get(..length).zip(keyed.get(length..))).find_map(|(prefix, tail)| {
             let keying = Keying { krate: scope.rooted.crated(Grain::Whole), names: prefix.to_vec() };
@@ -137,7 +139,7 @@ impl<'held> Frontier for Following<'held> {
 }
 
 impl Binding {
-    fn longer(&self, tail: &[String]) -> Binding {
+    fn longer(&self, tail: &[Named]) -> Binding {
         Binding { scope: self.scope.clone(), written: self.written.longer(tail) }
     }
 }
@@ -150,7 +152,7 @@ impl Bindings {
                 let glob = bound.alias.holds(Mark::UsedWhole);
                 let named = glob.map_or(Some(bound.alias), |_whole| None)?;
                 let keying = Keying { krate: named.crated(Grain::Whole), names: named.spelled(Grain::Whole) };
-                let scoping = Scoping { file: bound.binding.scope.file.clone(), name: named.shown().to_owned() };
+                let scoping = Scoping { file: bound.binding.scope.file.clone(), name: named.naming(Named::clone) };
                 Some((keying, scoping, bound.binding))
             });
             keyed.collect::<Vec<(Keying, Scoping, Binding)>>()
@@ -158,7 +160,7 @@ impl Bindings {
         let bound: Vec<(Keying, Scoping, Binding)> = held.collect();
         let crated = bound.iter().map(|(keying, _scoping, binding)| (keying.clone(), binding.clone())).collect();
         let scoped = bound.iter().map(|(_keying, scoping, binding)| (scoping.clone(), binding.clone())).collect();
-        Bindings { crated: Crated(crated), scoped: Scoped(scoped) }
+        Bindings { crated: Arc::new(Crated(crated)), scoped: Scoped(scoped) }
     }
 
     fn written<'held>(filed: &'held Filed<'_>, own: &'held Scope) -> impl Iterator<Item = Bound<'held>> {
@@ -171,25 +173,25 @@ impl Bindings {
         })
     }
 
-    fn widened(self, globs: Scoped) -> Bindings {
-        let named = globs.0.into_iter().chain(self.scoped.0);
-        Bindings { crated: self.crated, scoped: Scoped(named.collect()) }
+    fn widened(&self, globs: Scoped) -> Bindings {
+        let own = self.scoped.0.iter().map(|(scoping, binding)| (scoping.clone(), binding.clone()));
+        Bindings { crated: Arc::clone(&self.crated), scoped: Scoped(globs.0.into_iter().chain(own).collect()) }
     }
 }
 
 impl Exports {
     fn of(files: &[Filed<'_>]) -> Exports {
         let stated = files.par_iter().flat_map_iter(|filed| filed.claims.stated(Relation::Exports));
-        let held: Vec<BTreeMap<Item, BTreeSet<String>>> = stated
+        let held: Vec<BTreeMap<Item, BTreeSet<Named>>> = stated
             .map(|claim| {
-                let names = BTreeSet::from([claim.object.shown().to_owned()]);
+                let names = BTreeSet::from([claim.object.naming(Named::clone)]);
                 BTreeMap::from([(claim.subject.crated(Grain::Whole), names)])
             })
             .collect();
         Exports(Measure::total(held))
     }
 
-    fn named(&self, krate: &Item) -> impl Iterator<Item = &String> {
+    fn named(&self, krate: &Item) -> impl Iterator<Item = &Named> {
         self.0.get(krate).into_iter().flatten()
     }
 }
@@ -210,7 +212,7 @@ impl Declared {
         Declared { modules: Paths::of(modules), named: Paths::of(named) }
     }
 
-    fn under(&self, scope: &Scope, module: &[String]) -> Vec<Written> {
+    fn under(&self, scope: &Scope, module: &[Named]) -> Vec<Written> {
         let known = self.named.held(scope);
         let inside = known.filter(|path| path.split_last().is_some_and(|(_name, under)| under == module));
         inside.map(|path| Written::of(path.clone(), Writing::Rooted)).collect()
@@ -224,15 +226,15 @@ impl Paths {
         Paths(Measure::total(known))
     }
 
-    fn held(&self, scope: &Scope) -> impl Iterator<Item = &Vec<String>> {
+    fn held(&self, scope: &Scope) -> impl Iterator<Item = &Vec<Named>> {
         self.0.get(&scope.rooted).into_iter().flatten()
     }
 
-    fn reaching(&self, scope: &Scope, names: &[String], floor: usize) -> Option<Vec<String>> {
+    fn reaching(&self, scope: &Scope, names: &[Named], floor: usize) -> Option<Vec<Named>> {
         let known = self.0.get(&scope.rooted)?;
         let lengths = (floor..=names.len()).rev();
         let mut prefixes = lengths.filter_map(|length| names.get(..length));
-        prefixes.find(|prefix| known.contains(*prefix)).map(<[String]>::to_vec)
+        prefixes.find_map(|prefix| known.get(prefix)).cloned()
     }
 }
 
@@ -246,13 +248,14 @@ impl Homes {
 
 impl Resolving {
     pub(crate) fn of(files: &[Filed<'_>]) -> Resolving {
-        let named = Resolving { bindings: Bindings::of(files), declared: Declared::of(files) };
+        let named = Resolving { bindings: Bindings::of(files), declared: Arc::new(Declared::of(files)) };
         let globs = named.globbed(files);
         Resolving { bindings: named.bindings.widened(globs), declared: named.declared }
     }
 
-    pub(crate) fn within(self, bodies: &[Filed<'_>]) -> Resolving {
-        Resolving { bindings: self.bindings.widened(Bindings::of(bodies).scoped), declared: self.declared }
+    pub(crate) fn within(&self, bodies: &[Filed<'_>]) -> Resolving {
+        let bindings = self.bindings.widened(Bindings::of(bodies).scoped);
+        Resolving { bindings, declared: Arc::clone(&self.declared) }
     }
 
     pub(crate) fn stated(&self, filed: &Filed<'_>) -> Vec<Claim> {
@@ -266,7 +269,7 @@ impl Resolving {
     }
 
     fn home(&self, own: &Scope, owner: &Item) -> Option<Item> {
-        let scope = |modules: &[String]| Scope {
+        let scope = |modules: &[Named]| Scope {
             rooted: owner.crated(Grain::Rooted),
             modules: modules.to_vec(),
             file: own.file.clone(),
@@ -317,7 +320,7 @@ impl Resolving {
         let reached = self.reached(scope, written.clone());
         let names: Vec<Written> = match &reached {
             Reached::Foreign { krate, names } => {
-                let whole = Item::krate(krate);
+                let whole = Item::krate(krate.read());
                 let shown = exports.named(&whole);
                 shown
                     .map(|name| {
@@ -328,8 +331,8 @@ impl Resolving {
             }
             Reached::Inside(names) => self.declared.under(scope, names),
         };
-        let shadowed = |name: &String| {
-            let path: Vec<String> = scope.modules.iter().cloned().chain([name.clone()]).collect();
+        let shadowed = |name: &Named| {
+            let path: Vec<Named> = scope.modules.iter().cloned().chain([name.clone()]).collect();
             self.declared.named.reaching(scope, &path, path.len())
         };
         let shown = names.into_iter().filter_map(|reaches| {
@@ -361,7 +364,7 @@ impl Resolving {
 
     fn classified(&self, bound: &Binding) -> Reached {
         let Binding { scope, written } = bound;
-        let foreign = |spelled: &[String]| match spelled.split_first() {
+        let foreign = |spelled: &[Named]| match spelled.split_first() {
             Some((krate, names)) => Reached::Foreign { krate: krate.clone(), names: names.to_vec() },
             None => Reached::Inside(scope.modules.clone()),
         };
@@ -369,7 +372,7 @@ impl Resolving {
             Writing::Global => foreign(&written.names),
             Writing::Rooted => Reached::Inside(written.names.clone()),
             Writing::Below => {
-                let candidate: Vec<String> = scope.modules.iter().chain(&written.names).cloned().collect();
+                let candidate: Vec<Named> = scope.modules.iter().chain(&written.names).cloned().collect();
                 let floor = scope.modules.len() + 1;
                 let inside = self
                     .declared
@@ -392,7 +395,7 @@ impl Resolving {
             Reached::Foreign { krate, names } => {
                 let lone = names.is_empty().then(|| object.kind());
                 let spoken = lone.filter(|kind| matches!(kind, Kind::Type | Kind::Trait));
-                let below = || Item::krate(krate).below(object.kind(), names);
+                let below = || Item::krate(krate.read()).below(object.kind(), names);
                 Some(spoken.map_or_else(below, |kind| Item::preluded(kind, krate)))
             }
         }
@@ -406,7 +409,7 @@ impl Scope {
         let module = held.min_by_key(|module| module.spelled(Grain::Rooted).len());
         let modules = module.map_or_default(|owned| owned.spelled(Grain::Rooted));
         let rooted = module.map_or_else(|| filed.krate(), |owned| owned.crated(Grain::Rooted));
-        Scope { rooted, modules, file: filed.file.read().to_owned() }
+        Scope { rooted, modules, file: filed.file.clone() }
     }
 
     fn of(&self, claim: &Claim) -> Scope {

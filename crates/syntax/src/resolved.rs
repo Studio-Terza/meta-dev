@@ -35,8 +35,8 @@ pub(crate) struct Filing {
 
 #[derive(Debug)]
 struct Stated {
-    file: Id,
-    claim: Claim,
+    claims: Vec<Claim>,
+    named: Vec<Item>,
 }
 
 #[derive(Debug)]
@@ -111,6 +111,34 @@ impl Filing {
     }
 }
 
+impl Stated {
+    fn of(claims: Vec<Claim>) -> Stated {
+        let mut ends: Vec<&Item> = claims.iter().flat_map(|claim| [&claim.subject, &claim.object]).collect();
+        ends.sort_unstable();
+        ends.dedup();
+        let named = ends.into_iter().cloned().collect();
+        Stated { claims, named }
+    }
+
+    fn rows(&self, file: Id, every: &[&Item]) -> impl Iterator<Item = Row> {
+        let ids: Vec<Id> = self.named.iter().map(|item| Stated::id(every, &item)).collect();
+        self.claims.iter().map(move |claim| {
+            let [subject, object] = [&claim.subject, &claim.object].map(|item| {
+                let own: Id = Stated::id(&self.named, item);
+                ids.get(own.0).copied().unwrap_or_else(|| unreachable!("a file numbers each item it names"))
+            });
+            Row { relation: claim.relation, file, subject, object, line: claim.line }
+        })
+    }
+
+    fn id<Known: Ord>(sorted: &[Known], known: &Known) -> Id {
+        match sorted.binary_search(known) {
+            Ok(at) => Id::new(at),
+            Err(_unknown) => unreachable!("every item a row names was interned from that row"),
+        }
+    }
+}
+
 impl Affordances {
     fn of(resolved: &Resolved) -> Affordances {
         let declares = || resolved.stated(Relation::Declares);
@@ -122,7 +150,8 @@ impl Affordances {
             let held = Member { method: row.object, file: row.file, line: row.line };
             BTreeMap::from([(row.subject, vec![held])])
         });
-        let owners: BTreeMap<Id, Vec<Member>> = Measure::total(members);
+        let (owners, fields): (BTreeMap<Id, Vec<Member>>, Fields) =
+            rayon::join(|| Measure::total(members), || Fields::of(resolved));
         let methods: BTreeSet<Id> = owners.values().flatten().map(|member| member.method).collect();
         let grown: Vec<&Row> =
             declares().filter(|row| resolved.item(row.subject).kinded(Kind::Type).is_none()).collect();
@@ -130,9 +159,8 @@ impl Affordances {
             let taken = resolved.item(row.object).marks().is_empty().then_some(row.object)?;
             Some(BTreeMap::from([(row.subject, vec![Taking { taken, file: row.file, line: row.line }])]))
         });
-        let taking = Measure::total(parameters);
-        let edges = Edges::of(resolved, &grown, &methods);
-        Affordances { owners, edges, taking, fields: Fields::of(resolved) }
+        let (taking, edges) = rayon::join(|| Measure::total(parameters), || Edges::of(resolved, &grown, &methods));
+        Affordances { owners, edges, taking, fields }
     }
 }
 
@@ -194,21 +222,14 @@ impl Resolved {
     pub(crate) fn of(files: &[Filed<'_>], resolving: &Resolving, spent: &mut Spent) -> Resolved {
         let filings: Vec<Filing> = files.iter().map(Filing::of).collect();
         let stated: Vec<Stated> = spent.timed(Stage::Resolve, || {
-            let numbered = files.par_iter().enumerate();
-            let held = numbered.flat_map_iter(|(at, filed)| {
-                resolving.stated(filed).into_iter().map(move |claim| Stated { file: Id::new(at), claim })
-            });
-            held.collect()
+            let claimed = files.par_iter().map(|filed| Stated::of(resolving.stated(filed)));
+            claimed.collect()
         });
         let read = spent.timed(Stage::Intern, || {
-            let ends = stated.par_iter().flat_map_iter(|one| [&one.claim.subject, &one.claim.object]);
-            let mut held: Vec<&Item> = ends.collect();
+            let mut held: Vec<&Item> = stated.par_iter().flat_map_iter(|one| &one.named).collect();
             held.par_sort_unstable();
             held.dedup();
-            let interned = stated.par_iter().map(|Stated { file, claim }| {
-                let [subject, object] = [&claim.subject, &claim.object].map(|item| Resolved::id(&held, item));
-                Row { relation: claim.relation, file: *file, subject, object, line: claim.line }
-            });
+            let interned = stated.par_iter().enumerate().flat_map_iter(|(at, one)| one.rows(Id::new(at), &held));
             let mut rows: Vec<Row> = interned.collect();
             let names: Vec<Item> = held.into_iter().cloned().collect();
             rows.par_sort_unstable();
@@ -217,13 +238,6 @@ impl Resolved {
         });
         let affordances = spent.timed(Stage::Afford, || Affordances::of(&read));
         Resolved { affordances, ..read }
-    }
-
-    fn id(names: &[&Item], item: &Item) -> Id {
-        match names.binary_search(&item) {
-            Ok(at) => Id::new(at),
-            Err(_unknown) => unreachable!("every item a row names was interned from that row"),
-        }
     }
 
     pub(crate) fn stated(&self, relation: Relation) -> impl Iterator<Item = &Row> {

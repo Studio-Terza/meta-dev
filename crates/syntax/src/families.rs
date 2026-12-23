@@ -9,6 +9,7 @@ use pipeline::Measure;
 
 use crate::claims::{Grain, Item, Kind, Mark, Step};
 use crate::finding::Line;
+use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -192,8 +193,8 @@ impl<'held> Pipelines<'held> {
         let item = self.graph.item(held);
         let krate = item.crated(Grain::Whole);
         let names = item.spelled(self.rooted(item).map_or(Grain::Whole, |_root| Grain::Rooted));
-        let spelled = [krate.shown().to_owned()].into_iter().chain(names);
-        Spelling::new(spelled.collect::<Vec<String>>().join(Pipelines::JOINT))
+        let spelled = [krate.shown()].into_iter().chain(names.iter().map(Named::read));
+        Spelling::new(spelled.collect::<Vec<&str>>().join(Pipelines::JOINT))
     }
 
     fn rooted<'item>(&self, item: &'item Item) -> Option<&'item Step> {

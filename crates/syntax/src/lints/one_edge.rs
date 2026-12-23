@@ -10,6 +10,7 @@ use crate::lint::{Graph, Lint};
 use crate::model::{
     Alias, Enum, Field, Function, Header, Held, Impl, Leaf, Macro, Module, Signature, Spoken, Struct, Trait, Type,
 };
+use crate::named::Named;
 use crate::resolved::{Id, Member, Resolved, Shaped};
 use crate::source::{Opened, Source};
 use crate::workspace::Package;
@@ -25,7 +26,7 @@ struct Naming {
 #[derive(Clone, Debug)]
 struct Scoped {
     owner: Item,
-    parameters: Vec<String>,
+    parameters: Vec<Named>,
 }
 
 #[derive(Debug)]
@@ -66,7 +67,7 @@ impl OneEdge<'_> {
         let (first, rest) = spelled.split_first()?;
         let marks: Vec<Step> = leaf.borrows.iter().map(|borrowed| Step::Marked(borrowed.mark())).collect();
         let applied = leaf.path.applied().map(|_argument| Mark::Applied);
-        let own = Some(first.as_str()).filter(|written| *written == OneEdge::SELF);
+        let own = Some(first.read()).filter(|written| *written == OneEdge::SELF);
         let grown = scoped.parameters.iter().position(|parameter| parameter == first);
         let bound = own.map(|_own| scoped.owner.clone()).or_else(|| grown.map(Item::parameter));
         let within = bound.map(|held| {
@@ -137,8 +138,8 @@ impl OneEdge<'_> {
         let scoped = &Scoped { owner: owner.clone(), parameters };
         let bounds = self.apart(scoped, &generics.leaves(), generics.line());
         let coloured = within.colour.iter().enumerate().map(|(at, leaf)| match at {
-            0 => Step::of(Kind::Trait, leaf.item.shown()),
-            _argument => Step::of(Kind::Type, leaf.item.shown()),
+            0 => leaf.item.naming(|named| Step::of(Kind::Trait, named)),
+            _argument => leaf.item.naming(|named| Step::of(Kind::Type, named)),
         });
         let name = signature.name();
         let method = owner.stepping(coloured.chain([Step::of(Kind::Term, &name.text())]));

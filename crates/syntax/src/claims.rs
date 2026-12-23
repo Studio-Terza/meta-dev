@@ -6,16 +6,13 @@ use std::sync::Arc;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype_derive::{Measure, Newtype};
+use newtype_derive::Measure;
 
 use crate::finding::Line;
 use crate::model::{Mutability, Receiver, Rooting};
+use crate::named::{Named, Shared};
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-pub(crate) struct Named(String);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kind {
     File,
     Crate,
@@ -31,9 +28,7 @@ pub(crate) enum Kind {
     Meta,
 }
 
-#[derive(
-    strum::IntoStaticStr, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+#[derive(strum::IntoStaticStr, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 #[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Mark {
@@ -63,16 +58,16 @@ pub(crate) enum Mark {
     Prelude,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Step {
     Named { kind: Kind, name: Named },
     Marked(Mark),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Item {
     krate: Named,
-    path: Vec<Step>,
+    path: Shared<[Step]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,23 +83,20 @@ pub(crate) enum Trim {
     Exported,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Writing {
     Rooted,
     Below,
     Global,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Anchor {
     Written(Writing),
     Known,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Relation {
     Declares,
     Exports,
@@ -122,11 +114,11 @@ pub(crate) enum Relation {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Written {
-    pub names: Vec<String>,
+    pub names: Vec<Named>,
     pub writing: Writing,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Claim {
     pub subject: Item,
     pub relation: Relation,
@@ -134,24 +126,18 @@ pub(crate) struct Claim {
     pub line: Line,
 }
 
-#[derive(Measure, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Measure, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Claims {
     held: Vec<Claim>,
 }
 
-impl Named {
-    pub(crate) fn read(&self) -> &str {
-        &self.0
-    }
-}
-
 impl Step {
-    pub(crate) fn of(kind: Kind, name: &str) -> Step {
-        Step::Named { kind, name: Named::new(name.to_owned()) }
+    pub(crate) fn of(kind: Kind, name: &Named) -> Step {
+        Step::Named { kind, name: name.clone() }
     }
 
     pub(crate) fn spot(at: usize) -> Step {
-        Step::of(Kind::Shape, &at.to_string())
+        Step::Named { kind: Kind::Shape, name: Named::from(at.to_string().as_str()) }
     }
 
     pub(crate) fn mark(&self) -> Option<Mark> {
@@ -181,25 +167,32 @@ impl Step {
             Step::Marked(mark) => (*mark).into(),
         }
     }
+
+    fn naming<Made>(&self, made: impl FnOnce(&Named) -> Made) -> Made {
+        match self {
+            Step::Named { name, .. } => made(name),
+            Step::Marked(_mark) => made(&Named::from(self.shown())),
+        }
+    }
 }
 
 impl Item {
     const STANDARD: &'static str = "std";
 
     pub(crate) fn krate(name: &str) -> Item {
-        let spelled = name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
-        Item { krate: Named::new(spelled), path: Vec::new() }
+        let spelled: String = name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect();
+        Item { krate: Named::from(spelled.as_str()), path: iter::empty().collect() }
     }
 
-    pub(crate) fn preluded(kind: Kind, name: &str) -> Item {
+    pub(crate) fn preluded(kind: Kind, name: &Named) -> Item {
         Item::krate(Item::STANDARD).stepping([Step::Marked(Mark::Prelude), Step::of(kind, name)])
     }
 
     pub(crate) fn parameter(at: usize) -> Item {
-        Item::preluded(Kind::Local, &at.to_string())
+        Item::preluded(Kind::Local, &Named::from(at.to_string().as_str()))
     }
 
-    pub(crate) fn below(&self, kind: Kind, path: &[String]) -> Item {
+    pub(crate) fn below(&self, kind: Kind, path: &[Named]) -> Item {
         let within = path.split_last().map(|(last, under)| {
             let steps = under.iter().map(|step| Step::of(Kind::Module, step));
             steps.chain([Step::of(kind, last)]).collect::<Vec<Step>>()
@@ -220,9 +213,9 @@ impl Item {
         Some(self).filter(|item| item.shown() == spelled)
     }
 
-    pub(crate) fn along(&self, path: &[String]) -> Option<Ordering> {
+    pub(crate) fn along(&self, path: &[Named]) -> Option<Ordering> {
         let spelled = iter::once(self.krate.read()).chain(self.path.iter().map(Step::shown));
-        let agreeing = spelled.zip(path).all(|(own, other)| own == other);
+        let agreeing = spelled.zip(path).all(|(own, other)| own == other.read());
         agreeing.then(|| (self.path.len() + 1).cmp(&path.len()))
     }
 
@@ -242,6 +235,13 @@ impl Item {
         self.path.last().map_or_else(|| self.krate.read(), Step::shown)
     }
 
+    pub(crate) fn naming<Made>(&self, made: impl FnOnce(&Named) -> Made) -> Made {
+        match self.path.last() {
+            Some(last) => last.naming(made),
+            None => made(&self.krate),
+        }
+    }
+
     pub(crate) fn steps(&self) -> &[Step] {
         &self.path
     }
@@ -251,7 +251,7 @@ impl Item {
             Grain::Whole => None,
             Grain::Rooted => self.path.first().cloned(),
         };
-        Item { krate: self.krate.clone(), path: Vec::from_iter(kept) }
+        Item { krate: self.krate.clone(), path: kept.into_iter().collect() }
     }
 
     pub(crate) fn sibling<'held>(&self, other: &'held Item) -> Option<&'held Item> {
@@ -297,7 +297,7 @@ impl Item {
         self.path.iter().filter_map(Step::mark).collect()
     }
 
-    pub(crate) fn reaching(&self, root: &str, modules: &[String], within: &[String]) -> Item {
+    pub(crate) fn reaching(&self, root: &Named, modules: &[Named], within: &[Named]) -> Item {
         let rooted = [Step::of(Kind::Module, root)];
         let inside = modules.iter().map(|module| Step::of(Kind::Module, module));
         let named = within.split_last().map_or_default(|(last, earlier)| {
@@ -307,18 +307,18 @@ impl Item {
         Item { krate: self.krate.clone(), path: rooted.into_iter().chain(inside).chain(named).collect() }
     }
 
-    pub(crate) fn inside(&self) -> Vec<String> {
-        let within = self.path.split_first().map_or_default(|(_root, within)| within.to_vec());
-        let modules = within.iter().take_while(|step| step.kinded(Kind::Module).is_some());
-        modules.map(|step| step.shown().to_owned()).collect()
+    pub(crate) fn inside(&self) -> Vec<Named> {
+        let within = self.path.iter().skip(1);
+        let modules = within.take_while(|step| step.kinded(Kind::Module).is_some());
+        modules.map(|step| step.naming(Named::clone)).collect()
     }
 
-    pub(crate) fn spelled(&self, grain: Grain) -> Vec<String> {
+    pub(crate) fn spelled(&self, grain: Grain) -> Vec<Named> {
         let steps = match grain {
-            Grain::Whole => self.path.clone(),
-            Grain::Rooted => self.path.split_first().map_or_default(|(_root, within)| within.to_vec()),
+            Grain::Whole => Some(&*self.path),
+            Grain::Rooted => self.path.get(1..),
         };
-        steps.iter().map(|step| step.shown().to_owned()).collect()
+        steps.into_iter().flatten().map(|step| step.naming(Named::clone)).collect()
     }
 }
 
@@ -327,20 +327,22 @@ impl Written {
     pub(crate) const PARENT: &'static str = "super";
     pub(crate) const OWN: &'static str = "self";
 
-    pub(crate) fn of(names: Vec<String>, writing: Writing) -> Written {
+    pub(crate) fn of(names: Vec<Named>, writing: Writing) -> Written {
         Written { names, writing }
     }
 
-    pub(crate) fn spelling(rooting: Rooting, segments: &[String], from: &[String]) -> Option<Written> {
+    pub(crate) fn spelling(rooting: Rooting, segments: &[Named], from: &[Named]) -> Option<Written> {
         match rooting {
             Rooting::Global => Some(Written::of(segments.to_vec(), Writing::Global)),
             Rooting::Relative => match segments.split_first() {
-                Some((first, rest)) if first == Written::CRATE => Some(Written::of(rest.to_vec(), Writing::Rooted)),
-                Some((first, rest)) if first == Written::OWN => {
+                Some((first, rest)) if first.read() == Written::CRATE => {
+                    Some(Written::of(rest.to_vec(), Writing::Rooted))
+                }
+                Some((first, rest)) if first.read() == Written::OWN => {
                     Some(Written::of(from.iter().chain(rest).cloned().collect(), Writing::Rooted))
                 }
-                Some((first, _)) if first == Written::PARENT => {
-                    let climbed = segments.iter().take_while(|segment| *segment == Written::PARENT).count();
+                Some((first, _)) if first.read() == Written::PARENT => {
+                    let climbed = segments.iter().take_while(|segment| segment.read() == Written::PARENT).count();
                     from.len().checked_sub(climbed).map(|kept| {
                         let base = from.iter().take(kept);
                         let names = base.chain(segments.iter().skip(climbed)).cloned().collect();
@@ -353,7 +355,7 @@ impl Written {
         }
     }
 
-    pub(crate) fn longer(&self, tail: &[String]) -> Written {
+    pub(crate) fn longer(&self, tail: &[Named]) -> Written {
         let names = self.names.iter().chain(tail).cloned().collect();
         Written { names, writing: self.writing }
     }
@@ -484,14 +486,14 @@ impl Claims {
     }
 }
 
-#[derive(Measure, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Measure, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Claimed {
     files: BTreeMap<Named, Claims>,
 }
 
 impl Claimed {
     pub(crate) fn at(file: &Location, claims: Claims) -> Claimed {
-        Claimed { files: BTreeMap::from([(Named::new(file.display().to_string()), claims)]) }
+        Claimed { files: BTreeMap::from([(Named::from(file.display().to_string().as_str()), claims)]) }
     }
 
     pub(crate) fn files(&self) -> impl Iterator<Item = Filed<'_>> {

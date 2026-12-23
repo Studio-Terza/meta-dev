@@ -4,6 +4,7 @@ use crate::finding::Found;
 use crate::hooks::{Descent, Hooks, Node, Nodes};
 use crate::lint::style;
 use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pattern, PatternKind};
+use crate::named::Named;
 
 #[derive(Debug, Default)]
 pub(crate) struct DerivedTables {
@@ -12,16 +13,20 @@ pub(crate) struct DerivedTables {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Variant {
-    owner: String,
-    name: String,
+    owner: Vec<Named>,
+    name: Named,
 }
 
 impl Variant {
     fn of(path: Path<'_>) -> Option<Variant> {
         let spelled = path.spelled();
-        let (last, owner) = spelled.split_last().map(|(last, leading)| (last.clone(), leading.join("::")))?;
-        let capital = last.chars().next().filter(char::is_ascii_uppercase);
-        capital.filter(|_| !owner.is_empty()).map(|_| Variant { owner, name: last })
+        let (name, owner) = spelled.split_last()?;
+        let capital = name.read().chars().next().filter(char::is_ascii_uppercase);
+        capital.filter(|_| !owner.is_empty()).map(|_| Variant { owner: owner.to_vec(), name: name.clone() })
+    }
+
+    fn owned(&self) -> String {
+        self.owner.iter().map(Named::read).collect::<Vec<&str>>().join("::")
     }
 
     fn named(expr: Expr<'_>) -> Option<Variant> {
@@ -43,12 +48,12 @@ impl Variant {
         }
     }
 
-    fn one_enum(variants: &[Variant]) -> Option<&str> {
+    fn one_enum(variants: &[Variant]) -> Option<&Variant> {
         let first = variants.first()?;
         let shared = variants.iter().all(|variant| variant.owner == first.owner);
         let distinct =
             variants.iter().enumerate().all(|(at, variant)| variants.iter().take(at).all(|seen| seen != variant));
-        (variants.len() > 1 && shared && distinct).then_some(first.owner.as_str())
+        (variants.len() > 1 && shared && distinct).then_some(first)
     }
 }
 
@@ -86,7 +91,7 @@ impl DerivedTables {
     fn flagged(at: Expr<'_>, variants: Option<&[Variant]>, shape: &str) -> Option<Found> {
         variants
             .and_then(Variant::one_enum)
-            .map(|named| at.line().found(format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
+            .map(|first| at.line().found(format_args!("{}'s variants {shape}", first.owned()), DerivedTables::FIX))
     }
 }
 
