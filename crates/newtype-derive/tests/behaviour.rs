@@ -4,7 +4,10 @@ use std::str::FromStr;
 use file_ports::Text;
 use json_ports::{Decode, Encode, Json, JsonFailure};
 use newtype::{Checked, Spelled, Stored, Wrapping};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
+use newtype_derive::{
+    Arbitrary, CheckedDeserialize, Deserialize, Display, Measure, Newtype, Parsed, Serialize, Spelled,
+};
+use pipeline::Measure;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::vec;
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
@@ -49,6 +52,17 @@ struct Count(u32);
 
 #[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
 struct Many<Item>(Vec<Item>);
+
+#[derive(Measure, Default, Clone, Debug, PartialEq, Eq)]
+struct Tally {
+    listed: Vec<Edge>,
+    seen: BTreeSet<Edge>,
+    spent: Spent,
+}
+
+#[derive(Measure, Default, Clone, Copy, Debug, PartialEq, Eq)]
+#[measure(saturating)]
+struct Spent(u8);
 
 #[derive(Newtype, Display, Clone, Copy, Debug)]
 struct Shown(u32);
@@ -254,6 +268,15 @@ fn a_derived_spelled_type_is_stored_as_the_word_it_spells() {
     assert_eq!(Spelling::spelled(Kind::Dot), Kind::Dot);
     assert_eq!(Spelling::spelled(Kind::Line), Kind::Line);
     assert_eq!(Spelling::spelled(Kind::Box), Kind::Box);
+}
+
+#[test]
+fn a_derived_measure_joins_field_by_field_and_a_saturating_one_stops_at_its_most() {
+    let one = |held: Edge, spent: u8| Tally { listed: vec![held], seen: BTreeSet::from([held]), spent: Spent(spent) };
+    let joined =
+        Tally { listed: vec![Edge(2), Edge(1)], seen: BTreeSet::from([Edge(1), Edge(2)]), spent: Spent(u8::MAX) };
+    assert_eq!(one(Edge(2), 200).joined(one(Edge(1), 100)), joined);
+    assert_eq!(Tally::total([one(Edge(2), 200), one(Edge(1), 100)]), joined);
 }
 
 #[test]

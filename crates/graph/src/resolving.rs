@@ -160,6 +160,12 @@ impl Written {
     }
 }
 
+impl Keying {
+    fn cut(&self, above: &Keying) -> Keying {
+        Keying { krate: self.krate.clone(), names: self.names.iter().take(above.names.len()).cloned().collect() }
+    }
+}
+
 impl Bound<'_> {
     fn keyed(&self) -> Keyed {
         Keyed::Crated(Keying { krate: self.alias.crated(Grain::Whole), names: self.alias.spelled(Grain::Whole) })
@@ -215,9 +221,7 @@ impl Bindings {
             Keyed::Crated(keying) => Some(keying),
             Keyed::Crossed(_) | Keyed::Landed(_) => None,
         });
-        let within = after.take_while(|keying| {
-            keying.krate == above.krate && keying.names.get(..above.names.len()) == Some(above.names.as_slice())
-        });
+        let within = after.take_while(|keying| keying.cut(&above) == above);
         let direct = within.filter(|keying| matches!(keying.names.get(above.names.len()..), Some([_direct])));
         let rooted = direct.filter_map(|keying| keying.names.split_first());
         rooted.map(|(_root, names)| Written { names: names.to_vec(), writing: Writing::Rooted }).collect()
@@ -233,12 +237,15 @@ impl Declared {
         });
         let (modules, named): (Vec<&Item>, Vec<&Item>) =
             stated.into_iter().flatten().partition(|item| item.kind() == Kind::Module);
-        let filings = files.iter().map(|heard| &heard.filing);
-        let libraries = filings.filter(|filing| filing.compiled.is_some() && filing.module.own == filing.module.root);
+        let libraries = files.iter().filter_map(|heard| {
+            let root = &heard.filing.module.root;
+            let rooted = Scope { rooted: root.clone(), modules: root.spelled(Grain::Rooted) };
+            Some((Named::from(heard.filing.compiled.as_ref()?), rooted))
+        });
         Declared {
             modules: Paths::of(modules.into_iter()),
             named: Paths::of(named.into_iter()),
-            libraries: libraries.map(|filing| (Named::from(&filing.krate), Scope::from(&**filing))).collect(),
+            libraries: libraries.collect(),
         }
     }
 

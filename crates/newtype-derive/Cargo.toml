@@ -18,6 +18,7 @@ expand = { path = "../expand" }
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
+pipeline = { path = "../pipeline" }
 proptest.workspace = true
 serde.workspace = true
 thiserror.workspace = true

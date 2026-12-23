@@ -4,13 +4,14 @@ use std::iter;
 use claims::{Item, Line};
 use file_ports::{Fit, Location, Text};
 use invariants::Ignoring;
+use json_ports::Switch;
 use pipeline::{Frontier, Walk, Walked};
 use toml_ports::Toml;
 
 use super::cargo::{Cargo, Harness, Standing};
 use crate::failure::Unfound;
 use crate::ignored::Ignored;
-use crate::package::{Lacking, Package, Requires, Section, Unopted};
+use crate::package::{Fixed, Lacking, Package, Requires, Section, Unopted};
 use crate::tree::{Manifests, Tree};
 
 #[derive(Debug)]
@@ -41,8 +42,9 @@ impl Manifest {
     pub(crate) fn every(tree: &Tree) -> Result<Vec<Package>, Unfound> {
         let Manifests { inside, above } = tree.manifests();
         let outer = above.into_iter().filter_map(|path| Manifest::of(tree, path).ignoring(Ignored::Unparsed));
-        let enclosing: Vec<Manifest> =
-            outer.filter(|manifest| manifest.cargo.standing() == Standing::Heading).collect();
+        let heading = outer.filter(|manifest| manifest.cargo.standing() == Standing::Heading);
+        let enclosing: BTreeMap<Location, Manifest> =
+            heading.map(|manifest| (manifest.directory.clone(), manifest)).collect();
         let held: BTreeMap<Location, &Location> =
             inside.into_iter().map(|path| (path.parent().unwrap_or_default(), path)).collect();
         let within = |directory: &Location| Manifest::around(directory).any(|around| held.contains_key(&around));
@@ -68,6 +70,7 @@ impl Manifest {
             manifest: shown,
             dependencies: cargo.dependencies(&text),
             proc_macro: cargo.proc_macro(),
+            build_script: Switch::from(tree.text(&directory.join(Fixed::Build)).is_some()),
             claims: cargo.claims(&text),
             expands_with: cargo.local(Requires::Dependencies),
             lacking: Sited { cargo: &cargo, text: &text, directory: &directory, named }.lacking(tree),
@@ -88,9 +91,8 @@ impl Manifest {
         iter::successors(directory.parent(), Location::parent)
     }
 
-    fn placed(&self, enclosing: &[Manifest]) -> Fit {
-        let mut around = Manifest::around(&self.directory);
-        let nearest = around.find_map(|above| enclosing.iter().find(|outer| outer.directory == above));
+    fn placed(&self, enclosing: &BTreeMap<Location, Manifest>) -> Fit {
+        let nearest = Manifest::around(&self.directory).find_map(|above| enclosing.get(&above));
         match (nearest, self.cargo.standing()) {
             (Some(outer), Standing::Joining) => outer.names(&self.directory),
             (None, _) | (Some(_), Standing::Heading) => Fit::Whole,

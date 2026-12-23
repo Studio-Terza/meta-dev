@@ -262,9 +262,13 @@ impl Resolved {
     }
 
     pub fn stated(&self, relation: Relation) -> impl Iterator<Item = &Row> {
-        let first = self.rows.partition_point(|row| row.relation < relation);
-        let past = self.rows.partition_point(|row| row.relation <= relation);
-        self.rows.get(first..past).into_iter().flatten()
+        Resolved::spanning(&self.rows, relation, |row| row.relation).iter()
+    }
+
+    fn spanning<Held, Key: Copy + Ord>(sorted: &[Held], wanted: Key, key: fn(&Held) -> Key) -> &[Held] {
+        let first = sorted.partition_point(|held| key(held) < wanted);
+        let past = sorted.partition_point(|held| key(held) <= wanted);
+        sorted.get(first..past).unwrap_or_default()
     }
 
     #[must_use]
@@ -306,9 +310,7 @@ impl Resolved {
     }
 
     fn below(&self, above: Id) -> &[Slot] {
-        let first = self.affordances.slots.partition_point(|slot| slot.above < above);
-        let past = self.affordances.slots.partition_point(|slot| slot.above <= above);
-        self.affordances.slots.get(first..past).unwrap_or_default()
+        Resolved::spanning(&self.affordances.slots, above, |slot| slot.above)
     }
 
     pub fn bearing(&self, above: Id, worn: Option<Mark>) -> impl Iterator<Item = &Slot> {

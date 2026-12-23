@@ -188,9 +188,9 @@ impl Tree {
 
     pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
         let listed: Vec<NodeId> = reply.listed().ignoring(Ignored::Unpicked)?;
-        let reached: Vec<NodeId> = listed.into_iter().flat_map(|id| self.under(id)).collect();
+        let reached: BTreeSet<NodeId> = listed.into_iter().flat_map(|id| self.under(id)).collect();
         let mut distinct: Vec<&Node> = self.nodes.iter().filter(|node| reached.contains(&node.id)).collect();
-        distinct.sort_by_key(|node| (node.level, reached.iter().position(|id| *id == node.id)));
+        distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
         let said = history.iter().filter(|said| said.made(|uuid, _at, _body| filed.contains(uuid))).cloned().collect();
         Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })

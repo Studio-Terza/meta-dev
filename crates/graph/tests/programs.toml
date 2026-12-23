@@ -236,6 +236,33 @@ fn told(turning: Turning) {}
 '''
 "two/l.rs" = "pub use one::Turning;\n"
 
+[[resolves]]
+gives = [
+  ["one/l.rs", "one::one/l.rs::told::1::far::1", { names = "known" },"type", "one::one/l.rs::net::deep::Far", 5],
+  ["one/l.rs", "one::one/l.rs::told::2::low::1", { names = "known" },"type", "std::prelude::Low", 5],
+  ["one/l.rs", "one::one/l.rs::told::3::apart::1", { names = "known" },"type", "std::prelude::Apart", 5],
+]
+
+[resolves.files]
+"one/l.rs" = '''
+mod net;
+mod other;
+use net::*;
+
+fn told(far: Far, low: Low, apart: Apart) {}
+'''
+"one/net.rs" = '''
+pub use deep::Far;
+pub mod deep {
+    pub use crate::other::Kept as Low;
+    pub struct Far;
+}
+'''
+"one/other.rs" = '''
+pub use crate::net::deep::Far as Apart;
+pub struct Kept;
+'''
+
 [afforded]
 queries = ["select 1"]
 read = ["one/l.rs"]
@@ -296,7 +323,17 @@ receiver = "observed"
 author = "ours"
 line = 18
 spanned = [18, 21]
-given = ["std::result::Result", "one::one/l.rs::Kept", "std::primitive::unit"]
+given = [[["std::result::Result"], [[["one::one/l.rs::Kept"], []], [["std::primitive::unit"], []]]]]
+carried = [
+  "one::observed",
+  "std::result::Result",
+  "one::one/l.rs::Kept",
+  "std::primitive::unit",
+  "one::one/l.rs::Kept",
+  "std::vec::Vec",
+  "std::option::Option",
+  "std::string::String",
+]
 known = ["Result", "unit"]
 shape = { borne = ["one::observed"], taken = [
   { marks = ["returned"], leaves = [
@@ -319,6 +356,8 @@ receiver = "detached"
 author = "ours"
 line = 25
 spanned = [25, 25]
+given = []
+carried = ["one::detached"]
 known = []
 shape = { borne = ["one::detached"], taken = [] }
 
@@ -331,6 +370,8 @@ worn = "std::fmt::Display"
 colour = ["std::fmt::Display"]
 line = 29
 spanned = [29, 29]
+given = []
+carried = ["one::consumed", "std::option::Option", "std::primitive::u8"]
 known = []
 shape = { borne = ["one::consumed"], taken = [
   { marks = [], leaves = [[[], ["std::option::Option"]], [[], ["std::primitive::u8"]]] },
@@ -345,6 +386,8 @@ worn = "one::one/l.rs::Own"
 colour = ["one::one/l.rs::Own", "std::prelude::1"]
 line = 33
 spanned = [33, 33]
+given = []
+carried = ["one::transitioned", "std::prelude::1"]
 known = []
 shape = { borne = ["one::transitioned"], taken = [{ marks = [], leaves = [[[], ["std::prelude::1"]]] }] }
 

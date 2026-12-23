@@ -52,7 +52,7 @@ impl Split {
         let below = edges.reachable(&touching);
         let stray = types.iter().filter(|(module, _count)| {
             let reaching = edges.reachable([*module]).into_iter().any(|reached| touching.contains(reached));
-            reaching && !touching.contains(*module) && !below.contains(*module)
+            reaching && !below.contains(*module)
         });
         let (modules, standing): (Vec<&Vec<Named>>, Vec<Count>) = stray.unzip();
         let within = types.iter().filter(|(module, _count)| touching.contains(*module));

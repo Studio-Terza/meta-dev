@@ -123,6 +123,7 @@ pub struct Package {
     pub directory: Location,
     pub manifest: Arc<Location>,
     pub proc_macro: Switch,
+    pub build_script: Switch,
     pub expands_with: Vec<Text>,
     pub declared: Vec<Target>,
     pub name: Text,

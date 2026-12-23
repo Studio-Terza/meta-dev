@@ -67,9 +67,12 @@ impl Crossings<'_> {
             let steps = [Text::told(&Known::Crate)].into_iter().chain(module.iter().map(Text::from));
             Joint::Path.joining(steps)
         };
-        let closing = |edge: &Crossing| cycle.contains(&&edge.from) && cycle.contains(&&edge.to);
-        let first = self.0.iter().filter_map(|(edge, spots)| Some((edge, spots.first()?)));
-        let inside = || first.clone().filter(|(edge, _spot)| closing(edge));
+        let between = |module: &&Vec<Named>| {
+            let from = Vec::clone(module);
+            cycle.iter().map(move |to| Crossing { from: from.clone(), to: Vec::clone(to) })
+        };
+        let closing = || cycle.iter().flat_map(between).filter_map(|edge| self.0.get_key_value(&edge));
+        let inside = || closing().filter_map(|(edge, spots)| Some((edge, spots.first()?)));
         let uses = inside().map(|(edge, spot)| Naming::Edge {
             from: shown(&edge.from),
             to: shown(&edge.to),

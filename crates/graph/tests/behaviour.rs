@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 
 use claims::{Anchor, Claim, Filing, Grain, Item, Kind, Line, Mark, Named, Relation, Step};
 use file_ports::{Joint, Location, Text};
-use graph::{Author, Id, Member, Program, Queries, Resolved, Shaped, Slot};
+use graph::{Author, Id, Member, Program, Queries, Resolved, Shaped, Slot, Typed};
 use syntax::{Read, Reader};
 use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
@@ -68,10 +68,14 @@ struct Method {
     colour: Option<Vec<Pathed>>,
     line: Line,
     spanned: RangeInclusive<Line>,
-    given: Option<Vec<Pathed>>,
+    given: Vec<Worded>,
     known: Vec<Text>,
     shape: Shaped<Pathed>,
+    carried: Vec<Pathed>,
 }
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+struct Worded(Vec<Pathed>, Vec<Worded>);
 
 #[derive(Debug, serde::Deserialize)]
 struct Placed {
@@ -148,10 +152,18 @@ impl Method {
             colour: graph.colour(method).map(|colour| Pathed::every(graph, colour)),
             line: member.line,
             spanned: graph.spanned(member),
-            given: given.map(|slot| Pathed::every(graph, slot.named())),
+            given: given.into_iter().flat_map(|slot| &slot.written).map(|typed| Worded::of(graph, typed)).collect(),
             known: types.filter_map(|typed| typed.known(graph)).map(|known| Text::told(&known)).collect(),
             shape: graph.shaped(method).mapped(&|id| Pathed::from(graph.item(*id))),
+            carried: Pathed::every(graph, graph.shaped(method).held().copied()),
         }
+    }
+}
+
+impl Worded {
+    fn of(graph: &Resolved, typed: &Typed) -> Worded {
+        let within = typed.within.iter().map(|inner| Worded::of(graph, inner));
+        Worded(Pathed::every(graph, typed.leaf.held.iter().copied()), within.collect())
     }
 }
 

@@ -4,6 +4,7 @@ use std::io;
 use claims::{Item, Line};
 use file_ports::{Bytes, Location, Part, Text};
 use json_derive::Ours;
+use json_ports::Switch;
 use test_failure::{Exit, Failed, Passed};
 use toml_derive::Configured;
 use toml_ports::Configured;
@@ -88,6 +89,7 @@ struct Told {
     manifest: Location,
     charter: Charter,
     stage: Stage,
+    build_script: Switch,
     over: Vec<Text>,
     dependencies: BTreeSet<Stated>,
     claims: Vec<Owned>,
@@ -164,6 +166,7 @@ impl Told {
             manifest: Location::clone(&package.manifest),
             charter: package.charter(),
             stage: package.stage(&found.packages),
+            build_script: package.build_script,
             over: package.built_over().map(|krate| Text::from(&krate)).collect(),
             dependencies: package.dependencies.iter().map(Stated::from).collect(),
             claims: package.claims.iter().map(Owned::from).collect(),

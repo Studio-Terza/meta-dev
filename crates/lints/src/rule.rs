@@ -71,7 +71,7 @@ pub enum Rule {
     NoSpills,
     #[strum(to_string = "a check parses: no affordance gives back the type it was given behind an Option or a Result")]
     ParsedValues,
-    #[strum(to_string = "every Rust source is reached by a target, or is data a derive names")]
+    #[strum(to_string = "every Rust source is reached by a target, or is data a derive names and the build tracks")]
     UnreadSources,
     #[strum(to_string = "every lib and bin target opts out of test, doctest and bench")]
     TargetOptouts,

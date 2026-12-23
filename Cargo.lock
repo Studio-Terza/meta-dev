@@ -1109,6 +1109,7 @@ dependencies = [
  "file-ports",
  "json-ports",
  "newtype",
+ "pipeline",
  "proptest",
  "serde",
  "thiserror",

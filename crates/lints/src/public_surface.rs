@@ -102,8 +102,7 @@ impl<'held> Exports<'held> {
             shows.then(|| Export { module: above.node(Trim::Unmarked), above, item, row })
         });
         let every: Vec<Export<'held>> = shown.collect();
-        let deeper = every.iter().filter(|export| export.item.kind() == Kind::Module);
-        let modules = Edges::total(deeper.map(|export| Edges::edge(export.module, export.item)));
+        let modules = Edges::total(every.iter().map(|export| Edges::edge(export.module, export.item)));
         let named = every.iter().filter(|export| !export.above.marks().contains(&Mark::UsedWhole));
         let within = Measure::total(named.map(|export| BTreeMap::from([(export.module, vec![*export])])));
         Exports { graph, within, modules, items: every.iter().map(|export| export.item).collect() }
@@ -119,22 +118,28 @@ impl<'held> Faces<'held> {
     fn of(exports: &Exports<'held>) -> Faces<'held> {
         let graph = exports.graph;
         let shown: BTreeSet<Id> = graph.stated(Relation::Exports).map(|row| row.object).collect();
-        let hidden = move |slot: &&Slot| {
-            let within = graph.item(slot.held).mark() == Some(Mark::Held);
-            let acting = graph.item(slot.above).kind() == Kind::Term;
-            (within && !shown.contains(&slot.held)) || (acting && !shown.contains(&slot.above))
+        let visible = move |slot: &&Slot| {
+            let hiding = match (graph.item(slot.held).mark(), graph.item(slot.above).kind()) {
+                (Some(Mark::Held), _) => Some(slot.held),
+                (_, Kind::Term) => Some(slot.above),
+                _worn => None,
+            };
+            hiding.is_none_or(|item| shown.contains(&item))
         };
         let declares = graph.stated(Relation::Declares).map(|row| graph.item(row.object));
         let every = declares.filter(|item| matches!(item.kind(), Kind::Type | Kind::Trait | Kind::Term));
         let local: BTreeSet<Node<'held>> = every.map(|item| item.node(Trim::Unmarked)).collect();
         let node = |end: Id| graph.item(end).node(Trim::Declared);
-        let faced = graph.slots().iter().filter(move |slot| !hidden(slot)).flat_map(move |slot| {
+        let faced = graph.slots().iter().filter(visible).flat_map(move |slot| {
             let owner = node(slot.above);
-            let worn = || graph.worn(slot.above).map(|colour| colour.node(Trim::Declared));
-            let housed = owner.kin(graph.filing(slot.file).krate.node(Trim::Unmarked)) == Kin::Own;
-            let facing = if housed && local.contains(&owner) { Some(owner) } else { worn() };
-            let beside = slot.named().filter_map(|held| Some((facing?, node(held))));
-            beside.filter(|(face, reached)| face.kin(*reached) == Kin::Own).collect::<Vec<_>>()
+            let krate = graph.filing(slot.file).krate.node(Trim::Unmarked);
+            let facing = match (owner.kin(krate), local.get(&owner)) {
+                (Kin::Own, Some(own)) => Some(*own),
+                (Kin::Own, None) | (Kin::Foreign, _) => {
+                    graph.worn(slot.above).map(|colour| colour.node(Trim::Declared))
+                }
+            };
+            slot.named().filter_map(|held| Some((facing?, node(held)))).collect::<Vec<_>>()
         });
         let once: BTreeSet<(Node<'held>, Node<'held>)> = faced.collect();
         let homes = exports.within.values().flatten().map(|export| (export.item, export.module));
@@ -174,14 +179,13 @@ impl<'held> PublicSurface<'held> {
         let users = Users::of(program, &exports);
         let faces = Faces::of(&exports);
         let surface = PublicSurface { graph, exports, users, faces };
-        let libraries = graph.read().filter(|filing| filing.compiled.is_some());
-        let roots = libraries.filter(|filing| filing.module.own == filing.module.root);
-        roots.flat_map(|filing| surface.unused(filing)).collect()
+        let compiled = graph.read().filter_map(|filing| Some((filing.compiled.as_ref()?, &filing.module.root)));
+        let libraries: BTreeSet<(&Item, &Item)> = compiled.collect();
+        libraries.into_iter().flat_map(|(krate, root)| surface.unused(krate, root)).collect()
     }
 
-    fn unused(&self, filing: &'held Filing) -> Vec<Finding> {
-        let krate = &filing.krate;
-        let exported = self.exports.below(filing.module.root.node(Trim::Unmarked));
+    fn unused(&self, krate: &Item, root: &'held Item) -> Vec<Finding> {
+        let exported = self.exports.below(root.node(Trim::Unmarked));
         let users = exported.iter().flat_map(|export| {
             let named = self.users.0.get(&export.item).into_iter().flatten();
             named.filter_map(|user| Some((&export.item, user.reading(krate)?)))

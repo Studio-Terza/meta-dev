@@ -34,7 +34,7 @@ impl Kept {
     fn spelled(&self) -> Result<Kept, &str> {}
     fn present(&self) -> Option<()> {}
     fn refused(&self) -> Option<Refusal> {}
-    fn paired(&self) -> Option<(Kept, Refusal)> {}
+    fn paired(&self) -> Option<(Kept, Kept)> {}
     fn filled(&self, into: &mut Vec<Kept>) {}
     fn written(&self) -> std::io::Result<()> {}
     fn shown(&self) -> std::fmt::Result {}
@@ -194,10 +194,12 @@ impl From<Word> for Pair {
 fn free() -> Word {
     Word::told("a")
 }
+struct Sized([Word; 4]);
+struct Both([Word; 4], Word);
 '''
 [cases.flagged.written_leaves]
 "one/src/lib.rs" = [4, 7, 10, 13, 19]
-"file-ports/src/lib.rs" = [11, 14, 19]
+"file-ports/src/lib.rs" = [11, 14, 19, 31]
 
 [[cases]]
 [cases.files]
@@ -615,6 +617,42 @@ struct Held(std::fs::File);
 [package]
 name = "one"
 
+[package.metadata.port.owns]
+protocols = ["std::fs::File"]
+'''
+"two/Cargo.toml" = '''
+[package]
+name = "two"
+
+[package.metadata.port.owns]
+protocols = ["std::net"]
+'''
+"one/src/lib.rs" = '''
+struct Held(std::fs::File);
+'''
+"two/src/lib.rs" = '''
+struct Held(std::net::TcpStream);
+'''
+"file-ports/src/lib.rs" = '''
+struct Held(std::fs::Metadata);
+'''
+"mark/src/lib.rs" = '''
+use std as base;
+use std::*;
+struct Held;
+'''
+[cases.flagged.port_claims]
+"one/Cargo.toml" = [5]
+"file-ports/Cargo.toml" = [5]
+"one/src/lib.rs" = [1]
+"mark/src/lib.rs" = [2]
+
+[[cases]]
+[cases.files]
+"one/Cargo.toml" = '''
+[package]
+name = "one"
+
 [dependencies]
 serde = "1"
 toml = "1"
@@ -662,11 +700,19 @@ struct Quoted(quote::Tokens);
 [cases.files]
 "one/src/lib.rs" = '''
 mod inner;
-pub use inner::{Below, Lonely, Told, Unused, Used};
+pub use inner::Below;
+pub use inner::Lonely;
+pub use inner::Told;
+pub use inner::Unused;
+pub use inner::Used;
+pub mod bare;
 pub mod whole;
 pub struct Rooted;
 pub struct Tried;
 pub struct Quoted;
+pub trait Coded {}
+pub trait Stored {}
+impl<Value: Coded> Stored for Value {}
 '''
 "one/src/inner.rs" = '''
 pub struct Used {
@@ -682,6 +728,9 @@ impl Used {
     fn hidden(&self) -> Unused {}
 }
 '''
+"one/src/bare.rs" = '''
+pub struct Unnamed;
+'''
 "one/src/whole.rs" = '''
 pub struct Globbed;
 '''
@@ -693,8 +742,10 @@ use one::Tried;
 '''
 "two/src/lib.rs" = '''
 use one::inner::Used;
+use one::bare;
 use one::whole::*;
 struct Held(one::Used);
+impl one::Stored for Held {}
 impl Held {
     fn quoted(&self) -> Tokens {
         quote::quote!(::one::Quoted)
@@ -702,7 +753,8 @@ impl Held {
 }
 '''
 [cases.flagged.public_surface]
-"one/src/lib.rs" = [2]
+"one/src/lib.rs" = [3, 5]
+"one/src/bare.rs" = [1]
 
 [[cases]]
 [cases.files]
@@ -937,8 +989,17 @@ struct Held;
 "one/tests/.other/held.rs" = '''
 struct Held;
 '''
+"two/build.rs" = '''
+fn main() {}
+'''
+"two/tests/story.rs" = '''
+#[derive(Embedded)]
+#[embedded("told.txt")]
+struct Data;
+'''
 [cases.flagged.unread_sources]
 "one/src/stray.rs" = [1]
+"one/tests/story.rs" = [2]
 "one/tests/.other/held.rs" = [1]
 
 [listed]

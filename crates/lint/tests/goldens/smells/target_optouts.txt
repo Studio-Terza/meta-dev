@@ -1,7 +1,7 @@
 Failed
 --- out
 --- err
-every Rust source is reached by a target, or is data a derive names:
+every Rust source is reached by a target, or is data a derive names and the build tracks:
 binned/src/bin/.hidden/main.rs:1: no target reaches this source, so no lint reads it; declare the module, give its package a target or a place in the workspace, or delete it; a derive names the sources that are data
 every lib and bin target opts out of test, doctest and bench:
 bare/Cargo.toml:1: src/lib.rs is built with no [lib] section; declare the target with test = false, doctest = false and bench = false
