@@ -3,6 +3,11 @@ Violations
 --- err
 comments are not allowed in this repository:
 app/checks/odd.rs:1: comment; delete it and say the same in the names of the code
+app/src/elsewhere.rs:1: comment; delete it and say the same in the names of the code
+app/src/outer/nested.rs:1: comment; delete it and say the same in the names of the code
+libs/one/src/lib.rs:1: comment; delete it and say the same in the names of the code
+shared/src/lib.rs:1: comment; delete it and say the same in the names of the code
+wild/src/lib.rs:1: comment; delete it and say the same in the names of the code
 every lib and bin target opts out of test, doctest and bench:
 app/Cargo.toml:1: src/bin/deep/main.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false
 app/Cargo.toml:1: src/bin/one.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false

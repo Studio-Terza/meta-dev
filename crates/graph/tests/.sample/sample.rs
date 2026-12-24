@@ -95,9 +95,10 @@ impl Hub {
     pub fn inline<Value: Inline>(&self) -> Value {
         loop {}
     }
-    pub fn wherein<Value, Unasked: Ignored>(&self, _: Unasked) -> Value
+    pub fn wherein<Value, Unasked>(&self, _: Unasked) -> Value
     where
         Value: Wherein,
+        Unasked: Ignored,
         Pair<Unasked>: Ignored,
     {
         loop {}

@@ -56,11 +56,7 @@ impl Shape {
         let first = last.types().next();
         let unit = first.filter(|argument| argument.tuple().is_some_and(|tuple| tuple.width() == 0));
         let wrapping = Some(last.name()).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
-        let nested = wrapping
-            .and(first)
-            .and_then(Type::last)
-            .filter(|inner| [Shape::FLAG, Shape::RESULT, Shape::OPTION].iter().any(|outcome| inner.name() == outcome));
-        Read { unit, nested }
+        Read { unit, nested: wrapping.and(first).and_then(Type::last) }
     }
 }
 

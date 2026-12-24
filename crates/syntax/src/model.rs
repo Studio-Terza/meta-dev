@@ -527,7 +527,6 @@ impl<'node> Head<'node> {
             syn::Item::Static(declared) => Some((&declared.attrs, &declared.vis)),
             syn::Item::Struct(declared) => Some((&declared.attrs, &declared.vis)),
             syn::Item::Trait(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::TraitAlias(declared) => Some((&declared.attrs, &declared.vis)),
             syn::Item::Type(declared) => Some((&declared.attrs, &declared.vis)),
             syn::Item::Union(declared) => Some((&declared.attrs, &declared.vis)),
             syn::Item::Use(import) => Some((&import.attrs, &import.vis)),
