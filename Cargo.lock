@@ -609,6 +609,7 @@ dependencies = [
  "json-ports",
  "petgraph",
  "rustdoc-types",
+ "test-failure",
  "thiserror",
 ]
 
@@ -1369,7 +1370,6 @@ dependencies = [
  "newtype-derive",
  "pipeline",
  "proc-macro2",
- "quote",
  "ra-ap-rustc_lexer",
  "rayon",
  "serde",

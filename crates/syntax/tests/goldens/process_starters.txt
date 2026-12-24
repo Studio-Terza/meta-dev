@@ -23,11 +23,3 @@ tests/spawns.rs:12: starts a std::process::Command; move it behind a port: a cra
 tests/spawns.rs:13: starts a std::process::Command; move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command
 test budget:
 Cargo.toml:1: 14 of 49 lines are tests, at most 18% may be; cut test lines or test through fewer, table-driven cases
-a crate exports exactly what another crate uses:
-src/lib.rs:1: imported is exported but no other crate names it; export it when a user appears
-src/lib.rs:2: qualified is exported but no other crate names it; export it when a user appears
-src/lib.rs:3: renamed is exported but no other crate names it; export it when a user appears
-src/lib.rs:4: built_only is exported but no other crate names it; export it when a user appears
-src/lib.rs:5: other_command is exported but no other crate names it; export it when a user appears
-src/lib.rs:6: ports is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: selfed is exported but no other crate names it; export it when a user appears

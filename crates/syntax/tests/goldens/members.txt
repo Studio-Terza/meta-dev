@@ -3,18 +3,6 @@ Violations
 --- err
 comments are not allowed in this repository:
 app/checks/odd.rs:1: comment; delete it and say the same in the names of the code
-a crate exports exactly what another crate uses:
-app/src/elsewhere.rs:1: Elsewhere is exported but no other crate names it; export it when a user appears
-app/src/lib.rs:1: thing is exported but no other crate names it; export it when a user appears
-app/src/lib.rs:3: outer is exported but no other crate names it; export it when a user appears
-app/src/lib.rs:4: nested is exported but no other crate names it; export it when a user appears
-app/src/lib.rs:7: App is exported but no other crate names it; export it when a user appears
-app/src/outer/nested.rs:1: Nested is exported but no other crate names it; export it when a user appears
-app/src/thing.rs:2: other is exported but no other crate names it; export it when a user appears
-app/src/thing.rs:4: Thing is exported but no other crate names it; export it when a user appears
-libs/one/src/lib.rs:1: Listed is exported but no other crate names it; export it when a user appears
-shared/src/lib.rs:1: Depended is exported but no other crate names it; export it when a user appears
-wild/src/lib.rs:1: Starred is exported but no other crate names it; export it when a user appears
 every lib and bin target opts out of test, doctest and bench:
 app/Cargo.toml:1: src/bin/deep/main.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false
 app/Cargo.toml:1: src/bin/one.rs is built with no [[bin]] section; declare the target with test = false, doctest = false and bench = false

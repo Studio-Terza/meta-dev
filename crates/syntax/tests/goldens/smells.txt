@@ -32,15 +32,3 @@ no dyn: every type is known at compile time, so code takes a generic, returns im
 src/held.rs:3: dyn trait object; take a generic, return impl Trait, or list the known types in an enum
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/kinds.rs:23: type Alias renames a type; name the type itself, or make the alias a newtype
-a crate exports exactly what another crate uses:
-src/lib.rs:6: Held is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Alias is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Both is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: COUNT is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Choice is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: LIMIT is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Plainer is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: Shaped is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: chosen is exported but no other crate names it; export it when a user appears
-src/lib.rs:7: inner is exported but no other crate names it; export it when a user appears
-src/lib.rs:8: Plain is exported but no other crate names it; export it when a user appears

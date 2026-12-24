@@ -2,27 +2,10 @@ use std::sync::Arc;
 
 use pipeline::Measure;
 
-use crate::afforded::Afforded;
-use crate::claims::Claims;
 use crate::finding::{Finding, Findings};
 use crate::hooks::Hooks;
 use crate::source::Source;
 use crate::workspace::Package;
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Judge {
-    reads: for<'held, 'named> fn(&'held Afforded<'held>, &'named [Arc<Package>]) -> Vec<Finding>,
-}
-
-impl Judge {
-    pub(crate) fn reading(reads: fn(&Afforded<'_>, &[Arc<Package>]) -> Vec<Finding>) -> Judge {
-        Judge { reads }
-    }
-
-    pub(crate) fn judged(self, afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding> {
-        (self.reads)(afforded, packages)
-    }
-}
 
 pub(crate) trait Lint<'file>: Hooks + Sized {
     const HEADLINE: &'static str;
@@ -34,12 +17,6 @@ pub(crate) trait Telling<'file>: Lint<'file> {
     type Fact: Measure + Send;
 
     fn fact(self, source: &'file Source) -> Self::Fact;
-}
-
-pub(crate) trait Graph<'file>: Lint<'file> {
-    fn claimed(&self, source: &'file Source) -> Claims;
-
-    fn judged(afforded: &Afforded<'_>, packages: &[Arc<Package>]) -> Vec<Finding>;
 }
 
 pub(crate) trait Fact: Measure + Send {

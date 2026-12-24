@@ -1,29 +1,17 @@
 use std::sync::Arc;
 
-use file_ports::{Location, Naming};
+use file_ports::Location;
 use invariants::Ignoring;
 
-use crate::claims::{Item, Kind, Read};
 use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::model::Reach;
-use crate::workspace::{Built, Charter, CrateKind, Folder, Package};
+use crate::workspace::{Charter, CrateKind, Folder, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
     Shipped,
     Tests,
     Elsewhere,
-}
-
-impl Place {
-    pub(crate) fn read(self) -> Read {
-        match self {
-            Place::Shipped => Read::Shipped,
-            Place::Tests => Read::Tests,
-            Place::Elsewhere => Read::Elsewhere,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,10 +26,8 @@ struct Situated {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ModulePath {
-    root: Arc<Location>,
     names: Vec<String>,
     gate: Gate,
-    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -52,7 +38,6 @@ pub(crate) struct Source {
     package: Arc<Package>,
     situated: Situated,
     module: ModulePath,
-    reached: CrateKind,
 }
 
 impl Situated {
@@ -72,25 +57,16 @@ impl Situated {
 }
 
 impl ModulePath {
-    pub(crate) fn root(root: Arc<Location>) -> ModulePath {
-        ModulePath { root, names: Vec::new(), gate: Gate::Entered, reach: Reach::Exported }
+    pub(crate) fn root() -> ModulePath {
+        ModulePath { names: Vec::new(), gate: Gate::Entered }
     }
 
-    pub(crate) fn child(&self, below: impl IntoIterator<Item = String>, gate: Gate, reach: Reach) -> ModulePath {
-        let names = self.names.iter().cloned().chain(below).collect();
-        ModulePath { root: Arc::clone(&self.root), names, gate, reach }
-    }
-
-    pub(crate) fn reach(&self) -> Reach {
-        self.reach
+    pub(crate) fn child(&self, below: impl IntoIterator<Item = String>, gate: Gate) -> ModulePath {
+        ModulePath { names: self.names.iter().cloned().chain(below).collect(), gate }
     }
 
     pub(crate) fn gate(&self) -> Gate {
         self.gate
-    }
-
-    pub(crate) fn rooted(&self, kind: Kind, krate: &str, within: &[String]) -> Item {
-        Item::rooted(kind, krate, &self.root, within)
     }
 
     pub(crate) fn names(&self) -> &[String] {
@@ -99,8 +75,6 @@ impl ModulePath {
 }
 
 impl Source {
-    const MAIN: &'static str = "main.rs";
-
     pub(crate) fn new(
         package: Arc<Package>,
         real: Arc<Location>,
@@ -110,7 +84,7 @@ impl Source {
         text: String,
     ) -> Source {
         let situated = Situated::of(&package, &real, reached);
-        Source { real, shown, text, package, situated, module, reached }
+        Source { real, shown, text, package, situated, module }
     }
 
     pub(crate) fn module(&self) -> &ModulePath {
@@ -143,19 +117,6 @@ impl Source {
             CrateKind::Tests => Place::Tests,
             CrateKind::Examples | CrateKind::Benches => Place::Elsewhere,
         }
-    }
-
-    pub(crate) fn program_root(&self) -> Option<&Location> {
-        let main = self.real.name(Naming::Whole).filter(|name| *name == Source::MAIN);
-        let binary = main.filter(|_main| self.reached == CrateKind::Binary).map(|_main| &*self.real);
-        let root = self.module.names.is_empty().then_some(&*self.real);
-        let expander =
-            root.filter(|_root| self.reached == CrateKind::Library && self.package.built() == Built::ProcMacro);
-        binary.or(expander)
-    }
-
-    pub(crate) fn own_crate(&self) -> Option<String> {
-        (self.place() == Place::Shipped && self.reached != CrateKind::Binary).then(|| self.package.crate_name())
     }
 
     pub(crate) fn ported(&self) -> Option<Ported> {

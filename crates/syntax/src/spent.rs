@@ -37,23 +37,11 @@ pub(crate) enum Stage {
     Parse,
     #[strum(message = "walk each file's tree once through every lint and the test budget")]
     Visit,
-    #[strum(message = "state each file's claims and facts from what the walk saw")]
+    #[strum(message = "state each file's facts from what the walk saw")]
     Claim,
-    #[strum(message = "build the items and claims each graph lint states about a file")]
-    State,
     #[strum(message = "join what every file claimed into one reading")]
     Gather,
-    #[strum(message = "the imports, exports and declarations every name resolves against")]
-    Read,
-    #[strum(message = "resolve each claim's written path to the item it reaches")]
-    Resolve,
-    #[strum(message = "give every item one identity and index the graph by relation")]
-    Intern,
-    #[strum(message = "read every type's affordances off the graph, once for every judge")]
-    Afford,
-    #[strum(message = "read the claims every graph lint states")]
-    Judge,
-    #[strum(message = "join the graph lints' facts")]
+    #[strum(message = "judge the lints' joined facts")]
     Reduce,
 }
 

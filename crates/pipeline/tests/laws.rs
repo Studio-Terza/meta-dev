@@ -41,18 +41,11 @@ fn a_graph_says_its_nodes_what_each_reaches_and_which_nodes_share_a_neighbourhoo
 }
 
 #[test]
-fn a_tree_of_parents_names_every_ancestor_and_every_node_a_start_reaches() -> Result<ExitCode, Failed> {
+fn a_tree_of_parents_names_every_ancestor() -> Result<ExitCode, Failed> {
     let parents: Edges<u8, u8> = Measure::total([Edges::edge(4, 2), Edges::edge(2, 1), Edges::edge(3, 1)]);
-    let reached = |start: u8| {
-        let known = parents.reachable([&start]);
-        known.into_iter().copied().collect::<Vec<u8>>()
-    };
     Passed::all([
         Passed::equal(&parents.ancestors(&4).into_iter().copied().collect::<Vec<u8>>(), &vec![2, 1]),
         Passed::equal(&parents.ancestors(&1).into_iter().copied().collect::<Vec<u8>>(), &Vec::new()),
-        Passed::equal(&reached(4), &vec![1, 2, 4]),
-        Passed::equal(&reached(1), &vec![1]),
-        Passed::equal(&reached(9), &vec![9]),
     ])
 }
 

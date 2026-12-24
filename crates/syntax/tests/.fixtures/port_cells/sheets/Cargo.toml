@@ -1,7 +1,0 @@
-[package]
-name = "sheets"
-
-[lib]
-test = false
-doctest = false
-bench = false

@@ -27,5 +27,8 @@ petgraph = "0.8.3"
 rustdoc-types = "0.61.0"
 thiserror.workspace = true
 
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
 [lints]
 workspace = true

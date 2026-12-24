@@ -1,0 +1,172 @@
+#![no_std]
+
+pub struct Hub;
+pub struct Plain;
+pub struct Argued;
+pub struct Dynamic;
+pub struct Yielded;
+pub struct Taken;
+pub struct Given;
+pub struct Called;
+pub struct Answered;
+pub struct Paired;
+pub struct Sliced;
+pub struct Arrayed;
+pub struct Pointed;
+pub struct Borrowed;
+pub struct Made;
+pub struct Other;
+pub struct Near;
+pub struct Far;
+pub struct Listed;
+pub struct Lent;
+pub struct Held<'held, Value, const SIZE: usize>(pub &'held [Value; SIZE]);
+pub struct Pair<Value>(pub Value);
+pub enum Choice {
+    One,
+    Two,
+}
+
+pub trait Acted<Value> {
+    fn acted(&self) -> Value;
+}
+pub trait Limited {}
+pub trait Inline {}
+pub trait Wherein {}
+pub trait Outer {}
+pub trait Outlived {}
+pub trait Super {}
+pub trait Promised {}
+pub trait Ignored {}
+pub trait Same<Value> {}
+pub trait Way<Value> {}
+pub trait Sub: Super {
+    fn above(&self) -> Choice;
+}
+pub trait Worn {
+    fn worn(&self) -> Choice;
+}
+pub trait Make {
+    type Spare: Ignored;
+    type Made: Promised;
+    fn make(self) -> Self::Made;
+}
+
+impl Hub {
+    pub fn plain(&self) -> Plain {
+        loop {}
+    }
+    pub fn argued(&self) -> Option<Argued> {
+        loop {}
+    }
+    pub fn held(&self) -> Held<'_, Near, 3> {
+        loop {}
+    }
+    pub fn dynamic(&self) -> &dyn Acted<Dynamic> {
+        loop {}
+    }
+    pub fn yielded(&self) -> impl Iterator<Item = Yielded> {
+        core::iter::empty()
+    }
+    pub fn limited<Each: Iterator<Item: Limited>>(&self) -> Each {
+        loop {}
+    }
+    pub fn pointer(&self) -> fn(Taken) -> Given {
+        loop {}
+    }
+    pub fn called<Asked: Fn(Called) -> Answered>(&self) -> Asked {
+        loop {}
+    }
+    pub fn paired(&self) -> (Paired, u8) {
+        loop {}
+    }
+    pub fn sliced(&self) -> &[Sliced] {
+        loop {}
+    }
+    pub fn arrayed(&self) -> [Arrayed; 2] {
+        loop {}
+    }
+    pub fn pointed(&self) -> *const Pointed {
+        loop {}
+    }
+    pub fn borrowed(&self) -> &Borrowed {
+        loop {}
+    }
+    pub fn inline<Value: Inline>(&self) -> Value {
+        loop {}
+    }
+    pub fn wherein<Value, Unasked: Ignored>(&self, _: Unasked) -> Value
+    where
+        Value: Wherein,
+        Pair<Unasked>: Ignored,
+    {
+        loop {}
+    }
+    pub fn outlived<'own>(&'own self) -> &'own (dyn Outlived + 'own) {
+        loop {}
+    }
+    pub fn again<Value: Same<Value>>(&self) -> Value {
+        loop {}
+    }
+    pub fn deep<A: Way<B>, B: Way<C>, C: Way<D>, D: Way<E>, E: Way<(Far,)> + Way<Other>>(&self) -> A {
+        loop {}
+    }
+    pub fn made(_: Plain, _: [Argued; 2], _: Dynamic, _: Yielded, _: Taken, _: Given, _: Paired) -> Self {
+        loop {}
+    }
+}
+
+impl<Value: Outer> Pair<Value> {
+    pub fn held(self) -> Value {
+        loop {}
+    }
+}
+
+impl Make for Hub {
+    type Spare = Plain;
+    type Made = Made;
+    fn make(self) -> Self::Made {
+        loop {}
+    }
+}
+
+impl Make for Lent {
+    type Spare = Plain;
+    type Made = Plain;
+    fn make(self) -> Self::Made {
+        loop {}
+    }
+}
+
+impl Lent {
+    pub fn theirs<Maker: Make>(&self) -> Maker::Made {
+        loop {}
+    }
+}
+
+impl Promised for Made {}
+impl Promised for Plain {}
+impl Ignored for Plain {}
+
+impl Super for Hub {}
+impl Sub for Hub {
+    fn above(&self) -> Choice {
+        loop {}
+    }
+}
+
+impl Worn for &Lent {
+    fn worn(&self) -> Choice {
+        loop {}
+    }
+}
+impl Worn for Option<Listed> {
+    fn worn(&self) -> Choice {
+        loop {}
+    }
+}
+impl Worn for [u8] {
+    fn worn(&self) -> Choice {
+        loop {}
+    }
+}

@@ -38,12 +38,6 @@ struct Timed {
 const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
 
-const SCORED: [&[&str]; 3] = [
-    &["lint", "--pipelines=tune", "tests/.lint/pipelines/gold.toml", "tests/.lint/pipelines/checkouts"],
-    &["lint", "--pipelines=test", "tests/.lint/pipelines/gold.toml", "tests/.lint/pipelines/checkouts"],
-    &["lint", "--pipelines=test", "tests/.lint/pipelines/gold.toml"],
-];
-
 #[derive(Debug)]
 struct Fixtures(Tree);
 
@@ -97,26 +91,6 @@ fn the_design_binary_reads_the_query_cache_and_every_source_but_a_crate_s_build_
 }
 
 #[test]
-fn the_design_binary_scores_each_half_of_a_gold_against_the_families_on_its_checkouts() -> Result<ExitCode, Failed> {
-    let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    let home = Spot(manifest.0.join("tests/.home"));
-    let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
-    let shown = SCORED.iter().map(|said| {
-        let ran = Design::fed(&home, &manifest, &words(said), &Text::default())?;
-        Ok(format!(
-            "$ design {}\n{:?}\n--- out\n{}--- err\n{}",
-            said.join(" "),
-            ran.status.code(),
-            String::from_utf8(ran.stdout)?,
-            String::from_utf8(ran.stderr)?
-        ))
-    });
-    Passed::all([
-        test_failure::golden!("tests/behaviour/pipelines.txt").checked(shown.collect::<Result<String, Failed>>()?)
-    ])
-}
-
-#[test]
 fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode, Failed> {
     let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     let home = Spot(manifest.0.join("tests/.home"));
@@ -126,10 +100,7 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
     let timed = Json::every(&shown).collect::<Result<Vec<Timed>, JsonFailure>>()?;
     let spent: BTreeSet<String> =
         timed.iter().filter(|stage| *stage.micros.inner() > 0).map(|stage| stage.stage.inner().clone()).collect();
-    let walked = [
-        "run", "find", "parse", "visit", "claim", "state", "gather", "read", "resolve", "intern", "afford", "judge",
-        "reduce",
-    ];
+    let walked = ["run", "find", "parse", "visit", "claim", "gather", "reduce"];
     let told: Vec<bool> = walked.iter().map(|stage| spent.contains(*stage)).collect();
     let parsed = timed.iter().find(|stage| stage.stage.inner() == "parse").map(|stage| stage.said.inner().clone());
     Passed::all([

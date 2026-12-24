@@ -6,13 +6,11 @@ use pipeline::{Stepping, Walk};
 use toml_ports::Placed;
 use variant_ports::Enumerated;
 
-use super::super::{
-    Built, Claim, Claimed, CrateKind, Dependency, Feature, Fixed, Folder, Requires, Section, Target, Workspace,
-};
+use super::super::{Charter, CrateKind, Feature, Fixed, Folder, Section, Target, Workspace};
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
-struct Requirements(BTreeMap<Placed<String>, Requirement>);
+struct Requirements(BTreeMap<String, Requirement>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
 pub(super) struct Members {
@@ -62,7 +60,7 @@ struct Metadata {
 #[derive(Debug, serde::Deserialize)]
 struct Ported {
     #[serde(default)]
-    owns: BTreeMap<Placed<Claimed>, Vec<String>>,
+    owns: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -82,12 +80,9 @@ struct Detailed {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
 pub(super) struct Targeted {
     name: Option<String>,
     path: Option<String>,
-    #[serde(default)]
-    proc_macro: Built,
     test: Option<Switch>,
     doctest: Option<Switch>,
     bench: Option<Switch>,
@@ -106,10 +101,6 @@ impl Cargo {
         self.workspace.as_ref()
     }
 
-    pub(super) fn built(&self) -> Built {
-        self.lib.as_ref().map_or(Built::Plain, |lib| lib.read().proc_macro)
-    }
-
     pub(super) fn targets(&self, section: Section) -> &[Placed<Targeted>] {
         match section {
             Section::Lib => self.lib.as_slice(),
@@ -126,39 +117,15 @@ impl Cargo {
         sections.flat_map(|listed| listed.0.values()).filter_map(Requirement::path)
     }
 
-    pub(super) fn claims(&self, text: &str) -> Vec<Claim> {
+    pub(super) fn charter(&self) -> Charter {
         let package = self.package.as_ref();
         let port = package.and_then(|inner| inner.metadata.as_ref()).and_then(|metadata| metadata.port.as_ref());
-        let owns = port.into_iter().flat_map(|ported| ported.owns.iter());
-        owns.flat_map(|(claimed, names)| {
-            let line = claimed.line(text);
-            names.iter().map(move |name| Claim { claimed: *claimed.read(), name: name.clone(), line })
-        })
-        .collect()
-    }
-
-    pub(super) fn dependencies(&self, text: &str) -> Vec<Dependency> {
-        Requires::VARIANTS
-            .iter()
-            .flat_map(|section| {
-                let foreign = self.required(*section).0.iter().filter(|(_, requirement)| requirement.path().is_none());
-                foreign
-                    .map(|(name, _)| Dependency {
-                        name: name.read().chars().map(|letter| if letter == '-' { '_' } else { letter }).collect(),
-                        line: name.line(text),
-                    })
-                    .collect::<Vec<Dependency>>()
-            })
-            .collect()
+        let claim = port.and_then(|ported| ported.owns.values().flatten().next());
+        claim.map_or(Charter::Plain, |_claim| Charter::Port)
     }
 
     pub(super) fn features(&self, text: &str) -> Vec<Feature> {
         self.features.keys().map(|name| Feature { name: name.read().clone(), line: name.line(text) }).collect()
-    }
-
-    pub(super) fn local(&self, section: Requires) -> Vec<String> {
-        let listed = self.required(section).0.iter();
-        listed.filter_map(|(name, requirement)| requirement.path().map(|_| name.read().clone())).collect()
     }
 
     pub(super) fn binaries(&self, named: &str) -> Vec<String> {
@@ -175,14 +142,6 @@ impl Cargo {
                 given.map(|path| Target { path: directory.join(path), kind }).collect::<Vec<Target>>()
             })
             .collect()
-    }
-
-    fn required(&self, section: Requires) -> &Requirements {
-        match section {
-            Requires::Dependencies => &self.dependencies,
-            Requires::DevDependencies => &self.dev_dependencies,
-            Requires::BuildDependencies => &self.build_dependencies,
-        }
     }
 }
 

@@ -9,7 +9,7 @@ use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
 use newtype_derive::{Deserialize, Newtype};
-use syntax::{Families, Gold, Half, Holding, Judged, Scored, Shown, Verdict};
+use syntax::{Holding, Judged, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
 const FIXTURES: &str = ".fixtures";
@@ -17,8 +17,6 @@ const GOLDENS: &str = "goldens";
 const SMELLS: &str = "--smells";
 const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
-const FAMILIES: &str = "--families";
-const PIPELINES: &str = "pipelines";
 const EXCLUDED: &str = "members/libs/skipped";
 const SKIPPED: &str = "members_skipped";
 const WALKED: &str = ".tree";
@@ -28,16 +26,10 @@ const SAID: &str = "pub struct Held;\n";
 const NOWHERE: &str = "nowhere";
 const FOUND: &str = "find";
 const RAN: &str = "run";
-const STAGES: [&str; 13] = [
-    "afford", "claim", "find", "gather", "intern", "judge", "parse", "read", "reduce", "resolve", "run", "state",
-    "visit",
-];
+const STAGES: [&str; 7] = ["claim", "find", "gather", "parse", "reduce", "run", "visit"];
 const COUNTED: &str = "SELECT count(*) AS counted FROM people";
 const NAMED: &str = "SELECT name FROM people WHERE id = ?1";
 const TAKEN: &str = "SELECT taken FROM readings";
-const GOLD: &str = ".scoring/gold.toml";
-const CHECKOUTS: &str = ".scoring/checkouts";
-const SCORED: &str = "scoring";
 const HERE: &str = ".";
 
 #[derive(Embedded)]
@@ -47,10 +39,6 @@ struct Fixtures;
 #[derive(Embedded)]
 #[embedded("goldens")]
 struct Goldens;
-
-#[derive(Embedded)]
-#[embedded(".scoring")]
-struct Scoring;
 
 #[derive(Embedded)]
 #[embedded(".tree")]
@@ -97,15 +85,6 @@ fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<Exit
 }
 
 #[test]
-fn the_pipelines_fixture_reports_its_golden_families() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::tree();
-    let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(PIPELINES), FAMILIES)?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{PIPELINES}_families.txt"))).checked(linted.shown())
-}
-
-#[test]
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
@@ -144,7 +123,7 @@ fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<
     let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
     let unrooted = Walked::held(&Held::tree());
     Passed::all([
-        Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Violations),
+        Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Clean),
         Passed::equal(&Walked::verdict(&unrooted, &given)?, &Verdict::Refused),
     ])
 }
@@ -205,37 +184,6 @@ impl Timed {
 
     fn named(timed: &[Timed]) -> BTreeSet<Named> {
         timed.iter().map(|each| each.stage.clone()).collect()
-    }
-}
-
-#[test]
-fn every_half_of_a_gold_is_scored_against_the_families_of_the_checkouts_it_names() -> Result<ExitCode, Failed> {
-    let scoring = Scoring::tree();
-    let goldens = Goldens::tree();
-    let holding = Holding::from(scoring.files().clone());
-    let read = scoring.files().get(&Location::from(GOLD)).ok_or("the gold is embedded beside its checkouts")?;
-    let gold = Gold::read(read.read())?;
-    let shown = [Half::Tune, Half::Test].into_iter().map(|half| Scoring::said(&gold, half, &holding));
-    let said = shown.collect::<Result<String, Failed>>()?;
-    goldens.golden(&Location::from(format!("{GOLDENS}/{SCORED}.txt"))).checked(said)
-}
-
-impl Scoring {
-    fn said(gold: &Gold, half: Half, holding: &Holding) -> Result<String, Failed> {
-        let roots = [Location::from(HERE)];
-        let flagged: BTreeMap<&str, Families> = gold
-            .commits(half)
-            .into_iter()
-            .map(|commit| {
-                let working = Location::from(CHECKOUTS).join(commit);
-                (commit, Judged::read(holding, &working, &roots, Shown::Families).families())
-            })
-            .collect();
-        let scored = gold.scored(half, &flagged);
-        let tally = Scored::tally(&scored);
-        let written = scored.iter().map(|each| Json::Compact.written(each)).chain([Json::Compact.written(&tally)]);
-        let lines = written.map(|line| Ok(format!("{}\n", line?))).collect::<Result<String, Failed>>()?;
-        Ok(format!("--- {half}\n{lines}"))
     }
 }
 
