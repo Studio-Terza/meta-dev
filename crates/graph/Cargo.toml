@@ -1,0 +1,31 @@
+[package]
+name = "graph"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.port.owns]
+crates = ["petgraph", "rustdoc-types"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "graph"
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+console-ports = { path = "../console-ports" }
+file-ports = { path = "../file-ports" }
+json-ports = { path = "../json-ports" }
+petgraph = "0.8.3"
+rustdoc-types = "0.61.0"
+thiserror.workspace = true
+
+[lints]
+workspace = true
