@@ -12,7 +12,6 @@ use syn::Item;
 
 use crate::failure::Failure;
 use crate::gate::Gate;
-use crate::model::{Reach, Visibility};
 use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
@@ -55,7 +54,6 @@ struct Declared {
     inline: Vec<String>,
     path: Option<String>,
     gate: Gate,
-    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -98,8 +96,7 @@ impl<'items> Nest<'items> {
             .filter_map(|module| {
                 let (_, inner) = module.content.as_ref()?;
                 let within = self.within.iter().cloned().chain([module.ident.to_string()]).collect();
-                let gate = self.gate.and(Gate::of(&module.attrs));
-                Some(Nest { items: inner, within, gate, reach: self.reach.and(Visibility::of(&module.vis).reach()) })
+                Some(Nest { items: inner, within, gate: self.gate.and(Gate::of(&module.attrs)) })
             })
             .collect()
     }
@@ -112,7 +109,6 @@ impl<'items> Nest<'items> {
                 inline: self.within.clone(),
                 path: Tree::path_attribute(&module.attrs),
                 gate: self.gate.and(Gate::of(&module.attrs)),
-                reach: self.reach.and(Visibility::of(&module.vis).reach()),
             })
             .collect()
     }
@@ -141,7 +137,6 @@ struct Nest<'items> {
     items: &'items [Item],
     within: Vec<String>,
     gate: Gate,
-    reach: Reach,
 }
 
 #[derive(Debug)]
@@ -162,18 +157,14 @@ impl<'run> Reader<'run> {
             .into_iter()
             .map(|root| Module {
                 real: Arc::new(root.path().clone()),
-                path: ModulePath::root(self.tree.shown(root.path())),
+                path: ModulePath::root(),
                 package: Arc::clone(root.package()),
                 kind: root.kind(),
                 nesting: Nesting::Beside,
             })
             .partition(|module| module.kind == CrateKind::Library);
-        let (binaries, others): (Vec<Module>, Vec<Module>) =
-            rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
-        let files: Vec<Read> = [libraries, others, binaries]
-            .into_iter()
-            .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
-            .collect();
+        let files: Vec<Read> =
+            [libraries, rest].into_iter().flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect())).collect();
         let mut spent = Spent::default();
         let read = spent.timed(Stage::Gather, || Read::total(files));
         Read { spent: read.spent.joined(spent), ..read }
@@ -203,7 +194,7 @@ impl<'run> Reader<'run> {
         let parsed = spent.timed(Stage::Parse, || syn::parse_file(&text));
         match parsed {
             Ok(file) => {
-                let declared = Reader::declared(&file.items, &[], module.path.gate(), module.path.reach());
+                let declared = Reader::declared(&file.items, &[], module.path.gate());
                 let children: Vec<Result<Module, Failure>> =
                     declared.iter().map(|declaration| self.child(module, declaration)).collect();
                 let source = Source::new(
@@ -229,8 +220,8 @@ impl<'run> Reader<'run> {
         }
     }
 
-    fn declared(items: &[Item], inline: &[String], gate: Gate, reach: Reach) -> Vec<Declared> {
-        let first = Nest { items, within: inline.to_vec(), gate, reach };
+    fn declared(items: &[Item], inline: &[String], gate: Gate) -> Vec<Declared> {
+        let first = Nest { items, within: inline.to_vec(), gate };
         let levels = iter::successors(Some(vec![first]), |level| {
             let deeper: Vec<Nest<'_>> = level.iter().flat_map(Nest::inline).collect();
             match deeper.as_slice() {
@@ -272,11 +263,7 @@ impl<'run> Reader<'run> {
         };
         Ok(Module {
             real: Arc::new(chosen),
-            path: parent.path.child(
-                declared.inline.iter().cloned().chain([declared.name.clone()]),
-                declared.gate,
-                declared.reach,
-            ),
+            path: parent.path.child(declared.inline.iter().cloned().chain([declared.name.clone()]), declared.gate),
             package: Arc::clone(&parent.package),
             kind: parent.kind,
             nesting,

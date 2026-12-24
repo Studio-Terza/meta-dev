@@ -8,7 +8,7 @@ use invariants::Ignoring;
 use toml_ports::Toml;
 use variant_ports::Enumerated;
 
-use super::{CrateRoot, Feature, Package, Read, Requires, Section, Workspace};
+use super::{CrateRoot, Feature, Package, Read, Section, Workspace};
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::tree::Tree;
@@ -58,11 +58,8 @@ impl Workspace {
             name: named.to_owned(),
             manifest: tree.shown(manifest),
             features: cargo.features(text),
-            dependencies: cargo.dependencies(text),
-            built: cargo.built(),
-            claims: cargo.claims(text),
+            charter: cargo.charter(),
             binaries: cargo.binaries(named),
-            expands_with: cargo.local(Requires::Dependencies),
             unopted: Lined { cargo: &cargo, text }.unopted(tree, Read { directory: &directory, named }),
             declared: cargo.declared(&directory),
             directory: directory.clone(),

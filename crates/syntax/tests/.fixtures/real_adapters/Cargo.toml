@@ -1,2 +1,0 @@
-[workspace]
-members = ["clock-ports", "store-ports", "app", "expander"]

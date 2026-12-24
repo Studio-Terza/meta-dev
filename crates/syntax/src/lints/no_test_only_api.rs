@@ -137,7 +137,7 @@ impl Hooks for NoTestOnlyApi<'_> {
     }
 
     fn field(&mut self, field: Field<'_>) -> Descent {
-        let head = Head { attributes: field.attributes(), visibility: field.visibility(), name: None };
+        let head = Head { attributes: field.attributes(), visibility: field.visibility() };
         let found = self.hidden(head, None);
         self.found.gathering(Vec::from_iter(found));
         Descent::Into

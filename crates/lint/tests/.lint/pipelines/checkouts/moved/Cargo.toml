@@ -1,9 +1,0 @@
-[workspace]
-
-[package]
-name = "moved"
-
-[lib]
-test = false
-doctest = false
-bench = false

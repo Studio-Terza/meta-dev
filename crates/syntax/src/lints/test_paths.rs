@@ -149,12 +149,12 @@ impl Hooks for TestPaths {
     }
 
     fn module(&mut self, module: Module<'_>) -> Descent {
-        self.from.inline += module.items().iter().count();
+        self.from.inline += module.inline();
         Descent::Into
     }
 
     fn left_module(&mut self, module: Module<'_>) {
-        self.from.inline -= module.items().iter().count();
+        self.from.inline -= module.inline();
     }
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {

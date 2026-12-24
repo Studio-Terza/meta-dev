@@ -16,13 +16,3 @@ src/hidden.rs:2: #[doc(hidden)] on a visible item; document it as real API, or m
 tests go through public APIs:
 src/gated.rs:2: test code in src; move it to the package's tests directory and call the public API from there
 src/gated.rs:4: test code in src; move it to the package's tests directory and call the public API from there
-a crate exports exactly what another crate uses:
-src/gated.rs:2: f is exported but no other crate names it; export it when a user appears
-src/hidden.rs:2: f is exported but no other crate names it; export it when a user appears
-src/lib.rs:1: gated is exported but no other crate names it; export it when a user appears
-src/lib.rs:2: hidden is exported but no other crate names it; export it when a user appears
-src/lib.rs:3: plain is exported but no other crate names it; export it when a user appears
-src/lib.rs:4: feature is exported but no other crate names it; export it when a user appears
-src/lib.rs:5: staged is exported but no other crate names it; export it when a user appears
-src/plain.rs:2: f is exported but no other crate names it; export it when a user appears
-src/staged.rs:1: A is exported but no other crate names it; export it when a user appears

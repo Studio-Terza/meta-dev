@@ -1,9 +1,0 @@
-[workspace]
-
-[package]
-name = "split"
-
-[lib]
-test = false
-doctest = false
-bench = false

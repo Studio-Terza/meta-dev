@@ -36,83 +36,10 @@ impl Feature {
     }
 }
 
-#[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
-pub(crate) enum Built {
-    #[default]
-    Plain,
-    ProcMacro,
-}
-
-impl From<bool> for Built {
-    fn from(expands: bool) -> Built {
-        if expands { Built::ProcMacro } else { Built::Plain }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Charter {
     Port,
     Plain,
-}
-
-#[derive(serde::Deserialize, strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "snake_case")]
-#[strum(serialize_all = "snake_case")]
-pub(crate) enum Claimed {
-    Crates,
-    Programs,
-    Protocols,
-}
-
-#[derive(Debug)]
-pub(crate) struct Claim {
-    claimed: Claimed,
-    name: String,
-    line: usize,
-}
-
-impl Claim {
-    pub(crate) fn claimed(&self) -> Claimed {
-        self.claimed
-    }
-
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Stage {
-    Expansion,
-    Run,
-}
-
-#[derive(strum::VariantArray, Clone, Copy, Debug)]
-enum Requires {
-    Dependencies,
-    BuildDependencies,
-    DevDependencies,
-}
-
-#[derive(Debug)]
-pub(crate) struct Dependency {
-    name: String,
-    line: usize,
-}
-
-impl Dependency {
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
 }
 
 #[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -163,11 +90,8 @@ pub(crate) struct Package {
     name: String,
     manifest: Arc<Location>,
     features: Vec<Feature>,
-    dependencies: Vec<Dependency>,
-    built: Built,
-    claims: Vec<Claim>,
+    charter: Charter,
     binaries: Vec<String>,
-    expands_with: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
 }
@@ -199,53 +123,20 @@ impl Package {
         &self.directory
     }
 
-    pub(crate) fn crate_name(&self) -> String {
-        self.name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect()
-    }
-
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
     pub(crate) fn charter(&self) -> Charter {
-        match self.claims.first() {
-            Some(_claim) => Charter::Port,
-            None => Charter::Plain,
-        }
-    }
-
-    pub(crate) fn claims(&self) -> &[Claim] {
-        &self.claims
+        self.charter
     }
 
     pub(crate) fn binaries(&self) -> &[String] {
         &self.binaries
     }
 
-    pub(crate) fn built(&self) -> Built {
-        self.built
-    }
-
     pub(crate) fn manifest(&self) -> &Arc<Location> {
         &self.manifest
-    }
-
-    pub(crate) fn dependencies(&self) -> &[Dependency] {
-        &self.dependencies
-    }
-
-    pub(crate) fn built_over(&self) -> impl Iterator<Item = String> + '_ {
-        self.expands_with
-            .iter()
-            .map(|name| name.chars().map(|letter| if letter == '-' { '_' } else { letter }).collect())
-    }
-
-    pub(crate) fn stage(&self, packages: &[Arc<Package>]) -> Stage {
-        let expanders = packages.iter().filter(|package| package.built == Built::ProcMacro);
-        let expanded = expanders
-            .flat_map(|package| package.expands_with.iter().chain([&package.name]))
-            .any(|name| *name == self.name);
-        if expanded { Stage::Expansion } else { Stage::Run }
     }
 }
 

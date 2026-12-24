@@ -1,7 +1,0 @@
-[package]
-name = "beta"
-
-[lib]
-test = false
-doctest = false
-bench = false
