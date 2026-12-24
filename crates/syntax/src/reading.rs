@@ -163,12 +163,8 @@ impl<'run> Reader<'run> {
                 nesting: Nesting::Beside,
             })
             .partition(|module| module.kind == CrateKind::Library);
-        let (binaries, others): (Vec<Module>, Vec<Module>) =
-            rest.into_iter().partition(|module| module.kind == CrateKind::Binary);
-        let files: Vec<Read> = [libraries, others, binaries]
-            .into_iter()
-            .flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect()))
-            .collect();
+        let files: Vec<Read> =
+            [libraries, rest].into_iter().flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect())).collect();
         let mut spent = Spent::default();
         let read = spent.timed(Stage::Gather, || Read::total(files));
         Read { spent: read.spent.joined(spent), ..read }
