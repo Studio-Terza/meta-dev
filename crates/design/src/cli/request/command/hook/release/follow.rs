@@ -1,23 +1,20 @@
-use dispatch_ports::{Ran, Unanswered};
-use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber, Repository, Unowned};
-use git_ports::{Branch, CurrentBranch, OriginRemote, Unbranched};
+use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
+use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use json_ports::JsonFailure;
-use machine::{Driven, Edge};
-use machine_derive::{Next, State};
+use machine::{Both, Driven, Edge, Request, State};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Origin, Place};
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Respelled(pub Vec<PullNumber>);
 
 #[derive(Debug)]
 pub struct Pushes<K> {
-    places: Vec<Place>,
-    respelled: Vec<PullNumber>,
-    then: K,
+    pub places: Vec<Place>,
+    pub then: K,
 }
 
 #[derive(Next, Debug)]
@@ -32,30 +29,27 @@ where
     Spelling(Spelling<K>),
 }
 
-impl<K: Edge<Respelled>> Pushes<K>
+impl<K: Edge<Respelled>> Edge<Respelled> for Pushes<K>
 where
     K::Next: Driven,
 {
-    pub fn begun(places: Vec<Place>, then: K) -> Pushing<K> {
-        Pushes { places, respelled: Vec::new(), then }.next()
-    }
+    type Next = Pushing<K>;
 
-    fn next(self) -> Pushing<K> {
-        let Pushes { places, respelled, then } = self;
+    fn take(self, respelled: Respelled) -> Pushing<K> {
+        let Pushes { places, then } = self;
         match places.split_first() {
             Some((place, rest)) => {
                 let branch = CurrentBranch { directory: place.inner().clone() };
                 let remote = OriginRemote { directory: place.inner().clone() };
-                let pushes = Pushes { places: rest.to_vec(), respelled, then };
-                Pushing::Locating(Locating { branch, remote, pushes, place: place.clone() })
+                let pushes = Pushes { places: rest.to_vec(), then };
+                Pushing::Locating(Locating { branch, remote, pushes, respelled, place: place.clone() })
             }
-            None => Pushing::Done(then.take(Respelled(respelled))),
+            None => Pushing::Done(then.take(respelled)),
         }
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Pushing<K>, by = Respelled::locating)]
+#[derive(Asking, Debug)]
 pub struct Locating<K: Edge<Respelled>>
 where
     K::Next: Driven,
@@ -65,11 +59,11 @@ where
     #[asks]
     remote: OriginRemote,
     pushes: Pushes<K>,
+    respelled: Respelled,
     place: Place,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Pushing<K>, by = Respelled::describing)]
+#[derive(Asking, Debug)]
 pub struct Describing<K: Edge<Respelled>>
 where
     K::Next: Driven,
@@ -77,11 +71,11 @@ where
     #[asks]
     viewed: CheckedOutPull,
     pushes: Pushes<K>,
+    respelled: Respelled,
     origin: Origin,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Pushing<K>, by = Respelled::respelling)]
+#[derive(Asking, Debug)]
 pub struct Respelling<K: Edge<Respelled>>
 where
     K::Next: Driven,
@@ -89,12 +83,12 @@ where
     #[asks]
     ahead: Compare,
     pushes: Pushes<K>,
+    respelled: Respelled,
     origin: Origin,
     described: Described,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Pushing<K>, by = Respelled::spelling)]
+#[derive(Asking, Debug)]
 pub struct Spelling<K: Edge<Respelled>>
 where
     K::Next: Driven,
@@ -102,37 +96,37 @@ where
     #[asks]
     edit: BodyEdit,
     pushes: Pushes<K>,
+    respelled: Respelled,
 }
 
-impl Respelled {
-    pub fn locating<K: Edge<Respelled>>(
-        state: Locating<K>,
-        current: Result<Branch, Unanswered<Unbranched>>,
-        remote: Result<Repository, Unanswered<Unowned>>,
-    ) -> Pushing<K>
-    where
-        K::Next: Driven,
-    {
-        let Locating { pushes, place, .. } = state;
+impl<K: Edge<Respelled>> State for Locating<K>
+where
+    K::Next: Driven,
+{
+    type Next = Pushing<K>;
+
+    fn next(self, Both(current, remote): <Self::Asks as Request>::Answer) -> Pushing<K> {
+        let Locating { pushes, respelled, place, .. } = self;
         match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
                 let viewed =
                     CheckedOutPull { branch, repository: repository.clone(), directory: place.inner().clone() };
                 let origin = Origin { checkout: place, repository };
-                Pushing::Describing(Describing { viewed, pushes, origin })
+                Pushing::Describing(Describing { viewed, pushes, respelled, origin })
             }
-            (None, _) | (_, None) => pushes.next(),
+            (None, _) | (_, None) => pushes.take(respelled),
         }
     }
+}
 
-    pub fn describing<K: Edge<Respelled>>(
-        state: Describing<K>,
-        viewed: Result<Described, Unanswered<JsonFailure>>,
-    ) -> Pushing<K>
-    where
-        K::Next: Driven,
-    {
-        let Describing { pushes, origin, .. } = state;
+impl<K: Edge<Respelled>> State for Describing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Pushing<K>;
+
+    fn next(self, viewed: <Self::Asks as Request>::Answer) -> Pushing<K> {
+        let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
                 let ahead = Compare::Ahead {
@@ -140,42 +134,46 @@ impl Respelled {
                     repository: origin.repository.clone(),
                     directory: origin.checkout.inner().clone(),
                 };
-                Pushing::Respelling(Respelling { ahead, pushes, origin, described })
+                Pushing::Respelling(Respelling { ahead, pushes, respelled, origin, described })
             }
-            None => pushes.next(),
+            None => pushes.take(respelled),
         }
     }
+}
 
-    pub fn respelling<K: Edge<Respelled>>(
-        state: Respelling<K>,
-        compared: Result<Compared, Unanswered<JsonFailure>>,
-    ) -> Pushing<K>
-    where
-        K::Next: Driven,
-    {
-        let Respelling { pushes, origin, described, .. } = state;
+impl<K: Edge<Respelled>> State for Respelling<K>
+where
+    K::Next: Driven,
+{
+    type Next = Pushing<K>;
+
+    fn next(self, compared: <Self::Asks as Request>::Answer) -> Pushing<K> {
+        let Respelling { pushes, respelled, origin, described, .. } = self;
         let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
         let citing = cites.filter(|cited| cited.details().next().is_some());
-        match citing.map(|cited| PullBody::generated(&cited)).filter(|respelled| respelled != described.body()) {
-            Some(respelled) => {
+        match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| generated != described.body()) {
+            Some(generated) => {
                 let edit = BodyEdit {
                     pull: described.number(),
-                    body: respelled.inner().clone(),
+                    body: generated.inner().clone(),
                     repository: origin.repository.clone(),
                     directory: origin.checkout.inner().clone(),
                 };
-                Pushing::Spelling(Spelling { edit, pushes })
+                Pushing::Spelling(Spelling { edit, pushes, respelled })
             }
-            None => pushes.next(),
+            None => pushes.take(respelled),
         }
     }
+}
 
-    pub fn spelling<K: Edge<Respelled>>(state: Spelling<K>, _edited: Option<Ran>) -> Pushing<K>
-    where
-        K::Next: Driven,
-    {
-        let Spelling { edit, pushes } = state;
-        let respelled = pushes.respelled.iter().copied().chain([edit.pull]).collect();
-        Pushes { respelled, ..pushes }.next()
+impl<K: Edge<Respelled>> State for Spelling<K>
+where
+    K::Next: Driven,
+{
+    type Next = Pushing<K>;
+
+    fn next(self, _edited: <Self::Asks as Request>::Answer) -> Pushing<K> {
+        let Spelling { edit, pushes, respelled } = self;
+        pushes.take(Respelled(respelled.0.into_iter().chain([edit.pull]).collect()))
     }
 }

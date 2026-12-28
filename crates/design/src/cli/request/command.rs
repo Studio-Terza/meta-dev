@@ -13,7 +13,7 @@ mod wait;
 
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
-use machine::{Answerer, Driven, Ended, Played, Tape};
+use machine::{Answerer, Driven, Edge, Ended, Played, Tape};
 use newtype::Enumerated;
 use timer_ports::{Timeout, Wall};
 
@@ -26,12 +26,11 @@ use crate::{HookEvent, Outcome};
 use design_messages::Day;
 use finding::Found;
 use hook::Hooked;
-pub use ingest::Ingest;
-use ingest::Told;
+use ingest::{Ingest, Told};
 use invariants::Ignoring;
 use ledger::Spending;
 use memory::Remember;
-use planting::{Plant, Rooting};
+use planting::Rooting;
 use recall::Recall;
 
 use super::ignored::Ignored;
@@ -187,19 +186,18 @@ impl Command {
         tape: Tape<A>,
     ) -> Played<Result<Uttered, Failure>> {
         match self {
-            Command::Ingest(persistence) => Ingest::begun(ground, persistence, Told(Outcome::Ingested)).driven(tape),
-            Command::Ledger(day) => Spending::begun(ground, day).driven(tape),
-            Command::Recall(recall) => match recall.begun(ground) {
-                Ok(recalling) => recalling.driven(tape),
-                Err(failure) => Ended(Err(failure)).driven(tape),
-            },
-            Command::Plant(rooting) => Plant::begun(ground, rooting).driven(tape),
-            Command::Remember => Remember::begun(ground).driven(tape),
+            Command::Ingest(persistence) => {
+                Ingest { persistence, then: Told(Outcome::Ingested) }.take(ground).driven(tape)
+            }
+            Command::Ledger(day) => Spending(day).take(ground).driven(tape),
+            Command::Recall(recall) => recall.take(ground).driven(tape),
+            Command::Plant(rooting) => rooting.take(ground).driven(tape),
+            Command::Remember => Remember.take(ground).driven(tape),
             Command::Hook(hook) => hook.answered(heard, ground, tape),
-            Command::Findings(given) => Found::begun(ground, &given).driven(tape),
-            Command::Wait(waiting) => waiting.waited(ground, tape),
-            Command::Session(spawning) => spawning.spawned(ground, tape),
-            Command::Reconcile(persistence) => Reconciling::planned(ground, persistence, tape),
+            Command::Findings(given) => Found(given).take(ground).driven(tape),
+            Command::Wait(waiting) => waiting.take(ground).driven(tape),
+            Command::Session(spawning) => spawning.take(ground).driven(tape),
+            Command::Reconcile(persistence) => Reconciling(persistence).take(ground).driven(tape),
             Command::Version => Ended(built.uttered()).driven(tape),
         }
     }

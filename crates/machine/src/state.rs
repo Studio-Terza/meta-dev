@@ -69,11 +69,6 @@ impl<A: Answerer> Tape<A> {
         Tape { now: start, answers, asked: Vec::new() }
     }
 
-    #[must_use]
-    pub fn now(&self) -> Wall {
-        self.now
-    }
-
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
         let Tape { now, answers, asked: before } = self;
         let asks = state.asks();

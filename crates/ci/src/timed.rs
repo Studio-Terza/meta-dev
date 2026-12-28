@@ -5,7 +5,7 @@ use dispatch_ports::Ran;
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Ended, Read, Request, Spawn, Spawned, State, Step};
+use machine::{Boxed, Ended, Read, Request, Spawn, Spawned, State, Step};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use pipeline::Verdict;
@@ -39,7 +39,7 @@ pub(crate) struct Unfinished<'timed>(&'timed StageName);
 
 #[derive(Next, Debug)]
 pub(crate) enum Finished {
-    Marking(Marking),
+    Marking(Boxed<Marking>),
     Ended(Ended<Result<Answer, Failure>>),
 }
 
@@ -136,7 +136,8 @@ impl State for Spawning {
         match (finished, timed.since.clone()) {
             (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
             (Ok(ran), Some(mark)) => {
-                Finished::Marking(Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended })
+                let marking = Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended };
+                Finished::Marking(Boxed::new(marking))
             }
             (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
         }

@@ -318,7 +318,6 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
         Passed::equal(&two.ended, &Some(vec![said("first"), said("second")])),
         Passed::equal(&two.asked.len(), &1),
         Passed::equal(&Reading(Vec::new()).driven(Tape::new(at, [].as_slice())).asked.len(), &0),
-        Passed::equal(&Tape::new(at, recorded.as_slice()).now(), &at),
     ])
 }
 

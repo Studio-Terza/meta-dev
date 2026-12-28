@@ -1,6 +1,6 @@
 use file_ports::Text;
-use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, Unlock, Write, Written};
-use machine_derive::{Next, State};
+use machine::{Both, Commit, Driven, Edge, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written};
+use machine_derive::{Asking, Next};
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
@@ -77,8 +77,7 @@ impl Locked {
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Rewriting<K>, by = Emitted::rereading)]
+#[derive(Asking, Debug)]
 pub struct Rereading<K: Edge<Applied>>
 where
     K::Next: Driven,
@@ -89,12 +88,10 @@ where
     read: Read,
     file: Place,
     patch: QueuePatch,
-    commits: Vec<Commit>,
     then: K,
 }
 
-#[derive(State, Debug)]
-#[state(Next = K::Next, by = Emitted::rewriting)]
+#[derive(Asking, Debug)]
 pub struct Rewriting<K: Edge<Applied>>
 where
     K::Next: Driven,
@@ -113,60 +110,66 @@ impl Emitted {
     pub fn committed(self, commits: Vec<Commit>) -> Emitted {
         Emitted { commits: commits.into_iter().filter(|commit| !commit.statements().is_empty()).collect(), ..self }
     }
+}
 
-    pub fn patched<K: Edge<Applied>>(queue: Option<Patched>, commits: Vec<Commit>, then: K) -> Applying<K>
-    where
-        K::Next: Driven,
-    {
-        match queue.filter(|patched| patched.patch != QueuePatch::default()) {
-            Some(Patched { file, patch }) => {
-                let (lock, read) = (Lock(file.file()), Read(file.file()));
-                Applying::Rereading(Rereading { lock, read, file, patch, commits, then })
-            }
-            None => Applying::Rewriting(Emitted::default().committed(commits).applied(then)),
+impl<K: Edge<Applied>> Edge<K> for Patched
+where
+    K::Next: Driven,
+{
+    type Next = Applying<K>;
+
+    fn take(self, then: K) -> Applying<K> {
+        let Patched { file, patch } = self;
+        if patch == QueuePatch::default() {
+            Applying::Rewriting(Emitted::default().take(then))
+        } else {
+            let (lock, read) = (Lock(file.file()), Read(file.file()));
+            Applying::Rereading(Rereading { lock, read, file, patch, then })
         }
     }
+}
 
-    pub fn applied<K: Edge<Applied>>(self, then: K) -> Rewriting<K>
-    where
-        K::Next: Driven,
-    {
+impl<K: Edge<Applied>> Edge<K> for Emitted
+where
+    K::Next: Driven,
+{
+    type Next = Rewriting<K>;
+
+    fn take(self, then: K) -> Rewriting<K> {
         let Emitted { rewrite, commits } = self;
         match rewrite {
             Some(Rewrite { write, unlock, patched }) => Rewriting { write, unlock, commits, patched, then },
             None => Rewriting { write: None, unlock: None, commits, patched: Ok(()), then },
         }
     }
+}
 
-    pub fn rereading<K: Edge<Applied>>(
-        state: Rereading<K>,
-        locked: Result<Written, Refusal>,
-        read: Result<Text, Refusal>,
-    ) -> Rewriting<K>
-    where
-        K::Next: Driven,
-    {
-        let Rereading { file, patch, commits, then, .. } = state;
+impl<K: Edge<Applied>> State for Rereading<K>
+where
+    K::Next: Driven,
+{
+    type Next = Rewriting<K>;
+
+    fn next(self, Both(locked, read): <Self::Asks as Request>::Answer) -> Rewriting<K> {
+        let Rereading { file, patch, then, .. } = self;
         let Taken { locked: held, queue } = Locked::held(file, locked, read);
         match queue {
-            Ok(before) => held.rewritten(&before, &before.clone().acted(patch)).committed(commits).applied(then),
+            Ok(before) => held.rewritten(&before, &before.clone().acted(patch)).take(then),
             Err(failure) => {
-                let kept = Emitted::default().committed(commits).commits;
-                Rewriting { write: None, unlock: held.unlock, commits: kept, patched: Err(failure), then }
+                Rewriting { write: None, unlock: held.unlock, commits: Vec::new(), patched: Err(failure), then }
             }
         }
     }
+}
 
-    pub fn rewriting<K: Edge<Applied>>(
-        state: Rewriting<K>,
-        wrote: Option<Result<Written, Refusal>>,
-        unlocked: Option<Result<Written, Refusal>>,
-        committed: Vec<Result<store_ports::Written, Refusal>>,
-    ) -> K::Next
-    where
-        K::Next: Driven,
-    {
-        let Rewriting { patched, then, .. } = state;
+impl<K: Edge<Applied>> State for Rewriting<K>
+where
+    K::Next: Driven,
+{
+    type Next = K::Next;
+
+    fn next(self, Both(wrote, Both(unlocked, committed)): <Self::Asks as Request>::Answer) -> K::Next {
+        let Rewriting { patched, then, .. } = self;
         let released = wrote.into_iter().chain(unlocked).collect::<Result<Vec<Written>, Refusal>>();
         let queued = patched.and(released.map(|_released| ()).map_err(Failure::Unqueued));
         let stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>().map(|_stored| ());

@@ -6,15 +6,17 @@ pub(super) mod tree;
 mod unroll;
 
 use console_ports::Heard;
-use machine::{Answerer, Driven, Ended, Played, Tape};
+use json_ports::{Decode, Json};
+use machine::{Answerer, Driven, Edge, Ended, Played, Tape};
+use newtype::Wrapping;
 
 use super::Ground;
 use crate::HookEvent;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use boundary::{Settings, Stopping};
+use boundary::{Installing, Stopping};
 use release::Used;
-use reply::Hook;
+use reply::Reply;
 use unroll::Running;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,20 +34,23 @@ impl Hooked {
     ) -> Played<Result<Uttered, Failure>> {
         let input = heard.cloned().ok_or(Failure::Usage);
         match self {
-            Hooked::Install => Settings::installed(ground, tape),
+            Hooked::Install => Installing.take(ground).driven(tape),
             Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
             Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, A>(input, ground, tape),
             Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
         }
     }
 
-    fn replied<H: Hook, A: Answerer>(
+    fn replied<'ground, H, A: Answerer>(
         input: Result<Heard, Failure>,
-        ground: &Ground,
+        ground: &'ground Ground,
         tape: Tape<A>,
-    ) -> Played<Result<Uttered, Failure>> {
-        match input.and_then(H::heard) {
-            Ok(hook) => hook.answered(ground, tape).map(|replied| replied?.uttered()),
+    ) -> Played<Result<Uttered, Failure>>
+    where
+        H: Decode + Edge<&'ground Ground, Next: Driven<Ended = Result<Reply, Failure>>>,
+    {
+        match input.and_then(|heard| Json::read::<H>(heard.inner()).map_err(Failure::Unheard)) {
+            Ok(hook) => hook.take(ground).driven(tape).map(|replied| replied?.uttered()),
             Err(failure) => Ended(Err(failure)).driven(tape),
         }
     }

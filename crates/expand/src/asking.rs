@@ -1,21 +1,28 @@
 use std::iter;
 
-use proc_macro2::TokenStream;
+use proc_macro2::{Ident, TokenStream};
 use quote::quote;
-use syn::{Data, Error, Field, Fields};
+use syn::{Data, Error, Field, Fields, Type};
 
 use crate::{Expansion, Input};
 
 #[derive(Debug)]
 pub struct Asking;
 
+#[derive(Debug)]
+struct Asked<'input> {
+    field: &'input Ident,
+    request: &'input Type,
+}
+
 impl Asking {
     const ASKS: &'static str = "asks";
     const UNASKED: &'static str = "a state marks the fields it asks with #[asks], one at least";
     const UNNAMED: &'static str = "a state is a struct with named fields";
 
-    fn asked(field: &Field) -> bool {
-        field.attrs.iter().any(|attribute| attribute.path().is_ident(Asking::ASKS))
+    fn asked(field: &Field) -> Option<Asked<'_>> {
+        field.attrs.iter().find(|attribute| attribute.path().is_ident(Asking::ASKS))?;
+        Some(Asked { field: field.ident.as_ref()?, request: &field.ty })
     }
 }
 
@@ -49,11 +56,8 @@ impl Expansion for Input<Asking> {
         let (requests, cloned): (Vec<TokenStream>, Vec<TokenStream>) = named
             .named
             .iter()
-            .filter(|field| Asking::asked(field))
-            .map(|field| {
-                let (name, request) = (&field.ident, &field.ty);
-                (quote!(#request), quote!(::core::clone::Clone::clone(&self.#name)))
-            })
+            .filter_map(Asking::asked)
+            .map(|Asked { field, request }| (quote!(#request), quote!(::core::clone::Clone::clone(&self.#field))))
             .unzip();
         let nested = |each: &[TokenStream], nesting: Nesting| {
             nesting.nested(each).ok_or_else(|| Error::new_spanned(&input.ident, Asking::UNASKED))

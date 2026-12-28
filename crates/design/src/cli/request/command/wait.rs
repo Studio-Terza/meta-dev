@@ -4,8 +4,8 @@ use console_ports::Shown;
 use file_ports::{Size, Stamp};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Answerer, Driven, Ended, Played, Refusal, Say, Tail, Tailed, Tape};
-use machine_derive::{Next, State};
+use machine::{Both, Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
@@ -38,7 +38,7 @@ struct Watch {
 }
 
 #[derive(Next, Debug)]
-enum Watched {
+pub enum Watched {
     Passed(Ended<Result<Uttered, Failure>>),
     Telling(Telling),
     Pausing(Pausing),
@@ -64,9 +64,11 @@ impl Growing {
     }
 }
 
-impl Waiting {
-    pub fn waited<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        let start = tape.now();
+impl Edge<&Ground> for Waiting {
+    type Next = Watched;
+
+    fn take(self, ground: &Ground) -> Watched {
+        let start = ground.now();
         let watch = match self {
             Waiting::Until(wall) => Watch { deadline: Deadline::new(wall), told: start, start, log: None },
             Waiting::For(span) => Watch { deadline: Deadline::after(start, span), told: start, start, log: None },
@@ -75,13 +77,12 @@ impl Waiting {
                 Watch { deadline: Deadline::after(start, span), told: start, start, log: Some(watched) }
             }
         };
-        watch.watched(start).driven(tape)
+        watch.watched(start)
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Pausing, by = Watch::telling)]
-struct Telling {
+#[derive(Asking, Debug)]
+pub struct Telling {
     #[asks]
     said: Say,
     pause: Pause,
@@ -89,9 +90,8 @@ struct Telling {
     watch: Watch,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Watched, by = Watch::pausing)]
-struct Pausing {
+#[derive(Asking, Debug)]
+pub struct Pausing {
     #[asks]
     pause: Pause,
     #[asks]
@@ -125,13 +125,23 @@ impl Watch {
             }
         }
     }
+}
 
-    fn telling(Telling { pause, tails, watch, .. }: Telling, now: Wall) -> Pausing {
+impl State for Telling {
+    type Next = Pausing;
+
+    fn next(self, now: <Self::Asks as Request>::Answer) -> Pausing {
+        let Telling { pause, tails, watch, .. } = self;
         let told = Watch { told: now.after(Elapsed::from(Watch::PROGRESS)), ..watch };
         Pausing { pause, tails, watch: told }
     }
+}
 
-    fn pausing(Pausing { watch, .. }: Pausing, now: Wall, read: Vec<Result<Tailed, Refusal>>) -> Watched {
+impl State for Pausing {
+    type Next = Watched;
+
+    fn next(self, Both(now, read): <Self::Asks as Request>::Answer) -> Watched {
+        let watch = self.watch;
         let quiet = Duration::from(Elapsed::from(Watch::PROGRESS));
         let silent = |heard: Result<Tailed, Refusal>| match heard {
             Ok(tailed) => Duration::from(tailed.aged.since(Stamp::Touched)) >= quiet,

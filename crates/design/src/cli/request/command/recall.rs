@@ -3,19 +3,18 @@ mod slice;
 
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
-use file_ports::{Location, Text};
-use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
-use machine_derive::{Edge, Next, State};
+use file_ports::Location;
+use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Read, Request, State};
+use machine_derive::{Asking, Next};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Uuid};
 
 use super::super::{Given, Ground, Kept, Place};
-use claude_ports::{Listed, Prompt, Unreplied};
-use dispatch_ports::Unanswered;
+use claude_ports::Prompt;
 use invariants::Ignoring;
 
 use super::hook::answers::{Answers, Unread};
-use super::hook::tree::{Grove, Looked, Looking, Tree};
+use super::hook::tree::{Looked, Looking, Tree};
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
@@ -47,8 +46,7 @@ pub struct Run {
     file: Place,
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Answers, to = Scoring, by = Pending::scored)]
+#[derive(Debug)]
 pub struct Pending {
     stop: Stop,
     run: Run,
@@ -58,25 +56,29 @@ impl Recall {
     const SESSION: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6";
     const AFTER: &'static str = "2026-11-28T08:27:00Z";
     const RECORD: &'static str = "crates/design/recall.toml";
+}
 
-    pub fn begun(self, ground: &Ground) -> Result<Recalling, Failure> {
-        match self {
-            Recall::Measured => {
-                let session = SessionId::try_new(Recall::SESSION.to_owned()).map_err(|_bad| Failure::Usage)?;
+impl Edge<&Ground> for Recall {
+    type Next = Recalling;
+
+    fn take(self, ground: &Ground) -> Recalling {
+        match (self, SessionId::try_new(Recall::SESSION.to_owned())) {
+            (Recall::Measured, Ok(session)) => {
                 let place = ground.kept(Kept::Agents);
                 let file = ground.kept(Kept::Sapling);
-                Ok(Recalling::Gathering(Gathering {
+                Recalling::Gathering(Gathering {
                     log: Read(ground.transcript(&session).file()),
                     owners: Fetch(OwnerHistory),
                     scratch: Make(place.file()),
                     planted: Read(file.file()),
                     place,
                     file,
-                }))
+                })
             }
-            Recall::Checked => {
+            (Recall::Measured, Err(_bad)) => Recalling::Ended(Ended(Err(Failure::Usage))),
+            (Recall::Checked, _session) => {
                 let record = ground.workspace().joined(&Given::new(Location::from(Recall::RECORD)));
-                Ok(Recalling::Checking(Checking { record: Read(record.file()) }))
+                Recalling::Checking(Checking { record: Read(record.file()) })
             }
         }
     }
@@ -86,10 +88,10 @@ impl Recall {
 pub enum Recalling {
     Gathering(Gathering),
     Checking(Checking),
+    Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Scoring, by = Recall::gathering)]
+#[derive(Asking, Debug)]
 pub struct Gathering {
     #[asks]
     log: Read,
@@ -103,23 +105,20 @@ pub struct Gathering {
     file: Place,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Recall::checking)]
+#[derive(Asking, Debug)]
 pub struct Checking {
     #[asks]
     record: Read,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Scoring, by = Pending::seeing)]
+#[derive(Asking, Debug)]
 pub struct Seeing {
     #[asks]
     tree: Read,
     pending: Pending,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Scoring, by = Pending::judging)]
+#[derive(Asking, Debug)]
 pub struct Judging {
     #[asks]
     judge: Prompt<Uuid>,
@@ -127,15 +126,11 @@ pub struct Judging {
     pending: Pending,
 }
 
-impl Recall {
-    pub fn gathering(
-        state: Gathering,
-        log: Result<Text, Refusal>,
-        owners: Result<Vec<Said>, Refusal>,
-        made: Result<Written, Refusal>,
-        planted: Result<Text, Refusal>,
-    ) -> Scoring {
-        let Gathering { place, file, .. } = state;
+impl State for Gathering {
+    type Next = Scoring;
+
+    fn next(self, Both(log, Both(owners, Both(made, planted))): <Self::Asks as Request>::Answer) -> Scoring {
+        let Gathering { place, file, .. } = self;
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
@@ -153,8 +148,12 @@ impl Recall {
             (Ok(_text), Ok(_history), Ok(_made), Err(failure)) => Scoring::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    pub fn checking(_: Checking, record: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
+impl State for Checking {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, record: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
@@ -181,31 +180,43 @@ impl Run {
     }
 }
 
-impl Pending {
-    pub fn seeing(state: Seeing, planted: Result<Text, Refusal>) -> Scoring {
-        let pending = state.pending;
+impl State for Seeing {
+    type Next = Scoring;
+
+    fn next(self, planted: <Self::Asks as Request>::Answer) -> Scoring {
+        let pending = self.pending;
         let among = pending.stop.before(&pending.run.history);
         let said = pending.stop.said().clone();
         let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
-        let looking = Looking { scratch: &scratch, said: &said, history: &among, file: &file };
-        Scoring::Looking(Boxed::new(Grove::looked(looking, Tree::read(planted), pending)))
+        let looking = Looking { scratch: &scratch, said: &said, history: &among, file: &file, then: pending };
+        Scoring::Looking(Boxed::new(looking.take(Tree::read(planted))))
     }
+}
 
-    fn scored(self, answers: Answers) -> Scoring {
+impl Edge<Answers> for Pending {
+    type Next = Scoring;
+
+    fn take(self, answers: Answers) -> Scoring {
         match answers.judge(self.stop.said(), &self.run.scratch) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
             None => self.judged(answers, Count::new(0), Unread::default()),
         }
     }
+}
 
+impl Pending {
     fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
         let Pending { stop, run } = self;
         let scored = Scored::of(&stop, &run.history, answers, bearing, judging);
         Run { scored: run.scored.into_iter().chain([scored]).collect(), ..run }.next()
     }
+}
 
-    pub fn judging(state: Judging, judge: Result<Listed<Uuid>, Unanswered<Unreplied>>) -> Scoring {
-        let Judging { answers, pending, .. } = state;
+impl State for Judging {
+    type Next = Scoring;
+
+    fn next(self, judge: <Self::Asks as Request>::Answer) -> Scoring {
+        let Judging { answers, pending, .. } = self;
         let unread = Unread::heard(&judge);
         let bearing = judge.ignoring(Ignored::Unreplied).map(|listed| answers.bearing(listed));
         pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)

@@ -2,14 +2,13 @@ mod boundary;
 
 use std::ops::Not;
 
-use claude_ports::{Listed, Long, Prompt, Unreplied};
+use claude_ports::{Long, Prompt};
 use design_messages::Said;
-use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
 use json_ports::Json;
-use machine::{Boxed, Driven, Edge, Fanned, Refusal, Write, Written};
-use machine_derive::{Next, State};
+use machine::{Both, Boxed, Driven, Edge, Fanned, Request, State, Write, Written};
+use machine_derive::{Asking, Next};
 use pipeline::Measure;
 use transcript_ports::Body;
 
@@ -39,7 +38,11 @@ where
 }
 
 #[derive(Debug)]
-pub struct Grove;
+pub struct Grove<K> {
+    pub rest: Vec<Vec<Said>>,
+    pub scratch: Place,
+    pub then: K,
+}
 
 #[derive(Debug)]
 pub struct Seen {
@@ -51,16 +54,16 @@ pub struct Seen {
     file: Place,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Looking<'asked> {
+#[derive(Debug)]
+pub struct Looking<'asked, K> {
     pub scratch: &'asked Place,
     pub said: &'asked Body,
     pub history: &'asked [Said],
     pub file: &'asked Place,
+    pub then: K,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Grown<K>, by = Grove::building)]
+#[derive(Asking, Debug)]
 pub struct Building<K: Edge<Planted>>
 where
     K::Next: Driven,
@@ -69,9 +72,7 @@ where
     planting: Long<Ruling>,
     planted: Planted,
     slice: Vec<Said>,
-    rest: Vec<Vec<Said>>,
-    scratch: Place,
-    then: K,
+    grove: Grove<K>,
 }
 
 #[derive(Next, Debug)]
@@ -83,8 +84,7 @@ where
     Building(Boxed<Building<K>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Quoted<K>, by = Grove::seeking)]
+#[derive(Asking, Debug)]
 pub struct Seeking<K: Edge<Answers>>
 where
     K::Next: Driven,
@@ -97,8 +97,7 @@ where
     then: K,
 }
 
-#[derive(State, Debug)]
-#[state(Next = K::Next, by = Grove::quoting)]
+#[derive(Asking, Debug)]
 pub struct Quoting<K: Edge<Answers>>
 where
     K::Next: Driven,
@@ -113,65 +112,52 @@ where
     then: K,
 }
 
-impl Grove {
-    pub fn planted<K>(history: &[Said], scratch: &Place, then: K) -> Building<K>
-    where
-        K: Edge<Planted>,
-        K::Next: Driven,
-    {
-        let planted = Planted::seeded();
-        Building {
-            planting: planted.building(history, scratch),
-            planted,
-            slice: history.to_vec(),
-            rest: Vec::new(),
-            scratch: scratch.clone(),
-            then,
-        }
-    }
+impl<K: Edge<Planted>> Edge<Planted> for Grove<K>
+where
+    K::Next: Driven,
+{
+    type Next = Grown<K>;
 
-    fn grown<K>(planted: Planted, rest: &[Vec<Said>], scratch: &Place, then: K) -> Grown<K>
-    where
-        K: Edge<Planted>,
-        K::Next: Driven,
-    {
+    fn take(self, planted: Planted) -> Grown<K> {
+        let Grove { rest, scratch, then } = self;
         match rest.split_first() {
-            Some((slice, later)) => Grown::Building(Boxed::new(Building {
-                planting: planted.building(slice, scratch),
-                planted,
-                slice: slice.clone(),
-                rest: later.to_vec(),
-                scratch: scratch.clone(),
-                then,
-            })),
+            Some((slice, later)) => {
+                let planting = planted.building(slice, &scratch);
+                let grove = Grove { rest: later.to_vec(), scratch, then };
+                Grown::Building(Boxed::new(Building { planting, planted, slice: slice.clone(), grove }))
+            }
             None => Grown::Planted(then.take(planted)),
         }
     }
+}
 
-    pub fn building<K: Edge<Planted>>(
-        state: Building<K>,
-        built: Result<Listed<Ruling>, Unanswered<Unreplied>>,
-    ) -> Grown<K>
-    where
-        K::Next: Driven,
-    {
-        let Building { planted, slice, rest, scratch, then, .. } = state;
+impl<K: Edge<Planted>> State for Building<K>
+where
+    K::Next: Driven,
+{
+    type Next = Grown<K>;
+
+    fn next(self, built: <Self::Asks as Request>::Answer) -> Grown<K> {
+        let Building { planted, slice, grove, .. } = self;
         let halves = slice.split_at_checked(slice.len() / 2).filter(|(front, _back)| front.is_empty().not());
         match (&built, halves) {
             (Err(_unread), Some((front, back))) => {
-                let slices: Vec<Vec<Said>> = [front.to_vec(), back.to_vec()].into_iter().chain(rest).collect();
-                Grove::grown(planted, &slices, &scratch, then)
+                let rest = [front.to_vec(), back.to_vec()].into_iter().chain(grove.rest).collect();
+                Grove { rest, ..grove }.take(planted)
             }
-            (Ok(_), _) | (Err(_), None) => Grove::grown(planted.kept(built, &slice), &rest, &scratch, then),
+            (Ok(_), _) | (Err(_), None) => grove.take(planted.kept(built, &slice)),
         }
     }
+}
 
-    pub fn looked<K>(asked: Looking<'_>, tree: Option<Tree>, then: K) -> Looked<K>
-    where
-        K: Edge<Answers>,
-        K::Next: Driven,
-    {
-        let Looking { scratch, said, history, file } = asked;
+impl<K: Edge<Answers>> Edge<Option<Tree>> for Looking<'_, K>
+where
+    K::Next: Driven,
+{
+    type Next = Looked<K>;
+
+    fn take(self, tree: Option<Tree>) -> Looked<K> {
+        let Looking { scratch, said, history, file, then } = self;
         match tree.filter(|planted| planted.planted().is_some()) {
             Some(planted) => {
                 let fresh = planted.since(history);
@@ -187,22 +173,22 @@ impl Grove {
                 };
                 Looked::Seeking(Boxed::new(Seeking { searching, attaching, seen, then }))
             }
-            None => match Answers::searched(scratch, said, history, then) {
+            None => match Asked::new(said).reading(history, scratch).take(then) {
                 Search::Picking(picking) => Looked::Picking(picking),
                 Search::Found(next) => Looked::Found(next),
             },
         }
     }
+}
 
-    pub fn seeking<K: Edge<Answers>>(
-        state: Seeking<K>,
-        searched: Result<Listed<NodeId>, Unanswered<Unreplied>>,
-        attached: Option<Result<Listed<Ruling>, Unanswered<Unreplied>>>,
-    ) -> Quoted<K>
-    where
-        K::Next: Driven,
-    {
-        let Seeking { seen, then, .. } = state;
+impl<K: Edge<Answers>> State for Seeking<K>
+where
+    K::Next: Driven,
+{
+    type Next = Quoted<K>;
+
+    fn next(self, Both(searched, attached): <Self::Asks as Request>::Answer) -> Quoted<K> {
+        let Seeking { seen, then, .. } = self;
         let Seen { tree, history, fresh, asked, scratch, file } = &seen;
         let unread = Unread::heard(&searched).joined(attached.as_ref().map_or_default(Unread::heard));
         let picked = searched.ignoring(Ignored::Unreplied).map(|listed| tree.picked(listed, history));
@@ -221,16 +207,16 @@ impl Grove {
             None => Quoted::Found(then.take(Answers::found(Vec::new(), unread))),
         }
     }
+}
 
-    pub fn quoting<K: Edge<Answers>>(
-        state: Quoting<K>,
-        fanned: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>,
-        written: Option<Result<Written, Refusal>>,
-    ) -> K::Next
-    where
-        K::Next: Driven,
-    {
-        let Quoting { reading, unread, shelves, then, .. } = state;
+impl<K: Edge<Answers>> State for Quoting<K>
+where
+    K::Next: Driven,
+{
+    type Next = K::Next;
+
+    fn next(self, Both(fanned, written): <Self::Asks as Request>::Answer) -> K::Next {
+        let Quoting { reading, unread, shelves, then, .. } = self;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
         then.take(reading.quoted(fanned).shelved(shelves, unread))
     }

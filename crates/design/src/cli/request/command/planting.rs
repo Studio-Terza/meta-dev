@@ -1,29 +1,25 @@
 use design_messages::{OwnerHistory, Said};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Boxed, Ended, Fetch, Make, Refusal, Write, Written};
-use machine_derive::{Edge, Next, State};
+use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};
-use super::hook::tree::{Building, Census, Grove, Planted};
+use super::hook::tree::{Census, Grove, Grown, Planted};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 
-#[derive(Debug)]
-pub struct Plant;
-
 #[derive(Next, Debug)]
 pub enum Planting {
-    Building(Boxed<Building<Filing>>),
+    Growing(Boxed<Grown<Filing>>),
     Writing(Writing),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Planted, to = Planting, by = Filing::filed)]
+#[derive(Debug)]
 pub struct Filing {
     file: Place,
 }
@@ -34,23 +30,14 @@ pub enum Rooting {
     Measured,
 }
 
-impl Plant {
+impl Rooting {
     const CUTOFF: &'static str = "2026-11-28T08:27:00Z";
 
-    pub fn begun(ground: &Ground, rooting: Rooting) -> Gathering {
-        let place = ground.kept(Kept::Agents);
-        let file = match rooting {
-            Rooting::Live => ground.kept(Kept::Tree),
-            Rooting::Measured => ground.kept(Kept::Sapling),
-        };
-        Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting }
-    }
-
-    fn rooted(rooting: Rooting, history: Vec<Said>) -> Result<Vec<Said>, Failure> {
-        match rooting {
+    fn rooted(self, history: Vec<Said>) -> Result<Vec<Said>, Failure> {
+        match self {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
-                let cutoff = Instant::try_new(Plant::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
+                let cutoff = Instant::try_new(Rooting::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
                 let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
                 Ok(history.iter().filter(before).cloned().collect())
             }
@@ -58,8 +45,20 @@ impl Plant {
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Planting, by = Plant::gathering)]
+impl Edge<&Ground> for Rooting {
+    type Next = Gathering;
+
+    fn take(self, ground: &Ground) -> Gathering {
+        let place = ground.kept(Kept::Agents);
+        let file = match self {
+            Rooting::Live => ground.kept(Kept::Tree),
+            Rooting::Measured => ground.kept(Kept::Sapling),
+        };
+        Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting: self }
+    }
+}
+
+#[derive(Asking, Debug)]
 pub struct Gathering {
     #[asks]
     owners: Fetch<OwnerHistory>,
@@ -70,36 +69,42 @@ pub struct Gathering {
     rooting: Rooting,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Plant::writing)]
+#[derive(Asking, Debug)]
 pub struct Writing {
     #[asks]
     write: Write,
     census: Census,
 }
 
-impl Plant {
-    pub fn gathering(state: Gathering, owners: Result<Vec<Said>, Refusal>, made: Result<Written, Refusal>) -> Planting {
-        let Gathering { place, file, rooting, .. } = state;
-        match (owners.map_err(Failure::Refused).and_then(|read| Plant::rooted(rooting, read)), made) {
+impl State for Gathering {
+    type Next = Planting;
+
+    fn next(self, Both(owners, made): <Self::Asks as Request>::Answer) -> Planting {
+        let Gathering { place, file, rooting, .. } = self;
+        match (owners.map_err(Failure::Refused).and_then(|read| rooting.rooted(read)), made) {
             (Ok(history), Ok(_made)) => {
-                Planting::Building(Boxed::new(Grove::planted(&history, &place, Filing { file })))
+                let grove = Grove { rest: vec![history], scratch: place, then: Filing { file } };
+                Planting::Growing(Boxed::new(grove.take(Planted::seeded())))
             }
             (Err(failed), _) => Planting::Ended(Ended(Err(failed))),
             (Ok(_history), Err(refused)) => Planting::Ended(Ended(Err(Failure::Refused(refused)))),
         }
     }
+}
 
-    pub fn writing(
-        Writing { census, .. }: Writing,
-        written: Result<Written, Refusal>,
-    ) -> Ended<Result<Uttered, Failure>> {
-        Ended(written.map_err(Failure::Refused).map(|_written| Uttered::new(census.shown(), Ok(Outcome::Planted))))
+impl State for Writing {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, written: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+        let shown = self.census.shown();
+        Ended(written.map_err(Failure::Refused).map(|_written| Uttered::new(shown, Ok(Outcome::Planted))))
     }
 }
 
-impl Filing {
-    fn filed(self, planted: Planted) -> Planting {
+impl Edge<Planted> for Filing {
+    type Next = Planting;
+
+    fn take(self, planted: Planted) -> Planting {
         match *planted.unread().summed().inner() {
             0 => {
                 let tree = planted.tree();
