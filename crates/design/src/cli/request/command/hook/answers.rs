@@ -1,16 +1,14 @@
 mod boundary;
 
-use claude_ports::{Prompt, Reply, Unreplied};
-use design_messages::{Quote, Said};
+use claude_ports::{Listed, Prompt, Unreplied};
+use design_messages::Said;
 use dispatch_ports::Unanswered;
-use invariants::Ignoring;
 use machine::{Driven, Edge, Fanned};
 use machine_derive::{Next, State};
 use transcript_ports::Body;
 
 use crate::cli::request::Place;
-use crate::cli::request::ignored::Ignored;
-pub use boundary::{Answers, Asked, Heading, Parts, Reading, Replied, Shelf, Unread};
+pub use boundary::{Answers, Asked, Heading, Parts, Picked, Reading, Shelf, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>
@@ -28,7 +26,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    fanned: Fanned<Prompt>,
+    fanned: Fanned<Prompt<Picked>>,
     reading: Reading,
     then: K,
 }
@@ -46,16 +44,13 @@ impl Answers {
         }
     }
 
-    pub fn picking<K: Edge<Answers>>(state: Picking<K>, fanned: Vec<Result<Reply, Unanswered<Unreplied>>>) -> K::Next
+    pub fn picking<K: Edge<Answers>>(
+        Picking { reading, then, .. }: Picking<K>,
+        fanned: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>,
+    ) -> K::Next
     where
         K::Next: Driven,
     {
-        let Picking { reading, then, .. } = state;
-        let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
-        let read = reading.quoted(&replies);
-        let unread = Unread::of(fanned, &read);
-        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, unread))
+        then.take(reading.quoted(fanned))
     }
 }

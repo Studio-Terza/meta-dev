@@ -8,6 +8,7 @@ use expand::newtype::{
 use expand::patch::Patch;
 use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
+use expand::shaped::Shaped;
 use expand::state::Next;
 use expand::step::Step;
 use expand::store::{ColumnName, Columns, Entry, Statement};
@@ -25,6 +26,7 @@ const ONE_PARAMETER: &str = r#"{"describe": {"columns": [{"name": "said", "type_
 struct Derived {
     ours: Vec<String>,
     foreign: Vec<String>,
+    shaped: Vec<String>,
     real: Vec<String>,
     resource: Vec<String>,
     ask: Vec<String>,
@@ -80,6 +82,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .iter()
         .map(|item| expanded("ours", item, Input::<Ours>::derived))
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Input::<Foreign>::derived)))
+        .chain(derived.shaped.iter().map(|item| expanded("shaped", item, Input::<Shaped>::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Input::<Real>::derived)))
         .chain(derived.ask.iter().map(|item| expanded("ask", item, Input::<Ask>::derived)))
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))

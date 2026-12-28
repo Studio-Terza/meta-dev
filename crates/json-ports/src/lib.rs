@@ -3,6 +3,7 @@ mod fields;
 mod grammar;
 mod json;
 mod provenance;
+mod schema;
 mod switch;
 
 pub use codec::{Decode, Encode};
@@ -10,4 +11,5 @@ pub use fields::{Fields, Lenient, Raw};
 pub use grammar::{Grammar, Unread};
 pub use json::{Json, JsonFailure};
 pub use provenance::{Foreign, Ours, Provenance};
+pub use schema::{Schema, Shaped};
 pub use switch::Switch;

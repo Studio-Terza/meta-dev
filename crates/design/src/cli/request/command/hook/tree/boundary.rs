@@ -2,33 +2,44 @@ use std::collections::BTreeSet;
 use std::ops::Not;
 
 use design_messages::{Cited, Said};
-use json_derive::Ours;
+use json_derive::{Ours, Shaped};
 use json_ports::{Encode, Json};
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 
-use claude_ports::{Long, Model, Prompt, Reply, Unreplied};
+use claude_ports::{Listed, Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::Refusal;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Asked, Heading, Replied, Shelf, Unread};
+use super::super::answers::{Asked, Heading, Shelf, Unread};
 use crate::cli::Count;
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
-    Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize, strum::AsRefStr,
+    Ours,
+    Shaped,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::AsRefStr,
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
@@ -60,8 +71,8 @@ pub struct Picks {
     pub shelves: Vec<Shelf>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-struct Grown {
+#[derive(Shaped, serde::Deserialize, Clone, Debug)]
+pub struct Ruling {
     id: NodeId,
     level: Level,
     under: Option<NodeId>,
@@ -83,7 +94,7 @@ struct Outlined {
     label: Label,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Number(usize);
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -129,12 +140,10 @@ enum Task {
                      list an agent should always carry.\n- high: a project or broad area of work, holding the rulings \
                      that govern it as a whole.\n- feature: a spec detail or feature within a high node, named as \
                      project#Dn when the messages name the detail, holding the rulings about it as a whole.\n- impl: \
-                     one ruling about how a feature is built, under its feature.\nReply with JSON only, no prose and \
-                     no code fence: a list of nodes, each {\"id\": a number, \"level\": \"ideal\", \"high\", \
-                     \"feature\" or \"impl\", \"under\": the id of its parent or null, \"label\": a few words naming \
-                     it, for finding it, \"quotes\": [message numbers]}. Ideals and high nodes have under null, a \
-                     feature is under a high node, and an impl is under a feature. Every message that states a \
-                     ruling is in some node's quotes."
+                     one ruling about how a feature is built, under its feature.\nIdeals and high nodes are under \
+                     nothing, a feature is under a high node, and an impl is under a feature. A label is a few words \
+                     naming the node, for finding it. Every message that states a ruling is quoted, by its number, in \
+                     some node."
     )]
     Building,
     #[strum(
@@ -145,10 +154,9 @@ enum Task {
                      message stating a new ruling makes a new node, under the node it belongs to, with an id above \
                      every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), \
                      feature (a spec detail or feature, under a high node) and impl (how a feature is built, under \
-                     its feature). Chatter, thanks and one-off replies are filed nowhere.\nReply with JSON only, no \
-                     prose and no code fence: a list of the nodes that gain messages, each {\"id\", \"level\", \
-                     \"under\", \"label\", \"quotes\": [new message numbers]}, giving an existing node's level, \
-                     parent and label as they are. Reply [] if no new message states a ruling."
+                     its feature). Chatter, thanks and one-off replies are filed nowhere.\nList only the nodes that \
+                     gain messages, each quoting its new messages by their numbers, and give an existing node's \
+                     level, parent and label as they are."
     )]
     Attaching,
     #[strum(
@@ -156,8 +164,7 @@ enum Task {
                      feature or impl), parent and label.\nList the nodes whose rulings bear on the message above: an \
                      earlier answer to anything it asks, or a decision, rule, preference or instruction that governs \
                      what it says it did or will do. Prefer the deepest node that bears on it over its parent, and \
-                     list at most eight, most bearing first.\nReply with JSON only, no prose and no code fence: a \
-                     list of node ids, such as [12, 3]. Reply [] if none bear on it."
+                     list at most eight, most bearing first."
     )]
     Searching,
 }
@@ -181,32 +188,31 @@ impl Entry {
 }
 
 impl Tree {
-    pub fn building(history: &[Said], scratch: &Place) -> Long {
+    pub fn building(history: &[Said], scratch: &Place) -> Long<Ruling> {
         Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
     }
 
-    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long {
+    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
         Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
     }
 
-    pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt {
+    pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
         Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
     }
 
-    pub fn searching(&self, said: &Body, scratch: &Place) -> Prompt {
+    pub fn searching(&self, said: &Body, scratch: &Place) -> Prompt<NodeId> {
         let asked = format!("{}\n{said}\n\n{}", Asked::STOPPED, Task::Searching.said(&self.outline()).read());
         Prompt::new(&asked, Model::Haiku, scratch.inner())
     }
 
     #[must_use]
-    pub fn grown(self, reply: &Reply, messages: &[Said]) -> Option<Tree> {
-        let grown = Replied::new(reply).listed::<Grown>()?;
+    pub fn grown(self, listed: Listed<Ruling>, messages: &[Said]) -> Tree {
         let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
         let through = self.through.clone().max(last);
-        let tree = Walk::stepped(Grafting { tree: self, messages }, grown).tree;
-        Some(Tree { through, ..tree })
+        let tree = Walk::stepped(Grafting { tree: self, messages }, listed).tree;
+        Tree { through, ..tree }
     }
 
     pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
@@ -228,8 +234,7 @@ impl Tree {
         read
     }
 
-    pub fn picked(&self, reply: &Reply, history: &[Said]) -> Option<Picks> {
-        let listed = Replied::new(reply).listed::<NodeId>()?;
+    pub fn picked(&self, listed: Listed<NodeId>, history: &[Said]) -> Picks {
         let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
         let mut distinct: Vec<&Node> = reached
             .iter()
@@ -240,7 +245,7 @@ impl Tree {
         distinct.sort_by_key(|node| node.level);
         let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
         let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
-        Some(Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() })
+        Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() }
     }
 
     pub fn census(&self) -> Census {
@@ -299,7 +304,7 @@ impl Tree {
         self.nodes.iter().find(|node| node.id == id)
     }
 
-    fn grafted(self, grown: Grown, messages: &[Said]) -> Tree {
+    fn grafted(self, grown: Ruling, messages: &[Said]) -> Tree {
         let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
         let quotes: Vec<Uuid> = named.map(|said| AsRef::<Uuid>::as_ref(said).clone()).collect();
         let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
@@ -314,9 +319,9 @@ impl Tree {
 }
 
 impl<'said> Stepping for Grafting<'said> {
-    type Item = Grown;
+    type Item = Ruling;
 
-    fn stepped(self, grown: Grown) -> Grafting<'said> {
+    fn stepped(self, grown: Ruling) -> Grafting<'said> {
         Grafting { tree: self.tree.grafted(grown, self.messages), messages: self.messages }
     }
 }
@@ -332,22 +337,20 @@ impl Planted {
         Planted { tree: Tree::default(), unread: Unread::default() }
     }
 
-    pub fn building(&self, slice: &[Said], scratch: &Place) -> Long {
+    pub fn building(&self, slice: &[Said], scratch: &Place) -> Long<Ruling> {
         match self.tree.planted() {
             Some(_root) => self.tree.slicing(slice, scratch),
             None => Tree::building(slice, scratch),
         }
     }
 
-    pub fn grown(&self, heard: &Result<Reply, Unanswered<Unreplied>>, messages: &[Said]) -> Option<Tree> {
-        heard.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| self.tree.clone().grown(reply, messages))
-    }
-
     #[must_use]
-    pub fn kept(self, heard: Result<Reply, Unanswered<Unreplied>>, grown: Option<Tree>) -> Planted {
-        let Planted { tree, unread: earlier } = self;
-        let unread = earlier.joined(Unread::heard(heard, grown.as_ref()));
-        Planted { tree: grown.unwrap_or(tree), unread }
+    pub fn kept(self, heard: Result<Listed<Ruling>, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
+        let unread = self.unread.joined(Unread::heard(&heard));
+        match heard.ignoring(Ignored::Unreplied) {
+            Some(listed) => Planted { tree: self.tree.grown(listed, messages), unread },
+            None => Planted { unread, ..self },
+        }
     }
 
     pub fn tree(self) -> Tree {

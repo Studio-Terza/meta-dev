@@ -1,4 +1,8 @@
-use json_ports::{Fields, Foreign, Grammar, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Switch, Unread};
+use std::collections::BTreeMap;
+
+use json_ports::{
+    Fields, Foreign, Grammar, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch, Unread,
+};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {
@@ -42,6 +46,26 @@ fn a_value_reads_back_from_the_json_it_is_written_as_compactly_or_prettily() {
     assert!(pretty.as_deref().is_ok_and(|shown| shown.contains('\n') && shown.len() > Line::WRITTEN.len()));
     assert_eq!(read(Line::WRITTEN), Ok(Line::said()));
     assert_eq!(pretty.and_then(|shown| read(&shown)), Ok(Line::said()));
+}
+
+#[test]
+fn a_schema_shows_as_the_json_schema_of_its_type_with_every_property_required() {
+    let words = vec![String::from("ideal"), String::from("high")];
+    let shown = Schema::object(BTreeMap::from([
+        ("level", Schema::Word { words }),
+        ("quotes", Vec::<usize>::schema()),
+        ("text", String::schema()),
+        ("under", Option::<u32>::schema()),
+    ]));
+    let properties = [
+        r#""level":{"enum":["ideal","high"]}"#,
+        r#""quotes":{"type":"array","items":{"type":"integer"}}"#,
+        r#""text":{"type":"string"}"#,
+        r#""under":{"anyOf":[{"type":"integer"},{"type":"null"}]}"#,
+    ];
+    let required = r#"["level","quotes","text","under"]"#;
+    let expected = format!(r#"{{"type":"object","properties":{{{}}},"required":{required}}}"#, properties.join(","));
+    assert_eq!(shown.to_string(), expected);
 }
 
 #[test]

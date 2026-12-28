@@ -500,13 +500,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -545,13 +544,12 @@ tail tmp/-h-work/s/tasks/b1.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -576,13 +574,12 @@ tail tmp/-h-work/s/tasks/b2.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -607,13 +604,12 @@ tail tmp/-h-work/s/tasks/b8klq98et.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -639,13 +635,12 @@ tail tmp/-h-work/s/tasks/bsilent.output last 256 within 3600
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -673,13 +668,12 @@ tail .claude/projects/-h-work/s/subagents/agent-busy.jsonl last 1048576 within 3
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -704,13 +698,12 @@ tail .claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl l
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -738,13 +731,12 @@ tail .claude/projects/-h-work/s/subagents/agent-done.jsonl last 1048576 within 3
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -778,13 +770,12 @@ tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -807,13 +798,12 @@ tail .claude/projects/-h-work/s/subagents/agent-hung.jsonl last 1048576 within 3
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -847,13 +837,12 @@ tail .claude/projects/-h-work/s/subagents/agent-sequenced.jsonl last 1048576 wit
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -879,13 +868,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -912,68 +900,33 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
 List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
-Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
 
 [{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Wait for mutants."}]}
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o2","at":"2026-01-02T00:00:00Z","body":"Wait for mutants.","asked":"Understood."}]
 
 file work/.meta/rulings.json:
 {"through":"2026-01-02T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
-lock placed/queue.toml
-read placed/queue.toml
-unlock placed/queue.toml
-
-## a reply that echoes each message with its whole body in place of a quote still quotes it
-$ hook stop < {"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nEarlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:\nunfiled\n  o1 2026-01-01 Merge only when CI is green.\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
-list .claude/projects/-h-work
-read .claude/projects/-h-work/s.jsonl from 0
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("o1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("owner"), Text("Merge only when CI is green.")] }
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("p1"), Text("s"), Null, Text("2026-01-01T00:00:00Z"), Text("lead"), Text("Understood.")] }
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("o1"), Text("s"), Text("2026-01-01T00:00:00Z"), Text("owner")] }
-commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(387)] }
-fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  ended\n"), arguments: [] }
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
-read work/.meta/local.toml
-list tmp/-h-work/s/tasks
-list .claude/projects/-h-work/s/subagents
-fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
-make work/.meta/agents
-read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
-An AI agent just ended its turn with this message to its owner:
-Shall I merge the branch now?
-
-Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
-
-[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
-
 lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
@@ -997,13 +950,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1024,13 +976,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1051,13 +1002,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1085,13 +1035,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1130,13 +1079,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I port the hook?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"a10","at":"2026-01-01T00:00:00Z","body":"yes, merge it and then port the hook"},{"uuid":"a2","at":"2026-01-01T00:00:00Z","body":"yes","asked":"Shall I merge #12 now?"},{"uuid":"a4","at":"2026-01-01T00:00:00Z","body":"Next, port the hook and keep every quote it reads exactly as it is today."},{"uuid":"a6","at":"2026-01-01T00:00:00Z","body":"sure","asked":"Ship it?"},{"uuid":"a8","at":"2026-01-01T00:00:00Z","body":"no","asked":"Anything else"}]
 
@@ -1214,13 +1162,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
 
@@ -1306,13 +1253,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"4c371128-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"what clears the queue?\nSome things need a ruling."},{"uuid":"f6484f7e-0000-4000-8000-000000000000","at":"2026-01-01T00:00:00Z","body":"Defer the merge queue."}]
 
@@ -1475,13 +1421,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1509,13 +1454,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -1543,13 +1487,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -2666,13 +2609,12 @@ list .claude/projects/-h-work/s/subagents
 fetch Statement { sql: Sql("\nSELECT\n  task\nFROM\n  overruns\n"), arguments: [] }
 make work/.meta/agents
 read work/.meta/rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Understood.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 
@@ -2910,7 +2852,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "dc762fd9a3a47106979fbadd93a37541befa6432fa7ef0fc0d92939b2e8d4d78"
+search = "c90455c2e9b9afaa68a0b4c9e8a1580d251bbb6d030ef3cfde95449844657066"
 cases = 1
 injected = 1
 bearing = 1
@@ -2929,42 +2871,40 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  b
 make work/.meta/agents
 read work/.meta/agents/recall-rulings.json
 read work/.meta/agents/recall-rulings.json
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
 Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
 List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
-Reply with JSON only, no prose and no code fence: a list of node ids, such as [12, 3]. Reply [] if none bear on it.
 
 [{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"Said at the cutoff, so filed at the stop, not planted."},{"n":2,"body":"Wait for mutants."}]}
 
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it.
-Reply with JSON only, no prose and no code fence: a list of {"uuid": the full uuid of the message, "quote": an excerpt of its body copied exactly, character for character, one or two sentences}. Reply [] if none bear on it.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-11-28T08:00:00Z","body":"Merge only when CI is green."},{"uuid":"o5","at":"2026-11-28T08:27:00Z","body":"Said at the cutoff, so filed at the stop, not planted."},{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 
 file work/.meta/agents/recall-rulings.json:
 {"through":"2026-11-28T10:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]},{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":["o2"]}]}
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"string"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model opus in work/.meta/agents fed:
 An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
 Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
 Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
-Reply with JSON only, no prose and no code fence: the list of the uuids of the excerpts that bear on it, such as ["uuid"]. Reply [] if none do.
+List the uuids of the excerpts that bear on it.
 
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
@@ -2987,10 +2927,10 @@ read .claude/projects/-h-work/memory/kit.md
 read .claude/projects/-h-work/memory/vague.md
 read .claude/projects/-h-work/memory/loose.md
 read .claude/projects/-h-work/memory/links.md
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
 
 {"tree":[{"id":1,"level":"high","under":null,"label":"meta-dev merges"},{"id":2,"level":"ideal","under":null,"label":"CI before merging"},{"id":3,"level":"feature","under":1,"label":"merge gate"}],"messages":[{"n":1,"body":"never hyperlink, always write the raw url"}]}
 
@@ -3019,10 +2959,10 @@ read work/.meta/rulings.json
 list .claude/projects/-h-work/memory
 make work/.meta/agents
 read .claude/projects/-h-work/memory/urls.md
-+300 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model haiku in work/.meta/agents fed:
 Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
 File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
-Reply with JSON only, no prose and no code fence: a list of the nodes that gain messages, each {"id", "level", "under", "label", "quotes": [new message numbers]}, giving an existing node's level, parent and label as they are. Reply [] if no new message states a ruling.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
 
 {"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}],"messages":[{"n":1,"body":"never hyperlink, always write the raw url"}]}
 
@@ -3050,14 +2990,14 @@ planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++900 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Ideals and high nodes are under nothing, a feature is under a high node, and an impl is under a feature. A label is a few words naming the node, for finding it. Every message that states a ruling is quoted, by its number, in some node.
 
 [{"n":1,"body":"Merge only when CI is green."},{"n":2,"body":"yes"}]
 
@@ -3068,14 +3008,14 @@ planted 1 rulings, 1 of them ideals
 Ok(Planted) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++900 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Ideals and high nodes are under nothing, a feature is under a high node, and an impl is under a feature. A label is a few words naming the node, for finding it. Every message that states a ruling is quoted, by its number, in some node.
 
 [{"n":1,"body":"Said before the cutoff, so the measured tree holds it."}]
 
@@ -3085,14 +3025,14 @@ $ tree <
 Err("the ruling tree's build reply does not read as nodes, so nothing was planted; run it again") ExitCode(unix_exit_status(1)) "the ruling tree's build reply does not read as nodes, so nothing was planted; run it again\n"
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 make work/.meta/agents
-+900 claude -p --output-format json --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
++900 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --model sonnet in work/.meta/agents fed:
 Below is a JSON list of every message the owner has written to their AI agents, in time order, each with its number n and its body.
 Build one tree of the owner's rulings from them. A ruling is a decision, rule, preference, instruction or answer that later work should follow; chatter, thanks and one-off replies are not rulings. Each node is one ruling and lists the number of every message that states or restates it, so the restatements of one ruling collapse into one node. A message stating several rulings is listed in each of their nodes. The levels are:
 - ideal: a standing ruling that applies to all work, broadly and for good. Keep these to the short list an agent should always carry.
 - high: a project or broad area of work, holding the rulings that govern it as a whole.
 - feature: a spec detail or feature within a high node, named as project#Dn when the messages name the detail, holding the rulings about it as a whole.
 - impl: one ruling about how a feature is built, under its feature.
-Reply with JSON only, no prose and no code fence: a list of nodes, each {"id": a number, "level": "ideal", "high", "feature" or "impl", "under": the id of its parent or null, "label": a few words naming it, for finding it, "quotes": [message numbers]}. Ideals and high nodes have under null, a feature is under a high node, and an impl is under a feature. Every message that states a ruling is in some node's quotes.
+Ideals and high nodes are under nothing, a feature is under a high node, and an impl is under a feature. A label is a few words naming the node, for finding it. Every message that states a ruling is quoted, by its number, in some node.
 
 [{"n":1,"body":"Merge only when CI is green."}]
 
@@ -3143,7 +3083,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to dc762fd9a3a47106979fbadd93a37541befa6432fa7ef0fc0d92939b2e8d4d78; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to dc762fd9a3a47106979fbadd93a37541befa6432fa7ef0fc0d92939b2e8d4d78; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to c90455c2e9b9afaa68a0b4c9e8a1580d251bbb6d030ef3cfde95449844657066; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to c90455c2e9b9afaa68a0b4c9e8a1580d251bbb6d030ef3cfde95449844657066; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

@@ -8,6 +8,20 @@ ours union Bits { word: u32, bytes: Bytes }
   impl :: json_ports :: Provenance for Bits where u32 : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > , Bytes : :: json_ports :: Provenance < Origin = :: json_ports :: Ours > { type Origin = :: json_ports :: Ours ; }
 foreign struct Line<'text>(&'text str);
   impl < 'text > :: json_ports :: Provenance for Line < 'text > { type Origin = :: json_ports :: Foreign ; }
+shaped struct Listed<Item> { listed: Vec<Item>, under: Option<NodeId> }
+  impl < Item > :: json_ports :: Shaped for Listed < Item > where Item : :: json_ports :: Shaped { fn schema () -> :: json_ports :: Schema { :: json_ports :: Schema :: object (:: std :: collections :: BTreeMap :: from ([("listed" , < Vec < Item > as :: json_ports :: Shaped > :: schema ()) , ("under" , < Option < NodeId > as :: json_ports :: Shaped > :: schema ())])) } }
+shaped struct NodeId(u32);
+  impl :: json_ports :: Shaped for NodeId { fn schema () -> :: json_ports :: Schema { < u32 as :: json_ports :: Shaped > :: schema () } }
+shaped enum Level { Ideal, High }
+  impl :: json_ports :: Shaped for Level { fn schema () -> :: json_ports :: Schema { :: json_ports :: Schema :: Word { words : :: std :: vec ! [:: std :: string :: String :: from (Level :: Ideal . as_ref ()) , :: std :: string :: String :: from (Level :: High . as_ref ())] , } } }
+shaped struct Paired(u8, u8);
+  :: core :: compile_error ! { "a schema is made from named fields, one wrapped value or bare variants" }
+shaped struct Bare;
+  :: core :: compile_error ! { "a schema is made from named fields, one wrapped value or bare variants" }
+shaped enum Item { Spec(Attachment), Closed }
+  :: core :: compile_error ! { "a schema is made from named fields, one wrapped value or bare variants" }
+shaped union Bits { word: u32, bytes: Bytes }
+  :: core :: compile_error ! { "a schema is made from named fields, one wrapped value or bare variants" }
 real struct SystemClock;
   impl :: port_core :: Real for SystemClock { }
 real struct Pooled<T: Send>(T);

@@ -1,4 +1,5 @@
 use grammar::Whole;
+use json_derive::Shaped;
 use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
@@ -11,7 +12,9 @@ pub enum Malformed {
     Oversized,
 }
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Newtype, Arbitrary, Display, CheckedDeserialize, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord,
+)]
 #[newtype(checked)]
 pub struct Body(String);
 

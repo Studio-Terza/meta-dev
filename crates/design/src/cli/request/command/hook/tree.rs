@@ -2,8 +2,8 @@ mod boundary;
 
 use std::ops::Not;
 
-use claude_ports::{Long, Prompt, Reply, Unreplied};
-use design_messages::{Quote, Said};
+use claude_ports::{Listed, Long, Prompt, Unreplied};
+use design_messages::Said;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use invariants::Ignoring;
@@ -13,11 +13,11 @@ use machine_derive::{Next, State};
 use pipeline::Measure;
 use transcript_ports::Body;
 
-use super::answers::{Answers, Asked, Picking, Reading, Search, Shelf, Unread};
+use super::answers::{Answers, Asked, Picked, Picking, Reading, Search, Shelf, Unread};
 use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
-use boundary::Picks;
-pub use boundary::{Census, Planted, Tree};
+pub use boundary::{Census, Planted, Ruling, Tree};
+use boundary::{NodeId, Picks};
 
 #[derive(Next, Debug)]
 pub enum Looked<K: Edge<Answers>>
@@ -66,7 +66,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    planting: Long,
+    planting: Long<Ruling>,
     planted: Planted,
     slice: Vec<Said>,
     rest: Vec<Vec<Said>>,
@@ -90,9 +90,9 @@ where
     K::Next: Driven,
 {
     #[asks]
-    searching: Prompt,
+    searching: Prompt<NodeId>,
     #[asks]
-    attaching: Option<Prompt>,
+    attaching: Option<Prompt<Ruling>>,
     seen: Seen,
     then: K,
 }
@@ -104,7 +104,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    fanned: Fanned<Prompt>,
+    fanned: Fanned<Prompt<Picked>>,
     #[asks]
     write: Option<Write>,
     reading: Reading,
@@ -148,18 +148,21 @@ impl Grove {
         }
     }
 
-    pub fn building<K: Edge<Planted>>(state: Building<K>, built: Result<Reply, Unanswered<Unreplied>>) -> Grown<K>
+    pub fn building<K: Edge<Planted>>(
+        state: Building<K>,
+        built: Result<Listed<Ruling>, Unanswered<Unreplied>>,
+    ) -> Grown<K>
     where
         K::Next: Driven,
     {
         let Building { planted, slice, rest, scratch, then, .. } = state;
         let halves = slice.split_at_checked(slice.len() / 2).filter(|(front, _back)| front.is_empty().not());
-        match (planted.grown(&built, &slice), halves) {
-            (None, Some((front, back))) => {
+        match (&built, halves) {
+            (Err(_unread), Some((front, back))) => {
                 let slices: Vec<Vec<Said>> = [front.to_vec(), back.to_vec()].into_iter().chain(rest).collect();
                 Grove::grown(planted, &slices, &scratch, then)
             }
-            (grown, _halves) => Grove::grown(planted.kept(built, grown), &rest, &scratch, then),
+            (Ok(_), _) | (Err(_), None) => Grove::grown(planted.kept(built, &slice), &rest, &scratch, then),
         }
     }
 
@@ -193,21 +196,19 @@ impl Grove {
 
     pub fn seeking<K: Edge<Answers>>(
         state: Seeking<K>,
-        searched: Result<Reply, Unanswered<Unreplied>>,
-        attached: Option<Result<Reply, Unanswered<Unreplied>>>,
+        searched: Result<Listed<NodeId>, Unanswered<Unreplied>>,
+        attached: Option<Result<Listed<Ruling>, Unanswered<Unreplied>>>,
     ) -> Quoted<K>
     where
         K::Next: Driven,
     {
         let Seeking { seen, then, .. } = state;
         let Seen { tree, history, fresh, asked, scratch, file } = &seen;
-        let picked = searched.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| tree.picked(reply, history));
+        let unread = Unread::heard(&searched).joined(attached.as_ref().map_or_default(Unread::heard));
+        let picked = searched.ignoring(Ignored::Unreplied).map(|listed| tree.picked(listed, history));
         let grown = attached
-            .as_ref()
-            .and_then(|reply| reply.as_ref().ignoring(Ignored::Unreplied))
-            .and_then(|heard| tree.clone().grown(heard, fresh));
-        let searching = Unread::heard(searched, picked.as_ref());
-        let unread = attached.map_or(searching, |reply| searching.joined(Unread::heard(reply, grown.as_ref())));
+            .and_then(|reply| reply.ignoring(Ignored::Unreplied))
+            .map(|listed| tree.clone().grown(listed, fresh));
         let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
         let reading = asked.reading(&Tree::among(said, fresh), scratch);
         let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
@@ -223,7 +224,7 @@ impl Grove {
 
     pub fn quoting<K: Edge<Answers>>(
         state: Quoting<K>,
-        fanned: Vec<Result<Reply, Unanswered<Unreplied>>>,
+        fanned: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>,
         written: Option<Result<Written, Refusal>>,
     ) -> K::Next
     where
@@ -231,11 +232,6 @@ impl Grove {
     {
         let Quoting { reading, unread, shelves, then, .. } = state;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
-        let replies: Vec<Option<Reply>> =
-            fanned.iter().map(|reply| reply.as_ref().ignoring(Ignored::Unreplied).cloned()).collect();
-        let read = reading.quoted(&replies);
-        let counted = unread.joined(Unread::of(fanned, &read));
-        let quoted: Vec<Quote> = read.into_iter().flatten().flatten().collect();
-        then.take(Answers::found(quoted, counted).shelved(shelves))
+        then.take(reading.quoted(fanned).shelved(shelves, unread))
     }
 }

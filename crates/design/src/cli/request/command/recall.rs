@@ -7,10 +7,10 @@ use file_ports::{Location, Text};
 use machine::{Boxed, Ended, Fetch, Make, Read, Refusal, Written};
 use machine_derive::{Edge, Next, State};
 use toml_ports::Toml;
-use transcript_ports::{Instant, SessionId};
+use transcript_ports::{Instant, SessionId, Uuid};
 
 use super::super::{Given, Ground, Kept, Place};
-use claude_ports::{Prompt, Reply, Unreplied};
+use claude_ports::{Listed, Prompt, Unreplied};
 use dispatch_ports::Unanswered;
 use invariants::Ignoring;
 
@@ -122,7 +122,7 @@ pub struct Seeing {
 #[state(Next = Scoring, by = Pending::judging)]
 pub struct Judging {
     #[asks]
-    judge: Prompt,
+    judge: Prompt<Uuid>,
     answers: Answers,
     pending: Pending,
 }
@@ -204,10 +204,10 @@ impl Pending {
         Run { scored: run.scored.into_iter().chain([scored]).collect(), ..run }.next()
     }
 
-    pub fn judging(state: Judging, judge: Result<Reply, Unanswered<Unreplied>>) -> Scoring {
+    pub fn judging(state: Judging, judge: Result<Listed<Uuid>, Unanswered<Unreplied>>) -> Scoring {
         let Judging { answers, pending, .. } = state;
-        let bearing = judge.as_ref().ignoring(Ignored::Unreplied).and_then(|reply| answers.bearing(reply));
-        let unread = Unread::heard(judge, bearing.as_ref());
+        let unread = Unread::heard(&judge);
+        let bearing = judge.ignoring(Ignored::Unreplied).map(|listed| answers.bearing(listed));
         pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
     }
 }

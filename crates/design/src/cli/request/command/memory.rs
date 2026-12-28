@@ -4,7 +4,7 @@ use std::iter;
 use std::ops::Not;
 use std::str::FromStr;
 
-use claude_ports::{Prompt, Reply, Unreplied};
+use claude_ports::{Listed, Prompt, Unreplied};
 use console_ports::Shown;
 use design_messages::{Citation, Cited, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
@@ -21,7 +21,7 @@ use newtype_derive::{Display, Newtype};
 use transcript_ports::{Body, Uuid};
 
 use super::super::{Given, Ground, Homed, Kept, Line, Place};
-use super::hook::tree::Tree;
+use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -222,7 +222,7 @@ pub struct Reading {
 #[state(Next = Remembering, by = Held::filing)]
 pub struct Filing {
     #[asks]
-    attaching: Prompt,
+    attaching: Prompt<Ruling>,
     unfiled: Vec<Said>,
     held: Held,
 }
@@ -336,10 +336,9 @@ impl Held {
 }
 
 impl Held {
-    pub fn filing(state: Filing, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
+    pub fn filing(state: Filing, attached: Result<Listed<Ruling>, Unanswered<Unreplied>>) -> Remembering {
         let Filing { unfiled, held, .. } = state;
-        let reply = attached.ignoring(Ignored::Unreplied);
-        let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, &unfiled));
+        let grown = attached.ignoring(Ignored::Unreplied).map(|listed| held.tree.clone().grown(listed, &unfiled));
         held.written(grown.as_ref())
     }
 

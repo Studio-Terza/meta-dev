@@ -571,7 +571,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -613,7 +613,7 @@ repository = "Studio-Terza/meta-dev"
   { All = [{ Tailed = { born = 0, text = '''
 building
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
 ]
 
 [[story]]
@@ -638,7 +638,7 @@ repository = "Studio-Terza/meta-dev"
   { All = [{ Tailed = { born = 0, text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
 ]
 
 [[story]]
@@ -663,7 +663,7 @@ repository = "Studio-Terza/meta-dev"
   { All = [{ Tailed = { born = 45, text = '''
 {"type":"assistant"}
 ''', touched = 1 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
 ]
 
 [[story]]
@@ -689,7 +689,7 @@ repository = "Studio-Terza/meta-dev"
   { All = [{ Tailed = { born = 35, text = '''
 {"waited":120}
 ''', touched = 33 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -716,7 +716,7 @@ repository = "Studio-Terza/meta-dev"
   { All = [{ Tailed = { born = 19, text = '''
 {"type":"user"}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
 ]
 
 [[story]]
@@ -742,7 +742,7 @@ repository = "Studio-Terza/meta-dev"
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
 ]
 
 [[story]]
@@ -774,7 +774,7 @@ building
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -810,7 +810,7 @@ repository = "Studio-Terza/meta-dev"
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = [{ Committed = 1 }] },
 ]
 
@@ -836,7 +836,7 @@ repository = "Studio-Terza/meta-dev"
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [['agent-hung']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -881,7 +881,7 @@ repository = "Studio-Terza/meta-dev"
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"stop_sequence"}}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = [{ Committed = 2 }] },
 ]
 
@@ -905,7 +905,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"Keep: [{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."}]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -930,33 +930,8 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written', { Read = '{"through":"2026-01-01T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }] },
-  { All = [{ Succeeded = '{"subtype":"success","result":"[1]"}' }, { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [1]}]"}' }] },
-  { All = [{ Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}, {\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' }, 'Written'] },
-  { All = ['Written', 'Missing'] },
-  { All = ['Written'] },
-]
-
-[[story]]
-name = 'a reply that echoes each message with its whole body in place of a quote still quotes it'
-
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":"Shall I merge the branch now?","session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '''
-{"message":{"content":"Merge only when CI is green.","model":"claude"},"origin":{"kind":"human"},"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"user","uuid":"o1"}
-{"message":{"content":[{"text":"Understood.","type":"text"}],"model":"claude"},"origin":null,"parentUuid":null,"sessionId":"s","timestamp":"2026-01-01T00:00:00Z","type":"assistant","uuid":"p1"}
-''' }] },
-  { All = [{ Committed = 3 }] },
-  { All = [{ Rows = [] }, { Rows = [['s', 'o1', '2026-01-01T00:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-01-01T00:00:00Z', 'lead','Understood.']] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"at\": \"2026-01-01T00:00:00Z\", \"body\": \"Merge only when CI is green.\", \"asked\": \"Shall I merge?\"}]"}' },
+  { All = [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[1]}}' }, { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[1]}]}}' }] },
+  { All = [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."},{"uuid":"o2","quote":"Wait for mutants."}]}}' }, 'Written'] },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -981,7 +956,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Never said this.\"}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Never said this."}]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1043,7 +1018,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o1\", \"quote\": \"Merge only when CI is green.\"}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."}]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1078,7 +1053,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"a2\", \"quote\": \"yes\"}, {\"uuid\": \"a4\", \"quote\": \"Next, port the hook\"}, {\"uuid\": \"a6\", \"quote\": \"sure\"}, {\"uuid\": \"a8\", \"quote\": \"no\"}, {\"uuid\": \"a10\", \"quote\": \"merge it\"}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"a2","quote":"yes"},{"uuid":"a4","quote":"Next, port the hook"},{"uuid":"a6","quote":"sure"},{"uuid":"a8","quote":"no"},{"uuid":"a10","quote":"merge it"}]}}' },
   { All = ['Written', 'Missing'] },
   { All = ['Written'] },
 ]
@@ -1211,7 +1186,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "tools-retirement", detail = 1, landed = [] }
@@ -1319,7 +1294,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 
@@ -1508,7 +1483,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 said = "free text is not an item"
@@ -1537,7 +1512,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 spec = { project = "Tools Retirement", detail = 1 }
@@ -1565,7 +1540,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 pull = 43
@@ -2865,7 +2840,7 @@ checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', 'Missing'] },
   { All = [{ Rows = [] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   { All = ['Written', { Read = '''
 [[item]]
 ruling = { asked = "4c37" }
@@ -3254,9 +3229,9 @@ heard = [
 {"type":"user","uuid":"u1","parentUuid":"f5","sessionId":"s1","timestamp":"2026-11-29T00:02:00Z","origin":{"kind":"human"},"message":{"role":"user","content":"A plain owner message."}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o5', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so filed at the stop, not planted.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.'], ['s', 'o4', '2026-11-29T00:01:00Z', 'owner','Said at the stop, so not before it.'], ['s', 'o3', '2026-11-30T10:00:00Z', 'owner','Later words.']] }, 'Written', { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }] },
   { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' },
-  { All = [{ Succeeded = '{"subtype":"success","result":"[1]"}' }, { Succeeded = '{"subtype":"success","result":"[{\"id\": 2, \"level\": \"impl\", \"under\": 1, \"label\": \"wait for mutants\", \"quotes\": [2]}]"}' }] },
-  { All = [{ Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[\"o2\", \"o1\"]"}' },
+  { All = [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[1]}}' }, { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":2,"level":"impl","under":1,"label":"wait for mutants","quotes":[2]}]}}' }] },
+  { All = [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o2","quote":"Wait for mutants."}]}}' }, 'Written'] },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":["o2","o1"]}}' },
 ]
 
 [[story]]
@@ -3274,7 +3249,7 @@ heard = [
     { Read = "no frontmatter here\n" },
     { Read = "---\nname: links\ndescription: Links written out\nmetadata:\n  type: feedback\n---\nAgain, owner 5cac85ba: \"never hyperlink, always write the raw url\"\n" },
   ] },
-  { Succeeded = '{"subtype":"success","result":"[{\"id\": 4, \"level\": \"ideal\", \"under\": null, \"label\": \"raw urls\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":4,"level":"ideal","under":null,"label":"raw urls","quotes":[1]}]}}' },
   { All = ['Written', 'Written'] },
 ]
 
@@ -3300,7 +3275,7 @@ name = 'tree plants the ruling tree from every owner message into the workspace,
 words = ['tree']
 heard = [
   { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'p1', '2026-11-28T08:01:00Z', 'lead','Shall I merge now?'], ['s', 'o2', '2026-11-28T08:02:00Z', 'owner','yes']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1, 2]}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[1,2]}]}}' },
   'Written',
 ]
 
@@ -3308,7 +3283,7 @@ heard = [
 words = ['tree', '--measured']
 heard = [
   { All = [{ Rows = [['s', 'o1', '2026-11-28T08:00:00Z', 'owner','Said before the cutoff, so the measured tree holds it.'], ['s', 'o2', '2026-11-28T08:27:00Z', 'owner','Said at the cutoff, so the measured tree leaves it out.'], ['s', 'o3', '2026-11-29T08:00:00Z', 'owner','Said after the cutoff, so the measured tree leaves it out.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[{\"id\": 1, \"level\": \"ideal\", \"under\": null, \"label\": \"CI before merging\", \"quotes\": [1]}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[1]}]}}' },
   'Written',
 ]
 
@@ -3340,7 +3315,7 @@ heard = [
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
   { Failed = '{"type":"result","subtype":"success","is_error":true,"result":"Prompt is too long"}' },
@@ -3355,7 +3330,7 @@ heard = [
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
   'Overdue',
@@ -3370,7 +3345,7 @@ heard = [
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
   { Succeeded = '{"subtype":"error_during_execution"}' },
@@ -3385,7 +3360,7 @@ heard = [
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
   { Succeeded = 'claude crashed before its result' },
@@ -3400,10 +3375,10 @@ heard = [
 {"type":"assistant","uuid":"a4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
 {"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"role":"user","content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
 ''' }, { Rows = [['s', 'o1', '2026-11-28T09:00:00Z', 'owner','Merge only when CI is green.'], ['s', 'o2', '2026-11-28T10:00:00Z', 'owner','Wait for mutants.']] }, 'Written'] },
-  { Succeeded = '{"subtype":"success","result":"[]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
   'Written',
   { Read = '{"through":null,"nodes":[]}' },
-  { Succeeded = '{"subtype":"success","result":"[{\"uuid\": \"o2\", \"quote\": \"Wait for mutants.\"}]"}' },
+  { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o2","quote":"Wait for mutants."}]}}' },
   { Succeeded = '{"subtype":"success","result":"Both bear on it."}' },
 ]
 
@@ -3433,7 +3408,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "dc762fd9a3a47106979fbadd93a37541befa6432fa7ef0fc0d92939b2e8d4d78"
+search = "c90455c2e9b9afaa68a0b4c9e8a1580d251bbb6d030ef3cfde95449844657066"
 cases = 1
 injected = 2
 bearing = 2
@@ -3445,7 +3420,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "dc762fd9a3a47106979fbadd93a37541befa6432fa7ef0fc0d92939b2e8d4d78"
+search = "c90455c2e9b9afaa68a0b4c9e8a1580d251bbb6d030ef3cfde95449844657066"
 cases = 31
 injected = 153
 bearing = 61
