@@ -1,4 +1,5 @@
-use grammar::prose::Prose;
+use grammar::Whole;
+use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
@@ -13,6 +14,25 @@ pub enum Malformed {
 #[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Body(String);
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Spaced {
+    #[regex(r"[^\p{White_Space}]+", allow_greedy = true)]
+    Word,
+    #[regex(r"\p{White_Space}+")]
+    Blank,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[logos(subpattern open = r"([^\p{White_Space}]*[^\p{White_Space}.!?][\p{White_Space}&&[^\n]]+)*")]
+enum Sentence<'text> {
+    #[regex(r"(?&open)[^\p{White_Space}]*\?", |sentence| sentence.slice(), allow_greedy = true)]
+    Asked(&'text str),
+    #[regex(r"(?&open)[^\p{White_Space}]*[^\p{White_Space}?]", |sentence| sentence.slice(), allow_greedy = true)]
+    Stated(&'text str),
+    #[regex(r"\p{White_Space}+")]
+    Blank,
+}
 
 impl Checked for Body {
     type Error = Malformed;
@@ -30,10 +50,16 @@ impl Body {
         Body::try_new(format!("{self} {after}"))
     }
 
-    pub fn answered(&self, lead: Option<&Body>) -> Result<Option<Body>, Malformed> {
-        let short = Some(self).filter(|reply| Prose::from(reply.0.as_str()).words() < Body::SHORT);
-        let sentence = short.and(lead).and_then(|said| Prose::from(said.0.as_str()).answered());
-        sentence.map(|answered| Body::try_new(String::from(answered))).transpose()
+    #[must_use]
+    pub fn answered(&self, lead: Option<&Body>) -> Option<Body> {
+        let words = Whole::known::<Spaced>(&self.0).filter(|spaced| *spaced == Spaced::Word).count();
+        let said = lead.filter(|_lead| words < Body::SHORT)?;
+        let sentences = Whole::known(&said.0).filter_map(|sentence| match sentence {
+            Sentence::Asked(asked) => Some((true, asked)),
+            Sentence::Stated(stated) => Some((false, stated)),
+            Sentence::Blank => None,
+        });
+        sentences.max_by_key(|(asks, _sentence)| *asks).map(|(_asks, sentence)| Body(sentence.to_owned()))
     }
 }
 

@@ -7,7 +7,6 @@ invariants::ignored! {
         Undrained => "pull requests that cannot be listed close no queue item, so every item stays",
         Unrewritten => "a drained queue that cannot be written back stays as it was, and the next stop drains it again",
         Unrun => "a gh or git call that cannot be started leaves its step unread, and an unread step is escalated",
-        Unheaded => "a worktree head that does not read as a full commit sha counts as unpushed, so the worktree is kept",
         Unconfigured => "a missing or unreadable workspace local.toml key names nothing, so a step that needs it is escalated",
         Unlisted => "a check list that cannot be read counts as no checks yet, so the hook polls again until its cap",
         Untitled => "a spec file that cannot be read gives no detail heading, so the pull request is unopened and that is escalated",

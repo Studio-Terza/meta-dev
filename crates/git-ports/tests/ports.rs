@@ -1,43 +1,112 @@
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
-use git_ports::{Blame, Branch, CommitSha, Listing, Log, Remote, Unbranched, Unhexed};
+use git_ports::{Branch, Checkouts, CommitSha, Diff, Log, Repository, Unbranched, Unhexed};
 use grammar::Grammar;
-use grammar::git::{Hunks, Worktree};
-use grammar::report::BranchName;
 use machine::{Answered, Asked, Request};
 use timer_ports::{Elapsed, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
 const BASE: &str = OTHER;
-const URL: &str = "git@github.com:Studio-Terza/meta-dev.git";
+const NEITHER: &str = "1111111111111111111111111111111111111111";
 const NOW: &str = "2026-12-12T00:00:00Z";
+const DIFF: &str = "diff --git a/crates/one.rs b/crates/one.rs
+index 1111111..2222222 100644
+--- a/crates/one.rs
++++ b/crates/one.rs
+@@ -12,7 +12,9 @@ fn thing() {
+-was
++is
+@@ -40 +42 @@
+-was
++is
+diff --git a/crates/new.rs b/crates/new.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/new.rs
+@@ -1,2 +1,3 @@
++fresh
+diff --git a/crates/two.rs b/crates/two.rs
+--- a/crates/two.rs
++++ b/crates/two.rs
+@@ -3 +3 @@
+-was
++is
+";
 
 #[test]
-fn a_remote_is_the_url_git_printed_for_it() {
-    assert_eq!(Remote::read(URL).as_ref().map(Remote::url), Some(URL));
-    assert_eq!(Remote::read("").as_ref().map(Remote::url), Some(""));
+fn a_repository_is_read_from_the_github_url_git_printed_for_a_remote() {
+    let read = |url: &str| Repository::read(url).map(|held| (held.owner().to_string(), held.name().to_string()));
+    let named = |owner: &str, name: &str| Some((owner.to_owned(), name.to_owned()));
+    assert_eq!(read("https://github.com/Studio-Terza/basho.git\n"), named("Studio-Terza", "basho"));
+    assert_eq!(read("https://github.com/Studio-Terza/basho"), named("Studio-Terza", "basho"));
+    assert_eq!(read("git@github.com:owner/name.github.io.git\n"), named("owner", "name.github.io"));
+    assert_eq!(read("https://gitlab.com/Studio-Terza/basho.git"), None);
+    assert_eq!(read("Studio-Terza/basho"), None);
+    assert_eq!(read("https://github.com/Studio-Terza/basho.git/extra"), None);
+    assert_eq!(read("https://github.com/Studio-Terza\n"), None);
+    assert_eq!(read(""), None);
 }
 
 #[test]
-fn a_worktree_listing_names_each_checkout_with_the_head_and_branch_it_is_on() {
-    let listed = format!(
-        "worktree /scraps/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /scraps/wt-spill\nHEAD {OTHER}\ndetached\n"
-    );
-    let shown = |worktree: &Worktree<'_>| {
-        let branch = worktree.branch().map(|branch| branch.to_string());
-        format!("{} {:?} {branch:?}", worktree.path(), worktree.head())
+fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
+    let spelled = |text: &str| text.parse::<Repository>().map(|held| held.to_string()).map_err(|why| why.to_string());
+    let unowned = || {
+        Err(String::from(
+            "a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too",
+        ))
     };
-    let read = Listing::read(&listed);
-    let trees = read.as_ref().map(|listing| listing.worktrees().listed().iter().map(shown).collect::<Vec<String>>());
+    assert_eq!(spelled("Studio-Terza/basho"), Ok(String::from("Studio-Terza/basho")));
+    assert_eq!(spelled("owner/name.github.io"), Ok(String::from("owner/name.github.io")));
     assert_eq!(
-        trees,
-        Some(vec![
-            format!("/scraps/wt-tests Some({HEAD:?}) Some(\"architecture/own-tests\")"),
-            format!("/scraps/wt-spill Some({OTHER:?}) None"),
-        ])
+        Repository::try_from(String::from("o/n.rs")).map_err(|why| why.to_string()),
+        Repository::parsed("https://github.com/o/n.rs").map_err(|why| why.to_string())
     );
-    assert_eq!(Listing::read("").map(|listing| listing.worktrees().listed().len()), Some(0));
+    assert_eq!(
+        ["no-slash", "o/r/extra", "o.x/r", "/r", "o/", "o/r\n", "https://github.com/o/r", ""].map(spelled),
+        [(); 8].map(|()| unowned())
+    );
+}
+
+#[test]
+fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
+    let listed = format!(
+        "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
+    );
+    let shown = |checkouts: Checkouts| -> Vec<String> {
+        let each = checkouts.into_iter();
+        each.map(|checkout| format!("{} {} {}", checkout.path.display(), checkout.head, checkout.branch)).collect()
+    };
+    assert_eq!(
+        Checkouts::read(&listed).map(shown),
+        Some(vec![format!("/w/wt-tests {HEAD} architecture/own-tests"), format!("/w/wt-next {OTHER} area/next"),])
+    );
+    assert_eq!(Checkouts::read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n").map(shown), Some(Vec::new()));
+    assert_eq!(Checkouts::read("").map(shown), Some(Vec::new()));
+}
+
+#[test]
+fn a_diff_is_blamed_for_the_base_lines_each_of_its_hunks_changes() {
+    let blamed = |diff: &str| -> Result<Vec<String>, Unhexed> {
+        let (base, directory) = (BASE.parse()?, Location::from("/w"));
+        let blames = Diff::read(diff).into_iter().flat_map(|read| read.blames(base, &directory));
+        Ok(blames.map(|blame| format!("{} {}", blame.path.display(), blame.range)).collect())
+    };
+    let checked = || -> Result<(), Unhexed> {
+        assert_eq!(
+            blamed(DIFF)?,
+            [
+                String::from("crates/one.rs 12,+7"),
+                String::from("crates/one.rs 40,+1"),
+                String::from("crates/two.rs 3,+1"),
+            ]
+        );
+        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<String>::new());
+        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<String>::new());
+        assert_eq!(blamed("")?, Vec::<String>::new());
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
@@ -47,9 +116,6 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
     };
     let topic = || Ok(String::from("architecture/own-tests"));
     let unbranched = || Err(String::from("not a branch name of the form area/topic"));
-    let named = BranchName::read("architecture/own-tests").map(Branch::from);
-    assert_eq!(named.as_ref().map(Branch::to_string), Some(String::from("architecture/own-tests")));
-    assert_eq!(Branch::read("architecture/own-tests\n"), named);
     assert_eq!(spelled("architecture/own-tests".parse::<Branch>()), topic());
     assert_eq!(spelled(Branch::try_from(String::from("architecture/own-tests"))), topic());
     assert_eq!(spelled(Branch::parsed("architecture/own-tests\nanother/branch\n")), topic());
@@ -121,33 +187,29 @@ fn a_commit_sha_is_forty_hexadecimal_digits_and_shows_them_back() {
 fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_line() {
     let checked = || -> Result<(), Unread> {
         let git = Git::of()?;
-        let hunks = Hunks::from("--- a/crates/one.rs\n@@ -12,3 +12,4 @@\n");
-        let hunk = hunks.read().first().ok_or(Unread::Absent("hunk"))?;
-        let blame = Blame {
-            range: hunk.range(),
-            base: BASE.parse()?,
-            path: Location::from(hunk.path()),
-            directory: Location::from("/w"),
-        };
+        let diff = Diff::read("--- a/crates/one.rs\n@@ -12,3 +12,4 @@\n").ok_or(Unread::Absent("diff"))?;
+        let directory = Location::from("/w");
+        let blame = diff.blames(BASE.parse()?, &directory).next().ok_or(Unread::Absent("hunk"))?;
         let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
         assert_eq!(git.spoken(&blame), spoken.map(String::from));
-        let printed = format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\n");
-        let blamed = git.heard(&blame, &printed).map(|heard| heard.blames().read().join(" "));
-        assert_eq!(blamed.map_err(|unheard| unheard.to_string()), Ok(format!("{HEAD} {BASE} {HEAD}")));
+        let printed =
+            format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\nnothing\n^^{NEITHER} 15) x\n");
+        let heard = git.heard(&blame, &printed).map(|heard| heard.into_iter().collect::<Vec<CommitSha>>());
+        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(vec![HEAD.parse()?, BASE.parse()?]));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
-fn a_log_asks_for_one_commit_s_message_and_hears_it_whole() {
+fn a_log_asks_for_one_commit_s_message_and_hears_the_details_it_cites() {
     let checked = || -> Result<(), Unread> {
         let git = Git::of()?;
         let log = Log { commit: HEAD.parse()?, directory: Location::from("/w") };
         assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
         let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
-        let heard = git.heard(&log, printed).map(|logged| logged.as_ref().to_owned());
-        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from(printed)));
+        let heard = git.heard(&log, printed).map(|cites| cites.to_string());
+        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from("spec: architecture#D7 (part)")));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

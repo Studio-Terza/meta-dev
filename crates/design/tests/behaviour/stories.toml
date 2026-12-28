@@ -1399,7 +1399,7 @@ thesis = { flaw = "Rules fire on every call.", evidence = ["#41"], refactor = "H
 ]
 
 [[story]]
-name = 'a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none'
+name = 'a merge after a drain saw the queue closes the spec items its spec lines cite, on whichever line, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none'
 
 [[story.step]]
 words = ['hook', 'stop']

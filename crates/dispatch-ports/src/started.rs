@@ -19,7 +19,7 @@ impl Started {
     }
 }
 
-impl Grammar<'_> for Started {
+impl Grammar for Started {
     type Unread = ParseIntError;
 
     fn parsed(printed: &str) -> Result<Started, ParseIntError> {

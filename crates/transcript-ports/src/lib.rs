@@ -42,7 +42,7 @@ pub use step::{
     Call, MessageId, ModelName, Opening, Overdrawn, Spend, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage,
     WorkingDirectory,
 };
-pub use task_id::TaskId;
+pub use task_id::{TaskFile, TaskId};
 pub use turn::Turn;
 pub use unrecognised::Unrecognised;
 pub use uuid::{Unbare, Uuid};

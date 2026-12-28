@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
+use std::str::FromStr;
 
 use file_ports::Text;
-use grammar::Grammar;
-use grammar::lines::Lines;
-use grammar::test_log::{TestLine, Verdict};
+use grammar::{Unread, Whole};
 use json_derive::Ours;
+use logos::Logos;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 
@@ -22,7 +22,7 @@ pub(crate) struct Package(String);
 pub(crate) struct BinaryName(String);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct TestName(String);
+pub(crate) struct TestName(String);
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub(crate) struct Binary {
@@ -32,65 +32,103 @@ pub(crate) struct Binary {
 
 #[derive(Debug, Default)]
 pub(crate) struct Log {
-    pub runs: Vec<Run>,
+    pub binary: Option<Binary>,
+    pub failing: Option<Test>,
+    pub ran: BTreeSet<Test>,
+    pub failed: BTreeSet<Test>,
     pub differed: BTreeSet<Test>,
 }
 
-#[derive(Debug)]
-pub(crate) struct Run {
-    pub test: Test,
-    pub verdict: Verdict,
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Logged {
+    #[regex(r" *Running `[^` \n]+`", |line| Whole::spelled(line.slice()))]
+    Running(Binary),
+    #[regex(r"test [^ \n]+ \.\.\. (ok|ignored,?( [^\n]*)?)", |line| Whole::spelled(line.slice()), allow_greedy = true)]
+    Ran(TestName),
+    #[regex(r"test [^ \n]+ \.\.\. FAILED", |line| Whole::spelled(line.slice()))]
+    Failed(TestName),
+    #[regex(r"---- [^ \n]+ stdout ----", |line| Whole::spelled(line.slice()))]
+    Failing(TestName),
+    #[regex("(Error: )?golden-differs")]
+    Differed,
+    #[regex(r"[^\n]+", allow_greedy = true, priority = 1)]
+    #[token("\n")]
+    Other,
 }
 
-#[derive(Newtype, Debug)]
-struct Logged(String);
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[logos(skip " ")]
+enum Worded {
+    #[regex("[^ ]+", |word| TestName(word.slice().to_owned()))]
+    Word(TestName),
+}
 
-#[derive(Debug, Default)]
-struct Reading {
-    binary: Option<Binary>,
-    failing: Option<Test>,
-    runs: Vec<Run>,
-    differed: BTreeSet<Test>,
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[logos(skip "[/`]")]
+enum Stepped {
+    #[token("build")]
+    Build,
+    #[token("out")]
+    Out,
+    #[regex("[0-9a-f]{16}", priority = 40)]
+    Hash,
+    #[regex("[^/`]+-[0-9a-f]{16}", |file| {
+        let named = file.slice().len() - "-0123456789abcdef".len();
+        file.slice().get(..named).map(|name| BinaryName(name.to_owned()))
+    }, priority = 50)]
+    File(BinaryName),
+    #[regex("[^/`]+", |step| Package(step.slice().to_owned()))]
+    Named(Package),
 }
 
 impl Log {
     pub(crate) fn read(text: &Text) -> Log {
-        let lines = Lines::from(text.read()).into_iter().map(Logged);
-        let reading = Walk::stepped(Reading::default(), lines);
-        Log { runs: reading.runs, differed: reading.differed }
+        Walk::stepped(Log::default(), Whole::known(text.read()))
     }
 }
 
-impl Stepping for Reading {
+impl Stepping for Log {
     type Item = Logged;
 
-    fn stepped(self, Logged(line): Logged) -> Reading {
-        let Reading { binary: running, failing, runs, differed } = self;
-        match TestLine::read(&line) {
-            Some(TestLine::Running { package, binary }) => {
-                let found =
-                    Binary { package: Package(String::from(package)), binary: BinaryName(String::from(binary)) };
-                Reading { binary: Some(found), failing: None, runs, differed }
+    fn stepped(self, line: Logged) -> Log {
+        let running = self.binary.clone();
+        let at = |name: TestName| running.map(|binary| binary.test(name));
+        match line {
+            Logged::Running(binary) => Log { binary: Some(binary), failing: None, ..self },
+            Logged::Ran(name) => Log { ran: self.ran.into_iter().chain(at(name)).collect(), ..self },
+            Logged::Failed(name) => Log { failed: self.failed.into_iter().chain(at(name)).collect(), ..self },
+            Logged::Failing(name) => Log { failing: at(name), ..self },
+            Logged::Differed => {
+                Log { differed: self.differed.into_iter().chain(self.failing.clone()).collect(), ..self }
             }
-            Some(TestLine::Ran { name, verdict }) => {
-                let run = running.as_ref().map(|at| Run { test: at.test(TestName(String::from(name))), verdict });
-                Reading { binary: running, failing, runs: runs.into_iter().chain(run).collect(), differed }
+            Logged::Other => self,
+        }
+    }
+}
+
+impl FromStr for TestName {
+    type Err = Unread;
+
+    fn from_str(line: &str) -> Result<TestName, Unread> {
+        Whole::known(line).nth(1).map(|Worded::Word(name)| name).ok_or(Unread)
+    }
+}
+
+impl FromStr for Binary {
+    type Err = Unread;
+
+    fn from_str(line: &str) -> Result<Binary, Unread> {
+        match Whole::tokens(line).as_deref() {
+            Some([.., Stepped::Build, Stepped::Named(package), Stepped::Hash, Stepped::Out, Stepped::File(binary)]) => {
+                Ok(Binary { package: package.clone(), binary: binary.clone() })
             }
-            Some(TestLine::Failing { name }) => {
-                let named = running.as_ref().map(|at| at.test(TestName(String::from(name))));
-                Reading { binary: running, failing: named, runs, differed }
-            }
-            Some(TestLine::Differed) => {
-                let marked = differed.into_iter().chain(failing.clone()).collect();
-                Reading { binary: running, failing, runs, differed: marked }
-            }
-            None => Reading { binary: running, failing, runs, differed },
+            Some(_) | None => Err(Unread),
         }
     }
 }
 
 impl Binary {
-    fn test(&self, name: TestName) -> Test {
-        Test { package: self.package.clone(), binary: self.binary.clone(), name }
+    fn test(self, name: TestName) -> Test {
+        Test { package: self.package, binary: self.binary, name }
     }
 }

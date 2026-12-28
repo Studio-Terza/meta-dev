@@ -1,7 +1,6 @@
 use console_ports::Shown;
 use file_ports::{Bytes, Naming, Size, Stamp};
 use grammar::Grammar;
-use grammar::notice::TaskFile;
 use invariants::Ignoring;
 use machine::{Aged, Tail};
 use newtype::Wrapping;
@@ -10,7 +9,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::num::NonZeroUsize;
 use timer_ports::{Elapsed, Timeout};
-use transcript_ports::{Body, TaskId, Turn};
+use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
 use crate::cli::Count;
 use crate::cli::request::Place;
@@ -180,12 +179,7 @@ impl Task {
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        let file = TaskFile::read(name.read())?;
-        file.ids()
-            .into_iter()
-            .flatten()
-            .find_map(|id| self.0.iter().find(|task| AsRef::<str>::as_ref(*task) == id))
-            .map(|_stopped| Ended)
+        TaskFile::read(name.read())?.into_iter().find(|id| self.0.contains(id)).map(|_stopped| Ended)
     }
 }
 

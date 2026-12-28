@@ -8,13 +8,13 @@ invariants::ignored! {
     }
 }
 
-pub trait Grammar<'text>: Sized + Provenance<Origin = Foreign> {
+pub trait Grammar: Sized + Provenance<Origin = Foreign> {
     type Unread;
 
-    fn parsed(text: &'text str) -> Result<Self, Self::Unread>;
+    fn parsed(text: &str) -> Result<Self, Self::Unread>;
 
     #[must_use]
-    fn read(text: &'text str) -> Option<Self> {
+    fn read(text: &str) -> Option<Self> {
         Self::parsed(text).ignoring(Unparsed::Read)
     }
 }

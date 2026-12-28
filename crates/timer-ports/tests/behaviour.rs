@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use grammar::Grammar;
 use pipeline::Measure;
 use port_core::{Calls, Run};
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};
@@ -30,6 +31,15 @@ fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
         read[1].map(|half| half.since(Wall::new(0))),
         read[0].map(|whole| whole.since(Wall::new(0)).joined(Elapsed::from(Duration::from_millis(500))))
     );
+}
+
+#[test]
+fn a_timeout_reads_as_counts_of_hours_minutes_and_seconds_that_add() {
+    let texts = ["90s", "45m", "2h", "1h30m", "0s", "4294967295s"];
+    let seconds = [90, 2_700, 7_200, 5_400, 0, u32::MAX];
+    assert_eq!(texts.map(Timeout::read), seconds.map(|read| Some(Timeout::new(read))));
+    let unread = ["5", "m", "1d", "", "4294967296s", "4294967295h", "4294967295s1s", "1h 5m"];
+    assert_eq!(unread.map(Timeout::read), [None; 8]);
 }
 
 #[test]

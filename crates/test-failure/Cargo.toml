@@ -14,7 +14,6 @@ bench = false
 console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
 golden-recorder = { path = "../golden-recorder" }
-grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }

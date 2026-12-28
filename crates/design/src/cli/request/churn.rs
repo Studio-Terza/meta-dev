@@ -1,12 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 
+use cites::Cites;
 use dispatch_ports::Unanswered;
 use file_ports::Location;
 use gh_ports::{CommitSha, Diff, PullNumber};
-use git_ports::{Blame, Blamed, Log, Logged};
-use grammar::detail::Cited;
-use grammar::repository::SpecTrailer;
+use git_ports::{Blame, Blamed, Log};
 use invariants::Ignoring;
 
 use super::bars::Barred;
@@ -75,23 +74,15 @@ impl Measuring {
                 Some(Measured { pull, areas: open(pull)?, diff: diff.ignoring(Ignored::Unblamed)? })
             })
             .collect();
+        let areas = measured.iter().map(|each| (each.pull, each.areas.clone())).collect();
         let asked = main.map_or_default(|base| {
             measured
-                .iter()
-                .flat_map(|each| {
-                    let hunks = each.diff.hunks();
-                    let path = |hunk: &grammar::git::Hunk<'_>| Location::from(hunk.path());
-                    let blames = hunks.read().iter().map(|hunk| Blame {
-                        range: hunk.range(),
-                        base,
-                        path: path(hunk),
-                        directory: directory.clone(),
-                    });
-                    blames.map(|blame| Asked { pull: each.pull, blame }).collect::<Vec<Asked>>()
+                .into_iter()
+                .flat_map(|Measured { pull, diff, .. }| {
+                    diff.blames(base, directory).map(move |blame| Asked { pull, blame })
                 })
                 .collect()
         });
-        let areas = measured.into_iter().map(|each| (each.pull, each.areas)).collect();
         Measuring { areas, asked }
     }
 
@@ -105,13 +96,8 @@ impl Measuring {
             .into_iter()
             .zip(answered)
             .filter_map(|(each, heard)| Some((each.pull, heard.ignoring(Ignored::Unblamed)?)));
-        let changed = read
-            .flat_map(|(pull, heard)| {
-                let blames = heard.blames();
-                let shas = blames.read().iter().filter_map(|sha| sha.parse().ignoring(Ignored::Unblamed));
-                shas.map(|last| Changed { pull, last }).collect::<Vec<Changed>>()
-            })
-            .collect();
+        let changed =
+            read.flat_map(|(pull, heard)| heard.into_iter().map(move |last| Changed { pull, last })).collect();
         Traced { areas, changed }
     }
 }
@@ -122,14 +108,12 @@ impl Traced {
         shas.into_iter().map(|commit| Log { commit, directory: directory.clone() }).collect()
     }
 
-    pub fn churned(self, logs: &[Log], logged: Vec<Result<Logged, Unanswered<Infallible>>>) -> Vec<Churned> {
+    pub fn churned(self, logs: &[Log], logged: Vec<Result<Cites, Unanswered<Infallible>>>) -> Vec<Churned> {
         let read =
             logs.iter().zip(logged).filter_map(|(log, heard)| Some((log.commit, heard.ignoring(Ignored::Unblamed)?)));
         let cited: BTreeSet<Citing> = read
-            .flat_map(|(commit, message)| {
-                let trailers = SpecTrailer::each(message.as_ref());
-                let details = trailers.iter().flat_map(|trailer| Cited::each(trailer.value())).map(Detail::from);
-                details.map(|area| Citing { commit, area }).collect::<Vec<Citing>>()
+            .flat_map(|(commit, cites)| {
+                cites.details().map(|area| Citing { commit, area: area.clone() }).collect::<Vec<Citing>>()
             })
             .collect();
         let Traced { areas, changed } = self;

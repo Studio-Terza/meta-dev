@@ -3,7 +3,10 @@ use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
+use json_derive::Foreign;
+use logos::Logos;
 use newtype_derive::{Arbitrary, Deserialize, Newtype};
 use port_derive::{Ask, Op};
 
@@ -14,8 +17,16 @@ use crate::ignored::Ignored;
 #[serde(try_from = "String")]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Span {
+    #[regex("[0-9]+s", |span| Span::counted(span.slice(), 1))]
+    #[regex("[0-9]+m", |span| Span::counted(span.slice(), 60))]
+    #[regex("[0-9]+h", |span| Span::counted(span.slice(), 60 * 60))]
+    Seconds(u32),
+}
 
 #[derive(Newtype, Arbitrary, Deserialize, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = Wall)]
@@ -32,6 +43,23 @@ pub struct Unstamped;
 pub enum Due {
     Pending,
     Passed,
+}
+
+impl Span {
+    fn counted(slice: &str, unit: u32) -> Option<u32> {
+        let digits = slice.get(..slice.len().saturating_sub(1))?;
+        Whole::spelled::<u32>(digits)?.checked_mul(unit)
+    }
+}
+
+impl Grammar for Timeout {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Timeout, Unread> {
+        let spans: Vec<Span> = Whole::tokens(text).ok_or(Unread)?;
+        let seconds = spans.into_iter().map(|Span::Seconds(seconds)| Some(seconds));
+        seconds.reduce(|sum, next| sum?.checked_add(next?)).flatten().map(Timeout).ok_or(Unread)
+    }
 }
 
 impl Wall {

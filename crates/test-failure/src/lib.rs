@@ -6,7 +6,6 @@ use std::str::FromStr;
 use console_ports::Shown;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
-use grammar::test_log::TestLine;
 use json_ports::Decode;
 use newtype::Wrapping;
 use newtype_derive::Newtype;
@@ -147,7 +146,7 @@ impl fmt::Debug for Failed {
             .iter()
             .map(|fault| match fault {
                 Fault::Said(Reason(shown)) => Ok(format!("{}\n", shown.read())),
-                Fault::Differed(Reason(shown)) => Ok(format!("{}\n{}\n", TestLine::DIFFERED, shown.read())),
+                Fault::Differed(Reason(shown)) => Ok(format!("golden-differs\n{}\n", shown.read())),
                 Fault::Recorded(record) => {
                     let line = record.marked().map_err(|_unwritten| fmt::Error)?;
                     Ok(format!("{}\n", line.read()))

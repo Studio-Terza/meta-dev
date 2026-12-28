@@ -1,5 +1,5 @@
-use grammar::Grammar;
-use grammar::bare::Bare;
+use grammar::Whole;
+use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
@@ -13,10 +13,16 @@ pub struct Unbare(String);
 #[newtype(checked, strategy = "[A-Za-z0-9_][A-Za-z0-9_-]{0,36}")]
 pub struct Uuid(String);
 
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Bare {
+    #[regex("[A-Za-z0-9_][A-Za-z0-9_-]*")]
+    Word,
+}
+
 impl Checked for Uuid {
     type Error = Unbare;
 
     fn checked(text: &String) -> Result<&String, Unbare> {
-        Bare::read(text).map(|_bare| text).ok_or_else(|| Unbare(text.clone()))
+        Whole::exactly(text).map(|[Bare::Word]| text).ok_or_else(|| Unbare(text.clone()))
     }
 }

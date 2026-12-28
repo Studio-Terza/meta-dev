@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use grammar::test_log::Verdict;
 use json_derive::Ours;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
@@ -57,13 +56,12 @@ struct Row {
 
 impl Matrix {
     pub(crate) fn of(ran: &Ran) -> Matrix {
-        let seen = Edges::total(ran.log().runs.iter().map(|run| Edges::node(run.test.clone())));
+        let seen = Edges::total(ran.log().ran.iter().map(|test| Edges::node(test.clone())));
         let fated = |mutant: &Mutant| BTreeSet::from([mutant.clone()]);
         match ran.fate() {
             Fate::Inventory => Matrix { kills: seen, ..Matrix::default() },
             Fate::Caught(mutant) => {
-                let failed = ran.log().runs.iter().filter(|run| run.verdict == Verdict::Failed);
-                let killed = failed.map(|run| Edges::edge(run.test.clone(), mutant.clone()));
+                let killed = ran.log().failed.iter().map(|test| Edges::edge(test.clone(), mutant.clone()));
                 let golden = ran.log().differed.clone();
                 Matrix { kills: seen.joined(Edges::total(killed)), caught: fated(mutant), golden, ..Matrix::default() }
             }

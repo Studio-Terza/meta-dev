@@ -13,7 +13,6 @@ mod wait;
 
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
-use grammar::span::Span;
 use machine::{Answerer, Driven, Ended, Played, Tape};
 use newtype::Enumerated;
 use timer_ports::{Timeout, Wall};
@@ -129,11 +128,11 @@ impl Command {
                 at.text().and_then(Wall::read).map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Timeout::read);
                 timeout.map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Timeout::read);
                 let watched = timeout.map(|bound| Growing::new(bound, Given::new(log.path())));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
@@ -141,7 +140,7 @@ impl Command {
                 [Some(Word::Session), Some(Word::For), _, Some(Word::Brief), None, Some(opening), None, _],
                 [_, _, span, _, brief, _, session, said],
             ) => {
-                let timeout = span.text().and_then(Span::read).map(|read| Timeout::new(read.seconds()));
+                let timeout = span.text().and_then(Timeout::read);
                 let appended = Given::new(brief.path());
                 let opened = Word::opened(*opening, session);
                 let text = said.text().and_then(|spoken| Body::try_new(spoken.to_owned()).ignoring(Ignored::Unspoken));

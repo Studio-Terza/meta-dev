@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 
-use grammar::Grammar;
-use grammar::stamp::{Short, Stamp};
-use invariants::Ignoring;
+use grammar::Whole;
 use json_derive::Ours;
+use logos::Logos;
 use newtype::Wrapping;
 use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
@@ -12,7 +11,7 @@ use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
 
-use crate::boundary::ignored::Ignored;
+use crate::spent::Dated;
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct OwnerHistory;
@@ -183,7 +182,7 @@ impl Said {
     }
 
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {
-        let asked = body.answered(lead).ignoring(Ignored::Unasked).flatten().map(Asked);
+        let asked = body.answered(lead).map(Asked);
         Said { uuid, at, body, asked }
     }
 }
@@ -229,6 +228,12 @@ impl Quote {
 #[derive(Debug)]
 pub struct Cited;
 
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Hexed {
+    #[regex("[0-9a-f]{8}(-[0-9a-f]+)*", |uuid| uuid.slice().get(..8).map(|short| Citation(short.to_owned())))]
+    Short(Citation),
+}
+
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Citation(String);
 
@@ -236,12 +241,15 @@ impl Cited {
     #[must_use]
     pub fn short(uuid: &Uuid) -> Citation {
         let whole: &str = uuid.inner();
-        Citation::new(Short::read(whole).map_or(whole, |short| short.head).to_owned())
+        Whole::exactly(whole).map_or_else(|| Citation(whole.to_owned()), |[Hexed::Short(short)]| short)
     }
 
     #[must_use]
     pub fn day(at: &Instant) -> Citation {
         let whole: &str = at.inner();
-        Citation::new(Stamp::read(whole).map_or(whole, |stamp| stamp.day).to_owned())
+        Citation(match Whole::exactly(whole) {
+            Some([Dated::Timed(day)]) => day.inner().clone(),
+            Some([Dated::Day]) | None => whole.to_owned(),
+        })
     }
 }

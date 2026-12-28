@@ -1370,9 +1370,9 @@ asked = "4c371128"
 
 unlock placed/queue.toml
 
-## a merge after a drain saw the queue closes the spec items its first line cites, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
+## a merge after a drain saw the queue closes the spec items its spec lines cite, on whichever line, whether a spec: line, a Spec: trailer or a comma list, and a closed or unspecified merge closes none
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lints-now\",\"detail\":10,\"landed\":[]},\"title\":null}\n{\"spec\":{\"project\":\"lints-now\",\"detail\":11,\"landed\":[]},\"title\":null}\n"}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled.\nOpen items in the queue, then the scheduler's next detail, as JSON lines:\n{\"spec\":{\"project\":\"lints-now\",\"detail\":10,\"landed\":[]},\"title\":null}\n"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list .claude/projects/-h-work
@@ -1399,13 +1399,6 @@ file placed/queue.toml:
 [item.spec]
 project = "lints-now"
 detail = 10
-landed = []
-
-[[item]]
-
-[item.spec]
-project = "lints-now"
-detail = 11
 landed = []
 
 unlock placed/queue.toml

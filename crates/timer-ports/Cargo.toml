@@ -16,7 +16,11 @@ bench = false
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+grammar = { path = "../grammar" }
 invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+logos.workspace = true
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }

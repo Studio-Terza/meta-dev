@@ -4,22 +4,22 @@ mod state;
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 
+use cites::Cites;
 use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
-use file_ports::{Location, Text};
+use file_ports::Text;
 use gh_ports::{
     BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Diff, Found, MainHead, Mergeability,
     MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Viewed,
     Workflowed,
 };
-use git_ports::{Blame, Blamed, Branch, BranchDelete, Fetch, Listing, Log, Logged, WorktreeList, WorktreeRemove};
-use grammar::git::Worktree;
+use git_ports::{Blame, Blamed, Branch, BranchDelete, Checkouts, Fetch, Log, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
 use machine_derive::{Edge, Next, State};
 use newtype::Wrapping;
-use reconcile::{Attempt, Checkout, Landed, Mergeable, Observed, Pull, Raised, Run};
+use reconcile::{Attempt, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
 
 use super::super::Ground;
@@ -47,7 +47,7 @@ struct Telling(Persistence);
 struct Seen {
     installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
     closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
-    worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
+    worktrees: Vec<Result<Checkouts, Unanswered<Infallible>>>,
 }
 
 #[derive(Next, Debug)]
@@ -152,15 +152,6 @@ impl Reconciling {
         Some(Landed { number: closed.number(), branch, head: closed.head(), merged })
     }
 
-    fn checkouts(listing: &Listing) -> Vec<Checkout> {
-        let worktrees = listing.worktrees();
-        let checkout = |listed: &Worktree<'_>| -> Option<Checkout> {
-            let head = listed.head()?.parse().ignoring(Ignored::Unheaded)?;
-            Some(Checkout { path: Location::from(listed.path()), branch: Branch::from(listed.branch()?), head })
-        };
-        worktrees.listed().iter().filter_map(checkout).collect()
-    }
-
     pub fn located<K: Edge<Result<Reconciled, Failure>>>(
         ground: &Ground,
         local: Local,
@@ -253,7 +244,7 @@ where
             }),
             installed: installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head),
             landed: closed.filter_map(|landed| Reconciling::landed(&landed, self.now)).collect(),
-            checkouts: worktrees.flat_map(|listing| Reconciling::checkouts(&listing)).collect(),
+            checkouts: worktrees.flatten().collect(),
         };
         Reconciles { heads, unmade: unread, ..self }
     }
@@ -601,7 +592,7 @@ impl Reconciling {
         main: Vec<Result<Found, Unanswered<JsonFailure>>>,
         installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
         closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
-        worktrees: Vec<Result<Listing, Unanswered<Infallible>>>,
+        worktrees: Vec<Result<Checkouts, Unanswered<Infallible>>>,
     ) -> Judged<K>
     where
         K::Next: Driven,
@@ -704,7 +695,7 @@ impl Reconciling {
 
     pub fn logging<K: Edge<Result<Reconciled, Failure>>>(
         state: Logging<K>,
-        logged: Vec<Result<Logged, Unanswered<Infallible>>>,
+        logged: Vec<Result<Cites, Unanswered<Infallible>>>,
     ) -> Judged<K>
     where
         K::Next: Driven,

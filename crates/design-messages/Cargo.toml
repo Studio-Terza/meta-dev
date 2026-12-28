@@ -11,10 +11,10 @@ doctest = false
 bench = false
 
 [dependencies]
-invariants = { path = "../invariants" }
 grammar = { path = "../grammar" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
+logos.workspace = true
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }

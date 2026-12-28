@@ -17,7 +17,7 @@ impl Provenance for Numbered {
     type Origin = Foreign;
 }
 
-impl Grammar<'_> for Numbered {
+impl Grammar for Numbered {
     type Unread = Unread;
 
     fn parsed(text: &str) -> Result<Numbered, Unread> {

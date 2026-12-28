@@ -1,10 +1,10 @@
 use std::fmt;
 use std::str::FromStr;
 
-use grammar::Grammar;
 use grammar::lines::Lines;
-use grammar::report::BranchName;
+use grammar::{Grammar, Whole};
 use json_derive::Foreign;
+use logos::Logos;
 
 #[derive(Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(try_from = "String")]
@@ -14,21 +14,21 @@ pub struct Branch(String);
 #[error("not a branch name of the form area/topic")]
 pub struct Unbranched;
 
-impl From<BranchName<'_>> for Branch {
-    fn from(lexed: BranchName<'_>) -> Branch {
-        Branch(lexed.to_string())
-    }
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Named {
+    #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |name| Branch(name.slice().to_owned()))]
+    Branch(Branch),
 }
 
 impl TryFrom<String> for Branch {
     type Error = Unbranched;
 
     fn try_from(text: String) -> Result<Branch, Unbranched> {
-        BranchName::read(&text).map(Branch::from).ok_or(Unbranched)
+        text.parse()
     }
 }
 
-impl Grammar<'_> for Branch {
+impl Grammar for Branch {
     type Unread = Unbranched;
 
     fn parsed(printed: &str) -> Result<Branch, Unbranched> {
@@ -40,7 +40,7 @@ impl FromStr for Branch {
     type Err = Unbranched;
 
     fn from_str(text: &str) -> Result<Branch, Unbranched> {
-        Branch::try_from(text.to_owned())
+        Whole::exactly(text).map(|[Named::Branch(branch)]| branch).ok_or(Unbranched)
     }
 }
 

@@ -9,8 +9,6 @@ use design_messages::{
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
-use grammar::Grammar;
-use grammar::spec_line::SpecLine;
 use json_ports::JsonFailure;
 use machine::{Commit, Ended, Fetch, File, List, Read, Refusal};
 use machine_derive::{Edge, Next, State};
@@ -22,7 +20,6 @@ use super::super::{Ground, Kept, Local, Origin, Place, Transcripts};
 use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
-use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use invariants::Ignoring;
@@ -250,11 +247,9 @@ impl Spending {
     }
 
     fn cited(listed: &Listed) -> Vec<PullDetail> {
-        let summary = listed.summary();
-        let line = summary.as_deref().and_then(SpecLine::read);
-        let details: Vec<Detail> = line.map_or_default(|read| read.cited().iter().copied().map(Detail::from).collect());
-        details
-            .iter()
+        listed
+            .cites()
+            .details()
             .map(|detail| {
                 let number = DetailId::new(i64::from(detail.number().inner().get()));
                 PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)

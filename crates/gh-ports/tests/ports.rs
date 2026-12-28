@@ -4,11 +4,12 @@ use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
 use gh_ports::{
     Attempted, BranchPull, Check, CheckName, CheckedOutPull, ChecksList, ChecksWatch, Closed, ClosedPulls, CommitSha,
-    Compare, Compared, Described, Found, Head, Listed, Mergeability, Open, OpenPulls, Opened, PullBody, PullDiff,
-    PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList, RunStatus,
-    State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
+    Compare, Compared, Described, Found, Head, JobId, Listed, Mergeability, Open, OpenPulls, Opened, PullBody,
+    PullDiff, PullFiles, PullHead, PullList, PullNumber, PullState, RecentRuns, RemoteHead, Repository, Run, RunList,
+    RunStatus, State, Unhexed, Unowned, Viewed, Workflow, Workflowed,
 };
 use git_ports::{Branch, Unbranched};
+use grammar::Grammar;
 use json_ports::JsonFailure;
 use machine::{Answered, Asked, Request};
 use newtype::Wrapping;
@@ -97,26 +98,14 @@ impl Gh {
 }
 
 #[test]
-fn a_repository_is_an_owner_and_a_name_however_it_is_read_and_it_shows_both() {
-    let checked = || -> Result<(), Unread> {
-        let read = Repository::remote("git@github.com:Studio-Terza/meta-dev.git");
-        let named = |repository: &Repository| format!("{}/{}", repository.owner(), repository.name());
-        let spelled =
-            |text: &str| text.parse::<Repository>().map(|owned| owned.to_string()).map_err(|why| why.to_string());
-        let unowned = Err(String::from(
-            "a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too",
-        ));
-        assert_eq!(read.as_ref().map(named), Some(String::from("Studio-Terza/meta-dev")));
-        assert_eq!(spelled("Studio-Terza/meta-dev"), Ok(String::from("Studio-Terza/meta-dev")));
-        assert_eq!(
-            Repository::try_from(String::from("o/n.rs")).map_err(|why| why.to_string()),
-            Ok(Repository::remote("https://github.com/o/n.rs").ok_or(Unread::Absent("slug of a remote url"))?)
-        );
-        assert_eq!(spelled("no-slash"), unowned);
-        assert_eq!(Repository::remote("git@example.com:o/n.git"), None);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_check_link_names_the_last_job_it_holds() {
+    let job = |link: &str| JobId::read(link).map(|read| read.to_string());
+    assert_eq!(job(LINK), Some(String::from("8484")));
+    assert_eq!(job("https://github.com/o/n/actions/runs/1/job/2?pr=3"), Some(String::from("2")));
+    assert_eq!(job("https://github.com/job/1/job/2"), Some(String::from("2")));
+    assert_eq!(job("/job/0"), None);
+    assert_eq!(job("https://github.com/o/n/actions/runs/4242"), None);
+    assert_eq!(job(""), None);
 }
 
 #[test]
@@ -138,9 +127,9 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
         let spoken = ["gh", "60", "pr", "diff", "851", "--repo", "Studio-Terza/meta-dev"];
         assert_eq!(gh.spoken(&asking), spoken.map(String::from));
         let printed = "--- a/crates/one.rs\n+++ b/crates/one.rs\n@@ -12,7 +12,9 @@ fn thing() {\n-was\n+is\n";
+        let base = Gh::sha()?;
         let read = gh.heard(&asking, printed).map(|diff| {
-            let hunks = diff.hunks();
-            hunks.read().iter().map(|hunk| format!("{} {}", hunk.path(), hunk.range())).collect()
+            diff.blames(base, &gh.directory).map(|blame| format!("{} {}", blame.path.display(), blame.range)).collect()
         });
         assert_eq!(read.map_err(|unheard| unheard.to_string()), Ok(vec![String::from("crates/one.rs 12,+7")]));
         Ok(())
@@ -164,7 +153,7 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         assert_eq!(head.branch().to_string(), String::from("architecture/own-tests"));
         assert_eq!(head.head().to_string(), String::from(HEAD));
         assert_eq!(viewed.head().to_string(), String::from(HEAD));
-        assert_eq!(viewed.body().inner(), &String::from("spec: architecture#D10"));
+        assert_eq!(viewed.cites().to_string(), String::from("spec: architecture#D10"));
         assert_eq!(viewed.net(|path| path.contains("crates/")), 7);
         assert_eq!(viewed.net(|_every| true), 8);
         assert_eq!(viewed.net(|_none| false), 0);
@@ -198,27 +187,20 @@ fn a_pull_body_is_its_spec_line_and_the_line_that_says_what_generated_it() {
 }
 
 #[test]
-fn every_pull_gh_listed_says_its_number_state_title_branch_and_first_body_line() {
+fn every_pull_gh_listed_says_its_number_state_title_branch_and_the_details_its_body_cites() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking = PullList { repository: gh.repository.clone(), directory: gh.directory.clone() };
         let printed = r#"[{"number":851,"state":"OPEN","title":"own tests","headRefName":"architecture/own-tests","body":"spec: architecture#D10\n\nmore"},{"number":850,"state":"MERGED","title":"own crate","headRefName":"architecture/own-crate","body":""}]"#;
         let listed: Vec<Listed> = gh.heard(&asking, printed)?;
         let shown = |pull: &Listed| {
-            format!(
-                "{} {:?} {} {} {:?}",
-                pull.number(),
-                pull.state(),
-                pull.title(),
-                pull.headed().as_ref(),
-                pull.summary()
-            )
+            format!("{} {:?} {} {} {}", pull.number(), pull.state(), pull.title(), pull.headed().as_ref(), pull.cites())
         };
         assert_eq!(
             listed.iter().map(shown).collect::<Vec<String>>(),
             vec![
-                String::from("851 Open own tests architecture/own-tests Some(\"spec: architecture#D10\")"),
-                String::from("850 Merged own crate architecture/own-crate None"),
+                String::from("851 Open own tests architecture/own-tests spec: architecture#D10"),
+                String::from("850 Merged own crate architecture/own-crate spec: "),
             ]
         );
         assert_eq!(
@@ -245,7 +227,7 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         );
         let shut: Vec<Closed> = gh.heard(&closing, &closed)?;
         let shown = |pull: &Open| {
-            format!("{} {} {} {:?} {:?}", pull.number(), pull.head(), pull.branch(), pull.mergeable(), pull.summary())
+            format!("{} {} {} {:?} {}", pull.number(), pull.head(), pull.branch(), pull.mergeable(), pull.cites())
         };
         let ended = |pull: &Closed| {
             format!("{} {} {} {:?}", pull.number(), pull.branch().as_ref(), pull.head(), pull.merged().is_some())
@@ -253,8 +235,8 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         assert_eq!(
             opened.iter().map(shown).collect::<Vec<String>>(),
             vec![
-                format!("851 {HEAD} architecture/own-tests Clean Some(\"spec: architecture#D10\")"),
-                format!("849 {BASE} architecture/cone Conflicting None"),
+                format!("851 {HEAD} architecture/own-tests Clean spec: architecture#D10"),
+                format!("849 {BASE} architecture/cone Conflicting spec: "),
             ]
         );
         assert_eq!(opened.first().map(Open::mergeable), Some(Mergeability::Clean));
@@ -315,24 +297,18 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
 }
 
 #[test]
-fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_says_each_message() {
+fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_joins_what_each_message_cites() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking =
             Compare::Behind { head: Gh::sha()?, repository: gh.repository.clone(), directory: gh.directory.clone() };
-        let behind =
-            r#"{"commits":[{"commit":{"message":"a first commit"}},{"commit":{"message":"a second commit"}}]}"#;
+        let behind = r#"{"commits":[{"commit":{"message":"one\n\nSpec: a#D1, b#D2"}},{"commit":{"message":"two\n\nSpec: b#D2 (part)"}}]}"#;
         let level = r#"{"commits":[]}"#;
         let compared = gh.heard(&asking, behind)?;
         let same = gh.heard(&asking, level)?;
-        let messages = |held: Compared| {
-            held.messages().iter().map(|message| AsRef::<str>::as_ref(message).to_owned()).collect::<Vec<String>>()
-        };
-        assert_eq!(
-            compared.behind().map(messages),
-            Some(vec![String::from("a first commit"), String::from("a second commit")])
-        );
-        assert_eq!(same.behind().map(messages), None);
+        let cited = |held: Compared| held.cites().to_string();
+        assert_eq!(compared.behind().map(cited), Some(String::from("spec: a#D1, b#D2 (part)")));
+        assert_eq!(same.behind().map(cited), None);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

@@ -2,6 +2,7 @@ mod assistant;
 mod attachment;
 mod classified;
 mod closing;
+mod harnessed;
 mod said;
 mod stamp;
 mod user;

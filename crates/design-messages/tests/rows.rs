@@ -106,7 +106,7 @@ fn the_tasks_the_store_holds_are_the_ones_that_ended_and_the_ones_that_overran()
         let tails = stored.read(Overruns, vec![task("a task that ran past its deadline")])?;
         let none = stored.read(EndedTasks, Vec::new())?;
         assert_eq!(
-            tasks.iter().map(|ended| AsRef::<str>::as_ref(ended).to_owned()).collect::<Vec<String>>(),
+            tasks.iter().map(ToString::to_string).collect::<Vec<String>>(),
             vec![String::from("t1"), String::from("t2")]
         );
         assert_eq!(tails, vec![body("a task that ran past its deadline")?]);
@@ -151,8 +151,15 @@ fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered
         assert_eq!(quoted, Some(String::from("o1 2026-12-11 do it (answering: Shall I merge the pull now?)")));
         assert_eq!(history.first().and_then(|owned| owned.quoted(&second, &excerpt)), None);
         assert_eq!(history.first().and_then(|owned| owned.quoted(&first, &unsaid)), None);
-        assert_eq!(Cited::short(&first).to_string(), String::from("o1"));
-        assert_eq!(Cited::day(&Instant::try_new(String::from(AT))?).to_string(), String::from("2026-12-11"));
+        let short = |uuid: &str| Uuid::try_new(uuid.to_owned()).map(|read| Cited::short(&read).to_string());
+        assert_eq!(short("5cac85ba-9070-4428-8bf1-c7b62215cee6")?, String::from("5cac85ba"));
+        assert_eq!(short("5cac85ba9070")?, String::from("5cac85ba9070"));
+        assert_eq!(short("o1")?, String::from("o1"));
+        let day = |at: &str| Instant::try_new(at.to_owned()).map(|read| Cited::day(&read).to_string());
+        assert_eq!(day(AT)?, String::from("2026-12-11"));
+        assert_eq!(day("2026-12-07T08:27:00.123+09:00")?, String::from("2026-12-07"));
+        assert_eq!(day("2026-12-07")?, String::from("2026-12-07"));
+        assert_eq!(day("2026-13-07T08:27:00Z")?, String::from("2026-13-07T08:27:00Z"));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -282,6 +289,7 @@ fn a_day_s_calls_and_tool_uses_are_read_back_with_every_column_the_store_holds()
         assert!(stored.asked(DayTools::from(None))?.read().contains("arguments: [Null]"));
         assert!(Day::try_new(String::from("not a day")).is_err());
         assert!(Day::try_new(String::from("2026-13-41")).is_err());
+        assert!(Day::try_new(String::from(AT)).is_err());
         assert_eq!(day.inner(), &String::from("2026-12-11"));
         assert_eq!(Millis::default(), Millis::new(0));
         Ok(())

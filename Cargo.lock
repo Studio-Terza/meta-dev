@@ -114,6 +114,7 @@ dependencies = [
  "grammar",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "machine-derive",
  "newtype",
@@ -126,6 +127,22 @@ dependencies = [
  "thiserror",
  "timer-ports",
  "toml-ports",
+]
+
+[[package]]
+name = "cites"
+version = "0.1.0"
+dependencies = [
+ "grammar",
+ "json-derive",
+ "json-ports",
+ "logos",
+ "newtype",
+ "newtype-derive",
+ "serde",
+ "strum",
+ "test-failure",
+ "thiserror",
 ]
 
 [[package]]
@@ -237,6 +254,7 @@ name = "design"
 version = "0.1.0"
 dependencies = [
  "cargo-ports",
+ "cites",
  "claude-ports",
  "console-ports",
  "design-messages",
@@ -251,6 +269,7 @@ dependencies = [
  "invariants",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "machine-derive",
  "newtype",
@@ -275,9 +294,9 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "newtype",
  "newtype-derive",
@@ -520,12 +539,14 @@ dependencies = [
 name = "gh-ports"
 version = "0.1.0"
 dependencies = [
+ "cites",
  "dispatch-ports",
  "file-ports",
  "git-ports",
  "grammar",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "machine-derive",
  "newtype",
@@ -540,16 +561,19 @@ dependencies = [
 name = "git-ports"
 version = "0.1.0"
 dependencies = [
+ "cites",
  "digest-ports",
  "dispatch-ports",
  "file-ports",
  "grammar",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "machine-derive",
  "newtype",
  "newtype-derive",
+ "pipeline",
  "serde",
  "thiserror",
  "timer-ports",
@@ -589,7 +613,6 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
- "json-derive",
  "json-ports",
  "logos",
  "pipeline",
@@ -1402,7 +1425,6 @@ dependencies = [
  "console-ports",
  "file-ports",
  "golden-recorder",
- "grammar",
  "json-ports",
  "newtype",
  "newtype-derive",
@@ -1465,7 +1487,11 @@ name = "timer-ports"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "grammar",
  "invariants",
+ "json-derive",
+ "json-ports",
+ "logos",
  "newtype",
  "newtype-derive",
  "pipeline",
@@ -1538,6 +1564,7 @@ dependencies = [
  "invariants",
  "json-derive",
  "json-ports",
+ "logos",
  "newtype",
  "newtype-derive",
  "port-core",

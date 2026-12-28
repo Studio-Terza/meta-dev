@@ -169,7 +169,7 @@ impl Opened {
     }
 }
 
-impl Grammar<'_> for Reply {
+impl Grammar for Reply {
     type Unread = Unreplied;
 
     fn parsed(printed: &str) -> Result<Reply, Unreplied> {

@@ -3,9 +3,6 @@ use std::marker::PhantomData;
 
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
-use grammar::Grammar;
-use grammar::detail::{Cited, Delivery};
-use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
@@ -20,7 +17,7 @@ use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::place::Given;
-use super::spec::{Entry, Heading, Lane, Missed, Spec};
+use super::spec::{Entry, Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
 
@@ -272,10 +269,9 @@ impl Queue {
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
         let citing: Vec<Citation> = settled
             .iter()
+            .filter(|listed| listed.state() == PullState::Merged)
             .flat_map(|listed| {
-                Detail::delivered(listed, &[Delivery::Complete])
-                    .into_iter()
-                    .map(|detail| Citation { detail, pull: listed.number() })
+                listed.cites().completed().map(|detail| Citation { detail: detail.clone(), pull: listed.number() })
             })
             .collect();
         let earlier: Vec<Citation> = citing.iter().filter(|citation| Some(citation.pull) != merging).cloned().collect();
@@ -296,13 +292,11 @@ impl Queue {
     }
 
     pub fn holding(&self, open: &OpenPull) -> Option<PullNumber> {
-        let summary = open.summary();
-        let line = summary.as_deref().and_then(SpecLine::read)?;
         let asked = |detail: Detail| {
             let question = Cause::Blocker(Blocker::Question(detail));
             self.escalations.values().any(|escalated| escalated.cause == question)
         };
-        line.cited().iter().copied().map(Detail::from).any(asked).then_some(open.number())
+        open.cites().details().cloned().any(asked).then_some(open.number())
     }
 
     #[must_use]
@@ -312,11 +306,10 @@ impl Queue {
     }
 
     pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
-        let kind = |detail: &Detail| detail.entry(specs).map(Entry::lane);
+        let kind = |detail: &Detail| specs.iter().find_map(|spec| spec.entry(detail)).map(Entry::lane);
         let merged = landed.iter().filter(|listed| listed.state() == PullState::Merged);
-        let last = merged.max_by_key(|listed| listed.number()).and_then(|listed| {
-            Detail::delivered(listed, &[Delivery::Complete, Delivery::Partial]).iter().find_map(kind)
-        });
+        let last =
+            merged.max_by_key(|listed| listed.number()).and_then(|listed| listed.cites().details().find_map(kind));
         let ready: Vec<(&Detail, Lane)> = self
             .specs
             .keys()
@@ -557,16 +550,6 @@ impl From<&Uninstalled> for PullNumber {
     }
 }
 
-impl Detail {
-    fn delivered(listed: &Listed, deliveries: &[Delivery]) -> Vec<Detail> {
-        let merged = Some(listed).filter(|landed| landed.state() == PullState::Merged);
-        let first = merged.and_then(Listed::summary);
-        let line = first.as_deref().and_then(SpecLine::read);
-        let kept = |cited: &&Cited<'_>| deliveries.contains(&cited.delivery());
-        line.map_or_default(|read| read.cited().iter().filter(kept).copied().map(Detail::from).collect())
-    }
-}
-
 impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
         let branch = BranchName(listed.headed().as_ref().to_owned());
@@ -582,15 +565,5 @@ impl From<reconcile::Cause> for Cause {
             reconcile::Cause::Cancelled(workflow) => Cause::Cancelled(workflow),
             reconcile::Cause::Conflicting => Cause::Conflicting,
         }
-    }
-}
-
-impl Detail {
-    fn entry<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Entry> {
-        specs.iter().find_map(|spec| spec.entry(self))
-    }
-
-    pub fn heading<'spec>(&self, specs: &'spec [Spec]) -> Option<&'spec Heading> {
-        self.entry(specs).map(Entry::title)
     }
 }

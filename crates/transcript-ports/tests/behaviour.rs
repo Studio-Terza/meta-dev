@@ -5,13 +5,14 @@ use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::Location;
+use grammar::Grammar;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use newtype::Wrapping;
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
-    Skipped, Spend, Step, TaskId, Turn, Unrecognised,
+    Skipped, Spend, Step, TaskFile, TaskId, Turn, Unrecognised, Uuid,
 };
 
 ignored! {
@@ -163,34 +164,6 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
 }
 
 #[test]
-fn a_short_owner_reply_answers_the_lead_s_last_question_and_a_long_one_answers_nothing() -> Result<ExitCode, Failed> {
-    let said = |words: usize| Body::try_new(["yes"; 16].get(..words).unwrap_or_default().join(" "));
-    let lead = Body::try_new(String::from("The sweep is green. Shall I merge it now?"))?;
-    let answered = |words: usize| {
-        said(words).and_then(|reply| reply.answered(Some(&lead))).map(|asked| asked.map(|body| body.to_string()))
-    };
-    let unasked = Body::try_new(String::from("The sweep is green. I will hold."))?;
-    let alone = Body::try_new(String::from("yes"))?;
-    Passed::all([
-        Passed::equal(&answered(1).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
-        Passed::equal(&answered(7).map_err(|why| why.to_string()), &Ok(Some(String::from("Shall I merge it now?")))),
-        Passed::equal(&answered(8).map_err(|why| why.to_string()), &Ok(None)),
-        Passed::equal(&answered(9).map_err(|why| why.to_string()), &Ok(None)),
-        Passed::equal(
-            &alone
-                .answered(Some(&unasked))
-                .map(|asked| asked.map(|body| body.to_string()))
-                .map_err(|why| why.to_string()),
-            &Ok(Some(String::from("I will hold."))),
-        ),
-        Passed::equal(
-            &alone.answered(None).map(|asked| asked.map(|body| body.to_string())).map_err(|why| why.to_string()),
-            &Ok(None),
-        ),
-    ])
-}
-
-#[test]
 fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
     let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
     Passed::all([
@@ -219,7 +192,7 @@ fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from(
 
 #[test]
 fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
-    let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| AsRef::<str>::as_ref(&task).to_owned());
+    let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| task.to_string());
     Passed::all([
         Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
         Passed::equal(
@@ -227,6 +200,65 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
             &Ok(String::from("a task that ran long")),
         ),
         Passed::equal(&named("").is_err(), &true),
+    ])
+}
+
+#[test]
+fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
+    let task = |notice: &str| TaskId::read(notice).map(|read| read.to_string());
+    let notice = "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>";
+    Passed::all([
+        Passed::equal(&task(notice), &Some(String::from("bhyzfnpyp"))),
+        Passed::equal(&task("<task-id>first</task-id><task-id>second</task-id>"), &Some(String::from("first"))),
+        Passed::equal(&["<task-id></task-id>", "<task-id>open", "no notice here", ""].map(task), &[const { None }; 4]),
+    ])
+}
+
+#[test]
+fn a_task_file_s_stem_names_the_ids_its_task_may_be_stopped_by() -> Result<ExitCode, Failed> {
+    let ids = |stem: &str| {
+        TaskFile::read(stem).map(|file| file.into_iter().map(|id| id.to_string()).collect::<Vec<String>>().join(" "))
+    };
+    let named = |shown: &str| Some(shown.to_owned());
+    Passed::all([
+        Passed::equal(&ids("bjjcy92fd"), &named("bjjcy92fd")),
+        Passed::equal(&ids("a26ca09f4c3ef4cfd"), &named("a26ca09f4c3ef4cfd")),
+        Passed::equal(&ids("agent-a26ca09f4c3ef4cfd"), &named("a26ca09f4c3ef4cfd")),
+        Passed::equal(&ids("agent-anoskip-0bb9aacb9e503d6c"), &named("anoskip-0bb9aacb9e503d6c noskip")),
+        Passed::equal(&ids("agent-ab0-sample-83f6552a698d193e"), &named("ab0-sample-83f6552a698d193e b0-sample")),
+        Passed::equal(&ids("agent-abusy"), &named("agent-abusy")),
+        Passed::equal(&["a/b", ""].map(ids), &[None, None]),
+    ])
+}
+
+#[test]
+fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_sentence() -> Result<ExitCode, Failed> {
+    let body = |text: &str| Body::try_new(text.to_owned());
+    let answered = |lead: &str| -> Result<Option<String>, Failed> {
+        Ok(body("yes\nmerge it")?.answered(Some(&body(lead)?)).map(|sentence| sentence.to_string()))
+    };
+    let said = |sentence: &str| Some(sentence.to_owned());
+    let lead = body("Shall I merge it now?")?;
+    Passed::all([
+        Passed::equal(&answered("The sweep is green. Shall I merge it now?")?, &said("Shall I merge it now?")),
+        Passed::equal(&answered("The sweep is green. I will hold.")?, &said("I will hold.")),
+        Passed::equal(&answered("Shall I merge v1.2 now? It is green.")?, &said("Shall I merge v1.2 now?")),
+        Passed::equal(&answered("Shall I merge it? Or hold? It is green.")?, &said("Or hold?")),
+        Passed::equal(&answered("It is green\nI hold")?, &said("I hold")),
+        Passed::equal(&answered("Merge it?\nOr hold  it?")?, &said("Or hold  it?")),
+        Passed::equal(&answered("")?, &None),
+        Passed::equal(&body("one two three four five six seven")?.answered(Some(&lead)), &Some(lead.clone())),
+        Passed::equal(&body("one two three four five six seven eight")?.answered(Some(&lead)), &None),
+        Passed::equal(&body("yes")?.answered(None), &None),
+    ])
+}
+
+#[test]
+fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
+    let bare = |text: &str| Uuid::try_new(text.to_owned()).is_ok();
+    Passed::all([
+        Passed::equal(&["abc", "_a-9"].map(bare), &[true; 2]),
+        Passed::equal(&["msg:1", "a b", "-a", "", "abc\n"].map(bare), &[false; 5]),
     ])
 }
 
