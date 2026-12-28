@@ -167,7 +167,6 @@ dependencies = [
 name = "console-ports"
 version = "0.1.0"
 dependencies = [
- "file-ports",
  "invariants",
  "json-ports",
  "newtype",

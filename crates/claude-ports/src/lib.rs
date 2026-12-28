@@ -17,7 +17,7 @@ use transcript_ports::SessionId;
     program = "claude",
     words(
         "-p", "--output-format", "json", "--json-schema", Listed::<Item>::schema(), "--setting-sources", "user",
-        "--strict-mcp-config", "--tools", "", "--model", model,
+        "--strict-mcp-config", "--tools", "", "--effort", "low", "--model", model,
     ),
     fed = said,
     timeout = 300,
@@ -36,7 +36,7 @@ pub struct Prompt<Item: Decode + Shaped> {
     program = "claude",
     words(
         "-p", "--output-format", "json", "--json-schema", Listed::<Item>::schema(), "--setting-sources", "user",
-        "--strict-mcp-config", "--tools", "", "--model", model,
+        "--strict-mcp-config", "--tools", "", "--effort", "low", "--model", model,
     ),
     fed = said,
     timeout = 900,

@@ -79,12 +79,13 @@ impl Timed {
         program: &Argument,
         arguments: &[Argument],
     ) -> Timed {
+        let said = |argument: &Argument| argument.as_os_str().to_string_lossy().into_owned();
         Timed {
-            limits: File::new(limits.path()),
-            stage: StageName::new(stage.lossy()),
-            since: since.map(|mark| File::new(mark.path())),
-            program: Program::new(program.lossy()),
-            arguments: arguments.iter().map(|argument| Word::new(argument.lossy())).collect(),
+            limits: File::from(limits),
+            stage: StageName::new(said(stage)),
+            since: since.map(File::from),
+            program: Program::new(said(program)),
+            arguments: arguments.iter().map(|argument| Word::new(said(argument))).collect(),
         }
     }
 

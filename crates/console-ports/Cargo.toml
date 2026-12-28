@@ -21,7 +21,6 @@ doctest = false
 bench = false
 
 [dependencies]
-file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
