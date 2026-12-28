@@ -1,8 +1,8 @@
 use std::num::NonZeroU32;
 
-use grammar::Grammar;
-use grammar::path::WorkPath as Stepped;
+use grammar::Whole;
 use json_derive::Ours;
+use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
@@ -99,6 +99,13 @@ pub(crate) struct Unspanned;
 #[newtype(checked)]
 pub(crate) struct WorkPath(String);
 
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[logos(subpattern step = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*")]
+enum Stepped {
+    #[regex("(?&step)(/(?&step))*")]
+    Steps,
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error(
     "a path is relative to the workspace, in letters, digits, dots, dashes, underscores and single slashes, and \
@@ -144,7 +151,7 @@ impl Checked for WorkPath {
     type Error = Unpathed;
 
     fn checked(text: &String) -> Result<&String, Unpathed> {
-        Stepped::read(text).map(|_steps| text).ok_or(Unpathed)
+        Whole::exactly(text).map(|[Stepped::Steps]| text).ok_or(Unpathed)
     }
 }
 

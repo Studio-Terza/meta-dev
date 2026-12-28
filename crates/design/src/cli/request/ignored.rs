@@ -1,13 +1,11 @@
 invariants::ignored! {
     pub(crate) enum Ignored {
         Untasked => "a task folder, task file or task time that cannot be read holds no running task",
-        Unpicked => "a selection reply that does not parse as the asked JSON is counted unread, and the stop blocks naming the count",
-        Unreplied => "a model call that ran past its deadline, printed no JSON result or returned an error is counted unread by its cause, and recall --check fails while any is",
+        Unreplied => "a model call that ran past its deadline, printed no JSON result, returned an error or held no list in the asked schema is counted unread by its cause, and recall --check fails while any is",
         Unqueued => "a missing or unreadable queue file is an empty queue",
         Undrained => "pull requests that cannot be listed close no queue item, so every item stays",
         Unrewritten => "a drained queue that cannot be written back stays as it was, and the next stop drains it again",
         Unrun => "a gh or git call that cannot be started leaves its step unread, and an unread step is escalated",
-        Unheaded => "a worktree head that does not read as a full commit sha counts as unpushed, so the worktree is kept",
         Unconfigured => "a missing or unreadable workspace local.toml key names nothing, so a step that needs it is escalated",
         Unlisted => "a check list that cannot be read counts as no checks yet, so the hook polls again until its cap",
         Untitled => "a spec file that cannot be read gives no detail heading, so the pull request is unopened and that is escalated",

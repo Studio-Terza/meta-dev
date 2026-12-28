@@ -1,9 +1,9 @@
 use grammar::Grammar;
-use grammar::opening::Harnessed;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
+use super::harnessed::Harnessed;
 use super::said::{Block, Said, Spoken};
 use super::stamp::Stamp;
 use super::voice::{Listener, Source};

@@ -1,9 +1,10 @@
 use console_ports::Shown;
 use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber, RunId};
+use git_ports::Checkout;
 use invariants::Ignoring;
 use machine::{Driven, Edge, Refusal, Unlock, Written};
-use reconcile::{Checkout, Dispatch, Landed, Merge, Plan, Raised, Removal};
+use reconcile::{Dispatch, Landed, Merge, Plan, Raised, Removal};
 use timer_ports::Wall;
 
 use super::super::super::persistence::Persistence;

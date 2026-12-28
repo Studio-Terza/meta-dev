@@ -1,6 +1,9 @@
+use std::str::FromStr;
+
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
+use grammar::Whole;
 use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
@@ -11,7 +14,7 @@ use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
 use crate::named::{Count, File};
-use crate::shard::{Bearing, Shard};
+use crate::shard::Shard;
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
@@ -43,57 +46,55 @@ impl Cli {
 
     #[must_use]
     pub fn from_args(arguments: &[Argument]) -> Cli {
-        match arguments {
-            [name, limits, stage, flag, mark, program, rest @ ..] if name == Cli::TIMED && flag == Cli::SINCE => {
+        let named = arguments.split_first().map(|(name, given)| (name.as_os_str().to_str(), given));
+        match named {
+            Some((Some(Cli::TIMED), [limits, stage, flag, mark, program, rest @ ..]))
+                if flag.as_os_str() == Cli::SINCE =>
+            {
                 Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
             }
-            [name, limits, stage, program, rest @ ..] if name == Cli::TIMED => {
+            Some((Some(Cli::TIMED), [limits, stage, program, rest @ ..])) => {
                 Cli::Timed(Timed::new([limits, stage], None, program, rest))
             }
-            [name, workspace, diff, changed, base, head, unselected, shards, output] if name == Cli::PLAN => {
+            Some((Some(Cli::PLAN), [workspace, diff, changed, base, head, unselected, shards, output])) => {
                 let files = [workspace, diff, changed, base, head, unselected, shards, output];
-                Cli::Plan(Plan::new(files.map(Cli::file)))
+                Cli::Plan(Plan::new(files.map(File::from)))
             }
-            [name, workspace, count, unselected, shards, output] if name == Cli::SWEEP => match Cli::count(count) {
-                Some(holding) => {
-                    Cli::Sweep(Sweep::new(Cli::file(workspace), holding, [unselected, shards, output].map(Cli::file)))
-                }
+            Some((Some(Cli::SWEEP), [workspace, count, unselected, shards, output])) => match Cli::spelled(count) {
+                Some(held) => Cli::Sweep(Sweep::new(
+                    File::from(workspace),
+                    Count::new(held),
+                    [unselected, shards, output].map(File::from),
+                )),
                 None => Cli::Usage,
             },
-            [name, bearing, shards, held, carried, output] if name == Cli::SHARD => {
-                match (Bearing::read(bearing), Cli::count(held)) {
-                    (Some(borne), Some(holding)) => {
-                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(Cli::file), holding))
+            Some((Some(Cli::SHARD), [bearing, shards, count, carried, output])) => {
+                match (Cli::spelled(bearing), Cli::spelled(count)) {
+                    (Some(borne), Some(held)) => {
+                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(File::from), Count::new(held)))
                     }
                     _unread => Cli::Usage,
                 }
             }
-            [name, report, shards @ ..] if name == Cli::KILLS && !shards.is_empty() => {
-                Cli::Kills(Kills::new(Cli::file(report), shards.iter().map(Cli::file).collect()))
+            Some((Some(Cli::KILLS), [report, shards @ ..])) if !shards.is_empty() => {
+                Cli::Kills(Kills::new(File::from(report), shards.iter().map(File::from).collect()))
             }
-            [name, base, head, changed, output] if name == Cli::CONE => {
-                Cli::Cone(Cone::new([base, head, changed, output].map(Cli::file)))
+            Some((Some(Cli::CONE), [base, head, changed, output])) => {
+                Cli::Cone(Cone::new([base, head, changed, output].map(File::from)))
             }
-            [name, limits, metadata, timings] if name == Cli::BUDGETS => {
-                Cli::Budgets(Budgets::new([limits, metadata, timings].map(Cli::file)))
+            Some((Some(Cli::BUDGETS), [limits, metadata, timings])) => {
+                Cli::Budgets(Budgets::new([limits, metadata, timings].map(File::from)))
             }
-            [name, limits, metadata, artifacts, cone @ ..] if name == Cli::SUITES => Cli::Suites(Suites::new(
-                [limits, metadata, artifacts].map(Cli::file),
-                cone.iter().map(|named| Crate::new(named.lossy())).collect(),
+            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Cli::Suites(Suites::new(
+                [limits, metadata, artifacts].map(File::from),
+                cone.iter().map(|member| Crate::new(member.as_os_str().to_string_lossy().into_owned())).collect(),
             )),
             _ => Cli::Usage,
         }
     }
 
-    fn file(argument: &Argument) -> File {
-        File::new(argument.path())
-    }
-
-    fn count(argument: &Argument) -> Option<Count> {
-        match argument.lossy().parse() {
-            Ok(held) => Some(Count::new(held)),
-            Err(_unread) => None,
-        }
+    fn spelled<Spelled: FromStr>(argument: &Argument) -> Option<Spelled> {
+        argument.as_os_str().to_str().and_then(Whole::spelled)
     }
 
     pub fn answer(

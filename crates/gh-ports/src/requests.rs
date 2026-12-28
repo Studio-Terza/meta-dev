@@ -1,13 +1,13 @@
 use std::num::NonZeroU64;
 
 use file_ports::Location;
-use git_ports::{Branch, CommitSha};
+use git_ports::{Branch, CommitSha, Diff, Repository};
 use machine_derive::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Diff, Found, Head, Listed, Open, Opened, Run, Viewed, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, Listed, Open, Opened, Run, Viewed, Workflowed,
 };
-use crate::names::{PullNumber, Repository, RunId};
+use crate::names::{PullNumber, RunId};
 
 #[derive(Debug)]
 struct Gh;

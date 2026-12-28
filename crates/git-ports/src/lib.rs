@@ -1,17 +1,21 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+mod blamed;
 mod branch;
+mod checkout;
+mod diff;
+mod repository;
 mod sha;
 
-use std::convert::Infallible;
-
+use cites::Cites;
 use file_ports::Location;
-use grammar::Grammar;
-use grammar::git::{Blames, Range, Worktrees};
-use json_derive::Foreign;
 use machine_derive::Request;
 
+pub use blamed::Blamed;
 pub use branch::{Branch, Unbranched};
+pub use checkout::{Checkout, Checkouts};
+pub use diff::{Diff, Range};
+pub use repository::{Named, Owner, Repository, Unowned};
 pub use sha::{CommitSha, Unhexed};
 
 #[derive(Debug)]
@@ -51,13 +55,10 @@ pub enum WorktreeRemove {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = heard(Listing))]
+#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = heard(Checkouts))]
 pub struct WorktreeList {
     pub directory: Location,
 }
-
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Listing(String);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("branch", "-D", branch), timeout = Git::QUICK, answer = ran)]
@@ -73,13 +74,10 @@ pub struct CurrentBranch {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("remote", "get-url", "origin"), timeout = Git::QUICK, answer = heard(Remote))]
+#[request(program = Git::PROGRAM, words("remote", "get-url", "origin"), timeout = Git::QUICK, answer = heard(Repository))]
 pub struct OriginRemote {
     pub directory: Location,
 }
-
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Remote(String);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
@@ -95,74 +93,9 @@ pub struct Blame {
     pub directory: Location,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Blamed(String);
-
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("log", "--no-walk", "--format=%B", commit), timeout = Git::QUICK, answer = heard(Logged))]
+#[request(program = Git::PROGRAM, words("log", "--no-walk", "--format=%B", commit), timeout = Git::QUICK, answer = heard(Cites))]
 pub struct Log {
     pub commit: CommitSha,
     pub directory: Location,
-}
-
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Logged(String);
-
-impl Grammar<'_> for Blamed {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Blamed, Infallible> {
-        Ok(Blamed(printed.to_owned()))
-    }
-}
-
-impl Blamed {
-    #[must_use]
-    pub fn blames(&self) -> Blames<'_> {
-        Blames::from(self.0.as_str())
-    }
-}
-
-impl Grammar<'_> for Logged {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Logged, Infallible> {
-        Ok(Logged(printed.to_owned()))
-    }
-}
-
-impl AsRef<str> for Logged {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Grammar<'_> for Remote {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Remote, Infallible> {
-        Ok(Remote(printed.to_owned()))
-    }
-}
-
-impl Remote {
-    #[must_use]
-    pub fn url(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Grammar<'_> for Listing {
-    type Unread = Infallible;
-
-    fn parsed(printed: &str) -> Result<Listing, Infallible> {
-        Ok(Listing(printed.to_owned()))
-    }
-}
-
-impl Listing {
-    #[must_use]
-    pub fn worktrees(&self) -> Worktrees<'_> {
-        Worktrees::from(self.0.as_str())
-    }
 }

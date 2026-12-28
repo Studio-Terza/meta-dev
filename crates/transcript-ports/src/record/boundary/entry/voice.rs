@@ -1,12 +1,10 @@
 use grammar::Grammar;
-use grammar::notice::TaskNotice;
-use grammar::opening::Harnessed;
-use invariants::Ignoring;
 
+use super::harnessed::Harnessed;
 use super::said::{Block, Hears};
 use super::stamp::Stamp;
 use crate::step::Trigger;
-use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
+use crate::{Authorship, Body, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(serde::Deserialize, Clone, Copy, Debug)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -29,9 +27,9 @@ impl Source {
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
-            Source::TaskNotification => TaskNotice::read(text.read())
-                .and_then(|notice| TaskId::try_new(notice.task().to_owned()).ignoring(Ignored::Unstopped))
-                .map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended),
+            Source::TaskNotification => {
+                TaskId::read(text.read()).map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended)
+            }
             Source::Unclassified | Source::Coordinator | Source::Peer | Source::AutoContinuation => {
                 Line::Skipped(Skipped::from(stamp))
             }

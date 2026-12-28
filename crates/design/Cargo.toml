@@ -13,6 +13,7 @@ bench = false
 [dependencies]
 invariants = { path = "../invariants" }
 cargo-ports = { path = "../cargo-ports" }
+cites = { path = "../cites" }
 claude-ports = { path = "../claude-ports" }
 console-ports = { path = "../console-ports" }
 design-messages = { path = "../design-messages" }
@@ -27,6 +28,7 @@ file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
+logos.workspace = true
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }

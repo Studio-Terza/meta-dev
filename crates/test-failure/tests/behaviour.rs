@@ -1,9 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
-use grammar::Grammar;
-use grammar::lines::Lines;
-use grammar::test_log::TestLine;
 use proptest::strategy::Strategy;
 use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
 
@@ -100,15 +97,10 @@ fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and
         Ok(_held) => String::new(),
         Err(failure) => format!("{failure:?}"),
     };
-    let first = Lines::from(said.as_str()).into_iter().next().unwrap_or_default();
-    let marked = TestLine::read(&first);
-    Passed::all([
-        Passed::equal(&marked, &Some(TestLine::Differed)),
-        Passed::equal(
-            said.as_str(),
-            "golden-differs\ngolden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
-        ),
-    ])
+    Passed::equal(
+        said.as_str(),
+        "golden-differs\ngolden.txt differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\nshown\n",
+    )
 }
 
 #[test]

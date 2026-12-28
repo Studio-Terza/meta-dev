@@ -1,13 +1,11 @@
-use std::convert::Infallible;
 use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
+use cites::Cites;
 use git_ports::{Branch, CommitSha};
-use grammar::Grammar;
-use grammar::git::Hunks;
-use grammar::lines::Lines;
-use grammar::report::JobLink;
+use grammar::{Grammar, Unread, Whole};
 use json_derive::Foreign;
+use logos::Logos;
 use newtype_derive::{Display, Newtype};
 use timer_ports::Wall;
 
@@ -21,14 +19,11 @@ pub struct Head {
     head: CommitSha,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Diff(String);
-
 #[derive(Debug, serde::Deserialize)]
 pub struct Viewed {
     #[serde(rename = "headRefOid")]
     head: CommitSha,
-    body: PullBody,
+    body: Cites,
     files: Vec<Changed>,
 }
 
@@ -68,7 +63,7 @@ pub struct Listed {
     title: String,
     #[serde(rename = "headRefName")]
     branch: HeadName,
-    body: String,
+    body: Cites,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -91,7 +86,7 @@ pub struct Open {
     branch: Branch,
     mergeable: Mergeability,
     #[serde(default)]
-    body: String,
+    body: Cites,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -220,16 +215,7 @@ struct Committed {
 
 #[derive(Debug, serde::Deserialize)]
 struct Message {
-    message: CommitMessage,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-pub struct CommitMessage(String);
-
-impl AsRef<str> for CommitMessage {
-    fn as_ref(&self) -> &str {
-        &self.0
-    }
+    message: Cites,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -260,8 +246,17 @@ pub enum State {
 #[serde(from = "String")]
 struct Link(Option<JobId>);
 
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JobId(NonZeroU64);
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Linked {
+    #[regex("/job/[0-9]+", |link| link.slice().get(5..).and_then(Whole::spelled).map(JobId))]
+    Job(JobId),
+    #[regex("[^/]+")]
+    #[token("/")]
+    Other,
+}
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Run {
@@ -295,18 +290,15 @@ enum Conclusion {
     Unfinished,
 }
 
-impl Grammar<'_> for Diff {
-    type Unread = Infallible;
+impl Grammar for JobId {
+    type Unread = Unread;
 
-    fn parsed(printed: &str) -> Result<Diff, Infallible> {
-        Ok(Diff(printed.to_owned()))
-    }
-}
-
-impl Diff {
-    #[must_use]
-    pub fn hunks(&self) -> Hunks<'_> {
-        Hunks::from(self.0.as_str())
+    fn parsed(link: &str) -> Result<JobId, Unread> {
+        let jobs = Whole::known(link).filter_map(|linked| match linked {
+            Linked::Job(job) => Some(job),
+            Linked::Other => None,
+        });
+        jobs.last().ok_or(Unread)
     }
 }
 
@@ -317,7 +309,7 @@ impl Viewed {
     }
 
     #[must_use]
-    pub fn body(&self) -> &PullBody {
+    pub fn cites(&self) -> &Cites {
         &self.body
     }
 
@@ -369,8 +361,8 @@ impl Listed {
     }
 
     #[must_use]
-    pub fn summary(&self) -> Option<String> {
-        Lines::from(self.body.as_str()).into_iter().next()
+    pub fn cites(&self) -> &Cites {
+        &self.body
     }
 }
 
@@ -396,8 +388,8 @@ impl Open {
     }
 
     #[must_use]
-    pub fn summary(&self) -> Option<String> {
-        Lines::from(self.body.as_str()).into_iter().next()
+    pub fn cites(&self) -> &Cites {
+        &self.body
     }
 }
 
@@ -504,7 +496,7 @@ impl Compared {
     }
 
     #[must_use]
-    pub fn messages(self) -> Vec<CommitMessage> {
+    pub fn cites(self) -> Cites {
         self.commits.into_iter().map(|committed| committed.commit.message).collect()
     }
 }
@@ -532,7 +524,7 @@ impl Check {
 
 impl From<String> for Link {
     fn from(link: String) -> Link {
-        Link(JobLink::read(&link).map(|linked| JobId::new(linked.job())))
+        Link(JobId::read(&link))
     }
 }
 

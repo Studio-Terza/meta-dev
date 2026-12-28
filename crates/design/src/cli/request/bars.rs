@@ -2,12 +2,8 @@ use std::collections::BTreeSet;
 
 use file_ports::Text;
 use gh_ports::{Check, CheckName, PullNumber, State as Bucket, Viewed};
-use grammar::Grammar;
-use grammar::lines::Lines;
-use grammar::spec_line::SpecLine;
 use invariants::Ignoring;
 use machine::Refusal;
-use newtype::Wrapping;
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
@@ -40,9 +36,7 @@ impl Barred {
     pub fn new(pull: PullNumber, viewed: Viewed, checks: &[Check]) -> Barred {
         let green = checks.iter().filter(|check| check.state() == Bucket::Passed);
         let passed = green.map(|check| check.name().clone()).collect();
-        let first = Lines::from(viewed.body().inner().as_str()).into_iter().next().unwrap_or_default();
-        let cited =
-            SpecLine::read(&first).map_or_default(|line| line.cited().iter().copied().map(Detail::from).collect());
+        let cited = viewed.cites().details().cloned().collect();
         Barred { pull, viewed, passed, cited }
     }
 

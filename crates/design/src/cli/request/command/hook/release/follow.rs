@@ -1,15 +1,12 @@
-use std::convert::Infallible;
-
 use dispatch_ports::{Ran, Unanswered};
-use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullNumber, Repository};
-use git_ports::{Branch, CurrentBranch, OriginRemote, Remote, Unbranched};
+use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber, Repository, Unowned};
+use git_ports::{Branch, CurrentBranch, OriginRemote, Unbranched};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Driven, Edge};
 use machine_derive::{Next, State};
 use newtype::Wrapping;
 
-use super::super::cites::Cites;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Origin, Place};
 
@@ -111,14 +108,13 @@ impl Respelled {
     pub fn locating<K: Edge<Respelled>>(
         state: Locating<K>,
         current: Result<Branch, Unanswered<Unbranched>>,
-        remote: Result<Remote, Unanswered<Infallible>>,
+        remote: Result<Repository, Unanswered<Unowned>>,
     ) -> Pushing<K>
     where
         K::Next: Driven,
     {
         let Locating { pushes, place, .. } = state;
-        let owned = remote.ignoring(Ignored::Unrespelled).and_then(|read| Repository::remote(read.url()));
-        match (current.ignoring(Ignored::Unrespelled), owned) {
+        match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
                 let viewed =
                     CheckedOutPull { branch, repository: repository.clone(), directory: place.inner().clone() };
@@ -158,8 +154,9 @@ impl Respelled {
         K::Next: Driven,
     {
         let Respelling { pushes, origin, described, .. } = state;
-        let read = compared.ignoring(Ignored::Unrespelled);
-        match read.and_then(|ahead| Cites::read(&ahead.messages()).respelled(described.body())) {
+        let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
+        let citing = cites.filter(|cited| cited.details().next().is_some());
+        match citing.map(|cited| PullBody::generated(&cited)).filter(|respelled| respelled != described.body()) {
             Some(respelled) => {
                 let edit = BodyEdit {
                     pull: described.number(),

@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
-use git_ports::Branch;
+use git_ports::{Branch, Checkout};
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use timer_ports::Elapsed;
@@ -26,13 +26,6 @@ pub struct Landed {
     pub branch: Branch,
     pub head: CommitSha,
     pub merged: Option<Elapsed>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Checkout {
-    pub path: Location,
-    pub branch: Branch,
-    pub head: CommitSha,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

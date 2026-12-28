@@ -6,6 +6,15 @@ ours = [
     "union Bits { word: u32, bytes: Bytes }",
 ]
 foreign = ["struct Line<'text>(&'text str);"]
+shaped = [
+    "struct Listed<Item> { listed: Vec<Item>, under: Option<NodeId> }",
+    "struct NodeId(u32);",
+    "enum Level { Ideal, High }",
+    "struct Paired(u8, u8);",
+    "struct Bare;",
+    "enum Item { Spec(Attachment), Closed }",
+    "union Bits { word: u32, bytes: Bytes }",
+]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
 resource = ["struct Shell;", "struct Held<T>(T);"]
 constructors = [

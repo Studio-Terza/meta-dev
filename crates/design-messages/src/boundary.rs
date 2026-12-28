@@ -1,5 +1,3 @@
-pub(crate) mod ignored;
-
 use newtype::Wrapping;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Statement, StoreFailure};

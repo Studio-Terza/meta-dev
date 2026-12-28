@@ -701,7 +701,7 @@ impl Finishing {
 
 impl Named for Naming<'_> {
     fn spec(&self, cited: &Detail) -> Option<Line> {
-        cited.heading(&self.specs).map(|heading| Line::new(heading.to_string()))
+        self.specs.iter().find_map(|spec| spec.entry(cited)).map(|entry| Line::new(entry.title().to_string()))
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {

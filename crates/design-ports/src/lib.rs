@@ -41,7 +41,7 @@ impl Versioned {
     }
 }
 
-impl Grammar<'_> for Versioned {
+impl Grammar for Versioned {
     type Unread = Unversioned;
 
     fn parsed(printed: &str) -> Result<Versioned, Unversioned> {

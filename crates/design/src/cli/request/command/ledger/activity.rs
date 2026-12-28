@@ -3,11 +3,11 @@ use std::str::FromStr;
 
 use design_messages::ToolSpent;
 use file_ports::Location;
-use grammar::Grammar;
-use grammar::served::Served;
 use grammar::shell::{Directory, Plain, Ran, Reach};
+use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
-use json_derive::Ours;
+use json_derive::{Foreign, Ours};
+use logos::Logos;
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use transcript_ports::{Body, ToolName};
@@ -224,7 +224,17 @@ enum Program {
     Writes,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Served {
+    #[regex("mcp__[A-Za-z0-9]+([_-][A-Za-z0-9]+)*__")]
+    Server,
+    #[regex("[A-Za-z0-9]+", |verb| Whole::spelled(verb.slice()))]
+    Verb(ServedVerb),
+    #[regex("[_-][A-Za-z0-9_-]*")]
+    Object,
+}
+
+#[derive(strum::EnumString, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 enum ServedVerb {
     #[strum(
@@ -388,6 +398,17 @@ enum DesignVerb {
     Drives,
 }
 
+impl Grammar for ServedVerb {
+    type Unread = Unread;
+
+    fn parsed(tool: &str) -> Result<ServedVerb, Unread> {
+        match Whole::tokens(tool).as_deref() {
+            Some([Served::Server, Served::Verb(verb), ..]) => Ok(*verb),
+            Some(_) | None => Err(Unread),
+        }
+    }
+}
+
 impl Activity {
     pub fn of(tools: &[&ToolSpent]) -> Activity {
         let kinds: BTreeSet<Activity> = tools.iter().flat_map(|tool| Activity::used(tool)).collect();
@@ -413,9 +434,7 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        let served = Served::read(name.inner());
-        let verb = served.and_then(|tool| ServedVerb::from_str(tool.verb()).ignoring(Ignored::Unclassed));
-        match verb {
+        match ServedVerb::read(name.inner()) {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
             None => Activity::Unclassified(Unknown::Tool(name.clone())),

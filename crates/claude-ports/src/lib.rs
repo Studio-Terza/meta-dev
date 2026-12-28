@@ -1,10 +1,12 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::fmt;
+use std::marker::PhantomData;
+use std::vec::IntoIter;
 
 use file_ports::Location;
-use json_derive::Foreign;
-use json_ports::{Grammar, Json, JsonFailure};
+use json_derive::{Foreign, Shaped};
+use json_ports::{Decode, Grammar, Json, JsonFailure, Shaped};
 use machine_derive::Request;
 use newtype::Wrapping;
 use timer_ports::Timeout;
@@ -14,36 +16,38 @@ use transcript_ports::SessionId;
 #[request(
     program = "claude",
     words(
-        "-p", "--output-format", "json", "--setting-sources", "user", "--strict-mcp-config",
-        "--tools", "", "--model", model,
+        "-p", "--output-format", "json", "--json-schema", Listed::<Item>::schema(), "--setting-sources", "user",
+        "--strict-mcp-config", "--tools", "", "--effort", "low", "--model", model,
     ),
     fed = said,
     timeout = 300,
-    answer = heard(Reply),
+    answer = heard(Listed<Item>),
     failed,
 )]
-pub struct Prompt {
+pub struct Prompt<Item: Decode + Shaped> {
     said: String,
     model: Model,
     directory: Location,
+    listing: PhantomData<Item>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = "claude",
     words(
-        "-p", "--output-format", "json", "--setting-sources", "user", "--strict-mcp-config",
-        "--tools", "", "--model", model,
+        "-p", "--output-format", "json", "--json-schema", Listed::<Item>::schema(), "--setting-sources", "user",
+        "--strict-mcp-config", "--tools", "", "--effort", "low", "--model", model,
     ),
     fed = said,
     timeout = 900,
-    answer = heard(Reply),
+    answer = heard(Listed<Item>),
     failed,
 )]
-pub struct Long {
+pub struct Long<Item: Decode + Shaped> {
     said: String,
     model: Model,
     directory: Location,
+    listing: PhantomData<Item>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -86,8 +90,10 @@ pub enum Model {
     Opus,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Reply(String);
+#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Listed<Item> {
+    listed: Vec<Item>,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Unreplied {
@@ -97,14 +103,16 @@ pub enum Unreplied {
     Unsucceeded,
     #[error("claude's result is an error")]
     Errored,
+    #[error("claude's result holds no list in the asked schema")]
+    Unlisted,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct Envelope {
+struct Envelope<Item> {
     subtype: Subtype,
     #[serde(default)]
     is_error: Flagged,
-    result: Option<String>,
+    structured_output: Option<Listed<Item>>,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -129,15 +137,15 @@ enum Subtype {
     Other,
 }
 
-impl Prompt {
-    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt {
-        Prompt { said: shown.to_string(), model, directory: directory.clone() }
+impl<Item: Decode + Shaped> Prompt<Item> {
+    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt<Item> {
+        Prompt { said: shown.to_string(), model, directory: directory.clone(), listing: PhantomData }
     }
 }
 
-impl Long {
-    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long {
-        Long { said: shown.to_string(), model, directory: directory.clone() }
+impl<Item: Decode + Shaped> Long<Item> {
+    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long<Item> {
+        Long { said: shown.to_string(), model, directory: directory.clone(), listing: PhantomData }
     }
 }
 
@@ -169,23 +177,24 @@ impl Opened {
     }
 }
 
-impl Grammar<'_> for Reply {
+impl<Item: Decode> Grammar for Listed<Item> {
     type Unread = Unreplied;
 
-    fn parsed(printed: &str) -> Result<Reply, Unreplied> {
-        let envelope: Envelope = Json::read(printed)?;
-        match (envelope.is_error, envelope.subtype, envelope.result) {
-            (Flagged::Error, _subtype, _result) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success, Some(result)) => Ok(Reply(result)),
-            (Flagged::Result, Subtype::Success, None) | (Flagged::Result, Subtype::Other, _) => {
-                Err(Unreplied::Unsucceeded)
-            }
+    fn parsed(printed: &str) -> Result<Listed<Item>, Unreplied> {
+        let envelope: Envelope<Item> = Json::read(printed)?;
+        match (envelope.is_error, envelope.subtype) {
+            (Flagged::Error, _subtype) => Err(Unreplied::Errored),
+            (Flagged::Result, Subtype::Success) => envelope.structured_output.ok_or(Unreplied::Unlisted),
+            (Flagged::Result, Subtype::Other) => Err(Unreplied::Unsucceeded),
         }
     }
 }
 
-impl AsRef<str> for Reply {
-    fn as_ref(&self) -> &str {
-        &self.0
+impl<Item> IntoIterator for Listed<Item> {
+    type Item = Item;
+    type IntoIter = IntoIter<Item>;
+
+    fn into_iter(self) -> IntoIter<Item> {
+        self.listed.into_iter()
     }
 }

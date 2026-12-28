@@ -2,24 +2,26 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::iter;
 use std::ops::Not;
+use std::str::FromStr;
 
-use claude_ports::{Prompt, Reply, Unreplied};
+use claude_ports::{Listed, Prompt, Unreplied};
 use console_ports::Shown;
-use design_messages::{Cited, OwnerHistory, Said};
+use design_messages::{Citation, Cited, OwnerHistory, Said};
 use dispatch_ports::Unanswered;
 use file_ports::{Location, Naming, Text};
-use grammar::Grammar;
-use grammar::memory::{Citations, Memory};
+use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
+use json_derive::Foreign;
 use json_ports::Json;
+use logos::Logos;
 use machine::{Ended, Fetch, File, List, Make, Read, Refusal, Write, Written};
 use machine_derive::{Next, State};
 use newtype::Wrapping;
 use newtype_derive::{Display, Newtype};
 use transcript_ports::{Body, Uuid};
 
-use super::super::{Given, Ground, Homed, Kept, Place};
-use super::hook::tree::Tree;
+use super::super::{Given, Ground, Homed, Kept, Line, Place};
+use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -37,6 +39,55 @@ pub struct Spots {
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct FileName(String);
+
+#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+struct Memory {
+    front: Front,
+    mentions: Vec<Mention>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Front {
+    name: Line,
+    description: Line,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Feedback,
+    Other,
+}
+
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[logos(skip "\n")]
+enum Field {
+    #[regex("name: [^\n]+", |name| name.slice().get(6..).map(|line| Line::new(line.to_owned())), allow_greedy = true)]
+    Name(Line),
+    #[regex("description: [^\n]+", |told| {
+        told.slice().get(13..).map(|line| Line::new(line.to_owned()))
+    }, allow_greedy = true)]
+    Description(Line),
+    #[regex("[ ]+type: feedback", |_kind| Kind::Feedback, priority = 50)]
+    #[regex("[ ]+type: [^\n]+", |_kind| Kind::Other, allow_greedy = true)]
+    Kind(Kind),
+    #[regex("[^\n]+", priority = 1, allow_greedy = true)]
+    Other,
+}
+
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Mention {
+    #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Whole::spelled(front.slice()))]
+    Front(Front),
+    #[regex("[0-9a-f]{8}", |short| Citation::new(short.slice().to_owned()))]
+    Short(Citation),
+    #[regex("\"[^\"\n]+\"", |quoted| {
+        quoted.slice().get(1..quoted.slice().len() - 1).map(|line| Line::new(line.to_owned()))
+    })]
+    Quoted(Line),
+    #[regex("[A-Za-z0-9_]+|(?s:.)", priority = 1)]
+    Other,
+}
 
 #[derive(Debug)]
 pub struct Recalled {
@@ -69,8 +120,34 @@ enum Fate {
     Standing,
 }
 
+impl Grammar for Memory {
+    type Unread = Unread;
+
+    fn parsed(text: &str) -> Result<Memory, Unread> {
+        match Whole::tokens(text).as_deref() {
+            Some([Mention::Front(front), mentions @ ..]) => {
+                Ok(Memory { front: front.clone(), mentions: mentions.to_vec() })
+            }
+            Some(_) | None => Err(Unread),
+        }
+    }
+}
+
+impl FromStr for Front {
+    type Err = Unread;
+
+    fn from_str(text: &str) -> Result<Front, Unread> {
+        let fields: Vec<Field> = Whole::known(text).filter(|field| *field != Field::Other).collect();
+        match fields.as_slice() {
+            [Field::Name(name), Field::Description(description), Field::Kind(kind)] => {
+                Ok(Front { name: name.clone(), description: description.clone(), kind: *kind })
+            }
+            _ => Err(Unread),
+        }
+    }
+}
+
 impl Remember {
-    const FEEDBACK: &'static str = "feedback";
     const INDEX: &'static str = "MEMORY.md";
     const MARKDOWN: &'static str = "md";
     const QUOTED: usize = 20;
@@ -100,14 +177,17 @@ impl Remember {
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
-        let citations = Citations::read(&memory.body).unwrap_or_default();
-        let shorts: BTreeSet<&str> = citations.shorts.into_iter().collect();
-        let quoted: Vec<&str> =
-            citations.quoted.into_iter().filter(|passage| passage.chars().count() >= Remember::QUOTED).collect();
         let named = |said: &&Said| {
             let body: &str = AsRef::<Body>::as_ref(*said).read();
-            shorts.contains(Cited::short(AsRef::<Uuid>::as_ref(*said)).inner().as_str())
-                || quoted.iter().any(|passage| body.contains(passage))
+            let short = Cited::short(AsRef::<Uuid>::as_ref(*said));
+            memory.mentions.iter().any(|mention| match mention {
+                Mention::Short(cited) => *cited == short,
+                Mention::Quoted(line) => {
+                    let passage: &str = line.inner();
+                    passage.chars().count() >= Remember::QUOTED && body.contains(passage)
+                }
+                Mention::Front(_) | Mention::Other => false,
+            })
         };
         history.iter().filter(named).cloned().collect()
     }
@@ -142,7 +222,7 @@ pub struct Reading {
 #[state(Next = Remembering, by = Held::filing)]
 pub struct Filing {
     #[asks]
-    attaching: Prompt,
+    attaching: Prompt<Ruling>,
     unfiled: Vec<Said>,
     held: Held,
 }
@@ -197,7 +277,7 @@ impl Remember {
                         let memory = Memory::read(text.read());
                         let cited = memory
                             .as_ref()
-                            .filter(|kept| kept.kind == Remember::FEEDBACK)
+                            .filter(|kept| kept.front.kind == Kind::Feedback)
                             .map_or_default(|feedback| Remember::cited(feedback, &history));
                         Recalled { named, memory, cited }
                     })
@@ -256,10 +336,9 @@ impl Held {
 }
 
 impl Held {
-    pub fn filing(state: Filing, attached: Result<Reply, Unanswered<Unreplied>>) -> Remembering {
+    pub fn filing(state: Filing, attached: Result<Listed<Ruling>, Unanswered<Unreplied>>) -> Remembering {
         let Filing { unfiled, held, .. } = state;
-        let reply = attached.ignoring(Ignored::Unreplied);
-        let grown = reply.and_then(|heard| held.tree.clone().grown(&heard, &unfiled));
+        let grown = attached.ignoring(Ignored::Unreplied).map(|listed| held.tree.clone().grown(listed, &unfiled));
         held.written(grown.as_ref())
     }
 
@@ -276,7 +355,7 @@ impl Held {
 
 impl Recalled {
     fn fate(&self, filed: &BTreeSet<&Uuid>) -> Fate {
-        let feedback = self.memory.as_ref().is_some_and(|memory| memory.kind == Remember::FEEDBACK);
+        let feedback = self.memory.as_ref().is_some_and(|memory| memory.front.kind == Kind::Feedback);
         let all = self.cited.iter().all(|said| filed.contains(AsRef::<Uuid>::as_ref(said)));
         match (feedback, self.cited.first(), all) {
             (false, _, _) => Fate::Standing,
@@ -288,7 +367,7 @@ impl Recalled {
 
     fn pointer(&self) -> Shown {
         Shown::said(match &self.memory {
-            Some(memory) => format!("- [{}]({}) — {}", memory.name, self.named, memory.description),
+            Some(Memory { front, .. }) => format!("- [{}]({}) — {}", front.name, self.named, front.description),
             None => format!("- [{}]({})", self.named, self.named),
         })
     }

@@ -1,3 +1,4 @@
+use console_ports::Argument;
 use file_ports::Location;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
@@ -18,6 +19,12 @@ pub(crate) struct Count(usize);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Row(String);
+
+impl From<&Argument> for File {
+    fn from(argument: &Argument) -> File {
+        File(Location::new(argument.as_os_str()))
+    }
+}
 
 impl File {
     pub(crate) fn joined(&self, below: &File) -> File {

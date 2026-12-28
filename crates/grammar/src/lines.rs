@@ -3,7 +3,7 @@ use std::vec::IntoIter;
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
 
-use crate::Unlexed;
+use crate::{Unlexed, Whole};
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece {
@@ -13,10 +13,10 @@ enum Piece {
     Break,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Debug)]
 enum Cell {
-    #[regex("[^\t]+", allow_greedy = true)]
-    Text,
+    #[regex("[^\t]+", |cell| cell.slice().to_owned(), allow_greedy = true)]
+    Text(String),
     #[token("\t")]
     Tab,
 }
@@ -77,8 +77,11 @@ impl From<&str> for KeptLines {
 
 impl From<&str> for Fields {
     fn from(text: &str) -> Fields {
-        let cells = Cell::lexer(text).spanned().filter(|(cell, _)| *cell == Ok(Cell::Text));
-        Fields(cells.filter_map(|(_, span)| text.get(span)).map(str::to_owned).collect())
+        let cells = Whole::known(text).filter_map(|cell| match cell {
+            Cell::Text(field) => Some(field),
+            Cell::Tab => None,
+        });
+        Fields(cells.collect())
     }
 }
 

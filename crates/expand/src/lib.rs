@@ -6,6 +6,7 @@ pub mod newtype;
 pub mod patch;
 pub mod port;
 pub mod provenance;
+pub mod shaped;
 pub mod state;
 pub mod step;
 pub mod store;

@@ -26,7 +26,7 @@ pub enum Unidentified {
     Unnumbered(#[from] ParseIntError),
 }
 
-impl Grammar<'_> for Uid {
+impl Grammar for Uid {
     type Unread = Unidentified;
 
     fn parsed(printed: &str) -> Result<Uid, Unidentified> {

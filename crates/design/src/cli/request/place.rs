@@ -1,5 +1,6 @@
 use std::fmt;
 
+use console_ports::Argument;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -48,6 +49,12 @@ impl Place {
     #[must_use]
     pub fn ancestors(&self) -> Vec<Place> {
         self.0.ancestors().map(Place).collect()
+    }
+}
+
+impl From<&Argument> for Given {
+    fn from(argument: &Argument) -> Given {
+        Given(Location::new(argument.as_os_str()))
     }
 }
 
