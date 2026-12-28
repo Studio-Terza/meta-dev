@@ -4,11 +4,11 @@ use logos::Logos;
 
 #[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Harnessed {
-    #[token("Stop hook feedback:")]
+    #[regex("Stop hook feedback:(.|\n)*", allow_greedy = true)]
     HookFeedback,
-    #[token("Another Claude session sent")]
+    #[regex("Another Claude session sent(.|\n)*", allow_greedy = true)]
     PeerMessage,
-    #[token("This session is being continued")]
+    #[regex("This session is being continued(.|\n)*", allow_greedy = true)]
     Continuation,
 }
 
@@ -16,6 +16,6 @@ impl Grammar for Harnessed {
     type Unread = Unread;
 
     fn parsed(text: &str) -> Result<Harnessed, Unread> {
-        Whole::first(text).ok_or(Unread)
+        Whole::exactly(text).map(|[harnessed]: [Harnessed; 1]| harnessed).ok_or(Unread)
     }
 }

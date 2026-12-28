@@ -2,6 +2,7 @@
 
 use std::process::ExitCode;
 
+use grammar::Whole;
 use grammar::lines::{Fields, KeptLines, Lines};
 use grammar::shell::{Plain, Ran, Reach, Target, Unreadable};
 use test_failure::Failed;
@@ -48,6 +49,12 @@ impl Lexed<'_> {
     fn shown(&self, read: impl Fn(&str) -> String) -> impl Iterator<Item = String> {
         self.1.iter().map(move |text| format!("{} {text:?}: {}", self.0, read(text)))
     }
+}
+
+#[test]
+fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
+    assert_eq!(Whole::spelled::<u8>("7"), Some(7));
+    assert_eq!(Whole::spelled::<u8>("300"), None);
 }
 
 #[test]

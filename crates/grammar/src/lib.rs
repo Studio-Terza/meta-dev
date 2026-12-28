@@ -23,11 +23,6 @@ pub(crate) struct Prefixed<'text, Token> {
 
 impl Whole {
     #[must_use]
-    pub fn first<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Token> {
-        Whole::prefixed(text).map(|prefixed| prefixed.token)
-    }
-
-    #[must_use]
     pub(crate) fn prefixed<'text, Token: Logos<'text, Source = str, Extras = ()>>(
         text: &'text str,
     ) -> Option<Prefixed<'text, Token>> {

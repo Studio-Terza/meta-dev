@@ -1,17 +1,17 @@
-use json_derive::{Foreign, Ours};
-use json_ports::{Foreign, Json, JsonFailure, Ours, Provenance};
+use json_derive::{Foreign, Ours, Shaped};
+use json_ports::{Foreign, Json, JsonFailure, Ours, Provenance, Shaped};
 use newtype_derive::{Newtype, Serialize};
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Shaped, Clone, Debug, PartialEq, Eq)]
 struct Word(String);
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Shaped, Clone, Copy, Debug, PartialEq, Eq)]
 struct Count(u32);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Shown(String);
 
-#[derive(Ours, Debug, serde::Serialize)]
+#[derive(Ours, Shaped, Debug, serde::Serialize)]
 struct Line {
     word: Word,
     at: Count,
@@ -54,4 +54,11 @@ fn a_type_derived_ours_is_written_as_json_by_a_port_that_only_writes_what_we_wro
 fn a_type_derived_foreign_is_marked_as_a_value_that_arrived_from_elsewhere() {
     let numbered = Numbered(Count::new(7));
     assert_eq!(Writing::foreign(numbered), numbered);
+}
+
+#[test]
+fn a_type_derived_shaped_has_the_schema_of_its_named_fields() {
+    let fields = r#"{"at":{"type":"integer"},"word":{"type":"string"}}"#;
+    let expected = format!(r#"{{"type":"object","properties":{fields},"required":["at","word"]}}"#);
+    assert_eq!(Line::schema().to_string(), expected);
 }
