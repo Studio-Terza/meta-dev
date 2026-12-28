@@ -2,11 +2,11 @@ use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
 use dispatch_ports::Ran;
-use file_ports::{Location, Text};
+use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Step, Tape};
-use machine_derive::{Next, State};
+use machine::{Boxed, Ended, Read, Request, Spawn, Spawned, State, Step};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use pipeline::Verdict;
 use timer_ports::Wall;
@@ -15,8 +15,10 @@ use crate::failure::Failure;
 use crate::limits::{Stage, Took};
 use crate::named::{File, Program, StageName, Word};
 
-#[derive(Clone, Debug)]
-pub struct Timed {
+#[derive(Asking, Debug)]
+pub(crate) struct Timed {
+    #[asks]
+    read: Read,
     limits: File,
     stage: StageName,
     since: Option<File>,
@@ -36,31 +38,21 @@ pub(crate) struct Judged<'timed> {
 pub(crate) struct Unfinished<'timed>(&'timed StageName);
 
 #[derive(Next, Debug)]
-enum Finished {
-    Marking(Marking),
+pub(crate) enum Finished {
+    Marking(Boxed<Marking>),
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Step<Spawning, Result<Answer, Failure>>, by = Timed::limiting)]
-struct Limiting {
-    #[asks]
-    limits: Read,
-    timed: Timed,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Finished, by = Timed::spawning)]
-struct Spawning {
+#[derive(Asking, Debug)]
+pub(crate) struct Spawning {
     #[asks]
     spawn: Spawn,
     timed: Timed,
     limit: Stage,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Answer, Failure>>, by = Timed::marking)]
-struct Marking {
+#[derive(Asking, Debug)]
+pub(crate) struct Marking {
     #[asks]
     mark: Read,
     file: File,
@@ -80,17 +72,15 @@ impl Timed {
         arguments: &[Argument],
     ) -> Timed {
         let said = |argument: &Argument| argument.as_os_str().to_string_lossy().into_owned();
+        let file = File::from(limits);
         Timed {
-            limits: File::from(limits),
+            read: Read(file.asked()),
+            limits: file,
             stage: StageName::new(said(stage)),
             since: since.map(File::from),
             program: Program::new(said(program)),
             arguments: arguments.iter().map(|argument| Word::new(said(argument))).collect(),
         }
-    }
-
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Limiting { limits: Read(self.limits.asked()), timed: self }.driven(tape)
     }
 
     fn judged(&self, limit: &Stage, ran: &Ran, spent: Took) -> Result<Answer, Failure> {
@@ -111,43 +101,54 @@ impl Timed {
         };
         Ok(told.showing(judged.annotation()))
     }
+}
 
-    fn limiting(state: Limiting, read: Result<Text, Refusal>) -> Step<Spawning, Result<Answer, Failure>> {
-        let Limiting { timed, .. } = state;
+impl State for Timed {
+    type Next = Step<Spawning, Result<Answer, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Spawning, Result<Answer, Failure>> {
         let limited = read
-            .map_err(|said| Failure::Unreadable { path: timed.limits.clone(), said })
-            .and_then(|text| Stage::read(&text, &timed.stage));
+            .map_err(|said| Failure::Unreadable { path: self.limits.clone(), said })
+            .and_then(|text| Stage::read(&text, &self.stage));
         match limited {
             Ok(limit) => {
                 let spawn = Spawn {
-                    program: machine::Program::new(timed.program.inner().clone()),
-                    arguments: timed
+                    program: machine::Program::new(self.program.inner().clone()),
+                    arguments: self
                         .arguments
                         .iter()
                         .map(|argument| machine::Word::new(argument.inner().clone()))
                         .collect(),
                     directory: machine::File::new(Location::from(Timed::CURRENT)),
                 };
-                Step::Next(Spawning { spawn, timed, limit })
+                Step::Next(Spawning { spawn, timed: self, limit })
             }
             Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn spawning(state: Spawning, spawned: Spawned) -> Finished {
-        let Spawning { timed, limit, .. } = state;
-        let Spawned { ran: finished, took, ended } = spawned;
+impl State for Spawning {
+    type Next = Finished;
+
+    fn next(self, Spawned { ran: finished, took, ended }: <Self::Asks as Request>::Answer) -> Finished {
+        let Spawning { timed, limit, .. } = self;
         match (finished, timed.since.clone()) {
             (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
             (Ok(ran), Some(mark)) => {
-                Finished::Marking(Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended })
+                let marking = Marking { mark: Read(mark.asked()), file: mark, timed, limit, ran, ended };
+                Finished::Marking(Boxed::new(marking))
             }
             (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
         }
     }
+}
 
-    fn marking(state: Marking, read: Result<Text, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Marking { file, timed, limit, ran, ended, .. } = state;
+impl State for Marking {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+        let Marking { file, timed, limit, ran, ended, .. } = self;
         let unmarked = || Failure::Unmarked(file.clone());
         let started = read.map_err(|said| Failure::Unreadable { path: file.clone(), said }).and_then(|text| {
             let first = Lines::from(text.read()).into_iter().next().unwrap_or_default();

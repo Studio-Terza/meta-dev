@@ -5,9 +5,10 @@ use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Asked, Driven, Edge, Ended, File, Keyed, Patch, Played, Read, Refusal, Request, State, Tape,
+    Absent, Answered, Asked, Asking, Driven, Edge, Ended, File, Keyed, Patch, Played, Read, Refusal, Request, State,
+    Tape,
 };
-use machine_derive::{Edge, Keyed, Next, Patch, Request, State};
+use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use timer_ports::{Elapsed, Wall};
@@ -52,8 +53,7 @@ struct Opening {
     shut: BTreeMap<Named, Shut>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Stepped, by = Reading::read)]
+#[derive(Asking, Debug)]
 struct Reading {
     #[asks]
     file: Read,
@@ -65,8 +65,7 @@ enum Stepped {
     Ended(Ended<Result<Text, Refusal>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Text, Refusal>>, by = Boxed::ended)]
+#[derive(Asking, Debug)]
 struct Boxed {
     held: Result<Text, Refusal>,
     #[asks]
@@ -94,8 +93,10 @@ impl From<&Shut> for Named {
     }
 }
 
-impl Reading {
-    fn read(self, held: Result<Text, Refusal>) -> Stepped {
+impl State for Reading {
+    type Next = Stepped;
+
+    fn next(self, held: <Self::Asks as Request>::Answer) -> Stepped {
         match held {
             Ok(read) => Stepped::Read(Boxed { held: Ok(read), file: self.file }),
             Err(refused) => Stepped::Ended(Ended(Err(refused))),
@@ -103,8 +104,10 @@ impl Reading {
     }
 }
 
-impl Boxed {
-    fn ended(self, _again: Result<Text, Refusal>) -> Ended<Result<Text, Refusal>> {
+impl State for Boxed {
+    type Next = Ended<Result<Text, Refusal>>;
+
+    fn next(self, _again: <Self::Asks as Request>::Answer) -> Ended<Result<Text, Refusal>> {
         Ended(self.held)
     }
 }
@@ -150,7 +153,7 @@ fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
 }
 
 #[test]
-fn a_derived_state_asks_the_fields_it_marks_and_steps_by_the_function_it_names() {
+fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_answer() {
     let asked = Said::at().map(|now| Said::reading().asks().asked(now));
     let line = Text::new(String::from("a line"));
     let played = Said::played(&[Said::read(&line), Said::read(&line)]);

@@ -2,8 +2,8 @@ use std::fmt::Debug;
 
 use console_ports::Answer;
 use file_ports::Text;
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
-use machine_derive::State;
+use machine::{Append, Ended, Read, Refusal, Request, State, Step, Write, Written};
+use machine_derive::Asking;
 
 use crate::failure::Failure;
 use crate::named::File;
@@ -14,10 +14,6 @@ pub(crate) trait Transform: Debug + Sized {
     fn inputs(&self) -> Vec<File>;
 
     fn judged(&self, texts: Self::Texts) -> Result<Outputs, Failure>;
-
-    fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), transform: self }.driven(tape)
-    }
 }
 
 #[derive(Debug)]
@@ -39,17 +35,15 @@ pub(crate) struct Output {
     text: Text,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Step<Writing, Result<Answer, Failure>>, by = Outputs::reading)]
-struct Reading<T: Transform> {
+#[derive(Asking, Debug)]
+pub(crate) struct Reading<T: Transform> {
     #[asks]
     reads: Vec<Read>,
     transform: T,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Step<Appending, Result<Answer, Failure>>, by = Outputs::writing)]
-struct Writing {
+#[derive(Asking, Debug)]
+pub(crate) struct Writing {
     #[asks]
     writes: Vec<Write>,
     files: Vec<File>,
@@ -57,21 +51,25 @@ struct Writing {
     answer: Answer,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Answer, Failure>>, by = Outputs::appending)]
-struct Appending {
+#[derive(Asking, Debug)]
+pub(crate) struct Appending {
     #[asks]
     appends: Vec<Append>,
     files: Vec<File>,
     answer: Answer,
 }
 
-impl Outputs {
-    fn reading<T: Transform>(
-        state: Reading<T>,
-        read: Vec<Result<Text, Refusal>>,
-    ) -> Step<Writing, Result<Answer, Failure>> {
-        let Reading { transform, .. } = state;
+impl<T: Transform> From<T> for Reading<T> {
+    fn from(transform: T) -> Reading<T> {
+        Reading { reads: File::reads(&transform.inputs()), transform }
+    }
+}
+
+impl<T: Transform> State for Reading<T> {
+    type Next = Step<Writing, Result<Answer, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+        let Reading { transform, .. } = self;
         match File::texts::<T::Texts>(transform.inputs(), read).and_then(|texts| transform.judged(texts)) {
             Ok(Outputs { written, appended, answer }) => Step::Next(Writing {
                 writes: written.iter().map(|output| Write(output.file.asked(), output.text.clone())).collect(),
@@ -82,9 +80,13 @@ impl Outputs {
             Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn writing(state: Writing, wrote: Vec<Result<Written, Refusal>>) -> Step<Appending, Result<Answer, Failure>> {
-        let Writing { files, appended, answer, .. } = state;
+impl State for Writing {
+    type Next = Step<Appending, Result<Answer, Failure>>;
+
+    fn next(self, wrote: <Self::Asks as Request>::Answer) -> Step<Appending, Result<Answer, Failure>> {
+        let Writing { files, appended, answer, .. } = self;
         match Outputs::filed(files, wrote) {
             Ok(_written) => Step::Next(Appending {
                 appends: appended.iter().map(|output| Append(output.file.asked(), output.text.clone())).collect(),
@@ -94,12 +96,18 @@ impl Outputs {
             Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn appending(state: Appending, appended: Vec<Result<Written, Refusal>>) -> Ended<Result<Answer, Failure>> {
-        let Appending { files, answer, .. } = state;
+impl State for Appending {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, appended: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+        let Appending { files, answer, .. } = self;
         Ended(Outputs::filed(files, appended).map(|_written| answer))
     }
+}
 
+impl Outputs {
     fn filed(files: Vec<File>, answered: Vec<Result<Written, Refusal>>) -> Result<Vec<Written>, Failure> {
         let each =
             files.into_iter().zip(answered).map(|(path, done)| done.map_err(|said| Failure::Unwritable { path, said }));

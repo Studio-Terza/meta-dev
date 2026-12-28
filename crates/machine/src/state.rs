@@ -2,11 +2,14 @@ use timer_ports::Wall;
 
 use crate::asked::{Answered, Asked, Request};
 
-pub trait State: Sized {
+pub trait Asking: Sized {
     type Asks: Request;
-    type Next: Driven;
 
     fn asks(&self) -> Self::Asks;
+}
+
+pub trait State: Asking {
+    type Next: Driven;
 
     fn next(self, answer: <Self::Asks as Request>::Answer) -> Self::Next;
 }
@@ -64,11 +67,6 @@ impl<A: Answerer> Tape<A> {
     #[must_use]
     pub fn new(start: Wall, answers: A) -> Tape<A> {
         Tape { now: start, answers, asked: Vec::new() }
-    }
-
-    #[must_use]
-    pub fn now(&self) -> Wall {
-        self.now
     }
 
     fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {

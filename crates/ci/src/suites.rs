@@ -6,8 +6,8 @@ use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use grammar::lines::Lines;
 use json_ports::{Json, Switch};
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Spawn, Spawned, Tape};
-use machine_derive::{Next, State};
+use machine::{Ended, Read, Request, Spawn, Spawned, State};
+use machine_derive::{Asking, Next};
 use pipeline::Measure;
 
 use crate::budgets::{Budgets, Measured};
@@ -17,11 +17,11 @@ use crate::limits::Stage;
 use crate::named::{File, Program, StageName};
 use crate::timed::Unfinished;
 
-#[derive(Clone, Debug)]
-pub struct Suites {
-    limits: File,
-    metadata: File,
-    artifacts: File,
+#[derive(Asking, Debug)]
+pub(crate) struct Suites {
+    #[asks]
+    reads: Vec<Read>,
+    files: [File; 3],
     cone: BTreeSet<Crate>,
 }
 
@@ -61,22 +61,13 @@ struct Running {
 }
 
 #[derive(Next, Debug)]
-enum Gathered {
+pub(crate) enum Gathered {
     Spawning(Spawning),
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Gathered, by = Suites::reading)]
-struct Reading {
-    #[asks]
-    reads: Vec<Read>,
-    suites: Suites,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Gathered, by = Suites::spawning)]
-struct Spawning {
+#[derive(Asking, Debug)]
+pub(crate) struct Spawning {
     #[asks]
     spawn: Spawn,
     suite: Suite,
@@ -84,19 +75,13 @@ struct Spawning {
 }
 
 impl Suites {
-    pub(crate) fn new([limits, metadata, artifacts]: [File; 3], cone: BTreeSet<Crate>) -> Suites {
-        Suites { limits, metadata, artifacts, cone }
+    pub(crate) fn new(files: [File; 3], cone: BTreeSet<Crate>) -> Suites {
+        Suites { reads: File::reads(&files), files, cone }
     }
+}
 
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), suites: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 3] {
-        [self.limits.clone(), self.metadata.clone(), self.artifacts.clone()]
-    }
-
-    fn running(&self, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
+impl Running {
+    fn read(cone: &BTreeSet<Crate>, [limits, metadata, artifacts]: [Text; 3]) -> Result<Running, Failure> {
         let stages = Stage::read_all(&limits)?;
         let manifests = Metadata::read(&metadata)?.manifests();
         let messages = Lines::from(artifacts.read())
@@ -114,22 +99,29 @@ impl Suites {
                 }
                 Emitted::CompilerArtifact(_) | Emitted::Other => None,
             })
-            .filter(|suite| self.cone.contains(&suite.name))
+            .filter(|suite| cone.contains(&suite.name))
             .collect();
         Ok(Running { stages, suites, spent: BTreeMap::new(), failed: Vec::new() })
     }
+}
 
-    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Gathered {
-        let Reading { suites, .. } = state;
-        match File::texts(suites.inputs(), read).and_then(|texts| suites.running(texts)) {
+impl State for Suites {
+    type Next = Gathered;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Gathered {
+        let Suites { files, cone, .. } = self;
+        match File::texts(files, read).and_then(|texts| Running::read(&cone, texts)) {
             Ok(running) => running.following(),
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn spawning(state: Spawning, spawned: Spawned) -> Gathered {
-        let Spawning { suite, running, .. } = state;
-        let Spawned { ran, took, .. } = spawned;
+impl State for Spawning {
+    type Next = Gathered;
+
+    fn next(self, Spawned { ran, took, .. }: <Self::Asks as Request>::Answer) -> Gathered {
+        let Spawning { suite, running, .. } = self;
         let program = Program::new(suite.executable.display().to_string());
         match ran {
             Ok(finished) => running.ran(&suite, &finished, Duration::from(took)).following(),

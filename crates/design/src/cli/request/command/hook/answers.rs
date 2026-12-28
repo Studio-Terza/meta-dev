@@ -1,13 +1,9 @@
 mod boundary;
 
-use claude_ports::{Listed, Prompt, Unreplied};
-use design_messages::Said;
-use dispatch_ports::Unanswered;
-use machine::{Driven, Edge, Fanned};
-use machine_derive::{Next, State};
-use transcript_ports::Body;
+use claude_ports::Prompt;
+use machine::{Driven, Edge, Fanned, Request, State};
+use machine_derive::{Asking, Next};
 
-use crate::cli::request::Place;
 pub use boundary::{Answers, Asked, Heading, Parts, Picked, Reading, Shelf, Unread};
 
 #[derive(Next, Debug)]
@@ -19,8 +15,7 @@ where
     Found(K::Next),
 }
 
-#[derive(State, Debug)]
-#[state(Next = K::Next, by = Answers::picking)]
+#[derive(Asking, Debug)]
 pub struct Picking<K: Edge<Answers>>
 where
     K::Next: Driven,
@@ -31,26 +26,27 @@ where
     then: K,
 }
 
-impl Answers {
-    pub fn searched<K>(scratch: &Place, said: &Body, history: &[Said], then: K) -> Search<K>
-    where
-        K: Edge<Answers>,
-        K::Next: Driven,
-    {
-        let reading = Asked::new(said).reading(history, scratch);
-        match reading.prompts().first() {
-            Some(_first) => Search::Picking(Picking { fanned: Fanned(reading.prompts().to_vec()), reading, then }),
+impl<K: Edge<Answers>> Edge<K> for Reading
+where
+    K::Next: Driven,
+{
+    type Next = Search<K>;
+
+    fn take(self, then: K) -> Search<K> {
+        match self.prompts().first() {
+            Some(_first) => Search::Picking(Picking { fanned: Fanned(self.prompts().to_vec()), reading: self, then }),
             None => Search::Found(then.take(Answers::none())),
         }
     }
+}
 
-    pub fn picking<K: Edge<Answers>>(
-        Picking { reading, then, .. }: Picking<K>,
-        fanned: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>,
-    ) -> K::Next
-    where
-        K::Next: Driven,
-    {
-        then.take(reading.quoted(fanned))
+impl<K: Edge<Answers>> State for Picking<K>
+where
+    K::Next: Driven,
+{
+    type Next = K::Next;
+
+    fn next(self, fanned: <Self::Asks as Request>::Answer) -> K::Next {
+        self.then.take(self.reading.quoted(fanned))
     }
 }

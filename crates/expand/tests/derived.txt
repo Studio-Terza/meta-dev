@@ -66,26 +66,18 @@ keyed #[keyed(list = "item")] enum Branches { One }
   :: core :: compile_error ! { "Keyed derives on a struct of BTreeMaps, one per state" }
 keyed #[keyed(list = "item")] struct Tupled(#[keyed(tag = "pull")] BTreeMap<PullNumber, Watched>);
   :: core :: compile_error ! { "Keyed maps are named fields" }
-step #[state(Next = Viewed, by = Watch::viewing)] struct Viewing { #[asks] head: PullHead, kept: Kept }
-  impl :: machine :: State for Viewing { type Asks = PullHead ; type Next = Viewed ; fn asks (& self) -> PullHead { :: core :: clone :: Clone :: clone (& self . head) } fn next (self , heard_head : < PullHead as :: machine :: Request > :: Answer) -> Viewed { Watch :: viewing (self , heard_head) } }
-step #[state(Next = Step<Polling<'ground, K>, Reply>, by = Watch::polling)] pub(super) struct Polling<'ground, K: Edge<Reply>> where K::Next: Driven { #[asks] checks: ChecksList, ground: &'ground Files, then: K }
-  impl < 'ground , K : Edge < Reply > > :: machine :: State for Polling < 'ground , K > where K :: Next : Driven { type Asks = ChecksList ; type Next = Step < Polling < 'ground , K > , Reply > ; fn asks (& self) -> ChecksList { :: core :: clone :: Clone :: clone (& self . checks) } fn next (self , heard_checks : < ChecksList as :: machine :: Request > :: Answer) -> Step < Polling < 'ground , K > , Reply > { Watch :: polling (self , heard_checks) } }
-step #[state(by = Watch::gathering, Next = Gathered)] struct Gathering { #[asks] local: Read, held: Held, #[asks] queue: Option<Read>, #[asks] lock: Lock }
-  impl :: machine :: State for Gathering { type Asks = :: machine :: Both < Read , :: machine :: Both < Option < Read > , Lock > > ; type Next = Gathered ; fn asks (& self) -> :: machine :: Both < Read , :: machine :: Both < Option < Read > , Lock > > { :: machine :: Both (:: core :: clone :: Clone :: clone (& self . local) , :: machine :: Both (:: core :: clone :: Clone :: clone (& self . queue) , :: core :: clone :: Clone :: clone (& self . lock))) } fn next (self , :: machine :: Both (heard_local , :: machine :: Both (heard_queue , heard_lock)) : < :: machine :: Both < Read , :: machine :: Both < Option < Read > , Lock > > as :: machine :: Request > :: Answer) -> Gathered { Watch :: gathering (self , heard_local , heard_queue , heard_lock) } }
-step #[state(Next = Viewed, by = Watch::viewing)] struct Unasked { head: PullHead }
+asking struct Viewing { #[asks] head: PullHead, kept: Kept }
+  impl :: machine :: Asking for Viewing { type Asks = PullHead ; fn asks (& self) -> PullHead { :: core :: clone :: Clone :: clone (& self . head) } }
+asking pub(super) struct Polling<'ground, K: Edge<Reply>> where K::Next: Driven { #[asks] checks: ChecksList, ground: &'ground Files, then: K }
+  impl < 'ground , K : Edge < Reply > > :: machine :: Asking for Polling < 'ground , K > where K :: Next : Driven { type Asks = ChecksList ; fn asks (& self) -> ChecksList { :: core :: clone :: Clone :: clone (& self . checks) } }
+asking struct Gathering { #[asks] local: Read, held: Held, #[asks] queue: Option<Read>, #[asks] lock: Lock }
+  impl :: machine :: Asking for Gathering { type Asks = :: machine :: Both < Read , :: machine :: Both < Option < Read > , Lock > > ; fn asks (& self) -> :: machine :: Both < Read , :: machine :: Both < Option < Read > , Lock > > { :: machine :: Both (:: core :: clone :: Clone :: clone (& self . local) , :: machine :: Both (:: core :: clone :: Clone :: clone (& self . queue) , :: core :: clone :: Clone :: clone (& self . lock))) } }
+asking struct Unasked { head: PullHead }
   :: core :: compile_error ! { "a state marks the fields it asks with #[asks], one at least" }
-step #[state(Next = Viewed, by = Watch::viewing)] struct Tupled(#[asks] PullHead);
+asking struct Tupled(#[asks] PullHead);
   :: core :: compile_error ! { "a state is a struct with named fields" }
-step #[state(Next = Viewed, by = Watch::viewing)] enum Branches { One }
+asking enum Branches { One }
   :: core :: compile_error ! { "a state is a struct with named fields" }
-step #[state(Next = Viewed)] struct Unled { #[asks] head: PullHead }
-  :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
-step #[state(by = Watch::viewing)] struct Nowhere { #[asks] head: PullHead }
-  :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
-step #[state(Next = Viewed, by = Watch::viewing, then = Other)] struct Extra { #[asks] head: PullHead }
-  :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
-step struct Unstepped { head: PullHead }
-  :: core :: compile_error ! { "a state names where it goes and the step that takes it there: #[state(Next = Type, by = Host::step)]" }
 patch struct Queue { pulls: BTreeMap<PullNumber, Watched>, read: Option<Cursor> }
   # [derive (:: core :: clone :: Clone , :: core :: fmt :: Debug , :: core :: default :: Default , :: core :: cmp :: PartialEq)] struct QueuePatch { pulls : :: std :: collections :: BTreeMap < PullNumber , :: core :: option :: Option < Watched >> , read : :: core :: option :: Option < Option < Cursor > > , } impl :: machine :: Patch for Queue { type Patch = QueuePatch ; fn between (before : & Queue , after : & Queue) -> QueuePatch { QueuePatch { pulls : before . pulls . keys () . filter (| key | ! after . pulls . contains_key (* key)) . map (| key | (:: core :: clone :: Clone :: clone (key) , :: core :: option :: Option :: None)) . chain (after . pulls . iter () . filter (| (key , state) | before . pulls . get (* key) != :: core :: option :: Option :: Some (* state)) . map (| (key , state) | (:: core :: clone :: Clone :: clone (key) , :: core :: option :: Option :: Some (:: core :: clone :: Clone :: clone (state))))) . collect () , read : :: core :: option :: Option :: Some (:: core :: clone :: Clone :: clone (& after . read)) . filter (| state | * state != before . read) , } } fn act (& mut self , patch : QueuePatch) { { let patched = patch . pulls ; let kept : :: std :: vec :: Vec < _ > = :: core :: mem :: take (& mut self . pulls) . into_iter () . filter (| (key , _state) | ! patched . contains_key (key)) . collect () ; let fresh = patched . into_iter () . filter_map (| (key , slot) | :: core :: option :: Option :: map (slot , | state | (key , state))) ; self . pulls = kept . into_iter () . chain (fresh) . collect () ; } if let :: core :: option :: Option :: Some (state) = patch . read { self . read = state ; } } }
 patch struct Plain { read: Cursor }

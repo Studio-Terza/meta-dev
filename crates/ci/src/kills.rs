@@ -4,13 +4,14 @@ mod report;
 
 pub(crate) use outcomes::Mutant;
 
+use std::iter;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Played, Read, Refusal, Tape, Write, Written};
-use machine_derive::{Next, State};
+use machine::{Ended, Read, Request, State, Write, Written};
+use machine_derive::{Asking, Next};
 use pipeline::Pipeline;
 
 use crate::failure::Failure;
@@ -18,10 +19,12 @@ use crate::kills::outcomes::{Outcome, Ran, Shard};
 use crate::kills::report::{Matrix, Report};
 use crate::named::File;
 
-#[derive(Clone, Debug)]
-pub struct Kills {
-    report: File,
-    shards: Vec<File>,
+#[derive(Asking, Debug)]
+pub(crate) struct Kills {
+    #[asks]
+    read: Read,
+    file: File,
+    gathered: Gathered,
 }
 
 #[derive(Debug)]
@@ -35,31 +38,22 @@ struct Reported {
 
 #[derive(Debug)]
 struct Gathered {
-    kills: Kills,
+    report: File,
+    shards: Vec<File>,
     outcomes: Vec<Outcome>,
     ran: Vec<Ran>,
 }
 
 #[derive(Next, Debug)]
-enum Followed {
-    Opening(Opening),
+pub(crate) enum Followed {
+    Opening(Kills),
     Logging(Logging),
     Reporting(Reporting),
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Gathered::opening)]
-struct Opening {
-    #[asks]
-    read: Read,
-    file: File,
-    gathered: Gathered,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Gathered::logging)]
-struct Logging {
+#[derive(Asking, Debug)]
+pub(crate) struct Logging {
     #[asks]
     reads: Vec<Read>,
     files: Vec<File>,
@@ -67,9 +61,8 @@ struct Logging {
     gathered: Gathered,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Answer, Failure>>, by = Gathered::reporting)]
-struct Reporting {
+#[derive(Asking, Debug)]
+pub(crate) struct Reporting {
     #[asks]
     write: Write,
     file: File,
@@ -77,19 +70,18 @@ struct Reporting {
 }
 
 impl Kills {
-    pub(crate) fn new(report: File, shards: Vec<File>) -> Kills {
-        Kills { report, shards }
-    }
-
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Gathered { kills: self, outcomes: Vec::new(), ran: Vec::new() }.following().driven(tape)
+    pub(crate) fn new(report: File, first: File, rest: impl Iterator<Item = File>) -> Kills {
+        let file = Shard::listing(&first);
+        let shards = iter::once(first).chain(rest).collect();
+        let gathered = Gathered { report, shards, outcomes: Vec::new(), ran: Vec::new() };
+        Kills { read: Read(file.asked()), file, gathered }
     }
 }
 
 impl Gathered {
     fn following(self) -> Followed {
-        let Gathered { kills, outcomes, ran } = self;
-        let current = kills.shards.first().cloned();
+        let Gathered { report, shards, outcomes, ran } = self;
+        let current = shards.first().cloned();
         match (outcomes.is_empty(), current) {
             (false, Some(directory)) => {
                 let files: Vec<File> = outcomes.iter().map(|outcome| outcome.log(&directory)).collect();
@@ -97,19 +89,19 @@ impl Gathered {
                     reads: File::reads(&files),
                     files,
                     outcomes,
-                    gathered: Gathered { kills, outcomes: Vec::new(), ran },
+                    gathered: Gathered { report, shards, outcomes: Vec::new(), ran },
                 })
             }
             (true, Some(directory)) => {
                 let file = Shard::listing(&directory);
                 let read = Read(file.asked());
-                Followed::Opening(Opening { read, file, gathered: Gathered { kills, outcomes, ran } })
+                Followed::Opening(Kills { read, file, gathered: Gathered { report, shards, outcomes, ran } })
             }
             (_, None) => match KillMatrix.run(ran) {
                 Ok(Reported { json, summary }) => {
-                    let write = Write(kills.report.asked(), Text::new(json.read().to_owned()));
+                    let write = Write(report.asked(), Text::new(json.read().to_owned()));
                     let answer = Answer::new(ExitCode::SUCCESS).showing(summary.read());
-                    Followed::Reporting(Reporting { write, file: kills.report, answer })
+                    Followed::Reporting(Reporting { write, file: report, answer })
                 }
                 Err(failure) => Followed::Ended(Ended(Err(failure))),
             },
@@ -117,13 +109,16 @@ impl Gathered {
     }
 
     fn opened(self, outcomes: Vec<Outcome>) -> Followed {
-        let Gathered { kills, ran, .. } = self;
-        let shards = if outcomes.is_empty() { kills.shards.into_iter().skip(1).collect() } else { kills.shards };
-        Gathered { kills: Kills { shards, ..kills }, outcomes, ran }.following()
+        let shards = if outcomes.is_empty() { self.shards.into_iter().skip(1).collect() } else { self.shards };
+        Gathered { shards, outcomes, ..self }.following()
     }
+}
 
-    fn opening(state: Opening, read: Result<Text, Refusal>) -> Followed {
-        let Opening { file, gathered, .. } = state;
+impl State for Kills {
+    type Next = Followed;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+        let Kills { file, gathered, .. } = self;
         let listed = read
             .map_err(|said| Failure::Unreadable { path: file.clone(), said })
             .and_then(|text| Shard::outcomes(file, &text));
@@ -132,23 +127,31 @@ impl Gathered {
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn logging(state: Logging, read: Vec<Result<Text, Refusal>>) -> Followed {
-        let Logging { files, outcomes, gathered, .. } = state;
+impl State for Logging {
+    type Next = Followed;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+        let Logging { files, outcomes, gathered, .. } = self;
         match File::texts::<Vec<Text>>(files, read) {
             Ok(texts) => {
-                let Gathered { kills, ran, .. } = gathered;
+                let Gathered { report, shards: held, ran: before, .. } = gathered;
                 let told = outcomes.into_iter().zip(texts).map(|(outcome, text)| outcome.ran(&text));
-                let logged = ran.into_iter().chain(told).collect();
-                let shards = kills.shards.into_iter().skip(1).collect();
-                Gathered { kills: Kills { shards, ..kills }, outcomes: Vec::new(), ran: logged }.following()
+                let ran = before.into_iter().chain(told).collect();
+                let shards = held.into_iter().skip(1).collect();
+                Gathered { report, shards, outcomes: Vec::new(), ran }.following()
             }
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn reporting(state: Reporting, written: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Reporting { file, answer, .. } = state;
+impl State for Reporting {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, written: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+        let Reporting { file, answer, .. } = self;
         let answered = written.map(|Written| answer);
         Ended(answered.map_err(|said| Failure::Unwritable { path: file, said }))
     }

@@ -1,7 +1,6 @@
 use console_ports::Shown;
-use file_ports::Text;
-use machine::{Ended, Read, Refusal};
-use machine_derive::State;
+use machine::{Edge, Ended, Read, Request, State};
+use machine_derive::Asking;
 use toml_ports::Toml;
 
 use super::super::{Encoded, Findings, Given, Ground};
@@ -10,21 +9,26 @@ use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 
 #[derive(Debug)]
-pub struct Found;
+pub struct Found(pub Given);
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Found::reading)]
+#[derive(Asking, Debug)]
 pub struct Reading {
     #[asks]
     file: Read,
 }
 
-impl Found {
-    pub fn begun(ground: &Ground, given: &Given) -> Reading {
-        Reading { file: Read(ground.resolved(given).file()) }
-    }
+impl Edge<&Ground> for Found {
+    type Next = Reading;
 
-    pub fn reading(_state: Reading, read: Result<Text, Refusal>) -> Ended<Result<Uttered, Failure>> {
+    fn take(self, ground: &Ground) -> Reading {
+        Reading { file: Read(ground.resolved(&self.0).file()) }
+    }
+}
+
+impl State for Reading {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         let typed = read
             .map_err(Failure::Unfound)
             .and_then(|text| Toml::read::<Findings>(text.read()).map_err(Failure::Unfindable));

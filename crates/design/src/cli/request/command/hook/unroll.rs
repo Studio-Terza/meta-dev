@@ -9,19 +9,19 @@ use json_ports::{JsonFailure, Raw};
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 
-use file_ports::{Kind, Location, Text};
+use file_ports::{Kind, Location};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
-use machine::{Answerer, Driven, Ended, Played, Read, Stat, Tape};
-use machine_derive::{Next, State};
+use machine::{Edge, Ended, Read, Request, Stat, State};
+use machine_derive::{Asking, Next};
 
 use super::super::Ground;
-use super::reply::{Hook, Reply};
+use super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
 use crate::{HookEvent, Outcome};
-use rerun::{Gate, Merging};
+use rerun::{Heading, Merge};
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Arrived")]
@@ -119,7 +119,7 @@ enum Verdict {
 }
 
 #[derive(Next, Debug)]
-enum Probed<'ground> {
+pub enum Probed<'ground> {
     Ended(Ended<Result<Reply, Failure>>),
     Locating(Locating<'ground>),
 }
@@ -133,64 +133,61 @@ impl TryFrom<Arrived> for Running {
     }
 }
 
-impl Hook for Running {
-    fn answered<'hook, A: Answerer>(
-        &'hook self,
-        ground: &'hook Ground,
-        tape: Tape<A>,
-    ) -> Played<Result<Reply, Failure>> {
-        let judging = Judging { ground, cwd: ground.resolved(&self.cwd), markers: BTreeMap::new() };
-        let markers = Judging::plain(&self.input).map_or_default(|plain| judging.markers(&plain));
+impl<'ground> Edge<&'ground Ground> for Running {
+    type Next = Probing<'ground>;
+
+    fn take(self, ground: &'ground Ground) -> Probing<'ground> {
+        let Running { cwd, input } = self;
+        let judging = Judging { ground, cwd: ground.resolved(&cwd), markers: BTreeMap::new() };
+        let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
         let stats = markers.iter().map(|marker| Stat(marker.file())).collect();
-        Probing { markers: stats, input: &self.input, judging }.driven(tape)
+        Probing { markers: stats, input, judging }
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Probed<'ground>, by = Judging::probing)]
-struct Probing<'ground> {
+#[derive(Asking, Debug)]
+pub struct Probing<'ground> {
     #[asks]
     markers: Vec<Stat>,
-    input: &'ground Input,
+    input: Input,
     judging: Judging<'ground>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Gate, by = Judging::locating)]
-struct Locating<'ground> {
+#[derive(Asking, Debug)]
+pub struct Locating<'ground> {
     #[asks]
     local: Read,
-    judging: Judging<'ground>,
-    pull: PullNumber,
-    repository: Repository,
+    merge: Merge<'ground>,
 }
 
-impl<'ground> Judging<'ground> {
-    fn probing(state: Probing<'ground>, kinds: Vec<Kind>) -> Probed<'ground> {
-        let Probing { input, judging, .. } = state;
-        let markers = Judging::plain(input).map_or_default(|plain| judging.markers(&plain));
+impl<'ground> State for Probing<'ground> {
+    type Next = Probed<'ground>;
+
+    fn next(self, kinds: <Self::Asks as Request>::Answer) -> Probed<'ground> {
+        let Probing { input, judging, .. } = self;
+        let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
         let judged = Judging { markers: markers.into_iter().zip(kinds).collect(), ..judging };
-        match judged.judged(input) {
+        match judged.judged(&input) {
             Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: denial.shown() }))),
             Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
             Verdict::Merging(pull, repository) => {
-                let local = Read(judged.ground.kept(Kept::Local).file());
-                Probed::Locating(Locating { local, judging: judged, pull, repository })
+                let Judging { ground, cwd, .. } = judged;
+                let local = Read(ground.kept(Kept::Local).file());
+                Probed::Locating(Locating { local, merge: Merge { pull, repository, ground, cwd } })
             }
         }
     }
+}
 
-    fn locating(state: Locating<'ground>, read: Result<Text, machine::Refusal>) -> Gate {
-        let Locating { judging, pull, repository, .. } = state;
-        let local = Local::heard(read);
-        let ground = judging.ground;
-        let checkout = local.checkout.map(|given| ground.resolved(&given)).unwrap_or(judging.cwd);
-        let specs = local.specs.map(|given| ground.resolved(&given));
-        let queue = local.queue.map(|given| ground.resolved(&given));
-        let from = ground.rendered(&checkout);
-        Gate::begun(Merging { pull, repository, directory: checkout.inner().clone(), specs, queue, from })
+impl State for Locating<'_> {
+    type Next = Heading;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Heading {
+        self.merge.take(Local::heard(read))
     }
+}
 
+impl Judging<'_> {
     const REPOSITORY: &'static str = ".git";
 
     fn spawner(ran: &Ran) -> Option<Denial> {

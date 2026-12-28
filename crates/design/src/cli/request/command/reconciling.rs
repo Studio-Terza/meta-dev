@@ -4,27 +4,24 @@ mod state;
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 
-use cites::Cites;
 use design_ports::{InstalledHead, Unversioned, Versioned};
 use dispatch_ports::{Ran, Unanswered};
-use file_ports::Text;
 use gh_ports::{
-    BranchUpdate, Check, ChecksList, Closed, ClosedPulls, Compare, Compared, Diff, Found, MainHead, Mergeability,
-    MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Viewed,
-    Workflowed,
+    BranchUpdate, ChecksList, Closed, ClosedPulls, Compare, Compared, Found, MainHead, Mergeability, MutantsDispatch,
+    Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel, Workflowed,
 };
-use git_ports::{Blame, Blamed, Branch, BranchDelete, Checkouts, Fetch, Log, WorktreeList, WorktreeRemove};
+use git_ports::{Blame, Branch, BranchDelete, Checkouts, Fetch, Log, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Answerer, Boxed, Driven, Edge, Ended, Lock, Played, Read, Refusal, Tape, Unlock, Written};
-use machine_derive::{Edge, Next, State};
+use machine::{Both, Boxed, Driven, Edge, Ended, Lock, Read, Refusal, Request, State, Unlock};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use reconcile::{Attempt, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
-use super::emit::{Applied, Applying, Emitted as Emission, Patched};
+use super::emit::{Applied, Applying, Patched};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
@@ -37,11 +34,28 @@ use state::{Carrying, Heads, Heard, Unlocking};
 pub use state::{Escalations, Ledger, Merges, Reconciled, Reconciles, Seat, Site, Unmade};
 
 #[derive(Debug)]
-pub struct Reconciling;
+pub struct Reconciling(pub Persistence);
 
-#[derive(Edge, Debug)]
-#[edge(on = Result<Reconciled, Failure>, to = Ended<Result<Uttered, Failure>>, by = Telling::told)]
-struct Telling(Persistence);
+#[derive(Debug)]
+pub struct Reconcile<K> {
+    pub local: Local,
+    pub persistence: Persistence,
+    pub merges: Merges,
+    pub then: K,
+}
+
+#[derive(Debug)]
+struct Seated<K> {
+    seat: Seat,
+    persistence: Persistence,
+    merges: Merges,
+    installs: Site,
+    escalations: Escalations,
+    then: K,
+}
+
+#[derive(Debug)]
+pub struct Telling(Persistence);
 
 #[derive(Debug)]
 struct Seen {
@@ -95,8 +109,7 @@ where
     Installing(Boxed<Installing<K>>),
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Applied, to = Judged<K>, by = Queuing::queued)]
+#[derive(Debug)]
 pub struct Queuing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -105,25 +118,28 @@ where
     planned: Carrying,
 }
 
-impl<K: Edge<Result<Reconciled, Failure>>> Queuing<K>
+impl<K: Edge<Result<Reconciled, Failure>>> Edge<Applied> for Queuing<K>
 where
     K::Next: Driven,
 {
-    fn queued(self, applied: Applied) -> Judged<K> {
+    type Next = Judged<K>;
+
+    fn take(self, applied: Applied) -> Judged<K> {
         let Queuing { reconciles, planned } = self;
         Reconciles { missed: Vec::new(), churned: Vec::new(), ..reconciles }.advanced(planned.queued(applied))
     }
 }
 
-impl Reconciling {
-    pub fn planned<A: Answerer>(
-        ground: &Ground,
-        persistence: Persistence,
-        tape: Tape<A>,
-    ) -> Played<Result<Uttered, Failure>> {
-        Locating { local: Read(ground.kept(Kept::Local).file()), ground, persistence }.driven(tape)
-    }
+impl<'ground> Edge<&'ground Ground> for Reconciling {
+    type Next = Locating<'ground>;
 
+    fn take(self, ground: &'ground Ground) -> Locating<'ground> {
+        let Reconciling(persistence) = self;
+        Locating { local: Read(ground.kept(Kept::Local).file()), ground, persistence }
+    }
+}
+
+impl Reconciling {
     fn mergeable(open: &Open, compared: Result<Compared, Unanswered<JsonFailure>>) -> Mergeable {
         let behind = compared.ignoring(Ignored::Uncompared).and_then(Compared::behind);
         match (open.mergeable(), behind) {
@@ -151,55 +167,45 @@ impl Reconciling {
         let merged = closed.merged().map(|at| now.since(at));
         Some(Landed { number: closed.number(), branch, head: closed.head(), merged })
     }
+}
 
-    pub fn located<K: Edge<Result<Reconciled, Failure>>>(
-        ground: &Ground,
-        local: Local,
-        persistence: Persistence,
-        merges: Merges,
-        then: K,
-    ) -> Located<K>
-    where
-        K::Next: Driven,
-    {
+impl<K: Edge<Result<Reconciled, Failure>>> Edge<&Ground> for Reconcile<K>
+where
+    K::Next: Driven,
+{
+    type Next = Located<K>;
+
+    fn take(self, ground: &Ground) -> Located<K> {
+        let Reconcile { local, persistence, merges, then } = self;
         let lock = ground.kept(Kept::Reconcile);
         let configured =
             local.origin(|given| ground.resolved(given)).map(|origin| Seat { origin, now: ground.now(), lock });
         let queued = local.queue.map(|file| ground.resolved(&file));
-        let installs = Reconciling::taken(ground);
+        let installs = Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone() };
         match (configured, queued) {
             (Some(seat), Some(file)) => {
                 let queue = Read(file.file());
-                let ledger = Ledger { file, from: ground.rendered(&seat.origin.checkout) };
-                Located::Queueing(Boxed::new(Queueing { queue, seat, persistence, merges, installs, ledger, then }))
+                let escalations = Escalations::Taken(Ledger { file, from: ground.rendered(&seat.origin.checkout) });
+                let seated = Seated { seat, persistence, merges, installs, escalations, then };
+                Located::Queueing(Boxed::new(Queueing { queue, seated }))
             }
             (Some(seat), None) => {
-                let (queue, withheld) = (Queue::default(), Escalations::Withheld);
-                let begun = Reconciles::begun(seat, queue, persistence, merges, installs, withheld, then);
-                Located::Locking(Boxed::new(begun))
+                let seated = Seated { seat, persistence, merges, installs, escalations: Escalations::Withheld, then };
+                Located::Locking(Boxed::new(seated.take(Queue::default())))
             }
             (None, _queue) => Located::Ended(then.take(Err(Failure::Uncheckedout))),
         }
     }
-
-    pub fn taken(ground: &Ground) -> Site {
-        Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone() }
-    }
 }
 
-impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K>
+impl<K: Edge<Result<Reconciled, Failure>>> Edge<Queue> for Seated<K>
 where
     K::Next: Driven,
 {
-    pub fn begun(
-        seat: Seat,
-        queue: Queue,
-        persistence: Persistence,
-        merges: Merges,
-        installs: Site,
-        escalations: Escalations,
-        then: K,
-    ) -> Locking<K> {
+    type Next = Locking<K>;
+
+    fn take(self, queue: Queue) -> Locking<K> {
+        let Seated { seat, persistence, merges, installs, escalations, then } = self;
         let Seat { origin, now, lock: place } = seat;
         let lock = (persistence == Persistence::File).then(|| Lock(place.file()));
         let directory = origin.checkout.inner().clone();
@@ -231,7 +237,12 @@ where
         let pulls = OpenPulls { repository, directory };
         Locking { lock, observing: Observing { pulls, main, installed, closed: landed, worktrees, reconciles } }
     }
+}
 
+impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K>
+where
+    K::Next: Driven,
+{
     fn seen(self, main: Vec<Result<Found, Unanswered<JsonFailure>>>, seen: Seen) -> Self {
         let unread = main.iter().any(Result::is_err).then(|| Unmade::from(InstallStep::Observe));
         let Seen { installed, closed: read_closed, worktrees: read_worktrees } = seen;
@@ -343,7 +354,7 @@ where
             .filter(|_removal| carrying)
             .map(|removal| (WorktreeRemove::Here { directory: removal.checkout.clone() }, removal.branch.clone()))
             .unzip();
-        let install = planned.install().filter(|_main| carrying).map(|main| (main, self.installs.clone()));
+        let install = planned.install().filter(|_main| carrying);
         let raising = match &self.escalations {
             Escalations::Taken(ledger) => {
                 let quiet = raised.is_empty() && self.missed.is_empty() && self.churned.is_empty();
@@ -359,45 +370,36 @@ where
         } else if !dispatches.is_empty() {
             Judged::Dispatching(Dispatching { dispatches, reconciles: self, planned })
         } else if let Some(patched) = raising {
-            let queuing = Queuing { reconciles: self, planned };
-            Judged::Queuing(Boxed::new(Emission::patched(Some(patched), Vec::new(), queuing)))
+            Judged::Queuing(Boxed::new(patched.take(Queuing { reconciles: self, planned })))
         } else if !removals.is_empty() {
             Judged::Removing(Removing { removals, reconciles: self, planned, branches })
-        } else if let Some((main, site)) = install {
-            Judged::Installing(Boxed::new(Installing::started(self, planned, main, site)))
+        } else if let Some(main) = install {
+            Judged::Installing(Boxed::new(Queuing { reconciles: self, planned }.take(main)))
         } else {
             Judged::Done(self.ended(Ok(planned)))
         }
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Located<Telling>, by = Reconciling::locating)]
-struct Locating<'ground> {
+#[derive(Asking, Debug)]
+pub struct Locating<'ground> {
     #[asks]
     local: Read,
     ground: &'ground Ground,
     persistence: Persistence,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Queued<K>, by = Reconciling::queueing)]
+#[derive(Asking, Debug)]
 pub struct Queueing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
 {
     #[asks]
     queue: Read,
-    seat: Seat,
-    persistence: Persistence,
-    merges: Merges,
-    installs: Site,
-    ledger: Ledger,
-    then: K,
+    seated: Seated<K>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Seized<K>, by = Reconciling::locking)]
+#[derive(Asking, Debug)]
 pub struct Locking<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -407,8 +409,7 @@ where
     observing: Observing<K>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::observing)]
+#[derive(Asking, Debug)]
 pub struct Observing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -426,8 +427,7 @@ where
     reconciles: Reconciles<K>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::comparing)]
+#[derive(Asking, Debug)]
 pub struct Comparing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -440,8 +440,7 @@ where
     open: Vec<Open>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::viewing)]
+#[derive(Asking, Debug)]
 pub struct Viewing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -460,8 +459,7 @@ where
     folder: Place,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::reading)]
+#[derive(Asking, Debug)]
 pub struct Reading<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -476,8 +474,7 @@ where
     measuring: Measuring,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::logging)]
+#[derive(Asking, Debug)]
 pub struct Logging<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -491,8 +488,7 @@ where
     specs: Vec<Spec>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::moving)]
+#[derive(Asking, Debug)]
 pub struct Moving<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -507,8 +503,7 @@ where
     planned: Carrying,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::dispatching)]
+#[derive(Asking, Debug)]
 pub struct Dispatching<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -519,8 +514,7 @@ where
     planned: Carrying,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Deleting<K>, by = Reconciling::removing)]
+#[derive(Asking, Debug)]
 pub struct Removing<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -532,8 +526,7 @@ where
     branches: Vec<Branch>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Judged<K>, by = Reconciling::deleting)]
+#[derive(Asking, Debug)]
 pub struct Deleting<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -545,36 +538,40 @@ where
     removed: Vec<Option<Ran>>,
 }
 
-impl Reconciling {
-    fn locating(Locating { ground, persistence, .. }: Locating<'_>, read: Result<Text, Refusal>) -> Located<Telling> {
+impl State for Locating<'_> {
+    type Next = Located<Telling>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Located<Telling> {
+        let Locating { ground, persistence, .. } = self;
         let local = Local::heard(read);
         let merges = Merges::Taken { specs: local.specs.as_ref().map(|folder| ground.resolved(folder)) };
-        Reconciling::located(ground, local, persistence, merges, Telling(persistence))
+        Reconcile { local, persistence, merges, then: Telling(persistence) }.take(ground)
     }
+}
 
-    pub fn queueing<K: Edge<Result<Reconciled, Failure>>>(state: Queueing<K>, read: Result<Text, Refusal>) -> Queued<K>
-    where
-        K::Next: Driven,
-    {
-        let Queueing { seat, persistence, merges, installs, ledger, then, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Queueing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Queued<K>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Queued<K> {
+        let Queueing { seated, .. } = self;
         match Queue::heard(read) {
-            Ok(queue) => {
-                let escalations = Escalations::Taken(ledger);
-                let begun = Reconciles::begun(seat, queue, persistence, merges, installs, escalations, then);
-                Queued::Locking(Boxed::new(begun))
-            }
-            Err(failure) => Queued::Ended(then.take(Err(failure))),
+            Ok(queue) => Queued::Locking(Boxed::new(seated.take(queue))),
+            Err(failure) => Queued::Ended(seated.then.take(Err(failure))),
         }
     }
+}
 
-    pub fn locking<K: Edge<Result<Reconciled, Failure>>>(
-        state: Locking<K>,
-        locked: Option<Result<Written, Refusal>>,
-    ) -> Seized<K>
-    where
-        K::Next: Driven,
-    {
-        let Locking { lock, observing } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Locking<K>
+where
+    K::Next: Driven,
+{
+    type Next = Seized<K>;
+
+    fn next(self, locked: <Self::Asks as Request>::Answer) -> Seized<K> {
+        let Locking { lock, observing } = self;
         match locked {
             None => Seized::Observing(Boxed::new(observing)),
             Some(Ok(_held)) => {
@@ -585,19 +582,19 @@ impl Reconciling {
             Some(Err(refused)) => Seized::Yielded(observing.reconciles.then.take(Err(Failure::Unlockable(refused)))),
         }
     }
+}
 
-    pub fn observing<K: Edge<Result<Reconciled, Failure>>>(
-        state: Observing<K>,
-        opened: Result<Vec<Open>, Unanswered<JsonFailure>>,
-        main: Vec<Result<Found, Unanswered<JsonFailure>>>,
-        installed: Vec<Result<Versioned, Unanswered<Unversioned>>>,
-        closed: Vec<Result<Vec<Closed>, Unanswered<JsonFailure>>>,
-        worktrees: Vec<Result<Checkouts, Unanswered<Infallible>>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let seen = state.reconciles.seen(main, Seen { installed, closed, worktrees });
+impl<K: Edge<Result<Reconciled, Failure>>> State for Observing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(
+        self,
+        Both(opened, Both(main, Both(installed, Both(closed, worktrees)))): <Self::Asks as Request>::Answer,
+    ) -> Judged<K> {
+        let seen = self.reconciles.seen(main, Seen { installed, closed, worktrees });
         match opened {
             Ok(open) if open.is_empty() => seen.judged(Vec::new(), Vec::new(), Vec::new()),
             Ok(open) => {
@@ -617,16 +614,16 @@ impl Reconciling {
             Err(_unobserved) => Judged::Done(seen.ended(Err(Failure::Unobserved))),
         }
     }
+}
 
-    pub fn comparing<K: Edge<Result<Reconciled, Failure>>>(
-        state: Comparing<K>,
-        ran: Result<Vec<Workflowed>, Unanswered<JsonFailure>>,
-        compared: Vec<Result<Compared, Unanswered<JsonFailure>>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Comparing { reconciles, open, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Comparing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, Both(ran, compared): <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Comparing { reconciles, open, .. } = self;
         let Ok(listed) = ran else { return Judged::Done(reconciles.ended(Err(Failure::Unobserved))) };
         let pulls = open.iter().zip(compared).map(|(pull, behind)| Pull {
             number: pull.number(),
@@ -638,18 +635,16 @@ impl Reconciling {
         let runs = listed.iter().filter_map(|run| Reconciling::run(run, reconciles.now)).collect();
         reconciles.judged(pulls.collect(), runs, held)
     }
+}
 
-    pub fn viewing<K: Edge<Result<Reconciled, Failure>>>(
-        state: Viewing<K>,
-        viewed: Vec<Result<Viewed, Unanswered<JsonFailure>>>,
-        listed: Vec<Result<Vec<Check>, Unanswered<JsonFailure>>>,
-        diffs: Vec<Result<Diff, Unanswered<Infallible>>>,
-        _fetched: Option<Ran>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Viewing { reconciles, planned, merging, folder, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Viewing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, Both(viewed, Both(listed, Both(diffs, _fetched))): <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Viewing { reconciles, planned, merging, folder, .. } = self;
         let diffed: Vec<Diffed> = merging.iter().zip(diffs).map(|(pull, diff)| Diffed { pull: *pull, diff }).collect();
         let answered: Vec<_> = merging.iter().zip(viewed.into_iter().zip(listed)).collect();
         let unread: Vec<_> = answered
@@ -673,16 +668,16 @@ impl Reconciling {
         let blames = measuring.blames();
         Judged::Reading(Boxed::new(Reading { specs, blames, reconciles, planned: held, barred, measuring }))
     }
+}
 
-    pub fn reading<K: Edge<Result<Reconciled, Failure>>>(
-        state: Reading<K>,
-        read: Vec<Result<Text, Refusal>>,
-        blamed: Vec<Result<Blamed, Unanswered<Infallible>>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Reading { reconciles, planned, barred, measuring, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Reading<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, Both(read, blamed): <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Reading { reconciles, planned, barred, measuring, .. } = self;
         let specs = Barred::specs(read);
         let traced = measuring.traced(blamed);
         let logs = traced.logs(reconciles.origin.checkout.inner());
@@ -692,61 +687,70 @@ impl Reconciling {
             Judged::Logging(Boxed::new(Logging { logs, traced, reconciles, planned, barred, specs }))
         }
     }
+}
 
-    pub fn logging<K: Edge<Result<Reconciled, Failure>>>(
-        state: Logging<K>,
-        logged: Vec<Result<Cites, Unanswered<Infallible>>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Logging { logs, traced, reconciles, planned, barred, specs } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Logging<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, logged: <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Logging { logs, traced, reconciles, planned, barred, specs } = self;
         let fresh = traced.churned(&logs, logged);
         let churned = reconciles.churned.iter().cloned().chain(fresh).collect();
         Reconciles { churned, ..reconciles }.judging(planned, &barred, &specs)
     }
+}
 
-    pub fn moving<K: Edge<Result<Reconciled, Failure>>>(
-        state: Moving<K>,
-        cancelled: Vec<Option<Ran>>,
-        updated: Vec<Option<Ran>>,
-        merged: Vec<Option<Ran>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Moving { reconciles, planned, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Moving<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, Both(cancelled, Both(updated, merged)): <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Moving { reconciles, planned, .. } = self;
         reconciles.advanced(planned.heard(Heard::Moved { cancelled, updated, merged }))
     }
+}
 
-    pub fn dispatching<K: Edge<Result<Reconciled, Failure>>>(
-        state: Dispatching<K>,
-        dispatched: Vec<Option<Ran>>,
-    ) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Dispatching { reconciles, planned, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Dispatching<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, dispatched: <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Dispatching { reconciles, planned, .. } = self;
         reconciles.advanced(planned.heard(Heard::Dispatched(dispatched)))
     }
+}
 
-    pub fn removing<K: Edge<Result<Reconciled, Failure>>>(state: Removing<K>, removed: Vec<Option<Ran>>) -> Deleting<K>
-    where
-        K::Next: Driven,
-    {
-        let Removing { reconciles, planned, branches, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Removing<K>
+where
+    K::Next: Driven,
+{
+    type Next = Deleting<K>;
+
+    fn next(self, removed: <Self::Asks as Request>::Answer) -> Deleting<K> {
+        let Removing { reconciles, planned, branches, .. } = self;
         let gone =
             branches.into_iter().zip(&removed).filter(|(_branch, ran)| ran.as_ref().and_then(Ran::succeeded).is_some());
         let directory = reconciles.origin.checkout.inner().clone();
         let deletions = gone.map(|(branch, _ran)| BranchDelete { branch, directory: directory.clone() }).collect();
         Deleting { deletions, reconciles, planned, removed }
     }
+}
 
-    pub fn deleting<K: Edge<Result<Reconciled, Failure>>>(state: Deleting<K>, deleted: Vec<Option<Ran>>) -> Judged<K>
-    where
-        K::Next: Driven,
-    {
-        let Deleting { reconciles, planned, removed, .. } = state;
+impl<K: Edge<Result<Reconciled, Failure>>> State for Deleting<K>
+where
+    K::Next: Driven,
+{
+    type Next = Judged<K>;
+
+    fn next(self, deleted: <Self::Asks as Request>::Answer) -> Judged<K> {
+        let Deleting { reconciles, planned, removed, .. } = self;
         let released = removed
             .into_iter()
             .scan(deleted.into_iter(), |deletions, ran| {
@@ -757,8 +761,10 @@ impl Reconciling {
     }
 }
 
-impl Telling {
-    fn told(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
+impl Edge<Result<Reconciled, Failure>> for Telling {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn take(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
         let Telling(persistence) = self;
         Ended(reconciled.map(|done| {
             let refused = done.completed().is_err() || done.installed().is_err();

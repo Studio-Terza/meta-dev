@@ -1,7 +1,7 @@
 use claude_ports::{Opened, Session};
 use dispatch_ports::Ran;
-use machine::{Answerer, Driven, Ended, Played, Tape};
-use machine_derive::State;
+use machine::{Edge, Ended, Request, State};
+use machine_derive::Asking;
 use newtype::Wrapping;
 use timer_ports::Timeout;
 use transcript_ports::Body;
@@ -19,9 +19,8 @@ pub struct Spawning {
     said: Body,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Spawning::sitting)]
-struct Sitting {
+#[derive(Asking, Debug)]
+pub struct Sitting {
     #[asks]
     session: Session,
     cap: Timeout,
@@ -32,18 +31,26 @@ impl Spawning {
     pub fn new(cap: Timeout, brief: Given, opened: Opened, said: Body) -> Spawning {
         Spawning { cap, brief, opened, said }
     }
+}
 
-    pub fn spawned<A: Answerer>(self, ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
+impl Edge<&Ground> for Spawning {
+    type Next = Sitting;
+
+    fn take(self, ground: &Ground) -> Sitting {
         let Spawning { cap, brief, opened, said } = self;
         let read = ground.resolved(&brief);
         let session = Session::new(&said, opened, read.inner(), cap, ground.workspace().inner());
-        Sitting { session, cap }.driven(tape)
+        Sitting { session, cap }
     }
+}
 
-    fn sitting(Sitting { cap, .. }: Sitting, ran: Option<Ran>) -> Ended<Result<Uttered, Failure>> {
+impl State for Sitting {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, ran: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         Ended(match ran {
             Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Spawned))),
-            Some(Ran::Overdue) => Err(Failure::Capped(cap)),
+            Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),
             Some(Ran::Failed(..)) | None => Err(Failure::Unspawned),
         })
     }

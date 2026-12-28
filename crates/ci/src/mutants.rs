@@ -28,7 +28,7 @@ struct Selection {
 }
 
 #[derive(Clone, Debug)]
-pub struct Plan {
+pub(crate) struct Plan {
     workspace: File,
     diff: File,
     changed: File,

@@ -4,18 +4,17 @@ use std::iter;
 use std::ops::Not;
 use std::str::FromStr;
 
-use claude_ports::{Listed, Prompt, Unreplied};
+use claude_ports::Prompt;
 use console_ports::Shown;
 use design_messages::{Citation, Cited, OwnerHistory, Said};
-use dispatch_ports::Unanswered;
 use file_ports::{Location, Naming, Text};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Json;
 use logos::Logos;
-use machine::{Ended, Fetch, File, List, Make, Read, Refusal, Write, Written};
-use machine_derive::{Next, State};
+use machine::{Both, Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use newtype_derive::{Display, Newtype};
 use transcript_ports::{Body, Uuid};
@@ -157,18 +156,6 @@ impl Remember {
                                    brief hooks quote the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    pub fn begun(ground: &Ground) -> Gathering {
-        let scratch = ground.kept(Kept::Agents);
-        let folder = ground.homed(Homed::Memory);
-        Gathering {
-            owners: Fetch(OwnerHistory),
-            planted: Read(ground.kept(Kept::Tree).file()),
-            listed: List(folder.file()),
-            made: Make(scratch.file()),
-            spots: Spots { scratch, tree: ground.kept(Kept::Tree), folder },
-        }
-    }
-
     fn remembered(file: &File) -> Option<FileName> {
         let location = file.inner();
         let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
@@ -193,8 +180,23 @@ impl Remember {
     }
 }
 
-#[derive(State, Debug)]
-#[state(Next = Remembering, by = Remember::gathering)]
+impl Edge<&Ground> for Remember {
+    type Next = Gathering;
+
+    fn take(self, ground: &Ground) -> Gathering {
+        let scratch = ground.kept(Kept::Agents);
+        let folder = ground.homed(Homed::Memory);
+        Gathering {
+            owners: Fetch(OwnerHistory),
+            planted: Read(ground.kept(Kept::Tree).file()),
+            listed: List(folder.file()),
+            made: Make(scratch.file()),
+            spots: Spots { scratch, tree: ground.kept(Kept::Tree), folder },
+        }
+    }
+}
+
+#[derive(Asking, Debug)]
 pub struct Gathering {
     #[asks]
     owners: Fetch<OwnerHistory>,
@@ -207,8 +209,7 @@ pub struct Gathering {
     spots: Spots,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Remembering, by = Remember::reading)]
+#[derive(Asking, Debug)]
 pub struct Reading {
     #[asks]
     reads: Vec<Read>,
@@ -218,8 +219,7 @@ pub struct Reading {
     spots: Spots,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Remembering, by = Held::filing)]
+#[derive(Asking, Debug)]
 pub struct Filing {
     #[asks]
     attaching: Prompt<Ruling>,
@@ -227,8 +227,7 @@ pub struct Filing {
     held: Held,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Held::writing)]
+#[derive(Asking, Debug)]
 pub struct Writing {
     #[asks]
     index: Write,
@@ -237,15 +236,11 @@ pub struct Writing {
     shown: Shown,
 }
 
-impl Remember {
-    pub fn gathering(
-        state: Gathering,
-        owners: Result<Vec<Said>, Refusal>,
-        planted: Result<Text, Refusal>,
-        listed: Result<Vec<File>, Refusal>,
-        made: Result<Written, Refusal>,
-    ) -> Remembering {
-        let spots = state.spots;
+impl State for Gathering {
+    type Next = Remembering;
+
+    fn next(self, Both(owners, Both(planted, Both(listed, made))): <Self::Asks as Request>::Answer) -> Remembering {
+        let spots = self.spots;
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
@@ -264,9 +259,13 @@ impl Remember {
             }
         }
     }
+}
 
-    pub fn reading(state: Reading, reads: Vec<Result<Text, Refusal>>) -> Remembering {
-        let Reading { names, tree, history, spots, .. } = state;
+impl State for Reading {
+    type Next = Remembering;
+
+    fn next(self, reads: <Self::Asks as Request>::Answer) -> Remembering {
+        let Reading { names, tree, history, spots, .. } = self;
         let texts: Result<Vec<Text>, Refusal> = reads.into_iter().collect();
         match texts {
             Ok(read) => {
@@ -335,19 +334,21 @@ impl Held {
     }
 }
 
-impl Held {
-    pub fn filing(state: Filing, attached: Result<Listed<Ruling>, Unanswered<Unreplied>>) -> Remembering {
-        let Filing { unfiled, held, .. } = state;
+impl State for Filing {
+    type Next = Remembering;
+
+    fn next(self, attached: <Self::Asks as Request>::Answer) -> Remembering {
+        let Filing { unfiled, held, .. } = self;
         let grown = attached.ignoring(Ignored::Unreplied).map(|listed| held.tree.clone().grown(listed, &unfiled));
         held.written(grown.as_ref())
     }
+}
 
-    pub fn writing(
-        state: Writing,
-        index: Result<Written, Refusal>,
-        grown: Option<Result<Written, Refusal>>,
-    ) -> Ended<Result<Uttered, Failure>> {
-        let shown = state.shown;
+impl State for Writing {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, Both(index, grown): <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+        let shown = self.shown;
         let written = index.and_then(|_index| grown.transpose()).map_err(Failure::Refused);
         Ended(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))
     }

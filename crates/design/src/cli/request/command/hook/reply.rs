@@ -1,33 +1,17 @@
-use console_ports::{Heard, Shown};
+use console_ports::Shown;
 use invariants::Ignoring;
 use json_derive::Ours;
-use json_ports::{Decode, Json};
-use machine::{Answerer, Ended, Played, Tape};
-use machine_derive::Edge;
-use newtype::Wrapping;
+use json_ports::Json;
+use machine::{Edge, Ended};
 use newtype_derive::{Newtype, Serialize};
 
-use super::super::Ground;
 use super::super::emit::Applied;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
-pub trait Hook: Decode {
-    fn heard(heard: Heard) -> Result<Self, Failure> {
-        Json::read(heard.inner()).map_err(Failure::Unheard)
-    }
-
-    fn answered<'hook, A: Answerer>(
-        &'hook self,
-        ground: &'hook Ground,
-        tape: Tape<A>,
-    ) -> Played<Result<Reply, Failure>>;
-}
-
-#[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Reply, Failure>>, by = Concluding::concluded)]
+#[derive(Debug)]
 pub struct Concluding {
     reply: Result<Reply, Failure>,
 }
@@ -36,8 +20,12 @@ impl Concluding {
     pub fn new(reply: Result<Reply, Failure>) -> Concluding {
         Concluding { reply }
     }
+}
 
-    fn concluded(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
+impl Edge<Applied> for Concluding {
+    type Next = Ended<Result<Reply, Failure>>;
+
+    fn take(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
         let Applied { queued, stored } = applied;
         let _stored = stored.ignoring(Ignored::Unremembered);
         Ended(queued.and(self.reply))

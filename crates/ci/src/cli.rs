@@ -4,7 +4,8 @@ use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use grammar::Whole;
-use machine::{Answered, Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
+use machine::{Answered, Crew, Driven, Ended, Played, Tape, Unstored};
+use machine_derive::Next;
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
 
@@ -18,19 +19,22 @@ use crate::shard::Shard;
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
-use crate::transform::Transform;
+use crate::transform::Reading;
 
-#[derive(Clone, Debug)]
-pub enum Cli {
+#[derive(Debug)]
+pub struct Cli(Command);
+
+#[derive(Next, Debug)]
+enum Command {
     Timed(Timed),
-    Plan(Plan),
+    Plan(Reading<Plan>),
     Sweep(Sweep),
     Shard(Shard),
     Kills(Kills),
-    Cone(Cone),
-    Budgets(Budgets),
+    Cone(Reading<Cone>),
+    Budgets(Reading<Budgets>),
     Suites(Suites),
-    Usage,
+    Usage(Ended<Result<Answer, Failure>>),
 }
 
 impl Cli {
@@ -47,50 +51,51 @@ impl Cli {
     #[must_use]
     pub fn from_args(arguments: &[Argument]) -> Cli {
         let named = arguments.split_first().map(|(name, given)| (name.as_os_str().to_str(), given));
-        match named {
+        let usage = || Command::Usage(Ended(Err(Failure::Usage)));
+        Cli(match named {
             Some((Some(Cli::TIMED), [limits, stage, flag, mark, program, rest @ ..]))
                 if flag.as_os_str() == Cli::SINCE =>
             {
-                Cli::Timed(Timed::new([limits, stage], Some(mark), program, rest))
+                Command::Timed(Timed::new([limits, stage], Some(mark), program, rest))
             }
             Some((Some(Cli::TIMED), [limits, stage, program, rest @ ..])) => {
-                Cli::Timed(Timed::new([limits, stage], None, program, rest))
+                Command::Timed(Timed::new([limits, stage], None, program, rest))
             }
             Some((Some(Cli::PLAN), [workspace, diff, changed, base, head, unselected, shards, output])) => {
                 let files = [workspace, diff, changed, base, head, unselected, shards, output];
-                Cli::Plan(Plan::new(files.map(File::from)))
+                Command::Plan(Reading::from(Plan::new(files.map(File::from))))
             }
             Some((Some(Cli::SWEEP), [workspace, count, unselected, shards, output])) => match Cli::spelled(count) {
-                Some(held) => Cli::Sweep(Sweep::new(
+                Some(held) => Command::Sweep(Sweep::new(
                     File::from(workspace),
                     Count::new(held),
                     [unselected, shards, output].map(File::from),
                 )),
-                None => Cli::Usage,
+                None => usage(),
             },
             Some((Some(Cli::SHARD), [bearing, shards, count, carried, output])) => {
                 match (Cli::spelled(bearing), Cli::spelled(count)) {
                     (Some(borne), Some(held)) => {
-                        Cli::Shard(Shard::new(borne, [shards, carried, output].map(File::from), Count::new(held)))
+                        Command::Shard(Shard::new(borne, [shards, carried, output].map(File::from), Count::new(held)))
                     }
-                    _unread => Cli::Usage,
+                    _unread => usage(),
                 }
             }
-            Some((Some(Cli::KILLS), [report, shards @ ..])) if !shards.is_empty() => {
-                Cli::Kills(Kills::new(File::from(report), shards.iter().map(File::from).collect()))
+            Some((Some(Cli::KILLS), [report, first, rest @ ..])) => {
+                Command::Kills(Kills::new(File::from(report), File::from(first), rest.iter().map(File::from)))
             }
             Some((Some(Cli::CONE), [base, head, changed, output])) => {
-                Cli::Cone(Cone::new([base, head, changed, output].map(File::from)))
+                Command::Cone(Reading::from(Cone::new([base, head, changed, output].map(File::from))))
             }
             Some((Some(Cli::BUDGETS), [limits, metadata, timings])) => {
-                Cli::Budgets(Budgets::new([limits, metadata, timings].map(File::from)))
+                Command::Budgets(Reading::from(Budgets::new([limits, metadata, timings].map(File::from))))
             }
-            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Cli::Suites(Suites::new(
+            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Command::Suites(Suites::new(
                 [limits, metadata, artifacts].map(File::from),
                 cone.iter().map(|member| Crate::new(member.as_os_str().to_string_lossy().into_owned())).collect(),
             )),
-            _ => Cli::Usage,
-        }
+            _ => usage(),
+        })
     }
 
     fn spelled<Spelled: FromStr>(argument: &Argument) -> Option<Spelled> {
@@ -110,27 +115,13 @@ impl Cli {
         let said = run.port(console);
         let unstored = run.port(Unstored);
         let crew = Crew::new(&wall, &programs, &said, files, &unstored);
-        Cli::answered(crew.played(|tape| self.clone().played(tape)).ended)
+        Cli::answered(crew.played(|tape| self.0.driven(tape)).ended)
     }
 
     #[must_use]
     pub fn recorded(self, start: Wall, answers: &[Answered]) -> Played<Answer> {
-        let Played { asked, ended } = self.played(Tape::new(start, answers));
+        let Played { asked, ended } = self.0.driven(Tape::new(start, answers));
         Played { asked, ended: Some(Cli::answered(ended)) }
-    }
-
-    fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        match self {
-            Cli::Timed(timed) => timed.played(tape),
-            Cli::Plan(plan) => plan.played(tape),
-            Cli::Sweep(sweep) => sweep.played(tape),
-            Cli::Shard(shard) => shard.played(tape),
-            Cli::Kills(kills) => kills.played(tape),
-            Cli::Cone(cone) => cone.played(tape),
-            Cli::Budgets(budgets) => budgets.played(tape),
-            Cli::Suites(suites) => suites.played(tape),
-            Cli::Usage => Ended(Err(Failure::Usage)).driven(tape),
-        }
     }
 
     fn answered(ended: Option<Result<Answer, Failure>>) -> Answer {

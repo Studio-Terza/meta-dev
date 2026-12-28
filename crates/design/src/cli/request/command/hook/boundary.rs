@@ -5,31 +5,31 @@ use std::ops::Not;
 use console_ports::Shown;
 use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
 use design_ports::{Agent, AgentLoad, AgentUnload};
-use dispatch_ports::{Ran, Unanswered};
+use dispatch_ports::Ran;
 use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, PullList};
 use grammar::lines::Lines;
-use id_ports::{Uid, Unidentified, UserId};
+use id_ports::UserId;
 use invariants::Ignoring;
 use json_derive::Ours;
-use json_ports::{Fields, Json, JsonFailure, Switch};
+use json_ports::{Fields, Json, Switch};
 use machine::{
-    Answerer, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, Lock, Make, Played, Read, Refusal, Stat, Tail,
-    Tailed, Tape, Write, Written,
+    Both, Boxed, Commit, Edge, Ended, Fetch, List, Lock, Make, Read, Refusal, Request, Stat, State, Tail, Tailed,
+    Write, Written,
 };
-use machine_derive::{Edge, Next, State};
+use machine_derive::{Asking, Next};
 use newtype::{Enumerated, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
-use transcript_ports::{Body, SessionId, TaskId, Uuid};
+use transcript_ports::{Body, SessionId, Uuid};
 
 use super::super::Ground;
 use super::super::emit::{Applied, Emitted, Locked, Rewriting, Taken};
 use super::super::harness::{Halt, Harness, Output, Stopped, Task, Tasks};
-use super::super::ingest::{Ingest, Tally};
+use super::super::ingest::{Ingest, Listing, Tally};
 use super::answers::Answers;
-use super::reply::{Hook, Reply};
-use super::tree::{Grove, Looked, Looking, Tree};
+use super::reply::Reply;
+use super::tree::{Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
@@ -37,8 +37,11 @@ use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, N
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
+#[derive(Debug)]
+pub struct Installing;
+
 #[derive(Debug, serde::Serialize, Ours)]
-pub struct Settings {
+struct Settings {
     hooks: BTreeMap<HookEvent, Vec<Matcher>>,
     #[serde(flatten)]
     rest: Fields,
@@ -88,21 +91,20 @@ pub struct Stopping {
     session: Option<SessionId>,
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Result<Tally, Failure>, to = Ingested<'ground>, by = Opening::opened)]
-struct Opening<'ground> {
-    stopping: &'ground Stopping,
+#[derive(Debug)]
+pub struct Opening<'ground> {
+    stopping: Stopping,
     ground: &'ground Ground,
 }
 
 #[derive(Next, Debug)]
-enum Ingested<'ground> {
+pub enum Ingested<'ground> {
     Gathering(Gathering<'ground>),
     Ended(Ended<Result<Reply, Failure>>),
 }
 
 #[derive(Next, Debug)]
-enum Gathered<'ground> {
+pub enum Gathered<'ground> {
     Tailing(Boxed<Tailing<'ground>>),
     Ended(Ended<Result<Reply, Failure>>),
 }
@@ -117,15 +119,14 @@ struct Stop<'ground> {
     lines: Vec<Shown>,
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Answers, to = Measured<'ground>, by = Measuring::measured)]
-struct Measuring<'ground> {
+#[derive(Debug)]
+pub struct Measuring<'ground> {
     stop: Stop<'ground>,
     halt: Halt,
 }
 
 #[derive(Next, Debug)]
-enum Measured<'ground> {
+pub enum Measured<'ground> {
     Ended(Ended<Result<Reply, Failure>>),
     Locking(Locking<'ground>),
     Draining(Draining<'ground>),
@@ -133,9 +134,8 @@ enum Measured<'ground> {
     Rewriting(Rewriting<Finishing>),
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Applied, to = Ended<Result<Reply, Failure>>, by = Finishing::finished)]
-struct Finishing {
+#[derive(Debug)]
+pub struct Finishing {
     lines: Vec<Shown>,
 }
 
@@ -160,20 +160,20 @@ struct Naming<'shown> {
 }
 
 #[derive(Next, Debug)]
-enum Identified<'ground> {
+pub enum Identified<'ground> {
+    Identifying(Identifying<'ground>),
     Locating(Locating<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Next, Debug)]
-enum Saved {
+pub enum Saved {
     Saving(Saving),
     Rewriting(Rewriting<Clearing>),
 }
 
-#[derive(Edge, Debug)]
-#[edge(on = Applied, to = Cleared, by = Clearing::cleared)]
-struct Clearing {
+#[derive(Debug)]
+pub struct Clearing {
     saved: Result<Launch, Failure>,
 }
 
@@ -184,22 +184,20 @@ struct Launch {
 }
 
 #[derive(Next, Debug)]
-enum Cleared {
+pub enum Cleared {
     Ended(Ended<Result<Uttered, Failure>>),
     Unloading(Unloading),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Loading, by = Settings::unloading)]
-struct Unloading {
+#[derive(Asking, Debug)]
+pub struct Unloading {
     #[asks]
     unload: AgentUnload,
     load: AgentLoad,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Uttered, Failure>>, by = Settings::loading)]
-struct Loading {
+#[derive(Asking, Debug)]
+pub struct Loading {
     #[asks]
     load: AgentLoad,
 }
@@ -211,9 +209,8 @@ struct Continuing;
 #[serde(from = "Switch")]
 struct Continuation(Option<Continuing>);
 
-#[derive(State, Debug)]
-#[state(Next = Rewriting<Clearing>, by = Settings::saving)]
-struct Saving {
+#[derive(Asking, Debug)]
+pub struct Saving {
     #[asks]
     folder: Option<Make>,
     #[asks]
@@ -227,18 +224,16 @@ struct Saving {
     before: Option<Queue>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Reading<'ground>, by = Identified::locating)]
-struct Locating<'ground> {
+#[derive(Asking, Debug)]
+pub struct Locating<'ground> {
     #[asks]
     local: Read,
     ground: &'ground Ground,
     harness: Given,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Saved, by = Identified::reading)]
-struct Reading<'ground> {
+#[derive(Asking, Debug)]
+pub struct Reading<'ground> {
     #[asks]
     lock: Option<Lock>,
     #[asks]
@@ -250,17 +245,15 @@ struct Reading<'ground> {
     queued: Option<Place>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Identified<'ground>, by = Identified::identifying)]
-struct Identifying<'ground> {
+#[derive(Asking, Debug)]
+pub struct Identifying<'ground> {
     #[asks]
     user: UserId,
     ground: &'ground Ground,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Gathered<'ground>, by = Measuring::gathering)]
-struct Gathering<'ground> {
+#[derive(Asking, Debug)]
+pub struct Gathering<'ground> {
     #[asks]
     ended: Fetch<EndedTasks>,
     #[asks]
@@ -271,13 +264,12 @@ struct Gathering<'ground> {
     local: Read,
     #[asks]
     folders: Vec<List>,
-    stopping: &'ground Stopping,
+    stopping: Stopping,
     ground: &'ground Ground,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Looked<Measuring<'ground>>, by = Measuring::tailing)]
-struct Tailing<'ground> {
+#[derive(Asking, Debug)]
+pub struct Tailing<'ground> {
     #[asks]
     tails: Vec<Tail>,
     #[asks]
@@ -291,9 +283,8 @@ struct Tailing<'ground> {
     stop: Stop<'ground>,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Measured<'ground>, by = Measuring::locking)]
-struct Locking<'ground> {
+#[derive(Asking, Debug)]
+pub struct Locking<'ground> {
     #[asks]
     lock: Lock,
     #[asks]
@@ -302,9 +293,8 @@ struct Locking<'ground> {
     file: Place,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Settling<'ground>, by = Measuring::draining)]
-struct Draining<'ground> {
+#[derive(Asking, Debug)]
+pub struct Draining<'ground> {
     #[asks]
     listed: PullList,
     stop: Stop<'ground>,
@@ -312,9 +302,8 @@ struct Draining<'ground> {
     queue: Queue,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Rewriting<Finishing>, by = Measuring::settling)]
-struct Settling<'ground> {
+#[derive(Asking, Debug)]
+pub struct Settling<'ground> {
     #[asks]
     stats: Vec<Stat>,
     #[asks]
@@ -325,17 +314,23 @@ struct Settling<'ground> {
     landed: Vec<Listed>,
 }
 
+impl<'ground> Edge<&'ground Ground> for Installing {
+    type Next = Identified<'ground>;
+
+    fn take(self, ground: &'ground Ground) -> Identified<'ground> {
+        let Some(configured) = ground.harness() else {
+            let user = UserId { directory: ground.workspace().inner().clone() };
+            return Identified::Identifying(Identifying { user, ground });
+        };
+        let (local, harness) = (Read(ground.kept(Kept::Local).file()), ground.rendered(configured));
+        Identified::Locating(Locating { local, ground, harness })
+    }
+}
+
 impl Settings {
     const HOOKS: &'static str = "hooks";
     const TEMPORARY: &'static str = "/private/tmp";
     const HARNESS: &'static str = "claude-";
-
-    pub fn installed<A: Answerer>(ground: &Ground, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
-        match ground.harness() {
-            Some(configured) => Settings::begun(ground, ground.rendered(configured)).driven(tape),
-            None => Identifying { user: UserId { directory: ground.workspace().inner().clone() }, ground }.driven(tape),
-        }
-    }
 
     fn listed(events: &[HookEvent], harness: &Given, rest: Fields) -> Settings {
         Settings {
@@ -385,19 +380,13 @@ impl Settings {
             },
         })
     }
+}
 
-    fn begun(ground: &Ground, harness: Given) -> Locating<'_> {
-        Locating { local: Read(ground.kept(Kept::Local).file()), ground, harness }
-    }
+impl State for Saving {
+    type Next = Rewriting<Clearing>;
 
-    fn saving(
-        state: Saving,
-        made: Option<Result<Written, Refusal>>,
-        wrote: Result<Written, Refusal>,
-        folded: Option<Result<Written, Refusal>>,
-        listed: Result<Written, Refusal>,
-    ) -> Rewriting<Clearing> {
-        let Saving { held, before, launch, .. } = state;
+    fn next(self, Both(made, Both(wrote, Both(folded, listed))): <Self::Asks as Request>::Answer) -> Self::Next {
+        let Saving { held, before, launch, .. } = self;
         let settled = made.unwrap_or(Ok(Written)).and(wrote);
         let listing = folded.unwrap_or(Ok(Written)).and(listed);
         let saved = settled.and(listing).map(|_saved| launch).map_err(Failure::Unsaved);
@@ -405,14 +394,22 @@ impl Settings {
             (Some(locked), Some(queue)) => locked.rewritten(&queue, &queue.clone().installed()),
             (locked, _queue) => Locked::released(locked),
         };
-        emitted.applied(Clearing { saved })
+        emitted.take(Clearing { saved })
     }
+}
 
-    fn unloading(state: Unloading, _unloaded: Option<Ran>) -> Loading {
-        Loading { load: state.load }
+impl State for Unloading {
+    type Next = Loading;
+
+    fn next(self, _unloaded: <Self::Asks as Request>::Answer) -> Loading {
+        Loading { load: self.load }
     }
+}
 
-    fn loading(_state: Loading, loaded: Option<Ran>) -> Ended<Result<Uttered, Failure>> {
+impl State for Loading {
+    type Next = Ended<Result<Uttered, Failure>>;
+
+    fn next(self, loaded: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         Ended(match loaded {
             Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Settings))),
             Some(Ran::Failed(..) | Ran::Overdue) | None => Err(Failure::Unlaunched),
@@ -420,8 +417,10 @@ impl Settings {
     }
 }
 
-impl Clearing {
-    fn cleared(self, applied: Applied) -> Cleared {
+impl Edge<Applied> for Clearing {
+    type Next = Cleared;
+
+    fn take(self, applied: Applied) -> Cleared {
         match self.saved.and_then(|launch| applied.queued.map(|()| launch)) {
             Ok(Launch { agent, directory }) => {
                 let unload = AgentUnload { agent: agent.clone(), directory: directory.clone() };
@@ -432,22 +431,23 @@ impl Clearing {
     }
 }
 
-impl<'ground> Identified<'ground> {
-    fn locating(state: Locating<'ground>, read: Result<Text, Refusal>) -> Reading<'ground> {
-        let Locating { ground, harness, .. } = state;
+impl<'ground> State for Locating<'ground> {
+    type Next = Reading<'ground>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Reading<'ground> {
+        let Locating { ground, harness, .. } = self;
         let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
         let (lock, queue) =
             (queued.as_ref().map(|file| Lock(file.file())), queued.as_ref().map(|file| Read(file.file())));
         Reading { lock, queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
     }
+}
 
-    fn reading(
-        state: Reading<'ground>,
-        locked: Option<Result<Written, Refusal>>,
-        unread: Option<Result<Text, Refusal>>,
-        read: Result<Text, Refusal>,
-    ) -> Saved {
-        let Reading { ground, harness, queued, .. } = state;
+impl State for Reading<'_> {
+    type Next = Saved;
+
+    fn next(self, Both(locked, Both(unread, read)): <Self::Asks as Request>::Answer) -> Saved {
+        let Reading { ground, harness, queued, .. } = self;
         let file = ground.kept(Kept::Settings);
         let opened = queued.zip(locked.zip(unread)).map(|(place, (lock, queue))| Locked::held(place, lock, queue));
         let (held, before) =
@@ -475,31 +475,34 @@ impl<'ground> Identified<'ground> {
                 let launch = Launch { agent: place.inner().clone(), directory: workspace };
                 Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
             }
-            Err(failure) => Saved::Rewriting(Locked::released(held).applied(Clearing { saved: Err(failure) })),
+            Err(failure) => Saved::Rewriting(Locked::released(held).take(Clearing { saved: Err(failure) })),
         }
     }
+}
 
-    fn identifying(
-        Identifying { ground, .. }: Identifying<'ground>,
-        answered: Result<Uid, Unanswered<Unidentified>>,
-    ) -> Identified<'ground> {
+impl<'ground> State for Identifying<'ground> {
+    type Next = Identified<'ground>;
+
+    fn next(self, answered: <Self::Asks as Request>::Answer) -> Identified<'ground> {
+        let Identifying { ground, .. } = self;
         let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
         let harness = user
             .map(|named| Given::new(Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS))));
         match harness {
-            Ok(path) => Identified::Locating(Settings::begun(ground, path)),
+            Ok(path) => {
+                let local = Read(ground.kept(Kept::Local).file());
+                Identified::Locating(Locating { local, ground, harness: path })
+            }
             Err(failure) => Identified::Ended(Ended(Err(failure))),
         }
     }
 }
 
-impl Hook for Stopping {
-    fn answered<'hook, A: Answerer>(
-        &'hook self,
-        ground: &'hook Ground,
-        tape: Tape<A>,
-    ) -> Played<Result<Reply, Failure>> {
-        Ingest::begun(ground, Persistence::File, Opening { stopping: self, ground }).driven(tape)
+impl<'ground> Edge<&'ground Ground> for Stopping {
+    type Next = Listing<Opening<'ground>>;
+
+    fn take(self, ground: &'ground Ground) -> Listing<Opening<'ground>> {
+        Ingest { persistence: Persistence::File, then: Opening { stopping: self, ground } }.take(ground)
     }
 }
 
@@ -529,8 +532,10 @@ impl Stopping {
     }
 }
 
-impl<'ground> Opening<'ground> {
-    fn opened(self, ingested: Result<Tally, Failure>) -> Ingested<'ground> {
+impl<'ground> Edge<Result<Tally, Failure>> for Opening<'ground> {
+    type Next = Ingested<'ground>;
+
+    fn take(self, ingested: Result<Tally, Failure>) -> Ingested<'ground> {
         let Opening { stopping, ground } = self;
         match (ingested, stopping.continuation.0) {
             (Err(failure), _continuing) => Ingested::Ended(Ended(Err(failure))),
@@ -553,22 +558,21 @@ impl<'ground> Opening<'ground> {
     }
 }
 
-impl<'ground> Measuring<'ground> {
-    fn gathering(
-        Gathering { stopping, ground, .. }: Gathering<'ground>,
-        finished: Result<Vec<TaskId>, Refusal>,
-        stored: Option<Result<Option<Body>, Refusal>>,
-        history: Result<Vec<Said>, Refusal>,
-        configured: Result<Text, Refusal>,
-        listed: Vec<Result<Vec<File>, Refusal>>,
+impl<'ground> State for Gathering<'ground> {
+    type Next = Gathered<'ground>;
+
+    fn next(
+        self,
+        Both(finished, Both(stored, Both(history, Both(configured, listed)))): <Self::Asks as Request>::Answer,
     ) -> Gathered<'ground> {
+        let Gathering { stopping, ground, .. } = self;
         match finished.map_err(Failure::Refused) {
             Ok(ended) => {
                 let local = Local::heard(configured);
                 let outputs = stopping.session.as_ref().map(|_session| Harness::outputs(listed));
                 let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
-                let said = stopping.said.clone().or(last);
+                let said = stopping.said.or(last);
                 let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(Output::tail).collect(),
@@ -583,15 +587,13 @@ impl<'ground> Measuring<'ground> {
             Err(failure) => Gathered::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn tailing(
-        state: Tailing<'ground>,
-        tails: Vec<Result<Tailed, Refusal>>,
-        overran: Result<Vec<Body>, Refusal>,
-        made: Result<Written, Refusal>,
-        planted: Result<Text, Refusal>,
-    ) -> Looked<Measuring<'ground>> {
-        let Tailing { outputs, stopped, stop, .. } = state;
+impl<'ground> State for Tailing<'ground> {
+    type Next = Looked<Measuring<'ground>>;
+
+    fn next(self, Both(tails, Both(overran, Both(made, planted))): <Self::Asks as Request>::Answer) -> Self::Next {
+        let Tailing { outputs, stopped, stop, .. } = self;
         let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
         let tasks = outputs.map(|listed| {
             let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
@@ -610,14 +612,19 @@ impl<'ground> Measuring<'ground> {
         match (made, said) {
             (Err(refused), _said) => Looked::Found(Measured::Ended(Ended(Err(Failure::Refused(refused))))),
             (Ok(_made), Some(last)) => {
-                let looking = Looking { scratch: &scratch, said: &last, history: &history, file: &file };
-                Grove::looked(looking, Tree::read(planted), measuring)
+                let looking =
+                    Looking { scratch: &scratch, said: &last, history: &history, file: &file, then: measuring };
+                looking.take(Tree::read(planted))
             }
             (Ok(_made), None) => Looked::Found(measuring.take(Answers::none())),
         }
     }
+}
 
-    fn measured(self, answers: Answers) -> Measured<'ground> {
+impl<'ground> Edge<Answers> for Measuring<'ground> {
+    type Next = Measured<'ground>;
+
+    fn take(self, answers: Answers) -> Measured<'ground> {
         let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
         let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
@@ -627,13 +634,13 @@ impl<'ground> Measuring<'ground> {
             None => Measured::Rewriting(stop.finished(None, Emitted::default())),
         }
     }
+}
 
-    fn locking(
-        state: Locking<'ground>,
-        locked: Result<Written, Refusal>,
-        read: Result<Text, Refusal>,
-    ) -> Measured<'ground> {
-        let Locking { stop, file, .. } = state;
+impl<'ground> State for Locking<'ground> {
+    type Next = Measured<'ground>;
+
+    fn next(self, Both(locked, read): <Self::Asks as Request>::Answer) -> Measured<'ground> {
+        let Locking { stop, file, .. } = self;
         let Taken { locked: held, queue: opened } = Locked::held(file, locked, read);
         let origin = stop.local.origin(|given| stop.ground.resolved(given));
         match (opened, origin) {
@@ -667,18 +674,24 @@ impl<'ground> Stop<'ground> {
 
     fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {
         let commits = vec![Commit::of(Overran::from(self.fresh))];
-        emitted.committed(commits).applied(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
+        emitted.committed(commits).take(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
     }
 }
 
-impl<'ground> Measuring<'ground> {
-    fn draining(state: Draining<'ground>, listed: Result<Vec<Listed>, Unanswered<JsonFailure>>) -> Settling<'ground> {
-        let Draining { stop, held, queue, .. } = state;
+impl<'ground> State for Draining<'ground> {
+    type Next = Settling<'ground>;
+
+    fn next(self, listed: <Self::Asks as Request>::Answer) -> Settling<'ground> {
+        let Draining { stop, held, queue, .. } = self;
         stop.settling(held, queue, listed.ignoring(Ignored::Undrained).unwrap_or_default())
     }
+}
 
-    fn settling(state: Settling<'ground>, kinds: Vec<Kind>, specs: Vec<Result<Text, Refusal>>) -> Rewriting<Finishing> {
-        let Settling { stop, held, queue, landed, .. } = state;
+impl State for Settling<'_> {
+    type Next = Rewriting<Finishing>;
+
+    fn next(self, Both(kinds, specs): <Self::Asks as Request>::Answer) -> Rewriting<Finishing> {
+        let Settling { stop, held, queue, landed, .. } = self;
         let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
         let drained = queue.clone().drained(&landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
         let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
@@ -690,8 +703,10 @@ impl<'ground> Measuring<'ground> {
     }
 }
 
-impl Finishing {
-    fn finished(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
+impl Edge<Applied> for Finishing {
+    type Next = Ended<Result<Reply, Failure>>;
+
+    fn take(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
         let Applied { queued, stored } = applied;
         let _rewritten = queued.ignoring(Ignored::Unrewritten);
         let _stored = stored.ignoring(Ignored::Unanswered);

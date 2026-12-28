@@ -16,7 +16,7 @@ use crate::named::{File, Row};
 use crate::transform::{Filing, Outputs, Transform};
 
 #[derive(Clone, Debug)]
-pub struct Cone {
+pub(crate) struct Cone {
     base: File,
     head: File,
     changed: File,

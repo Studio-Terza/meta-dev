@@ -3,7 +3,8 @@ use dispatch_ports::Ran;
 use gh_ports::{CommitSha, PullNumber, RunId};
 use git_ports::Checkout;
 use invariants::Ignoring;
-use machine::{Driven, Edge, Refusal, Unlock, Written};
+use machine::{Driven, Edge, Request, State, Unlock};
+use machine_derive::Asking;
 use reconcile::{Dispatch, Landed, Merge, Plan, Raised, Removal};
 use timer_ports::Wall;
 
@@ -371,8 +372,7 @@ impl Carrying {
     }
 }
 
-#[derive(machine_derive::State, Debug)]
-#[state(Next = K::Next, by = Unlocking::released)]
+#[derive(Asking, Debug)]
 pub struct Unlocking<K: Edge<Result<Reconciled, Failure>>>
 where
     K::Next: Driven,
@@ -383,13 +383,15 @@ where
     then: K,
 }
 
-impl<K: Edge<Result<Reconciled, Failure>>> Unlocking<K>
+impl<K: Edge<Result<Reconciled, Failure>>> State for Unlocking<K>
 where
     K::Next: Driven,
 {
-    fn released(state: Unlocking<K>, released: Option<Result<Written, Refusal>>) -> K::Next {
+    type Next = K::Next;
+
+    fn next(self, released: <Self::Asks as Request>::Answer) -> K::Next {
         let _released = released.and_then(|unlocked| unlocked.ignoring(Ignored::Unreleased));
-        state.then.take(state.reconciled)
+        self.then.take(self.reconciled)
     }
 }
 
