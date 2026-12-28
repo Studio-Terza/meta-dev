@@ -17,7 +17,7 @@ use crate::timed::Judged;
 use crate::transform::{Outputs, Transform};
 
 #[derive(Clone, Debug)]
-pub struct Budgets {
+pub(crate) struct Budgets {
     limits: File,
     metadata: File,
     timings: File,

@@ -5,8 +5,9 @@ use std::time::Duration;
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use machine::{
-    Absent, Answered, Append, Asked, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock, Make,
-    Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write, Written,
+    Absent, Answered, Append, Asked, Asking, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
+    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write,
+    Written,
 };
 use newtype::Wrapping;
 use newtype_derive::Newtype;
@@ -33,7 +34,7 @@ struct Answers {
 }
 
 #[derive(Debug)]
-struct Asking;
+struct Single;
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
@@ -109,26 +110,32 @@ impl Keyed<Shut, Named> for Opening {
     }
 }
 
-impl State for Asking {
+impl Asking for Single {
     type Asks = Read;
-    type Next = Ended<Result<Text, Refusal>>;
 
     fn asks(&self) -> Read {
         Read(File::new(Location::from("/w/a.txt")))
     }
+}
+
+impl State for Single {
+    type Next = Ended<Result<Text, Refusal>>;
 
     fn next(self, answer: Result<Text, Refusal>) -> Ended<Result<Text, Refusal>> {
         Ended(answer)
     }
 }
 
-impl State for Reading {
+impl Asking for Reading {
     type Asks = Vec<Read>;
-    type Next = Ended<Vec<Result<Text, Refusal>>>;
 
     fn asks(&self) -> Vec<Read> {
         self.0.clone()
     }
+}
+
+impl State for Reading {
+    type Next = Ended<Vec<Result<Text, Refusal>>>;
 
     fn next(self, answer: Vec<Result<Text, Refusal>>) -> Ended<Vec<Result<Text, Refusal>>> {
         Ended(answer)
@@ -298,7 +305,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let recorded = [answers.read.clone(), answers.gathered];
-    let idle = Asking.driven(Tape::new(at, recorded.as_slice()));
+    let idle = Single.driven(Tape::new(at, recorded.as_slice()));
     let nothing = Reading(Vec::new()).driven(Tape::new(at, recorded.as_slice()));
     let two = Reading(vec![Read(File::new(Location::from("/w/a.txt"))), Read(File::new(Location::from("/w/b.txt")))])
         .driven(Tape::new(at, recorded.get(1..).unwrap_or_default()));

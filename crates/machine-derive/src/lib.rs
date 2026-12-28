@@ -1,9 +1,9 @@
+use expand::asking::Asking;
 use expand::edge::Edge;
 use expand::machine::Keyed;
 use expand::patch::Patch;
 use expand::port::Request;
 use expand::state::Next;
-use expand::step::Step;
 use expand::{Expansion, Input};
 use proc_macro::TokenStream;
 
@@ -17,9 +17,9 @@ pub fn derive_keyed(input: TokenStream) -> TokenStream {
     Input::<Keyed>::derived(input.into()).into()
 }
 
-#[proc_macro_derive(State, attributes(state, asks))]
-pub fn derive_state(input: TokenStream) -> TokenStream {
-    Input::<Step>::derived(input.into()).into()
+#[proc_macro_derive(Asking, attributes(asks))]
+pub fn derive_asking(input: TokenStream) -> TokenStream {
+    Input::<Asking>::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Patch)]

@@ -3,16 +3,18 @@ use std::process::ExitCode;
 use console_ports::{Answer, Shown};
 use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
-use machine::{Answerer, Append, Driven, Ended, Played, Read, Refusal, Step, Tape, Write, Written};
-use machine_derive::State;
+use machine::{Append, Ended, Read, Request, State, Step, Write, Written};
+use machine_derive::Asking;
 use newtype::Wrapping;
 
 use crate::failure::Failure;
 use crate::mutants::{Census, Listed, Shards};
 use crate::named::{Count, File};
 
-#[derive(Clone, Debug)]
-pub struct Sweep {
+#[derive(Asking, Debug)]
+pub(crate) struct Sweep {
+    #[asks]
+    reads: Vec<Read>,
     workspace: File,
     count: Count,
     carried: File,
@@ -27,17 +29,8 @@ struct Swept {
     answer: Answer,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Step<Filing, Result<Answer, Failure>>, by = Sweep::listing)]
-struct Listing {
-    #[asks]
-    reads: Vec<Read>,
-    sweep: Sweep,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Step<Carrying, Result<Answer, Failure>>, by = Sweep::filing)]
-struct Filing {
+#[derive(Asking, Debug)]
+pub(crate) struct Filing {
     #[asks]
     write: Write,
     append: Append,
@@ -45,9 +38,8 @@ struct Filing {
     answer: Answer,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Step<Telling, Result<Answer, Failure>>, by = Sweep::carrying)]
-struct Carrying {
+#[derive(Asking, Debug)]
+pub(crate) struct Carrying {
     #[asks]
     write: Write,
     append: Append,
@@ -55,9 +47,8 @@ struct Carrying {
     answer: Answer,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Ended<Result<Answer, Failure>>, by = Sweep::telling)]
-struct Telling {
+#[derive(Asking, Debug)]
+pub(crate) struct Telling {
     #[asks]
     append: Append,
     sweep: Sweep,
@@ -68,15 +59,7 @@ impl Sweep {
     const SWEPT: &'static str = "mutants: every one of the workspace swept";
 
     pub(crate) fn new(workspace: File, count: Count, [carried, shards, output]: [File; 3]) -> Sweep {
-        Sweep { workspace, count, carried, shards, output }
-    }
-
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Listing { reads: File::reads(&self.inputs()), sweep: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 1] {
-        [self.workspace.clone()]
+        Sweep { reads: vec![Read(workspace.asked())], workspace, count, carried, shards, output }
     }
 
     fn swept([listed]: [Text; 1], count: Count) -> Result<Swept, Failure> {
@@ -90,22 +73,29 @@ impl Sweep {
         let answer = Answer::new(ExitCode::SUCCESS).showing(told).showing(counted);
         Ok(Swept { planned, output, answer })
     }
+}
 
-    fn listing(state: Listing, read: Vec<Result<Text, Refusal>>) -> Step<Filing, Result<Answer, Failure>> {
-        let Listing { sweep, .. } = state;
-        let count = sweep.count;
-        match File::texts(sweep.inputs(), read).and_then(|texts| Sweep::swept(texts, count)) {
+impl State for Sweep {
+    type Next = Step<Filing, Result<Answer, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Filing, Result<Answer, Failure>> {
+        let listed = File::texts([self.workspace.clone()], read);
+        match listed.and_then(|texts| Sweep::swept(texts, self.count)) {
             Ok(Swept { planned, output, answer }) => {
-                let write = Write(sweep.shards.asked(), planned);
-                let append = Append(sweep.output.asked(), output);
-                Step::Next(Filing { write, append, sweep, answer })
+                let write = Write(self.shards.asked(), planned);
+                let append = Append(self.output.asked(), output);
+                Step::Next(Filing { write, append, sweep: self, answer })
             }
             Err(failure) => Step::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn filing(state: Filing, written: Result<Written, Refusal>) -> Step<Carrying, Result<Answer, Failure>> {
-        let Filing { append, sweep, answer, .. } = state;
+impl State for Filing {
+    type Next = Step<Carrying, Result<Answer, Failure>>;
+
+    fn next(self, written: <Self::Asks as Request>::Answer) -> Step<Carrying, Result<Answer, Failure>> {
+        let Filing { append, sweep, answer, .. } = self;
         match written {
             Ok(Written) => {
                 let write = Write(sweep.carried.asked(), Text::new(String::new()));
@@ -114,17 +104,25 @@ impl Sweep {
             Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: sweep.shards, said }))),
         }
     }
+}
 
-    fn carrying(state: Carrying, written: Result<Written, Refusal>) -> Step<Telling, Result<Answer, Failure>> {
-        let Carrying { append, sweep, answer, .. } = state;
+impl State for Carrying {
+    type Next = Step<Telling, Result<Answer, Failure>>;
+
+    fn next(self, written: <Self::Asks as Request>::Answer) -> Step<Telling, Result<Answer, Failure>> {
+        let Carrying { append, sweep, answer, .. } = self;
         match written {
             Ok(Written) => Step::Next(Telling { append, sweep, answer }),
             Err(said) => Step::Ended(Ended(Err(Failure::Unwritable { path: sweep.carried, said }))),
         }
     }
+}
 
-    fn telling(state: Telling, appended: Result<Written, Refusal>) -> Ended<Result<Answer, Failure>> {
-        let Telling { sweep, answer, .. } = state;
+impl State for Telling {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, appended: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+        let Telling { sweep, answer, .. } = self;
         Ended(appended.map(|Written| answer).map_err(|said| Failure::Unwritable { path: sweep.output, said }))
     }
 }

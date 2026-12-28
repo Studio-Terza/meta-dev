@@ -1,5 +1,6 @@
 use std::process::ExitCode;
 
+use expand::asking::Asking;
 use expand::edge::Edge;
 use expand::machine::Keyed;
 use expand::newtype::{
@@ -10,7 +11,6 @@ use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::shaped::Shaped;
 use expand::state::Next;
-use expand::step::Step;
 use expand::store::{ColumnName, Columns, Entry, Statement};
 use expand::tree::Embedded;
 use expand::{Expansion, Input};
@@ -33,7 +33,7 @@ struct Derived {
     protocol: Vec<String>,
     edge: Vec<String>,
     keyed: Vec<String>,
-    step: Vec<String>,
+    asking: Vec<String>,
     patch: Vec<String>,
     next: Vec<String>,
     request: Vec<String>,
@@ -88,7 +88,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Input::<Protocol>::derived)))
         .chain(derived.edge.iter().map(|item| expanded("edge", item, Input::<Edge>::derived)))
         .chain(derived.keyed.iter().map(|item| expanded("keyed", item, Input::<Keyed>::derived)))
-        .chain(derived.step.iter().map(|item| expanded("step", item, Input::<Step>::derived)))
+        .chain(derived.asking.iter().map(|item| expanded("asking", item, Input::<Asking>::derived)))
         .chain(derived.patch.iter().map(|item| expanded("patch", item, Input::<Patch>::derived)))
         .chain(derived.next.iter().map(|item| expanded("next", item, Input::<Next>::derived)))
         .chain(derived.request.iter().map(|item| expanded("request", item, Input::<Request>::derived)))

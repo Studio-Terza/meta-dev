@@ -2,11 +2,14 @@ use timer_ports::Wall;
 
 use crate::asked::{Answered, Asked, Request};
 
-pub trait State: Sized {
+pub trait Asking: Sized {
     type Asks: Request;
-    type Next: Driven;
 
     fn asks(&self) -> Self::Asks;
+}
+
+pub trait State: Asking {
+    type Next: Driven;
 
     fn next(self, answer: <Self::Asks as Request>::Answer) -> Self::Next;
 }

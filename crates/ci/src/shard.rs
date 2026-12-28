@@ -4,8 +4,8 @@ use console_ports::Answer;
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message};
-use machine::{Answerer, Driven, Ended, Make, Played, Read, Refusal, Spawn, Spawned, Tape, Write, Written};
-use machine_derive::{Next, State};
+use machine::{Ended, Make, Read, Request, Spawn, State, Write, Written};
+use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
 use crate::failure::Failure;
@@ -19,8 +19,10 @@ pub(crate) enum Bearing {
     Sweep,
 }
 
-#[derive(Clone, Debug)]
-pub struct Shard {
+#[derive(Asking, Debug)]
+pub(crate) struct Shard {
+    #[asks]
+    reads: Vec<Read>,
     bearing: Bearing,
     shards: File,
     held: Count,
@@ -37,42 +39,31 @@ struct Running {
 }
 
 #[derive(Next, Debug)]
-enum Followed {
+pub(crate) enum Followed {
     Making(Making),
     Filing(Filing),
     Mutating(Mutating),
     Ended(Ended<Result<Answer, Failure>>),
 }
 
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Shard::making)]
-struct Making {
+#[derive(Asking, Debug)]
+pub(crate) struct Making {
     #[asks]
     make: Make,
     scope: Scope,
     running: Running,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Shard::reading)]
-struct Reading {
-    #[asks]
-    reads: Vec<Read>,
-    shard: Shard,
-}
-
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Shard::filing)]
-struct Filing {
+#[derive(Asking, Debug)]
+pub(crate) struct Filing {
     #[asks]
     write: Write,
     scope: Scope,
     running: Running,
 }
 
-#[derive(State, Debug)]
-#[state(Next = Followed, by = Shard::mutating)]
-struct Mutating {
+#[derive(Asking, Debug)]
+pub(crate) struct Mutating {
     #[asks]
     spawn: Spawn,
     running: Running,
@@ -90,15 +81,8 @@ impl Shard {
     const BORNE: &'static str = "mutants: the shard ran";
 
     pub(crate) fn new(bearing: Bearing, [shards, carried, output]: [File; 3], held: Count) -> Shard {
-        Shard { bearing, shards, held, carried, output }
-    }
-
-    pub(crate) fn played<A: Answerer>(self, tape: Tape<A>) -> Played<Result<Answer, Failure>> {
-        Reading { reads: File::reads(&self.inputs()), shard: self }.driven(tape)
-    }
-
-    fn inputs(&self) -> [File; 2] {
-        [self.shards.clone(), self.carried.clone()]
+        let reads = vec![Read(shards.asked()), Read(carried.asked())];
+        Shard { reads, bearing, shards, held, carried, output }
     }
 
     fn under(&self, done: &[Ran]) -> File {
@@ -135,22 +119,6 @@ impl Shard {
         }
     }
 
-    fn making(state: Making, made: Result<Written, Refusal>) -> Followed {
-        let Making { scope, running, .. } = state;
-        let Running { shard, scopes, carried, done } = running;
-        match made {
-            Ok(Written) => {
-                let caught = shard.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
-                let write = Write(caught.asked(), carried.clone());
-                Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
-            }
-            Err(said) => {
-                let path = shard.under(&done);
-                Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
-            }
-        }
-    }
-
     fn borne(&self, done: &[Ran]) -> Answer {
         let ran = done.iter().filter(|ran| ran.succeeded().is_some()).count();
         let said = format!("{}: {ran} of {} crates as asked", Shard::BORNE, done.len());
@@ -166,23 +134,51 @@ impl Shard {
         };
         Answer::new(code).showing(Annotation::new(level, Message::new(said)))
     }
+}
 
-    fn reading(state: Reading, read: Vec<Result<Text, Refusal>>) -> Followed {
-        let Reading { shard, .. } = state;
-        let held = shard.held;
-        let listed = File::texts(shard.inputs(), read).and_then(|[planned, carried]: [Text; 2]| {
+impl State for Shard {
+    type Next = Followed;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+        let held = self.held;
+        let files = [self.shards.clone(), self.carried.clone()];
+        let listed = File::texts(files, read).and_then(|[planned, carried]: [Text; 2]| {
             let shards = Shards::read(&planned)?;
             let scopes = shards.scopes(held).map(<[Scope]>::to_vec).ok_or(Failure::Unplanned(held))?;
             Ok((scopes, carried))
         });
         match listed {
-            Ok((scopes, carried)) => shard.following(&scopes, carried, Vec::new()),
+            Ok((scopes, carried)) => self.following(&scopes, carried, Vec::new()),
             Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
+}
 
-    fn filing(state: Filing, written: Result<Written, Refusal>) -> Followed {
-        let Filing { scope, running, .. } = state;
+impl State for Making {
+    type Next = Followed;
+
+    fn next(self, made: <Self::Asks as Request>::Answer) -> Followed {
+        let Making { scope, running, .. } = self;
+        let Running { shard, scopes, carried, done } = running;
+        match made {
+            Ok(Written) => {
+                let caught = shard.under(&done).joined(&File::new(Location::from(Shard::CAUGHT)));
+                let write = Write(caught.asked(), carried.clone());
+                Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
+            }
+            Err(said) => {
+                let path = shard.under(&done);
+                Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
+            }
+        }
+    }
+}
+
+impl State for Filing {
+    type Next = Followed;
+
+    fn next(self, written: <Self::Asks as Request>::Answer) -> Followed {
+        let Filing { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match written {
             Ok(Written) => {
@@ -195,9 +191,13 @@ impl Shard {
             }
         }
     }
+}
 
-    fn mutating(state: Mutating, spawned: Spawned) -> Followed {
-        let Mutating { running, .. } = state;
+impl State for Mutating {
+    type Next = Followed;
+
+    fn next(self, spawned: <Self::Asks as Request>::Answer) -> Followed {
+        let Mutating { running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match spawned.ran {
             Ok(ran) => shard.following(&scopes, carried, done.into_iter().chain([ran]).collect()),
