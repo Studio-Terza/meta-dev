@@ -5,9 +5,9 @@ use std::time::Duration;
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use machine::{
-    Absent, Answered, Append, Asked, Asking, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Parse, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unparsed, Unstored,
-    Word, Write, Written,
+    Absent, Answered, Append, Asked, Asking, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, FileOf, Keyed,
+    List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unparsed,
+    Unstored, Word, Write, Written,
 };
 use newtype::Wrapping;
 use newtype_derive::Newtype;
@@ -195,19 +195,26 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
 }
 
 #[test]
-fn a_parse_asks_for_its_file_and_hears_what_it_holds_or_the_file_with_why_not() -> Result<ExitCode, Failed> {
+fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
-    let file = File::from(&console_ports::Argument::new("/w/a.txt".into()));
-    let parse: Parse<Timeout> = Parse::from(file.clone());
+    let argument = console_ports::Argument::new("/w/a.txt".into());
+    let file = File::new(Location::from("/w/a.txt"));
+    let read: FileOf<Timeout> = FileOf::from(&argument);
+    let written: FileOf<u32> = FileOf::from(file.clone());
     Passed::all([
-        Passed::equal(&parse.clone().asked(at), &Asked::Read(File::new(Location::from("/w/a.txt")))),
-        Passed::equal(&parse.heard(&answers.spanned, at), &Ok(Timeout::new(3))),
+        Passed::equal(&read.clone().asked(at), &Asked::Read(file.clone())),
+        Passed::equal(&read.heard(&answers.spanned, at), &Ok(Timeout::new(3))),
         Passed::equal(
-            &parse.heard(&answers.missing, at),
+            &read.heard(&answers.missing, at),
             &Err(Unparsed::Refused { file: file.clone(), said: Refusal::Missing }),
         ),
-        Passed::equal(&parse.heard(&answers.read, at), &Err(Unparsed::Unread { file, said: json_ports::Unread })),
+        Passed::equal(
+            &read.heard(&answers.read, at),
+            &Err(Unparsed::Unread { file: file.clone(), said: json_ports::Unread }),
+        ),
+        Passed::equal(&written.write(&3), &Ok(Write(file.clone(), Text::new("3".to_owned())))),
+        Passed::equal(&written.append(&3), &Ok(Append(file, Text::new("3".to_owned())))),
     ])
 }
 

@@ -2,7 +2,7 @@ use file_ports::Location;
 use grammar::Grammar;
 use json_derive::Foreign;
 use json_ports::{Json, JsonFailure};
-use machine::{File, Parse};
+use machine::{File, FileOf};
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
@@ -70,14 +70,14 @@ impl Grammar for Outcomes {
 impl Outcomes {
     const LISTING: &'static str = "outcomes.json";
 
-    pub(crate) fn within(directory: &File) -> Parse<Outcomes> {
-        Parse::from(File::new(directory.inner().join(Outcomes::LISTING)))
+    pub(crate) fn within(directory: &File) -> FileOf<Outcomes> {
+        FileOf::from(File::new(directory.inner().join(Outcomes::LISTING)))
     }
 }
 
 impl Outcome {
-    pub(crate) fn log(&self, directory: &File) -> Parse<Log> {
-        Parse::from(File::new(directory.inner().join(&self.log_path)))
+    pub(crate) fn log(&self, directory: &File) -> FileOf<Log> {
+        FileOf::from(File::new(directory.inner().join(&self.log_path)))
     }
 
     pub(crate) fn ran(self, log: Log) -> Ran {
