@@ -87,23 +87,22 @@ fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
 
 #[test]
 fn a_diff_is_blamed_for_the_base_lines_each_of_its_hunks_changes() {
-    let blamed = |diff: &str| -> Result<Vec<String>, Unhexed> {
-        let (base, directory) = (BASE.parse()?, Location::from("/w"));
+    let blamed = |diff: &str| -> Result<Vec<Vec<String>>, Unread> {
+        let (git, base, directory) = (Git::of()?, BASE.parse()?, Location::from("/w"));
         let blames = Diff::read(diff).into_iter().flat_map(|read| read.blames(base, &directory));
-        Ok(blames.map(|blame| format!("{} {}", blame.path.display(), blame.range)).collect())
+        Ok(blames.map(|blame| git.spoken(&blame)).collect())
     };
-    let checked = || -> Result<(), Unhexed> {
+    let checked = || -> Result<(), Unread> {
+        let spoken = |range: &str, path: &str| {
+            ["git", "blame", "-l", "-s", "-L", range, BASE, "--", path].map(String::from).to_vec()
+        };
         assert_eq!(
             blamed(DIFF)?,
-            [
-                String::from("crates/one.rs 12,+7"),
-                String::from("crates/one.rs 40,+1"),
-                String::from("crates/two.rs 3,+1"),
-            ]
+            [spoken("12,+7", "crates/one.rs"), spoken("40,+1", "crates/one.rs"), spoken("3,+1", "crates/two.rs")]
         );
-        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<String>::new());
-        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<String>::new());
-        assert_eq!(blamed("")?, Vec::<String>::new());
+        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<Vec<String>>::new());
+        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<Vec<String>>::new());
+        assert_eq!(blamed("")?, Vec::<Vec<String>>::new());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -205,7 +204,7 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
 fn a_log_asks_for_one_commit_s_message_and_hears_the_details_it_cites() {
     let checked = || -> Result<(), Unread> {
         let git = Git::of()?;
-        let log = Log { commit: HEAD.parse()?, directory: Location::from("/w") };
+        let log = Log::new(HEAD.parse()?, Location::from("/w"));
         assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
         let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
         let heard = git.heard(&log, printed).map(|cites| cites.to_string());

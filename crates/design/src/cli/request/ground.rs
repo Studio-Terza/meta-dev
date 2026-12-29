@@ -13,7 +13,7 @@ use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
 
 use super::ignored::Ignored;
-use super::local::Local;
+use super::local::{Local, Origin};
 use super::place::{Given, Place};
 use super::typed::Typed;
 use crate::cli::failure::Failure;
@@ -119,9 +119,11 @@ impl Ground {
 
     pub fn typed(&self, given: &Given, local: &Local) -> Option<Typed> {
         let file = self.resolved(given);
-        let queue = local.queue.as_ref().map(|queue| self.resolved(queue));
-        let specs = local.specs.as_ref().map(|specs| self.resolved(specs));
-        let spec = specs.filter(|folder| file.parent().as_ref() == Some(folder)).and_then(|_folder| file.spec_file());
+        let queue = self.queue(local);
+        let spec = self
+            .specs(local)
+            .filter(|folder| file.parent().as_ref() == Some(folder))
+            .and_then(|_folder| file.spec_file());
         if file == self.kept(Kept::Local) {
             Some(Typed::Local)
         } else if queue.as_ref() == Some(&file) {
@@ -129,6 +131,26 @@ impl Ground {
         } else {
             spec.map(|_spec| Typed::Spec)
         }
+    }
+
+    pub fn origin(&self, local: &Local) -> Option<Origin> {
+        local.origin(&self.home)
+    }
+
+    pub fn merging(&self, local: &Local, cwd: Place, repository: Repository) -> Origin {
+        local.merging(&self.home, cwd, repository)
+    }
+
+    pub fn queue(&self, local: &Local) -> Option<Place> {
+        local.queue(&self.home)
+    }
+
+    pub fn specs(&self, local: &Local) -> Option<Place> {
+        local.specs(&self.home)
+    }
+
+    pub fn origined(&self, origin: &Origin) -> Given {
+        origin.rendered(&self.home)
     }
 
     pub fn listing(&self, transcripts: Transcripts) -> machine::List {

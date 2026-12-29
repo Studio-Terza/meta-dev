@@ -5,7 +5,7 @@ use git_ports::{Branch, CommitSha, Diff, Repository};
 use machine_derive::Request;
 
 use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, Listed, Open, Opened, Run, Viewed, Workflowed,
+    Attempted, Check, Closed, Compared, Described, Found, Head, Listed, Open, PullBody, Run, Viewed, Workflowed,
 };
 use crate::names::{PullNumber, RunId};
 
@@ -20,7 +20,6 @@ impl Gh {
     const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
                                   {ref(qualifiedName:$ref){target{oid}}}}";
     const QUICK: u32 = 60;
-    const WATCH: u32 = 20 * 60;
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -31,9 +30,9 @@ impl Gh {
     answer = json(Head),
 )]
 pub struct PullHead {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -44,22 +43,9 @@ pub struct PullHead {
     answer = json(Viewed),
 )]
 pub struct PullFiles {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", branch, Gh::REPO, repository, "--json", "number"),
-    timeout = Gh::QUICK,
-    answer = json(Opened),
-)]
-pub struct BranchPull {
-    pub branch: Branch,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -73,24 +59,8 @@ pub struct BranchPull {
     answer = json(Vec<Listed>),
 )]
 pub struct PullList {
-    pub repository: Repository,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words(
-        "api", "graphql", "-F", format!("owner={}", repository.owner()), "-F", format!("name={}", repository.name()),
-        "-f", format!("ref=refs/heads/{branch}"), "-f", format!("query={}", Gh::REMOTE),
-    ),
-    timeout = Gh::QUICK,
-    answer = json(Found),
-)]
-pub struct RemoteHead {
-    pub branch: Branch,
-    pub repository: Repository,
-    pub directory: Location,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -104,8 +74,8 @@ pub struct RemoteHead {
     answer = json(Found),
 )]
 pub struct MainHead {
-    pub repository: Repository,
-    pub directory: Location,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -119,8 +89,8 @@ pub struct MainHead {
     answer = json(Vec<Open>),
 )]
 pub struct OpenPulls {
-    pub repository: Repository,
-    pub directory: Location,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -134,8 +104,8 @@ pub struct OpenPulls {
     answer = json(Vec<Closed>),
 )]
 pub struct ClosedPulls {
-    pub repository: Repository,
-    pub directory: Location,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -149,16 +119,16 @@ pub struct ClosedPulls {
     answer = json(Vec<Workflowed>),
 )]
 pub struct RecentRuns {
-    pub repository: Repository,
-    pub directory: Location,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("run", "cancel", run, Gh::REPO, repository), timeout = Gh::QUICK, answer = ran)]
 pub struct RunCancel {
-    pub run: RunId,
-    pub repository: Repository,
-    pub directory: Location,
+    run: RunId,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -169,10 +139,10 @@ pub struct RunCancel {
     answer = ran,
 )]
 pub struct PullMerge {
-    pub pull: PullNumber,
-    pub head: CommitSha,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    head: CommitSha,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -183,17 +153,17 @@ pub struct PullMerge {
     answer = ran,
 )]
 pub struct BranchUpdate {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Gh::PROGRAM, words("pr", "diff", pull, Gh::REPO, repository), timeout = Gh::QUICK, answer = heard(Diff))]
 pub struct PullDiff {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -204,9 +174,9 @@ pub struct PullDiff {
     answer = json(Described),
 )]
 pub struct CheckedOutPull {
-    pub branch: Branch,
-    pub repository: Repository,
-    pub directory: Location,
+    branch: Branch,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -217,10 +187,10 @@ pub struct CheckedOutPull {
     answer = ran,
 )]
 pub struct BodyEdit {
-    pub pull: PullNumber,
-    pub body: String,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    body: PullBody,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -241,22 +211,9 @@ pub enum Compare {
     failed,
 )]
 pub struct ChecksList {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "checks", pull, Gh::REPO, repository, "--watch", "--fail-fast"),
-    timeout = Gh::WATCH,
-    answer = ran,
-)]
-pub struct ChecksWatch {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -267,9 +224,9 @@ pub struct ChecksWatch {
     answer = json(Vec<Run>),
 )]
 pub struct RunList {
-    pub commit: CommitSha,
-    pub repository: Repository,
-    pub directory: Location,
+    commit: CommitSha,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -280,10 +237,10 @@ pub struct RunList {
     answer = ran,
 )]
 pub struct MutantsDispatch {
-    pub branch: Branch,
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub directory: Location,
+    branch: Branch,
+    pull: PullNumber,
+    repository: Repository,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -298,6 +255,118 @@ pub struct RunAttempt {
     number: u32,
     repository: Repository,
     directory: Location,
+}
+
+impl PullHead {
+    #[must_use]
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullHead {
+        PullHead { pull, repository, directory }
+    }
+}
+
+impl PullFiles {
+    #[must_use]
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullFiles {
+        PullFiles { pull, repository, directory }
+    }
+}
+
+impl PullList {
+    #[must_use]
+    pub fn new(repository: Repository, directory: Location) -> PullList {
+        PullList { repository, directory }
+    }
+}
+
+impl MainHead {
+    #[must_use]
+    pub fn new(repository: Repository, directory: Location) -> MainHead {
+        MainHead { repository, directory }
+    }
+}
+
+impl OpenPulls {
+    #[must_use]
+    pub fn new(repository: Repository, directory: Location) -> OpenPulls {
+        OpenPulls { repository, directory }
+    }
+}
+
+impl ClosedPulls {
+    #[must_use]
+    pub fn new(repository: Repository, directory: Location) -> ClosedPulls {
+        ClosedPulls { repository, directory }
+    }
+}
+
+impl RecentRuns {
+    #[must_use]
+    pub fn new(repository: Repository, directory: Location) -> RecentRuns {
+        RecentRuns { repository, directory }
+    }
+}
+
+impl RunCancel {
+    #[must_use]
+    pub fn new(run: RunId, repository: Repository, directory: Location) -> RunCancel {
+        RunCancel { run, repository, directory }
+    }
+}
+
+impl PullMerge {
+    #[must_use]
+    pub fn new(pull: PullNumber, head: CommitSha, repository: Repository, directory: Location) -> PullMerge {
+        PullMerge { pull, head, repository, directory }
+    }
+}
+
+impl BranchUpdate {
+    #[must_use]
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> BranchUpdate {
+        BranchUpdate { pull, repository, directory }
+    }
+}
+
+impl PullDiff {
+    #[must_use]
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullDiff {
+        PullDiff { pull, repository, directory }
+    }
+}
+
+impl CheckedOutPull {
+    #[must_use]
+    pub fn new(branch: Branch, repository: Repository, directory: Location) -> CheckedOutPull {
+        CheckedOutPull { branch, repository, directory }
+    }
+}
+
+impl BodyEdit {
+    #[must_use]
+    pub fn new(pull: PullNumber, body: PullBody, repository: Repository, directory: Location) -> BodyEdit {
+        BodyEdit { pull, body, repository, directory }
+    }
+}
+
+impl ChecksList {
+    #[must_use]
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> ChecksList {
+        ChecksList { pull, repository, directory }
+    }
+}
+
+impl RunList {
+    #[must_use]
+    pub fn new(commit: CommitSha, repository: Repository, directory: Location) -> RunList {
+        RunList { commit, repository, directory }
+    }
+}
+
+impl MutantsDispatch {
+    #[must_use]
+    pub fn new(branch: Branch, pull: PullNumber, repository: Repository, directory: Location) -> MutantsDispatch {
+        MutantsDispatch { branch, pull, repository, directory }
+    }
 }
 
 impl Run {

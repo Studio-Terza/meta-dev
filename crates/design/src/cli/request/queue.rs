@@ -16,7 +16,7 @@ use toml_ports::Toml;
 use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
-use super::place::Given;
+use super::place::{Given, Place};
 use super::spec::{Entry, Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
@@ -249,9 +249,8 @@ impl Queue {
         directories.into_iter().collect()
     }
 
-    pub fn specs(&self, folder: &Given) -> Vec<Given> {
-        let files: BTreeSet<Given> = self.specs.keys().map(|cited| folder.spec(cited.project())).collect();
-        files.into_iter().collect()
+    pub fn specs(&self, folder: &Place) -> BTreeSet<Place> {
+        self.specs.keys().map(|cited| folder.joined(&Given::default().spec(cited.project()))).collect()
     }
 
     pub fn open(&self) -> Option<&Queue> {

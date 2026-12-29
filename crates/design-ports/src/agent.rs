@@ -37,15 +37,29 @@ pub enum Unlisted {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "launchctl", words("unload", agent.display()), timeout = 30, answer = ran)]
 pub struct AgentUnload {
-    pub agent: Location,
-    pub directory: Location,
+    agent: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "launchctl", words("load", "-w", agent.display()), timeout = 30, answer = ran)]
 pub struct AgentLoad {
-    pub agent: Location,
-    pub directory: Location,
+    agent: Location,
+    directory: Location,
+}
+
+impl AgentUnload {
+    #[must_use]
+    pub fn new(agent: Location, directory: Location) -> AgentUnload {
+        AgentUnload { agent, directory }
+    }
+}
+
+impl AgentLoad {
+    #[must_use]
+    pub fn new(agent: Location, directory: Location) -> AgentLoad {
+        AgentLoad { agent, directory }
+    }
 }
 
 impl Agent {

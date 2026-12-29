@@ -33,7 +33,7 @@ use super::tree::{Looked, Looking, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Origin, Place, Queue, Spec};
+use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Place, Queue, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -319,7 +319,7 @@ impl<'ground> Edge<&'ground Ground> for Installing {
 
     fn take(self, ground: &'ground Ground) -> Identified<'ground> {
         let Some(configured) = ground.harness() else {
-            let user = UserId { directory: ground.workspace().inner().clone() };
+            let user = UserId::new(ground.workspace().inner().clone());
             return Identified::Identifying(Identifying { user, ground });
         };
         let (local, harness) = (Read(ground.kept(Kept::Local).file()), ground.rendered(configured));
@@ -423,8 +423,8 @@ impl Edge<Applied> for Clearing {
     fn take(self, applied: Applied) -> Cleared {
         match self.saved.and_then(|launch| applied.queued.map(|()| launch)) {
             Ok(Launch { agent, directory }) => {
-                let unload = AgentUnload { agent: agent.clone(), directory: directory.clone() };
-                Cleared::Unloading(Unloading { unload, load: AgentLoad { agent, directory } })
+                let unload = AgentUnload::new(agent.clone(), directory.clone());
+                Cleared::Unloading(Unloading { unload, load: AgentLoad::new(agent, directory) })
             }
             Err(failure) => Cleared::Ended(Ended(Err(failure))),
         }
@@ -436,7 +436,7 @@ impl<'ground> State for Locating<'ground> {
 
     fn next(self, read: <Self::Asks as Request>::Answer) -> Reading<'ground> {
         let Locating { ground, harness, .. } = self;
-        let queued = Local::heard(read).queue.map(|file| ground.resolved(&file));
+        let queued = ground.queue(&Local::heard(read));
         let (lock, queue) =
             (queued.as_ref().map(|file| Lock(file.file())), queued.as_ref().map(|file| Read(file.file())));
         Reading { lock, queue, read: Read(ground.kept(Kept::Settings).file()), ground, harness, queued }
@@ -627,7 +627,7 @@ impl<'ground> Edge<Answers> for Measuring<'ground> {
     fn take(self, answers: Answers) -> Measured<'ground> {
         let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
         let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
-        let queued = local.queue.as_ref().filter(|_queued| halt == Halt::Stalled).map(|file| ground.resolved(file));
+        let queued = ground.queue(&local).filter(|_queued| halt == Halt::Stalled);
         let stop = Stop { ground, local, owners, said, fresh, lines };
         match queued {
             Some(file) => Measured::Locking(Locking { lock: Lock(file.file()), read: Read(file.file()), stop, file }),
@@ -642,15 +642,9 @@ impl<'ground> State for Locking<'ground> {
     fn next(self, Both(locked, read): <Self::Asks as Request>::Answer) -> Measured<'ground> {
         let Locking { stop, file, .. } = self;
         let Taken { locked: held, queue: opened } = Locked::held(file, locked, read);
-        let origin = stop.local.origin(|given| stop.ground.resolved(given));
-        match (opened, origin) {
-            (Ok(queue), Some(Origin { checkout, repository })) if queue.open().is_some() => {
-                Measured::Draining(Draining {
-                    listed: PullList { repository, directory: checkout.inner().clone() },
-                    stop,
-                    held,
-                    queue,
-                })
+        match (opened, stop.ground.origin(&stop.local)) {
+            (Ok(queue), Some(origin)) if queue.open().is_some() => {
+                Measured::Draining(Draining { listed: origin.listed(), stop, held, queue })
             }
             (Ok(queue), None) => Measured::Settling(stop.settling(held, queue, Vec::new())),
             (Err(unread), _) => {
@@ -664,12 +658,9 @@ impl<'ground> State for Locking<'ground> {
 impl<'ground> Stop<'ground> {
     fn settling(self, held: Locked, queue: Queue, landed: Vec<Listed>) -> Settling<'ground> {
         let stats = queue.directories().iter().map(|directory| Stat(self.ground.resolved(directory).file())).collect();
-        let specs = self.specs(&queue).iter().map(|spec| Read(self.ground.resolved(spec).file())).collect();
+        let folder = self.ground.specs(&self.local);
+        let specs = folder.map_or_default(|specs| queue.specs(&specs).iter().map(|spec| Read(spec.file())).collect());
         Settling { stats, specs, stop: self, held, queue, landed }
-    }
-
-    fn specs(&self, queue: &Queue) -> Vec<Given> {
-        self.local.specs.as_ref().map_or_default(|folder| queue.specs(folder))
     }
 
     fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {

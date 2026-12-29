@@ -1,17 +1,15 @@
 use console_ports::Shown;
-use file_ports::Location;
 use gh_ports::{
     Attempted, CheckName, ChecksList, PullFiles, PullHead, PullNumber, Repository, RunAttempt, RunList, Viewed,
 };
 use machine::{Edge, Ended, Read, Request, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
 
 use super::super::super::Ground;
 use super::super::super::emit::{Applying, Patched};
 use super::super::reply::{Concluding, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Local, Missed, Place, Queue, Target};
+use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Local, Missed, Origin, Place, Queue, Target};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -27,17 +25,16 @@ pub enum Gate {
 
 #[derive(Debug)]
 pub struct Merge<'ground> {
-    pub pull: PullNumber,
-    pub repository: Repository,
-    pub ground: &'ground Ground,
-    pub cwd: Place,
+    pull: PullNumber,
+    repository: Repository,
+    ground: &'ground Ground,
+    cwd: Place,
 }
 
 #[derive(Clone, Debug)]
 struct Merging {
     pull: PullNumber,
-    repository: Repository,
-    directory: Location,
+    origin: Origin,
     specs: Option<Place>,
     queue: Option<Place>,
     from: Given,
@@ -115,17 +112,20 @@ pub struct Reading {
     barred: Barred,
 }
 
+impl<'ground> Merge<'ground> {
+    pub fn new(pull: PullNumber, repository: Repository, ground: &'ground Ground, cwd: Place) -> Merge<'ground> {
+        Merge { pull, repository, ground, cwd }
+    }
+}
+
 impl Edge<Local> for Merge<'_> {
     type Next = Heading;
 
     fn take(self, local: Local) -> Heading {
         let Merge { pull, repository, ground, cwd } = self;
-        let checkout = local.checkout.map_or(cwd, |given| ground.resolved(&given));
-        let specs = local.specs.map(|given| ground.resolved(&given));
-        let queue = local.queue.map(|given| ground.resolved(&given));
-        let (from, directory) = (ground.rendered(&checkout), checkout.inner().clone());
-        let head = PullHead { pull, repository: repository.clone(), directory: directory.clone() };
-        Heading { head, merging: Merging { pull, repository, directory, specs, queue, from } }
+        let origin = ground.merging(&local, cwd, repository);
+        let (specs, queue, from) = (ground.specs(&local), ground.queue(&local), ground.origined(&origin));
+        Heading { head: origin.head(pull), merging: Merging { pull, origin, specs, queue, from } }
     }
 }
 
@@ -135,14 +135,7 @@ impl State for Heading {
     fn next(self, headed: <Self::Asks as Request>::Answer) -> Gate {
         let Heading { merging, .. } = self;
         match headed {
-            Ok(head) => {
-                let runs = RunList {
-                    commit: head.head(),
-                    repository: merging.repository.clone(),
-                    directory: merging.directory.clone(),
-                };
-                Gate::Listing(Listing { runs, merging })
-            }
+            Ok(head) => Gate::Listing(Listing { runs: merging.origin.runs(head.head()), merging }),
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Head }),
         }
     }
@@ -154,11 +147,7 @@ impl State for Listing {
     fn next(self, listed: <Self::Asks as Request>::Answer) -> Gate {
         let Listing { merging, .. } = self;
         match listed {
-            Ok(runs) => {
-                let attempts: Vec<RunAttempt> =
-                    runs.iter().flat_map(|run| run.earlier(&merging.repository, &merging.directory)).collect();
-                Gate::attempts(&attempts, merging)
-            }
+            Ok(runs) => Gate::attempts(&merging.origin.earlier(&runs), merging),
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Runs }),
         }
     }
@@ -183,14 +172,7 @@ impl State for Viewing {
     fn next(self, answered: <Self::Asks as Request>::Answer) -> Gate {
         let Viewing { merging, .. } = self;
         match answered {
-            Ok(viewed) => {
-                let checks = ChecksList {
-                    pull: merging.pull,
-                    repository: merging.repository.clone(),
-                    directory: merging.directory.clone(),
-                };
-                Gate::Checking(Checking { checks, merging, viewed })
-            }
+            Ok(viewed) => Gate::Checking(Checking { checks: merging.origin.checks(merging.pull), merging, viewed }),
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Files }),
         }
     }
@@ -234,11 +216,7 @@ impl State for Reading {
 
 impl Gate {
     fn attempts(attempts: &[RunAttempt], merging: Merging) -> Gate {
-        let files = PullFiles {
-            pull: merging.pull,
-            repository: merging.repository.clone(),
-            directory: merging.directory.clone(),
-        };
+        let files = merging.origin.files(merging.pull);
         attempts.split_first().map_or(Gate::Viewing(Viewing { files, merging: merging.clone() }), |(attempt, rest)| {
             Gate::Attempting(Attempting { attempt: attempt.clone(), rest: rest.to_vec(), merging })
         })

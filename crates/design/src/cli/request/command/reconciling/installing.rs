@@ -77,7 +77,7 @@ where
         let Queuing { reconciles, planned } = self;
         let Site { scratch, workspace } = reconciles.installs.clone();
         let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
-        let fetch = Fetch { directory: reconciles.origin.checkout.inner().clone() };
+        let fetch = reconciles.origin.fetch();
         Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }
     }
 }
@@ -88,10 +88,6 @@ where
 {
     fn failed(self, unmade: Unmade) -> Boxed<Unlocking<K>> {
         Boxed::new(self.reconciles.installed(self.planned, Err(unmade)))
-    }
-
-    fn repository(&self) -> Location {
-        self.reconciles.origin.checkout.inner().clone()
     }
 }
 
@@ -159,7 +155,7 @@ where
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Installer::ran(fetched, InstallStep::Fetch)) {
             Ok(_printed) => {
-                let add = WorktreeAdd { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
+                let add = steps.reconciles.origin.adding(&steps.checkout);
                 Fetched::Adding(Boxed::new(Adding { add, steps }))
             }
             Err(unmade) => Fetched::Done(steps.failed(unmade)),
@@ -178,7 +174,7 @@ where
         match Installer::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
                 let package = Location::from(Installer::PACKAGE);
-                let install = Install { package, head: steps.head, directory: steps.checkout.inner().clone() };
+                let install = Install::new(package, steps.head, steps.checkout.inner().clone());
                 Added::Building(Boxed::new(Building { install, steps }))
             }
             Err(unmade) => Added::Done(steps.failed(unmade)),
@@ -194,8 +190,7 @@ where
 
     fn next(self, built: <Self::Asks as Request>::Answer) -> Cleaning<K> {
         let steps = self.steps;
-        let removal =
-            WorktreeRemove::Forced { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
+        let removal = steps.reconciles.origin.removing(&steps.checkout);
         Cleaning { removal, built: Installer::ran(built, InstallStep::Build), steps }
     }
 }
@@ -210,7 +205,7 @@ where
         let Cleaning { built, steps, .. } = self;
         match built.and(Installer::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
-                let hooks = HookInstall { directory: steps.workspace.inner().clone() };
+                let hooks = HookInstall::new(steps.workspace.inner().clone());
                 Cleaned::Hooking(Boxed::new(Hooking { hooks, steps }))
             }
             Err(unmade) => Cleaned::Done(steps.failed(unmade)),

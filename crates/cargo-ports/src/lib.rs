@@ -12,7 +12,14 @@ use machine_derive::Request;
     answer = ran,
 )]
 pub struct Install {
-    pub package: Location,
-    pub head: CommitSha,
-    pub directory: Location,
+    package: Location,
+    head: CommitSha,
+    directory: Location,
+}
+
+impl Install {
+    #[must_use]
+    pub fn new(package: Location, head: CommitSha, directory: Location) -> Install {
+        Install { package, head, directory }
+    }
 }

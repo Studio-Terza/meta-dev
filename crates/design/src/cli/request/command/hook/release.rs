@@ -67,7 +67,7 @@ impl<'ground> Edge<&'ground Ground> for Used {
             Tool::Bash(input) => {
                 let places = input.pushed(ground, &ground.resolved(self.directory()));
                 let Some(pull) = input.merged(ground) else {
-                    let pushes = Pushes { places, then: Merging { ground, merged: None } };
+                    let pushes = Pushes::new(places, Merging { ground, merged: None });
                     return Using::Pushing(Boxed::new(pushes.take(Respelled::default())));
                 };
                 Using::Opening(Opening { local, places, ground, pull })
@@ -84,10 +84,11 @@ impl<'ground> Edge<&'ground Ground> for Used {
 impl Edge<Respelled> for Merging<'_> {
     type Next = Started;
 
-    fn take(self, Respelled(pulls): Respelled) -> Started {
+    fn take(self, respelled: Respelled) -> Started {
         let Merging { ground, merged } = self;
-        let pushed = pulls.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled);
-        let Some(Merged { pull, local }) = merged else { return Started::Ended(Ended(Ok(Reply::Pass(pushed)))) };
+        let Some(Merged { pull, local }) = merged else {
+            return Started::Ended(Ended(Ok(Reply::Pass(respelled.outcome()))));
+        };
         let (persistence, merges) = (Persistence::File, Merges::Withheld);
         let reconcile = Reconcile { local, persistence, merges, then: Released(pull) };
         Started::Reconciling(Boxed::new(reconcile.take(ground)))
@@ -162,6 +163,6 @@ impl<'ground> State for Opening<'ground> {
     fn next(self, read: <Self::Asks as Request>::Answer) -> Pushing<Merging<'ground>> {
         let Opening { places, ground, pull, .. } = self;
         let merged = Some(Merged { pull, local: Local::heard(read) });
-        Pushes { places, then: Merging { ground, merged } }.take(Respelled::default())
+        Pushes::new(places, Merging { ground, merged }).take(Respelled::default())
     }
 }

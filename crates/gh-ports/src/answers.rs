@@ -52,11 +52,6 @@ pub enum PullState {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Opened {
-    number: NonZeroU32,
-}
-
-#[derive(Debug, serde::Deserialize)]
 pub struct Listed {
     number: PullNumber,
     state: PullState,
@@ -154,7 +149,7 @@ pub struct Described {
     body: PullBody,
 }
 
-#[derive(Newtype, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Newtype, Display, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct PullBody(String);
 
@@ -329,13 +324,6 @@ impl Head {
     #[must_use]
     pub fn head(self) -> CommitSha {
         self.head
-    }
-}
-
-impl Opened {
-    #[must_use]
-    pub fn pull(self) -> PullNumber {
-        PullNumber::new(self.number)
     }
 }
 

@@ -139,8 +139,7 @@ impl State for Surveying {
         let Surveying { workspace, home, day, .. } = self;
         let List(own) = workspace;
         let configured = Local::heard(local);
-        let origin = configured.origin(|given| home.joined(given));
-        let then = Tallying { day, specs: configured.specs.map(|folder| home.joined(&folder)), origin };
+        let then = Tallying { day, specs: configured.specs(&home), origin: configured.origin(&home) };
         match listed {
             Ok(projects) => {
                 let surveys: Vec<Survey> = projects
@@ -164,14 +163,8 @@ impl Edge<Result<Tally, Failure>> for Tallying {
         let Tallying { day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: origin.clone().map(|Origin { checkout, repository }| PullList {
-                    repository,
-                    directory: checkout.inner().clone(),
-                }),
-                runs: origin.map(|Origin { checkout, repository }| RecentRuns {
-                    repository,
-                    directory: checkout.inner().clone(),
-                }),
+                listed: origin.as_ref().map(Origin::listed),
+                runs: origin.as_ref().map(Origin::recent),
                 day,
                 specs,
             }),

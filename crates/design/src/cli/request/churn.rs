@@ -3,13 +3,13 @@ use std::convert::Infallible;
 
 use cites::Cites;
 use dispatch_ports::Unanswered;
-use file_ports::Location;
 use gh_ports::{CommitSha, Diff, PullNumber};
 use git_ports::{Blame, Blamed, Log};
 use invariants::Ignoring;
 
 use super::bars::Barred;
 use super::ignored::Ignored;
+use super::local::Origin;
 use super::queue::{Churned, Detail, Queue};
 
 #[derive(Debug)]
@@ -61,7 +61,7 @@ impl Measuring {
         diffed: Vec<Diffed>,
         queue: &Queue,
         main: Option<CommitSha>,
-        directory: &Location,
+        origin: &Origin,
     ) -> Measuring {
         let open = |pull: PullNumber| {
             let cited = barred.iter().find(|bars| bars.pull() == pull).map_or_default(Barred::cited);
@@ -79,7 +79,7 @@ impl Measuring {
             measured
                 .into_iter()
                 .flat_map(|Measured { pull, diff, .. }| {
-                    diff.blames(base, directory).map(move |blame| Asked { pull, blame })
+                    origin.blames(diff, base).into_iter().map(move |blame| Asked { pull, blame })
                 })
                 .collect()
         });
@@ -103,14 +103,20 @@ impl Measuring {
 }
 
 impl Traced {
-    pub fn logs(&self, directory: &Location) -> Vec<Log> {
-        let shas: BTreeSet<CommitSha> = self.changed.iter().map(|line| line.last).collect();
-        shas.into_iter().map(|commit| Log { commit, directory: directory.clone() }).collect()
+    fn commits(&self) -> BTreeSet<CommitSha> {
+        self.changed.iter().map(|line| line.last).collect()
     }
 
-    pub fn churned(self, logs: &[Log], logged: Vec<Result<Cites, Unanswered<Infallible>>>) -> Vec<Churned> {
-        let read =
-            logs.iter().zip(logged).filter_map(|(log, heard)| Some((log.commit, heard.ignoring(Ignored::Unblamed)?)));
+    pub fn logs(&self, origin: &Origin) -> Vec<Log> {
+        self.commits().into_iter().map(|commit| origin.log(commit)).collect()
+    }
+
+    pub fn churned(self, logged: Vec<Result<Cites, Unanswered<Infallible>>>) -> Vec<Churned> {
+        let read = self
+            .commits()
+            .into_iter()
+            .zip(logged)
+            .filter_map(|(commit, heard)| Some((commit, heard.ignoring(Ignored::Unblamed)?)));
         let cited: BTreeSet<Citing> = read
             .flat_map(|(commit, cites)| {
                 cites.details().map(|area| Citing { commit, area: area.clone() }).collect::<Vec<Citing>>()

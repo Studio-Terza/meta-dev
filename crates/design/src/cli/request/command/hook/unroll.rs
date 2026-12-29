@@ -173,7 +173,7 @@ impl<'ground> State for Probing<'ground> {
             Verdict::Merging(pull, repository) => {
                 let Judging { ground, cwd, .. } = judged;
                 let local = Read(ground.kept(Kept::Local).file());
-                Probed::Locating(Locating { local, merge: Merge { pull, repository, ground, cwd } })
+                Probed::Locating(Locating { local, merge: Merge::new(pull, repository, ground, cwd) })
             }
         }
     }
