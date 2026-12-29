@@ -2,8 +2,9 @@ use std::process::{Command, ExitCode};
 
 use test_failure::Failed;
 
-const ASKED: [&[&str]; 8] = [
+const ASKED: [&[&str]; 9] = [
     &[],
+    &["tests"],
     &["tests/.sample"],
     &["tests/.sample", "Hub"],
     &["tests/.sample", "Lent"],

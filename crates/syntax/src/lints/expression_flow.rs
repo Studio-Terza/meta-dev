@@ -1,19 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
-use pipeline::{Gathered, Measure};
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{
-    Assign, Binary, Block, Constant, Constness, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro,
-    Mutability, Name, PatternKind,
+    Assign, Binary, Block, Constant, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro, Mutability,
+    Name, PatternKind,
 };
 
 #[derive(Debug, Default)]
 pub(crate) struct ExpressionFlow {
-    found: Gathered<Found>,
+    found: Vec<Found>,
     scopes: Vec<Locals>,
 }
 
@@ -25,8 +25,8 @@ struct Locals {
 
 impl ExpressionFlow {
     const WRITING_MACROS: [&'static str; 2] = ["write", "writeln"];
-    const LOOP_FIX: &'static str = "drive an iterator with combinators, const fns excepted";
-    const FOR_FIX: &'static str = "drive the iterator with combinators, const fns excepted";
+    const LOOP_FIX: &'static str = "drive an iterator with combinators";
+    const FOR_FIX: &'static str = "drive the iterator with combinators";
     const ASSIGN_FIX: &'static str = "build the value in one expression or give its type an updater method";
 
     fn touched(&mut self, name: Option<String>) {
@@ -77,8 +77,7 @@ impl Hooks for ExpressionFlow {
     }
 
     fn function(&mut self, function: Function<'_>) -> Descent {
-        let runtime = Some(function.signature().constness()).filter(|constness| *constness == Constness::Runtime);
-        let scanned = function.body().and(runtime);
+        let scanned = function.body();
         self.scopes.joining(Vec::from_iter(scanned.map(|_| Locals::default())));
         Descent::from(scanned)
     }
@@ -93,7 +92,7 @@ impl Hooks for ExpressionFlow {
                 "a mutable binding is borrowed as &mut or has methods called on it",
             )
         });
-        self.found.gathering(found.collect());
+        self.found.joining(found.collect());
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
@@ -116,7 +115,7 @@ impl Hooks for ExpressionFlow {
                 )
             })
             .collect();
-        self.found.gathering(found);
+        self.found.joining(found);
         Descent::Into
     }
 
@@ -128,7 +127,7 @@ impl Hooks for ExpressionFlow {
                 "use then_some, filter, or an else branch that produces the value",
             )
         });
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -138,21 +137,21 @@ impl Hooks for ExpressionFlow {
             Looping::For => ("for loop", ExpressionFlow::FOR_FIX),
             Looping::While => ("while loop", ExpressionFlow::LOOP_FIX),
         };
-        self.found.gathering(vec![Found::at(looped.line(), problem, fix)]);
+        self.found.joining(vec![Found::at(looped.line(), problem, fix)]);
         Descent::Into
     }
 
     fn assign(&mut self, expr: Assign<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target());
         let found = local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
     fn binary(&mut self, expr: Binary<'_>) -> Descent {
         let local = ExpressionFlow::assigned_local(expr.target()).and(expr.compound());
         let found = local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

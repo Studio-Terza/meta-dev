@@ -1,37 +1,134 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
 
-use design_messages::{Branching, Headed, PullDetail, PullId, PullRow, Standing};
+use cites::{Cites, PullNumber};
 use file_ports::Location;
-use gh_ports::{Workflow, Workflowed};
-use grammar::shell::{Directory, Plain, Reach};
+use gh_ports::{HeadName, PullState, Workflow};
+use grammar::shell::{Act, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::{Guarded, Newtype, Wrapping};
+use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
 use pipeline::{Measure, Stepping, Walk};
-use transcript_ports::{Instant, Trigger};
+use port_derive::Op;
+use store_derive::{Columns, Statement};
+use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
+use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
 use crate::cli::Count;
-use crate::cli::request::Given;
-use crate::cli::request::cited::{Detail, DetailNumber, Project};
+use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::spec::{Entry, Lane, Spec, Status};
+use crate::cli::request::spec::{Lane, Spec};
+
+#[derive(Debug, Columns)]
+struct Branching {
+    place: WorkingDirectory,
+    at: Instant,
+    target: Body,
+}
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  c.place AS "place!",
+  c.at,
+  t.target AS "target!"
+FROM
+  tool_uses t
+  JOIN calls c ON c.message = t.message
+WHERE
+  t.name = 'Bash'
+  AND c.place IS NOT NULL
+  AND (
+    t.target LIKE '%worktree add%'
+    OR t.target LIKE '%switch -%'
+    OR t.target LIKE '%checkout -%'
+  )
+ORDER BY
+  c.at
+"#,
+    Row = Branching
+)]
+struct AllBranchings;
+
+#[derive(Clone, Copy, Debug, Op)]
+pub struct Sightings;
+
+#[derive(Debug, Columns)]
+struct PullRow {
+    number: PullNumber,
+    branch: HeadName,
+    state: PullState,
+}
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  number,
+  branch,
+  state
+FROM
+  pulls
+ORDER BY
+  number
+"#,
+    Row = PullRow
+)]
+struct AllPulls;
+
+#[derive(Clone, Copy, Debug, Op)]
+pub struct Pulls;
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+INSERT INTO
+  pulls (number, branch, state)
+VALUES
+  (?1, ?2, ?3)
+ON CONFLICT (number) DO UPDATE
+SET
+  state = excluded.state
+WHERE
+  state != excluded.state
+"#
+)]
+struct PulledRow<'pulled> {
+    number: PullNumber,
+    branch: &'pulled HeadName,
+    state: PullState,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Pulled {
+    number: PullNumber,
+    state: PullState,
+    #[serde(rename = "headRefName")]
+    branch: HeadName,
+    body: Cites,
+}
+
+#[derive(Debug, Op)]
+pub struct Worked(Vec<Pulled>);
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Gated {
+    #[serde(rename = "workflowName")]
+    workflow: Workflow,
+    #[serde(rename = "headBranch")]
+    branch: HeadName,
+    attempt: Count,
+}
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum Value {
-    Feature(Featured),
-    Unpulled(Headed),
+    Feature { pull: PullNumber, details: Vec<Laned> },
+    Unpulled(HeadName),
     Discussion,
     Overhead,
     OwnGoal(Goal),
-}
-
-#[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Featured {
-    pull: PullId,
-    details: Vec<Laned>,
 }
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,14 +149,14 @@ pub enum Laning {
 #[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum Goal {
-    ClosedPull(PullId),
+    ClosedPull(PullNumber),
     Restart,
 }
 
 #[derive(Debug)]
-struct Sighting {
+pub struct Sighting {
     root: Location,
-    branch: Headed,
+    branch: HeadName,
     at: Instant,
 }
 
@@ -79,56 +176,84 @@ impl Stepping for Stepped {
 
 #[derive(Debug)]
 struct Pull {
-    number: PullId,
-    state: Standing,
+    number: PullNumber,
+    state: PullState,
     details: Vec<Detail>,
 }
 
 #[derive(Debug)]
+pub struct Opened(Vec<PullRow>);
+
+#[derive(Debug)]
 pub struct Worktrees {
     sightings: Vec<Sighting>,
-    pulls: BTreeMap<Headed, Pull>,
+    pulls: BTreeMap<HeadName, Pull>,
+}
+
+impl Query for Sightings {
+    type Rows = Vec<Sighting>;
+
+    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Sighting>, StoreFailure> {
+        Ok(statements.rows(AllBranchings.prepared())?.iter().flat_map(Sighting::of).collect())
+    }
+}
+
+impl Query for Pulls {
+    type Rows = Opened;
+
+    fn rows(self, statements: &mut impl Fetches) -> Result<Opened, StoreFailure> {
+        statements.rows(AllPulls.prepared()).map(Opened)
+    }
+}
+
+impl From<Vec<Pulled>> for Worked {
+    fn from(pulls: Vec<Pulled>) -> Worked {
+        Worked(pulls)
+    }
+}
+
+impl Batch for Worked {
+    type Failure = StoreFailure;
+
+    type Done = Written;
+
+    fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
+        let pulled = self.0.iter().map(|Pulled { number, state, branch, .. }| {
+            PulledRow { number: *number, branch, state: *state }.prepared()
+        });
+        statements.written(pulled.chain(self.0.iter().flat_map(|pull| pull.body.filed(pull.number))))
+    }
 }
 
 impl Worktrees {
-    pub fn of(branchings: &[Branching], pulls: &[PullRow], details: &[PullDetail]) -> Worktrees {
-        let sightings = branchings.iter().flat_map(Sighting::of).collect();
-        let cited: BTreeMap<PullId, Vec<Detail>> = BTreeMap::total(details.iter().map(|row| {
-            let project = Project::try_new(row.project().inner().clone()).ignoring(Ignored::Unclassed);
-            let number = u32::try_from(*row.detail().inner()).ignoring(Ignored::Unclassed);
-            let id = number.and_then(NonZeroU32::new).map(DetailNumber::new);
-            let detail = project.zip(id).map(|(named, numbered)| Detail::new(named, numbered));
-            BTreeMap::from([(row.pull(), detail.into_iter().collect())])
-        }));
-        let pulled = pulls.iter().map(|row| {
-            let named = cited.get(&row.number()).cloned().unwrap_or_default();
-            (row.branch().clone(), Pull { number: row.number(), state: row.state(), details: named })
+    pub fn of(sightings: Vec<Sighting>, opened: Opened, cited: &BTreeMap<PullNumber, Vec<Detail>>) -> Worktrees {
+        let pulls = opened.0.into_iter().map(|PullRow { number, branch, state }| {
+            (branch, Pull { number, state, details: cited.get(&number).cloned().unwrap_or_default() })
         });
-        Worktrees { sightings, pulls: pulled.collect() }
+        Worktrees { sightings, pulls: pulls.collect() }
     }
 
-    pub fn ran(&self, runs: &[Workflowed]) -> BTreeMap<PullId, Count> {
-        BTreeMap::total(runs.iter().filter(|run| run.workflow() == Workflow::Ci).filter_map(|run| {
-            let pull = self.pulls.get(&Headed::new(run.branch().as_ref().to_owned()))?;
-            let attempts = usize::try_from(run.attempt().get()).ignoring(Ignored::Unsized)?;
-            Some(BTreeMap::from([(pull.number, Count::new(attempts))]))
+    pub fn ran(&self, runs: &[Gated]) -> BTreeMap<PullNumber, Count> {
+        BTreeMap::total(runs.iter().filter(|run| run.workflow == Workflow::Ci).filter_map(|run| {
+            let pull = self.pulls.get(&run.branch)?;
+            Some(BTreeMap::from([(pull.number, run.attempt)]))
         }))
     }
 
-    pub fn projects(&self) -> Vec<Given> {
-        let projects: BTreeSet<&Project> =
-            self.pulls.values().flat_map(|pull| pull.details.iter().map(Detail::project)).collect();
-        projects.into_iter().map(|project| Given::default().spec(project)).collect()
+    pub fn projects(&self) -> BTreeSet<Location> {
+        self.pulls.values().flat_map(|pull| pull.details.iter().map(Detail::spec)).collect()
     }
 
     pub fn valued(&self, place: Option<&Location>, at: &Instant, trigger: Option<Trigger>, specs: &[Spec]) -> Value {
-        let branch = place.and_then(|here| self.branch(here, at));
-        let pull = branch.and_then(|named| self.pulls.get(named));
-        match (trigger, branch, pull) {
+        let seen = place.and_then(|here| Sighting::nearest(&self.sightings, here, at));
+        let pull = seen.and_then(|sighting| self.pulls.get(&sighting.branch));
+        match (trigger, seen, pull) {
             (Some(Trigger::Restarted), _, _) => Value::OwnGoal(Goal::Restart),
-            (_, _, Some(closed)) if closed.state == Standing::Closed => Value::OwnGoal(Goal::ClosedPull(closed.number)),
-            (_, _, Some(open)) => Value::Feature(Featured { pull: open.number, details: Laned::each(open, specs) }),
-            (_, Some(named), None) => Value::Unpulled(named.clone()),
+            (_, _, Some(closed)) if closed.state == PullState::Closed => {
+                Value::OwnGoal(Goal::ClosedPull(closed.number))
+            }
+            (_, _, Some(open)) => Value::Feature { pull: open.number, details: Laned::each(open, specs) },
+            (_, Some(sighting), None) => Value::Unpulled(sighting.branch.clone()),
             (Some(Trigger::Owner), None, _) => Value::Discussion,
             (
                 Some(
@@ -162,40 +287,32 @@ impl Worktrees {
         }
     }
 
-    pub fn branch(&self, here: &Location, at: &Instant) -> Option<&Headed> {
-        let within: Vec<&Sighting> = self.sightings.iter().filter(|seen| here.under(&seen.root).is_some()).collect();
-        let depth = within.iter().map(|seen| seen.root.components().count()).max()?;
-        let deepest: Vec<&Sighting> =
-            within.into_iter().filter(|seen| seen.root.components().count() == depth).collect();
-        let before = deepest.iter().filter(|seen| seen.at <= *at).max_by_key(|seen| &seen.at);
-        let first = || deepest.iter().min_by_key(|seen| &seen.at);
-        before.or_else(first).map(|seen| &seen.branch)
+    pub fn within(&self, here: Location, at: &Instant) -> Option<Location> {
+        Sighting::nearest(&self.sightings, &here, at).is_some().then_some(here)
     }
 }
 
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
-        let cwd = Location::from(row.place().inner().as_str());
-        let plain = Plain::read(row.target().read(), Reach::Compound).ignoring(Ignored::Unclassed);
-        plain.map_or_default(|read| {
-            read.branched()
-                .iter()
-                .filter_map(|made| {
-                    let root = Worktrees::directed(&cwd, made.directory())?;
-                    Some(Sighting { root, branch: Headed::new(made.branch().to_owned()), at: row.at().clone() })
-                })
-                .collect()
-        })
-    }
-}
-
-impl Featured {
-    pub fn pull(&self) -> PullId {
-        self.pull
+        let cwd = Location::from(row.place.inner().as_str());
+        let acts = Act::read(row.target.read(), Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
+        acts.into_iter()
+            .filter_map(|act| {
+                let Act::Branched { directory, branch } = act else { return None };
+                let root = Worktrees::directed(&cwd, &directory)?;
+                Some(Sighting { root, branch: HeadName::new(branch), at: row.at.clone() })
+            })
+            .collect()
     }
 
-    pub fn details(&self) -> &[Laned] {
-        &self.details
+    fn nearest<'seen>(sightings: &'seen [Sighting], here: &Location, at: &Instant) -> Option<&'seen Sighting> {
+        let within: Vec<&Sighting> = sightings.iter().filter(|seen| here.under(&seen.root).is_some()).collect();
+        let depth = within.iter().map(|seen| seen.root.components().count()).max()?;
+        let deepest: Vec<&Sighting> =
+            within.into_iter().filter(|seen| seen.root.components().count() == depth).collect();
+        let before = deepest.iter().filter(|seen| seen.at <= *at).max_by_key(|seen| &seen.at);
+        let first = || deepest.iter().min_by_key(|seen| &seen.at);
+        before.or_else(first).copied()
     }
 }
 
@@ -204,8 +321,7 @@ impl Laned {
         pull.details
             .iter()
             .map(|detail| {
-                let entry = specs.iter().find_map(|spec| spec.entry(detail));
-                let lane = match entry.map(Entry::lane) {
+                let lane = match specs.iter().find_map(|spec| spec.lane(detail)) {
                     Some(Lane::Core) => Laning::Core,
                     Some(Lane::Secondary) => Laning::Secondary,
                     Some(Lane::Thesis) => Laning::Thesis,
@@ -218,28 +334,11 @@ impl Laned {
 }
 
 impl Value {
-    pub fn featured(&self) -> Option<&Featured> {
-        match self {
-            Value::Feature(featured) => Some(featured),
-            Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(_) => None,
-        }
-    }
-
-    pub fn closed(&self, specs: &[Spec]) -> Option<&Featured> {
-        let featured = self.featured()?;
-        let core: Vec<&Laned> = featured.details.iter().filter(|laned| laned.lane == Laning::Core).collect();
-        let done = |laned: &&Laned| {
-            specs.iter().find_map(|spec| spec.entry(&laned.detail)).map(Entry::status) == Some(Status::Done)
-        };
-        (!core.is_empty() && core.iter().all(done)).then_some(featured)
-    }
-
-    pub fn pull(&self) -> Option<PullId> {
-        match self {
-            Value::Feature(featured) => Some(featured.pull),
-            Value::OwnGoal(Goal::ClosedPull(pull)) => Some(*pull),
-            Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(Goal::Restart) => None,
-        }
+    pub fn closed(&self, specs: &[Spec]) -> Option<&Value> {
+        let Value::Feature { details, .. } = self else { return None };
+        let core: Vec<&Laned> = details.iter().filter(|laned| laned.lane == Laning::Core).collect();
+        let done = |laned: &&Laned| specs.iter().any(|spec| spec.finishing(&laned.detail).is_some());
+        (!core.is_empty() && core.iter().all(done)).then_some(self)
     }
 
     pub fn wasted(&self) -> Option<&Value> {

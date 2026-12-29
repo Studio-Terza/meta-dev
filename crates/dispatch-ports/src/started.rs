@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::{NonZeroU32, ParseIntError};
 
 use json_derive::Foreign;
@@ -13,10 +14,9 @@ pub struct Started {
     pid: Pid,
 }
 
-impl Started {
-    #[must_use]
-    pub fn pid(self) -> Pid {
-        self.pid
+impl fmt::Display for Started {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.pid, formatter)
     }
 }
 

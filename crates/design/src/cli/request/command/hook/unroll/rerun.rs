@@ -1,15 +1,17 @@
+use std::slice;
+
 use console_ports::Shown;
+use file_ports::Location;
 use gh_ports::{
-    Attempted, CheckName, ChecksList, PullFiles, PullHead, PullNumber, Repository, RunAttempt, RunList, Viewed,
+    Attempted, CheckName, ChecksList, CommitSha, PullFiles, PullHead, PullNumber, Repository, RunAttempt, RunList,
 };
-use machine::{Edge, Ended, Read, Request, State};
+use machine::{Edge, Ended, Read, State};
 use machine_derive::{Asking, Next};
 
-use super::super::super::Ground;
-use super::super::super::emit::{Applying, Patched};
+use super::super::super::emit::Applying;
 use super::super::reply::{Concluding, Reply};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Barred, Cause, Encoded, Given, Judgment, Local, Missed, Origin, Place, Queue, Target};
+use crate::cli::request::{Barred, Cause, Encoded, Judgment, Local, Missed, Origin, Target, Viewed};
 use crate::{HookEvent, Outcome};
 
 #[derive(Next, Debug)]
@@ -24,20 +26,17 @@ pub enum Gate {
 }
 
 #[derive(Debug)]
-pub struct Merge<'ground> {
+pub struct Merge {
     pull: PullNumber,
     repository: Repository,
-    ground: &'ground Ground,
-    cwd: Place,
+    cwd: Location,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct Merging {
     pull: PullNumber,
     origin: Origin,
-    specs: Option<Place>,
-    queue: Option<Place>,
-    from: Given,
+    local: Local,
 }
 
 #[derive(json_derive::Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,10 +66,16 @@ enum MergeDenial {
     Barred { pull: PullNumber, missed: Vec<Missed> },
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Head {
+    #[serde(rename = "headRefOid")]
+    commit: CommitSha,
+}
+
 #[derive(Asking, Debug)]
 pub struct Heading {
     #[asks]
-    head: PullHead,
+    head: PullHead<Head>,
     merging: Merging,
 }
 
@@ -92,7 +97,7 @@ pub struct Attempting {
 #[derive(Asking, Debug)]
 pub struct Viewing {
     #[asks]
-    files: PullFiles,
+    files: PullFiles<Viewed>,
     merging: Merging,
 }
 
@@ -112,30 +117,29 @@ pub struct Reading {
     barred: Barred,
 }
 
-impl<'ground> Merge<'ground> {
-    pub fn new(pull: PullNumber, repository: Repository, ground: &'ground Ground, cwd: Place) -> Merge<'ground> {
-        Merge { pull, repository, ground, cwd }
+impl Merge {
+    pub fn new(pull: PullNumber, repository: Repository, cwd: Location) -> Merge {
+        Merge { pull, repository, cwd }
     }
 }
 
-impl Edge<Local> for Merge<'_> {
+impl Edge<Local> for Merge {
     type Next = Heading;
 
     fn take(self, local: Local) -> Heading {
-        let Merge { pull, repository, ground, cwd } = self;
-        let origin = ground.merging(&local, cwd, repository);
-        let (specs, queue, from) = (ground.specs(&local), ground.queue(&local), ground.origined(&origin));
-        Heading { head: origin.head(pull), merging: Merging { pull, origin, specs, queue, from } }
+        let Merge { pull, repository, cwd } = self;
+        let origin = local.merging(cwd, repository);
+        Heading { head: origin.head(pull), merging: Merging { pull, origin, local } }
     }
 }
 
 impl State for Heading {
     type Next = Gate;
 
-    fn next(self, headed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, headed: Self::Answer) -> Gate {
         let Heading { merging, .. } = self;
         match headed {
-            Ok(head) => Gate::Listing(Listing { runs: merging.origin.runs(head.head()), merging }),
+            Ok(head) => Gate::Listing(Listing { runs: merging.origin.runs(head.commit), merging }),
             Err(_unread) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Head }),
         }
     }
@@ -144,7 +148,7 @@ impl State for Heading {
 impl State for Listing {
     type Next = Gate;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, listed: Self::Answer) -> Gate {
         let Listing { merging, .. } = self;
         match listed {
             Ok(runs) => Gate::attempts(&merging.origin.earlier(&runs), merging),
@@ -156,7 +160,7 @@ impl State for Listing {
 impl State for Attempting {
     type Next = Gate;
 
-    fn next(self, attempted: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, attempted: Self::Answer) -> Gate {
         let Attempting { rest, merging, .. } = self;
         match attempted.map(Attempted::gated) {
             Ok(Some(gate)) => Gate::denied(&MergeDenial::Rerun { pull: merging.pull, gate }),
@@ -169,7 +173,7 @@ impl State for Attempting {
 impl State for Viewing {
     type Next = Gate;
 
-    fn next(self, answered: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, answered: Self::Answer) -> Gate {
         let Viewing { merging, .. } = self;
         match answered {
             Ok(viewed) => Gate::Checking(Checking { checks: merging.origin.checks(merging.pull), merging, viewed }),
@@ -181,13 +185,12 @@ impl State for Viewing {
 impl State for Checking {
     type Next = Gate;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, listed: Self::Answer) -> Gate {
         let Checking { merging, viewed, .. } = self;
-        match (listed, &merging.specs) {
-            (Ok(checks), Some(folder)) => {
-                let barred = Barred::new(merging.pull, viewed, &checks);
-                let specs = barred.files().iter().map(|file| Read::new(folder.joined(file).file())).collect();
-                Gate::Reading(Reading { specs, merging, barred })
+        match (listed, merging.local.specced()) {
+            (Ok(checks), Some(local)) => {
+                let barred = Barred::new(merging.pull, viewed, checks);
+                Gate::Reading(Reading { specs: Barred::reads(slice::from_ref(&barred), local), merging, barred })
             }
             (Ok(_checks), None) => Gate::passed(),
             (Err(_unread), _) => Gate::denied(&MergeDenial::Unread { pull: merging.pull, step: Unread::Checks }),
@@ -198,28 +201,33 @@ impl State for Checking {
 impl State for Reading {
     type Next = Gate;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, read: Self::Answer) -> Gate {
         let Reading { merging, barred, .. } = self;
-        match (barred.judged(&Barred::specs(read)), &merging.queue) {
-            (Judgment::Clear, _) => Gate::passed(),
-            (Judgment::Refused(missed), _) => Gate::denied(&MergeDenial::Barred { pull: merging.pull, missed }),
-            (Judgment::Signalled(missed), Some(file)) => {
-                let cause = Cause::Missed(missed);
-                let patch = Queue::escalation(Some(Target::Pull(merging.pull)), cause, &merging.from);
-                let reply = Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)));
-                Gate::Applying(Patched::new(file.clone(), patch).take(Concluding::new(reply)))
+        match barred.judged(&Barred::specs(read)) {
+            Judgment::Clear => Gate::passed(),
+            Judgment::Refused { pull, missed } => Gate::denied(&MergeDenial::Barred { pull, missed }),
+            Judgment::Signalled { pull, missed } => {
+                let filing = merging.origin.filing(&merging.local);
+                match filing.escalated(Target::Pull(pull), Cause::Missed(missed)) {
+                    Some(patched) => {
+                        let reply = Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)));
+                        Gate::Applying(patched.take(Concluding::new(reply)))
+                    }
+                    None => Gate::Ended(Ended::new(Err(Failure::Unplaced))),
+                }
             }
-            (Judgment::Signalled(_missed), None) => Gate::Ended(Ended::new(Err(Failure::Unplaced))),
         }
     }
 }
 
 impl Gate {
     fn attempts(attempts: &[RunAttempt], merging: Merging) -> Gate {
-        let files = merging.origin.files(merging.pull);
-        attempts.split_first().map_or(Gate::Viewing(Viewing { files, merging: merging.clone() }), |(attempt, rest)| {
-            Gate::Attempting(Attempting { attempt: attempt.clone(), rest: rest.to_vec(), merging })
-        })
+        match attempts.split_first() {
+            Some((attempt, rest)) => {
+                Gate::Attempting(Attempting { attempt: attempt.clone(), rest: rest.to_vec(), merging })
+            }
+            None => Gate::Viewing(Viewing { files: merging.origin.files(merging.pull), merging }),
+        }
     }
 
     fn passed() -> Gate {

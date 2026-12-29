@@ -1,5 +1,5 @@
 use proc_macro2::{Ident, TokenStream};
-use quote::{ToTokens, format_ident, quote};
+use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Error, Field, Fields, Type};
 
 use crate::{Expansion, Input};
@@ -35,47 +35,49 @@ impl Gathered<'_> {
         format_ident!("{}Asks", self.state.ident)
     }
 
-    fn typed(&self) -> TokenStream {
-        let (name, requests) = (self.name(), self.asked.iter().map(|asked| asked.request));
-        quote!(#name<#(#requests),*>)
-    }
-
-    fn valued(&self) -> TokenStream {
-        let (name, fields) = (self.name(), self.asked.iter().map(|asked| asked.field));
-        let cloned = self.asked.iter().map(Asked::cloned);
-        quote!(#name { #(#fields: #cloned),* })
-    }
-
     fn declared(&self) -> TokenStream {
         let (name, visible) = (self.name(), &self.state.vis);
-        let fields: Vec<&Ident> = self.asked.iter().map(|asked| asked.field).collect();
-        let held: Vec<Ident> = (0..fields.len()).map(|at| format_ident!("Asks{at}")).collect();
+        let fields = self.asked.iter().map(|asked| asked.field);
+        let held: Vec<Ident> = (0..self.asked.len()).map(|at| format_ident!("Answer{at}")).collect();
         quote! {
             #[derive(::core::fmt::Debug)]
             #visible struct #name<#(#held),*> { #(#fields: #held),* }
+        }
+    }
 
-            impl<#(#held: ::machine::Request),*> ::machine::Request for #name<#(#held),*> {
-                type Answer = #name<#(#held::Answer),*>;
+    fn joined(&self) -> TokenStream {
+        let name = self.name();
+        let fields: Vec<&Ident> = self.asked.iter().map(|asked| asked.field).collect();
+        let requests = self.asked.iter().map(|asked| asked.request);
+        quote! {
+            type Answer = #name<#(<#requests as ::machine::Request>::Answer),*>;
 
-                fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
-                    ::machine::Asked::gathered(::std::vec![#(::machine::Request::asked(&self.#fields, now)),*])
-                }
+            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
+                ::std::vec![#(::machine::Request::asked(&self.#fields, now)),*].concat()
+            }
 
-                fn heard(&self, answered: &::machine::Answered, now: ::timer_ports::Wall) -> Self::Answer {
-                    let asked = [#(::machine::Request::asked(&self.#fields, now)),*];
-                    let mut split = ::machine::Answered::split(answered, &asked).into_iter();
-                    let mut part = || split.next().unwrap_or_else(::machine::Answered::idle);
-                    #name { #(#fields: ::machine::Request::heard(&self.#fields, &part(), now)),* }
-                }
+            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
+                let mut hearing = ::machine::Hearing::new(answered, now);
+                #name { #(#fields: hearing.heard(&self.#fields)),* }
             }
         }
     }
 }
 
 impl Asked<'_> {
-    fn cloned(&self) -> TokenStream {
-        let field = self.field;
-        quote!(::core::clone::Clone::clone(&self.#field))
+    fn passed(&self) -> TokenStream {
+        let Asked { field, request } = self;
+        quote! {
+            type Answer = <#request as ::machine::Request>::Answer;
+
+            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
+                ::machine::Request::asked(&self.#field, now)
+            }
+
+            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
+                ::machine::Request::heard(&self.#field, answered, now)
+            }
+        }
     }
 }
 
@@ -90,22 +92,18 @@ impl Expansion for Input<Asking> {
             Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&input.ident, Asking::UNNAMED)),
         }?;
         let gathered = Gathered { state: &input, asked: named.named.iter().filter_map(Asking::asked).collect() };
-        let (declared, asks, asking) = match gathered.asked.as_slice() {
+        let (declared, requesting) = match gathered.asked.as_slice() {
             [] => return Err(Error::new_spanned(&input.ident, Asking::UNASKED)),
-            [asked] => (TokenStream::new(), asked.request.to_token_stream(), asked.cloned()),
-            [_, ..] => (gathered.declared(), gathered.typed(), gathered.valued()),
+            [asked] => (TokenStream::new(), asked.passed()),
+            [_, ..] => (gathered.declared(), gathered.joined()),
         };
         let name = &input.ident;
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {
             #declared
 
-            impl #implemented ::machine::Asking for #name #arguments #bounds {
-                type Asks = #asks;
-
-                fn asks(&self) -> #asks {
-                    #asking
-                }
+            impl #implemented ::machine::Request for #name #arguments #bounds {
+                #requesting
             }
         })
     }

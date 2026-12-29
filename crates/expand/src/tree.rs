@@ -43,11 +43,12 @@ impl Embedded {
         let name = &self.name;
         Ok(quote! {
             impl ::test_failure::Embedded for #name {
-                fn tree() -> ::test_failure::Tree {
-                    ::test_failure::Tree::new(
-                        ::file_ports::Location::from(#shown),
-                        ::std::collections::BTreeMap::from([#(#entries),*]),
-                    )
+                fn base() -> ::file_ports::Location {
+                    ::file_ports::Location::from(#shown)
+                }
+
+                fn files() -> ::std::collections::BTreeMap<::file_ports::Location, ::file_ports::Text> {
+                    ::std::collections::BTreeMap::from([#(#entries),*])
                 }
             }
         })

@@ -3,15 +3,14 @@ use std::sync::Mutex;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
-use file_ports::{Bytes, FileFailure, Files, Locked, Stamp};
+use file_ports::{Bytes, FileFailure, Files, Location, Locked, Stamp};
 use invariants::{Ignoring, Unpoisoned};
-use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write};
 use timer_ports::{Deadline, Due, Now, Pause, Wall};
 
-use crate::asked::{Answered, Asked, File, Refusal, Tailed};
+use crate::asked::{Answered, Asked, Refusal, Tailed};
 use crate::ignored::Ignored;
 use crate::state::{Answerer, Exhausted, Tape};
 use crate::statement::{Commit, Statement};
@@ -23,7 +22,7 @@ pub struct Crew<'ports, C, G, T, F, D> {
     console: &'ports Port<'ports, T>,
     files: &'ports F,
     store: &'ports Port<'ports, D>,
-    held: Mutex<BTreeMap<File, Option<Locked>>>,
+    held: Mutex<BTreeMap<Location, Option<Locked>>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -82,7 +81,11 @@ where
     }
 
     fn heard(&self, asked: &Asked, before: Wall) -> Answered {
-        let filed = |filed: Result<Bytes, FileFailure>| Answered::Filed(filed.map_err(Refusal::from));
+        let refused = |refusal: Refusal| Answered::Refused(refusal);
+        let filed = |filed: Result<Bytes, FileFailure>| match filed {
+            Ok(bytes) => Answered::Filed(bytes),
+            Err(failure) => Answered::Refused(Refusal::from(failure)),
+        };
         match asked {
             Asked::Ran(calls) => {
                 let fanned = self.shell.ask(Fan::new(calls.clone()));
@@ -94,54 +97,57 @@ where
                 let _said = self.console.ask(line.clone()).ignoring(Ignored::Unsaid);
                 Answered::Waited(self.clock.ask(Now).since(before))
             }
-            Asked::Read(file) => filed(self.files.read(file.inner())),
-            Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
+            Asked::Read(file) => filed(self.files.read(file)),
+            Asked::ReadFrom(file, from) => filed(self.files.read_from(file, *from.inner())),
             Asked::Tailed(file, length, bound) => {
-                let read = self.files.stamps(file.inner()).and_then(|stamps| {
+                let read = self.files.stamps(file).and_then(|stamps| {
                     let (touched, now) = (Wall::from(stamps.dated(Stamp::Touched)), self.clock.ask(Now));
                     let bytes = match Deadline::after(touched, *bound).due(now) {
-                        Due::Pending => self.files.tail(file.inner(), *length.inner()),
+                        Due::Pending => self.files.tail(file, *length.inner()),
                         Due::Passed => Ok(Bytes::default()),
                     };
                     bytes.map(|tail| Tailed::new(tail, now.since(touched)))
                 });
-                Answered::Tailed(read.map_err(Refusal::from))
+                match read {
+                    Ok(tailed) => Answered::Tailed(tailed),
+                    Err(failure) => refused(Refusal::from(failure)),
+                }
             }
-            Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
-            Asked::Listed(file) => {
-                let listed = self.files.entries(file.inner()).map_err(Refusal::from);
-                Answered::Listed(listed.map(|entries| entries.into_iter().map(File::new).collect()))
-            }
-            Asked::Made(file) => filed(self.files.create_directories(file.inner()).map(|_made| Bytes::default())),
+            Asked::Statted(file) => Answered::Kind(self.files.kind(file)),
+            Asked::Listed(directory) => match self.files.entries(&Location::from(directory)) {
+                Ok(entries) => Answered::Listed(entries),
+                Err(failure) => refused(Refusal::from(failure)),
+            },
+            Asked::Made(file) => filed(self.files.create_directories(file).map(|_made| Bytes::default())),
             Asked::Wrote(file, text) => {
-                filed(self.files.write(file.inner(), Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                filed(self.files.write(file, Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
             Asked::Appended(file, text) => {
-                filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
+                filed(self.files.append(file, &Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
-            Asked::Fetched(statement) => {
-                Answered::Rows(self.store.ask(Read::new(statement.clone())).map_err(Refusal::said))
-            }
-            Asked::Committed(statements) => {
-                let commit = Write::new(Commit::from(statements.clone()));
-                Answered::Committed(self.store.ask(commit).map_err(Refusal::said))
-            }
-            Asked::Locked(file) => {
-                Answered::Filed(self.files.lock(file.inner()).map_err(Refusal::from).map(|locked| {
+            Asked::Fetched(statement) => match self.store.ask(Read::new(statement.clone())) {
+                Ok(rows) => Answered::Rows(rows),
+                Err(failure) => refused(Refusal::from(failure)),
+            },
+            Asked::Committed(statements) => match self.store.ask(Write::new(Commit::from(statements.clone()))) {
+                Ok(written) => Answered::Committed(written),
+                Err(failure) => refused(Refusal::from(failure)),
+            },
+            Asked::Locked(file) => match self.files.lock(file) {
+                Ok(locked) => {
                     self.held.lock().unpoisoned().joining(BTreeMap::from([(file.clone(), Some(locked))]));
-                    Bytes::default()
-                }))
-            }
+                    Answered::Filed(Bytes::default())
+                }
+                Err(failure) => refused(Refusal::from(failure)),
+            },
             Asked::Unlocked(file) => {
                 let held = self.held.lock().unpoisoned().remove(file).flatten();
-                let unlocked = held.ok_or(Refusal::Unrecorded);
-                Answered::Filed(
-                    unlocked
-                        .and_then(|locked| locked.unlock().map_err(Refusal::said))
-                        .map(|_unlocked| Bytes::default()),
-                )
+                match held.map(|locked| locked.unlock()) {
+                    Some(Ok(_unlocked)) => Answered::Filed(Bytes::default()),
+                    Some(Err(failure)) => refused(Refusal::said(failure)),
+                    None => refused(Refusal::Unrecorded),
+                }
             }
-            Asked::All(_flattened) => Answered::idle(),
         }
     }
 
@@ -161,12 +167,10 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    fn answered(&self, asked: &Asked, now: Wall) -> Result<Answered, Exhausted> {
+    fn answered(&self, asked: &[Asked], now: Wall) -> Result<Vec<Answered>, Exhausted> {
         Ok(match asked {
-            Asked::All(leaves) => {
-                Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
-            }
-            single => self.heard(single, now),
+            [single] => vec![self.heard(single, now)],
+            several => several.iter().map(|one| self.heard(one, self.clock.ask(Now))).collect(),
         })
     }
 }

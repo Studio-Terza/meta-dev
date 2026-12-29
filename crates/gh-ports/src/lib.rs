@@ -5,8 +5,8 @@ mod names;
 mod requests;
 
 pub use answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, HeadName, JobId, Listed, Mergeability, Open, PullBody,
-    PullState, Run, RunStatus, State, Viewed, Workflow, Workflowed,
+    Attempted, Check, Compared, Conclusion, Found, HeadName, Mergeability, Progress, PullBody, PullState, Run,
+    RunStatus, Workflow,
 };
 pub use git_ports::{CommitSha, Diff, Repository, Unhexed, Unowned};
 pub use names::{CheckName, PullNumber, RunId, Unnamed};

@@ -2,12 +2,11 @@ use std::fmt;
 use std::string::FromUtf8Error;
 use std::time::Duration;
 
-use console_ports::{Argument, Shown};
+use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Text};
+use file_ports::{Bytes, Kind, Location, Root, Size, Text};
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype};
-use pipeline::Measure;
 use store_ports::Value;
 use timer_ports::{Due, Elapsed, Pause, Timeout, Wall};
 
@@ -16,9 +15,9 @@ use crate::statement::{Cell, Statement};
 pub trait Request {
     type Answer;
 
-    fn asked(&self, now: Wall) -> Asked;
+    fn asked(&self, now: Wall) -> Vec<Asked>;
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Self::Answer;
+    fn heard(&self, answered: &[Answered], now: Wall) -> Self::Answer;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,19 +25,18 @@ pub enum Asked {
     Ran(Vec<Call>),
     Paused(Pause),
     Said(Shown),
-    Read(File),
-    ReadFrom(File, Size),
-    Tailed(File, Size, Timeout),
-    Statted(File),
-    Listed(File),
-    Made(File),
-    Wrote(File, Text),
-    Appended(File, Text),
+    Read(Location),
+    ReadFrom(Location, Size),
+    Tailed(Location, Size, Timeout),
+    Statted(Location),
+    Listed(Root),
+    Made(Location),
+    Wrote(Location, Text),
+    Appended(Location, Text),
     Fetched(Statement),
     Committed(Vec<Statement>),
-    Locked(File),
-    Unlocked(File),
-    All(Vec<Asked>),
+    Locked(Location),
+    Unlocked(Location),
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -46,13 +44,19 @@ pub enum Asked {
 pub enum Answered {
     Ran(Elapsed, Vec<Result<Ran, Refusal>>),
     Waited(Elapsed),
-    Filed(Result<Bytes, Refusal>),
-    Tailed(Result<Tailed, Refusal>),
+    Filed(Bytes),
+    Tailed(Tailed),
     Kind(Kind),
-    Listed(Result<Vec<File>, Refusal>),
-    Rows(Result<Vec<Vec<Value>>, Refusal>),
-    Committed(Result<store_ports::Written, Refusal>),
-    All(Vec<Answered>),
+    Listed(Vec<Location>),
+    Rows(Vec<Vec<Value>>),
+    Committed(store_ports::Written),
+    Refused(Refusal),
+}
+
+#[derive(Debug)]
+pub struct Hearing<'answers> {
+    answered: &'answers [Answered],
+    now: Wall,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,9 +64,6 @@ pub struct Tailed {
     bytes: Bytes,
     quiet: Elapsed,
 }
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct File(Location);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Reason(String);
@@ -116,7 +117,6 @@ enum Recorded {
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
     Committed(Changed),
-    All(Vec<Answered>),
 }
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,40 +138,40 @@ pub struct Say(Shown);
 pub struct Fanned<R>(Vec<R>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Read(File);
+pub struct Read(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadFrom(File, Size);
+pub struct ReadFrom(Location, Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tail(File, Size, Timeout);
+pub struct Tail(Location, Size, Timeout);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Stat(File);
+pub struct Stat(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct List(File);
+pub struct List(Root);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Make(File);
+pub struct Make(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Write(File, Text);
+pub struct Write(Location, Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Append(File, Text);
+pub struct Append(Location, Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lock(File);
+pub struct Lock(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unlock(File);
+pub struct Unlock(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawn {
     program: Program,
     arguments: Vec<Word>,
-    directory: File,
+    directory: Location,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,7 +180,7 @@ pub struct Written;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawned {
     ran: Ran,
-    took: Elapsed,
+    began: Wall,
     ended: Wall,
 }
 
@@ -190,66 +190,30 @@ pub enum Exit {
     Failed,
 }
 
-impl From<&Argument> for File {
-    fn from(argument: &Argument) -> File {
-        File(Location::new(argument.as_os_str()))
+impl Answered {
+    pub(crate) fn heard<Told>(
+        answered: &[Answered],
+        told: impl Fn(&Answered) -> Option<Told>,
+    ) -> Result<Told, Refusal> {
+        match answered.first() {
+            Some(Answered::Refused(refused)) => Err(refused.clone()),
+            Some(first) => told(first).ok_or(Refusal::Unrecorded),
+            None => Err(Refusal::Unrecorded),
+        }
     }
 }
 
-impl Answered {
+impl<'answers> Hearing<'answers> {
     #[must_use]
-    pub fn ran(&self) -> Option<&Ran> {
-        self.spawned().first().into_iter().flatten().next()
+    pub fn new(answered: &'answers [Answered], now: Wall) -> Hearing<'answers> {
+        Hearing { answered, now }
     }
 
-    #[must_use]
-    pub fn took(&self) -> Elapsed {
-        match self {
-            Answered::Ran(took, _) | Answered::Waited(took) => *took,
-            Answered::All(each) => Elapsed::total(each.iter().map(Answered::took)),
-            Answered::Filed(_)
-            | Answered::Tailed(_)
-            | Answered::Kind(_)
-            | Answered::Listed(_)
-            | Answered::Rows(_)
-            | Answered::Committed(_) => Elapsed::default(),
-        }
-    }
-
-    fn spawned(&self) -> &[Result<Ran, Refusal>] {
-        let Answered::Ran(_, ran) = self else { return &[] };
-        ran
-    }
-
-    fn filed(&self) -> Result<Bytes, Refusal> {
-        let Answered::Filed(filed) = self else { return Err(Refusal::Unrecorded) };
-        filed.clone()
-    }
-
-    pub(crate) fn refused(&self) -> Refusal {
-        let Answered::Filed(Err(refused)) = self else { return Refusal::Unrecorded };
-        refused.clone()
-    }
-
-    #[must_use]
-    pub fn split(&self, asked: &[Asked]) -> Vec<Answered> {
-        let leaves = match self {
-            Answered::All(leaves) => leaves.clone(),
-            single => vec![single.clone()],
-        };
-        let split = asked.iter().scan(leaves.as_slice(), |rest, child| {
-            let width = if let Asked::All(each) = child { each.len() } else { 1 };
-            let (taken, left) = rest.split_at_checked(width).unwrap_or((rest, &[]));
-            *rest = left;
-            let Asked::All(_) = child else { return Some(taken.first().cloned().unwrap_or_else(Answered::idle)) };
-            Some(Answered::All(taken.to_vec()))
-        });
-        split.collect()
-    }
-
-    #[must_use]
-    pub fn idle() -> Answered {
-        Answered::All(Vec::new())
+    pub fn heard<R: Request>(&mut self, request: &R) -> R::Answer {
+        let width = request.asked(self.now).len();
+        let (own, rest) = self.answered.split_at_checked(width).unwrap_or((self.answered, &[]));
+        self.answered = rest;
+        request.heard(own, self.now)
     }
 }
 
@@ -282,11 +246,9 @@ impl Spawned {
     }
 
     #[must_use]
-    pub fn spent(&self, start: Option<Wall>) -> Option<Elapsed> {
-        match start {
-            Some(earlier) => (earlier <= self.ended).then(|| self.ended.since(earlier)),
-            None => Some(self.took),
-        }
+    pub fn spent(&self, since: Option<Wall>) -> Option<Elapsed> {
+        let began = since.unwrap_or(self.began);
+        (began <= self.ended).then(|| self.ended.since(began))
     }
 }
 
@@ -306,75 +268,75 @@ impl<R> Fanned<R> {
 
 impl Read {
     #[must_use]
-    pub fn new(file: File) -> Read {
+    pub fn new(file: Location) -> Read {
         Read(file)
     }
 }
 
 impl ReadFrom {
     #[must_use]
-    pub fn new(file: File, from: Size) -> ReadFrom {
+    pub fn new(file: Location, from: Size) -> ReadFrom {
         ReadFrom(file, from)
     }
 }
 
 impl Tail {
     #[must_use]
-    pub fn new(file: File, length: Size, bound: Timeout) -> Tail {
+    pub fn new(file: Location, length: Size, bound: Timeout) -> Tail {
         Tail(file, length, bound)
     }
 }
 
 impl Stat {
     #[must_use]
-    pub fn new(file: File) -> Stat {
+    pub fn new(file: Location) -> Stat {
         Stat(file)
     }
 }
 
 impl List {
     #[must_use]
-    pub fn new(directory: File) -> List {
+    pub fn new(directory: Root) -> List {
         List(directory)
     }
 }
 
 impl Make {
     #[must_use]
-    pub fn new(directory: File) -> Make {
+    pub fn new(directory: Location) -> Make {
         Make(directory)
     }
 }
 
 impl Write {
     #[must_use]
-    pub fn new(file: File, text: Text) -> Write {
+    pub fn new(file: Location, text: Text) -> Write {
         Write(file, text)
     }
 }
 
 impl Append {
     #[must_use]
-    pub fn new(file: File, text: Text) -> Append {
+    pub fn new(file: Location, text: Text) -> Append {
         Append(file, text)
     }
 }
 
 impl fmt::Display for Write {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.0.0.display())
+        write!(formatter, "{}", self.0.display())
     }
 }
 
 impl fmt::Display for Append {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.0.0.display())
+        write!(formatter, "{}", self.0.display())
     }
 }
 
 impl Lock {
     #[must_use]
-    pub fn new(file: File) -> Lock {
+    pub fn new(file: Location) -> Lock {
         Lock(file)
     }
 
@@ -386,15 +348,21 @@ impl Lock {
 
 impl Unlock {
     #[must_use]
-    pub fn new(file: File) -> Unlock {
+    pub fn new(file: Location) -> Unlock {
         Unlock(file)
     }
 }
 
 impl Spawn {
     #[must_use]
-    pub fn new(program: Program, arguments: Vec<Word>, directory: File) -> Spawn {
+    pub fn new(program: Program, arguments: Vec<Word>, directory: Location) -> Spawn {
         Spawn { program, arguments, directory }
+    }
+}
+
+impl Written {
+    fn heard(answered: &[Answered]) -> Result<Written, Refusal> {
+        Answered::heard(answered, |told| if let Answered::Filed(_filed) = told { Some(Written) } else { None })
     }
 }
 
@@ -423,38 +391,20 @@ impl From<file_ports::LockFailure> for Refusal {
     }
 }
 
-impl Asked {
-    #[must_use]
-    pub fn calls(self) -> Vec<Call> {
-        match self {
-            Asked::Ran(calls) => calls,
-            Asked::All(asked) => asked.into_iter().flat_map(Asked::calls).collect(),
-            Asked::Paused(_)
-            | Asked::Said(_)
-            | Asked::Read(_)
-            | Asked::ReadFrom(..)
-            | Asked::Tailed(..)
-            | Asked::Statted(_)
-            | Asked::Listed(_)
-            | Asked::Made(_)
-            | Asked::Wrote(..)
-            | Asked::Appended(..)
-            | Asked::Fetched(_)
-            | Asked::Committed(_)
-            | Asked::Locked(_)
-            | Asked::Unlocked(_) => Vec::new(),
-        }
+impl From<store_ports::StoreFailure> for Refusal {
+    fn from(failure: store_ports::StoreFailure) -> Refusal {
+        Refusal::said(failure)
     }
 }
 
 impl Request for Pause {
     type Answer = Wall;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Paused(*self)
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Paused(*self)]
     }
 
-    fn heard(&self, _: &Answered, now: Wall) -> Wall {
+    fn heard(&self, _: &[Answered], now: Wall) -> Wall {
         now
     }
 }
@@ -462,11 +412,11 @@ impl Request for Pause {
 impl Request for Say {
     type Answer = Wall;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Said(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Said(self.0.clone())]
     }
 
-    fn heard(&self, _: &Answered, now: Wall) -> Wall {
+    fn heard(&self, _: &[Answered], now: Wall) -> Wall {
         now
     }
 }
@@ -474,12 +424,15 @@ impl Request for Say {
 impl<R: Request> Request for Fanned<R> {
     type Answer = Vec<R::Answer>;
 
-    fn asked(&self, now: Wall) -> Asked {
-        Asked::Ran(self.0.iter().flat_map(|request| request.asked(now).calls()).collect())
+    fn asked(&self, now: Wall) -> Vec<Asked> {
+        let each = self.0.iter().flat_map(|request| request.asked(now));
+        let calls = each.filter_map(|asked| if let Asked::Ran(calls) = asked { Some(calls) } else { None });
+        vec![Asked::Ran(calls.flatten().collect())]
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
-        let each = answered.spawned().iter().map(|ran| Answered::Ran(answered.took(), vec![ran.clone()]));
+    fn heard(&self, answered: &[Answered], now: Wall) -> Vec<R::Answer> {
+        let Some(Answered::Ran(took, ran)) = answered.first() else { return Vec::new() };
+        let each = ran.iter().map(|one| [Answered::Ran(*took, vec![one.clone()])]);
         self.0.iter().zip(each).map(|(request, single)| request.heard(&single, now)).collect()
     }
 }
@@ -487,177 +440,165 @@ impl<R: Request> Request for Fanned<R> {
 impl<R: Request> Request for Vec<R> {
     type Answer = Vec<R::Answer>;
 
-    fn asked(&self, now: Wall) -> Asked {
-        Asked::gathered(self.iter().map(|request| request.asked(now)).collect())
+    fn asked(&self, now: Wall) -> Vec<Asked> {
+        self.iter().flat_map(|request| request.asked(now)).collect()
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
-        let asked: Vec<Asked> = self.iter().map(|request| request.asked(now)).collect();
-        self.iter().zip(answered.split(&asked)).map(|(request, one)| request.heard(&one, now)).collect()
+    fn heard(&self, answered: &[Answered], now: Wall) -> Vec<R::Answer> {
+        let mut hearing = Hearing::new(answered, now);
+        self.iter().map(|request| hearing.heard(request)).collect()
     }
 }
 
 impl<R: Request> Request for Option<R> {
     type Answer = Option<R::Answer>;
 
-    fn asked(&self, now: Wall) -> Asked {
-        self.as_ref().map_or(Asked::All(Vec::new()), |request| request.asked(now))
+    fn asked(&self, now: Wall) -> Vec<Asked> {
+        self.as_ref().map_or_default(|request| request.asked(now))
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Option<R::Answer> {
+    fn heard(&self, answered: &[Answered], now: Wall) -> Option<R::Answer> {
         self.as_ref().map(|request| request.heard(answered, now))
-    }
-}
-
-impl Asked {
-    #[must_use]
-    pub fn gathered(each: Vec<Asked>) -> Asked {
-        Asked::All(each.into_iter().flat_map(Asked::leaves).collect())
-    }
-
-    #[must_use]
-    pub fn leaves(self) -> Vec<Asked> {
-        let Asked::All(each) = self else { return vec![self] };
-        each
     }
 }
 
 impl Request for Read {
     type Answer = Result<Text, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Read(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Read(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Text, Refusal> {
-        let bytes = answered.filed()?;
-        String::from_utf8(bytes.read().to_vec()).map(Text::new).map_err(Refusal::said)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Text, Refusal> {
+        let read = Answered::heard(answered, |told| match told {
+            Answered::Filed(bytes) => Some(String::from_utf8(bytes.read().to_vec())),
+            _ => None,
+        });
+        read?.map(Text::new).map_err(Refusal::said)
     }
 }
 
 impl Request for ReadFrom {
     type Answer = Result<Bytes, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::ReadFrom(self.0.clone(), self.1)
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::ReadFrom(self.0.clone(), self.1)]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Bytes, Refusal> {
-        answered.filed()
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Bytes, Refusal> {
+        Answered::heard(answered, |told| if let Answered::Filed(bytes) = told { Some(bytes.clone()) } else { None })
     }
 }
 
 impl Request for Tail {
     type Answer = Result<Tailed, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Tailed(self.0.clone(), self.1, self.2)
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Tailed(self.0.clone(), self.1, self.2)]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Tailed, Refusal> {
-        let Answered::Tailed(tailed) = answered else { return Err(answered.refused()) };
-        tailed.clone()
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Tailed, Refusal> {
+        Answered::heard(answered, |told| if let Answered::Tailed(tailed) = told { Some(tailed.clone()) } else { None })
     }
 }
 
 impl Request for Stat {
     type Answer = Kind;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Statted(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Statted(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Kind {
-        let Answered::Kind(kind) = answered else { return Kind::Missing };
-        *kind
+    fn heard(&self, answered: &[Answered], _: Wall) -> Kind {
+        if let Some(Answered::Kind(kind)) = answered.first() { *kind } else { Kind::Missing }
     }
 }
 
 impl Request for List {
-    type Answer = Result<Vec<File>, Refusal>;
+    type Answer = Result<Vec<Location>, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Listed(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Listed(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Vec<File>, Refusal> {
-        let Answered::Listed(listed) = answered else { return Err(answered.refused()) };
-        listed.clone()
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Vec<Location>, Refusal> {
+        Answered::heard(answered, |told| if let Answered::Listed(listed) = told { Some(listed.clone()) } else { None })
     }
 }
 
 impl Request for Make {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Made(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Made(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Written::heard(answered)
     }
 }
 
 impl Request for Write {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Wrote(self.0.clone(), self.1.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Wrote(self.0.clone(), self.1.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Written::heard(answered)
     }
 }
 
 impl Request for Append {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Appended(self.0.clone(), self.1.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Appended(self.0.clone(), self.1.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Written::heard(answered)
     }
 }
 
 impl Request for Lock {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Locked(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Locked(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Written::heard(answered)
     }
 }
 
 impl Request for Unlock {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
-        Asked::Unlocked(self.0.clone())
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Unlocked(self.0.clone())]
     }
 
-    fn heard(&self, answered: &Answered, _: Wall) -> Result<Written, Refusal> {
-        answered.filed().map(|_filed| Written)
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Written::heard(answered)
     }
 }
 
 impl Request for Spawn {
     type Answer = Result<Spawned, Refusal>;
 
-    fn asked(&self, _: Wall) -> Asked {
+    fn asked(&self, _: Wall) -> Vec<Asked> {
         let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
-        let call = Call::new(self.program.0.clone(), arguments, self.directory.0.clone(), Timeout::new(u32::MAX));
-        Asked::Ran(vec![call.printing(Output::Inherited)])
+        let call = Call::new(self.program.0.clone(), arguments, self.directory.clone(), Timeout::new(u32::MAX));
+        vec![Asked::Ran(vec![call.printing(Output::Inherited)])]
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Result<Spawned, Refusal> {
-        let first = answered.spawned().first().cloned().unwrap_or(Err(Refusal::Unrecorded));
-        first.map(|ran| Spawned { ran, took: answered.took(), ended: now })
+    fn heard(&self, answered: &[Answered], now: Wall) -> Result<Spawned, Refusal> {
+        let Some(Answered::Ran(took, each)) = answered.first() else { return Err(Refusal::Unrecorded) };
+        let first = each.first().cloned().unwrap_or(Err(Refusal::Unrecorded));
+        first.map(|ran| Spawned { ran, began: now.before(*took), ended: now })
     }
 }
 
@@ -677,26 +618,21 @@ impl From<Recorded> for Answered {
             Recorded::Unstarted(said) => ran(Err(Refusal::Said(Reason(said.0)))),
             Recorded::Paused(seconds) => Answered::Waited(Elapsed::from(Duration::from_secs(seconds.0))),
             Recorded::Said => Answered::Waited(Elapsed::default()),
-            Recorded::Read(text) => Answered::Filed(Ok(Bytes::new(text.0.into_bytes()))),
-            Recorded::Unreadable(said) | Recorded::Unwritable(said) => {
-                Answered::Filed(Err(Refusal::Said(Reason(said.0))))
-            }
-            Recorded::Written => Answered::Filed(Ok(Bytes::default())),
-            Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
-            Recorded::Taken => Answered::Filed(Err(Refusal::Taken)),
+            Recorded::Read(text) => Answered::Filed(Bytes::new(text.0.into_bytes())),
+            Recorded::Unreadable(said) | Recorded::Unwritable(said) => Answered::Refused(Refusal::Said(Reason(said.0))),
+            Recorded::Written => Answered::Filed(Bytes::default()),
+            Recorded::Missing => Answered::Refused(Refusal::Missing),
+            Recorded::Taken => Answered::Refused(Refusal::Taken),
             Recorded::Tailed { text, touched } => {
                 let quiet = Elapsed::from(Duration::from_secs(touched.0.saturating_mul(60)));
-                Answered::Tailed(Ok(Tailed::new(Bytes::new(text.0.into_bytes()), quiet)))
+                Answered::Tailed(Tailed::new(Bytes::new(text.0.into_bytes()), quiet))
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
-            Recorded::Listed(paths) => {
-                Answered::Listed(Ok(paths.into_iter().map(|path| File(Location::from(path.0))).collect()))
-            }
+            Recorded::Listed(paths) => Answered::Listed(paths.into_iter().map(|path| Location::from(path.0)).collect()),
             Recorded::Rows(rows) => {
-                Answered::Rows(Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect()))
+                Answered::Rows(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect())
             }
-            Recorded::Committed(rows) => Answered::Committed(Ok(store_ports::Written::new(rows.0))),
-            Recorded::All(each) => Answered::All(each),
+            Recorded::Committed(rows) => Answered::Committed(store_ports::Written::new(rows.0)),
         }
     }
 }

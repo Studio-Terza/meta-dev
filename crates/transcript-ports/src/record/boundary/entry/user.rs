@@ -5,7 +5,7 @@ use json_ports::{Json, JsonFailure, Lenient};
 use super::classified::Classified;
 use super::harnessed::Harnessed;
 use super::said::{Block, Said, Spoken};
-use super::stamp::Stamp;
+use super::stamp::{Rooted, Stamp};
 use super::voice::{Listener, Source};
 use crate::step::{Step, Trigger};
 use crate::{Body, Ignored, Line};
@@ -91,7 +91,7 @@ impl User {
 
     pub fn step(&self) -> Option<Step> {
         let opening = self.content.opening()?;
-        let rooted = self.stamp.parent().is_none();
+        let rooted = self.stamp.rooted() == Rooted::First;
         let trigger = match (self.compacted.0, Harnessed::read(opening), self.turn) {
             (Some(Injected), _, _) => Trigger::Compacted,
             (None, Some(Harnessed::Continuation), _) => Trigger::Restarted,
@@ -111,11 +111,11 @@ impl User {
     }
 
     fn fallen(&self) -> Trigger {
-        match (&self.origin, self.meta.0, self.stamp.parent()) {
+        match (&self.origin, self.meta.0, self.stamp.rooted()) {
             (Some(origin), _, _) => origin.trigger(),
             (None, Some(Injected), _) => Trigger::Tick,
-            (None, None, None) => Trigger::Spawned,
-            (None, None, Some(_)) => Trigger::Owner,
+            (None, None, Rooted::First) => Trigger::Spawned,
+            (None, None, Rooted::Later) => Trigger::Owner,
         }
     }
 }

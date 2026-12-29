@@ -8,7 +8,6 @@ pub use setting::{Checking, Expressed};
 
 #[derive(Debug)]
 pub struct Settings {
-    checking: Checking,
     declared: Vec<Setting>,
 }
 
@@ -21,9 +20,7 @@ impl Settings {
             .filter(|attribute| attribute.path().is_ident(Self::ATTRIBUTE))
             .map(|attribute| attribute.parse_args_with(Punctuated::<Setting, Token![,]>::parse_terminated))
             .collect::<syn::Result<Vec<_>>>()?;
-        let declared: Vec<Setting> = lists.into_iter().flatten().collect();
-        let checking = declared.iter().find_map(Setting::checking).unwrap_or(Checking::Unchecked);
-        Ok(Settings { checking, declared })
+        Ok(Settings { declared: lists.into_iter().flatten().collect() })
     }
 
     pub fn expressed(&self, wanted: Expressed) -> Option<&Expr> {
@@ -56,6 +53,6 @@ impl Settings {
     }
 
     pub fn checking(&self) -> Checking {
-        self.checking
+        self.declared.iter().find_map(Setting::checking).unwrap_or(Checking::Unchecked)
     }
 }

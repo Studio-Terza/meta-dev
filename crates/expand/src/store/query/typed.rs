@@ -40,7 +40,7 @@ struct Unmapped(Ident);
 impl Typed {
     pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
-        let spelled = described.storage().spelled().map(syn::parse_str::<Type>).transpose()?;
+        let spelled = described.spelled().map(syn::parse_str::<Type>).transpose()?;
         let base = overridden.clone().or(spelled).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
         let presence = nullability.presence(described);
         Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
@@ -52,9 +52,7 @@ impl Nullability {
         match self {
             Nullability::Present => Presence::Always,
             Nullability::Nullable => Presence::Maybe,
-            Nullability::Described => {
-                described.nullable().possible().map_or(Presence::Always, |_possible| Presence::Maybe)
-            }
+            Nullability::Described => described.possible().map_or(Presence::Always, |_possible| Presence::Maybe),
         }
     }
 
@@ -94,10 +92,9 @@ impl Presence {
 impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Typed { ident, column } = self;
-        let decoded = quote!(::store_ports::FromValue);
         let written = quote! {
             #tokens
-            #ident: ::core::convert::Into::into(<#column as #decoded>::from_value(values.taken()?)?),
+            #ident: ::core::convert::Into::into(values.taken::<#column>()?),
         };
         *tokens = written;
     }

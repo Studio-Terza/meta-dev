@@ -3,14 +3,14 @@ use std::process::ExitCode;
 use console_ports::{Answer, Argument};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Boxed, Ended, Exit, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
+use machine::{Boxed, Ended, Exit, FileOf, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
-use pipeline::{Measure, Verdict};
+use pipeline::Measure;
 use timer_ports::{Elapsed, Wall};
 
 use crate::failure::Failure;
-use crate::limits::{Limits, Seconds, Stage, Took};
+use crate::limits::{Judged, Limits, Seconds, Took};
 use crate::named::{Program, StageName, Word};
 
 #[derive(Asking, Debug)]
@@ -37,7 +37,7 @@ pub(crate) struct Spawning {
     #[asks]
     spawn: Spawn,
     timed: Timed,
-    limit: Stage,
+    limits: Limits,
 }
 
 #[derive(Asking, Debug)]
@@ -45,7 +45,7 @@ pub(crate) struct Marking {
     #[asks]
     mark: FileOf<Seconds>,
     timed: Timed,
-    limit: Stage,
+    limits: Limits,
     spawned: Spawned,
 }
 
@@ -76,38 +76,36 @@ impl Timed {
     fn spawn(&self) -> Spawn {
         let program = machine::Program::new(self.program.inner().clone());
         let arguments = self.arguments.iter().map(|argument| machine::Word::new(argument.inner().clone()));
-        Spawn::new(program, arguments.collect(), File::new(Location::from(Timed::CURRENT)))
+        Spawn::new(program, arguments.collect(), Location::from(Timed::CURRENT))
     }
 
-    fn judged(&self, limit: &Stage, exit: Exit, spent: Elapsed) -> Result<Answer, Failure> {
-        let took = Took::from(spent);
-        let verdict = limit.judged(took)?;
+    fn judged(&self, limits: &Limits, exit: Exit, spent: Elapsed) -> Result<Answer, Failure> {
+        let judged = limits.judged(&self.stage, &self.stage, Took::from(spent))?;
         let unfinished = match exit {
             Exit::Passed => None,
             Exit::Failed => Some(Unfinished(&self.stage)),
         };
-        let code = match (&unfinished, verdict) {
-            (None, Verdict::Within | Verdict::Warned) => ExitCode::SUCCESS,
-            (Some(_), _) | (None, Verdict::Over) => ExitCode::FAILURE,
+        let code = match (&unfinished, &judged) {
+            (None, Judged::Fitting(_)) => ExitCode::SUCCESS,
+            (Some(_), _) | (None, Judged::Over(_)) => ExitCode::FAILURE,
         };
         let opened = Answer::new(code);
         let told = match unfinished {
             Some(failed) => opened.showing(failed.annotation()),
             None => opened,
         };
-        Ok(told.showing(limit.annotated(&self.stage, verdict, took)))
+        Ok(match judged {
+            Judged::Fitting(annotation) | Judged::Over(annotation) => told.showing(annotation),
+        })
     }
 }
 
 impl State for Timed {
     type Next = Step<Spawning, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Spawning, Result<Answer, Failure>> {
-        let limited = read.map_err(Failure::from).and_then(|limits| {
-            limits.stage(&self.stage).cloned().ok_or_else(|| Failure::Unlimited(self.stage.clone()))
-        });
-        match limited {
-            Ok(limit) => Step::Next(Spawning { spawn: self.spawn(), timed: self, limit }),
+    fn next(self, read: Self::Answer) -> Step<Spawning, Result<Answer, Failure>> {
+        match read.map_err(Failure::from).and_then(|limits| limits.staged(&self.stage)) {
+            Ok(limits) => Step::Next(Spawning { spawn: self.spawn(), timed: self, limits }),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
         }
     }
@@ -116,14 +114,14 @@ impl State for Timed {
 impl State for Spawning {
     type Next = Finished;
 
-    fn next(self, ran: <Self::Asks as Request>::Answer) -> Finished {
-        let Spawning { timed, limit, .. } = self;
+    fn next(self, ran: Self::Answer) -> Finished {
+        let Spawning { timed, limits, .. } = self;
         match (ran, timed.since.clone()) {
             (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted { program: timed.program, said }))),
-            (Ok(spawned), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limit, spawned })),
+            (Ok(spawned), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limits, spawned })),
             (Ok(spawned), None) => {
                 let spent = Elapsed::total(spawned.spent(None));
-                Finished::Ended(Ended::new(timed.judged(&limit, spawned.exit(), spent)))
+                Finished::Ended(Ended::new(timed.judged(&limits, spawned.exit(), spent)))
             }
         }
     }
@@ -132,8 +130,8 @@ impl State for Spawning {
 impl State for Marking {
     type Next = Ended<Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
-        let Marking { mark, timed, limit, spawned } = self;
+    fn next(self, read: Self::Answer) -> Ended<Result<Answer, Failure>> {
+        let Marking { mark, timed, limits, spawned } = self;
         let spent = match read {
             Ok(seconds) => Wall::from_seconds(*seconds.inner())
                 .and_then(|start| spawned.spent(Some(start)))
@@ -141,7 +139,7 @@ impl State for Marking {
             Err(Unparsed::Refused { file, said }) => Err(Failure::Unreadable { path: file, said }),
             Err(Unparsed::Unread { .. }) => Err(Failure::Unmarked(mark)),
         };
-        Ended::new(spent.and_then(|took| timed.judged(&limit, spawned.exit(), took)))
+        Ended::new(spent.and_then(|took| timed.judged(&limits, spawned.exit(), took)))
     }
 }
 

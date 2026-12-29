@@ -1,18 +1,19 @@
 use std::sync::Arc;
 
+use pipeline::Measure;
 use syn::Macro;
 use syn::visit::{self, Visit};
 
 use crate::budget::{Budget, TestBudget};
-
 use crate::expansion::{Expansion, Phase};
-use crate::finding::{Finding, Findings};
+use crate::finding::Findings;
 use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
+use crate::judged::Judged;
 use crate::lint::{Fact, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, PrivateFields, ProcessStarters, PublicApiTests,
-    QueryFacts, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TypeShape, VecOutParams,
+    QueryFacts, StoreQueries, TargetOptouts, TestPaths, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -42,12 +43,18 @@ impl<Walked: Hooks> Pausable<Walked> {
         Pausable { lint, state: State::Awake }
     }
 
-    fn active(&self) -> Option<State> {
-        Some(self.state).filter(|state| *state == State::Awake)
+    fn descending(&self) -> Descent {
+        match self.state {
+            State::Awake => Descent::Into,
+            State::PausedAt(_at) => Descent::Over,
+        }
     }
 
     fn entered(&mut self, depth: usize, hook: impl FnOnce(&mut Walked) -> Descent) {
-        let over = self.active().map(|_awake| hook(&mut self.lint)).filter(|descent| *descent == Descent::Over);
+        let over = match self.state {
+            State::Awake => Some(hook(&mut self.lint)).filter(|descent| *descent == Descent::Over),
+            State::PausedAt(_at) => None,
+        };
         self.state = over.map_or(self.state, |_| State::PausedAt(depth));
     }
 
@@ -68,15 +75,17 @@ impl<Walked: Hooks> Pausable<Walked> {
     }
 
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        self.active().map(|_awake| hook(&mut self.lint))
+        match self.state {
+            State::Awake => Some(hook(&mut self.lint)),
+            State::PausedAt(_at) => None,
+        }
     }
 
     fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
-        let unwanted = match wanted {
-            Some(_wanted) => None,
-            None => self.active(),
+        self.state = match (wanted, self.state) {
+            (None, State::Awake) => State::PausedAt(depth),
+            (Some(_), _) | (None, State::PausedAt(_)) => self.state,
         };
-        self.state = unwanted.map_or(self.state, |_awake| State::PausedAt(depth));
     }
 }
 
@@ -96,12 +105,6 @@ impl<'file> Walker<'file> {
         self.depth = outer + 1;
         walk(self, self.depth);
         self.depth = outer;
-    }
-}
-
-impl Facts {
-    pub(crate) fn asked(&mut self) -> QueryFacts {
-        self.store_queries.asked()
     }
 }
 
@@ -172,10 +175,9 @@ macro_rules! lineup {
                 vec![$(<$kind as Lint<$life>>::HEADLINE,)*]
             }
 
-            fn awake(&self) -> Option<State> {
-                None
-                    $(.or_else(|| self.$lint.active()))*
-                    $(.or_else(|| self.$report.active()))*
+            fn descending(&self) -> Descent {
+                let wanted = [$(self.$lint.descending(),)* $(self.$report.descending(),)*];
+                wanted.into_iter().find(|descent| *descent == Descent::Into).unwrap_or(Descent::Over)
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
@@ -197,21 +199,19 @@ macro_rules! lineup {
         }
 
         impl Facts {
-            pub(crate) fn findings<$life>(self, packages: &$life [Arc<Package>]) -> Vec<Finding> {
-                let Facts { $($lint,)* .. } = self;
-                let held = [
-                    $(Fact::findings($lint, packages),)*
-                    Fact::findings(TargetOptouts::default(), packages),
-                ];
-                held.into_iter().flatten().collect()
+            pub(crate) fn judged<$life>(self, packages: &$life [Arc<Package>]) -> Judged {
+                let Facts { $($lint,)* $($report,)* } = self;
+                let held = [$(Fact::findings($lint, packages),)*];
+                let audited = packages.iter().map(|package| package.audited());
+                let findings = Findings::total(held.into_iter().chain(audited));
+                Judged::total([Judged::found(findings), $(Judged::from($report),)*])
             }
         }
 
         impl Chosen {
-            fn wanting(self, phase: Phase) -> Option<Expanded> {
-                None
-                    $(.or_else(|| self.$lint.and_then(|choice| phase.admitted(choice))))*
-                    $(.or_else(|| self.$report.and_then(|choice| phase.admitted(choice))))*
+            fn wanting(self, phase: Phase) -> Option<Phase> {
+                let chosen = [$(self.$lint,)* $(self.$report,)*];
+                chosen.into_iter().flatten().find_map(|choice| phase.admitted(choice)).map(|_choice| phase)
             }
         }
     };
@@ -243,7 +243,10 @@ macro_rules! walker {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $read $hook, depth, node);
                         dispatched!(entered walker.lineup, $reports, $read $hook, depth, node);
-                        walker.lineup.awake().map_or_default(|_awake| visit::$visit(walker, node));
+                        match walker.lineup.descending() {
+                            Descent::Into => visit::$visit(walker, node),
+                            Descent::Over => {}
+                        }
                         dispatched!(left walker.lineup, $lints, $read $left, depth, node);
                         dispatched!(left walker.lineup, $reports, $read $left, depth, node);
                     });
@@ -288,7 +291,7 @@ nodes!(walker {
         derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,
-        no_test_only_api: NoTestOnlyApi<'file> => TestOnlyFacts,
+        no_test_only_api: NoTestOnlyApi<'file> => Findings,
         hand_measures: HandMeasures => Findings,
         test_paths: TestPaths => Findings,
         test_budget: TestBudget => Budget,

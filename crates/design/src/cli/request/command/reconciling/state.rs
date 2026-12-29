@@ -1,25 +1,23 @@
 use console_ports::Shown;
 use dispatch_ports::Ran;
 use file_ports::Location;
-use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, Open, PullMerge, PullNumber, RunCancel, RunId};
+use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, PullMerge, PullNumber, RunCancel, RunId};
 use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
-use machine::{Driven, Edge, Request, State, Unlock, Written};
+use machine::{Driven, Edge, State, Unlock, Written};
 use machine_derive::Asking;
 use newtype::Newtype;
 use reconcile::Step;
 
-use super::super::emit::Patched;
+use super::super::emit::{Filing, Patched};
+use super::Open;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{
-    BranchName, Cause, Churned, Complaint, Encoded, Given, InstallStep, Origin, Place, Queue, Raising, Sha,
-};
+use crate::cli::request::{BranchName, Cause, Churned, Complaint, Encoded, InstallStep, Origin, Queue, Raising, Sha};
 
 #[derive(Debug)]
 pub struct Escalations {
-    file: Option<Place>,
-    from: Given,
+    filing: Filing,
     missed: Vec<Raising>,
     churned: Vec<Churned>,
 }
@@ -157,7 +155,7 @@ enum Told {
     Dispatch { pull: PullNumber, branch: BranchName, carried: Attempted },
     Escalate { pull: PullNumber, cause: Cause, carried: Queued },
     Merge { pull: PullNumber, head: Sha, carried: Merged },
-    Remove { pull: PullNumber, checkout: Given, carried: Made },
+    Remove { pull: PullNumber, checkout: Location, carried: Made },
     Unmade { step: InstallStep, said: Option<Complaint> },
 }
 
@@ -186,12 +184,12 @@ impl Outcome for Made {
 }
 
 impl Escalations {
-    pub(super) fn new(file: Option<Place>, from: Given) -> Escalations {
-        Escalations { file, from, missed: Vec::new(), churned: Vec::new() }
+    pub(super) fn new(filing: Filing) -> Escalations {
+        Escalations { filing, missed: Vec::new(), churned: Vec::new() }
     }
 
     pub(super) fn queued(&self) -> Queued {
-        self.file.as_ref().map_or(Queued::Withheld, |_file| Queued::Planned)
+        self.filing.queued().map_or(Queued::Withheld, |_filing| Queued::Planned)
     }
 
     pub(super) fn missing(self, fresh: Vec<Raising>) -> Escalations {
@@ -203,14 +201,13 @@ impl Escalations {
     }
 
     pub(super) fn settled(self) -> Escalations {
-        Escalations::new(self.file, self.from)
+        Escalations::new(self.filing)
     }
 
     pub(super) fn raising(&self, queue: &Queue, planned: &Carrying) -> Option<Patched> {
-        let file = self.file.clone()?;
         let raised: Vec<Raising> = planned.raised().chain(self.missed.iter().cloned()).collect();
         let quiet = raised.is_empty() && self.churned.is_empty();
-        (!quiet).then(|| Patched::new(file, queue.raising(raised, &self.churned, &self.from)))
+        (!quiet).then(|| self.filing.raised(queue, raised, &self.churned)).flatten()
     }
 }
 
@@ -224,9 +221,9 @@ impl<E, O: Outcome> Carried<E, O> {
     }
 
     fn answered(items: Vec<Carried<E, O>>, heard: Vec<Option<Ran>>) -> Vec<Carried<E, O>> {
-        let answers = heard.into_iter().map(|answer| match answer.as_ref().and_then(Ran::succeeded) {
-            Some(_printed) => O::DONE,
-            None => O::REFUSED,
+        let answers = heard.into_iter().map(|answer| match answer {
+            Some(Ran::Succeeded(_printed)) => O::DONE,
+            Some(Ran::Failed(..) | Ran::Overdue) | None => O::REFUSED,
         });
         Carried::marked(items, answers)
     }
@@ -244,8 +241,8 @@ impl<E, O: Outcome> Carried<E, O> {
         marked.collect()
     }
 
-    fn refused(&self) -> Option<&E> {
-        (self.outcome == O::REFUSED).then_some(&self.effect)
+    fn refused(&self) -> Option<&Carried<E, O>> {
+        (self.outcome == O::REFUSED).then_some(self)
     }
 }
 
@@ -262,7 +259,7 @@ impl Decided {
 
     fn raised(&self) -> Option<Raised> {
         match self.step {
-            Step::Escalate(cause) => Some(Raised { pull: self.open.number(), cause: Cause::from(cause) }),
+            Step::Escalate(cause) => Some(Raised { pull: self.open.number, cause: Cause::from(cause) }),
             Step::Wait | Step::Update | Step::Dispatch | Step::Merge => None,
         }
     }
@@ -270,13 +267,13 @@ impl Decided {
 
 impl From<&Open> for Dispatch {
     fn from(open: &Open) -> Dispatch {
-        Dispatch { pull: open.number(), branch: open.branch().clone() }
+        Dispatch { pull: open.number, branch: open.branch.clone() }
     }
 }
 
 impl From<&Open> for Merge {
     fn from(open: &Open) -> Merge {
-        Merge { pull: open.number(), head: open.head() }
+        Merge { pull: open.number, head: open.head }
     }
 }
 
@@ -294,7 +291,7 @@ impl Carrying {
         let superseded = decided.iter().flat_map(|each| each.superseded.iter().copied());
         Carrying {
             cancels: Carried::all(superseded, Attempted::Planned),
-            updates: Carried::all(on(Step::Update).map(Open::number), Attempted::Planned),
+            updates: Carried::all(on(Step::Update).map(|open| open.number), Attempted::Planned),
             dispatches: Carried::all(on(Step::Dispatch).map(Dispatch::from), Attempted::Planned),
             merges: Carried::all(on(Step::Merge).map(Merge::from), merging),
             escalations: Carried::all(decided.iter().filter_map(Decided::raised), queuing),
@@ -334,7 +331,7 @@ impl Carrying {
     pub(super) fn deletions(&self, origin: &Origin, removed: &[Option<Ran>]) -> Vec<BranchDelete> {
         let gone = Carried::pending(&self.removals)
             .zip(removed)
-            .filter(|(_removal, ran)| ran.as_ref().and_then(Ran::succeeded).is_some());
+            .filter(|(_removal, ran)| matches!(ran, Some(Ran::Succeeded(_printed))));
         gone.map(|(removal, _ran)| origin.deleting(&removal.checkout)).collect()
     }
 
@@ -405,7 +402,7 @@ impl Carrying {
         });
         let removals = self.removals.iter().map(|carried| Told::Remove {
             pull: carried.effect.pull,
-            checkout: Given::new(Location::from(carried.effect.checkout.to_string())),
+            checkout: Location::from(carried.effect.checkout.to_string()),
             carried: carried.outcome,
         });
         install
@@ -448,7 +445,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, released: <Self::Asks as Request>::Answer) -> K::Next {
+    fn next(self, released: Self::Answer) -> K::Next {
         let _released = released.and_then(|unlocked| unlocked.ignoring(Ignored::Unreleased));
         self.then.take(self.reconciled)
     }
@@ -494,7 +491,7 @@ where
 
 impl Reconciled {
     pub fn completed(&self) -> Result<Completed, Refused> {
-        self.carrying.completed()
+        self.carrying.completed().and_then(|done| self.unmade.as_ref().map_or(Ok(done), |_unmade| Err(Refused)))
     }
 
     pub fn said(&self) -> Option<Shown> {
@@ -506,10 +503,6 @@ impl Reconciled {
         let told = self.carrying.told().into_iter().chain(unmade);
         let lines = told.flat_map(|step| [Encoded::lines([&step]).read().to_owned(), String::from("\n")]);
         Shown::said(lines.collect::<String>())
-    }
-
-    pub fn installed(&self) -> Result<Installed, Unmade> {
-        self.unmade.clone().map_or(Ok(Installed), Err)
     }
 }
 

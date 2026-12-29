@@ -1,9 +1,14 @@
 $ graph 
 Some(1)
 usage: graph <directory of rustdoc JSON> [type]
-$ graph tests/.sample
+$ graph tests
 Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+types 0 traits 0 signatures 0 has 0 joined pairs 0
+impls whose bearer is not a named type: 0 signatures
+largest cycle 0
+$ graph tests/.sample
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -12,9 +17,18 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Hub
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -49,11 +63,21 @@ sample::Hub --sliced--> sample::Sliced
 sample::Hub --wherein--> sample::Wherein
 sample::Hub --yielded--> sample::Yielded
 sample::Hub has sample::Make
+sample::Hub has sample::Promised
 sample::Hub has sample::Sub
 sample::Hub has sample::Super
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Lent
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -67,9 +91,18 @@ sample::Lent --theirs--> sample::Make
 sample::Lent --worn--> sample::Choice
 sample::Lent has sample::Make
 sample::Lent has sample::Worn
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Listed
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -78,9 +111,18 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Make
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -90,9 +132,18 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Make --make--> sample::Promised
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Pair
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -104,9 +155,18 @@ largest cycle 8
 sample::Pair --held--> sample::Outer
 sample::Pair --worn--> sample::Choice
 sample::Pair has sample::Worn
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
 $ graph tests/.sample Sub
-Some(0)
-types 23 traits 14 signatures 32 has 11 joined pairs 40
+Some(1)
+types 25 traits 14 signatures 45 has 13 joined pairs 49
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -117,3 +177,12 @@ largest cycle 8
   7 without sample::Plain
 sample::Sub --above--> sample::Choice
 sample::Sub has sample::Super
+crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
+crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
+crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
+crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
+crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
+crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
+crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds

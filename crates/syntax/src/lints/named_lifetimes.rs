@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -7,7 +7,7 @@ use crate::model::{Lifetime, Macro};
 
 #[derive(Debug, Default)]
 pub(crate) struct NamedLifetimes {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl NamedLifetimes {
@@ -22,7 +22,7 @@ impl Hooks for NamedLifetimes {
         let name = parameter.name();
         let short = name.text().chars().count() < NamedLifetimes::SHORTEST;
         let found = short.then(|| Found::at(name.line(), format_args!("'{}", name.text()), NamedLifetimes::FIX));
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

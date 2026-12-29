@@ -1,10 +1,10 @@
 mod boundary;
 
 use claude_ports::Prompt;
-use machine::{Driven, Edge, Fanned, Request, State};
+use machine::{Driven, Edge, Fanned, State};
 use machine_derive::{Asking, Next};
 
-pub use boundary::{Answers, Asked, Heading, Picked, Reading, Shelf, Unread};
+pub use boundary::{Answers, Asked, Heading, Picked, Reading, Record, Scored, Shelf, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>
@@ -33,10 +33,8 @@ where
     type Next = Search<K>;
 
     fn take(self, then: K) -> Search<K> {
-        match self.prompts().first() {
-            Some(_first) => {
-                Search::Picking(Picking { fanned: Fanned::new(self.prompts().to_vec()), reading: self, then })
-            }
+        match self.fanned() {
+            Some(fanned) => Search::Picking(Picking { fanned, reading: self, then }),
             None => Search::Found(then.take(Answers::none())),
         }
     }
@@ -48,7 +46,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, fanned: <Self::Asks as Request>::Answer) -> K::Next {
+    fn next(self, fanned: Self::Answer) -> K::Next {
         self.then.take(self.reading.quoted(fanned))
     }
 }

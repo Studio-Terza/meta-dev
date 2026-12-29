@@ -1,10 +1,10 @@
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
+use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_ports::Grammar;
 use newtype::Newtype;
-use port_core::{Calls, Run};
+use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
@@ -76,16 +76,18 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
                 Ok(Ran::Succeeded(..) | Ran::Overdue) | Err(..) => None,
             })
             .collect();
-        let handed: Vec<Option<Printed>> =
-            fanned.into_iter().filter_map(|answered| answered.into_iter().next()).map(Ran::printed).collect();
-        let read: Vec<Option<&str>> = handed.iter().map(|printed| printed.as_ref().map(Printed::read)).collect();
+        let handed = fanned.iter().filter_map(|answered| answered.as_ref().into_iter().next());
+        let read: Vec<Option<&str>> = handed
+            .map(|answered| match answered {
+                Ran::Succeeded(printed) => Some(printed.read()),
+                Ran::Failed(..) | Ran::Overdue => None,
+            })
+            .collect();
         assert_eq!(complained, ["complained"]);
         assert_eq!(read, [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None]);
         format!("{}alone {alone:?}\n", ran.concat())
     };
-    let snapshot = run.finish();
-    let counted = [snapshot.calls::<Fan>(), snapshot.calls::<Call>()];
-    assert_eq!(counted, [Calls::new(1); 2]);
+    assert_eq!(run.finish().to_string(), format!("{} 1, {} 1", Call::NAME, Fan::NAME));
     test_failure::golden!("tests/ran.txt").checked(shown)
 }
 
@@ -97,14 +99,15 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
     let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
-    let started = shell.ask(sleeping)?;
-    let printed = started.succeeded().ok_or("a detached call answers that it started")?;
-    let pid = Started::parsed(printed.read())?.pid().to_string();
+    let Ran::Succeeded(printed) = shell.ask(sleeping)? else {
+        return Err("a detached call answers that it started".into());
+    };
+    let pid = Started::parsed(printed.read())?.to_string();
     let checked =
         |program: &str, said: &[&str]| shell.ask(Call::new(program, words(said), here.clone(), Timeout::new(3)));
     let alive = checked("kill", &["-0", &pid])?;
     let stopped = checked("kill", &[&pid])?;
-    Passed::equal(&[alive, stopped].map(|ran| ran.succeeded().is_some()), &[true; 2])
+    Passed::equal(&[alive, stopped].map(|ran| matches!(ran, Ran::Succeeded(_))), &[true; 2])
 }
 
 #[test]
@@ -114,13 +117,15 @@ fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() ->
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
     let making = words(&["-c", "printf %s \"$(mktemp -d)\""]);
-    let made = shell.ask(Call::new("sh", making, here.clone(), Timeout::new(3)))?;
-    let scratch = Location::from(made.succeeded().ok_or("a scratch directory to run in")?.read());
+    let Ran::Succeeded(made) = shell.ask(Call::new("sh", making, here.clone(), Timeout::new(3)))? else {
+        return Err("a scratch directory to run in".into());
+    };
+    let scratch = Location::from(made.read());
     let going = words(&["-c", "sleep 0.2; printf 'went on' > went-on"]);
     let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
     let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
     let looked = shell.ask(Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
     let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.to_string_lossy()]), here, Timeout::new(3)))?;
-    let found = [looked.succeeded(), swept.succeeded()].map(|printing| printing.is_some());
+    let found = [looked, swept].map(|ran| matches!(ran, Ran::Succeeded(_)));
     Passed::equal(&(overdue, found), &(Ran::Overdue, [false, true]))
 }

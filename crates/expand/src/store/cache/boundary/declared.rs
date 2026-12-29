@@ -38,13 +38,16 @@ impl<Name> Column<Name> {
 
 impl<Name> Described<Name> {
     #[must_use]
-    pub fn storage(&self) -> Storage {
-        self.column.type_info
+    pub fn spelled(&self) -> Option<&'static str> {
+        self.column.type_info.spelled()
     }
 
     #[must_use]
-    pub fn nullable(&self) -> Nullable {
-        self.nullable
+    pub fn possible(&self) -> Option<&Self> {
+        match self.nullable {
+            Nullable::Never => None,
+            Nullable::Possible => Some(self),
+        }
     }
 }
 
@@ -54,19 +57,8 @@ impl<Name> AsRef<Name> for Described<Name> {
     }
 }
 
-impl Nullable {
-    #[must_use]
-    pub fn possible(self) -> Option<Nullable> {
-        match self {
-            Nullable::Never => None,
-            Nullable::Possible => Some(self),
-        }
-    }
-}
-
 impl Storage {
-    #[must_use]
-    pub fn spelled(self) -> Option<&'static str> {
+    fn spelled(self) -> Option<&'static str> {
         match self {
             Storage::Integer | Storage::Int4 | Storage::Int64 => Some("i64"),
             Storage::Real | Storage::Float => Some("f64"),

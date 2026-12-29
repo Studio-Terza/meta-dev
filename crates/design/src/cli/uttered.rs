@@ -1,6 +1,7 @@
+use std::fmt;
 use std::marker::PhantomData;
 
-use console_ports::Shown;
+use console_ports::{Answer, Shown};
 use port_core::Snapshot;
 
 use super::failure::Failure;
@@ -33,14 +34,16 @@ impl Uttered<Said> {
     }
 }
 
-impl<State> Uttered<State> {
-    pub fn ended(self) -> Result<Outcome, Failure> {
-        self.ended
+impl Uttered<Settled> {
+    #[must_use]
+    pub fn answered(self) -> Answer {
+        Answer::reported(self.ended).showing(self.shown.read())
     }
 }
 
-impl<State> AsRef<Shown> for Uttered<State> {
-    fn as_ref(&self) -> &Shown {
-        &self.shown
+impl<State> fmt::Display for Uttered<State> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let ended = self.ended.as_ref().map_err(ToString::to_string);
+        write!(formatter, "{}{ended:?}", self.shown.read())
     }
 }

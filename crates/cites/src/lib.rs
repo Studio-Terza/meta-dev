@@ -11,7 +11,7 @@ use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::Parsed;
 
-pub use detail::{Detail, DetailNumber, Project, Unprojected};
+pub use detail::{Detail, DetailNumber, Project, PullDetails, PullNumber, Unprojected};
 
 #[derive(Foreign, Parsed, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cites(Vec<Cite>);

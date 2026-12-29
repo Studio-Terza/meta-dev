@@ -36,14 +36,13 @@ impl Files for Disk {
     }
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {
-        let filed = Filed::holding(path, &bytes);
         fs::write(path, bytes.read())?;
-        Ok(filed)
+        Ok(Filed::at(path))
     }
 
     fn append(&self, path: &Location, bytes: &Bytes) -> Result<Filed, FileFailure> {
         OpenOptions::new().append(true).create(true).open(path)?.write_all(bytes.read())?;
-        Ok(Filed::holding(path, bytes))
+        Ok(Filed::at(path))
     }
 
     fn create_directories(&self, path: &Location) -> Result<Directory, FileFailure> {
@@ -52,7 +51,8 @@ impl Files for Disk {
     }
 
     fn copy(&self, from: &Location, to: &Location) -> Result<Filed, FileFailure> {
-        Ok(Filed::sized(to, Size::new(fs::copy(from, to)?)))
+        fs::copy(from, to)?;
+        Ok(Filed::at(to))
     }
 
     fn entries(&self, directory: &Location) -> Result<Vec<Location>, FileFailure> {
@@ -84,9 +84,8 @@ impl Files for Disk {
     }
 
     fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure> {
-        let file = File::options().write(true).open(path)?;
-        file.set_modified(at)?;
-        Ok(Filed::sized(path, Size::new(file.metadata()?.len())))
+        File::options().write(true).open(path)?.set_modified(at)?;
+        Ok(Filed::at(path))
     }
 
     fn remove(&self, path: &Location) -> Result<Removed, FileFailure> {

@@ -48,10 +48,9 @@ impl InstalledHead {
     }
 }
 
-impl Versioned {
-    #[must_use]
-    pub fn head(self) -> CommitSha {
-        self.0
+impl From<CommitSha> for Versioned {
+    fn from(head: CommitSha) -> Versioned {
+        Versioned(head)
     }
 }
 

@@ -8,10 +8,10 @@ use console_ports::Argument;
 use failure_derive::Embedded;
 use file_ports::{Bytes, Location};
 use json_ports::{Json, JsonFailure};
-use lint::{Holding, Lint, Root, Verdict};
-use newtype::{Newtype, Wrapping};
+use lint::{Holding, Lint, Verdict};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype};
-use test_failure::{Embedded, Failed, Passed, Tree};
+use test_failure::{Embedded, Failed, Passed};
 
 const WORKSPACE: &str = "work";
 const LINTED: &str = "../.lint";
@@ -37,9 +37,6 @@ struct Timed {
 
 const RUNS: [&[&str]; 4] =
     [&["workspace"], &["nowhere", "bad_manifest/notes"], &["workspace/app", "workspace/store-ports"], &["queries"]];
-
-#[derive(Debug)]
-struct Fixtures(Tree);
 
 #[derive(Embedded)]
 #[embedded("../.lint")]
@@ -111,10 +108,9 @@ fn a_timed_run_tells_what_every_stage_of_the_reading_spent() -> Result<ExitCode,
 
 #[test]
 fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(Linted::tree());
     let bytes: BTreeMap<Location, Bytes> =
-        fixtures.0.files().iter().map(|(path, text)| (path.clone(), Bytes::from(text.read()))).collect();
-    let root = Root::new(Location::from(LINTED).join("queries"));
+        Linted::files().into_iter().map(|(path, text)| (path, Bytes::from(text.read()))).collect();
+    let root = Location::from(LINTED).join("queries");
     let linted = |holding: &Holding| {
         let mut err = Vec::new();
         let verdict = Lint::from_args(&[]).verdict(holding, &root, &mut Vec::new(), &mut err);
@@ -122,27 +118,27 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
     };
     let (verdict, err) = linted(&Holding::from(bytes));
     Passed::all([
-        Passed::equal(&(verdict, err.clone()), &linted(&fixtures.held())),
+        Passed::equal(&(verdict, err.clone()), &linted(&Holding::from(Linted::files()))),
         Passed::equal(&(verdict, err.is_empty()), &(Verdict::Violations, false)),
     ])
 }
 
 #[test]
 fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures(Linted::tree());
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let shown = RUNS.iter().map(|arguments| {
         let spoken = words(arguments);
-        Ok(fixtures.ran(&spoken)?.shown(&spoken).0)
+        Ok(Linted::ran(&spoken)?.shown(&spoken).0)
     });
     let golden = test_failure::golden!("tests/behaviour/runs.txt").checked(shown.collect::<Result<String, Failed>>()?);
-    let timing = fixtures.ran(&words(&["--timings", "workspace/store-ports"]))?;
-    let untimed = fixtures.ran(&words(&["workspace/store-ports"]))?;
-    let [timed, failed] = [timing.out, fixtures.ran(&words(&["--timings", "nowhere"]))?.out];
+    let timing = Linted::ran(&words(&["--timings", "workspace/store-ports"]))?;
+    let untimed = Linted::ran(&words(&["workspace/store-ports"]))?;
+    let [timed, failed] = [timing.out, Linted::ran(&words(&["--timings", "nowhere"]))?.out];
     let mut err = Vec::new();
-    let clean = Root::new(Location::from(LINTED).join("clean"));
+    let clean = Location::from(LINTED).join("clean");
     let timings = [Argument::new(OsString::from("--timings"))];
-    let unwritten = Lint::from_args(&timings).verdict(&fixtures.held(), &clean, &mut Unwritable, &mut err);
+    let held = Holding::from(Linted::files());
+    let unwritten = Lint::from_args(&timings).verdict(&held, &clean, &mut Unwritable, &mut err);
     let staged = |told: &str| Json::every(told).collect::<Result<Vec<Timed>, JsonFailure>>();
     let [whole, refused] = [staged(&timed.0)?, staged(&failed.0)?];
     let ran = whole.iter().find(|stage| stage.stage.inner() == "run").map(|stage| *stage.micros.inner() > 0);
@@ -158,8 +154,8 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
     ])
 }
 
-impl Fixtures {
-    fn ran(&self, arguments: &[Text]) -> Result<Ran, Failed> {
+impl Linted {
+    fn ran(arguments: &[Text]) -> Result<Ran, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let asked: Vec<Argument> = ["lint"]
@@ -168,12 +164,9 @@ impl Fixtures {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let verdict = lint.verdict(&self.held(), &Root::new(Location::from(LINTED)), &mut out, &mut err);
+        let held = Holding::from(Linted::files());
+        let verdict = lint.verdict(&held, &Location::from(LINTED), &mut out, &mut err);
         Ok(Ran { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
-    }
-
-    fn held(&self) -> Holding {
-        Holding::from(self.0.files().clone())
     }
 }
 

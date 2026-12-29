@@ -1,15 +1,15 @@
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
-use file_ports::Location;
+use file_ports::{Location, Root};
 use github_ports::{Annotation, Level, Message};
-use machine::{Asking, Ended, Exit, File, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
+use machine::{Ended, Exit, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards, Unselected};
-use crate::named::{Count, Filed, Program, Word};
+use crate::named::{Count, Filed, Word};
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
@@ -26,7 +26,7 @@ pub(crate) struct Shard {
     carried: FileOf<Unselected>,
     bearing: Bearing,
     held: Count,
-    output: File,
+    output: Root,
 }
 
 #[derive(Debug)]
@@ -78,23 +78,17 @@ impl TryFrom<&[Argument]> for Shard {
             carried: carried.into(),
             bearing: Word::spelled(bearing).ok_or(Failure::Usage)?,
             held: Word::spelled(count).map(Count::new).ok_or(Failure::Usage)?,
-            output: output.into(),
+            output: Root::from(Location::from(output)),
         })
     }
 }
 
 impl Shard {
-    const PROGRAM: &'static str = "cargo";
-    const FIXED: [&'static str; 3] = ["mutants", "--colors", "never"];
-    const GATING: [&'static str; 1] = ["--iterate"];
-    const SWEEPING: [&'static str; 2] = ["--", "--no-fail-fast"];
-    const OUTPUT: &'static str = "--output";
-    const CURRENT: &'static str = ".";
     const WITHIN: &'static str = "mutants.out";
     const CAUGHT: &'static str = "mutants.out/caught.txt";
     const BORNE: &'static str = "mutants: the shard ran";
 
-    fn opened(self, read: <<Shard as Asking>::Asks as Request>::Answer) -> Result<Followed, Failure> {
+    fn opened(self, read: <Shard as Request>::Answer) -> Result<Followed, Failure> {
         let ShardAsks { shards: planned, carried: copied } = read;
         let shards = planned?;
         let scopes = shards.scopes(self.held).ok_or(Failure::Unplanned(self.held))?;
@@ -102,7 +96,7 @@ impl Shard {
     }
 
     fn under(&self, done: &[Exit]) -> Location {
-        self.output.inner().join(done.len().to_string())
+        self.output.joined(&Location::from(done.len().to_string()))
     }
 
     fn unwritable(&self, done: &[Exit], said: Refusal) -> Failure {
@@ -110,26 +104,13 @@ impl Shard {
     }
 
     fn spawn(&self, scope: &Scope, done: &[Exit]) -> Spawn {
-        let borne: &[&str] = match self.bearing {
-            Bearing::Gate => &Shard::GATING,
-            Bearing::Sweep => &Shard::SWEEPING,
-        };
-        let fixed = Shard::FIXED.iter().map(|word| (*word).to_owned());
-        let named = [String::from(Shard::OUTPUT), self.under(done).display().to_string()];
-        let scoped = scope.inner().iter().map(|word| word.inner().clone());
-        let passed = borne.iter().map(|word| (*word).to_owned());
-        let arguments = fixed.chain(named).chain(scoped).chain(passed);
-        Spawn::new(
-            machine::Program::new(String::from(Shard::PROGRAM)),
-            arguments.map(machine::Word::new).collect(),
-            File::new(Location::from(Shard::CURRENT)),
-        )
+        scope.spawn(&self.under(done), self.bearing)
     }
 
     fn following(self, scopes: &[Scope], carried: Unselected, done: Vec<Exit>) -> Followed {
         match scopes.split_first() {
             Some((first, rest)) => {
-                let make = Make::new(File::new(self.under(&done).join(Shard::WITHIN)));
+                let make = Make::new(self.under(&done).join(Shard::WITHIN));
                 let scope = first.clone();
                 let running = Running { shard: self, scopes: rest.to_vec(), carried, done };
                 Followed::Making(Making { make, scope, running })
@@ -158,7 +139,7 @@ impl Shard {
 impl State for Shard {
     type Next = Followed;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, read: Self::Answer) -> Followed {
         match self.opened(read) {
             Ok(followed) => followed,
             Err(failure) => Followed::Ended(Ended::new(Err(failure))),
@@ -169,10 +150,10 @@ impl State for Shard {
 impl State for Making {
     type Next = Followed;
 
-    fn next(self, made: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, made: Self::Answer) -> Followed {
         let Making { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
-        let caught = FileOf::from(File::new(shard.under(&done).join(Shard::CAUGHT)));
+        let caught = FileOf::from(shard.under(&done).join(Shard::CAUGHT));
         let opened = made.map_err(|said| shard.unwritable(&done, said));
         match opened.and_then(|Written| Ok(caught.write(&carried)?)) {
             Ok(write) => Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } }),
@@ -184,7 +165,7 @@ impl State for Making {
 impl State for Filing {
     type Next = Followed;
 
-    fn next(self, written: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, written: Self::Answer) -> Followed {
         let Filing { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match written {
@@ -200,15 +181,12 @@ impl State for Filing {
 impl State for Mutating {
     type Next = Followed;
 
-    fn next(self, ran: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, ran: Self::Answer) -> Followed {
         let Mutating { running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match ran {
             Ok(spawned) => shard.following(&scopes, carried, done.into_iter().chain([spawned.exit()]).collect()),
-            Err(said) => {
-                let program = Program::new(String::from(Shard::PROGRAM));
-                Followed::Ended(Ended::new(Err(Failure::Unstarted { program, said })))
-            }
+            Err(said) => Followed::Ended(Ended::new(Err(Scope::unstarted(said)))),
         }
     }
 }

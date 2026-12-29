@@ -1,52 +1,21 @@
 use std::collections::BTreeMap;
-use std::mem;
-
-use newtype::Newtype;
-use pipeline::Measure;
+use std::fmt;
 
 use super::calls::Calls;
-use super::op::{Op, OpName};
+use super::op::OpName;
 
-pipeline::measured! {
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    pub struct Snapshot(BTreeMap<OpName, Calls>);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Counted {
-    name: OpName,
-    calls: Calls,
-}
-
-impl Counted {
-    #[must_use]
-    pub fn name(&self) -> OpName {
-        self.name
-    }
-
-    #[must_use]
-    pub fn calls(&self) -> Calls {
-        self.calls
-    }
-}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Snapshot(BTreeMap<OpName, Calls>);
 
 impl Snapshot {
-    #[must_use]
-    pub fn calls<O: Op>(&self) -> Calls {
-        self.named(OpName::new(O::NAME))
+    pub(crate) fn of(calls: BTreeMap<OpName, Calls>) -> Snapshot {
+        Snapshot(calls)
     }
+}
 
-    #[must_use]
-    pub fn named(&self, name: OpName) -> Calls {
-        self.0.get(&name).copied().unwrap_or_default()
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = Counted> + '_ {
-        self.0.iter().map(|(name, calls)| Counted { name: *name, calls: *calls })
-    }
-
-    pub(crate) fn count(&mut self, name: OpName) {
-        let called = Snapshot(BTreeMap::from([(name, Calls::new(1))]));
-        *self = mem::take(self).joined(called);
+impl fmt::Display for Snapshot {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let counted: Vec<String> = self.0.iter().map(|(name, calls)| format!("{name} {calls}")).collect();
+        formatter.write_str(&counted.join(", "))
     }
 }

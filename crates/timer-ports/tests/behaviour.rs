@@ -3,7 +3,7 @@ use std::time::Duration;
 use grammar::Grammar;
 use newtype::Newtype;
 use pipeline::Measure;
-use port_core::{Calls, Run};
+use port_core::Run;
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
@@ -78,5 +78,5 @@ fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
     };
     assert_eq!(forward, [true, true]);
     let snapshot = run.finish();
-    assert_eq!([snapshot.calls::<Now>(), snapshot.calls::<Pause>()], [2, 1].map(Calls::new));
+    assert_eq!(snapshot.to_string(), "timer_ports::clock::Now 2, timer_ports::wall::Pause 1");
 }

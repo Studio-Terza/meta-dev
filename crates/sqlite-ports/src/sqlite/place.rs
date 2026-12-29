@@ -21,6 +21,7 @@ pub(super) struct Filed<F> {
     named: Location,
     shelf: Location,
     own: Location,
+    store: Location,
     files: F,
 }
 
@@ -37,7 +38,7 @@ impl<F: Files> Place<F> {
             Place::File(filed) => {
                 filed.pruned(Unused::since(SystemTime::from(Wall::now())));
                 filed.files.create_directories(&filed.own).map_err(StoreFailure::Directory)?;
-                Opened::filed(&filed.store(), schema)
+                Opened::filed(&filed.store, schema)
             }
             Place::Memory => Opened::fresh(schema),
         }
@@ -45,12 +46,10 @@ impl<F: Files> Place<F> {
 
     pub(super) fn locked(&self, claim: &Arc<Mutex<Claim>>) -> Result<StoreLock, Busy> {
         match self {
-            Place::File(filed) => {
-                StoreLock::filed(filed.store().renamed(Renaming::AddedExtension(Self::LOCK)), |path| {
-                    let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
-                    folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
-                })
-            }
+            Place::File(filed) => StoreLock::filed(filed.store.renamed(Renaming::AddedExtension(Self::LOCK)), |path| {
+                let folder = path.parent().map(|parent| filed.files.create_directories(&parent)).transpose();
+                folder.map_err(LockFailure::from).and_then(|_created| filed.files.lock(path))
+            }),
             Place::Memory => StoreLock::claimed(claim),
         }
     }
@@ -62,30 +61,20 @@ impl<F: Files> Filed<F> {
     pub(super) fn new(named: Location, schema: Stamped, files: F) -> Filed<F> {
         let shelf = named.renamed(Renaming::Extension(""));
         let own = schema.shelved(&shelf);
-        Filed { named, shelf, own, files }
-    }
-
-    fn store(&self) -> Location {
-        self.own.join(self.named.name(Naming::Whole).unwrap_or_default())
+        let store = own.join(named.name(Naming::Whole).unwrap_or_default());
+        Filed { named, shelf, own, store, files }
     }
 
     fn pruned(&self, unused: Unused) {
-        let others = self.listed(&self.shelf).into_iter().filter(|other| *other != self.own);
+        let siblings = Self::BESIDE.iter().map(|suffix| self.named.renamed(Renaming::Suffix(suffix)));
+        let beside = [self.named.clone()].into_iter().chain(siblings).collect();
+        let others = Unused::listed(&self.files, &self.shelf).into_iter().filter(|other| *other != self.own);
         let stale = others
-            .filter(|other| unused.stale(&self.files, self.listed(other)).is_some())
-            .chain(unused.stale(&self.files, self.beside()).into_iter().flatten());
+            .filter(|other| unused.stale(&self.files, Unused::listed(&self.files, other)).is_some())
+            .chain(unused.stale(&self.files, beside).into_iter().flatten());
         let _pruned: usize = stale
             .map(|gone| self.files.remove(&gone).ignoring(Ignored::Unpruned).map_or_default(|_removed| ()))
             .count();
-    }
-
-    fn listed(&self, folder: &Location) -> Vec<Location> {
-        self.files.entries(folder).ignoring(Ignored::Unshelved).unwrap_or_default()
-    }
-
-    fn beside(&self) -> Vec<Location> {
-        let siblings = Self::BESIDE.iter().map(|suffix| self.named.renamed(Renaming::Suffix(suffix)));
-        [self.named.clone()].into_iter().chain(siblings).collect()
     }
 }
 
@@ -94,6 +83,10 @@ impl Unused {
 
     fn since(now: SystemTime) -> Unused {
         Unused { before: now.checked_sub(Unused::FOR).unwrap_or(SystemTime::UNIX_EPOCH) }
+    }
+
+    fn listed(disk: &impl Files, folder: &Location) -> Vec<Location> {
+        disk.entries(folder).ignoring(Ignored::Unshelved).unwrap_or_default()
     }
 
     fn stale(self, disk: &impl Files, files: Vec<Location>) -> Option<Vec<Location>> {

@@ -1,4 +1,6 @@
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Debug;
 use std::process::ExitCode;
 
 use newtype::Newtype;
@@ -21,11 +23,11 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
 #[test]
 fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed> {
     let one = |value: u8| Drawn::chosen(vec![value]);
-    let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(drawn.samples()?.into_iter().collect());
+    let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(Seen::by(&drawn)?.into_iter().collect());
     let four = one(4);
-    let lengths: BTreeSet<usize> = one(7).many(2..=3).samples()?.iter().map(Vec::len).collect();
-    let maybe: BTreeSet<Option<u8>> = one(7).maybe().samples()?.into_iter().collect();
-    let paired: BTreeSet<(u8, u8)> = Drawn::of((one(1), one(2))).samples()?.into_iter().collect();
+    let lengths: BTreeSet<usize> = Seen::by(&one(7).many(2..=3))?.iter().map(Vec::len).collect();
+    let maybe: BTreeSet<Option<u8>> = Seen::by(&one(7).maybe())?.into_iter().collect();
+    let paired: BTreeSet<(u8, u8)> = Seen::by(&Drawn::of((one(1), one(2))))?.into_iter().collect();
     let nested = seen(one(0).nested(|inner| inner.mapped(|below| below.saturating_add(1))))?;
     Passed::all([
         Passed::equal(&seen(Drawn::chosen(vec![1, 2]))?, &BTreeSet::from([1, 2])),
@@ -59,25 +61,32 @@ fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_genera
 
 #[test]
 fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
-    let [first, again] = [Pattern::new("[a-z]{1,8}"); 2].map(Passed::samples);
-    let varied = first.as_ref().map(|drawn| drawn.iter().collect::<BTreeSet<&Text>>().len() > 1);
-    Passed::equal(&(varied, first == again), &(Ok(true), true))
+    let texts = Drawn::matching(Pattern::new("[a-z]{1,8}"))?;
+    let [first, again] = [Seen::by(&texts)?, Seen::by(&texts)?];
+    let varied = first.iter().collect::<BTreeSet<&Text>>().len() > 1;
+    Passed::equal(&(varied, first == again), &(true, true))
+}
+
+#[derive(Debug)]
+struct Seen;
+
+impl Seen {
+    fn by<Value: Debug + Clone + 'static>(drawn: &Drawn<Value>) -> Result<Vec<Value>, Failed> {
+        let seen = RefCell::new(Vec::new());
+        let kept = Passed::always(drawn, |value| {
+            let passed = Passed::found(Some(&value));
+            seen.replace_with(|held| held.iter().cloned().chain([value]).collect());
+            passed
+        });
+        kept.map(|_kept| seen.into_inner())
+    }
 }
 
 #[test]
-fn an_embedded_tree_names_its_files_the_folders_under_a_directory_and_the_goldens_it_holds() -> Result<ExitCode, Failed>
-{
+fn an_embedded_tree_names_the_goldens_it_holds() -> Result<ExitCode, Failed> {
     let said = |named: &str, text: &str| (Location::from(named), Text::new(String::from(text)));
-    let files =
-        BTreeMap::from([said("a/one.txt", "first"), said("a/b/two.txt", "second"), said("c/three.txt", "third")]);
-    let tree = Tree::new(Location::from("base"), files.clone());
-    let folders = |named: &str| tree.folders(&Location::from(named));
+    let tree = Tree::new(Location::from("base"), BTreeMap::from([said("a/one.txt", "first")]));
     Passed::all([
-        Passed::equal(tree.files(), &files),
-        Passed::equal(&folders("a"), &BTreeSet::from([Location::from("a/one.txt"), Location::from("a/b")])),
-        Passed::equal(&folders("c"), &BTreeSet::from([Location::from("c/three.txt")])),
-        Passed::equal(&folders("z"), &BTreeSet::new()),
-        Passed::equal(&Tree::new(Location::from("base"), BTreeMap::new()).files(), &&BTreeMap::new()),
         tree.golden(&Location::from("a/one.txt")).checked("first"),
         Passed::equal(&tree.golden(&Location::from("a/one.txt")).checked("second").is_err(), &true),
         tree.golden(&Location::from("nothing.txt")).checked(""),

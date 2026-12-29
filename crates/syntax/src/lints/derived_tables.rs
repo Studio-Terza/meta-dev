@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Hooks, Node};
@@ -7,7 +7,7 @@ use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pa
 
 #[derive(Debug, Default)]
 pub(crate) struct DerivedTables {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,7 +104,7 @@ impl Hooks for DerivedTables {
             }
             _ => (None, ""),
         };
-        self.found.gathering(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
+        self.found.joining(Vec::from_iter(DerivedTables::flagged(expr, variants.as_deref(), shape)));
         Descent::Into
     }
 
@@ -115,7 +115,7 @@ impl Hooks for DerivedTables {
             _ => None,
         };
         let listed = DerivedTables::flagged(value, listing.as_deref(), "are listed by hand in a constant");
-        self.found.gathering(Vec::from_iter(listed));
+        self.found.joining(Vec::from_iter(listed));
         Descent::Into
     }
 }

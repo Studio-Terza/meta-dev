@@ -7,7 +7,7 @@ use console_ports::Argument;
 use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
-use lint::{Lint, Root};
+use lint::Lint;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use syntax::{Holding, Judged, Shown, Verdict};
@@ -20,6 +20,7 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const EXCLUDED: &str = "members/libs/skipped";
 const SKIPPED: &str = "members_skipped";
+const FREE: &str = "no_free_fns";
 const WALKED: &str = ".tree";
 const LIBRARY: &str = "src/lib.rs";
 const GONE: &str = "src/gone.rs";
@@ -65,10 +66,11 @@ struct Linted {
 
 #[test]
 fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::tree();
+    let fixtures = Fixtures::files();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
-    Passed::all(fixtures.folders(&Location::from(FIXTURES)).iter().map(|fixture| {
+    let folders: BTreeSet<Location> = fixtures.keys().map(|path| path.components().take(2).collect()).collect();
+    let holding = Holding::from(fixtures);
+    Passed::all(folders.iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).map_or_default(|named| named.to_string_lossy().into_owned());
         goldens
             .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
@@ -78,18 +80,16 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
 
 #[test]
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let holding = Holding::from(Fixtures::files());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
 }
 
 #[test]
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::tree();
     let goldens = Goldens::tree();
-    let holding = Holding::from(fixtures.files().clone());
+    let holding = Holding::from(Fixtures::files());
     let linted = Linted::of(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted.shown())
 }
@@ -98,11 +98,10 @@ fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<Exi
 fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<ExitCode, Failed> {
     let held = Location::from(WALKED).join(LIBRARY);
     let absent = Location::from(WALKED).join(GONE);
-    let text = Text::new(SAID.to_owned());
     let missing = io::Error::from(io::ErrorKind::NotFound);
-    let read = BTreeMap::from([(held.clone(), Ok(text.clone())), (absent.clone(), Err(missing.into()))]);
+    let read = BTreeMap::from([(held.clone(), Ok(Text::new(SAID.to_owned()))), (absent.clone(), Err(missing.into()))]);
     let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(read);
-    Passed::all([Passed::equal(&holding.text(&held), &Some(&text)), Passed::equal(&holding.text(&absent), &None)])
+    Passed::all([Passed::equal(&holding.text(&held), &Some(SAID)), Passed::equal(&holding.text(&absent), &None)])
 }
 
 #[test]
@@ -114,15 +113,14 @@ fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() ->
         (undecoded.clone(), Bytes::new(Walked::UNDECODED.to_vec())),
     ]);
     let holding = Holding::from(held);
-    let said = Text::new(SAID.to_owned());
-    Passed::all([Passed::equal(&holding.text(&text), &Some(&said)), Passed::equal(&holding.text(&undecoded), &None)])
+    Passed::all([Passed::equal(&holding.text(&text), &Some(SAID)), Passed::equal(&holding.text(&undecoded), &None)])
 }
 
 #[test]
 fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<ExitCode, Failed> {
     let given = Location::from(NOWHERE);
-    let rooted = Walked::held(&Held::tree()).rooted(&given, Ok(Location::from(WALKED)));
-    let unrooted = Walked::held(&Held::tree());
+    let rooted = Walked::held().rooted(&given, Ok(Location::from(WALKED)));
+    let unrooted = Walked::held();
     Passed::all([
         Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Clean),
         Passed::equal(&Walked::verdict(&unrooted, &given)?, &Verdict::Refused),
@@ -130,8 +128,26 @@ fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<
 }
 
 #[test]
+fn a_finding_is_shown_under_the_root_the_run_was_given() -> Result<ExitCode, Failed> {
+    let holding = Holding::from(Fixtures::files());
+    let fixture = Location::from(FIXTURES).join(FREE);
+    let judged = Judged::read(&holding, &Location::from(HERE), &[fixture], Shown::Gate);
+    let mut err = Vec::new();
+    judged.written(Shown::Gate, &mut Vec::new(), &mut err)?;
+    Passed::equal(&String::from_utf8(err)?.contains("\n.fixtures/no_free_fns/src/free.rs:1: "), &true)
+}
+
+#[test]
+fn a_directory_names_the_files_held_right_inside_it() -> Result<ExitCode, Failed> {
+    Passed::all([
+        Passed::equal(&Walked::held().names(&Location::from(WALKED)), &vec![OsString::from("Cargo.toml")]),
+        Passed::equal(&Walked::held().names(&Location::from(NOWHERE)), &Vec::new()),
+    ])
+}
+
+#[test]
 fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<ExitCode, Failed> {
-    let held = Walked::held(&Held::tree());
+    let held = Walked::held();
     let here = Location::from(HERE);
     let staged = Timed::staged(&held, &here, &[Location::from(WALKED)])?;
     let refused = Timed::staged(&held, &here, &[Location::from(NOWHERE)])?;
@@ -143,7 +159,7 @@ fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_i
 
 #[test]
 fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<ExitCode, Failed> {
-    let held = Walked::held(&Held::tree());
+    let held = Walked::held();
     let here = Location::from(HERE);
     let roots = [Location::from(WALKED)];
     let judged = Judged::read(&held, &here, &roots, Shown::Gate);
@@ -154,8 +170,8 @@ fn a_run_tells_every_store_query_the_sources_it_read_ask_for() -> Result<ExitCod
 impl Walked {
     const UNDECODED: [u8; 2] = [0xf0, 0x9f];
 
-    fn held(tree: &test_failure::Tree) -> Holding {
-        Holding::from(tree.files().clone())
+    fn held() -> Holding {
+        Holding::from(Held::files())
     }
 
     fn verdict(holding: &Holding, root: &Location) -> Result<Verdict, Failed> {
@@ -193,7 +209,7 @@ impl Linted {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let arguments = [Argument::new(OsString::from(flag))];
-        let verdict = Lint::from_args(&arguments).verdict(holding, &Root::new(fixture.clone()), &mut out, &mut err);
+        let verdict = Lint::from_args(&arguments).verdict(holding, fixture, &mut out, &mut err);
         Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

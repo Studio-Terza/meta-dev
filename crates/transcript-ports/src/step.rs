@@ -1,3 +1,5 @@
+mod stored;
+
 use json_derive::Ours;
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Newtype, Serialize, Spelled};
@@ -26,14 +28,6 @@ pub struct Tokens(i64);
 #[derive(Debug, thiserror::Error)]
 #[error("a count of tokens is never negative, not {0}")]
 pub struct Overdrawn(i64);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Spend {
-    Fresh,
-    Written,
-    Read,
-    Output,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ours)]
 pub struct Usage {
@@ -140,94 +134,8 @@ impl Checked for Tokens {
     }
 }
 
-impl Usage {
-    #[must_use]
-    pub fn spent(&self, spend: Spend) -> Tokens {
-        match spend {
-            Spend::Fresh => self.fresh,
-            Spend::Written => self.written,
-            Spend::Read => self.read,
-            Spend::Output => self.output,
-        }
-    }
-}
-
 impl Tool {
     pub(crate) fn new(id: ToolUseId, name: ToolName, target: Option<Body>) -> Tool {
         Tool { id, name, target }
-    }
-
-    #[must_use]
-    pub fn id(&self) -> &ToolUseId {
-        &self.id
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &ToolName {
-        &self.name
-    }
-
-    #[must_use]
-    pub fn target(&self) -> Option<&Body> {
-        self.target.as_ref()
-    }
-}
-
-impl Call {
-    #[must_use]
-    pub fn message(&self) -> &MessageId {
-        &self.message
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn model(&self) -> &ModelName {
-        &self.model
-    }
-
-    #[must_use]
-    pub fn usage(&self) -> Usage {
-        self.usage
-    }
-
-    #[must_use]
-    pub fn tools(&self) -> &[Tool] {
-        &self.tools
-    }
-
-    #[must_use]
-    pub fn place(&self) -> Option<&WorkingDirectory> {
-        self.place.as_ref()
-    }
-}
-
-impl Opening {
-    #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn at(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn trigger(&self) -> Trigger {
-        self.trigger
     }
 }

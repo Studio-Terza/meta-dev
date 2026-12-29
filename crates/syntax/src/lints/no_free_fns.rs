@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -7,7 +7,7 @@ use crate::model::{Function, Held, Macro, Name};
 
 #[derive(Debug, Default)]
 pub(crate) struct NoFreeFns {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl NoFreeFns {
@@ -31,7 +31,7 @@ impl Hooks for NoFreeFns {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)
             .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

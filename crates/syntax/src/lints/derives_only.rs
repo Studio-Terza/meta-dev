@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -7,7 +7,7 @@ use crate::model::{Function, Macro};
 
 #[derive(Debug, Default)]
 pub(crate) struct DerivesOnly {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl DerivesOnly {
@@ -24,7 +24,7 @@ impl Hooks for DerivesOnly {
         let marked = DerivesOnly::UNDERIVED.into_iter().find(|kind| function.attributes().named(kind).next().is_some());
         let found =
             marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {}", name.text()), DerivesOnly::FIX));
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 

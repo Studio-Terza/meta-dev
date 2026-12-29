@@ -1,18 +1,14 @@
-use std::collections::BTreeSet;
-use std::ops::Not;
-
-use design_messages::{Cited, Said};
+use design_messages::{Entry, Messages, Number, Said, Through};
 use json_derive::{Ours, Shaped};
-use json_ports::{Encode, Json};
+use json_ports::{Encode, Json, JsonFailure};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
-use transcript_ports::{Body, Instant, Uuid};
 
-use claude_ports::{Listed, Long, Model, Prompt, Unreplied};
+use claude_ports::{Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
-use machine::Refusal;
+use machine::{Refusal, Write};
 use pipeline::{Measure, Stepping, Walk};
 
 use super::super::answers::{Answers, Asked, Heading, Shelf, Unread};
@@ -56,20 +52,18 @@ pub struct Node {
     level: Level,
     under: Option<NodeId>,
     label: Label,
-    quotes: Vec<Uuid>,
+    quotes: Messages,
 }
 
 #[derive(Ours, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tree {
-    through: Option<Instant>,
+    #[serde(default)]
+    through: Through,
     nodes: Vec<Node>,
 }
 
 #[derive(Debug, Default)]
-pub struct Picks {
-    said: Vec<Said>,
-    shelves: Vec<Shelf>,
-}
+pub struct Picks(Vec<Shelf>);
 
 #[derive(Shaped, serde::Deserialize, Clone, Debug)]
 pub struct Ruling {
@@ -92,15 +86,6 @@ struct Outlined {
     level: Level,
     under: Option<NodeId>,
     label: Label,
-}
-
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Number(usize);
-
-#[derive(Ours, Debug, serde::Serialize)]
-struct Entry {
-    n: Number,
-    body: Body,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -177,16 +162,6 @@ impl Task {
     }
 }
 
-impl Entry {
-    fn numbered(messages: &[Said]) -> Vec<Entry> {
-        messages
-            .iter()
-            .zip(1..)
-            .map(|(said, n)| Entry { n: Number(n), body: AsRef::<Body>::as_ref(said).clone() })
-            .collect()
-    }
-}
-
 impl Tree {
     pub fn building(history: &[Said], plot: &Plot) -> Long<Ruling> {
         plot.long(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet)
@@ -207,9 +182,8 @@ impl Tree {
     }
 
     #[must_use]
-    pub fn grown(self, listed: Listed<Ruling>, messages: &[Said]) -> Tree {
-        let last = messages.last().map(|said| AsRef::<Instant>::as_ref(said).clone());
-        let through = self.through.clone().max(last);
+    pub fn grown(self, listed: Vec<Ruling>, messages: &[Said]) -> Tree {
+        let through = self.through.clone().filing(messages);
         let tree = Walk::stepped(Grafting { tree: self, messages }, listed).tree;
         Tree { through, ..tree }
     }
@@ -220,13 +194,11 @@ impl Tree {
     }
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
-        let fresh =
-            |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
-        history.iter().filter(fresh).cloned().collect()
+        self.through.since(history)
     }
 
-    pub fn picked(&self, listed: Listed<NodeId>, history: &[Said]) -> Picks {
-        let reached: Vec<&Node> = listed.into_iter().flat_map(|id| self.subtree(id)).collect();
+    pub fn picked(&self, listed: Vec<NodeId>) -> Picks {
+        let reached: Vec<&Node> = listed.into_iter().flat_map(|id| Node::beneath(&self.nodes, id)).collect();
         let mut distinct: Vec<&Node> = reached
             .iter()
             .enumerate()
@@ -234,9 +206,7 @@ impl Tree {
             .map(|(_at, node)| *node)
             .collect();
         distinct.sort_by_key(|node| node.level);
-        let filed: BTreeSet<&Uuid> = distinct.iter().flat_map(|node| node.quotes.iter()).collect();
-        let said = history.iter().filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said))).cloned().collect();
-        Picks { said, shelves: distinct.into_iter().map(Node::shelf).collect() }
+        Picks(distinct.into_iter().map(Node::shelf).collect())
     }
 
     pub fn census(&self) -> Census {
@@ -244,12 +214,12 @@ impl Tree {
         Census { ideals: Count::new(ideals), nodes: Count::new(self.nodes.len()) }
     }
 
-    pub fn planted(&self) -> Option<&Node> {
-        self.nodes.first()
+    pub fn planted(&self) -> Option<&Tree> {
+        self.nodes.first().map(|_root| self)
     }
 
-    pub fn filed(&self) -> BTreeSet<&Uuid> {
-        self.nodes.iter().flat_map(|node| node.quotes.iter()).collect()
+    pub fn filed(&self) -> Messages {
+        self.nodes.iter().map(|node| node.quotes.clone()).collect()
     }
 
     pub fn summits(&self, history: &[Said]) -> Shown {
@@ -259,49 +229,27 @@ impl Tree {
         let lines: Vec<String> = tops
             .into_iter()
             .map(|node| {
-                let under: BTreeSet<&Uuid> = self.subtree(node.id).into_iter().flat_map(|each| &each.quotes).collect();
-                let newest = history
-                    .iter()
-                    .filter(|said| under.contains(AsRef::<Uuid>::as_ref(*said)))
-                    .max_by(|left, right| AsRef::<Instant>::as_ref(*left).cmp(AsRef::<Instant>::as_ref(*right)));
-                let cited = newest.map_or_else(String::new, |said| {
-                    let (uuid, at): (&Uuid, &Instant) = (said.as_ref(), said.as_ref());
-                    format!(" ({}, {})", Cited::short(uuid), Cited::day(at))
-                });
+                let beneath = Node::beneath(&self.nodes, node.id);
+                let under: Messages = beneath.into_iter().map(|each| each.quotes.clone()).collect();
+                let newest = under.among(history).into_iter().max();
+                let cited = newest.map_or_else(String::new, |said| format!(" ({})", said.dated()));
                 format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
             })
             .collect();
         Shown::said(lines.concat())
     }
 
-    fn subtree(&self, id: NodeId) -> Vec<&Node> {
-        let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
-            let next: Vec<&Node> = self
-                .nodes
-                .iter()
-                .filter(|node| above.iter().any(|parent| node.under == Some(parent.id) && node.id != parent.id))
-                .collect();
-            next.first().map(|_first| next.clone())
-        };
-        let generations = std::iter::successors(self.node(id).map(|node| vec![node]), below).take(self.nodes.len());
-        generations.flatten().collect()
-    }
-
     fn outline(&self) -> Vec<Outlined> {
         self.nodes.iter().map(Node::outlined).collect()
     }
 
-    fn node(&self, id: NodeId) -> Option<&Node> {
-        self.nodes.iter().find(|node| node.id == id)
-    }
-
     fn grafted(self, grown: Ruling, messages: &[Said]) -> Tree {
-        let named = grown.quotes.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
-        let quotes: Vec<Uuid> = named.map(|said| AsRef::<Uuid>::as_ref(said).clone()).collect();
-        let nodes = if let Some(known) = self.node(grown.id).map(|node| node.id) {
-            self.nodes.into_iter().map(|node| node.gained(known, &quotes)).collect()
+        let quotes = Messages::numbered(&grown.quotes, messages);
+        let known = |id: NodeId| self.nodes.iter().any(|node| node.id == id);
+        let under = grown.under.filter(|parent| known(*parent));
+        let nodes = if known(grown.id) {
+            self.nodes.into_iter().map(|node| node.gained(grown.id, &quotes)).collect()
         } else {
-            let under = grown.under.filter(|parent| self.node(*parent).is_some());
             let node = Node { id: grown.id, level: grown.level, under, label: grown.label, quotes };
             self.nodes.into_iter().chain([node]).collect()
         };
@@ -318,16 +266,15 @@ impl<'said> Stepping for Grafting<'said> {
 }
 
 impl Picks {
-    pub fn among(&self, fresh: &[Said]) -> Vec<Said> {
-        let named: BTreeSet<&Uuid> = self.said.iter().map(AsRef::<Uuid>::as_ref).collect();
-        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not());
-        let mut read: Vec<Said> = self.said.iter().chain(unfiled).cloned().collect();
-        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
+    pub fn among(&self, history: &[Said], fresh: &[Said]) -> Vec<Said> {
+        let filed = Shelf::filed(&self.0);
+        let mut read: Vec<Said> = filed.among(history).into_iter().chain(filed.beyond(fresh)).collect();
+        read.sort();
         read
     }
 
     pub fn shelving(self, answers: Answers, searching: Unread) -> Answers {
-        answers.shelved(self.shelves, searching)
+        answers.shelved(self.0, searching)
     }
 }
 
@@ -344,7 +291,7 @@ impl Planted {
     }
 
     #[must_use]
-    pub fn kept(self, heard: Result<Listed<Ruling>, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
+    pub fn kept(self, heard: Result<Vec<Ruling>, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
         let unread = self.unread.joined(Unread::heard(&heard));
         match heard.ignoring(Ignored::Unreplied) {
             Some(listed) => Planted { tree: self.tree.grown(listed, messages), unread },
@@ -352,20 +299,34 @@ impl Planted {
         }
     }
 
-    pub fn tree(self) -> Tree {
-        self.tree
+    pub fn whole(&self) -> Option<&Planted> {
+        (self.unread == Unread::default()).then_some(self)
     }
 
-    pub fn unread(&self) -> Unread {
-        self.unread
+    pub fn census(&self) -> Census {
+        self.tree.census()
+    }
+
+    pub fn written(&self, plot: &Plot) -> Result<Write, JsonFailure> {
+        plot.written(&self.tree)
     }
 }
 
 impl Node {
-    fn gained(self, id: NodeId, quotes: &[Uuid]) -> Node {
-        let fresh: Vec<Uuid> =
-            quotes.iter().filter(|uuid| self.id == id && self.quotes.contains(uuid).not()).cloned().collect();
-        Node { quotes: self.quotes.into_iter().chain(fresh).collect(), ..self }
+    fn beneath(nodes: &[Node], id: NodeId) -> Vec<&Node> {
+        let below = |above: &Vec<&Node>| -> Option<Vec<&Node>> {
+            let next: Vec<&Node> = nodes
+                .iter()
+                .filter(|node| above.iter().any(|parent| node.under == Some(parent.id) && node.id != parent.id))
+                .collect();
+            next.first().map(|_first| next.clone())
+        };
+        let root = nodes.iter().find(|node| node.id == id).map(|node| vec![node]);
+        std::iter::successors(root, below).take(nodes.len()).flatten().collect()
+    }
+
+    fn gained(self, id: NodeId, quotes: &Messages) -> Node {
+        if self.id == id { Node { quotes: [self.quotes, quotes.clone()].into_iter().collect(), ..self } } else { self }
     }
 
     fn shelf(&self) -> Shelf {

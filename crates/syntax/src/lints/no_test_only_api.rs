@@ -1,27 +1,17 @@
-use std::sync::Arc;
+use pipeline::Measure;
 
-use pipeline::{Gathered, Measure};
-
-use crate::finding::{Finding, Findings, Found};
+use crate::finding::{Findings, Found};
 use crate::gate::Gate;
 use crate::head::{Head, Hidden};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::{Fact, Lint, Telling};
+use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Field, Impl, Item, Macro, Module, Name, Stream, Token};
 use crate::source::{Place, Source};
-use crate::workspace::{Features, Listing, Package};
-
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct TestOnlyFacts {
-        found: Findings,
-    }
-}
 
 #[derive(Debug)]
 pub(crate) struct NoTestOnlyApi<'file> {
     source: &'file Source,
-    found: Gathered<Found>,
+    found: Vec<Found>,
     gates: Vec<Gate>,
 }
 
@@ -54,23 +44,20 @@ impl NoTestOnlyApi<'_> {
     fn keyed(named: &Token, valued: &Token) -> Option<Found> {
         match (named, valued) {
             (Token::Word(key), Token::Literal(value)) if *key == NoTestOnlyApi::FEATURE => {
-                value.text().and_then(|name| {
-                    NoTestOnlyApi::testing(&name).map(|_word| {
-                        Found::at(key.line(), format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX)
-                    })
-                })
+                value.text().and_then(|name| NoTestOnlyApi::feature(key.line(), &name))
             }
             _ => None,
         }
     }
 
-    fn shown(&self) -> Option<&Source> {
-        let open = self.gates.iter().all(|gate| *gate == Gate::Entered);
-        Some(self.source).filter(|source| open && source.place() == Place::Shipped)
+    pub(crate) fn feature(line: usize, name: &str) -> Option<Found> {
+        let word = NoTestOnlyApi::testing(name);
+        word.map(|_word| Found::at(line, format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX))
     }
 
-    fn hidden(&self, head: Head<'_>, enclosing: Option<Hidden>) -> Option<Found> {
-        self.shown().and_then(|_shown| head.hidden(enclosing))
+    fn shown(&self) -> Option<Place> {
+        let open = self.gates.iter().all(|gate| *gate == Gate::Entered);
+        Some(self.source.place()).filter(|place| open && *place == Place::Shipped)
     }
 
     fn conditional(path: crate::model::Path<'_>) -> Option<Name<'_>> {
@@ -82,8 +69,8 @@ impl Hooks for NoTestOnlyApi<'_> {
     const READS: &'static [Node] = &[Node::Item, Node::Module, Node::Impl, Node::Field, Node::Attribute];
 
     fn item(&mut self, item: Item<'_>) -> Descent {
-        let found = item.head().and_then(|head| self.hidden(head, None));
-        self.found.gathering(Vec::from_iter(found));
+        let found = self.shown().and(item.head()).and_then(|head| head.hidden(None));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
@@ -98,26 +85,27 @@ impl Hooks for NoTestOnlyApi<'_> {
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let enclosing = Hidden::of(item.attributes());
-        let found: Vec<Found> = item.members().filter_map(|member| self.hidden(member, enclosing)).collect();
-        self.found.gathering(found);
+        let shown = self.shown().into_iter().flat_map(|_place| item.members());
+        self.found.joining(shown.filter_map(|member| member.hidden(enclosing)).collect());
         Descent::Into
     }
 
     fn field(&mut self, field: Field<'_>) -> Descent {
-        let found = self.hidden(Head::new(field.attributes(), field.visibility()), None);
-        self.found.gathering(Vec::from_iter(found));
+        let head = Head::new(field.attributes(), field.visibility());
+        let found = self.shown().and_then(|_place| head.hidden(None));
+        self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let conditional = NoTestOnlyApi::conditional(attribute.path()).and(attribute.listed());
-        self.found.gathering(NoTestOnlyApi::features(conditional));
+        self.found.joining(NoTestOnlyApi::features(conditional));
         Descent::Into
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
         let conditional = NoTestOnlyApi::conditional(invocation.path()).map(|_| invocation.tokens());
-        self.found.gathering(NoTestOnlyApi::features(conditional));
+        self.found.joining(NoTestOnlyApi::features(conditional));
         Expanded::Nothing
     }
 }
@@ -126,32 +114,14 @@ impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
     const HEADLINE: &'static str = "shipped code has no test-only API";
 
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
-        NoTestOnlyApi { source, found: Gathered::default(), gates: Vec::new() }
+        NoTestOnlyApi { source, found: Vec::new(), gates: Vec::new() }
     }
 }
 
 impl<'file> Telling<'file> for NoTestOnlyApi<'file> {
-    type Fact = TestOnlyFacts;
+    type Fact = Findings;
 
-    fn fact(self, source: &'file Source) -> TestOnlyFacts {
-        TestOnlyFacts { found: Findings::found(NoTestOnlyApi::HEADLINE, source.shown(), self.found) }
-    }
-}
-
-impl Fact for TestOnlyFacts {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
-        let manifests = packages.iter().flat_map(|package| {
-            Features::listed(package).iter().filter_map(|feature| {
-                NoTestOnlyApi::testing(feature.name()).map(|_word| {
-                    Found::at(
-                        feature.line(),
-                        format_args!("test feature {}", feature.name()),
-                        NoTestOnlyApi::FEATURE_FIX,
-                    )
-                    .in_file(NoTestOnlyApi::HEADLINE, package.manifest())
-                })
-            })
-        });
-        self.found.into_iter().chain(manifests).collect()
+    fn fact(self, source: &'file Source) -> Findings {
+        source.findings(NoTestOnlyApi::HEADLINE, self.found)
     }
 }

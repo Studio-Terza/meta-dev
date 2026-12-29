@@ -17,13 +17,13 @@ pub trait Environment {
 #[derive(Clone, Debug)]
 pub struct Variables {
     named: BTreeMap<OsString, OsString>,
-    heard: Heard,
+    input: String,
 }
 
 impl Variables {
     #[must_use]
-    pub fn hearing(self, heard: Heard) -> Variables {
-        Variables { named: self.named, heard }
+    pub fn hearing(self, input: String) -> Variables {
+        Variables { named: self.named, input }
     }
 
     #[must_use]
@@ -48,7 +48,7 @@ impl Variable {
 impl FromIterator<Variable> for Variables {
     fn from_iter<Named: IntoIterator<Item = Variable>>(variables: Named) -> Variables {
         let named = variables.into_iter().map(|Variable { name, value }| (name, value)).collect();
-        Variables { named, heard: Heard::new(String::new()) }
+        Variables { named, input: String::new() }
     }
 }
 
@@ -62,6 +62,6 @@ impl Environment for Variables {
     }
 
     fn input(&self) -> io::Result<Heard> {
-        Ok(self.heard.clone())
+        Ok(Heard::new(self.input.clone()))
     }
 }

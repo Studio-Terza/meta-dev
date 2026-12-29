@@ -11,14 +11,4 @@ impl Skipped {
     pub fn new(uuid: Uuid, parent: Option<Uuid>) -> Skipped {
         Skipped { uuid, parent }
     }
-
-    #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
-    }
 }

@@ -12,20 +12,17 @@ use super::ignored::Ignored;
 #[ask(Answer = std::io::Result<crate::Said>)]
 pub struct Shown(String);
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Complaint(String);
-
 #[derive(Clone, Debug)]
 pub struct Answer {
     shown: Shown,
-    complaint: Complaint,
+    complaint: String,
     code: ExitCode,
 }
 
 impl Answer {
     #[must_use]
     pub fn new(code: ExitCode) -> Answer {
-        Answer { shown: Shown::default(), complaint: Complaint::default(), code }
+        Answer { shown: Shown::default(), complaint: String::new(), code }
     }
 
     #[must_use]
@@ -48,28 +45,12 @@ impl Answer {
 
     #[must_use]
     pub fn complained(code: ExitCode, complaint: impl Display) -> Answer {
-        Answer { shown: Shown::default(), complaint: Complaint(complaint.to_string()), code }
-    }
-
-    pub fn code(&self) -> ExitCode {
-        self.code
+        Answer { shown: Shown::default(), complaint: complaint.to_string(), code }
     }
 
     pub fn written(&self, out: &mut impl Write, err: &mut impl Write) -> ExitCode {
-        let written = out.write_all(self.shown.0.as_bytes()).and_then(|()| err.write_all(self.complaint.0.as_bytes()));
+        let written = out.write_all(self.shown.0.as_bytes()).and_then(|()| err.write_all(self.complaint.as_bytes()));
         written.ignoring(Ignored::Unwritable).map_or(ExitCode::FAILURE, |()| self.code)
-    }
-}
-
-impl AsRef<Shown> for Answer {
-    fn as_ref(&self) -> &Shown {
-        &self.shown
-    }
-}
-
-impl AsRef<Complaint> for Answer {
-    fn as_ref(&self) -> &Complaint {
-        &self.complaint
     }
 }
 
@@ -81,13 +62,6 @@ impl Shown {
 }
 
 impl Shown {
-    #[must_use]
-    pub fn read(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Complaint {
     #[must_use]
     pub fn read(&self) -> &str {
         &self.0

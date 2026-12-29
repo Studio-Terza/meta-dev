@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use pipeline::{Limit, Verdict};
 
-use crate::finding::{Finding, Found};
+use crate::finding::{Findings, Found};
 use crate::gate::Gate;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Fact, Lint, Telling};
@@ -36,15 +36,14 @@ impl Budget {
 }
 
 impl Fact for Budget {
-    fn findings(self, packages: &[Arc<Package>]) -> Vec<Finding> {
+    fn findings(self, packages: &[Arc<Package>]) -> Findings {
         let placed = packages.first().zip(self.exceeded());
-        let found = placed.map(|(package, exceeded)| {
+        placed.map_or_default(|(package, exceeded)| {
             let Budget { lines, test_lines } = exceeded;
             let said =
                 format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
-            Found::at(Budget::LINE, said, Budget::FIX).in_file(TestBudget::HEADLINE, package.manifest())
-        });
-        found.into_iter().collect()
+            package.found(TestBudget::HEADLINE, [Found::at(Budget::LINE, said, Budget::FIX)])
+        })
     }
 }
 

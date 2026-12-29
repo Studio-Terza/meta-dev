@@ -1,10 +1,13 @@
+use file_ports::Location;
 use grammar::Grammar;
 use json_derive::Foreign;
+use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
-use super::harness::Aging;
-use super::ledger::Budget;
-use super::wait::Watching;
+use super::harness::{Aging, Outputs};
+use super::ledger::{Budget, Ledger, Spent};
+use super::wait::{Watcher, Watching};
+use crate::cli::request::Spec;
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,15 +28,15 @@ impl Grammar for Config {
 impl Config {
     pub const WRITTEN: &'static str = include_str!("../../../../config.toml");
 
-    pub fn watch(&self) -> Watching {
-        self.watch
+    pub fn watcher(&self, log: Option<Location>) -> Watcher {
+        self.watch.over(log)
     }
 
-    pub fn tasks(&self) -> Aging {
-        self.tasks
+    pub fn outputs(&self, listed: Vec<Result<Vec<Location>, Refusal>>) -> Outputs {
+        self.tasks.over(listed)
     }
 
-    pub fn ledger(&self) -> Budget {
-        self.ledger
+    pub fn ledger(&self, spent: &Spent, specs: &[Spec]) -> Ledger {
+        spent.billed(self.ledger, specs)
     }
 }

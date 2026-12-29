@@ -2,11 +2,16 @@ use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::path::{self, Component, Path, PathBuf};
 
+use json_ports::{Ours, Provenance};
 use pipeline::{Frontier, Walk, Walked};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
 pub struct Location(PathBuf);
+
+impl Provenance for Location {
+    type Origin = Ours;
+}
 
 #[derive(Debug, thiserror::Error)]
 #[error("the path is not inside the base")]

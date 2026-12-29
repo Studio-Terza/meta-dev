@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks, Node};
@@ -28,7 +28,7 @@ struct Making<'expr> {
 #[derive(Debug)]
 pub(crate) struct BareValues<'file> {
     source: &'file Source,
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl Written {
@@ -110,27 +110,27 @@ impl<'expr> Making<'expr> {
         let exit = self.name == Bare::SUCCESS || self.name == Bare::FROM;
         witnessed.or(exit.then_some(Bare::Forged))
     }
+
+    fn told(&self, place: Place) -> Option<Found> {
+        let bare = self.bare()?;
+        let shown = match bare {
+            Bare::Forged => (place == Place::Tests).then_some(bare),
+            Bare::Witness => Some(bare),
+        };
+        shown.map(|told| told.found(self.name))
+    }
 }
 
 impl BareValues<'_> {
     const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
-
-    fn told(&self, making: &Making<'_>) -> Option<Found> {
-        let bare = making.bare()?;
-        let shown = match bare {
-            Bare::Forged => (self.source.place() == Place::Tests).then_some(bare),
-            Bare::Witness => Some(bare),
-        };
-        shown.map(|told| told.found(making.name))
-    }
 }
 
 impl Hooks for BareValues<'_> {
     const READS: &'static [Node] = &[Node::Expr];
 
     fn expr(&mut self, written: Expr<'_>) -> Descent {
-        let read = Making::of(written).and_then(|making| self.told(&making));
-        self.found.gathering(Vec::from_iter(read));
+        let read = Making::of(written).and_then(|making| making.told(self.source.place()));
+        self.found.joining(Vec::from_iter(read));
         Descent::Into
     }
 }
@@ -139,7 +139,7 @@ impl<'file> Lint<'file> for BareValues<'file> {
     const HEADLINE: &'static str = BareOutcomes::HEADLINE;
 
     fn new(source: &'file Source) -> BareValues<'file> {
-        BareValues { source, found: Gathered::default() }
+        BareValues { source, found: Vec::new() }
     }
 }
 
@@ -147,6 +147,6 @@ impl<'file> Telling<'file> for BareValues<'file> {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(BareValues::HEADLINE, source.shown(), self.found)
+        source.findings(BareValues::HEADLINE, self.found)
     }
 }

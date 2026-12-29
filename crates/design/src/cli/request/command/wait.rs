@@ -1,19 +1,19 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use file_ports::Size;
+use file_ports::{Location, Size};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
+use machine::{Answered, Asked, Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Encoded, Given, Ground, Place};
+use crate::cli::request::{Encoded, Ground};
 use crate::cli::uttered::Uttered;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,7 +26,7 @@ pub enum Waiting {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Growing {
     span: Timeout,
-    log: Given,
+    log: Location,
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -36,12 +36,23 @@ pub struct Watching {
 }
 
 #[derive(Clone, Debug)]
+pub struct Watcher {
+    progress: Timeout,
+    log: Option<Location>,
+}
+
+#[derive(Clone, Debug)]
 struct Watch {
-    watching: Watching,
+    watcher: Watcher,
     deadline: Deadline,
     told: Wall,
     start: Wall,
-    log: Option<Place>,
+}
+
+#[derive(Debug)]
+pub struct Starting {
+    waiting: Waiting,
+    watcher: Watcher,
 }
 
 #[derive(Next, Debug)]
@@ -66,22 +77,45 @@ struct Waited {
 
 impl Growing {
     #[must_use]
-    pub fn new(span: Timeout, log: Given) -> Growing {
+    pub fn new(span: Timeout, log: Location) -> Growing {
         Growing { span, log }
     }
 }
 
 impl Edge<&Ground> for Waiting {
+    type Next = Starting;
+
+    fn take(self, ground: &Ground) -> Starting {
+        let watcher = match &self {
+            Waiting::Until(_) | Waiting::For(_) => ground.watcher(None),
+            Waiting::Growing(Growing { log, .. }) => ground.watcher(Some(log)),
+        };
+        Starting { waiting: self, watcher }
+    }
+}
+
+impl Request for Starting {
+    type Answer = Wall;
+
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![]
+    }
+
+    fn heard(&self, _: &[Answered], now: Wall) -> Wall {
+        now
+    }
+}
+
+impl State for Starting {
     type Next = Watched;
 
-    fn take(self, ground: &Ground) -> Watched {
-        let start = ground.now();
-        let (deadline, log) = match self {
-            Waiting::Until(wall) => (Deadline::new(wall), None),
-            Waiting::For(span) => (Deadline::after(start, span), None),
-            Waiting::Growing(Growing { span, log }) => (Deadline::after(start, span), Some(ground.resolved(&log))),
+    fn next(self, start: Wall) -> Watched {
+        let Starting { waiting, watcher } = self;
+        let deadline = match waiting {
+            Waiting::Until(wall) => Deadline::from(wall),
+            Waiting::For(span) | Waiting::Growing(Growing { span, .. }) => Deadline::after(start, span),
         };
-        Watch { watching: ground.config().watch(), deadline, told: start, start, log }.watched(start)
+        Watch { watcher, deadline, told: start, start }.watched(start)
     }
 }
 
@@ -103,6 +137,31 @@ pub struct Pausing {
     watch: Watch,
 }
 
+impl Watching {
+    pub fn over(self, log: Option<Location>) -> Watcher {
+        Watcher { progress: self.progress, log }
+    }
+}
+
+impl Watcher {
+    fn tails(&self) -> Vec<Tail> {
+        self.log.iter().map(|log| Tail::new(log.clone(), Size::new(0), self.progress)).collect()
+    }
+
+    fn told(&self, now: Wall) -> Wall {
+        now.after(Elapsed::from(self.progress))
+    }
+
+    fn stalled(&self, read: Vec<Result<Tailed, Refusal>>) -> Option<Failure> {
+        let due = |heard: Result<Tailed, Refusal>| match heard {
+            Ok(tailed) => tailed.due(self.progress),
+            Err(_unread) => Due::Passed,
+        };
+        let quiet = read.into_iter().any(|heard| due(heard) == Due::Passed);
+        self.log.clone().filter(|_log| quiet).map(Failure::Stalled)
+    }
+}
+
 impl Watch {
     const SLICE: u32 = 60;
 
@@ -114,12 +173,11 @@ impl Watch {
                 Watched::Passed(Ended::new(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
-                let left = self.deadline.inner().since(now);
+                let left = self.deadline.left(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
-                let bound = self.watching.progress;
-                let tails = self.log.iter().map(|log| Tail::new(log.file(), Size::new(0), bound)).collect();
-                match Deadline::new(self.told).due(now) {
+                let tails = self.watcher.tails();
+                match Deadline::from(self.told).due(now) {
                     Due::Passed => {
                         let said = Say::new(Encoded::lines([&Left { left: Seconds::of(left) }]));
                         Watched::Telling(Telling { said, pause, tails, watch: self })
@@ -134,9 +192,9 @@ impl Watch {
 impl State for Telling {
     type Next = Pausing;
 
-    fn next(self, now: <Self::Asks as Request>::Answer) -> Pausing {
+    fn next(self, now: Self::Answer) -> Pausing {
         let Telling { pause, tails, watch, .. } = self;
-        let told = Watch { told: now.after(Elapsed::from(watch.watching.progress)), ..watch };
+        let told = Watch { told: watch.watcher.told(now), ..watch };
         Pausing { pause, tails, watch: told }
     }
 }
@@ -144,15 +202,10 @@ impl State for Telling {
 impl State for Pausing {
     type Next = Watched;
 
-    fn next(self, PausingAsks { pause: now, tails: read }: <Self::Asks as Request>::Answer) -> Watched {
+    fn next(self, PausingAsks { pause: now, tails: read }: Self::Answer) -> Watched {
         let watch = self.watch;
-        let due = |heard: Result<Tailed, Refusal>| match heard {
-            Ok(tailed) => tailed.due(watch.watching.progress),
-            Err(_unread) => Due::Passed,
-        };
-        let stalled = read.into_iter().any(|heard| due(heard) == Due::Passed).then(|| watch.log.clone()).flatten();
-        match stalled {
-            Some(log) => Watched::Passed(Ended::new(Err(Failure::Stalled(log.inner().clone())))),
+        match watch.watcher.stalled(read) {
+            Some(failure) => Watched::Passed(Ended::new(Err(failure))),
             None => watch.watched(now),
         }
     }

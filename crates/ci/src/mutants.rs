@@ -10,16 +10,17 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
-use machine::{Asking, Ended, FileOf, Request, State, Step};
+use machine::{Ended, FileOf, Refusal, Request, Spawn, State, Step};
 use machine_derive::Asking;
 use newtype::{Guarded, Newtype, Wrapping};
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
-use crate::cone::{Before, Crate, Metadata, Numstat, Reached};
+use crate::cone::{Before, Changed, Crate, Metadata, Numstat, Touch};
 use crate::failure::Failure;
 use crate::kills::Mutant;
-use crate::named::{Count, Word};
+use crate::named::{Count, Program, Word};
+use crate::shard::Bearing;
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -80,7 +81,7 @@ pipeline::measured! {
     }
 }
 
-#[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Ours, serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Scope(Vec<Word>);
 
 #[derive(Ours, Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -124,28 +125,9 @@ struct Sharing {
     slices: Slices,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug)]
-struct Tested(String);
-
-#[derive(Ours, Debug, serde::Serialize)]
-struct Picked {
-    tested: Vec<Tested>,
-    depended: Vec<Crate>,
-}
-
 pipeline::measured! {
     #[derive(Newtype, Serialize, Clone, Copy, Debug)]
     pub(crate) struct Tally(usize);
-}
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Root(Location);
-
-#[derive(Debug)]
-struct Changed<'cone> {
-    tested: BTreeSet<Root>,
-    depended: BTreeMap<Crate, Root>,
-    cone: &'cone Reached,
 }
 
 #[derive(Debug)]
@@ -167,7 +149,7 @@ struct Planned<'plan> {
 impl State for Plan {
     type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
@@ -198,7 +180,7 @@ impl TryFrom<&[Argument]> for Plan {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    fn judged(self, read: <<Plan as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+    fn judged(self, read: <Plan as Request>::Answer) -> Result<Writing, Failure> {
         let PlanAsks { workspace: listed, diff, changed: rows, base, head } = read;
         let (workspace, Mutants(within)) = (listed?, diff?);
         let (before, metadata, numstat) = (base?, head?, rows?);
@@ -289,41 +271,10 @@ impl Census {
 
 impl Selecting<'_> {
     fn parted(&self, mutant: Listed) -> Partition {
-        let reached = self.changed.tested.iter().any(|root| mutant.file.under(&root.0).is_some());
-        let depended = self.changed.depended.values().any(|root| mutant.file.under(&root.0).is_some());
-        let blind = matches!(self.changed.cone, Reached::Every { .. });
-        if blind || self.in_diff.contains(&mutant.name) || reached || depended {
+        if self.in_diff.contains(&mutant.name) || self.changed.touch(&mutant.file) == Touch::Touched {
             Partition { selected: Mutants(vec![mutant]), ..Partition::default() }
         } else {
             Partition { unselected: Mutants(vec![mutant]), ..Partition::default() }
-        }
-    }
-}
-
-impl<'cone> Changed<'cone> {
-    fn of(numstat: &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
-        let inside = metadata.inside();
-        let depended: BTreeMap<Crate, Root> = match cone {
-            Reached::Every { .. } => BTreeMap::new(),
-            Reached::Crates { depended, .. } => {
-                depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
-            }
-        };
-        Changed { tested: numstat.tested().into_iter().map(Root).collect(), depended, cone }
-    }
-}
-
-impl Changed<'_> {
-    const UNREAD: &'static str = "mutants: the base metadata is unread, so every one reruns";
-
-    fn said(&self) -> Result<Message, Failure> {
-        match self.cone {
-            Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
-            Reached::Crates { .. } => {
-                let tested = self.tested.iter().map(|root| Tested(root.0.display().to_string())).collect();
-                let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
-                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
-            }
         }
     }
 }
@@ -359,6 +310,36 @@ impl Shards {
         let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
+    }
+}
+
+impl Scope {
+    const PROGRAM: &'static str = "cargo";
+    const FIXED: [&'static str; 3] = ["mutants", "--colors", "never"];
+    const OUTPUT: &'static str = "--output";
+    const CURRENT: &'static str = ".";
+
+    const GATING: [&'static str; 1] = ["--iterate"];
+    const SWEEPING: [&'static str; 2] = ["--", "--no-fail-fast"];
+
+    pub(crate) fn spawn(&self, output: &Location, bearing: Bearing) -> Spawn {
+        let passed: &[&str] = match bearing {
+            Bearing::Gate => &Scope::GATING,
+            Bearing::Sweep => &Scope::SWEEPING,
+        };
+        let owned = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();
+        let named = [String::from(Scope::OUTPUT), output.display().to_string()];
+        let scoped = self.0.iter().map(|word| word.inner().clone());
+        let arguments = owned(&Scope::FIXED).into_iter().chain(named).chain(scoped).chain(owned(passed));
+        Spawn::new(
+            machine::Program::new(String::from(Scope::PROGRAM)),
+            arguments.map(machine::Word::new).collect(),
+            Location::from(Scope::CURRENT),
+        )
+    }
+
+    pub(crate) fn unstarted(said: Refusal) -> Failure {
+        Failure::Unstarted { program: Program::new(String::from(Scope::PROGRAM)), said }
     }
 }
 
@@ -417,7 +398,7 @@ impl Sharing {
         let scoped =
             [Sharing::PACKAGE, Sharing::TESTED].into_iter().flat_map(|flag| [String::from(flag), mutated.to_string()]);
         let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(scoped);
-        let scope = Scope::new(said.map(Word::new).collect());
+        let scope = Scope(said.map(Word::new).collect());
         Piece { scope, tally: Tally(tally.inner().div_ceil(*slices.inner())) }
     }
 }

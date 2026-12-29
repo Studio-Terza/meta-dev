@@ -1,4 +1,4 @@
-use pipeline::{Gathered, Measure};
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -8,13 +8,12 @@ use crate::model::{
     TypePath,
 };
 use crate::source::Source;
-use crate::workspace::Charter;
 
 #[derive(Debug)]
 pub(crate) struct TypeShape {
-    found: Gathered<Found>,
+    found: Vec<Found>,
     implementing: Vec<Implementing>,
-    charter: Charter,
+    claim: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,14 +124,14 @@ impl TypeShape {
     const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
     fn take(&mut self, line: usize, shapes: Shapes) {
-        self.found.gathering(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
+        self.found.joining(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
-        let refused = checked.filter(|_position| self.charter == Charter::Plain);
+        let refused = checked.filter(|_position| self.claim.is_none());
         let leaves = refused.map(|position| {
             let named: &'static str = position.into();
             Found::at(line, format_args!("primitive leaf in {named}"), Shapes::FIX)
         });
-        self.found.gathering(leaves.collect());
+        self.found.joining(leaves.collect());
     }
 
     fn rooted<'ty>(&mut self, roots: impl Iterator<Item = Type<'ty>>, leaves: Leaves) -> Descent {
@@ -150,7 +149,7 @@ impl TypeShape {
         let flags = flagged.into_iter().filter_map(|field| {
             field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
         });
-        self.found.gathering(flags.collect());
+        self.found.joining(flags.collect());
         self.rooted(listed.into_iter().map(Field::ty), leaves)
     }
 
@@ -216,7 +215,7 @@ impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
 
     fn new(source: &'file Source) -> TypeShape {
-        TypeShape { found: Gathered::default(), implementing: Vec::new(), charter: source.package().charter() }
+        TypeShape { found: Vec::new(), implementing: Vec::new(), claim: source.claim().map(str::to_owned) }
     }
 }
 
@@ -224,6 +223,6 @@ impl<'file> Telling<'file> for TypeShape {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(TypeShape::HEADLINE, source.shown(), self.found)
+        source.findings(TypeShape::HEADLINE, self.found)
     }
 }

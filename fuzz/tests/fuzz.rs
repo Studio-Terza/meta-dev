@@ -6,7 +6,7 @@ use std::time::Duration;
 use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use invariants::{Ignoring, ignored};
-use lint::{Holding, Lint, Root, Verdict};
+use lint::{Holding, Lint, Verdict};
 use newtype::Newtype;
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
@@ -214,7 +214,7 @@ impl Input {
         ]))
     }
 
-    fn run(holding: &Holding, root: &Root) -> Run {
+    fn run(holding: &Holding, root: &Location) -> Run {
         let mut err = Vec::new();
         let named = [Argument::new(OsString::from(ROOT))];
         let verdict = Lint::from_args(&named).verdict(holding, root, &mut Vec::new(), &mut err);
@@ -223,7 +223,7 @@ impl Input {
 
     fn checked(self) -> Result<ExitCode, Failed> {
         let files = self.placed();
-        let root = Root::new(Location::from(PLACE));
+        let root = Location::from(PLACE);
         let run = Input::run(&files, &root);
         let explained = run.err.read().escape_ascii().to_string();
         Passed::all([

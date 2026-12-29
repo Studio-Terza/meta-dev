@@ -1,16 +1,16 @@
 use std::collections::BTreeMap;
 
 use console_ports::Shown;
-use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
-use file_ports::Size;
+use design_messages::{Reach, SessionRecords};
+use file_ports::{Location, Size};
 use json_derive::Ours;
-use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, Request, State};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, List, ReadFrom, Refusal, State};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
+use newtype::{Enumerated, Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use store_ports::Written;
-use transcript_ports::{Authorship, Cursor, Kind, Read, SessionId};
+use transcript_ports::{Authorship, ReadTo, SessionCursors, SessionId};
 
 use super::super::persistence::Persistence;
 use super::super::{Ground, Transcripts};
@@ -28,20 +28,8 @@ struct Lifted {
     records: SessionRecords,
 }
 
-#[derive(Debug)]
-struct ReadTo {
-    session: SessionId,
-    cursor: Cursor,
-}
-
-#[derive(Newtype, Serialize, Clone, Debug)]
+#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
-
-#[derive(Ours, serde::Serialize, Debug)]
-struct Reached {
-    session: Named,
-    read_to: Named,
-}
 
 #[derive(Ours, serde::Serialize, Debug)]
 struct Counted {
@@ -51,7 +39,7 @@ struct Counted {
 
 #[derive(Ours, serde::Serialize, Debug)]
 struct Ingested {
-    ends: Vec<Reached>,
+    ends: Vec<ReadTo>,
     authorship: Vec<Counted>,
     unrecognised: Vec<Counted>,
     written: Count,
@@ -59,9 +47,8 @@ struct Ingested {
 
 #[derive(Debug)]
 pub struct Resumed {
-    session: SessionId,
-    cursor: Cursor,
-    file: File,
+    from: ReadTo,
+    file: Location,
     reach: Reach,
 }
 
@@ -89,7 +76,7 @@ pipeline::measured! {
     pub struct Tally {
         ends: Vec<ReadTo>,
         authorship: BTreeMap<Authorship, Count>,
-        unrecognised: BTreeMap<Kind, Count>,
+        unrecognised: BTreeMap<Named, Count>,
         written: Written,
     }
 }
@@ -144,7 +131,7 @@ where
 {
     #[asks]
     subagents: Vec<List>,
-    known: Cursors,
+    known: Vec<ReadTo>,
     sessions: Result<Vec<Resumed>, Failure>,
     ingest: Ingest<K>,
 }
@@ -206,10 +193,10 @@ where
 {
     type Next = Descending<K>;
 
-    fn next(self, ListingAsks { cursors, transcripts: listed }: <Self::Asks as Request>::Answer) -> Descending<K> {
+    fn next(self, ListingAsks { cursors, transcripts: listed }: Self::Answer) -> Descending<K> {
         let Listing { reaches, ingest, .. } = self;
-        let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
-        let found: Result<(Cursors, Vec<Resumed>, Vec<List>), Failure> = resumed.and_then(|known| {
+        let resumed = cursors.unwrap_or_else(|| Ok(Vec::new())).map_err(Failure::Refused);
+        let found = resumed.and_then(|known| {
             let each = reaches.into_iter().zip(listed).map(|(Scope { reach, nesting }, files)| {
                 let entries = files.map_err(Failure::Refused)?;
                 let nested: Vec<List> = match nesting {
@@ -226,9 +213,7 @@ where
         });
         match found {
             Ok((known, sessions, subagents)) => Descending { subagents, known, sessions: Ok(sessions), ingest },
-            Err(failure) => {
-                Descending { subagents: Vec::new(), known: Cursors::default(), sessions: Err(failure), ingest }
-            }
+            Err(failure) => Descending { subagents: Vec::new(), known: Vec::new(), sessions: Err(failure), ingest },
         }
     }
 }
@@ -239,7 +224,7 @@ where
 {
     type Next = Reading<K>;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Reading<K> {
+    fn next(self, listed: Self::Answer) -> Reading<K> {
         let Descending { known, sessions, ingest, .. } = self;
         let nested = listed
             .into_iter()
@@ -276,14 +261,13 @@ where
 {
     type Next = Committing<K>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Committing<K> {
+    fn next(self, read: Self::Answer) -> Committing<K> {
         let Reading { sessions, rest, held, ingest, .. } = self;
         let lifted = sessions.and_then(|resumed| {
-            let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
-                let complete = Read::complete(bytes.map_err(Failure::Refused)?.read(), start)?;
-                let cursor = complete.cursor();
-                let lifted = SessionRecords::read(&session, &complete, reach);
-                Ok((cursor != start).then_some(Lifted { end: ReadTo { session, cursor }, records: lifted }))
+            let each = resumed.into_iter().zip(read).map(|(Resumed { from, reach, .. }, bytes)| {
+                let complete = from.complete(bytes.map_err(Failure::Refused)?.read())?;
+                let reached = complete.reached(&from);
+                Ok(reached.map(|end| Lifted { end: end.clone(), records: SessionRecords::new(complete, end, reach) }))
             });
             each.collect::<Result<Vec<Option<Lifted>>, Failure>>()
         });
@@ -300,8 +284,7 @@ where
         match ingest.persistence {
             Persistence::File => Committing { commits, tally: Ok(tally), rest, ingest },
             Persistence::DryRun => {
-                let counted = Written::new(commits.iter().map(|commit| commit.statements().len()).sum());
-                let written = Written::total([tally.written, counted]);
+                let written = Written::total([tally.written].into_iter().chain(commits.iter().map(Commit::counted)));
                 Committing { commits: Vec::new(), tally: Ok(Tally { written, ..tally }), rest, ingest }
             }
         }
@@ -314,7 +297,7 @@ where
 {
     type Next = Chunked<K>;
 
-    fn next(self, committed: <Self::Asks as Request>::Answer) -> Chunked<K> {
+    fn next(self, committed: Self::Answer) -> Chunked<K> {
         let Committing { tally, rest, ingest, .. } = self;
         let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
         let summed = written.and_then(|counts| {
@@ -335,23 +318,23 @@ impl Survey {
 }
 
 impl Resumed {
-    fn of(cursors: &Cursors, file: File, reach: Reach) -> Option<Resumed> {
-        let session = SessionId::transcript(file.inner())?;
-        Some(Resumed { cursor: cursors.resuming(&session), session, file, reach })
+    fn of(known: &[ReadTo], file: Location, reach: Reach) -> Option<Resumed> {
+        let session = SessionId::transcript(&file)?;
+        Some(Resumed { from: ReadTo::from(session).resumed(known), file, reach })
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom::new(self.file.clone(), Size::new(self.cursor.inner().position()))
+        ReadFrom::new(self.file.clone(), Size::new(self.from.position()))
     }
 }
 
 impl Tally {
     fn read(end: &ReadTo, records: &SessionRecords) -> Tally {
-        let authorship = BTreeMap::total(records.authors().map(|author| BTreeMap::from([(author, Count::new(1))])));
-        let unrecognised =
-            BTreeMap::total(records.unrecognised().iter().map(|kind| BTreeMap::from([(kind.clone(), Count::new(1))])));
-        let ends = vec![ReadTo { session: end.session.clone(), cursor: end.cursor }];
-        Tally { ends, authorship, unrecognised, written: Written::default() }
+        let counted = Authorship::VARIANTS.iter().map(|author| (*author, Count::new(records.by(*author).count())));
+        let authorship = counted.filter(|(_author, count)| *count != Count::default()).collect();
+        let kinds = records.unrecognised().map(|line| BTreeMap::from([(Named(line.to_string()), Count::new(1))]));
+        let unrecognised = BTreeMap::total(kinds);
+        Tally { ends: vec![end.clone()], authorship, unrecognised, written: Written::default() }
     }
 }
 
@@ -365,21 +348,15 @@ impl Edge<Result<Tally, Failure>> for Told {
 
 impl Tally {
     fn shown(&self) -> Shown {
-        let reached =
-            |end: &ReadTo| Reached { session: Named(end.session.to_string()), read_to: Named(end.cursor.to_string()) };
         let counted = |name: Named, count: &Count| Counted { counted: name, count: *count };
         let ingested = Ingested {
-            ends: self.ends.iter().map(reached).collect(),
+            ends: self.ends.clone(),
             authorship: self
                 .authorship
                 .iter()
                 .map(|(author, count)| counted(Named(author.to_string()), count))
                 .collect(),
-            unrecognised: self
-                .unrecognised
-                .iter()
-                .map(|(kind, count)| counted(Named(kind.to_string()), count))
-                .collect(),
+            unrecognised: self.unrecognised.iter().map(|(kind, count)| counted(kind.clone(), count)).collect(),
             written: Count::new(*self.written.inner()),
         };
         Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))

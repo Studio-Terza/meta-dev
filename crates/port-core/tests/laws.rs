@@ -2,11 +2,8 @@ use std::process::ExitCode;
 use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
-use newtype::Wrapping;
 use newtype_derive::{Display, Newtype};
-use port_core::{
-    Ask, Calls, Counted, Held, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve, Snapshot,
-};
+use port_core::{Ask, Held, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve};
 use test_failure::Failed;
 
 ignored! {
@@ -51,12 +48,6 @@ struct SessionLock {
 impl Resource for SessionLock {
     const NAME: &'static str = concat!(module_path!(), "::SessionLock");
     const RELEASE: &'static str = concat!(module_path!(), "::SessionLock::release");
-}
-
-impl SessionLock {
-    fn broken(&mut self) -> Lockable {
-        std::mem::replace(&mut self.lockable, Lockable::Broken)
-    }
 }
 
 impl Release for SessionLock {
@@ -232,7 +223,7 @@ impl SessionLock {
 struct Scenario(Title, Seeded, for<'run, 'port> fn(&'port Port<'run, Memory>) -> Said);
 
 impl Scenario {
-    const ALL: [Scenario; 15] = [
+    const ALL: [Scenario; 14] = [
         Scenario(Title("no calls"), Seeded(&[]), |_| Said(String::new())),
         Scenario(Title("each call counts once"), Seeded(&["a"]), |port| {
             Said(format!("{:?}", [(); 3].map(|()| port.ask(Sessions).len())))
@@ -262,25 +253,19 @@ impl Scenario {
             Said(format!("{} {} {:?}", port.ask(Queried(Count)), port.ask(Queried(Count)), port.ask(Queried(Names))))
         }),
         Scenario(Title("a fallible lock dropped"), Seeded(&[]), |port| {
-            Said(format!(
-                "{:?}",
-                port.acquire(Lock(Session::a())).ignoring(Ignored::Unlocked).map(|held| held.lockable)
-            ))
+            Said(format!("{:?}", port.acquire(Lock(Session::a())).ignoring(Ignored::Unlocked).map(drop)))
         }),
         Scenario(Title("an optional lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(TryLock(Session::a())).map(|held| held.lockable)))
+            Said(format!("{:?}", port.acquire(TryLock(Session::a())).map(drop)))
         }),
         Scenario(Title("a bare lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(LockBare(Session::a())).lockable))
+            Said(format!("{:?}", drop(port.acquire(LockBare(Session::a())))))
         }),
         Scenario(Title("a broken lock ended"), Seeded(&[]), |port| {
             Said(format!("{:?}", port.acquire(Lock(Session("broken".to_owned()))).map(Held::end)))
         }),
         Scenario(Title("a broken lock dropped"), Seeded(&[]), |port| {
-            Said(format!("{:?}", port.acquire(Lock(Session("broken".to_owned()))).map(|held| held.lockable)))
-        }),
-        Scenario(Title("a lock changed through its hold"), Seeded(&[]), |port| {
-            Scenario::changed(port.acquire(LockBare(Session::a())))
+            Said(format!("{:?}", port.acquire(Lock(Session("broken".to_owned()))).map(drop)))
         }),
         Scenario(Title("an op that answers nothing"), Seeded(&[]), |port| Said(format!("{:?}", port.ask(Clear)))),
         Scenario(Title("names"), Seeded(&[]), |_| {
@@ -289,24 +274,13 @@ impl Scenario {
         }),
     ];
 
-    fn changed(mut held: Held<'_, SessionLock>) -> Said {
-        let reached = held.broken();
-        Said(format!("{reached:?} {:?}", held.end()))
-    }
-
     fn shown(&self) -> Said {
         let run = Run::root();
         let seeded = self.1.0.iter().map(|name| Session((*name).to_owned())).collect();
         let port = run.port(Memory { sessions: Mutex::new(seeded) });
         let said = (self.2)(&port);
         drop(port);
-        let snapshot: Snapshot = run.finish();
-        let counted: Vec<String> = snapshot
-            .iter()
-            .map(|counted: Counted| format!("{} {}", counted.name().inner(), counted.calls().inner()))
-            .collect();
-        let sessions: Calls = snapshot.calls::<Sessions>();
-        Said(format!("{}: {}; {} sessions in [{}]\n", self.0.0, said.0, sessions.inner(), counted.join(", ")))
+        Said(format!("{}: {}; [{}]\n", self.0.0, said.0, run.finish()))
     }
 }
 

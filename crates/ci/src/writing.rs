@@ -1,7 +1,7 @@
 use std::fmt::Display;
 
 use console_ports::Answer;
-use machine::{Append, Ended, Refusal, Request, State, Step, Write, Written};
+use machine::{Append, Ended, Refusal, State, Step, Write, Written};
 use machine_derive::Asking;
 use newtype::Newtype;
 
@@ -26,7 +26,7 @@ pub(crate) struct Appending {
 impl State for Writing {
     type Next = Step<Appending, Result<Answer, Failure>>;
 
-    fn next(self, wrote: <Self::Asks as Request>::Answer) -> Step<Appending, Result<Answer, Failure>> {
+    fn next(self, wrote: Self::Answer) -> Step<Appending, Result<Answer, Failure>> {
         let Writing { writes, appends, answer } = self;
         match Writing::filed(&writes, wrote) {
             Ok(_written) => Step::Next(Appending { appends, answer }),
@@ -38,7 +38,7 @@ impl State for Writing {
 impl State for Appending {
     type Next = Ended<Result<Answer, Failure>>;
 
-    fn next(self, appended: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+    fn next(self, appended: Self::Answer) -> Ended<Result<Answer, Failure>> {
         let Appending { appends, answer } = self;
         Ended::new(Writing::filed(&appends, appended).map(|_written| answer))
     }

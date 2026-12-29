@@ -134,16 +134,24 @@ dependencies = [
 name = "cites"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "grammar",
  "json-derive",
  "json-ports",
  "logos",
+ "machine",
  "newtype",
  "newtype-derive",
+ "pipeline",
+ "port-core",
+ "port-derive",
  "serde",
+ "store-derive",
+ "store-ports",
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]
@@ -168,6 +176,7 @@ dependencies = [
 name = "console-ports"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "invariants",
  "json-ports",
  "newtype",
@@ -276,9 +285,11 @@ dependencies = [
  "newtype-derive",
  "pipeline",
  "port-core",
+ "port-derive",
  "proptest",
  "reconcile",
  "serde",
+ "store-derive",
  "store-ports",
  "strum",
  "test-failure",
@@ -441,6 +452,7 @@ name = "file-ports"
 version = "0.1.0"
 dependencies = [
  "invariants",
+ "json-ports",
  "pipeline",
  "proptest",
  "serde",
@@ -544,10 +556,8 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "git-ports",
- "grammar",
  "json-derive",
  "json-ports",
- "logos",
  "machine",
  "machine-derive",
  "newtype",
@@ -994,7 +1004,6 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
- "proptest",
  "test-failure",
  "thiserror",
 ]
@@ -1132,6 +1141,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "proptest",
+ "serde",
  "strum",
  "test-failure",
  "variant-ports",
@@ -1563,15 +1573,20 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
+ "machine",
  "newtype",
  "newtype-derive",
+ "pipeline",
  "port-core",
  "port-derive",
  "proptest",
  "serde",
+ "store-derive",
+ "store-ports",
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 use file_ports::Location;
-use pipeline::{Gathered, Measure, Stepping, Walk};
+use pipeline::{Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
@@ -25,27 +25,26 @@ impl Stepping for Within {
 #[derive(Debug)]
 pub(crate) struct PublicApiTests<'file> {
     source: &'file Source,
-    found: Gathered<Found>,
+    found: Vec<Found>,
     inline: Vec<String>,
     hidden: usize,
 }
 
-impl<'file> PublicApiTests<'file> {
+impl PublicApiTests<'_> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
-    const SOURCE_DIRECTORY: &'static str = "src";
     const PATH_ATTRIBUTE: &'static str = "path";
 
     fn in_source(&mut self, line: usize) {
-        self.found.gathering(vec![Found::at(line, PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)]);
+        self.found.joining(vec![Found::at(line, PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)]);
     }
 
     fn shipped(&self) -> Option<Place> {
         Some(self.source.place()).filter(|place| *place == Place::Shipped)
     }
 
-    fn seen(&self) -> Option<&'file Source> {
-        (self.hidden == 0).then_some(self.source)
+    fn seen(&self) -> Option<Place> {
+        (self.hidden == 0).then(|| self.source.place())
     }
 
     fn entered(&mut self, attributes: Attributes<'_>, line: usize) -> Option<Gate> {
@@ -62,20 +61,18 @@ impl<'file> PublicApiTests<'file> {
         walked
     }
 
-    fn left(&mut self) -> Option<&'file Source> {
+    fn left(&mut self) -> Option<Place> {
         let shown = self.seen();
         self.hidden = self.hidden.saturating_sub(1);
         shown
     }
 
     fn reached(&mut self, module: Module<'_>) {
-        let directory = self.source.real().parent().unwrap_or_default();
-        let source = self.source.package().directory().join(PublicApiTests::SOURCE_DIRECTORY).normalized();
         let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned().map(Inline)).0;
         let reaching = module
             .attributes()
             .text(PublicApiTests::PATH_ATTRIBUTE)
-            .filter(|path| directory.join(&within).join(path.to_string()).normalized().under(&source).is_some());
+            .filter(|path| self.source.landing(&within.join(path.to_string())) == Place::Shipped);
         let found = reaching.map(|_| {
             Found::at(
                 module.name().line(),
@@ -83,7 +80,7 @@ impl<'file> PublicApiTests<'file> {
                 "call the public API instead",
             )
         });
-        self.found.gathering(Vec::from_iter(found));
+        self.found.joining(Vec::from_iter(found));
     }
 }
 
@@ -150,7 +147,7 @@ impl<'file> Lint<'file> for PublicApiTests<'file> {
     const HEADLINE: &'static str = "tests go through public APIs";
 
     fn new(source: &'file Source) -> PublicApiTests<'file> {
-        PublicApiTests { source, found: Gathered::default(), inline: Vec::new(), hidden: 0 }
+        PublicApiTests { source, found: Vec::new(), inline: Vec::new(), hidden: 0 }
     }
 }
 
@@ -158,6 +155,6 @@ impl<'file> Telling<'file> for PublicApiTests<'file> {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(PublicApiTests::HEADLINE, source.shown(), self.found)
+        source.findings(PublicApiTests::HEADLINE, self.found)
     }
 }

@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::mem;
 
 use pipeline::Measure;
 
@@ -27,10 +26,6 @@ impl StoreQueries {
 impl QueryFacts {
     pub(crate) fn queries(&self) -> &BTreeSet<String> {
         &self.queries
-    }
-
-    pub(crate) fn asked(&mut self) -> QueryFacts {
-        QueryFacts { queries: mem::take(&mut self.queries) }
     }
 }
 

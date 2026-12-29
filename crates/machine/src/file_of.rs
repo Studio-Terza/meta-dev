@@ -1,25 +1,31 @@
 use std::fmt::{self, Display};
 use std::marker::PhantomData;
 
-use file_ports::Text;
+use console_ports::Argument;
+use file_ports::{Location, Text};
 use json_ports::Grammar;
-use newtype::Wrapping;
 use timer_ports::Wall;
 
-use crate::asked::{Answered, Append, Asked, File, Read, Refusal, Request, Write};
+use crate::asked::{Answered, Append, Asked, Read, Refusal, Request, Write};
 
 #[derive(Debug)]
-pub struct FileOf<Held>(File, PhantomData<Held>);
+pub struct FileOf<Held>(Location, PhantomData<fn() -> Held>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unparsed<Unread> {
-    Refused { file: File, said: Refusal },
-    Unread { file: File, said: Unread },
+    Refused { file: Location, said: Refusal },
+    Unread { file: Location, said: Unread },
 }
 
-impl<Held, Named: Into<File>> From<Named> for FileOf<Held> {
-    fn from(named: Named) -> FileOf<Held> {
-        FileOf(named.into(), PhantomData)
+impl<Held> From<Location> for FileOf<Held> {
+    fn from(file: Location) -> FileOf<Held> {
+        FileOf(file, PhantomData)
+    }
+}
+
+impl<Held> From<&Argument> for FileOf<Held> {
+    fn from(argument: &Argument) -> FileOf<Held> {
+        FileOf::from(Location::from(argument))
     }
 }
 
@@ -31,7 +37,7 @@ impl<Held> Clone for FileOf<Held> {
 
 impl<Held> Display for FileOf<Held> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.0.inner().display())
+        write!(formatter, "{}", self.0.display())
     }
 }
 
@@ -54,11 +60,11 @@ impl<Held: Display> FileOf<Held> {
 impl<Held: Grammar> Request for FileOf<Held> {
     type Answer = Result<Held, Unparsed<Held::Unread>>;
 
-    fn asked(&self, now: Wall) -> Asked {
+    fn asked(&self, now: Wall) -> Vec<Asked> {
         Read::new(self.0.clone()).asked(now)
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Self::Answer {
+    fn heard(&self, answered: &[Answered], now: Wall) -> Self::Answer {
         let FileOf(file, _) = self;
         let read = Read::new(file.clone()).heard(answered, now);
         let text = read.map_err(|said| Unparsed::Refused { file: file.clone(), said })?;

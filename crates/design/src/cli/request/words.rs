@@ -13,7 +13,7 @@ pub struct ShellLine(String);
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Sha(String);
 
-#[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Newtype, Display, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line(String);
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]

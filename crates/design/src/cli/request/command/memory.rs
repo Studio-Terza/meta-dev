@@ -1,24 +1,22 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::iter;
-use std::ops::Not;
 use std::str::FromStr;
 
 use claude_ports::Prompt;
 use console_ports::Shown;
-use design_messages::{Citation, Cited, OwnerHistory, Said};
-use file_ports::{Location, Naming, Text};
+use design_messages::{Citation, Messages, OwnerHistory, Said};
+use file_ports::{Location, Naming, Root, Text};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
-use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
+use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
-use transcript_ports::{Body, Uuid};
 
-use super::super::{Given, Ground, Homed, Line, Place};
+use super::super::{Ground, Homed, Line};
 use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
@@ -32,7 +30,7 @@ pub struct Remember;
 #[derive(Debug)]
 pub struct Spots {
     plot: Plot,
-    folder: Place,
+    folder: Root,
 }
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
@@ -155,22 +153,19 @@ impl Remember {
                                    brief hooks quote the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    fn remembered(file: &File) -> Option<FileName> {
-        let location = file.inner();
-        let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
+    fn remembered(file: &Location) -> Option<FileName> {
+        let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
+        let named = markdown.and_then(|_markdown| file.name(Naming::Whole)).and_then(OsStr::to_str);
         named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
         let named = |said: &&Said| {
-            let body: &str = AsRef::<Body>::as_ref(*said).read();
-            let short = Cited::short(AsRef::<Uuid>::as_ref(*said));
+            let short = said.short();
             memory.mentions.iter().any(|mention| match mention {
                 Mention::Short(cited) => *cited == short,
                 Mention::Quoted(line) => {
-                    let passage: &str = line.inner();
-                    passage.chars().count() >= Remember::QUOTED && body.contains(passage)
+                    line.inner().chars().count() >= Remember::QUOTED && said.saying(line).is_some()
                 }
                 Mention::Front(_) | Mention::Other => false,
             })
@@ -183,11 +178,11 @@ impl Edge<&Ground> for Remember {
     type Next = Gathering;
 
     fn take(self, ground: &Ground) -> Gathering {
-        let (plot, folder) = (Plot::live(ground), ground.homed(Homed::Memory));
+        let (plot, folder) = (Plot::live(ground), Root::from(ground.homed(Homed::Memory)));
         Gathering {
             owners: Fetch::new(OwnerHistory),
             planted: plot.read(),
-            listed: List::new(folder.file()),
+            listed: List::new(folder.clone()),
             made: plot.make(),
             spots: Spots { plot, folder },
         }
@@ -237,12 +232,12 @@ pub struct Writing {
 impl State for Gathering {
     type Next = Remembering;
 
-    fn next(self, GatheringAsks { owners, planted, listed, made }: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, GatheringAsks { owners, planted, listed, made }: Self::Answer) -> Remembering {
         let spots = self.spots;
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
-                    let kept: Vec<(File, FileName)> = files
+                    let kept: Vec<(Location, FileName)> = files
                         .into_iter()
                         .filter_map(|file| Remember::remembered(&file).map(|named| (file, named)))
                         .collect();
@@ -262,7 +257,7 @@ impl State for Gathering {
 impl State for Reading {
     type Next = Remembering;
 
-    fn next(self, reads: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, reads: Self::Answer) -> Remembering {
         let Reading { names, tree, history, spots, .. } = self;
         let texts: Result<Vec<Text>, Refusal> = reads.into_iter().collect();
         match texts {
@@ -289,18 +284,8 @@ impl State for Reading {
 impl Held {
     fn unfiled(self) -> Remembering {
         let filed = self.tree.filed();
-        let mut unfiled: Vec<Said> = self
-            .recalled
-            .iter()
-            .flat_map(|recalled| recalled.cited.iter())
-            .filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not())
-            .cloned()
-            .collect();
-        unfiled.sort_by(|left, right| AsRef::<Uuid>::as_ref(left).cmp(AsRef::<Uuid>::as_ref(right)));
-        unfiled.dedup_by(|left, right| AsRef::<Uuid>::as_ref(left) == AsRef::<Uuid>::as_ref(right));
-        unfiled.sort_by(|left, right| {
-            AsRef::<transcript_ports::Instant>::as_ref(left).cmp(AsRef::<transcript_ports::Instant>::as_ref(right))
-        });
+        let ordered: BTreeSet<Said> = self.recalled.iter().flat_map(|recalled| filed.beyond(&recalled.cited)).collect();
+        let unfiled: Vec<Said> = ordered.into_iter().collect();
         match unfiled.first() {
             Some(_first) => {
                 let attaching = self.tree.attaching(&unfiled, &self.spots.plot);
@@ -325,16 +310,16 @@ impl Held {
         let report = fates.iter().filter_map(|(recalled, fate)| recalled.reported(*fate, &filed));
         let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
         let shown = Shown::said(told);
-        let place = self.spots.folder.joined(&Given::new(Location::from(Remember::INDEX)));
+        let place = self.spots.folder.joined(&Location::from(Remember::INDEX));
         let rewrite = grown.and_then(|planted| self.spots.plot.written(planted).ignoring(Ignored::Ungrafted));
-        Remembering::Writing(Writing { index: Write::new(place.file(), Text::new(listed)), grown: rewrite, shown })
+        Remembering::Writing(Writing { index: Write::new(place, Text::new(listed)), grown: rewrite, shown })
     }
 }
 
 impl State for Filing {
     type Next = Remembering;
 
-    fn next(self, attached: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, attached: Self::Answer) -> Remembering {
         let Filing { unfiled, held, .. } = self;
         let grown = attached.ignoring(Ignored::Unreplied).map(|listed| held.tree.clone().grown(listed, &unfiled));
         held.written(grown.as_ref())
@@ -344,7 +329,7 @@ impl State for Filing {
 impl State for Writing {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, WritingAsks { index, grown }: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, WritingAsks { index, grown }: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let shown = self.shown;
         let written = index.and_then(|_index| grown.transpose()).map_err(Failure::Refused);
         Ended::new(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))
@@ -352,9 +337,9 @@ impl State for Writing {
 }
 
 impl Recalled {
-    fn fate(&self, filed: &BTreeSet<&Uuid>) -> Fate {
+    fn fate(&self, filed: &Messages) -> Fate {
         let feedback = self.memory.as_ref().is_some_and(|memory| memory.front.kind == Kind::Feedback);
-        let all = self.cited.iter().all(|said| filed.contains(AsRef::<Uuid>::as_ref(said)));
+        let all = filed.beyond(&self.cited).is_empty();
         match (feedback, self.cited.first(), all) {
             (false, _, _) => Fate::Standing,
             (true, None, _) => Fate::Uncited,
@@ -370,16 +355,14 @@ impl Recalled {
         })
     }
 
-    fn reported(&self, fate: Fate, filed: &BTreeSet<&Uuid>) -> Option<Shown> {
-        let shorts = |wanted: Fate| {
-            let unfiled = |said: &&Said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not();
-            let picked = self.cited.iter().filter(|said| unfiled(said) == (wanted == Fate::Unfiled));
-            picked.map(|said| format!(" {}", Cited::short(said.as_ref()))).collect::<Vec<String>>().concat()
+    fn reported(&self, fate: Fate, filed: &Messages) -> Option<Shown> {
+        let shorts = |picked: Vec<Said>| {
+            picked.iter().map(|said| format!(" {}", said.short())).collect::<Vec<String>>().concat()
         };
         let line = match fate {
-            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(Fate::Replaced))),
+            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(filed.among(&self.cited)))),
             Fate::Uncited => Some(format!("kept {}: cites no owner message", self.named)),
-            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(Fate::Unfiled))),
+            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(filed.beyond(&self.cited)))),
             Fate::Standing => None,
         };
         line.map(Shown::said)

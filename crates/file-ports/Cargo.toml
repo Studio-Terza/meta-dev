@@ -15,6 +15,7 @@ bench = false
 
 [dependencies]
 invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
 pipeline = { path = "../pipeline" }
 serde.workspace = true
 thiserror.workspace = true

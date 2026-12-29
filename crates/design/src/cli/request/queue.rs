@@ -1,13 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
-use file_ports::{Kind, Location, Text};
-use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
+use cites::Cites;
+use file_ports::{Kind, Location, Root, Text};
+use gh_ports::{HeadName, PullNumber, PullState, Workflow};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Absent, Edge, Keyed, Patch, Refusal, Written};
+use machine::{Absent, Edge, Keyed, Patch, Read, Refusal, Stat, Written};
 use machine_derive::{Edge, Keyed, Patch};
-use newtype::{Newtype, Wrapping};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Step;
@@ -15,8 +16,8 @@ use toml_ports::Toml;
 
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
-use super::place::{Given, Place};
-use super::spec::{Entry, Lane, Missed, Spec};
+use super::local::Local;
+use super::spec::{Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
 
@@ -30,7 +31,7 @@ pub(crate) struct Queue {
     #[keyed(tag = "escalation")]
     escalations: BTreeMap<Scope, Escalated>,
     #[keyed(tag = "worktree")]
-    worktrees: BTreeMap<WorkDirectory, Kept>,
+    worktrees: BTreeMap<Location, Kept>,
     #[keyed(tag = "ruling")]
     rulings: BTreeMap<Asked, Ruling>,
     #[keyed(tag = "uninstalled")]
@@ -58,7 +59,7 @@ pub(crate) enum Scope {
     Target(Target),
     Question(Detail),
     Churn(Detail),
-    Directory(WorkDirectory),
+    Directory(Location),
 }
 
 #[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -82,9 +83,6 @@ pub(crate) struct Uninstalled {
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Complaint(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct WorkDirectory(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BranchName(String);
@@ -112,7 +110,7 @@ pub(crate) struct Escalated {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<Target>,
     cause: Cause,
-    from: WorkDirectory,
+    from: Location,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -169,7 +167,7 @@ pub(crate) struct Function(Vec<Segment>);
 #[edge(from = Absent, on = Kept, by = Absent::opened)]
 #[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Kept {
-    path: WorkDirectory,
+    path: Location,
     held: Held,
     merged: PullNumber,
 }
@@ -195,6 +193,22 @@ pub(crate) struct Ruling {
     ruled: Option<MessageRef>,
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Listed {
+    number: PullNumber,
+    state: PullState,
+    title: Line,
+    #[serde(rename = "headRefName")]
+    branch: HeadName,
+    body: Cites,
+}
+
+#[derive(Ours, Debug, serde::Serialize)]
+pub(crate) struct Scheduled {
+    next: Detail,
+    title: Option<Line>,
+}
+
 pub(crate) trait Named {
     fn spec(&self, cited: &Detail) -> Option<Line>;
 
@@ -212,13 +226,19 @@ pub(crate) enum Open {
     Uninstalled { uninstalled: Uninstalled, title: Option<Line> },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Awaiting {
+    Listed,
+    Unlisted,
+}
+
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
         let text = read.ignoring(Ignored::Unqueued);
         text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
     }
 
-    pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
+    pub fn escalation(at: Option<Target>, cause: Cause, from: &Location) -> QueuePatch {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
@@ -226,26 +246,23 @@ impl Queue {
         locked.map_err(Failure::Unqueued).and_then(|_locked| Queue::heard(read))
     }
 
-    pub fn raising(&self, raised: Vec<Raising>, churned: &[Churned], from: &Given) -> QueuePatch {
+    pub fn raising(&self, raised: Vec<Raising>, churned: &[Churned], from: &Location) -> QueuePatch {
         let escalating = Escalating { queue: self.clone(), from };
         let escalated = Walk::stepped(escalating, raised).queue;
         let churning = Churning { queue: escalated, from };
         Queue::between(self, &Walk::stepped(churning, churned.iter().cloned()).queue)
     }
 
-    pub fn awaiting(&self, detail: &Detail) -> Option<&Detail> {
-        self.specs.get_key_value(detail).map(|(awaited, _spec)| awaited)
+    pub fn awaits(&self, detail: &Detail) -> Awaiting {
+        self.specs.get(detail).map_or(Awaiting::Unlisted, |_awaited| Awaiting::Listed)
     }
 
-    pub fn directories(&self) -> Vec<Given> {
-        let escalated = self.escalations.keys().filter_map(Scope::directory);
-        let directories: BTreeSet<Given> =
-            escalated.chain(self.worktrees.keys()).map(|path| Given::new(path.0.clone())).collect();
-        directories.into_iter().collect()
+    pub fn stats(&self, home: &Root) -> Vec<Stat> {
+        Directories::of(self).0.iter().map(|path| Stat::new(home.joined(path))).collect()
     }
 
-    pub fn specs(&self, folder: &Place) -> BTreeSet<Place> {
-        self.specs.keys().map(|cited| folder.joined(&Given::default().spec(cited.project()))).collect()
+    pub fn reads(&self, local: &Local) -> Vec<Read> {
+        local.reads(&self.specs.keys().map(Detail::spec).collect())
     }
 
     pub fn open(&self) -> Option<&Queue> {
@@ -253,45 +270,50 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Given) -> Queue {
-        let escalated = Escalated { at, cause, from: WorkDirectory(from.inner().clone()) };
+    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Location) -> Queue {
+        let escalated = Escalated { at, cause, from: from.clone() };
         self.opened(Scope::from(&escalated), escalated)
     }
 
     #[must_use]
-    pub fn drained(self, landed: &[Listed], merging: Option<PullNumber>, kind: impl Fn(&Given) -> Kind) -> Queue {
-        let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state() != PullState::Open).collect();
+    pub fn drained(self, landed: &[Listed], kinds: Vec<Kind>) -> Queue {
+        let paths = Directories::of(&self).0.into_iter().zip(kinds);
+        let gone: BTreeSet<Location> =
+            paths.filter(|(_path, kind)| *kind == Kind::Missing).map(|(path, _kind)| path).collect();
+        let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state != PullState::Open).collect();
         let citing: Vec<Citation> = settled
             .iter()
-            .filter(|listed| listed.state() == PullState::Merged)
+            .filter(|listed| listed.state == PullState::Merged)
             .flat_map(|listed| {
-                listed.cites().completed().map(|detail| Citation { detail: detail.clone(), pull: listed.number() })
+                listed.body.completed().map(|detail| Citation { detail: detail.clone(), pull: listed.number })
             })
             .collect();
-        let earlier: Vec<Citation> = citing.iter().filter(|citation| Some(citation.pull) != merging).cloned().collect();
-        let specs = self.specs.into_iter().map(|(detail, awaited)| (detail, awaited.seen(&earlier))).collect();
+        let specs = self.specs.into_iter().map(|(detail, awaited)| (detail, awaited.seen(&citing))).collect();
         let queue = Queue { specs, ..self };
-        let closed =
-            |citation: &Citation| queue.specs.get(&citation.detail).and_then(|awaited| awaited.closed(citation));
-        let gone = |path: &WorkDirectory| kind(&Given::new(path.0.clone())) == Kind::Missing;
-        let stranded = queue.escalations.keys().filter(|scope| scope.directory().is_some_and(gone));
+        let closed = |citation: &&Citation| {
+            queue.specs.get(&citation.detail).and_then(|awaited| awaited.closed(citation)).is_some()
+        };
+        let stranded = queue.escalations.keys().filter(|scope| match scope {
+            Scope::Directory(path) => gone.contains(path),
+            Scope::Target(_) | Scope::Question(_) | Scope::Churn(_) => false,
+        });
         let closing = Closing {
-            cited: citing.iter().filter_map(closed).collect(),
-            watched: settled.iter().map(|listed| listed.number()).collect(),
+            cited: citing.iter().filter(closed).map(|citation| citation.detail.clone()).collect(),
+            watched: settled.iter().map(|listed| listed.number).collect(),
             scoped: settled.iter().flat_map(|listed| Scope::landed(listed)).chain(stranded.cloned()).collect(),
-            removed: queue.worktrees.keys().filter(|path| gone(path)).cloned().collect(),
+            removed: queue.worktrees.keys().filter(|path| gone.contains(path)).cloned().collect(),
             ruled: queue.rulings.keys().filter(|asked| asked.ruled.is_some()).cloned().collect(),
         };
         closing.closed(queue)
     }
 
-    pub fn allowed(&self, open: &OpenPull, step: Step) -> Step {
+    pub fn allowed(&self, pull: PullNumber, cites: &Cites, step: Step) -> Step {
         let asked = |detail: Detail| {
             let question = Cause::Blocker(Blocker::Question(detail));
             self.escalations.values().any(|escalated| escalated.cause == question)
         };
-        let held = open.cites().details().cloned().any(asked);
-        let raised = self.escalations.contains_key(&Scope::Target(Target::Pull(open.number())));
+        let held = cites.details().cloned().any(asked);
+        let raised = self.escalations.contains_key(&Scope::Target(Target::Pull(pull)));
         let answered = if held { step.held() } else { step };
         if raised { answered.raised() } else { answered }
     }
@@ -302,29 +324,24 @@ impl Queue {
         self.closed::<Uninstalled, PullNumber>(merged)
     }
 
-    pub fn next(&self, specs: &[Spec], landed: &[Listed]) -> Option<Detail> {
-        let kind = |detail: &Detail| specs.iter().find_map(|spec| spec.entry(detail)).map(Entry::lane);
-        let merged = landed.iter().filter(|listed| listed.state() == PullState::Merged);
-        let last =
-            merged.max_by_key(|listed| listed.number()).and_then(|listed| listed.cites().details().find_map(kind));
+    pub fn scheduled(&self, specs: &[Spec], landed: &[Listed]) -> Option<Scheduled> {
+        let kind = |detail: &Detail| specs.iter().find_map(|spec| spec.lane(detail));
+        let merged = landed.iter().filter(|listed| listed.state == PullState::Merged);
+        let last = merged.max_by_key(|listed| listed.number).and_then(|listed| listed.body.details().find_map(kind));
         let ready: Vec<(&Detail, Lane)> = self
             .specs
             .keys()
-            .filter_map(|detail| {
-                let spec = specs.iter().find(|spec| spec.project() == detail.project())?;
-                let entry = spec.entry(detail)?.ready(spec)?;
-                Some((detail, entry.lane()))
-            })
+            .filter_map(|detail| Some((detail, specs.iter().find_map(|spec| spec.ready(detail))?)))
             .collect();
         let lanes: Vec<Lane> = ready.iter().map(|(_detail, lane)| *lane).collect();
         let turn = Lane::turn(last, &lanes)?;
-        ready.into_iter().find(|(_detail, lane)| *lane == turn).map(|(detail, _lane)| detail.clone())
+        let (next, _lane) = ready.into_iter().find(|(_detail, lane)| *lane == turn)?;
+        Some(Scheduled { next: next.clone(), title: specs.iter().find_map(|spec| spec.title(next)) })
     }
 
     pub fn listed(&self, landed: &[Listed], named: &impl Named) -> Vec<Open> {
-        let titled = |pull: &PullNumber| {
-            landed.iter().find(|listed| listed.number() == *pull).map(|listed| Line::new(listed.title().to_owned()))
-        };
+        let titled =
+            |pull: &PullNumber| landed.iter().find(|listed| listed.number == *pull).map(|listed| listed.title.clone());
         let pulled = |escalated: &Escalated| match &escalated.at {
             Some(Target::Pull(pull)) => titled(pull),
             Some(Target::Branch(_)) | None => None,
@@ -347,13 +364,12 @@ impl Queue {
         specs.chain(pulls).chain(escalations).chain(worktrees).chain(rulings).chain(uninstalled).collect()
     }
 
-    fn opened<S, K>(mut self, key: K, state: S) -> Queue
+    fn opened<S, K>(self, key: K, state: S) -> Queue
     where
         Absent: Edge<S, Next = S>,
         Queue: Keyed<S, K>,
     {
-        let _opened = Keyed::<Absent, K>::apply(&mut self, key, state);
-        self
+        Keyed::<Absent, K>::moved(self, key, state)
     }
 
     fn closed<S, K>(self, keys: Vec<K>) -> Queue
@@ -377,8 +393,8 @@ where
         match self.rest.next() {
             None => Walked::Reached(self.queue),
             Some(key) => {
-                let _closed = Keyed::<State, Key>::apply(&mut self.queue, key, Cleared);
-                Walked::Going(self)
+                let queue = Keyed::<State, Key>::moved(self.queue, key, Cleared);
+                Walked::Going(Clearing { queue, ..self })
             }
         }
     }
@@ -432,7 +448,7 @@ impl Raising {
 #[derive(Debug)]
 struct Churning<'given> {
     queue: Queue,
-    from: &'given Given,
+    from: &'given Location,
 }
 
 #[derive(Clone, Debug)]
@@ -451,15 +467,18 @@ struct Clearing<State, Keys> {
 #[derive(Debug)]
 struct Escalating<'given> {
     queue: Queue,
-    from: &'given Given,
+    from: &'given Location,
 }
+
+#[derive(Debug)]
+struct Directories(BTreeSet<Location>);
 
 #[derive(Debug)]
 struct Closing {
     cited: Vec<Detail>,
     watched: Vec<PullNumber>,
     scoped: Vec<Scope>,
-    removed: Vec<WorkDirectory>,
+    removed: Vec<Location>,
     ruled: Vec<Asked>,
 }
 
@@ -470,17 +489,18 @@ impl Closing {
             .closed::<Awaited, Detail>(cited)
             .closed::<Watched, PullNumber>(watched)
             .closed::<Escalated, Scope>(scoped)
-            .closed::<Kept, WorkDirectory>(removed)
+            .closed::<Kept, Location>(removed)
             .closed::<Ruling, Asked>(ruled)
     }
 }
 
-impl Scope {
-    fn directory(&self) -> Option<&WorkDirectory> {
-        match self {
+impl Directories {
+    fn of(queue: &Queue) -> Directories {
+        let escalated = queue.escalations.keys().filter_map(|scope| match scope {
             Scope::Directory(path) => Some(path),
             Scope::Target(_) | Scope::Question(_) | Scope::Churn(_) => None,
-        }
+        });
+        Directories(escalated.chain(queue.worktrees.keys()).cloned().collect())
     }
 }
 
@@ -497,9 +517,8 @@ impl Awaited {
         Awaited { churn: churn.into_iter().collect(), ..self }
     }
 
-    fn closed(&self, citation: &Citation) -> Option<Detail> {
-        let new = self.landed.iter().flatten().all(|before| *before != citation.pull);
-        new.then(|| citation.detail.clone())
+    fn closed(&self, citation: &Citation) -> Option<&Awaited> {
+        self.landed.iter().flatten().all(|before| *before != citation.pull).then_some(self)
     }
 }
 
@@ -535,8 +554,8 @@ impl From<&Escalated> for Scope {
     }
 }
 
-impl From<&Kept> for WorkDirectory {
-    fn from(kept: &Kept) -> WorkDirectory {
+impl From<&Kept> for Location {
+    fn from(kept: &Kept) -> Location {
         kept.path.clone()
     }
 }
@@ -555,8 +574,8 @@ impl From<&Uninstalled> for PullNumber {
 
 impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
-        let branch = BranchName(listed.headed().as_ref().to_owned());
-        [Scope::Target(Target::Pull(listed.number())), Scope::Target(Target::Branch(branch))]
+        let branch = BranchName(listed.branch.inner().clone());
+        [Scope::Target(Target::Pull(listed.number)), Scope::Target(Target::Branch(branch))]
     }
 }
 

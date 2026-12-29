@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use cites::Cites;
 use dispatch_ports::Unanswered;
 use gh_ports::{CommitSha, Diff, PullNumber};
-use git_ports::{Blame, Blamed, Log};
+use git_ports::{Blame, Log};
 use invariants::Ignoring;
 
 use super::bars::Barred;
@@ -69,11 +69,7 @@ impl Measuring {
         main: Option<CommitSha>,
         origin: &Origin,
     ) -> Measuring {
-        let open = |pull: PullNumber| {
-            let cited = barred.iter().find(|bars| bars.pull() == pull).map_or_default(Barred::cited);
-            let areas: Vec<Detail> = cited.iter().filter_map(|detail| queue.awaiting(detail)).cloned().collect();
-            Some(areas).filter(|held| !held.is_empty())
-        };
+        let open = |pull: PullNumber| Some(Barred::awaited(barred, pull, queue)).filter(|held| !held.is_empty());
         let measured: Vec<Measured> = diffed
             .into_iter()
             .filter_map(|Diffed { pull, diff }| {
@@ -96,7 +92,7 @@ impl Measuring {
         self.asked.iter().map(|asked| asked.blame.clone()).collect()
     }
 
-    pub fn traced(self, answered: Vec<Result<Blamed, Unanswered<Infallible>>>) -> Traced {
+    pub fn traced(self, answered: Vec<Result<Vec<CommitSha>, Unanswered<Infallible>>>) -> Traced {
         let Measuring { areas, asked } = self;
         let read = asked
             .into_iter()

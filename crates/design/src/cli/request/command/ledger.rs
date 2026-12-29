@@ -2,27 +2,26 @@ mod activity;
 mod turns;
 mod value;
 
-use design_messages::{
-    Branchings, CallSpent, Day, DayCalls, DayTools, DetailId, Headed, ProjectName, PullDetail, PullDetails, PullId,
-    PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
-};
-use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
-use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, Request, State};
+use cites::PullDetails;
+use design_messages::{Day, Reach};
+use file_ports::Root;
+use gh_ports::{PullList, RecentRuns};
+use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, State};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
-use super::super::{Ground, Kept, Local, Origin, Place, Transcripts};
+use super::super::{Ground, Local, Locals, Origin, Spec, Transcripts};
 use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::bars::Barred;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
+use activity::{DayTools, Tooled};
 use invariants::Ignoring;
-pub use turns::Budget;
-use turns::Ledger;
-use value::Worktrees;
+pub use turns::{Budget, Ledger};
+use turns::{CallSpent, DayCalls};
+use value::{Gated, Pulled, Pulls, Sightings, Worked, Worktrees};
 
 #[derive(Debug)]
 pub struct Spending(Option<Day>);
@@ -35,131 +34,127 @@ impl Spending {
 }
 
 #[derive(Debug)]
-pub struct Tallying {
-    budget: Budget,
+pub struct Tallying<'ground> {
+    ground: &'ground Ground,
     day: Option<Day>,
-    specs: Option<Place>,
-    origin: Option<Origin>,
+    local: Local,
 }
 
 #[derive(Debug)]
 pub struct Spent {
-    budget: Budget,
     calls: Vec<CallSpent>,
-    tools: Vec<ToolSpent>,
+    tools: Tooled,
     worktrees: Worktrees,
-    runs: Vec<Workflowed>,
+    runs: Vec<Gated>,
 }
 
 #[derive(Next, Debug)]
-pub enum Surveyed {
-    Listing(Listing<Tallying>),
+pub enum Surveyed<'ground> {
+    Listing(Listing<Tallying<'ground>>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Next, Debug)]
-pub enum Tallied {
-    Pulling(Pulling),
+pub enum Tallied<'ground> {
+    Pulling(Pulling<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Next, Debug)]
-pub enum Recorded {
-    Querying(Querying),
+pub enum Recorded<'ground> {
+    Querying(Querying<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Next, Debug)]
-pub enum Queried {
-    Valuing(Valuing),
+pub enum Queried<'ground> {
+    Valuing(Valuing<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Asking, Debug)]
-pub struct Surveying {
+pub struct Surveying<'ground> {
     #[asks]
-    local: Read,
+    local: Locals,
     #[asks]
     projects: List,
     workspace: List,
-    home: Place,
-    budget: Budget,
+    ground: &'ground Ground,
     day: Option<Day>,
 }
 
 #[derive(Asking, Debug)]
-pub struct Pulling {
+pub struct Pulling<'ground> {
     #[asks]
-    listed: Option<PullList>,
+    listed: Option<PullList<Pulled>>,
     #[asks]
-    runs: Option<RecentRuns>,
-    budget: Budget,
+    runs: Option<RecentRuns<Gated>>,
+    ground: &'ground Ground,
     day: Option<Day>,
-    specs: Option<Place>,
+    local: Local,
 }
 
 #[derive(Asking, Debug)]
-pub struct Recording {
+pub struct Recording<'ground> {
     #[asks]
     commits: Vec<Commit>,
-    budget: Budget,
+    ground: &'ground Ground,
     day: Option<Day>,
-    specs: Option<Place>,
-    ran: Vec<Workflowed>,
+    local: Local,
+    ran: Vec<Gated>,
 }
 
 #[derive(Asking, Debug)]
-pub struct Querying {
+pub struct Querying<'ground> {
     #[asks]
     calls: Fetch<DayCalls>,
     #[asks]
     tools: Fetch<DayTools>,
     #[asks]
-    branchings: Fetch<Branchings>,
+    sightings: Fetch<Sightings>,
     #[asks]
     pulls: Fetch<Pulls>,
     #[asks]
     details: Fetch<PullDetails>,
-    budget: Budget,
-    specs: Option<Place>,
-    ran: Vec<Workflowed>,
+    ground: &'ground Ground,
+    local: Local,
+    ran: Vec<Gated>,
 }
 
 #[derive(Asking, Debug)]
-pub struct Valuing {
+pub struct Valuing<'ground> {
     #[asks]
     files: Vec<Read>,
+    ground: &'ground Ground,
     spent: Spent,
 }
 
-impl Edge<&Ground> for Spending {
-    type Next = Surveying;
+impl<'ground> Edge<&'ground Ground> for Spending {
+    type Next = Surveying<'ground>;
 
-    fn take(self, ground: &Ground) -> Surveying {
+    fn take(self, ground: &'ground Ground) -> Surveying<'ground> {
         Surveying {
-            local: Read::new(ground.kept(Kept::Local).file()),
+            local: ground.locals(),
             projects: ground.listing(Transcripts::Every),
             workspace: ground.listing(Transcripts::Workspace),
-            home: ground.resolved(&super::super::Given::default()),
-            budget: ground.config().ledger(),
+            ground,
             day: self.0,
         }
     }
 }
 
-impl State for Surveying {
-    type Next = Surveyed;
+impl<'ground> State for Surveying<'ground> {
+    type Next = Surveyed<'ground>;
 
-    fn next(self, SurveyingAsks { local, projects: listed }: <Self::Asks as Request>::Answer) -> Surveyed {
-        let Surveying { workspace, home, budget, day, .. } = self;
-        let configured = Local::heard(local);
-        let then = Tallying { budget, day, specs: configured.specs(&home), origin: configured.origin(&home) };
+    fn next(self, SurveyingAsks { local, projects: listed }: Self::Answer) -> Surveyed<'ground> {
+        let Surveying { workspace, ground, day, .. } = self;
+        let then = Tallying { ground, day, local };
         match listed {
             Ok(projects) => {
                 let surveys: Vec<Survey> = projects
                     .into_iter()
                     .map(|project| {
-                        let list = List::new(project);
+                        let list = List::new(Root::from(project));
                         let reach = if list == workspace { Reach::Workspace } else { Reach::Foreign };
                         Survey::new(list, reach, Nesting::Subagents)
                     })
@@ -171,53 +166,51 @@ impl State for Surveying {
     }
 }
 
-impl Edge<Result<Tally, Failure>> for Tallying {
-    type Next = Tallied;
+impl<'ground> Edge<Result<Tally, Failure>> for Tallying<'ground> {
+    type Next = Tallied<'ground>;
 
-    fn take(self, tally: Result<Tally, Failure>) -> Tallied {
-        let Tallying { budget, day, specs, origin } = self;
+    fn take(self, tally: Result<Tally, Failure>) -> Tallied<'ground> {
+        let Tallying { ground, day, local } = self;
+        let origin = local.origin();
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
                 listed: origin.as_ref().map(Origin::listed),
                 runs: origin.as_ref().map(Origin::recent),
-                budget,
+                ground,
                 day,
-                specs,
+                local,
             }),
             Err(failure) => Tallied::Ended(Ended::new(Err(failure))),
         }
     }
 }
 
-impl State for Pulling {
-    type Next = Recording;
+impl<'ground> State for Pulling<'ground> {
+    type Next = Recording<'ground>;
 
-    fn next(self, PullingAsks { listed, runs }: <Self::Asks as Request>::Answer) -> Recording {
-        let Pulling { budget, day, specs, .. } = self;
+    fn next(self, PullingAsks { listed, runs }: Self::Answer) -> Recording<'ground> {
+        let Pulling { ground, day, local, .. } = self;
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
-        let rows = pulls.iter().map(Spending::row).collect();
-        let details = pulls.iter().flat_map(Spending::cited).collect();
-        let worked: Vec<Commit> =
-            (!pulls.is_empty()).then(|| Commit::of(Worked::new(rows, details))).into_iter().collect();
-        Recording { commits: worked, budget, day, specs, ran }
+        let worked: Vec<Commit> = (!pulls.is_empty()).then(|| Commit::of(Worked::from(pulls))).into_iter().collect();
+        Recording { commits: worked, ground, day, local, ran }
     }
 }
 
-impl State for Recording {
-    type Next = Recorded;
+impl<'ground> State for Recording<'ground> {
+    type Next = Recorded<'ground>;
 
-    fn next(self, committed: <Self::Asks as Request>::Answer) -> Recorded {
-        let Recording { budget, day, specs, ran, .. } = self;
+    fn next(self, committed: Self::Answer) -> Recorded<'ground> {
+        let Recording { ground, day, local, ran, .. } = self;
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
                 calls: Fetch::new(DayCalls::from(day.clone())),
                 tools: Fetch::new(DayTools::from(day)),
-                branchings: Fetch::new(Branchings),
+                sightings: Fetch::new(Sightings),
                 pulls: Fetch::new(Pulls),
                 details: Fetch::new(PullDetails),
-                budget,
-                specs,
+                ground,
+                local,
                 ran,
             }),
             Err(refused) => Recorded::Ended(Ended::new(Err(Failure::Refused(refused)))),
@@ -225,63 +218,33 @@ impl State for Recording {
     }
 }
 
-impl State for Querying {
-    type Next = Queried;
+impl<'ground> State for Querying<'ground> {
+    type Next = Queried<'ground>;
 
-    fn next(
-        self,
-        QueryingAsks { calls, tools, branchings, pulls, details }: <Self::Asks as Request>::Answer,
-    ) -> Queried {
-        let Querying { budget, specs, ran, .. } = self;
+    fn next(self, QueryingAsks { calls, tools, sightings, pulls, details }: Self::Answer) -> Queried<'ground> {
+        let Querying { ground, local, ran, .. } = self;
         let fetched = calls.and_then(|called| {
-            let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
-            Ok(Spent { budget, calls: called, tools: tools?, worktrees, runs: ran })
+            let worktrees = Worktrees::of(sightings?, pulls?, &details?);
+            Ok(Spent { calls: called, tools: tools?, worktrees, runs: ran })
         });
         match fetched {
-            Ok(spent) => {
-                let files = specs.map_or_default(|at| {
-                    spent.worktrees.projects().iter().map(|file| Read::new(at.joined(file).file())).collect()
-                });
-                Queried::Valuing(Valuing { files, spent })
-            }
+            Ok(spent) => Queried::Valuing(Valuing { files: local.reads(&spent.worktrees.projects()), ground, spent }),
             Err(refused) => Queried::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
 
-impl State for Valuing {
+impl State for Valuing<'_> {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
-        let Spent { budget, calls, tools, worktrees, runs } = self.spent;
-        let ledger = Ledger::of(budget, &calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
-        let shown = ledger.shown();
-        Ended::new(Ok(Uttered::new(shown, ledger.ended())))
+    fn next(self, read: Self::Answer) -> Ended<Result<Uttered, Failure>> {
+        Ended::new(Ok(self.ground.ledger(&self.spent, &Barred::specs(read)).uttered()))
     }
 }
 
-impl Spending {
-    fn row(listed: &Listed) -> PullRow {
-        let standing = match listed.state() {
-            PullState::Open => Standing::Open,
-            PullState::Merged => Standing::Merged,
-            PullState::Closed => Standing::Closed,
-        };
-        PullRow::new(Spending::numbered(listed), Headed::new(listed.headed().as_ref().to_owned()), standing)
-    }
-
-    fn cited(listed: &Listed) -> Vec<PullDetail> {
-        listed
-            .cites()
-            .details()
-            .map(|detail| {
-                let number = DetailId::new(i64::from(detail.number().inner().get()));
-                PullDetail::new(Spending::numbered(listed), ProjectName::new(detail.project().to_string()), number)
-            })
-            .collect()
-    }
-
-    fn numbered(listed: &Listed) -> PullId {
-        PullId::new(i64::from(listed.number().inner().get()))
+impl Spent {
+    pub fn billed(&self, budget: Budget, specs: &[Spec]) -> Ledger {
+        let Spent { calls, tools, worktrees, runs } = self;
+        Ledger::of(budget, calls, tools, worktrees, specs, &worktrees.ran(runs))
     }
 }

@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Root, Size, Stamp, Stamps,
+    Text,
 };
 use invariants::Ignoring;
 
@@ -29,8 +30,8 @@ impl Checks {
         files.create_directories(&contract)?;
         files.create_directories(&root.join("batch"))?;
         let at = |name: &str| contract.join(name);
-        let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_eq!(note.size(), files.size(&at("note.txt"))?);
+        files.write(&at("note.txt"), Bytes::from("written"))?;
+        assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
         assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
@@ -144,6 +145,20 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
 }
 
 #[test]
+fn a_root_places_what_is_below_it_and_says_where_a_path_lies_from_it() -> Result<ExitCode, Failed> {
+    let root = Root::from(Location::from("/w"));
+    let crates = root.below(&Location::from("crates"));
+    let placed = crates.joined(&Location::from("ci/src"));
+    let elsewhere = Location::from("/elsewhere");
+    Passed::all([
+        Passed::equal(&Location::from(&root), &Location::from("/w")),
+        Passed::equal(&placed, &Location::from("/w/crates/ci/src")),
+        Passed::equal(&crates.relative(&placed), &Location::from("ci/src")),
+        Passed::equal(&crates.relative(&elsewhere), &elsewhere),
+    ])
+}
+
+#[test]
 fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<ExitCode, Failed> {
     let path = Location::from(String::from("/w/crates/ci/src/mutants.rs"));
     let named = |naming| path.name(naming).map(|part| part.to_string_lossy().into_owned());
@@ -227,9 +242,9 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCo
     let written = Location::from(scratch.path()).join("aged.txt");
     Disk.write(&written, Bytes::from("aged"))?;
     let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
-    let retouched = Disk.retouch(&written, then)?;
+    Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
-    Passed::equal(&(retouched.size(), Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
+    Passed::equal(&(Disk.size(&written)?, Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
 }
 
 #[test]

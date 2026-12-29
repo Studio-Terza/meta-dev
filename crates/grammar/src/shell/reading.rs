@@ -5,7 +5,7 @@ use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
 use super::spelled::{Listing, Spelling};
-use super::{Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
+use super::{Commands, Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
 
 enum Lexing<'text> {
     Bare(Lexer<'text, Lexeme<'text>>),
@@ -80,7 +80,7 @@ enum Closer {
 
 #[derive(Debug)]
 pub(super) struct Enclosed {
-    scripts: Vec<Vec<Simple>>,
+    scripts: Vec<Commands>,
     length: usize,
 }
 
@@ -151,14 +151,15 @@ enum Seen<'text> {
 
 struct Data<'text> {
     lexer: Lexer<'text, Here>,
-    scripts: Vec<Vec<Simple>>,
+    scripts: Vec<Commands>,
     reach: Reach,
 }
 
 impl<'text> Reading<'text> {
-    pub(super) fn simples(text: &'text str, reach: Reach) -> Result<Vec<Simple>, Unreadable> {
+    pub(super) fn commands(text: &'text str, reach: Reach) -> Result<Commands, Unreadable> {
         let first = Reading { frame: Frame::script(text, Closer::End, reach), waiting: Vec::new() };
-        Walk::walked(first).map(|enclosed| enclosed.scripts.concat())
+        let enclosed = Walk::walked(first)?;
+        Ok(Commands(enclosed.scripts.into_iter().flat_map(|script| script.0).collect()))
     }
 }
 
@@ -459,7 +460,7 @@ impl Words {
         let Words { read, simple, word, redirect, pending, reach } = self;
         let unaimed = redirect.map(|_pending| Unreadable { span: Words::UNAIMED.to_owned() });
         unaimed.map_or(Ok(()), Err)?;
-        let keyword = simple.head().and_then(Word::keyword).map(str::to_owned);
+        let keyword = simple.keyword().map(str::to_owned);
         let unkeyed = match (reach, keyword) {
             (_, None) => Ok(simple),
             (Reach::Compound, Some(_keyword)) => Ok(simple.unkeyed()),
@@ -471,7 +472,9 @@ impl Words {
 
     fn finished<'text>(self, length: usize) -> Moved<'text> {
         match self.worded().separated() {
-            Ok(words) if words.pending.is_empty() => Moved::Closed(Ok(Enclosed { scripts: vec![words.read], length })),
+            Ok(words) if words.pending.is_empty() => {
+                Moved::Closed(Ok(Enclosed { scripts: vec![Commands(words.read)], length }))
+            }
             Ok(_unbodied) => Words::refused(Words::UNBODIED),
             Err(unreadable) => Moved::Closed(Err(unreadable)),
         }
@@ -591,16 +594,16 @@ impl<'text> Data<'text> {
 }
 
 impl Simple {
-    fn scripted(self, scripts: &[Vec<Simple>]) -> Simple {
+    fn scripted(self, scripts: &[Commands]) -> Simple {
         Simple { scripts: self.scripts.into_iter().chain(scripts.iter().cloned()).collect(), ..self }
     }
 
-    fn head(&self) -> Option<&Word> {
-        self.words.iter().find(|word| Spelling::of(&word.text) != Some(Spelling::Assignment))
+    fn keyword(&self) -> Option<&str> {
+        self.words.iter().find(|word| Spelling::of(&word.text) != Some(Spelling::Assignment))?.keyword()
     }
 
     fn unkeyed(self) -> Simple {
-        let listing = self.head().and_then(Word::keyword).and_then(Listing::of);
+        let listing = self.keyword().and_then(Listing::of);
         let words = match listing {
             Some(Listing::Listed) => Vec::new(),
             None => self.words.into_iter().skip_while(|word| word.keyword().is_some()).collect(),
@@ -609,8 +612,11 @@ impl Simple {
     }
 
     fn fed(&self) -> Fed {
-        let shelled = self.head().and_then(|word| Spelling::of(&word.text)) == Some(Spelling::Shell);
-        if shelled { Fed::Script } else { Fed::Data }
+        let assigned = |spelling: &Option<Spelling>| *spelling == Some(Spelling::Assignment);
+        match self.words.iter().map(|word| Spelling::of(&word.text)).find(|spelling| !assigned(spelling)) {
+            Some(Some(Spelling::Shell)) => Fed::Script,
+            Some(_) | None => Fed::Data,
+        }
     }
 }
 

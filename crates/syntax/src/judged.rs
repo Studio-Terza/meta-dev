@@ -13,7 +13,7 @@ use crate::pool::Pool;
 use crate::reading::Reader;
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
-use crate::tree::{Holding, Rooted, Tree};
+use crate::tree::{Holding, Rooted, Site, Tree};
 use crate::walk::Walker;
 use crate::workspace::Workspace;
 
@@ -42,6 +42,12 @@ pub enum Shown {
     Smells(Half),
 }
 
+impl From<QueryFacts> for Judged {
+    fn from(queries: QueryFacts) -> Judged {
+        Judged { queries, ..Judged::default() }
+    }
+}
+
 impl Judged {
     #[must_use]
     pub fn read(holding: &Holding, working: &Location, roots: &[Location], shown: Shown) -> Judged {
@@ -62,8 +68,8 @@ impl Judged {
         Judged { failures, ..Judged::default() }
     }
 
-    pub(crate) fn found(findings: Findings, queries: QueryFacts) -> Judged {
-        Judged { findings, queries, ..Judged::default() }
+    pub(crate) fn found(findings: Findings) -> Judged {
+        Judged { findings, ..Judged::default() }
     }
 
     pub(crate) fn timed(spent: Spent) -> Judged {
@@ -72,25 +78,28 @@ impl Judged {
 
     fn tree(holding: &Holding, working: &Location, root: &Location, shown: Shown) -> Judged {
         let mut spent = Spent::default();
-        let found = spent.timed(Stage::Find, || {
-            Tree::of(holding, working, root).and_then(|tree| Workspace::found(&tree).map(|workspace| (tree, workspace)))
+        let found = spent.timed(Stage::Find, || -> Result<(Site, Tree, Workspace), Failure> {
+            let site = Site::of(holding, working, root)?;
+            let tree = Tree::of(holding, &site)?;
+            let workspace = tree.workspace(&site)?;
+            Ok((site, tree, workspace))
         });
         match found {
-            Ok((tree, workspace)) => {
-                let packages = workspace.packages().to_vec();
-                let judged = Reader::new(&tree).read(workspace.into_roots()).judged(&packages);
+            Ok((site, tree, workspace)) => {
+                let judged = workspace.judged(&Reader::new(&tree, &site));
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings => None,
                 };
-                let (smelled, unread) =
-                    match asked.map(|half| tree.rooted(holding, Rooted::Smells).map(|smells| (half, smells))) {
-                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &judged.findings), None),
-                        Some(Err(failure)) => (Vec::new(), Some(failure)),
-                        None => (Vec::new(), None),
-                    };
-                let audited = match tree.rooted::<Audit>(holding, Rooted::Audit) {
-                    Ok(audit) => audit.unplaced(&tree),
+                let (smelled, unread) = match asked
+                    .map(|half| site.document(holding, Rooted::Smells).map(|smells| (half, smells)))
+                {
+                    Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &site, &judged.findings), None),
+                    Some(Err(failure)) => (Vec::new(), Some(failure)),
+                    None => (Vec::new(), None),
+                };
+                let audited = match site.document::<Audit>(holding, Rooted::Audit) {
+                    Ok(audit) => audit.unplaced(&tree, &site),
                     Err(failure) => vec![failure],
                 };
                 let failures = unread.into_iter().chain(audited).collect();

@@ -5,7 +5,7 @@ use pipeline::Measure;
 use port_core::Op;
 use port_derive::{Op, Protocol};
 
-use crate::{Argument, ColumnFailure, Columns, StoreFailure, Value, Written};
+use crate::{Argument, ColumnFailure, Columns, FromValue, StoreFailure, Value, Written};
 
 pub trait Batch: Op {
     type Failure: From<StoreFailure>;
@@ -80,8 +80,8 @@ impl Batch for Prepared<()> {
 }
 
 impl Values {
-    pub fn taken(&mut self) -> Result<Value, ColumnFailure> {
-        self.0.next().ok_or(ColumnFailure::Absent)
+    pub fn taken<Column: FromValue>(&mut self) -> Result<Column, ColumnFailure> {
+        self.0.next().ok_or(ColumnFailure::Absent).and_then(Column::from_value)
     }
 }
 

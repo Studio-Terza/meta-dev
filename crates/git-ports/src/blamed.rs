@@ -1,15 +1,14 @@
 use std::collections::BTreeSet;
-use std::collections::btree_set::IntoIter;
 use std::convert::Infallible;
 
-use grammar::{Grammar, Whole};
+use grammar::{Listing, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 
 use crate::CommitSha;
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Blamed(BTreeSet<CommitSha>);
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Blamed;
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
@@ -21,23 +20,16 @@ enum Line {
     Other,
 }
 
-impl Grammar for Blamed {
+impl Listing for Blamed {
+    type Item = CommitSha;
+
     type Unread = Infallible;
 
-    fn parsed(printed: &str) -> Result<Blamed, Infallible> {
+    fn listed(printed: &str) -> Result<Vec<CommitSha>, Infallible> {
         let last = Whole::known(printed).filter_map(|line| match line {
             Line::Last(sha) => Some(sha),
             Line::Other => None,
         });
-        Ok(Blamed(last.collect()))
-    }
-}
-
-impl IntoIterator for Blamed {
-    type Item = CommitSha;
-    type IntoIter = IntoIter<CommitSha>;
-
-    fn into_iter(self) -> IntoIter<CommitSha> {
-        self.0.into_iter()
+        Ok(last.collect::<BTreeSet<CommitSha>>().into_iter().collect())
     }
 }

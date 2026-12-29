@@ -1,20 +1,28 @@
-use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
+use file_ports::Location;
+use gh_ports::{BodyEdit, CheckedOutPull, CommitSha, Compare, Compared, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use machine::{Driven, Edge, Request, State};
+use machine::{Driven, Edge, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
 
+use crate::cli::request::Origin;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Origin, Place};
 use crate::{HookEvent, Outcome};
 
 #[derive(Debug, Default)]
 pub struct Respelled(Vec<PullNumber>);
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Described {
+    number: PullNumber,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    body: PullBody,
+}
+
 #[derive(Debug)]
 pub struct Pushes<K> {
-    places: Vec<Place>,
+    places: Vec<Location>,
     then: K,
 }
 
@@ -40,8 +48,8 @@ where
         let Pushes { places, then } = self;
         match places.split_first() {
             Some((place, rest)) => {
-                let branch = CurrentBranch::new(place.inner().clone());
-                let remote = OriginRemote::new(place.inner().clone());
+                let branch = CurrentBranch::new(place.clone());
+                let remote = OriginRemote::new(place.clone());
                 let pushes = Pushes { places: rest.to_vec(), then };
                 Pushing::Locating(Locating { branch, remote, pushes, respelled, place: place.clone() })
             }
@@ -61,7 +69,7 @@ where
     remote: OriginRemote,
     pushes: Pushes<K>,
     respelled: Respelled,
-    place: Place,
+    place: Location,
 }
 
 #[derive(Asking, Debug)]
@@ -70,7 +78,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    viewed: CheckedOutPull,
+    viewed: CheckedOutPull<Described>,
     pushes: Pushes<K>,
     respelled: Respelled,
     origin: Origin,
@@ -106,7 +114,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, LocatingAsks { branch: current, remote }: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, LocatingAsks { branch: current, remote }: Self::Answer) -> Pushing<K> {
         let Locating { pushes, respelled, place, .. } = self;
         match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
@@ -124,11 +132,11 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, viewed: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, viewed: Self::Answer) -> Pushing<K> {
         let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
-                let ahead = origin.ahead(described.head());
+                let ahead = origin.ahead(described.head);
                 Pushing::Respelling(Respelling { ahead, pushes, respelled, origin, described })
             }
             None => pushes.take(respelled),
@@ -142,14 +150,14 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, compared: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, compared: Self::Answer) -> Pushing<K> {
         let Respelling { pushes, respelled, origin, described, .. } = self;
         let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
         let citing = cites.filter(|cited| cited.details().next().is_some());
-        match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| generated != described.body()) {
+        match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| *generated != described.body) {
             Some(generated) => {
-                let edit = origin.editing(described.number(), generated);
-                Pushing::Spelling(Spelling { edit, pushes, respelled: respelled.with(described.number()) })
+                let edit = origin.editing(described.number, generated);
+                Pushing::Spelling(Spelling { edit, pushes, respelled: respelled.with(described.number) })
             }
             None => pushes.take(respelled),
         }
@@ -162,14 +170,14 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, _edited: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, _edited: Self::Answer) -> Pushing<K> {
         let Spelling { pushes, respelled, .. } = self;
         pushes.take(respelled)
     }
 }
 
 impl<K> Pushes<K> {
-    pub fn new(places: Vec<Place>, then: K) -> Pushes<K> {
+    pub fn new(places: Vec<Location>, then: K) -> Pushes<K> {
         Pushes { places, then }
     }
 }

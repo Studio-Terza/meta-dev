@@ -19,18 +19,14 @@ pub trait Edge<I> {
 }
 
 pub trait Keyed<S, K>: Sized {
-    fn taken(&mut self, key: &K) -> Option<S>;
+    #[must_use]
+    fn placed(self, key: K, state: S) -> Self;
 
-    fn placed(&mut self, key: K, state: S) -> K;
-
-    fn apply<I>(&mut self, key: K, input: I) -> Option<K>
+    #[must_use]
+    fn moved<I>(self, key: K, input: I) -> Self
     where
         S: Edge<I>,
-        Self: Keyed<S::Next, K>,
-    {
-        let held: S = <Self as Keyed<S, K>>::taken(self, &key)?;
-        Some(<Self as Keyed<S::Next, K>>::placed(self, key, held.take(input)))
-    }
+        Self: Keyed<S::Next, K>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,11 +44,15 @@ impl Absent {
 }
 
 impl<C, K> Keyed<Absent, K> for C {
-    fn taken(&mut self, _: &K) -> Option<Absent> {
-        Some(Absent)
+    fn placed(self, _: K, _: Absent) -> C {
+        self
     }
 
-    fn placed(&mut self, key: K, _: Absent) -> K {
-        key
+    fn moved<I>(self, key: K, input: I) -> C
+    where
+        Absent: Edge<I>,
+        C: Keyed<<Absent as Edge<I>>::Next, K>,
+    {
+        Keyed::placed(self, key, Absent.take(input))
     }
 }

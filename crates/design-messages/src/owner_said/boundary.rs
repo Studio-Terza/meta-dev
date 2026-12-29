@@ -1,17 +1,20 @@
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::fmt;
+use std::ops::Not;
 
 use grammar::Whole;
-use json_derive::Ours;
+use json_derive::{Ours, Shaped};
 use logos::Logos;
-use newtype::{Newtype, Wrapping};
-use newtype_derive::{Display, Newtype, Serialize};
+use newtype::Wrapping;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
-use transcript_ports::{Authorship, Body, Instant, SessionId, Uuid};
+use transcript_ports::{Authorship, Body, Instant, SessionId, Stop, Uuid};
 
-use crate::spent::Dated;
+use crate::day::Dated;
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct OwnerHistory;
@@ -76,7 +79,7 @@ struct Exchanges {
     owned: Vec<Said>,
 }
 
-#[derive(Ours, Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Ours, Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Said {
     uuid: Uuid,
     at: Instant,
@@ -94,8 +97,26 @@ pub struct Quote {
     asked: Option<Asked>,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Ours, Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(transparent)]
 struct Asked(Body);
+
+#[derive(Ours, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct Messages(Vec<Uuid>);
+
+#[derive(Ours, Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct Through(Option<Instant>);
+
+#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Number(usize);
+
+#[derive(Ours, Debug, serde::Serialize)]
+pub struct Entry {
+    n: Number,
+    body: Body,
+}
 
 impl Query for OwnerHistory {
     type Rows = Vec<Said>;
@@ -108,12 +129,6 @@ impl Query for OwnerHistory {
 impl From<SessionId> for LastSaid {
     fn from(session: SessionId) -> LastSaid {
         LastSaid(session)
-    }
-}
-
-impl From<SaidRow> for Said {
-    fn from(row: SaidRow) -> Said {
-        Said::new(row.uuid, row.at, row.body, None)
     }
 }
 
@@ -160,19 +175,17 @@ impl Query for LastSaid {
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Option<Body>, StoreFailure> {
         let rows = SaidRow::last_in(&self.0, Authorship::Lead, statements)?;
-        Ok(rows.into_iter().next().map(|row| Said::from(row).body))
+        Ok(rows.into_iter().next().map(|row| row.body))
     }
 }
 
 impl Said {
     #[must_use]
     pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        let body: &str = self.body.read();
-        let excerpt: &str = quote.read();
         (self.uuid == *uuid)
-            .then_some(excerpt)
+            .then_some(quote.read())
             .and_then(|text| text.chars().next())
-            .filter(|_| body.contains(excerpt))
+            .and_then(|_first| self.saying(quote))
             .map(|_| Quote {
                 uuid: self.uuid.clone(),
                 at: self.at.clone(),
@@ -181,39 +194,58 @@ impl Said {
             })
     }
 
+    #[must_use]
+    pub fn saying(&self, passage: &impl fmt::Display) -> Option<&Said> {
+        self.body.read().contains(&passage.to_string()).then_some(self)
+    }
+
+    #[must_use]
+    pub fn referred(&self, prefix: &impl fmt::Display) -> Option<&Said> {
+        let named = prefix.to_string();
+        (self.uuid.inner().get(..named.len()) == Some(named.as_str())).then_some(self)
+    }
+
+    #[must_use]
+    pub fn earlier_than(&self, at: &Instant) -> Option<&Said> {
+        (self.at < *at).then_some(self)
+    }
+
+    #[must_use]
+    pub fn before(stop: &Stop, history: &[Said]) -> Vec<Said> {
+        history.iter().filter(|said| stop.later_than(&said.at).is_some()).cloned().collect()
+    }
+
+    #[must_use]
+    pub fn short(&self) -> Citation {
+        Citation::short(&self.uuid)
+    }
+
+    #[must_use]
+    pub fn dated(&self) -> Citation {
+        Citation(format!("{}, {}", Citation::short(&self.uuid), Citation::day(&self.at)))
+    }
+
     pub(crate) fn new(uuid: Uuid, at: Instant, body: Body, lead: Option<&Body>) -> Said {
         let asked = body.answered(lead).map(Asked);
         Said { uuid, at, body, asked }
     }
 }
 
-impl AsRef<Uuid> for Said {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
+impl fmt::Display for Said {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.body.fmt(formatter)
     }
 }
 
-impl AsRef<Instant> for Said {
-    fn as_ref(&self) -> &Instant {
-        &self.at
+impl Ord for Said {
+    fn cmp(&self, other: &Said) -> Ordering {
+        self.at.cmp(&other.at).then_with(|| self.uuid.cmp(&other.uuid))
     }
 }
 
-impl AsRef<Body> for Said {
-    fn as_ref(&self) -> &Body {
-        &self.body
-    }
-}
-
-impl AsRef<Uuid> for Quote {
-    fn as_ref(&self) -> &Uuid {
-        &self.uuid
-    }
-}
-
-impl AsRef<Instant> for Quote {
-    fn as_ref(&self) -> &Instant {
-        &self.at
+impl PartialOrd for Said {
+    fn partial_cmp(&self, other: &Said) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -221,12 +253,93 @@ impl Quote {
     #[must_use]
     pub fn cited(&self) -> Citation {
         let asked = self.asked.as_ref().map_or_else(String::new, |asked| format!(" (answering: {})", asked.0));
-        Citation::new(format!("{} {} {}{asked}", Cited::short(&self.uuid), Cited::day(&self.at), self.excerpt))
+        Citation(format!("{} {} {}{asked}", Citation::short(&self.uuid), Citation::day(&self.at), self.excerpt))
     }
 }
 
-#[derive(Debug)]
-pub struct Cited;
+impl FromIterator<Uuid> for Messages {
+    fn from_iter<Listed: IntoIterator<Item = Uuid>>(listed: Listed) -> Messages {
+        Walk::stepped(Messages::default(), listed)
+    }
+}
+
+impl Stepping for Messages {
+    type Item = Uuid;
+
+    fn stepped(self, uuid: Uuid) -> Messages {
+        let fresh = self.0.contains(&uuid).not().then_some(uuid);
+        Messages(self.0.into_iter().chain(fresh).collect())
+    }
+}
+
+impl FromIterator<Messages> for Messages {
+    fn from_iter<Listed: IntoIterator<Item = Messages>>(listed: Listed) -> Messages {
+        listed.into_iter().flat_map(|messages| messages.0).collect()
+    }
+}
+
+impl Messages {
+    #[must_use]
+    pub fn quoted(quotes: &[Quote]) -> Messages {
+        quotes.iter().map(|quote| quote.uuid.clone()).collect()
+    }
+
+    #[must_use]
+    pub fn shown_in(stop: &Stop, history: &[Said]) -> Messages {
+        history.iter().filter(|said| stop.naming(&said.uuid).is_some()).map(|said| said.uuid.clone()).collect()
+    }
+
+    #[must_use]
+    pub fn numbered(numbers: &[Number], messages: &[Said]) -> Messages {
+        let named = numbers.iter().filter_map(|n| messages.get(n.0.checked_sub(1)?));
+        named.map(|said| said.uuid.clone()).collect()
+    }
+
+    #[must_use]
+    pub fn shared(&self, other: &Messages) -> Messages {
+        self.0.iter().filter(|uuid| other.0.contains(uuid)).cloned().collect()
+    }
+
+    #[must_use]
+    pub fn count(&self) -> Number {
+        Number(self.0.len())
+    }
+
+    #[must_use]
+    pub fn quoting(&self, quote: &Quote) -> Option<&Messages> {
+        self.0.contains(&quote.uuid).then_some(self)
+    }
+
+    #[must_use]
+    pub fn among(&self, history: &[Said]) -> Vec<Said> {
+        history.iter().filter(|said| self.0.contains(&said.uuid)).cloned().collect()
+    }
+
+    #[must_use]
+    pub fn beyond(&self, history: &[Said]) -> Vec<Said> {
+        history.iter().filter(|said| self.0.contains(&said.uuid).not()).cloned().collect()
+    }
+}
+
+impl Through {
+    #[must_use]
+    pub fn filing(self, messages: &[Said]) -> Through {
+        Through(self.0.max(messages.last().map(|said| said.at.clone())))
+    }
+
+    #[must_use]
+    pub fn since(&self, history: &[Said]) -> Vec<Said> {
+        let fresh = |said: &&Said| self.0.as_ref().is_none_or(|through| said.at > *through);
+        history.iter().filter(fresh).cloned().collect()
+    }
+}
+
+impl Entry {
+    #[must_use]
+    pub fn numbered(messages: &[Said]) -> Vec<Entry> {
+        messages.iter().zip(1..).map(|(said, n)| Entry { n: Number(n), body: said.body.clone() }).collect()
+    }
+}
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 enum Hexed {
@@ -237,15 +350,13 @@ enum Hexed {
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Citation(String);
 
-impl Cited {
-    #[must_use]
-    pub fn short(uuid: &Uuid) -> Citation {
+impl Citation {
+    fn short(uuid: &Uuid) -> Citation {
         let whole: &str = uuid.inner();
         Whole::exactly(whole).map_or_else(|| Citation(whole.to_owned()), |[Hexed::Short(short)]| short)
     }
 
-    #[must_use]
-    pub fn day(at: &Instant) -> Citation {
+    fn day(at: &Instant) -> Citation {
         let whole: &str = at.inner();
         Citation(match Whole::exactly(whole) {
             Some([Dated::Timed(day)]) => day.inner().clone(),

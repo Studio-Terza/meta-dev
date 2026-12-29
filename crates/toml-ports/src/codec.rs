@@ -1,4 +1,5 @@
 use json_ports::{Decode, Encode};
+use toml::Spanned;
 
 #[derive(Debug)]
 pub struct Toml;
@@ -18,5 +19,10 @@ impl Toml {
 
     pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, TomlFailure> {
         Ok(toml::to_string(value)?)
+    }
+
+    #[must_use]
+    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> usize {
+        text.get(..placed.span().start).map_or(0, |before| before.matches('\n').count()) + 1
     }
 }

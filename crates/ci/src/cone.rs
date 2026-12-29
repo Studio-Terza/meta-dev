@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::ffi::OsStr;
+use std::fmt;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
@@ -10,7 +11,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
-use machine::{Asking, Ended, FileOf, Request, State, Step};
+use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::{Guarded, Newtype, Wrapping};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -100,7 +101,32 @@ struct Node {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Reached {
     Every { unread: Unread, every: BTreeSet<Crate> },
-    Crates { changed: BTreeSet<Crate>, depended: BTreeMap<Crate, BTreeSet<Id>> },
+    Crates { changed: BTreeSet<Crate>, depended: Resolved },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Resolved(BTreeMap<Crate, BTreeSet<Id>>);
+
+#[derive(Debug)]
+pub(crate) struct Changed<'cone> {
+    tested: BTreeSet<Location>,
+    depended: BTreeMap<Crate, Location>,
+    cone: &'cone Reached,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Touch {
+    Touched,
+    Untouched,
+}
+
+#[derive(Newtype, Serialize, Clone, Debug)]
+struct Tested(String);
+
+#[derive(Ours, Debug, serde::Serialize)]
+struct Picked {
+    tested: Vec<Tested>,
+    depended: Vec<Crate>,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -122,7 +148,7 @@ struct Depth(usize);
 impl State for Cone {
     type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
@@ -133,7 +159,7 @@ impl State for Cone {
 impl Cone {
     const CRATES: &'static str = "crates";
 
-    fn judged(self, read: <<Cone as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+    fn judged(self, read: <Cone as Request>::Answer) -> Result<Writing, Failure> {
         let ConeAsks { base, head, changed } = read;
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);
@@ -142,8 +168,7 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
-        let named: Vec<String> = reached.crates().iter().map(|name| name.inner().clone()).collect();
-        let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
+        let value = OutputValue::try_new(reached.to_string()).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
@@ -153,7 +178,10 @@ impl Grammar for Metadata {
     type Unread = Failure;
 
     fn parsed(text: &str) -> Result<Metadata, Failure> {
-        Json::read(text).map_err(Failure::Metadata)
+        let read: Metadata = Json::read(text).map_err(Failure::Metadata)?;
+        let Metadata { packages, workspace_members, .. } = read;
+        let members = packages.into_iter().filter(|member| workspace_members.contains(&member.id)).collect();
+        Ok(Metadata { packages: members, workspace_members, ..read })
     }
 }
 
@@ -180,13 +208,65 @@ impl Grammar for Numstat {
     }
 }
 
-impl Numstat {
+impl<'cone> Changed<'cone> {
     const TESTS: &'static str = "tests";
 
-    pub(crate) fn tested(&self) -> BTreeSet<Location> {
-        let tests = Part::Named(OsStr::new(Numstat::TESTS));
-        let inside = self.0.iter().filter(|path| path.components().any(|part| part == tests));
-        inside.map(|path| path.components().take_while(|part| *part != tests).collect()).collect()
+    pub(crate) fn of(numstat: &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
+        let tests = Part::Named(OsStr::new(Changed::TESTS));
+        let inside = numstat.0.iter().filter(|path| path.components().any(|part| part == tests));
+        let tested = inside.map(|path| path.components().take_while(|part| *part != tests).collect()).collect();
+        let depended = match cone {
+            Reached::Every { .. } => BTreeMap::new(),
+            Reached::Crates { depended: Resolved(depended), .. } => metadata
+                .packages
+                .iter()
+                .filter(|member| depended.contains_key(&member.name))
+                .filter_map(|member| match member.manifest_path.parent()?.strip_prefix(&metadata.workspace_root) {
+                    Ok(under) => Some((member.name.clone(), under)),
+                    Err(_outside) => None,
+                })
+                .collect(),
+        };
+        Changed { tested, depended, cone }
+    }
+}
+
+impl Changed<'_> {
+    const UNREAD: &'static str = "mutants: the base metadata is unread, so every one reruns";
+
+    pub(crate) fn touch(&self, file: &Location) -> Touch {
+        match self.cone {
+            Reached::Every { .. } => Touch::Touched,
+            Reached::Crates { .. } => {
+                let roots: Vec<&Location> = self.tested.iter().chain(self.depended.values()).collect();
+                let holds = |root: &&Location| file.under(root).is_some();
+                if roots.iter().any(holds) { Touch::Touched } else { Touch::Untouched }
+            }
+        }
+    }
+
+    pub(crate) fn said(&self) -> Result<Message, Failure> {
+        match self.cone {
+            Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
+            Reached::Crates { .. } => {
+                let tested = self.tested.iter().map(|root| Tested(root.display().to_string())).collect();
+                let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
+                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
+            }
+        }
+    }
+}
+
+impl Resolved {
+    fn since(self, before: &Resolved) -> Resolved {
+        let changed = self.0.into_iter().filter_map(|(name, ours)| match before.0.get(&name) {
+            Some(resolved) => {
+                let differing: BTreeSet<Id> = ours.symmetric_difference(resolved).cloned().collect();
+                (!differing.is_empty()).then_some((name, differing))
+            }
+            None => Some((name, ours)),
+        });
+        Resolved(changed.collect())
     }
 }
 
@@ -194,36 +274,24 @@ impl Metadata {
     pub(crate) fn reached(&self, before: Before, numstat: &Numstat) -> Reached {
         match before {
             Before::Known(known) => {
-                Reached::Crates { changed: self.risen(self.owned(numstat)), depended: self.depended(&known) }
+                let depended = self.resolved().since(&known.resolved());
+                Reached::Crates { changed: self.risen(self.owned(numstat)), depended }
             }
             Before::Unread(unread) => Reached::Every { unread, every: self.members() },
         }
     }
 
     pub(crate) fn members(&self) -> BTreeSet<Crate> {
-        self.membered().map(|member| member.name.clone()).collect()
+        self.packages.iter().map(|member| member.name.clone()).collect()
     }
 
-    pub(crate) fn manifests(&self) -> BTreeMap<Location, Crate> {
-        self.membered().map(|member| (member.manifest_path.clone(), member.name.clone())).collect()
-    }
-
-    pub(crate) fn inside(&self) -> BTreeMap<Crate, Location> {
-        self.membered()
-            .filter_map(|member| match member.manifest_path.parent()?.strip_prefix(&self.workspace_root) {
-                Ok(under) => Some((member.name.clone(), under)),
-                Err(_outside) => None,
-            })
-            .collect()
-    }
-
-    fn membered(&self) -> impl Iterator<Item = &Member> {
-        self.packages.iter().filter(|member| self.workspace_members.contains(&member.id))
+    pub(crate) fn named(&self, manifest: &Location) -> Option<Crate> {
+        self.packages.iter().find(|member| member.manifest_path == *manifest).map(|member| member.name.clone())
     }
 
     fn owned(&self, Numstat(paths): &Numstat) -> BTreeSet<Crate> {
         let homes: Vec<(Location, &Crate)> =
-            self.membered().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
+            self.packages.iter().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
         paths
             .iter()
             .map(|path| self.workspace_root.join(path))
@@ -242,7 +310,7 @@ impl Metadata {
     }
 
     fn upward(&self) -> BTreeMap<Crate, BTreeSet<Crate>> {
-        let dependents = self.membered().flat_map(|member| {
+        let dependents = self.packages.iter().flat_map(|member| {
             member
                 .dependencies
                 .iter()
@@ -254,30 +322,15 @@ impl Metadata {
         )
     }
 
-    fn closures(&self) -> BTreeMap<Crate, BTreeSet<Id>> {
+    fn resolved(&self) -> Resolved {
         let edges: BTreeMap<Id, BTreeSet<Id>> =
             self.resolve.nodes.iter().map(|node| (node.id.clone(), node.dependencies.clone())).collect();
-        self.membered()
-            .map(|member| {
-                let resolved = Walking::reached(BTreeSet::from([member.id.clone()]), edges.clone());
-                let outside = resolved.into_iter().filter(|id| !self.workspace_members.contains(id)).collect();
-                (member.name.clone(), outside)
-            })
-            .collect()
-    }
-
-    fn depended(&self, before: &Metadata) -> BTreeMap<Crate, BTreeSet<Id>> {
-        let theirs = before.closures();
-        self.closures()
-            .into_iter()
-            .filter_map(|(name, ours)| match theirs.get(&name) {
-                Some(resolved) => {
-                    let differing: BTreeSet<Id> = ours.symmetric_difference(resolved).cloned().collect();
-                    (!differing.is_empty()).then_some((name, differing))
-                }
-                None => Some((name, ours)),
-            })
-            .collect()
+        let closures = self.packages.iter().map(|member| {
+            let reached = Walking::reached(BTreeSet::from([member.id.clone()]), edges.clone());
+            let outside = reached.into_iter().filter(|id| !self.workspace_members.contains(id)).collect();
+            (member.name.clone(), outside)
+        });
+        Resolved(closures.collect())
     }
 }
 
@@ -298,20 +351,25 @@ impl<Walked: Clone + Ord> Stepping for Walking<Walked> {
     }
 }
 
+impl fmt::Display for Reached {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let crates: BTreeSet<&Crate> = match self {
+            Reached::Every { every, .. } => every.iter().collect(),
+            Reached::Crates { changed, depended: Resolved(depended) } => {
+                changed.iter().chain(depended.keys()).collect()
+            }
+        };
+        formatter.write_str(&crates.into_iter().map(|name| name.0.as_str()).collect::<Vec<&str>>().join(" "))
+    }
+}
+
 impl Reached {
     const EVERY: &'static str = "cone: the base metadata is unread, so every crate is checked";
-
-    pub(crate) fn crates(&self) -> BTreeSet<Crate> {
-        match self {
-            Reached::Every { every, .. } => every.clone(),
-            Reached::Crates { changed, depended } => changed.iter().chain(depended.keys()).cloned().collect(),
-        }
-    }
 
     fn annotation(&self) -> Result<Annotation, Failure> {
         let said = match self {
             Reached::Every { unread, .. } => Message::new(format!("{}: {unread}", Reached::EVERY)),
-            Reached::Crates { changed, depended } => {
+            Reached::Crates { changed, depended: Resolved(depended) } => {
                 let reaching = Reaching {
                     changed: changed.iter().cloned().collect(),
                     depended: depended

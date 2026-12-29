@@ -62,12 +62,13 @@ fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result
         .columns()
         .iter()
         .map(|column| {
-            format!("{} {:?} {:?}", column.as_ref(), column.storage().spelled(), column.nullable().possible())
+            let possible = column.possible().map(AsRef::as_ref);
+            format!("{} {:?} {possible:?}", column.as_ref(), column.spelled())
         })
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Some(Possible)", "b Some(\"i64\") None", "c None Some(Possible)"],
+        &["a Some(\"::std::string::String\") Some(\"a\")", "b Some(\"i64\") None", "c None Some(\"c\")"],
     )
 }
 

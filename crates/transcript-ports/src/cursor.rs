@@ -1,5 +1,4 @@
-use crate::Offset;
-use newtype_derive::{Arbitrary, Display, Newtype};
+mod boundary;
+mod ignored;
 
-#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Cursor(Offset);
+pub use boundary::{Cursor, Negative};

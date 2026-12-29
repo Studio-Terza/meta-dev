@@ -1,10 +1,10 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use json_derive::Ours;
 use json_ports::Json;
 use newtype_derive::{Newtype, Serialize};
-use pipeline::{Edges, Measure};
+use pipeline::Measure;
 
 use crate::kills::log::Test;
 use crate::kills::outcomes::Mutant;
@@ -12,7 +12,7 @@ use crate::kills::outcomes::Mutant;
 pipeline::measured! {
     #[derive(Debug)]
     pub(crate) struct Matrix {
-        kills: Edges<Test, Mutant>,
+        kills: BTreeMap<Test, BTreeSet<Mutant>>,
         caught: BTreeSet<Mutant>,
         missed: BTreeSet<Mutant>,
         unviable: BTreeSet<Mutant>,
@@ -58,11 +58,11 @@ struct Row {
 
 impl Matrix {
     pub(crate) fn seen(tests: BTreeSet<Test>) -> Matrix {
-        Matrix { kills: Edges::total(tests.into_iter().map(Edges::node)), ..Matrix::default() }
+        Matrix { kills: tests.into_iter().map(|test| (test, BTreeSet::new())).collect(), ..Matrix::default() }
     }
 
     pub(crate) fn caught(mutant: &Mutant, failed: BTreeSet<Test>, golden: BTreeSet<Test>) -> Matrix {
-        let kills = Edges::total(failed.into_iter().map(|test| Edges::edge(test, mutant.clone())));
+        let kills = failed.into_iter().map(|test| (test, BTreeSet::from([mutant.clone()]))).collect();
         Matrix { kills, caught: BTreeSet::from([mutant.clone()]), golden, ..Matrix::default() }
     }
 
@@ -78,34 +78,28 @@ impl Matrix {
 impl From<Matrix> for Report {
     fn from(matrix: Matrix) -> Report {
         let kills = &matrix.kills;
-        let attributed = kills.reached();
-        let golden: Vec<&Test> = kills.nodes().filter(|test| matrix.golden.contains(*test)).collect();
-        let noticed: BTreeSet<Mutant> =
-            golden.iter().filter_map(|test| kills.targets(test)).flatten().cloned().collect();
-        let killed = |test: &Test| kills.targets(test).cloned().unwrap_or_default();
-        let twins = kills.neighbourhoods().crowded();
+        let attributed: BTreeSet<&Mutant> = kills.values().flatten().collect();
+        let golden = kills.iter().filter(|(test, _)| matrix.golden.contains(*test));
+        let noticed: BTreeSet<Mutant> = golden.clone().flat_map(|(_, killed)| killed).cloned().collect();
+        let killing = kills.iter().filter(|(_, killed)| killed.first().is_some());
+        let twins = BTreeMap::total(
+            killing.clone().map(|(test, killed)| BTreeMap::from([(killed.clone(), vec![test.clone()])])),
+        );
         Report {
             caught: Count(matrix.caught.len()),
             unviable: Count(matrix.unviable.len()),
             missed: matrix.missed.iter().cloned().collect(),
             unattributed: matrix.caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
-            golden: golden.into_iter().cloned().collect(),
-            tautological: kills.nodes().filter(|test| killed(test).is_empty()).cloned().collect(),
-            redundant: twins
-                .nodes()
-                .filter(|shared| !shared.is_empty())
-                .filter_map(|shared| twins.targets(shared))
-                .map(|tests| tests.iter().cloned().collect())
-                .collect(),
-            pinning: kills
-                .nodes()
-                .filter(|test| !matrix.golden.contains(*test))
-                .filter(|test| killed(test).first().is_some() && killed(test).is_disjoint(&noticed))
-                .cloned()
+            golden: golden.map(|(test, _)| test.clone()).collect(),
+            tautological: kills.iter().filter(|(_, killed)| killed.is_empty()).map(|(test, _)| test.clone()).collect(),
+            redundant: twins.into_values().filter(|tests| tests.len() > 1).collect(),
+            pinning: killing
+                .filter(|(test, killed)| !matrix.golden.contains(*test) && killed.is_disjoint(&noticed))
+                .map(|(test, _)| test.clone())
                 .collect(),
             kills: kills
-                .nodes()
-                .map(|test| Row { test: test.clone(), killed: killed(test).into_iter().collect() })
+                .iter()
+                .map(|(test, killed)| Row { test: test.clone(), killed: killed.iter().cloned().collect() })
                 .collect(),
         }
     }

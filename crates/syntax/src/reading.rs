@@ -11,14 +11,13 @@ use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
 
 use crate::failure::Failure;
-use crate::finding::Findings;
 use crate::gate::Gate;
 use crate::judged::Judged;
 use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
-use crate::tree::Tree;
+use crate::tree::{Site, Tree};
 use crate::walk::{Facts, Walker};
-use crate::workspace::{CrateKind, CrateRoot, Package};
+use crate::workspace::{CrateKind, Package};
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -31,10 +30,9 @@ pipeline::measured! {
 
 impl Read {
     pub(crate) fn judged(self, packages: &[Arc<Package>]) -> Judged {
-        let Read { failures, mut facts, mut spent } = self;
-        let queries = facts.asked();
-        let findings = spent.timed(Stage::Reduce, || facts.findings(packages));
-        Judged::failed(failures).joined(Judged::found(Findings::from(findings), queries)).joined(Judged::timed(spent))
+        let Read { failures, facts, mut spent } = self;
+        let judged = spent.timed(Stage::Reduce, || facts.judged(packages));
+        Judged::failed(failures).joined(judged).joined(Judged::timed(spent))
     }
 
     fn failed(failure: Failure) -> Read {
@@ -43,12 +41,18 @@ impl Read {
 }
 
 #[derive(Debug)]
-struct Module {
+pub(crate) struct Module {
     real: Arc<Location>,
     path: ModulePath,
     package: Arc<Package>,
     kind: CrateKind,
     nesting: Nesting,
+}
+
+impl Module {
+    pub(crate) fn root(real: Location, kind: CrateKind, package: Arc<Package>) -> Module {
+        Module { real: Arc::new(real), path: ModulePath::root(), package, kind, nesting: Nesting::Beside }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,27 +155,20 @@ struct Nest<'items> {
 #[derive(Debug)]
 pub(crate) struct Reader<'run> {
     tree: &'run Tree,
+    site: &'run Site,
     seen: Mutex<BTreeSet<Arc<Location>>>,
 }
 
 impl<'run> Reader<'run> {
     const MODULE_FILE: &'static str = "mod.rs";
 
-    pub(crate) fn new(tree: &'run Tree) -> Reader<'run> {
-        Reader { tree, seen: Mutex::default() }
+    pub(crate) fn new(tree: &'run Tree, site: &'run Site) -> Reader<'run> {
+        Reader { tree, site, seen: Mutex::default() }
     }
 
-    pub(crate) fn read(&self, roots: Vec<CrateRoot>) -> Read {
-        let (libraries, rest): (Vec<Module>, Vec<Module>) = roots
-            .into_iter()
-            .map(|root| Module {
-                real: Arc::new(root.path().clone()),
-                path: ModulePath::root(),
-                package: Arc::clone(root.package()),
-                kind: root.kind(),
-                nesting: Nesting::Beside,
-            })
-            .partition(|module| module.kind == CrateKind::Library);
+    pub(crate) fn read(&self, roots: Vec<Module>) -> Read {
+        let (libraries, rest): (Vec<Module>, Vec<Module>) =
+            roots.into_iter().partition(|module| module.kind == CrateKind::Library);
         let files: Vec<Read> =
             [libraries, rest].into_iter().flat_map(|phase| self.walked(phase.into_iter().map(Ok).collect())).collect();
         let mut spent = Spent::default();
@@ -197,19 +194,19 @@ impl<'run> Reader<'run> {
     }
 
     fn parsed(&self, module: &Module) -> Parsed {
-        let shown = self.tree.shown(&module.real);
+        let shown = self.site.shown(&module.real);
         let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
         let mut spent = Spent::default();
         let parsed = spent.timed(Stage::Parse, || syn::parse_file(&text));
         match parsed {
             Ok(file) => {
-                let declared = Reader::declared(&file.items, &[], module.path.gate());
+                let declared = Reader::declared(&file.items);
                 let children: Vec<Result<Module, Failure>> =
                     declared.iter().map(|declaration| self.child(module, declaration)).collect();
                 let source = Source::new(
                     Arc::clone(&module.package),
                     Arc::clone(&module.real),
-                    shown,
+                    Arc::new(shown),
                     module.path.clone(),
                     module.kind,
                     text,
@@ -219,18 +216,14 @@ impl<'run> Reader<'run> {
                 Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
             Err(source) => Parsed {
-                read: Read::failed(Failure::Parse {
-                    path: Location::clone(&shown),
-                    line: source.span().start().line,
-                    source,
-                }),
+                read: Read::failed(Failure::Parse { path: shown, line: source.span().start().line, source }),
                 children: Vec::new(),
             },
         }
     }
 
-    fn declared(items: &[Item], inline: &[String], gate: Gate) -> Vec<Declared> {
-        let first = Nest { items, within: inline.to_vec(), gate };
+    fn declared(items: &[Item]) -> Vec<Declared> {
+        let first = Nest { items, within: Vec::new(), gate: Gate::Entered };
         let levels = iter::successors(Some(vec![first]), |level| {
             let deeper: Vec<Nest<'_>> = level.iter().flat_map(Nest::inline).collect();
             match deeper.as_slice() {
@@ -262,7 +255,7 @@ impl<'run> Reader<'run> {
             .map(Location::normalized)
             .find(|resolved| self.tree.text(resolved).is_some())
             .ok_or_else(|| Failure::Read {
-                path: candidates.first().map_or_default(|first| Location::clone(&self.tree.shown(first))),
+                path: candidates.first().map_or_default(|first| self.site.shown(first)),
                 source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
             })?;
         let nesting = if chosen.name(Naming::Whole) == Some(OsStr::new(Reader::MODULE_FILE)) {

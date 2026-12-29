@@ -1,9 +1,8 @@
 use std::convert::Infallible;
 use std::fmt;
-use std::vec::IntoIter;
 
 use file_ports::Location;
-use grammar::{Grammar, Whole};
+use grammar::{Listing, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 
@@ -15,8 +14,8 @@ pub struct Checkout {
     tip: Tip,
 }
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Checkouts(Vec<Checkout>);
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Checkouts;
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
@@ -75,23 +74,16 @@ impl fmt::Display for Checkout {
     }
 }
 
-impl Grammar for Checkouts {
+impl Listing for Checkouts {
+    type Item = Checkout;
+
     type Unread = Infallible;
 
-    fn parsed(printed: &str) -> Result<Checkouts, Infallible> {
+    fn listed(printed: &str) -> Result<Vec<Checkout>, Infallible> {
         let checkouts = Whole::known(printed).filter_map(|listed| match listed {
             Listed::Checkout(checkout) => Some(checkout),
             Listed::Other => None,
         });
-        Ok(Checkouts(checkouts.collect()))
-    }
-}
-
-impl IntoIterator for Checkouts {
-    type Item = Checkout;
-    type IntoIter = IntoIter<Checkout>;
-
-    fn into_iter(self) -> IntoIter<Checkout> {
-        self.0.into_iter()
+        Ok(checkouts.collect())
     }
 }

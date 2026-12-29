@@ -32,7 +32,7 @@ pub(crate) use named_lifetimes::NamedLifetimes;
 pub(crate) use no_comments::NoComments;
 pub(crate) use no_dyn::NoDyn;
 pub(crate) use no_free_fns::NoFreeFns;
-pub(crate) use no_test_only_api::{NoTestOnlyApi, TestOnlyFacts};
+pub(crate) use no_test_only_api::NoTestOnlyApi;
 pub(crate) use private_fields::PrivateFields;
 pub(crate) use process_starters::ProcessStarters;
 pub(crate) use public_api_tests::PublicApiTests;

@@ -2,8 +2,7 @@ use file_ports::Location;
 use grammar::Grammar;
 use json_derive::Foreign;
 use json_ports::{Json, JsonFailure};
-use machine::{File, FileOf};
-use newtype::{Newtype, Wrapping};
+use machine::FileOf;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::kills::log::Log;
@@ -71,13 +70,12 @@ impl Grammar for Outcomes {
 impl Outcomes {
     const LISTING: &'static str = "outcomes.json";
 
-    pub(crate) fn within(directory: &File) -> FileOf<Outcomes> {
-        FileOf::from(File::new(directory.inner().join(Outcomes::LISTING)))
+    pub(crate) fn within(directory: &Location) -> FileOf<Outcomes> {
+        FileOf::from(directory.join(Outcomes::LISTING))
     }
 
-    pub(crate) fn logs(&self, directory: &File) -> Vec<FileOf<Log>> {
-        let paths = self.outcomes.iter().map(|outcome| directory.inner().join(&outcome.log_path));
-        paths.map(|path| FileOf::from(File::new(path))).collect()
+    pub(crate) fn logs(&self, directory: &Location) -> Vec<FileOf<Log>> {
+        self.outcomes.iter().map(|outcome| FileOf::from(directory.join(&outcome.log_path))).collect()
     }
 
     pub(crate) fn ran(self, logs: Vec<Log>) -> Vec<Ran> {

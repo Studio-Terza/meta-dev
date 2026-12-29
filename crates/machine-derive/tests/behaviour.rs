@@ -7,8 +7,8 @@ use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Answerer, Asked, Asking, Driven, Edge, Ended, Exhausted, File, Keyed, Patch, Read, Refusal,
-    Request, State, Tape,
+    Absent, Answered, Answerer, Asked, Driven, Edge, Ended, Exhausted, Keyed, Patch, Played, Read, Refusal, Request,
+    State, Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
 use newtype::{Newtype, Wrapping};
@@ -83,7 +83,7 @@ struct Paired {
 }
 
 #[derive(Debug)]
-struct Recorder<'answers>(RefCell<Iter<'answers, Answered>>);
+struct Recorder<'answers>(RefCell<Iter<'answers, Vec<Answered>>>);
 
 #[derive(Debug)]
 struct Said;
@@ -109,7 +109,7 @@ impl From<&Shut> for Named {
 impl State for Reading {
     type Next = Stepped;
 
-    fn next(self, held: <Self::Asks as Request>::Answer) -> Stepped {
+    fn next(self, held: Self::Answer) -> Stepped {
         match held {
             Ok(read) => Stepped::Read(Boxed { held: Ok(read), file: self.file }),
             Err(refused) => Stepped::Ended(Ended::new(Err(refused))),
@@ -120,7 +120,7 @@ impl State for Reading {
 impl State for Boxed {
     type Next = Ended<Result<Text, Refusal>>;
 
-    fn next(self, _again: <Self::Asks as Request>::Answer) -> Ended<Result<Text, Refusal>> {
+    fn next(self, _again: Self::Answer) -> Ended<Result<Text, Refusal>> {
         Ended::new(self.held)
     }
 }
@@ -128,14 +128,14 @@ impl State for Boxed {
 impl State for Paired {
     type Next = Ended<Vec<Result<Text, Refusal>>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Self::Next {
+    fn next(self, read: Self::Answer) -> Self::Next {
         let PairedAsks { first, second } = read;
         Ended::new([first].into_iter().chain(second).collect())
     }
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, _asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
+    fn answered(&self, _asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
         self.0.borrow_mut().next().cloned().ok_or(Exhausted)
     }
 }
@@ -148,7 +148,7 @@ impl Said {
     }
 
     fn read(text: &Text) -> Answered {
-        Answered::Filed(Ok(Bytes::from(text.read())))
+        Answered::Filed(Bytes::from(text.read()))
     }
 
     fn reading() -> Reading {
@@ -156,7 +156,7 @@ impl Said {
     }
 
     fn file(path: impl Into<Location>) -> Read {
-        Read::new(File::new(path.into()))
+        Read::new(path.into())
     }
 
     fn echoed() -> Echoed {
@@ -167,7 +167,7 @@ impl Said {
         Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Printed::new(String::from("said hello"))))])
     }
 
-    fn played<S: Driven>(state: S, answers: &[Answered]) -> Option<Result<S::Ended, Exhausted>> {
+    fn played<S: Driven>(state: S, answers: &[Vec<Answered>]) -> Option<Played<S::Ended>> {
         Some(state.driven(Tape::new(Said::at()?, &Recorder(RefCell::new(answers.iter())))))
     }
 }
@@ -175,35 +175,38 @@ impl Said {
 #[test]
 fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
     let asked = Said::at().map(|now| Said::echoed().asked(now));
-    let words = match asked {
-        Some(Asked::Ran(calls)) => calls.first().map(|call| (call.program().to_owned(), call.arguments().to_vec())),
+    let words = match asked.as_deref() {
+        Some([Asked::Ran(calls)]) => calls.first().map(|call| {
+            let command = call.command();
+            let words = [command.get_program()].into_iter().chain(command.get_args());
+            words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>()
+        }),
         _unran => None,
     };
-    let heard = Said::at().map(|now| Said::echoed().heard(&Said::ran(), now));
-    assert_eq!(words, Some((String::from("echo"), vec![String::from("said"), String::from("hello")])));
+    let heard = Said::at().map(|now| Said::echoed().heard(&[Said::ran()], now));
+    assert_eq!(words, Some(["echo", "said", "hello"].map(String::from).to_vec()));
     assert_eq!(heard, Some(Some(Ran::Succeeded(Printed::new(String::from("said hello"))))));
 }
 
 #[test]
 fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_answer() {
-    let asked = Said::at().map(|now| Said::reading().asks().asked(now));
+    let asked = Said::at().map(|now| Said::reading().asked(now));
     let line = Text::new(String::from("a line"));
-    let played = Said::played(Said::reading(), &[Said::read(&line), Said::read(&line)]);
-    let refused = Said::played(Said::reading(), &[Answered::Filed(Err(Refusal::Missing))]);
-    assert_eq!(asked, Some(Asked::Read(File::new(Location::from("/w/a.txt")))));
-    assert_eq!(played, Some(Ok(Ok(line))));
-    assert_eq!(refused, Some(Ok(Err(Refusal::Missing))));
+    let played = Said::played(Said::reading(), &[vec![Said::read(&line)], vec![Said::read(&line)]]);
+    let refused = Said::played(Said::reading(), &[vec![Answered::Refused(Refusal::Missing)]]);
+    assert_eq!(asked, Some(vec![Asked::Read(Location::from("/w/a.txt"))]));
+    assert_eq!(played, Some(Played::Out(Ok(line))));
+    assert_eq!(refused, Some(Played::Out(Err(Refusal::Missing))));
 }
 
 #[test]
 fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_asked_by() {
     let paired = |second| Paired { first: Said::file("/w/a.txt"), second };
     let [one, two] = ["one", "two"].map(|said| Text::new(String::from(said)));
-    let both =
-        Said::played(paired(Some(Said::file("/w/b.txt"))), &[Answered::All(vec![Said::read(&one), Said::read(&two)])]);
-    let alone = Said::played(paired(None), &[Answered::All(vec![Said::read(&one)])]);
-    assert_eq!(both, Some(Ok(vec![Ok(one.clone()), Ok(two)])));
-    assert_eq!(alone, Some(Ok(vec![Ok(one)])));
+    let both = Said::played(paired(Some(Said::file("/w/b.txt"))), &[vec![Said::read(&one), Said::read(&two)]]);
+    let alone = Said::played(paired(None), &[vec![Said::read(&one)]]);
+    assert_eq!(both, Some(Played::Out(vec![Ok(one.clone()), Ok(two)])));
+    assert_eq!(alone, Some(Played::Out(vec![Ok(one)])));
 }
 
 #[test]
@@ -217,20 +220,23 @@ fn a_derived_edge_takes_its_input_to_the_state_the_edge_names() {
 #[test]
 fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_holds() {
     let key = Named::new(String::from("a worker"));
-    let mut opening = Opening::default();
-    let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns: Turns::new(2) });
-    let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), Turned);
-    let shut = <Opening as Keyed<Shut, Named>>::taken(&mut opening, &key);
-    assert_eq!(placed, key);
-    assert_eq!(stepped, Some(key));
-    assert_eq!(shut, Some(Shut { turns: Turns::new(3) }));
+    let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
+    let opened =
+        Opening { opened: BTreeMap::from([(key.clone(), Opened { turns: Turns::new(2) })]), ..Opening::default() };
+    let stepped = Keyed::<Opened, Named>::moved(placed.clone(), key.clone(), Turned);
+    let shut = Opening { shut: BTreeMap::from([(key.clone(), Shut { turns: Turns::new(3) })]), ..Opening::default() };
+    let again = Keyed::<Opened, Named>::moved(shut.clone(), key.clone(), Turned);
+    let closed = Keyed::<Shut, Named>::moved(shut.clone(), key, Cleared);
+    assert_eq!(placed, opened);
+    assert_eq!(stepped, shut);
+    assert_eq!(again, shut);
+    assert_eq!(closed, Opening::default());
 }
 
 #[test]
 fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
-    let mut opening = Opening::default();
     let key = Named::new(String::from("a worker"));
-    let _placed = <Opening as Keyed<Shut, Named>>::placed(&mut opening, key, Shut { turns: Turns::new(4) });
+    let opening = Opening::default().placed(key, Shut { turns: Turns::new(4) });
     let written = Json::Compact.written(&opening).map_err(|unwritten| unwritten.to_string());
     let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
     assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
@@ -240,8 +246,7 @@ fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
 #[test]
 fn a_derived_patch_says_what_changed_and_acts_that_change_on_the_collection() {
     let key = Named::new(String::from("a worker"));
-    let mut after = Opening::default();
-    let _placed = <Opening as Keyed<Opened, Named>>::placed(&mut after, key, Opened { turns: Turns::new(1) });
+    let after = Opening::default().placed(key, Opened { turns: Turns::new(1) });
     let before = Opening::default();
     let patch = Patch::between(&before, &after);
     let unchanged = Patch::between(&after, &after);

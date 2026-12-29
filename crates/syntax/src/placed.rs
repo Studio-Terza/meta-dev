@@ -9,7 +9,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{ImplItem, Item, TraitItem, Type};
 
-use crate::cited::{Named, Placed};
+use crate::cited::Named;
 use crate::ignored::Ignored;
 use crate::tokens::Tokens;
 use crate::tree::Tree;
@@ -29,12 +29,6 @@ impl Named {
         let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
         parsed.map_or_default(|file| placing.visit_file(&file));
         Spans(placing.spans)
-    }
-}
-
-impl Placed {
-    pub(crate) fn real(&self, tree: &Tree) -> Location {
-        tree.root().join(self.inner())
     }
 }
 

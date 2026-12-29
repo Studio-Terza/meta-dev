@@ -76,18 +76,24 @@ impl Expansion for Input<Keyed> {
         let held = maps.iter().map(|Map { field, key, state, .. }| {
             quote! {
                 impl ::machine::Keyed<#state, #key> for #name {
-                    fn taken(&mut self, key: &#key) -> ::core::option::Option<#state> {
-                        self.#field.remove(key)
+                    fn placed(self, key: #key, state: #state) -> #name {
+                        #name { #field: self.#field.into_iter().chain([(key, state)]).collect(), ..self }
                     }
 
-                    fn placed(&mut self, key: #key, state: #state) -> #key {
-                        let kept: ::std::vec::Vec<_> = ::core::mem::take(&mut self.#field)
-                            .into_iter()
-                            .filter(|(held, _state)| *held != key)
-                            .collect();
-                        let placed = (::core::clone::Clone::clone(&key), state);
-                        self.#field = kept.into_iter().chain([placed]).collect();
-                        key
+                    fn moved<Input>(self, key: #key, input: Input) -> #name
+                    where
+                        #state: ::machine::Edge<Input>,
+                        #name: ::machine::Keyed<<#state as ::machine::Edge<Input>>::Next, #key>,
+                    {
+                        let mut #field = self.#field;
+                        let held = #field.remove(&key);
+                        let rest = #name { #field, ..self };
+                        match held {
+                            ::core::option::Option::Some(state) => {
+                                ::machine::Keyed::placed(rest, key, ::machine::Edge::take(state, input))
+                            }
+                            ::core::option::Option::None => rest,
+                        }
                     }
                 }
             }
@@ -96,13 +102,16 @@ impl Expansion for Input<Keyed> {
             maps.iter().map(|Map { variant, tag, state, .. }| quote!(#[serde(rename = #tag)] #variant(#state)));
         let listed =
             maps.iter().map(|Map { field, variant, .. }| quote!(self.#field.values().cloned().map(Entry::#variant)));
-        let fields = maps.iter().map(|Map { field, .. }| quote!(#field: ::std::collections::BTreeMap::new()));
-        let filed = maps.iter().map(|Map { variant, key, state, .. }| {
+        let filed = maps.iter().map(|Map { field, variant, key, .. }| {
+            let others = maps.iter().map(|map| &map.variant).filter(|other| *other != variant);
             quote! {
-                Entry::#variant(held) => {
-                    let key = <#key as ::core::convert::From<&_>>::from(&held);
-                    let _placed = ::machine::Keyed::<#state, _>::placed(&mut collection, key, held);
-                }
+                #field: listed.entries.iter().filter_map(|entry| match entry {
+                    Entry::#variant(held) => ::core::option::Option::Some((
+                        <#key as ::core::convert::From<&_>>::from(held),
+                        ::core::clone::Clone::clone(held),
+                    )),
+                    #(Entry::#others(_) => ::core::option::Option::None,)*
+                }).collect(),
             }
         });
         Ok(quote! {
@@ -130,11 +139,7 @@ impl Expansion for Input<Keyed> {
                 impl<'arriving> ::serde::Deserialize<'arriving> for #name {
                     fn deserialize<Reading: ::serde::Deserializer<'arriving>>(reading: Reading) -> ::core::result::Result<#name, Reading::Error> {
                         let listed = <Listed as ::serde::Deserialize>::deserialize(reading)?;
-                        let mut collection = #name { #(#fields,)* };
-                        let _filed: () = listed.entries.into_iter().map(|entry| match entry {
-                            #(#filed)*
-                        }).collect();
-                        ::core::result::Result::Ok(collection)
+                        ::core::result::Result::Ok(#name { #(#filed)* })
                     }
                 }
             };
