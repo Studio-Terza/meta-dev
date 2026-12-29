@@ -1,8 +1,13 @@
+use std::slice;
+
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
 use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
+use timer_ports::Wall;
+
+use crate::asked::{Answered, Asked, Refusal, Request};
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Statement {
@@ -33,7 +38,7 @@ pub(crate) struct Spelled(String);
 pub(crate) struct Capture(Vec<Statement>);
 
 #[derive(Debug)]
-pub(crate) struct Replay(Option<Vec<Vec<Value>>>);
+pub(crate) struct Replay<'answers>(slice::Iter<'answers, Answered>);
 
 impl Commit {
     pub fn of<B: Batch>(batch: B) -> Commit {
@@ -42,21 +47,34 @@ impl Commit {
         Commit(capture.0)
     }
 
-    #[must_use]
-    pub fn statements(&self) -> &[Statement] {
-        &self.0
+    pub fn counted(&self) -> Written {
+        Written::new(self.0.len())
+    }
+}
+
+impl Request for Commit {
+    type Answer = Result<Written, Refusal>;
+
+    fn asked(&self, _: Wall) -> Vec<Asked> {
+        vec![Asked::Committed(self.0.clone())]
+    }
+
+    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
+        Answered::heard(answered, |told| if let Answered::Committed(written) = told { Some(*written) } else { None })
     }
 }
 
 impl Capture {
-    pub(crate) fn first(self) -> Statement {
-        self.0.into_iter().next().unwrap_or(Statement { sql: Sql(""), arguments: Vec::new() })
+    pub(crate) fn asked(self) -> Vec<Asked> {
+        self.0.into_iter().map(Asked::Fetched).collect()
     }
 }
 
-impl Replay {
-    pub(crate) fn new(rows: Vec<Vec<Value>>) -> Replay {
-        Replay(Some(rows))
+impl Replay<'_> {
+    pub(crate) fn of(answered: &[Answered]) -> Result<Replay<'_>, Refusal> {
+        let rows =
+            Answered::heard(answered, |told| if let Answered::Rows(_rows) = told { Some(answered) } else { None });
+        rows.map(|replayed| Replay(replayed.iter()))
     }
 }
 
@@ -99,9 +117,9 @@ impl Execute for Capture {
     }
 }
 
-impl Fetches for Replay {
+impl Fetches for Replay<'_> {
     fn fetched(&mut self, _: &'static str, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        Ok(self.0.take().unwrap_or_default())
+        Ok(if let Some(Answered::Rows(rows)) = self.0.next() { rows.clone() } else { Vec::new() })
     }
 }
 

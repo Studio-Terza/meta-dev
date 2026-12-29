@@ -2,7 +2,7 @@ use std::ffi::{OsStr, OsString};
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Argument, Complaint, Environment, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Environment, Process, Shown, Variable, Variables};
 use newtype::Newtype;
 use port_core::{Calls, Run};
 
@@ -17,9 +17,9 @@ fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
 #[test]
 fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
     let answer = Answer::complained(ExitCode::FAILURE, "c").showing("a").showing("b");
-    assert_eq!(AsRef::<Shown>::as_ref(&answer).read(), "ab");
-    assert_eq!(AsRef::<Complaint>::as_ref(&answer).read(), "c");
-    assert_eq!(answer.code(), ExitCode::FAILURE);
+    let [mut out, mut err] = [Vec::new(), Vec::new()];
+    assert_eq!(answer.written(&mut out, &mut err), ExitCode::FAILURE);
+    assert_eq!([out, err], [b"ab".to_vec(), b"c".to_vec()]);
 }
 
 #[test]

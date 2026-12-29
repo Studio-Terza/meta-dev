@@ -8,7 +8,7 @@ pub trait Shaped {
     fn schema() -> Schema;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Schema {
     String,

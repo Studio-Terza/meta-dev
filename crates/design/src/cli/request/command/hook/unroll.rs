@@ -9,31 +9,31 @@ use json_ports::{JsonFailure, Raw};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 
-use file_ports::{Kind, Location};
+use file_ports::{Kind, Location, Root};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
-use machine::{Edge, Ended, Read, Stat, State};
+use machine::{Edge, Ended, Stat, State};
 use machine_derive::{Asking, Next};
 
 use super::super::Ground;
 use super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Encoded, Given, Kept, Line, Local, Place, ShellLine};
+use crate::cli::request::{Encoded, Line, Locals, ShellLine};
 use crate::{HookEvent, Outcome};
 use rerun::{Heading, Merge};
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Arrived")]
 pub struct Running {
-    cwd: Given,
+    cwd: Location,
     input: Input,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Arrived {
     #[serde(default)]
-    cwd: Given,
+    cwd: Location,
     tool_name: Named,
     tool_input: Raw,
 }
@@ -100,16 +100,19 @@ enum Denial {
 
 #[derive(json_derive::Ours, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Placed {
-    path: Given,
-    repository: Given,
+    path: Location,
+    repository: Location,
 }
 
 #[derive(Debug)]
 struct Judging<'ground> {
     ground: &'ground Ground,
-    cwd: Place,
-    markers: BTreeMap<Place, Kind>,
+    cwd: Root,
+    repositories: Repositories,
 }
+
+#[derive(Debug, Default)]
+struct Repositories(BTreeMap<Location, Kind>);
 
 #[derive(Debug)]
 enum Verdict {
@@ -119,9 +122,9 @@ enum Verdict {
 }
 
 #[derive(Next, Debug)]
-pub enum Probed<'ground> {
+pub enum Probed {
     Ended(Ended<Result<Reply, Failure>>),
-    Locating(Locating<'ground>),
+    Locating(Locating),
 }
 
 impl TryFrom<Arrived> for Running {
@@ -138,10 +141,9 @@ impl<'ground> Edge<&'ground Ground> for Running {
 
     fn take(self, ground: &'ground Ground) -> Probing<'ground> {
         let Running { cwd, input } = self;
-        let judging = Judging { ground, cwd: ground.resolved(&cwd), markers: BTreeMap::new() };
+        let judging = Judging { ground, cwd: Root::from(ground.resolved(&cwd)), repositories: Repositories::default() };
         let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
-        let stats = markers.iter().map(|marker| Stat::new(marker.file())).collect();
-        Probing { markers: stats, input, judging }
+        Probing { markers: markers.into_iter().map(Stat::new).collect(), input, judging }
     }
 }
 
@@ -154,42 +156,55 @@ pub struct Probing<'ground> {
 }
 
 #[derive(Asking, Debug)]
-pub struct Locating<'ground> {
+pub struct Locating {
     #[asks]
-    local: Read,
-    merge: Merge<'ground>,
+    local: Locals,
+    merge: Merge,
 }
 
-impl<'ground> State for Probing<'ground> {
-    type Next = Probed<'ground>;
+impl State for Probing<'_> {
+    type Next = Probed;
 
-    fn next(self, kinds: Self::Answer) -> Probed<'ground> {
+    fn next(self, kinds: Self::Answer) -> Probed {
         let Probing { input, judging, .. } = self;
         let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
-        let judged = Judging { markers: markers.into_iter().zip(kinds).collect(), ..judging };
+        let judged = Judging { repositories: Repositories(markers.into_iter().zip(kinds).collect()), ..judging };
         match judged.judged(&input) {
             Verdict::Denied(denial) => Probed::Ended(Ended::new(Ok(Reply::Deny { reason: denial.shown() }))),
             Verdict::Passed => Probed::Ended(Ended::new(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
             Verdict::Merging(pull, repository) => {
                 let Judging { ground, cwd, .. } = judged;
-                let local = Read::new(ground.kept(Kept::Local).file());
-                Probed::Locating(Locating { local, merge: Merge::new(pull, repository, ground, cwd) })
+                let merge = Merge::new(pull, repository, Location::from(&cwd));
+                Probed::Locating(Locating { local: ground.locals(), merge })
             }
         }
     }
 }
 
-impl State for Locating<'_> {
+impl State for Locating {
     type Next = Heading;
 
-    fn next(self, read: Self::Answer) -> Heading {
-        self.merge.take(Local::heard(read))
+    fn next(self, local: Self::Answer) -> Heading {
+        self.merge.take(local)
+    }
+}
+
+impl Repositories {
+    const MARKER: &'static str = ".git";
+
+    fn markers(path: &Location) -> impl Iterator<Item = Location> {
+        path.ancestors().map(|directory| directory.join(Repositories::MARKER))
+    }
+
+    fn holding(&self, path: &Location) -> Option<Root> {
+        let marked = |directory: &Location| {
+            self.0.get(&directory.join(Repositories::MARKER)).is_some_and(|kind| *kind != Kind::Missing)
+        };
+        path.ancestors().find(marked).map(Root::from)
     }
 }
 
 impl Judging<'_> {
-    const REPOSITORY: &'static str = ".git";
-
     fn spawner(ran: &Ran) -> Option<Denial> {
         let spawned = Spawner::from_str(ran.program()).ignoring(Ignored::Unplain)?;
         Some(Denial::Unspawned(Line::new(spawned.to_string())))
@@ -199,8 +214,7 @@ impl Judging<'_> {
         Plain::read(input.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unprobed)
     }
 
-    fn markers(&self, plain: &Plain) -> Vec<Place> {
-        let marker = Given::new(Location::from(Self::REPOSITORY));
+    fn markers(&self, plain: &Plain) -> BTreeSet<Location> {
         let written = plain.edits().iter().flat_map(|edited| {
             let targets = match edited.edit() {
                 Edit::InPlace(_) => Vec::new(),
@@ -209,8 +223,7 @@ impl Judging<'_> {
             };
             targets.into_iter().filter_map(|target| self.resolved(target, edited.directory()))
         });
-        let ancestors = written.flat_map(|path| path.ancestors()).map(|directory| directory.joined(&marker));
-        ancestors.collect::<BTreeSet<Place>>().into_iter().collect()
+        written.flat_map(|path| Repositories::markers(&path).collect::<Vec<Location>>()).collect()
     }
 
     fn judged(&self, input: &Input) -> Verdict {
@@ -244,7 +257,10 @@ impl Judging<'_> {
         match edited.edit() {
             Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
             Edit::Wrote(written) => match self.resolved(written, directory) {
-                Some(path) => self.repository(&path).map(|repository| Denial::Wrote(self.placed(&path, &repository))),
+                Some(path) => {
+                    let holding = self.repositories.holding(&path);
+                    holding.map(|repository| Denial::Wrote(self.placed(&path, &repository)))
+                }
                 None => Some(unresolved(written)),
             },
             Edit::Moved { sources, destination } => {
@@ -253,10 +269,11 @@ impl Judging<'_> {
                     .chain([destination])
                     .find(|written| self.resolved(written, directory).is_none())
                     .map(unresolved);
-                let landing = self.resolved(destination, directory).and_then(|path| self.repository(&path));
+                let landing = self.resolved(destination, directory).and_then(|path| self.repositories.holding(&path));
                 blind.or_else(|| {
                     sources.iter().filter_map(|source| self.resolved(source, directory)).find_map(|path| {
-                        let repository = self.repository(&path).filter(|held| landing.as_ref() != Some(held))?;
+                        let repository =
+                            self.repositories.holding(&path).filter(|held| landing.as_ref() != Some(held))?;
                         Some(Denial::Moved(self.placed(&path, &repository)))
                     })
                 })
@@ -264,25 +281,15 @@ impl Judging<'_> {
         }
     }
 
-    fn resolved(&self, written: &Target, directory: &Directory) -> Option<Place> {
-        let given = self.expanded(written)?;
-        let base = given.absolute().or_else(|| self.ground.directed(&self.cwd, directory))?;
-        Some(base.joined(&given).normalised())
+    fn resolved(&self, written: &Target, directory: &Directory) -> Option<Location> {
+        let given = self.ground.expanded(written)?;
+        let base = given.absolute().cloned();
+        let below = base.or_else(|| self.ground.directed(&Location::from(&self.cwd), directory))?;
+        Some(below.join(&given).normalized())
     }
 
-    fn expanded(&self, target: &Target) -> Option<Given> {
-        self.ground.expanded(target)
-    }
-
-    fn placed(&self, path: &Place, repository: &Place) -> Placed {
-        Placed { path: self.ground.rendered(path), repository: self.ground.rendered(repository) }
-    }
-
-    fn repository(&self, path: &Place) -> Option<Place> {
-        let marker = Given::new(Location::from(Self::REPOSITORY));
-        let found =
-            |directory: &Place| self.markers.get(&directory.joined(&marker)).is_some_and(|kind| *kind != Kind::Missing);
-        path.ancestors().into_iter().find(found)
+    fn placed(&self, path: &Location, repository: &Root) -> Placed {
+        Placed { path: self.ground.rendered(path), repository: self.ground.rendered(&Location::from(repository)) }
     }
 }
 

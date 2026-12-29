@@ -1,9 +1,9 @@
 use design_messages::Overran;
-use file_ports::{Naming, Size, Text};
+use file_ports::{Location, Naming, Size, Text};
 use grammar::Grammar;
 use invariants::Ignoring;
-use machine::{Tail, Tailed};
-use newtype::{Guarded, Newtype, Wrapping};
+use machine::{Refusal, Tail, Tailed};
+use newtype::{Guarded, Newtype};
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
@@ -11,7 +11,6 @@ use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
 use crate::cli::Count;
-use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,14 +51,20 @@ pub struct Aging {
 struct Ended;
 
 #[derive(Debug)]
-pub struct Output {
+pub struct Outputs {
+    aging: Aging,
+    each: Vec<Output>,
+}
+
+#[derive(Debug)]
+struct Output {
     runner: Runner,
-    path: Place,
+    path: Location,
     name: Body,
 }
 
 #[derive(Debug)]
-pub struct Task {
+struct Task {
     runner: Runner,
     status: Status,
     name: Body,
@@ -87,8 +92,8 @@ impl Written {
     const OUTPUT: &'static str = "output";
     const TRANSCRIPT: &'static str = "jsonl";
 
-    fn read(path: &Place) -> Option<Written> {
-        let extension = path.inner().name(Naming::Extension)?;
+    fn read(path: &Location) -> Option<Written> {
+        let extension = path.name(Naming::Extension)?;
         (extension == Self::OUTPUT)
             .then_some(Written::Output)
             .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
@@ -106,8 +111,8 @@ impl Runner {
     const SHELL: u8 = b'b';
     const AGENT: u8 = b'a';
 
-    fn spawned(path: &Place) -> Option<Runner> {
-        let named = path.inner().name(Naming::Whole).map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
+    fn spawned(path: &Location) -> Option<Runner> {
+        let named = path.name(Naming::Whole).map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
         let runner = named.and_then(|first| {
             (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
         })?;
@@ -142,22 +147,35 @@ impl Runner {
 }
 
 impl Output {
-    pub fn listed(path: &Place) -> Option<Output> {
-        let runner = Runner::spawned(path)?;
+    fn listed(path: Location) -> Option<Output> {
+        let runner = Runner::spawned(&path)?;
         let name = path
-            .inner()
             .name(Naming::Stem)
             .and_then(OsStr::to_str)
             .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
-        Some(Output { runner, path: path.clone(), name })
+        Some(Output { runner, path, name })
+    }
+}
+
+impl Outputs {
+    pub fn tails(&self) -> Vec<Tail> {
+        let tail = |output: &Output| Tail::new(output.path.clone(), output.runner.tail(), self.aging.gone);
+        self.each.iter().map(tail).collect()
     }
 
-    pub fn tail(&self, aging: Aging) -> Tail {
-        Tail::new(self.path.file(), self.runner.tail(), aging.gone)
+    pub fn tasks(self, tails: Vec<Result<Tailed, Refusal>>) -> Tasks {
+        let Outputs { aging, each } = self;
+        let read = each.into_iter().zip(tails);
+        read.filter_map(|(output, tail)| Task::new(output, &tail.ignoring(Ignored::Untasked)?, aging)).collect()
     }
 }
 
 impl Aging {
+    pub fn over(self, listed: Vec<Result<Vec<Location>, Refusal>>) -> Outputs {
+        let files = listed.into_iter().flat_map(|folder| folder.ignoring(Ignored::Untasked).unwrap_or_default());
+        Outputs { aging: self, each: files.filter_map(Output::listed).collect() }
+    }
+
     fn grown(self, tailed: &Tailed) -> Grown {
         match (tailed.due(self.quiet), tailed.due(self.gone)) {
             (Due::Pending, Due::Pending | Due::Passed) => Grown::Lately,
@@ -170,7 +188,7 @@ impl Aging {
 impl Task {
     const TRAILERS: [&'static str; 2] = ["[exited with code", "[killed]"];
 
-    pub fn new(Output { runner, name, .. }: Output, tailed: &Tailed, aging: Aging) -> Option<Task> {
+    fn new(Output { runner, name, .. }: Output, tailed: &Tailed, aging: Aging) -> Option<Task> {
         let text = tailed.text().ignoring(Ignored::Untasked)?;
         Some(Task { runner, status: runner.status(runner.ending(&text), aging.grown(tailed)), name })
     }

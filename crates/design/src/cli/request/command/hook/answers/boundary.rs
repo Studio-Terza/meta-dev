@@ -9,7 +9,7 @@ use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 
-use claude_ports::{Listed, Model, Prompt, Unreplied};
+use claude_ports::{Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
@@ -131,7 +131,7 @@ impl Reading {
         self.chunks.first().map(|_first| Fanned::new(prompts.collect()))
     }
 
-    pub fn quoted(&self, heard: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>) -> Answers {
+    pub fn quoted(&self, heard: Vec<Result<Vec<Picked>, Unanswered<Unreplied>>>) -> Answers {
         let unread = Unread::total(heard.iter().map(Unread::heard));
         let quoted = self.chunks.iter().zip(heard).flat_map(|(chunk, reply)| {
             let picked = reply.ignoring(Ignored::Unreplied).into_iter().flatten();
@@ -142,7 +142,7 @@ impl Reading {
 }
 
 impl Unread {
-    pub fn heard<Item>(reply: &Result<Listed<Item>, Unanswered<Unreplied>>) -> Unread {
+    pub fn heard<Item>(reply: &Result<Vec<Item>, Unanswered<Unreplied>>) -> Unread {
         let one = Count::new(1);
         match reply {
             Ok(_listed) => Unread::default(),

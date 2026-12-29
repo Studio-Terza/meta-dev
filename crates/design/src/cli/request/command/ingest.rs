@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use console_ports::Shown;
 use design_messages::{Reach, SessionRecords};
-use file_ports::Size;
+use file_ports::{Location, Size};
 use json_derive::Ours;
-use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, State};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, List, ReadFrom, Refusal, State};
 use machine_derive::{Asking, Next};
 use newtype::{Enumerated, Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
@@ -48,7 +48,7 @@ struct Ingested {
 #[derive(Debug)]
 pub struct Resumed {
     from: ReadTo,
-    file: File,
+    file: Location,
     reach: Reach,
 }
 
@@ -284,8 +284,7 @@ where
         match ingest.persistence {
             Persistence::File => Committing { commits, tally: Ok(tally), rest, ingest },
             Persistence::DryRun => {
-                let counted = Written::new(commits.iter().map(|commit| commit.statements().len()).sum());
-                let written = Written::total([tally.written, counted]);
+                let written = Written::total([tally.written].into_iter().chain(commits.iter().map(Commit::counted)));
                 Committing { commits: Vec::new(), tally: Ok(Tally { written, ..tally }), rest, ingest }
             }
         }
@@ -319,8 +318,8 @@ impl Survey {
 }
 
 impl Resumed {
-    fn of(known: &[ReadTo], file: File, reach: Reach) -> Option<Resumed> {
-        let session = SessionId::transcript(file.inner())?;
+    fn of(known: &[ReadTo], file: Location, reach: Reach) -> Option<Resumed> {
+        let session = SessionId::transcript(&file)?;
         Some(Resumed { from: ReadTo::from(session).resumed(known), file, reach })
     }
 

@@ -3,7 +3,7 @@ use file_ports::Location;
 use git_ports::{
     Branch, Checkout, Checkouts, CommitSha, Diff, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
 };
-use grammar::Grammar;
+use grammar::{Grammar, Listing};
 use machine::{Answered, Asked, Request};
 use newtype::Newtype;
 use timer_ports::{Elapsed, Wall};
@@ -39,8 +39,8 @@ diff --git a/crates/two.rs b/crates/two.rs
 
 #[test]
 fn a_repository_is_read_from_the_github_url_git_printed_for_a_remote() {
-    let read = |url: &str| Repository::read(url).map(|held| (held.owner().to_string(), held.name().to_string()));
-    let named = |owner: &str, name: &str| Some((owner.to_owned(), name.to_owned()));
+    let read = |url: &str| Repository::read(url).map(|held| (held.owned(), held.named()));
+    let named = |owner: &str, name: &str| Some((format!("owner={owner}"), format!("name={name}")));
     assert_eq!(read("https://github.com/Studio-Terza/basho.git\n"), named("Studio-Terza", "basho"));
     assert_eq!(read("https://github.com/Studio-Terza/basho"), named("Studio-Terza", "basho"));
     assert_eq!(read("git@github.com:owner/name.github.io.git\n"), named("owner", "name.github.io"));
@@ -77,15 +77,15 @@ fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
         let listed = format!(
             "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
         );
-        let read = |text: &str| Checkouts::read(text).map(|held| held.into_iter().collect::<Vec<Checkout>>());
+        let read = Checkouts::listed;
         let at = |path: &str, branch: &str, head: &str| -> Result<Checkout, Unread> {
             Ok(Checkout::new(Location::from(path), Tip::new(branch.parse()?, head.parse()?)))
         };
         let named = vec![at("/w/wt-tests", "architecture/own-tests", HEAD)?, at("/w/wt-next", "area/next", OTHER)?];
         assert_eq!(named.iter().map(ToString::to_string).collect::<Vec<String>>(), ["/w/wt-tests", "/w/wt-next"]);
-        assert_eq!(read(&listed), Some(named));
-        assert_eq!(read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n"), Some(Vec::new()));
-        assert_eq!(read(""), Some(Vec::new()));
+        assert_eq!(read(&listed), Ok(named));
+        assert_eq!(read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n"), Ok(Vec::new()));
+        assert_eq!(read(""), Ok(Vec::new()));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -177,11 +177,15 @@ impl Git {
 
     fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
         let ran = Ran::Succeeded(Printed::new(printed.to_owned()));
-        asking.heard(&Answered::Ran(Elapsed::default(), vec![Ok(ran)]), self.now)
+        asking.heard(&[Answered::Ran(Elapsed::default(), vec![Ok(ran)])], self.now)
     }
 
     fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
-        match asking.asked(self.now) {
+        asking.asked(self.now).into_iter().flat_map(Git::words).collect()
+    }
+
+    fn words(asked: Asked) -> Vec<String> {
+        match asked {
             Asked::Ran(calls) => calls
                 .iter()
                 .flat_map(|call| [call.program().to_owned()].into_iter().chain(call.arguments().iter().cloned()))
@@ -199,8 +203,7 @@ impl Git {
             | Asked::Fetched(..)
             | Asked::Committed(..)
             | Asked::Locked(..)
-            | Asked::Unlocked(..)
-            | Asked::All(..) => Vec::new(),
+            | Asked::Unlocked(..) => Vec::new(),
         }
     }
 }
@@ -226,8 +229,10 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
         assert_eq!(git.spoken(&blame), spoken.map(String::from));
         let printed =
             format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\nnothing\n^^{NEITHER} 15) x\n");
-        let heard = git.heard(&blame, &printed).map(|heard| heard.into_iter().collect::<Vec<CommitSha>>());
-        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(vec![HEAD.parse()?, BASE.parse()?]));
+        assert_eq!(
+            git.heard(&blame, &printed).map_err(|unheard| unheard.to_string()),
+            Ok(vec![HEAD.parse()?, BASE.parse()?])
+        );
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

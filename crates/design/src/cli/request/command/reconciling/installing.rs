@@ -1,7 +1,7 @@
 use cargo_ports::Install;
 use design_ports::{HookInstall, InstalledHead};
 use dispatch_ports::{Printed, Ran};
-use file_ports::Location;
+use file_ports::{Location, Root};
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, State};
@@ -11,12 +11,12 @@ use newtype::{Newtype, Wrapping};
 use super::state::{Carrying, Installed, Reconciled, Unlocking, Unmade};
 use super::{Queuing, Reconciles};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Complaint, Given, Ground, InstallStep, Kept, Place};
+use crate::cli::request::{Complaint, InstallStep};
 
 #[derive(Debug)]
 pub struct Site {
-    scratch: Place,
-    workspace: Place,
+    scratch: Root,
+    workspace: Root,
 }
 
 #[derive(Debug)]
@@ -56,24 +56,24 @@ where
 impl Site {
     const PACKAGE: &'static str = "crates/lint";
 
-    pub fn new(ground: &Ground) -> Site {
-        Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone() }
+    pub fn new(scratch: Root, workspace: Root) -> Site {
+        Site { scratch, workspace }
     }
 
     pub fn installed(&self) -> InstalledHead {
-        InstalledHead::new(self.workspace.inner().clone())
+        InstalledHead::new(Location::from(&self.workspace))
     }
 
-    fn checkout(&self, head: CommitSha) -> Place {
-        self.scratch.joined(&Given::new(Location::from(format!("install-{head}"))))
+    fn checkout(&self, head: CommitSha) -> Location {
+        self.scratch.joined(&Location::from(format!("install-{head}")))
     }
 
     fn built(&self, head: CommitSha) -> Install {
-        Install::new(Location::from(Site::PACKAGE), head, self.checkout(head).inner().clone())
+        Install::new(Location::from(Site::PACKAGE), head, self.checkout(head))
     }
 
     fn hooks(&self) -> HookInstall {
-        HookInstall::new(self.workspace.inner().clone())
+        HookInstall::new(Location::from(&self.workspace))
     }
 
     fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Printed, Unmade> {
@@ -97,7 +97,7 @@ where
     fn take(self, head: CommitSha) -> Begun<K> {
         let Queuing { reconciles, planned } = self;
         Begun {
-            scratch: Make::new(reconciles.site.scratch.file()),
+            scratch: Make::new(Location::from(&reconciles.site.scratch)),
             fetch: reconciles.origin.fetch(),
             steps: Steps { reconciles, planned, head },
         }
@@ -181,7 +181,7 @@ where
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Site::ran(fetched, InstallStep::Fetch)) {
             Ok(_printed) => {
-                let add = steps.reconciles.origin.adding(&steps.reconciles.site.checkout(steps.head));
+                let add = steps.reconciles.origin.adding(steps.reconciles.site.checkout(steps.head));
                 Fetched::Adding(Boxed::new(Adding { add, steps }))
             }
             Err(unmade) => Fetched::Done(steps.failed(unmade)),
@@ -215,7 +215,7 @@ where
 
     fn next(self, built: Self::Answer) -> Cleaning<K> {
         let steps = self.steps;
-        let removal = steps.reconciles.origin.removing(&steps.reconciles.site.checkout(steps.head));
+        let removal = steps.reconciles.origin.removing(steps.reconciles.site.checkout(steps.head));
         Cleaning { removal, built: Site::ran(built, InstallStep::Build), steps }
     }
 }

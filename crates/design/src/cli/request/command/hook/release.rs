@@ -2,6 +2,7 @@ mod boundary;
 mod follow;
 
 use console_ports::Shown;
+use file_ports::Location;
 use gh_ports::PullNumber;
 use machine::{Boxed, Edge, Ended, Read, State};
 use machine_derive::{Asking, Next};
@@ -10,9 +11,8 @@ use super::super::Ground;
 use super::super::reconciling::{Located, Pass, Reconcile, Reconciled};
 use super::reply::Reply;
 use crate::cli::failure::Failure;
-use crate::cli::request::{Encoded, Given, Kept, Local, Place, Reason, Typed};
+use crate::cli::request::{Encoded, Local, Locals, Reason, Typed};
 use crate::{HookEvent, Outcome};
-use boundary::Tool;
 pub use boundary::Used;
 use follow::{Pushes, Pushing, Respelled};
 
@@ -52,32 +52,9 @@ struct Unsettled {
 
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Misread {
-    path: Given,
+    path: Location,
     typed: Typed,
     read: Reason,
-}
-
-impl<'ground> Edge<&'ground Ground> for Used {
-    type Next = Using<'ground>;
-
-    fn take(self, ground: &'ground Ground) -> Using<'ground> {
-        let local = Read::new(ground.kept(Kept::Local).file());
-        match self.tool() {
-            Tool::Bash(input) => {
-                let places = input.pushed(ground, &ground.resolved(self.directory()));
-                let Some(pull) = input.merged(ground) else {
-                    let pushes = Pushes::new(places, Merging { ground, merged: None });
-                    return Using::Pushing(Boxed::new(pushes.take(Respelled::default())));
-                };
-                Using::Opening(Opening { local, places, ground, pull })
-            }
-            Tool::Edit(edited) | Tool::MultiEdit(edited) | Tool::Write(edited) => {
-                let path = edited.file().clone();
-                let other = Some(ground.resolved(&path)).filter(|file| *file != ground.kept(Kept::Local));
-                Using::Rereading(Rereading { local, edited: other.map(|file| Read::new(file.file())), ground, path })
-            }
-        }
-    }
 }
 
 impl Edge<Respelled> for Merging<'_> {
@@ -99,7 +76,7 @@ impl Edge<Result<Reconciled, Failure>> for Released {
     fn take(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Reply, Failure>> {
         let Released(pull) = self;
         Ended::new(Ok(match reconciled {
-            Ok(done) if done.completed().is_ok() && done.installed().is_ok() => match done.said() {
+            Ok(done) if done.completed().is_ok() => match done.said() {
                 Some(told) => Reply::Context { told, outcome: Outcome::Released },
                 None => Reply::Pass(Outcome::Released),
             },
@@ -125,15 +102,16 @@ pub struct Rereading<'ground> {
     local: Read,
     #[asks]
     edited: Option<Read>,
+    locals: Locals,
     ground: &'ground Ground,
-    path: Given,
+    path: Location,
 }
 
 #[derive(Asking, Debug)]
 pub struct Opening<'ground> {
     #[asks]
-    local: Read,
-    places: Vec<Place>,
+    local: Locals,
+    places: Vec<Location>,
     ground: &'ground Ground,
     pull: PullNumber,
 }
@@ -142,9 +120,9 @@ impl State for Rereading<'_> {
     type Next = Ended<Result<Reply, Failure>>;
 
     fn next(self, RereadingAsks { local, edited }: Self::Answer) -> Ended<Result<Reply, Failure>> {
-        let Rereading { ground, path, .. } = self;
+        let Rereading { locals, ground, path, .. } = self;
         let reread = edited.unwrap_or_else(|| local.clone());
-        Ended::new(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
+        Ended::new(Ok(match ground.typed(&path, &locals.local(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
                 let misread =
                     Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Reason::of(&read) };
@@ -158,9 +136,9 @@ impl State for Rereading<'_> {
 impl<'ground> State for Opening<'ground> {
     type Next = Pushing<Merging<'ground>>;
 
-    fn next(self, read: Self::Answer) -> Pushing<Merging<'ground>> {
+    fn next(self, local: Self::Answer) -> Pushing<Merging<'ground>> {
         let Opening { places, ground, pull, .. } = self;
-        let merged = Some(Merged { pull, local: Local::heard(read) });
+        let merged = Some(Merged { pull, local });
         Pushes::new(places, Merging { ground, merged }).take(Respelled::default())
     }
 }

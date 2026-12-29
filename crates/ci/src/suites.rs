@@ -7,7 +7,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::{Json, Switch};
-use machine::{Ended, Exit, File, FileOf, Request, Spawn, Spawned, State};
+use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use pipeline::Measure;
@@ -109,13 +109,13 @@ impl Running {
     fn read(cone: &BTreeSet<Crate>, read: <Suites as Request>::Answer) -> Result<Running, Failure> {
         let SuitesAsks { limits: limited, metadata, artifacts } = read;
         let limits = limited?;
-        let manifests = metadata?.manifests();
+        let known = metadata?;
         let Artifacts(messages) = artifacts?;
         let suites = messages
             .into_iter()
             .filter_map(|emitted| match emitted {
                 Emitted::CompilerArtifact(artifact) if artifact.profile.test == Switch::On => {
-                    let name = manifests.get(&artifact.manifest_path)?.clone();
+                    let name = known.named(&artifact.manifest_path)?;
                     let directory = artifact.manifest_path.parent()?;
                     Some(Suite { name, executable: artifact.executable?, directory })
                 }
@@ -159,7 +159,7 @@ impl Running {
             return Gathered::Ended(Ended::new(Budgets::answered(&limits, Measured::Test, spent, unfinished)));
         };
         let program = machine::Program::new(suite.executable.display().to_string());
-        let spawn = Spawn::new(program, Vec::new(), File::new(suite.directory.clone()));
+        let spawn = Spawn::new(program, Vec::new(), suite.directory.clone());
         Gathered::Spawning(Spawning { spawn, suite, running: Running { limits, suites, spent, failed } })
     }
 

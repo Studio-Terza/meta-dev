@@ -40,15 +40,6 @@ impl Fields {
     }
 }
 
-impl<Read> Lenient<Read> {
-    pub fn read(&self) -> Option<&Read> {
-        match self {
-            Lenient::Read(read) => Some(read),
-            Lenient::Unread(IgnoredAny) => None,
-        }
-    }
-}
-
 impl<Read> From<Lenient<Read>> for Result<Read, Unread> {
     fn from(lenient: Lenient<Read>) -> Result<Read, Unread> {
         match lenient {

@@ -70,7 +70,7 @@ pub struct PullList<Listed: Decode> {
 #[request(
     program = Gh::PROGRAM,
     words(
-        "api", "graphql", "-F", format!("owner={}", repository.owner()), "-F", format!("name={}", repository.name()),
+        "api", "graphql", "-F", repository.owned(), "-F", repository.named(),
         "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
     ),
     timeout = Gh::QUICK,

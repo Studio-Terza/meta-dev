@@ -4,7 +4,7 @@ use json_ports::{Encode, Json, JsonFailure};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
-use claude_ports::{Listed, Long, Model, Prompt, Unreplied};
+use claude_ports::{Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
@@ -182,7 +182,7 @@ impl Tree {
     }
 
     #[must_use]
-    pub fn grown(self, listed: Listed<Ruling>, messages: &[Said]) -> Tree {
+    pub fn grown(self, listed: Vec<Ruling>, messages: &[Said]) -> Tree {
         let through = self.through.clone().filing(messages);
         let tree = Walk::stepped(Grafting { tree: self, messages }, listed).tree;
         Tree { through, ..tree }
@@ -197,7 +197,7 @@ impl Tree {
         self.through.since(history)
     }
 
-    pub fn picked(&self, listed: Listed<NodeId>) -> Picks {
+    pub fn picked(&self, listed: Vec<NodeId>) -> Picks {
         let reached: Vec<&Node> = listed.into_iter().flat_map(|id| Node::beneath(&self.nodes, id)).collect();
         let mut distinct: Vec<&Node> = reached
             .iter()
@@ -291,7 +291,7 @@ impl Planted {
     }
 
     #[must_use]
-    pub fn kept(self, heard: Result<Listed<Ruling>, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
+    pub fn kept(self, heard: Result<Vec<Ruling>, Unanswered<Unreplied>>, messages: &[Said]) -> Planted {
         let unread = self.unread.joined(Unread::heard(&heard));
         match heard.ignoring(Ignored::Unreplied) {
             Some(listed) => Planted { tree: self.tree.grown(listed, messages), unread },

@@ -42,6 +42,7 @@ enum Answering {
     Ran,
     Json(Type),
     Heard(Type),
+    Listed(Type),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -69,9 +70,11 @@ impl Request {
     const RAN: &'static str = "ran";
     const JSON: &'static str = "json";
     const HEARD: &'static str = "heard";
+    const LISTED: &'static str = "listed";
     const DIRECTORY: &'static str = "directory";
     const UNPROGRAMMED: &'static str = "a request names its program: #[request(program = ...)]";
-    const UNANSWERED: &'static str = "a request names its answer: #[request(answer = ran | json(Type) | heard(Type))]";
+    const UNANSWERED: &'static str =
+        "a request names its answer: #[request(answer = ran | json(Type) | heard(Type) | listed(Type))]";
     const UNWORDED: &'static str = "a request spells its words: #[request(words(...))], on the type or on each variant";
     const UNTIMED: &'static str = "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on \
                                    each variant, unless it is detached";
@@ -140,7 +143,17 @@ impl Request {
 impl Answering {
     fn answered(&self, reading: Reading) -> Answered {
         let printed = match reading {
-            Reading::Succeeded => quote!(ran.and_then(::dispatch_ports::Ran::succeeded)),
+            Reading::Succeeded => quote! {
+                match ran {
+                    ::core::option::Option::Some(::dispatch_ports::Ran::Succeeded(printed)) => {
+                        ::core::option::Option::Some(printed)
+                    }
+                    ::core::option::Option::Some(
+                        ::dispatch_ports::Ran::Failed(..) | ::dispatch_ports::Ran::Overdue,
+                    )
+                    | ::core::option::Option::None => ::core::option::Option::None,
+                }
+            },
             Reading::Printed => quote! {
                 match ran {
                     ::core::option::Option::Some(
@@ -171,6 +184,18 @@ impl Answering {
                 },
                 read: quote! {
                     <#read as ::json_ports::Grammar>::parsed(#unrun.read())
+                        .map_err(::dispatch_ports::Unanswered::Unheard)
+                },
+            },
+            Answering::Listed(read) => Answered {
+                answer: quote! {
+                    ::core::result::Result<
+                        ::std::vec::Vec<<#read as ::json_ports::Listing>::Item>,
+                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Listing>::Unread>,
+                    >
+                },
+                read: quote! {
+                    <#read as ::json_ports::Listing>::listed(#unrun.read())
                         .map_err(::dispatch_ports::Unanswered::Unheard)
                 },
             },
@@ -262,6 +287,8 @@ impl Parse for Answering {
             Ok(Answering::Json(read()?))
         } else if spelled == Request::HEARD {
             Ok(Answering::Heard(read()?))
+        } else if spelled == Request::LISTED {
+            Ok(Answering::Listed(read()?))
         } else {
             Err(Error::new_spanned(kind, Request::UNANSWERED))
         }
@@ -310,12 +337,20 @@ impl Expansion for Input<Request> {
             impl #implemented ::machine::Request for #name #arguments #bounds {
                 type Answer = #answer;
 
-                fn asked(&self, _: ::timer_ports::Wall) -> ::machine::Asked {
-                    ::machine::Asked::Ran(vec![match self { #(#arms)* }])
+                fn asked(&self, _: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
+                    ::std::vec![::machine::Asked::Ran(::std::vec![match self { #(#arms)* }])]
                 }
 
-                fn heard(&self, answered: &::machine::Answered, _: ::timer_ports::Wall) -> Self::Answer {
-                    let ran = answered.ran();
+                fn heard(&self, answered: &[::machine::Answered], _: ::timer_ports::Wall) -> Self::Answer {
+                    let ran = match answered {
+                        [::machine::Answered::Ran(_, each), ..] => match each.first() {
+                            ::core::option::Option::Some(::core::result::Result::Ok(ran)) => {
+                                ::core::option::Option::Some(ran)
+                            }
+                            _ => ::core::option::Option::None,
+                        },
+                        _ => ::core::option::Option::None,
+                    };
                     #read
                 }
             }

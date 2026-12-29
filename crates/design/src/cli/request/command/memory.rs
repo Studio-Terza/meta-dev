@@ -6,17 +6,17 @@ use std::str::FromStr;
 use claude_ports::Prompt;
 use console_ports::Shown;
 use design_messages::{Citation, Messages, OwnerHistory, Said};
-use file_ports::{Location, Naming, Text};
+use file_ports::{Location, Naming, Root, Text};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
-use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, State, Write};
+use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
 
-use super::super::{Given, Ground, Homed, Line, Place};
+use super::super::{Ground, Homed, Line};
 use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
@@ -30,7 +30,7 @@ pub struct Remember;
 #[derive(Debug)]
 pub struct Spots {
     plot: Plot,
-    folder: Place,
+    folder: Root,
 }
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
@@ -153,10 +153,9 @@ impl Remember {
                                    brief hooks quote the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    fn remembered(file: &File) -> Option<FileName> {
-        let location = file.inner();
-        let markdown = location.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| location.name(Naming::Whole)).and_then(OsStr::to_str);
+    fn remembered(file: &Location) -> Option<FileName> {
+        let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
+        let named = markdown.and_then(|_markdown| file.name(Naming::Whole)).and_then(OsStr::to_str);
         named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
     }
 
@@ -179,11 +178,11 @@ impl Edge<&Ground> for Remember {
     type Next = Gathering;
 
     fn take(self, ground: &Ground) -> Gathering {
-        let (plot, folder) = (Plot::live(ground), ground.homed(Homed::Memory));
+        let (plot, folder) = (Plot::live(ground), Root::from(ground.homed(Homed::Memory)));
         Gathering {
             owners: Fetch::new(OwnerHistory),
             planted: plot.read(),
-            listed: List::new(folder.file()),
+            listed: List::new(folder.clone()),
             made: plot.make(),
             spots: Spots { plot, folder },
         }
@@ -238,7 +237,7 @@ impl State for Gathering {
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
-                    let kept: Vec<(File, FileName)> = files
+                    let kept: Vec<(Location, FileName)> = files
                         .into_iter()
                         .filter_map(|file| Remember::remembered(&file).map(|named| (file, named)))
                         .collect();
@@ -311,9 +310,9 @@ impl Held {
         let report = fates.iter().filter_map(|(recalled, fate)| recalled.reported(*fate, &filed));
         let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
         let shown = Shown::said(told);
-        let place = self.spots.folder.joined(&Given::new(Location::from(Remember::INDEX)));
+        let place = self.spots.folder.joined(&Location::from(Remember::INDEX));
         let rewrite = grown.and_then(|planted| self.spots.plot.written(planted).ignoring(Ignored::Ungrafted));
-        Remembering::Writing(Writing { index: Write::new(place.file(), Text::new(listed)), grown: rewrite, shown })
+        Remembering::Writing(Writing { index: Write::new(place, Text::new(listed)), grown: rewrite, shown })
     }
 }
 

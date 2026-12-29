@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use console_ports::{Answer, Process, Shown};
+use console_ports::Process;
 use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Location};
@@ -21,9 +21,7 @@ fn main() -> ExitCode {
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Process, Disk, SqliteOpener::new(Disk));
             let built = Built::from(option_env!("DESIGN_HEAD").map(str::parse));
-            let uttered = Cli::new(&Process, built).rooted(agents, arguments.into_iter());
-            let shown = AsRef::<Shown>::as_ref(&uttered).read().to_owned();
-            Answer::reported(uttered.ended()).showing(shown).written(out, err)
+            Cli::new(&Process, built).rooted(agents, arguments.into_iter()).answered().written(out, err)
         }
     })
 }

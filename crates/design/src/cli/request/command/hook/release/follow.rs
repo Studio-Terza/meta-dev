@@ -1,12 +1,12 @@
+use file_ports::Location;
 use gh_ports::{BodyEdit, CheckedOutPull, CommitSha, Compare, Compared, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
 use machine::{Driven, Edge, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
 
+use crate::cli::request::Origin;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Origin, Place};
 use crate::{HookEvent, Outcome};
 
 #[derive(Debug, Default)]
@@ -22,7 +22,7 @@ pub struct Described {
 
 #[derive(Debug)]
 pub struct Pushes<K> {
-    places: Vec<Place>,
+    places: Vec<Location>,
     then: K,
 }
 
@@ -48,8 +48,8 @@ where
         let Pushes { places, then } = self;
         match places.split_first() {
             Some((place, rest)) => {
-                let branch = CurrentBranch::new(place.inner().clone());
-                let remote = OriginRemote::new(place.inner().clone());
+                let branch = CurrentBranch::new(place.clone());
+                let remote = OriginRemote::new(place.clone());
                 let pushes = Pushes { places: rest.to_vec(), then };
                 Pushing::Locating(Locating { branch, remote, pushes, respelled, place: place.clone() })
             }
@@ -69,7 +69,7 @@ where
     remote: OriginRemote,
     pushes: Pushes<K>,
     respelled: Respelled,
-    place: Place,
+    place: Location,
 }
 
 #[derive(Asking, Debug)]
@@ -177,7 +177,7 @@ where
 }
 
 impl<K> Pushes<K> {
-    pub fn new(places: Vec<Place>, then: K) -> Pushes<K> {
+    pub fn new(places: Vec<Location>, then: K) -> Pushes<K> {
         Pushes { places, then }
     }
 }

@@ -2,10 +2,10 @@ use std::convert::Infallible;
 use std::fmt;
 use std::time::TryFromFloatSecsError;
 
+use file_ports::Location;
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::{Exhausted, File, FileOf, Refusal, Unparsed};
-use newtype::Wrapping;
+use machine::{Exhausted, FileOf, Refusal, Unparsed};
 use toml_ports::TomlFailure;
 
 use crate::limits::Seconds;
@@ -17,8 +17,8 @@ pub(crate) enum Failure {
         "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n       ci mutants-plan <workspace> <diff> <changed> <base> <head> <unselected> <shards> <output>\n       ci mutants-sweep <workspace> <shards-held> <unselected> <shards> <output>\n       ci mutants-shard (gate | sweep) <shards> <shard> <unselected> <output>\n       ci kill-matrix <report> <shard>...\n       ci cone <base> <head> <changed> <output>\n       ci crate-budgets <limits> <metadata> <timings>\n       ci crate-tests <limits> <metadata> <artifacts> [<crate>...]"
     )]
     Usage,
-    #[error("cannot read {}: {said}", .path.inner().display())]
-    Unreadable { path: File, said: Refusal },
+    #[error("cannot read {}: {said}", .path.display())]
+    Unreadable { path: Location, said: Refusal },
     #[error("cannot write {path}: {said}")]
     Unwritable { path: Filed, said: Refusal },
     #[error("cannot read the limits: {0}")]
@@ -43,8 +43,8 @@ pub(crate) enum Failure {
     Shards(JsonFailure),
     #[error("the plan holds no shard {0}")]
     Unplanned(Count),
-    #[error("cannot read the outcomes in {}: {source}", .path.inner().display())]
-    Outcomes { path: File, source: JsonFailure },
+    #[error("cannot read the outcomes in {}: {source}", .path.display())]
+    Outcomes { path: Location, source: JsonFailure },
     #[error("cannot read the cargo metadata: {0}")]
     Metadata(JsonFailure),
     #[error("cannot read the cargo timings: {0}")]

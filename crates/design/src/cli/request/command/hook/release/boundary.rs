@@ -1,28 +1,31 @@
+use file_ports::Location;
 use gh_ports::PullNumber;
 use grammar::shell::{Plain, Reach};
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
+use machine::{Boxed, Edge, Read};
 
 use super::super::super::Ground;
+use super::{Merging, Opening, Pushes, Rereading, Respelled, Using};
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Given, Place, ShellLine};
+use crate::cli::request::{Kept, ShellLine};
 use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Raw")]
 pub struct Used {
-    cwd: Given,
+    cwd: Location,
     tool: Tool,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Where {
-    cwd: Given,
+    cwd: Location,
 }
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "tool_name", content = "tool_input")]
-pub enum Tool {
+enum Tool {
     Bash(Input),
     Edit(Edited),
     MultiEdit(Edited),
@@ -30,14 +33,14 @@ pub enum Tool {
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
-pub struct Input {
+struct Input {
     #[serde(default)]
     command: Option<ShellLine>,
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Edited {
-    file_path: Given,
+struct Edited {
+    file_path: Location,
 }
 
 impl TryFrom<Raw> for Used {
@@ -49,33 +52,41 @@ impl TryFrom<Raw> for Used {
     }
 }
 
-impl Used {
-    pub fn tool(&self) -> &Tool {
-        &self.tool
-    }
+impl<'ground> Edge<&'ground Ground> for Used {
+    type Next = Using<'ground>;
 
-    pub fn directory(&self) -> &Given {
-        &self.cwd
+    fn take(self, ground: &'ground Ground) -> Using<'ground> {
+        match self.tool {
+            Tool::Bash(input) => {
+                let places = input.pushed(ground, &ground.resolved(&self.cwd));
+                let Some(pull) = input.merged(ground) else {
+                    let pushes = Pushes::new(places, Merging { ground, merged: None });
+                    return Using::Pushing(Boxed::new(pushes.take(Respelled::default())));
+                };
+                Using::Opening(Opening { local: ground.locals(), places, ground, pull })
+            }
+            Tool::Edit(Edited { file_path: path })
+            | Tool::MultiEdit(Edited { file_path: path })
+            | Tool::Write(Edited { file_path: path }) => {
+                let kept = ground.kept(Kept::Local);
+                let edited = Some(ground.resolved(&path)).filter(|file| *file != kept).map(Read::new);
+                Using::Rereading(Rereading { local: Read::new(kept), edited, locals: ground.locals(), ground, path })
+            }
+        }
     }
 }
 
 impl Input {
-    pub fn merged(&self, ground: &Ground) -> Option<PullNumber> {
+    fn merged(&self, ground: &Ground) -> Option<PullNumber> {
         self.plain()?.merges().iter().find_map(|merged| ground.merged(merged))
     }
 
-    pub fn pushed(&self, ground: &Ground, cwd: &Place) -> Vec<Place> {
+    fn pushed(&self, ground: &Ground, cwd: &Location) -> Vec<Location> {
         let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
-        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalised()).collect()
+        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalized()).collect()
     }
 
     fn plain(&self) -> Option<Plain> {
         Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
-    }
-}
-
-impl Edited {
-    pub fn file(&self) -> &Given {
-        &self.file_path
     }
 }

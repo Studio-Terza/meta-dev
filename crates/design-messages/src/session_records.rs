@@ -21,16 +21,18 @@ impl SessionRecords {
         SessionRecords { read, to, reach }
     }
 
-    fn lifted(&self) -> impl Iterator<Item = &Read> {
-        [&self.read].into_iter().filter(|_read| self.reach == Reach::Workspace)
-    }
-
     pub fn by(&self, author: Authorship) -> impl Iterator<Item = &Record> {
-        self.lifted().flat_map(move |read| read.by(author))
+        self.reach.lifted(self.read.by(author))
     }
 
     pub fn unrecognised(&self) -> impl Iterator<Item = &Unrecognised> {
-        self.lifted().flat_map(Read::unrecognised)
+        self.reach.lifted(self.read.unrecognised())
+    }
+}
+
+impl Reach {
+    fn lifted<Said: Iterator>(self, said: Said) -> impl Iterator<Item = Said::Item> {
+        said.filter(move |_said| self == Reach::Workspace)
     }
 }
 
@@ -40,6 +42,6 @@ impl Batch for SessionRecords {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.written(self.lifted().flat_map(Read::said).chain(self.to.filed(&self.read)))
+        statements.written(self.reach.lifted(self.read.said().into_iter()).chain(self.to.filed(&self.read)))
     }
 }

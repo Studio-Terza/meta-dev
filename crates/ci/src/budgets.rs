@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::{Answer, Argument};
-use github_ports::{Annotation, Level, Message};
+use github_ports::Annotation;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
@@ -11,11 +11,11 @@ use json_ports::Json;
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use newtype::Newtype;
-use pipeline::{Measure, Stepping, Verdict, Walk};
+use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Limits, Seconds, Took};
+use crate::limits::{Judged, Limits, Seconds, Took};
 use crate::named::StageName;
 
 #[derive(Asking, Debug)]
@@ -115,26 +115,15 @@ impl Budgets {
     ) -> Result<Answer, Failure> {
         let named: Vec<(StageName, Took)> =
             spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
-        let judged = named.iter().map(|(stage, took)| {
-            let within = limits.stage(&measured.within());
-            match limits.stage(stage).or(within) {
-                Some(limit) => {
-                    let verdict = limit.judged(*took)?;
-                    Ok((verdict, limit.annotated(stage, verdict, *took)))
-                }
-                None => Ok((
-                    Verdict::Over,
-                    Annotation::new(
-                        Level::Error,
-                        Message::new(format!("{stage}: the limits hold no budget for it, took {} s", took.seconds())),
-                    ),
-                )),
-            }
-        });
-        let annotated = judged.collect::<Result<Vec<(Verdict, Annotation)>, Failure>>()?;
-        let over = annotated.iter().any(|(verdict, _annotation)| *verdict == Verdict::Over);
+        let budgeted = named
+            .iter()
+            .map(|(stage, took)| limits.judged(stage, &measured.within(), *took))
+            .collect::<Result<Vec<Judged>, Failure>>()?;
+        let over = budgeted.iter().any(|judged| matches!(judged, Judged::Over(_)));
         let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
-        let shown = unfinished.into_iter().chain(annotated.into_iter().map(|(_verdict, annotation)| annotation));
+        let shown = unfinished.into_iter().chain(budgeted.into_iter().map(|judged| match judged {
+            Judged::Fitting(annotation) | Judged::Over(annotation) => annotation,
+        }));
         Ok(Walk::stepped(Showing(Answer::new(code)), shown).0)
     }
 }

@@ -1,12 +1,12 @@
 use claude_ports::{Opened, Session};
 use dispatch_ports::Ran;
+use file_ports::Location;
 use machine::{Edge, Ended, State};
 use machine_derive::Asking;
-use newtype::Wrapping;
 use timer_ports::Timeout;
 use transcript_ports::Body;
 
-use super::super::{Given, Ground};
+use super::super::Ground;
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
@@ -14,7 +14,7 @@ use crate::cli::uttered::Uttered;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawning {
     cap: Timeout,
-    brief: Given,
+    brief: Location,
     opened: Opened,
     said: Body,
 }
@@ -28,7 +28,7 @@ pub struct Sitting {
 
 impl Spawning {
     #[must_use]
-    pub fn new(cap: Timeout, brief: Given, opened: Opened, said: Body) -> Spawning {
+    pub fn new(cap: Timeout, brief: Location, opened: Opened, said: Body) -> Spawning {
         Spawning { cap, brief, opened, said }
     }
 }
@@ -38,9 +38,7 @@ impl Edge<&Ground> for Spawning {
 
     fn take(self, ground: &Ground) -> Sitting {
         let Spawning { cap, brief, opened, said } = self;
-        let read = ground.resolved(&brief);
-        let session = Session::new(&said, opened, read.inner(), cap, ground.workspace().inner());
-        Sitting { session, cap }
+        Sitting { session: ground.session(&said, opened, &brief, cap), cap }
     }
 }
 

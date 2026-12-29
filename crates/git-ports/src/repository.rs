@@ -15,10 +15,10 @@ pub struct Repository {
 }
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Owner(String);
+struct Owner(String);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Named(String);
+struct Named(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
@@ -38,13 +38,13 @@ enum Piece {
 
 impl Repository {
     #[must_use]
-    pub fn owner(&self) -> &Owner {
-        &self.owner
+    pub fn owned(&self) -> String {
+        format!("owner={}", self.owner)
     }
 
     #[must_use]
-    pub fn name(&self) -> &Named {
-        &self.name
+    pub fn named(&self) -> String {
+        format!("name={}", self.name)
     }
 }
 

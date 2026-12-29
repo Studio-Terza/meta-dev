@@ -1,10 +1,13 @@
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
+
 use file_ports::Location;
 use newtype_derive::{Deserialize, Display, Newtype};
 use port_derive::{Ask, Op};
+use timer_ports::{Deadline, Timeout, Wall};
 
-use timer_ports::Timeout;
-
-use crate::DispatchFailure;
+use crate::system_shell::Launched;
+use crate::{DispatchFailure, SystemShell};
 
 #[derive(Op, Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Result<Ran, DispatchFailure>)]
@@ -17,7 +20,7 @@ pub struct Call {
     output: Output,
 }
 
-#[derive(Newtype, Op, Ask, Clone, Debug, PartialEq, Eq)]
+#[derive(Op, Ask, Clone, Debug, PartialEq, Eq)]
 #[ask(Answer = Vec<Result<Ran, DispatchFailure>>)]
 pub struct Fan(Vec<Call>);
 
@@ -42,6 +45,8 @@ pub enum Ran {
 }
 
 impl Call {
+    const CURRENT: &'static str = "PWD";
+
     #[must_use]
     pub fn new(program: impl Into<String>, arguments: Vec<String>, directory: Location, timeout: Timeout) -> Call {
         Call { program: program.into(), arguments, directory, timeout, fed: None, output: Output::Captured }
@@ -62,46 +67,49 @@ impl Call {
         &self.program
     }
 
-    pub(crate) fn output(&self) -> Output {
-        self.output
-    }
-
     #[must_use]
     pub fn arguments(&self) -> &[String] {
         &self.arguments
     }
 
     #[must_use]
-    pub fn directory(&self) -> &Location {
-        &self.directory
-    }
-
-    #[must_use]
-    pub fn timeout(&self) -> Timeout {
-        self.timeout
-    }
-
-    #[must_use]
     pub fn input(&self) -> Option<&str> {
         self.fed.as_deref()
     }
-}
 
-impl Ran {
     #[must_use]
-    pub fn succeeded(&self) -> Option<&Printed> {
-        match self {
-            Ran::Succeeded(printed) => Some(printed),
-            Ran::Failed(..) | Ran::Overdue => None,
-        }
+    pub fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .args(&self.arguments)
+            .current_dir(&self.directory)
+            .env(Call::CURRENT, self.directory.as_os_str())
+            .process_group(0);
+        command
     }
 
     #[must_use]
-    pub fn printed(self) -> Option<Printed> {
-        match self {
-            Ran::Succeeded(printed) => Some(printed),
-            Ran::Failed(..) | Ran::Overdue => None,
+    pub fn deadline(&self, start: Wall) -> Deadline {
+        Deadline::after(start, self.timeout)
+    }
+
+    pub(crate) fn streams(&self) -> Option<[Stdio; 2]> {
+        match self.output {
+            Output::Captured => Some([Stdio::piped(), Stdio::piped()]),
+            Output::Inherited => Some([Stdio::inherit(), Stdio::inherit()]),
+            Output::Detached => None,
         }
+    }
+}
+
+impl Fan {
+    #[must_use]
+    pub fn new(calls: Vec<Call>) -> Fan {
+        Fan(calls)
+    }
+
+    pub(crate) fn launched(&self) -> Vec<Result<Launched, DispatchFailure>> {
+        self.0.iter().map(SystemShell::launched).collect()
     }
 }
 

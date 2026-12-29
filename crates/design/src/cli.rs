@@ -10,7 +10,6 @@ use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answerer, Commit, Crew, Statement, Tape};
-use newtype::Wrapping;
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
@@ -78,8 +77,8 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
         let console = run.port(agents.console);
-        let played = self.invoked(arguments, clock.ask(Now)).and_then(|invoked| {
-            let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).inner().clone());
+        let played = self.invoked(arguments).and_then(|invoked| {
+            let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store));
             let store = run.port(opened);
             let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
             crew.played(|tape| invoked.played(tape))
@@ -94,14 +93,14 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         answers: &impl Answerer,
     ) -> Uttered<Settled> {
         let run = Run::root();
-        let played = self.invoked(arguments, start).and_then(|invoked| invoked.played(Tape::new(start, answers)));
+        let played = self.invoked(arguments).and_then(|invoked| invoked.played(Tape::new(start, answers)));
         Invoked::uttered(played).settled(run.finish())
     }
 
-    fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {
+    fn invoked(&self, arguments: impl Iterator<Item = Argument>) -> Result<Invoked, Failure> {
         let request = Request::parsed(arguments)?;
-        let ground = request.ground(self.environment.variables(), now)?;
-        let heard = request.command().heard(self.environment)?;
+        let ground = request.ground(self.environment.variables())?;
+        let heard = request.heard(self.environment)?;
         Ok(Invoked { request, ground, heard, built: self.built })
     }
 }
@@ -109,7 +108,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 impl Invoked {
     fn played<A: Answerer>(&self, tape: Tape<'_, A>) -> Result<Uttered, Failure> {
         let Invoked { request, ground, heard, built } = self;
-        request.command().written(heard.as_ref(), ground, *built, tape)
+        request.written(heard.as_ref(), ground, *built, tape)
     }
 
     fn uttered(played: Result<Uttered, Failure>) -> Uttered {

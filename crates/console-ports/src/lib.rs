@@ -5,7 +5,7 @@ mod environment;
 mod heard;
 mod process;
 
-pub use answer::{Answer, Complaint, Shown};
+pub use answer::{Answer, Shown};
 pub use argument::Argument;
 pub use console::Said;
 pub use environment::{Environment, Variable, Variables};

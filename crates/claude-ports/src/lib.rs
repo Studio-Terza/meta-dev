@@ -2,11 +2,10 @@
 
 use std::fmt;
 use std::marker::PhantomData;
-use std::vec::IntoIter;
 
 use file_ports::Location;
 use json_derive::{Foreign, Shaped};
-use json_ports::{Decode, Grammar, Json, JsonFailure, Shaped};
+use json_ports::{Decode, Json, JsonFailure, Listing, Shaped};
 use machine_derive::Request;
 use newtype::Wrapping;
 use timer_ports::Timeout;
@@ -21,7 +20,7 @@ use transcript_ports::SessionId;
     ),
     fed = said,
     timeout = 300,
-    answer = heard(Listed<Item>),
+    answer = listed(Listed<Item>),
     failed,
 )]
 pub struct Prompt<Item: Decode + Shaped> {
@@ -40,7 +39,7 @@ pub struct Prompt<Item: Decode + Shaped> {
     ),
     fed = said,
     timeout = 900,
-    answer = heard(Listed<Item>),
+    answer = listed(Listed<Item>),
     failed,
 )]
 pub struct Long<Item: Decode + Shaped> {
@@ -54,7 +53,7 @@ pub struct Long<Item: Decode + Shaped> {
 #[request(
     program = "claude",
     words(
-        "-p", <&str>::from(opened), opened.session(), "--model", model,
+        "-p", <&str>::from(opened), opened, "--model", model,
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
         "--append-system-prompt-file", brief.display(),
@@ -169,32 +168,27 @@ impl Session {
     }
 }
 
-impl Opened {
-    fn session(&self) -> &SessionId {
+impl fmt::Display for Opened {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Opened::Fresh(session) | Opened::Resumed(session) => session,
+            Opened::Fresh(session) | Opened::Resumed(session) => write!(formatter, "{session}"),
         }
     }
 }
 
-impl<Item: Decode> Grammar for Listed<Item> {
+impl<Item: Decode> Listing for Listed<Item> {
+    type Item = Item;
+
     type Unread = Unreplied;
 
-    fn parsed(printed: &str) -> Result<Listed<Item>, Unreplied> {
+    fn listed(printed: &str) -> Result<Vec<Item>, Unreplied> {
         let envelope: Envelope<Item> = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype) {
             (Flagged::Error, _subtype) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success) => envelope.structured_output.ok_or(Unreplied::Unlisted),
+            (Flagged::Result, Subtype::Success) => {
+                envelope.structured_output.map(|output| output.listed).ok_or(Unreplied::Unlisted)
+            }
             (Flagged::Result, Subtype::Other) => Err(Unreplied::Unsucceeded),
         }
-    }
-}
-
-impl<Item> IntoIterator for Listed<Item> {
-    type Item = Item;
-    type IntoIter = IntoIter<Item>;
-
-    fn into_iter(self) -> IntoIter<Item> {
-        self.listed.into_iter()
     }
 }

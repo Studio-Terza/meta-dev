@@ -3,14 +3,13 @@ mod slice;
 
 use console_ports::Shown;
 use design_messages::{Messages, OwnerHistory, Said};
-use file_ports::Location;
 use machine::{Boxed, Edge, Ended, Fetch, Make, Read, State};
 use machine_derive::{Asking, Next};
-use newtype::{Guarded, Newtype};
+use newtype::Guarded;
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Stop, Uuid};
 
-use super::super::{Given, Ground};
+use super::super::{Ground, Kept};
 use claude_ports::Prompt;
 use invariants::Ignoring;
 use pipeline::Measure;
@@ -56,7 +55,6 @@ pub struct Pending {
 impl Recall {
     const SESSION: &'static str = "800f3fae-9070-4428-8bf1-c7b62215cee6";
     const AFTER: &'static str = "2026-11-28T08:27:00Z";
-    const RECORD: &'static str = "crates/design/recall.toml";
 }
 
 impl Edge<&Ground> for Recall {
@@ -67,7 +65,7 @@ impl Edge<&Ground> for Recall {
             (Recall::Measured, Ok(session)) => {
                 let plot = Plot::measured(ground);
                 Recalling::Gathering(Gathering {
-                    log: Read::new(ground.transcript(&session).file()),
+                    log: Read::new(ground.transcript(&session)),
                     owners: Fetch::new(OwnerHistory),
                     scratch: plot.make(),
                     planted: plot.read(),
@@ -76,8 +74,7 @@ impl Edge<&Ground> for Recall {
             }
             (Recall::Measured, Err(_bad)) => Recalling::Ended(Ended::new(Err(Failure::Usage))),
             (Recall::Checked, _session) => {
-                let record = ground.workspace().joined(&Given::new(Location::from(Recall::RECORD)));
-                Recalling::Checking(Checking { record: Read::new(record.file()) })
+                Recalling::Checking(Checking { record: Read::new(ground.kept(Kept::Record)) })
             }
         }
     }

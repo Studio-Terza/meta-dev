@@ -19,6 +19,14 @@ pub trait Grammar: Sized + Provenance<Origin = Foreign> {
     }
 }
 
+pub trait Listing: Provenance<Origin = Foreign> {
+    type Item;
+
+    type Unread;
+
+    fn listed(text: &str) -> Result<Vec<Self::Item>, Self::Unread>;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the text does not read as this grammar")]
 pub struct Unread;

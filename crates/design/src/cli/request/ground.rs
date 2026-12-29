@@ -1,34 +1,35 @@
 use std::ffi::OsStr;
 
+use claude_ports::{Opened, Session};
 use console_ports::{Environment, Variables};
-use design_ports::Agent;
-use file_ports::{Location, Naming};
+use design_ports::{Agent, AgentLoad, AgentUnload};
+use file_ports::{Location, Naming, Root, Text};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
-use machine::Stat;
-use newtype::{Newtype, Wrapping};
+use id_ports::UserId;
+use machine::{List, Refusal, Stat};
+use newtype::Newtype;
 use pipeline::{Stepping, Walk};
-use timer_ports::Wall;
-use transcript_ports::{ProjectSlug, SessionId};
+use timer_ports::Timeout;
+use transcript_ports::{Body, ProjectSlug, SessionId};
 
-use super::command::Config;
-use super::local::{Local, Origin};
-use super::place::{Given, Place};
+use super::command::{Config, Harness, Ledger, Outputs, Site, Spent, Watcher};
+use super::local::{Local, Locals};
 use super::queue::Queue;
+use super::spec::Spec;
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
-struct Joining(Place);
+struct Joining(Location);
 
 #[derive(Debug)]
 pub struct Ground {
-    home: Place,
-    transcripts: Place,
-    workspace: Place,
-    harness: Option<Place>,
+    home: Root,
+    transcripts: Root,
+    workspace: Root,
+    harness: Option<Root>,
     variables: Variables,
-    now: Wall,
     config: Config,
 }
 
@@ -61,6 +62,7 @@ pub enum Kept {
     Tree,
     Sapling,
     Reconcile,
+    Record,
 }
 
 impl Ground {
@@ -71,6 +73,8 @@ impl Ground {
     const TREE: &'static str = "rulings.json";
     const SAPLING: &'static str = "agents/recall-rulings.json";
     const RECONCILE: &'static str = "reconcile.lock";
+    const CRATE: &'static str = "crates/design";
+    const RECORD: &'static str = "recall.toml";
     const CLAUDE: &'static str = ".claude";
     const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
@@ -82,138 +86,127 @@ impl Ground {
 
     pub fn new(
         variables: Variables,
-        now: Wall,
         config: Config,
-        workspace: Option<&Given>,
-        harness: Option<&Given>,
+        workspace: Option<&Location>,
+        harness: Option<&Location>,
     ) -> Result<Ground, Failure> {
         let named = |variable: Variable| {
             let spelled: &'static str = variable.into();
-            variables.variable(OsStr::new(spelled)).map(|value| Place::new(Location::from(value)))
+            variables.variable(OsStr::new(spelled)).map(Location::from)
         };
-        let home = named(Variable::Home).ok_or(Failure::Homeless)?;
+        let home = named(Variable::Home).map(Root::from).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, named(Variable::Pwd)) {
-            (Some(given), here) => Ok(here.unwrap_or_else(|| Place::new(Location::default())).joined(given)),
+            (Some(given), here) => Ok(here.unwrap_or_default().join(given)),
             (None, Some(here)) => Ok(here),
             (None, None) => Err(Failure::Unwhere),
         }?;
-        let root = chosen.normalised();
-        let slug = root.inner().to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
-        let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS).join(Location::new(&slug));
+        let root = chosen.normalized();
+        let slug = root.to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
         Ok(Ground {
-            transcripts: home.joined(&Given::new(projects)),
-            workspace: root,
-            harness: harness.map(|given| home.joined(given)),
+            transcripts: home.below(&Ground::projects().join(Location::new(&slug))),
+            workspace: Root::from(root),
+            harness: harness.map(|given| home.below(given)),
             home,
             variables,
-            now,
             config,
         })
     }
 
-    pub fn now(&self) -> Wall {
-        self.now
+    pub fn watcher(&self, log: Option<&Location>) -> Watcher {
+        self.config.watcher(log.map(|given| self.resolved(given)))
     }
 
-    pub fn config(&self) -> &Config {
-        &self.config
+    pub fn outputs(&self, listed: Vec<Result<Vec<Location>, Refusal>>) -> Outputs {
+        self.config.outputs(listed)
     }
 
-    pub fn searched(&self) -> Option<Location> {
+    pub fn ledger(&self, spent: &Spent, specs: &[Spec]) -> Ledger {
+        self.config.ledger(spent, specs)
+    }
+
+    pub fn agent(&self) -> Result<Text, Failure> {
         let spelled: &'static str = Variable::Path.into();
-        self.variables.variable(OsStr::new(spelled)).map(Location::from)
+        let path = self.variables.variable(OsStr::new(spelled)).map(Location::from).ok_or(Failure::Pathless)?;
+        Agent::reconciling(Location::from(&self.workspace), path).listed().map_err(Failure::Unlisted)
     }
 
-    pub fn typed(&self, given: &Given, local: &Local) -> Option<Typed> {
+    pub fn unload(&self) -> AgentUnload {
+        AgentUnload::new(self.homed(Homed::Agent), Location::from(&self.workspace))
+    }
+
+    pub fn load(&self) -> AgentLoad {
+        AgentLoad::new(self.homed(Homed::Agent), Location::from(&self.workspace))
+    }
+
+    pub fn typed(&self, given: &Location, local: &Local) -> Option<Typed> {
         let file = self.resolved(given);
-        let queue = self.queue(local);
-        let spec = self
-            .specs(local)
-            .filter(|folder| file.parent().as_ref() == Some(folder))
-            .and_then(|_folder| file.spec_file());
-        if file == self.kept(Kept::Local) {
-            Some(Typed::Local)
-        } else if queue.as_ref() == Some(&file) {
-            Some(Typed::Queue)
-        } else {
-            spec.map(|_spec| Typed::Spec)
-        }
+        if file == self.kept(Kept::Local) { Some(Typed::Local) } else { local.typed(&file) }
     }
 
-    pub fn origin(&self, local: &Local) -> Option<Origin> {
-        local.origin(&self.home)
-    }
-
-    pub fn merging(&self, local: &Local, cwd: Place, repository: Repository) -> Origin {
-        local.merging(&self.home, cwd, repository)
-    }
-
-    pub fn queue(&self, local: &Local) -> Option<Place> {
-        local.queue(&self.home)
-    }
-
-    pub fn specs(&self, local: &Local) -> Option<Place> {
-        local.specs(&self.home)
+    pub fn locals(&self) -> Locals {
+        Locals::new(self.kept(Kept::Local), self.home.clone())
     }
 
     pub fn stats(&self, queue: &Queue) -> Vec<Stat> {
         queue.stats(&self.home)
     }
 
-    pub fn origined(&self, origin: &Origin) -> Given {
-        origin.rendered(&self.home)
+    pub fn site(&self) -> Site {
+        Site::new(self.workspace.below(&Kept::Agents.within()), self.workspace.clone())
     }
 
-    pub fn listing(&self, transcripts: Transcripts) -> machine::List {
-        match transcripts {
-            Transcripts::Workspace => machine::List::new(self.transcripts.file()),
-            Transcripts::Every => {
-                let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
-                machine::List::new(self.home.joined(&Given::new(projects)).file())
-            }
-        }
+    pub fn user(&self) -> UserId {
+        UserId::new(Location::from(&self.workspace))
     }
 
-    pub fn subagents(entry: &machine::File) -> Option<machine::List> {
-        let session = entry.inner();
-        session
-            .name(Naming::Extension)
-            .is_none()
-            .then(|| machine::List::new(machine::File::new(session.join(Ground::SUBAGENTS))))
+    pub fn harnessed(&self) -> Option<Location> {
+        self.harness.as_ref().map(|root| self.rendered(&Location::from(root)))
     }
 
-    pub fn transcript(&self, session: &SessionId) -> Place {
-        self.transcripts.joined(&Given::new(Location::from(format!("{session}.{}", Ground::TRANSCRIPT))))
+    pub fn folders(&self, session: &SessionId) -> Vec<List> {
+        Harness::folders(self.harness.as_ref(), &self.transcript(session))
     }
 
-    pub fn homed(&self, homed: Homed) -> Place {
+    pub fn session(&self, said: &Body, opened: Opened, brief: &Location, cap: Timeout) -> Session {
+        Session::new(said, opened, &self.resolved(brief), cap, &Location::from(&self.workspace))
+    }
+
+    pub fn listing(&self, transcripts: Transcripts) -> List {
+        List::new(match transcripts {
+            Transcripts::Workspace => self.transcripts.clone(),
+            Transcripts::Every => self.home.below(&Ground::projects()),
+        })
+    }
+
+    pub fn subagents(session: &Location) -> Option<List> {
+        let folder = || List::new(Root::from(session.join(Ground::SUBAGENTS)));
+        session.name(Naming::Extension).is_none().then(folder)
+    }
+
+    pub fn transcript(&self, session: &SessionId) -> Location {
+        self.transcripts.joined(&Location::from(format!("{session}.{}", Ground::TRANSCRIPT)))
+    }
+
+    pub fn homed(&self, homed: Homed) -> Location {
         match homed {
-            Homed::Memory => self.transcripts.joined(&Given::new(Location::from(Ground::MEMORY))),
+            Homed::Memory => self.transcripts.joined(&Location::from(Ground::MEMORY)),
             Homed::Agent => {
                 let file = format!("{}.{}", Agent::LABEL, Ground::LISTED);
-                self.home.joined(&Given::new(Location::from(Ground::AGENTS_FOLDER).join(file)))
+                self.home.joined(&Location::from(Ground::AGENTS_FOLDER).join(file))
             }
         }
     }
 
-    pub fn kept(&self, kept: Kept) -> Place {
+    pub fn kept(&self, kept: Kept) -> Location {
         self.workspace.joined(&kept.within())
     }
 
-    pub fn workspace(&self) -> &Place {
-        &self.workspace
-    }
-
-    pub fn harness(&self) -> Option<&Place> {
-        self.harness.as_ref()
-    }
-
-    pub fn resolved(&self, given: &Given) -> Place {
+    pub fn resolved(&self, given: &Location) -> Location {
         self.home.joined(given)
     }
 
-    pub fn rendered(&self, place: &Place) -> Given {
-        place.rendered(&self.home)
+    pub fn rendered(&self, place: &Location) -> Location {
+        self.home.relative(place)
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
@@ -224,32 +217,36 @@ impl Ground {
         merged.housed(|name| self.variables.spelled(name))
     }
 
-    pub fn expanded(&self, target: &Target) -> Option<Given> {
-        target.resolved(|name| self.variables.spelled(name)).map(|text| Given::new(Location::from(text)))
+    pub fn expanded(&self, target: &Target) -> Option<Location> {
+        target.resolved(|name| self.variables.spelled(name)).map(Location::from)
     }
 
-    pub fn directed(&self, cwd: &Place, directory: &shell::Directory) -> Option<Place> {
+    pub fn directed(&self, cwd: &Location, directory: &shell::Directory) -> Option<Location> {
         match directory {
             shell::Directory::Started => Some(cwd.clone()),
             shell::Directory::Changed(steps) => {
-                let expanded: Option<Vec<Given>> = steps.iter().map(|step| self.expanded(step)).collect();
+                let expanded: Option<Vec<Location>> = steps.iter().map(|step| self.expanded(step)).collect();
                 expanded.map(|parts| Walk::stepped(Joining(cwd.clone()), parts).0)
             }
             shell::Directory::Unknown => None,
         }
     }
+
+    fn projects() -> Location {
+        Location::from(Ground::CLAUDE).join(Ground::PROJECTS)
+    }
 }
 
 impl Stepping for Joining {
-    type Item = Given;
+    type Item = Location;
 
-    fn stepped(self, step: Given) -> Joining {
-        Joining(self.0.joined(&step))
+    fn stepped(self, step: Location) -> Joining {
+        Joining(self.0.join(step))
     }
 }
 
 impl Kept {
-    pub fn within(self) -> Given {
+    pub fn within(self) -> Location {
         let (folder, name) = match self {
             Kept::Store => (Ground::META, Ground::STORE),
             Kept::Agents => (Ground::META, Ground::AGENTS),
@@ -258,7 +255,8 @@ impl Kept {
             Kept::Tree => (Ground::META, Ground::TREE),
             Kept::Sapling => (Ground::META, Ground::SAPLING),
             Kept::Reconcile => (Ground::META, Ground::RECONCILE),
+            Kept::Record => (Ground::CRATE, Ground::RECORD),
         };
-        Given::new([folder, name].iter().collect())
+        [folder, name].iter().collect()
     }
 }

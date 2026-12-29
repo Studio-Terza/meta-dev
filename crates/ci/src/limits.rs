@@ -18,9 +18,15 @@ use crate::named::StageName;
 #[derive(Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Limits(BTreeMap<StageName, Stage>);
 
-#[derive(Clone, Debug, serde::Deserialize)]
+#[derive(Debug)]
+pub(crate) enum Judged {
+    Fitting(Annotation),
+    Over(Annotation),
+}
+
+#[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Stage {
+struct Stage {
     within: Option<StageName>,
     warn: Seconds,
     block: Option<Seconds>,
@@ -55,33 +61,40 @@ impl Grammar for Limits {
 }
 
 impl Stage {
-    pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
-        let block = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Duration::MAX);
-        Ok(Limit::warned(Took(self.warn.spanned()?), Took(block)).judged(&spent))
-    }
-
-    pub(crate) fn annotated(&self, stage: &StageName, verdict: Verdict, spent: Took) -> Annotation {
+    fn judged(&self, stage: &StageName, spent: Took) -> Result<Judged, Failure> {
         let (warn, took) = (self.warn, spent.seconds());
+        let blocking = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Duration::MAX);
         let block = self.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
-        match verdict {
-            Verdict::Within => Annotation::new(
+        Ok(match Limit::warned(Took(warn.spanned()?), Took(blocking)).judged(&spent) {
+            Verdict::Within => Judged::Fitting(Annotation::new(
                 Level::Notice,
                 Message::new(format!("{stage}: within warn {warn} s and block {block}, took {took} s")),
-            ),
-            Verdict::Warned => Annotation::new(
+            )),
+            Verdict::Warned => Judged::Fitting(Annotation::new(
                 Level::Warning,
                 Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {took} s")),
-            ),
-            Verdict::Over => {
-                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {took} s")))
-            }
-        }
+            )),
+            Verdict::Over => Judged::Over(Annotation::new(
+                Level::Error,
+                Message::new(format!("{stage}: above block {block}, took {took} s")),
+            )),
+        })
     }
 }
 
 impl Limits {
-    pub(crate) fn stage(&self, name: &StageName) -> Option<&Stage> {
-        self.0.get(name)
+    pub(crate) fn staged(self, stage: &StageName) -> Result<Limits, Failure> {
+        if self.0.contains_key(stage) { Ok(self) } else { Err(Failure::Unlimited(stage.clone())) }
+    }
+
+    pub(crate) fn judged(&self, stage: &StageName, within: &StageName, spent: Took) -> Result<Judged, Failure> {
+        match self.0.get(stage).or_else(|| self.0.get(within)) {
+            Some(limit) => limit.judged(stage, spent),
+            None => Ok(Judged::Over(Annotation::new(
+                Level::Error,
+                Message::new(format!("{stage}: the limits hold no budget for it, took {} s", spent.seconds())),
+            ))),
+        }
     }
 
     fn fitted(self) -> Result<Limits, Failure> {

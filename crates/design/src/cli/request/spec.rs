@@ -1,5 +1,6 @@
 use std::num::NonZeroU32;
 
+use file_ports::Location;
 use gh_ports::{Check, CheckName};
 use json_derive::Ours;
 use newtype::Newtype;
@@ -7,7 +8,6 @@ use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use super::bars::Viewed;
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
-use super::place::Given;
 use super::words::Line;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
@@ -93,7 +93,7 @@ pub(crate) enum Bar {
         check: CheckName,
     },
     NetLines {
-        under: Vec<Given>,
+        under: Vec<Location>,
         #[serde(rename = "at-most")]
         at_most: Delta,
         #[serde(default, skip_serializing_if = "Option::is_none")]

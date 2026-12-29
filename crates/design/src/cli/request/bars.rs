@@ -1,16 +1,14 @@
-use std::collections::BTreeSet;
-
 use cites::Cites;
-use file_ports::Text;
+use file_ports::{Location, Text};
 use gh_ports::{Check, PullNumber};
 use invariants::Ignoring;
 use machine::{Read, Refusal};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
-use super::place::{Given, Place};
+use super::local::Local;
 use super::queue::{Detail, Queue};
 use super::spec::{Delta, Missed, Spec};
 
@@ -22,7 +20,7 @@ pub struct Viewed {
 
 #[derive(Debug, serde::Deserialize)]
 struct Changed {
-    path: Given,
+    path: Location,
     additions: Lines,
     deletions: Lines,
 }
@@ -45,8 +43,8 @@ pub(crate) enum Judgment {
 }
 
 impl Viewed {
-    pub fn net(&self, under: &[Given]) -> Delta {
-        let within = |file: &&Changed| under.iter().any(|given| file.path.inner().under(given.inner()).is_some());
+    pub fn net(&self, under: &[Location]) -> Delta {
+        let within = |file: &&Changed| under.iter().any(|given| file.path.under(given).is_some());
         let changed = self.files.iter().filter(within);
         Delta::new(changed.map(|file| i64::from(file.additions.0) - i64::from(file.deletions.0)).sum())
     }
@@ -62,10 +60,9 @@ impl Barred {
         cited.cloned().collect()
     }
 
-    pub fn reads(barred: &[Barred], folder: &Place) -> Vec<Read> {
+    pub fn reads(barred: &[Barred], local: &Local) -> Vec<Read> {
         let cited = barred.iter().flat_map(|bars| bars.viewed.body.details());
-        let files: BTreeSet<Place> = cited.map(|detail| folder.joined(&Given::new(detail.spec()))).collect();
-        files.iter().map(|file| Read::new(file.file())).collect()
+        local.reads(&cited.map(Detail::spec).collect())
     }
 
     pub fn judged(&self, specs: &[Spec]) -> Judgment {

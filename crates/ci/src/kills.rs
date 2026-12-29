@@ -7,8 +7,9 @@ pub(crate) use outcomes::Mutant;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Shown};
+use file_ports::Location;
 use json_ports::Json;
-use machine::{Ended, File, FileOf, State, Unparsed};
+use machine::{Ended, FileOf, State, Unparsed};
 use machine_derive::{Asking, Next};
 use pipeline::Pipeline;
 
@@ -22,7 +23,7 @@ use crate::writing::Writing;
 pub(crate) struct Kills {
     #[asks]
     listed: FileOf<Outcomes>,
-    directory: File,
+    directory: Location,
     gathered: Gathered,
 }
 
@@ -38,7 +39,7 @@ struct Reported {
 #[derive(Debug)]
 struct Gathered {
     report: FileOf<Report>,
-    shards: Vec<File>,
+    shards: Vec<Location>,
     ran: Vec<Ran>,
 }
 
@@ -64,13 +65,13 @@ impl TryFrom<&[Argument]> for Kills {
     fn try_from(given: &[Argument]) -> Result<Kills, Failure> {
         let [report, first, rest @ ..] = given else { return Err(Failure::Usage) };
         let gathered =
-            Gathered { report: report.into(), shards: rest.iter().map(File::from).collect(), ran: Vec::new() };
+            Gathered { report: report.into(), shards: rest.iter().map(Location::from).collect(), ran: Vec::new() };
         Ok(Kills::opening(first.into(), gathered))
     }
 }
 
 impl Kills {
-    fn opening(directory: File, gathered: Gathered) -> Kills {
+    fn opening(directory: Location, gathered: Gathered) -> Kills {
         Kills { listed: Outcomes::within(&directory), directory, gathered }
     }
 }

@@ -1,4 +1,5 @@
 use std::num::ParseIntError;
+use std::time::Duration;
 
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
@@ -53,16 +54,20 @@ impl Gh {
 
     fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
         let ran = Ran::Succeeded(Printed::new(printed.to_owned()));
-        asking.heard(&Answered::Ran(Elapsed::default(), vec![Ok(ran)]), self.now)
+        asking.heard(&[Answered::Ran(Elapsed::default(), vec![Ok(ran)])], self.now)
     }
 
     fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
-        match asking.asked(self.now) {
+        asking.asked(self.now).into_iter().flat_map(|asked| self.words(asked)).collect()
+    }
+
+    fn words(&self, asked: Asked) -> Vec<String> {
+        match asked {
             Asked::Ran(calls) => calls
                 .iter()
                 .flat_map(|call| {
-                    let timeout = call.timeout().inner().to_string();
-                    [call.program().to_owned(), timeout].into_iter().chain(call.arguments().iter().cloned())
+                    let left = Duration::from(call.deadline(self.now).left(self.now)).as_secs().to_string();
+                    [call.program().to_owned(), left].into_iter().chain(call.arguments().iter().cloned())
                 })
                 .collect(),
             Asked::Paused(..)
@@ -78,8 +83,7 @@ impl Gh {
             | Asked::Fetched(..)
             | Asked::Committed(..)
             | Asked::Locked(..)
-            | Asked::Unlocked(..)
-            | Asked::All(..) => Vec::new(),
+            | Asked::Unlocked(..) => Vec::new(),
         }
     }
 

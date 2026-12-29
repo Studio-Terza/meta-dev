@@ -2,7 +2,7 @@ use file_ports::Text;
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
-use super::local::Local;
+use super::local::Configured;
 use super::queue::Queue;
 use super::spec::Spec;
 
@@ -29,7 +29,7 @@ impl Typed {
     pub fn reread(self, read: Result<Text, Refusal>) -> Result<Typed, Unread> {
         let text = read.map_err(Unread::Unreadable)?;
         match self {
-            Typed::Local => Local::read(&text).map(|_local| self).map_err(Unread::Toml),
+            Typed::Local => Toml::read::<Configured>(text.read()).map(|_local| self).map_err(Unread::Toml),
             Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| self).map_err(Unread::Toml),
             Typed::Spec => Toml::read::<Spec>(text.read()).map(|_spec| self).map_err(Unread::Toml),
         }

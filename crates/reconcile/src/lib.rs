@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
+use gh_ports::{PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::{Checkout, Standing, Tip};
 use newtype_derive::{Deserialize, Newtype};
 
@@ -72,9 +72,6 @@ pub struct Landed {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Landings(Vec<Landed>);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Build(Option<CommitSha>);
-
 impl Pull {
     #[must_use]
     pub fn new(tip: Tip, merge: Mergeable) -> Pull {
@@ -106,9 +103,9 @@ impl Run {
         Run { id, tip, workflow, attempt }
     }
 
-    fn superseded(&self, pull: &Pull) -> Option<RunId> {
+    fn superseded(&self, pull: &Pull) -> Option<&Run> {
         let moved = self.tip.against(&pull.tip) == Standing::Moved;
-        (moved && self.workflow != Workflow::Other && self.attempt.status == Status::Active).then_some(self.id)
+        (moved && self.workflow != Workflow::Other && self.attempt.status == Status::Active).then_some(self)
     }
 }
 
@@ -120,7 +117,7 @@ impl FromIterator<Run> for Runs {
 
 impl Runs {
     pub fn superseded(&self, pull: &Pull) -> impl Iterator<Item = RunId> {
-        self.0.iter().filter_map(|run| run.superseded(pull))
+        self.0.iter().filter_map(|run| run.superseded(pull)).map(|run| run.id)
     }
 
     #[must_use]
@@ -185,18 +182,5 @@ impl Landings {
         let closed = open.iter().all(|tip| checkout.against(tip) == Standing::Elsewhere);
         let landed = self.0.iter().find(|landed| checkout.against(&landed.tip) == Standing::Same);
         landed.filter(|_landed| closed).map(|Landed { pull, .. }| *pull)
-    }
-}
-
-impl From<CommitSha> for Build {
-    fn from(head: CommitSha) -> Build {
-        Build(Some(head))
-    }
-}
-
-impl Build {
-    #[must_use]
-    pub fn install(self, main: Option<CommitSha>) -> Option<CommitSha> {
-        main.filter(|head| self.0 != Some(*head))
     }
 }

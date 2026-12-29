@@ -1,10 +1,10 @@
-read = { Read = "said plainly" }
-spanned = { Read = "3s" }
-missing = "Missing"
-tailed = { Tailed = { text = "the tail", touched = 1 } }
-listed = { Listed = ["/w/a.txt", "/w/b.txt"] }
-kinded = { Kind = "directory" }
-written = "Written"
-after = { SucceededAfter = 5 }
-committed = { Committed = 2 }
-gathered = { All = [{ Read = "first" }, { Read = "second" }] }
+read = [{ Read = "said plainly" }]
+spanned = [{ Read = "3s" }]
+missing = ["Missing"]
+tailed = [{ Tailed = { text = "the tail", touched = 1 } }]
+listed = [{ Listed = ["/w/a.txt", "/w/b.txt"] }]
+kinded = [{ Kind = "directory" }]
+written = ["Written"]
+after = [{ SucceededAfter = 5 }]
+committed = [{ Committed = 2 }]
+gathered = [{ Read = "first" }, { Read = "second" }]

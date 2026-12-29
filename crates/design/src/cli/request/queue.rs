@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use cites::Cites;
-use file_ports::{Kind, Location, Text};
+use file_ports::{Kind, Location, Root, Text};
 use gh_ports::{HeadName, PullNumber, PullState, Workflow};
 use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Absent, Edge, Keyed, Patch, Read, Refusal, Stat, Written};
 use machine_derive::{Edge, Keyed, Patch};
-use newtype::{Newtype, Wrapping};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Step;
@@ -16,7 +16,7 @@ use toml_ports::Toml;
 
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
-use super::place::{Given, Place};
+use super::local::Local;
 use super::spec::{Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
@@ -31,7 +31,7 @@ pub(crate) struct Queue {
     #[keyed(tag = "escalation")]
     escalations: BTreeMap<Scope, Escalated>,
     #[keyed(tag = "worktree")]
-    worktrees: BTreeMap<WorkDirectory, Kept>,
+    worktrees: BTreeMap<Location, Kept>,
     #[keyed(tag = "ruling")]
     rulings: BTreeMap<Asked, Ruling>,
     #[keyed(tag = "uninstalled")]
@@ -59,7 +59,7 @@ pub(crate) enum Scope {
     Target(Target),
     Question(Detail),
     Churn(Detail),
-    Directory(WorkDirectory),
+    Directory(Location),
 }
 
 #[derive(Clone, Debug, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -83,9 +83,6 @@ pub(crate) struct Uninstalled {
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Complaint(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct WorkDirectory(Location);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BranchName(String);
@@ -113,7 +110,7 @@ pub(crate) struct Escalated {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<Target>,
     cause: Cause,
-    from: WorkDirectory,
+    from: Location,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -170,7 +167,7 @@ pub(crate) struct Function(Vec<Segment>);
 #[edge(from = Absent, on = Kept, by = Absent::opened)]
 #[edge(on = Cleared, to = Absent, by = Absent::closed)]
 pub(crate) struct Kept {
-    path: WorkDirectory,
+    path: Location,
     held: Held,
     merged: PullNumber,
 }
@@ -235,7 +232,7 @@ impl Queue {
         text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
     }
 
-    pub fn escalation(at: Option<Target>, cause: Cause, from: &Given) -> QueuePatch {
+    pub fn escalation(at: Option<Target>, cause: Cause, from: &Location) -> QueuePatch {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
@@ -243,7 +240,7 @@ impl Queue {
         locked.map_err(Failure::Unqueued).and_then(|_locked| Queue::heard(read))
     }
 
-    pub fn raising(&self, raised: Vec<Raising>, churned: &[Churned], from: &Given) -> QueuePatch {
+    pub fn raising(&self, raised: Vec<Raising>, churned: &[Churned], from: &Location) -> QueuePatch {
         let escalating = Escalating { queue: self.clone(), from };
         let escalated = Walk::stepped(escalating, raised).queue;
         let churning = Churning { queue: escalated, from };
@@ -254,14 +251,12 @@ impl Queue {
         self.specs.contains_key(detail).then_some(self)
     }
 
-    pub fn stats(&self, home: &Place) -> Vec<Stat> {
-        let directories = Directories::of(self).0;
-        directories.into_iter().map(|path| Stat::new(home.joined(&Given::new(path.0)).file())).collect()
+    pub fn stats(&self, home: &Root) -> Vec<Stat> {
+        Directories::of(self).0.iter().map(|path| Stat::new(home.joined(path))).collect()
     }
 
-    pub fn reads(&self, folder: &Place) -> Vec<Read> {
-        let files: BTreeSet<Place> = self.specs.keys().map(|cited| folder.joined(&Given::new(cited.spec()))).collect();
-        files.iter().map(|file| Read::new(file.file())).collect()
+    pub fn reads(&self, local: &Local) -> Vec<Read> {
+        local.reads(&self.specs.keys().map(Detail::spec).collect())
     }
 
     pub fn open(&self) -> Option<&Queue> {
@@ -269,15 +264,15 @@ impl Queue {
     }
 
     #[must_use]
-    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Given) -> Queue {
-        let escalated = Escalated { at, cause, from: WorkDirectory(from.inner().clone()) };
+    pub fn escalated(self, at: Option<Target>, cause: Cause, from: &Location) -> Queue {
+        let escalated = Escalated { at, cause, from: from.clone() };
         self.opened(Scope::from(&escalated), escalated)
     }
 
     #[must_use]
     pub fn drained(self, landed: &[Listed], kinds: Vec<Kind>) -> Queue {
         let paths = Directories::of(&self).0.into_iter().zip(kinds);
-        let gone: BTreeSet<WorkDirectory> =
+        let gone: BTreeSet<Location> =
             paths.filter(|(_path, kind)| *kind == Kind::Missing).map(|(path, _kind)| path).collect();
         let settled: Vec<&Listed> = landed.iter().filter(|listed| listed.state != PullState::Open).collect();
         let citing: Vec<Citation> = settled
@@ -447,7 +442,7 @@ impl Raising {
 #[derive(Debug)]
 struct Churning<'given> {
     queue: Queue,
-    from: &'given Given,
+    from: &'given Location,
 }
 
 #[derive(Clone, Debug)]
@@ -466,18 +461,18 @@ struct Clearing<State, Keys> {
 #[derive(Debug)]
 struct Escalating<'given> {
     queue: Queue,
-    from: &'given Given,
+    from: &'given Location,
 }
 
 #[derive(Debug)]
-struct Directories(BTreeSet<WorkDirectory>);
+struct Directories(BTreeSet<Location>);
 
 #[derive(Debug)]
 struct Closing {
     cited: Vec<Detail>,
     watched: Vec<PullNumber>,
     scoped: Vec<Scope>,
-    removed: Vec<WorkDirectory>,
+    removed: Vec<Location>,
     ruled: Vec<Asked>,
 }
 
@@ -488,7 +483,7 @@ impl Closing {
             .closed::<Awaited, Detail>(cited)
             .closed::<Watched, PullNumber>(watched)
             .closed::<Escalated, Scope>(scoped)
-            .closed::<Kept, WorkDirectory>(removed)
+            .closed::<Kept, Location>(removed)
             .closed::<Ruling, Asked>(ruled)
     }
 }
@@ -553,8 +548,8 @@ impl From<&Escalated> for Scope {
     }
 }
 
-impl From<&Kept> for WorkDirectory {
-    fn from(kept: &Kept) -> WorkDirectory {
+impl From<&Kept> for Location {
+    fn from(kept: &Kept) -> Location {
         kept.path.clone()
     }
 }

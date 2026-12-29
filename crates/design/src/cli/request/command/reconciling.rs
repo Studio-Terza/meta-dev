@@ -4,6 +4,7 @@ mod state;
 use cites::Cites;
 use design_ports::{InstalledHead, Versioned};
 use dispatch_ports::{Ran, Unanswered};
+use file_ports::Location;
 use gh_ports::{
     BranchUpdate, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion, Found, HeadName, MainHead,
     Mergeability, MutantsDispatch, OpenPulls, Progress, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns,
@@ -15,7 +16,7 @@ use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
-use reconcile::{Attempt, Build, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
+use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
@@ -24,12 +25,11 @@ use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
-    Barred, Cause, Diffed, InstallStep, Judgment, Kept, Local, Measuring, Origin, Place, Queue, Raising, Spec, Traced,
+    Barred, Cause, Diffed, InstallStep, Judgment, Kept, Local, Locals, Measuring, Origin, Queue, Raising, Spec, Traced,
     Viewed,
 };
 use crate::cli::uttered::Uttered;
-pub use installing::Begun as Installing;
-use installing::Site;
+pub use installing::{Begun as Installing, Site};
 use state::{Carrying, Decided, Ending, Escalations, Heard, Merged, Removal, Unlocking};
 pub use state::{Reconciled, Unmade};
 
@@ -90,7 +90,7 @@ pub struct Reconcile<K> {
 struct Reconciles<K> {
     origin: Origin,
     pass: Pass,
-    specs: Option<Place>,
+    local: Local,
     queue: Queue,
     site: Site,
     escalations: Escalations,
@@ -173,7 +173,7 @@ impl<'ground> Edge<&'ground Ground> for Reconciling {
 
     fn take(self, ground: &'ground Ground) -> Locating<'ground> {
         let Reconciling(persistence) = self;
-        Locating { local: Read::new(ground.kept(Kept::Local).file()), ground, persistence }
+        Locating { local: ground.locals(), ground, persistence }
     }
 }
 
@@ -228,10 +228,10 @@ impl From<Persistence> for Pass {
 }
 
 impl Pass {
-    fn locking(self, place: &Place) -> Option<Lock> {
+    fn locking(self, file: Location) -> Option<Lock> {
         match self {
             Pass::DryRun => None,
-            Pass::Whole | Pass::Unmerged => Some(Lock::new(place.file())),
+            Pass::Whole | Pass::Unmerged => Some(Lock::new(file)),
         }
     }
 
@@ -257,17 +257,16 @@ where
 
     fn take(self, ground: &Ground) -> Located<K> {
         let Reconcile { local, pass, then } = self;
-        let Some(origin) = ground.origin(&local) else {
+        let Some(origin) = local.origin() else {
             return Located::Ended(then.take(Err(Failure::Uncheckedout)));
         };
-        let lock = pass.locking(&ground.kept(Kept::Reconcile));
-        let queued = ground.queue(&local);
-        let escalations = Escalations::new(queued.clone(), ground.origined(&origin));
-        let (specs, site, ending) = (ground.specs(&local), Site::new(ground), Ending::new(then));
-        let queue = Queue::default();
-        let reconciles = Reconciles { origin, pass, specs, queue, site, escalations, main: None, ending };
+        let lock = pass.locking(ground.kept(Kept::Reconcile));
+        let queued = local.reading();
+        let escalations = Escalations::new(origin.filing(&local));
+        let (queue, site, ending) = (Queue::default(), ground.site(), Ending::new(then));
+        let reconciles = Reconciles { origin, pass, local, queue, site, escalations, main: None, ending };
         match queued {
-            Some(file) => Located::Queueing(Boxed::new(Queueing { queue: Read::new(file.file()), lock, reconciles })),
+            Some(read) => Located::Queueing(Boxed::new(Queueing { queue: read, lock, reconciles })),
             None => Located::Locking(Boxed::new(reconciles.locking(lock))),
         }
     }
@@ -300,13 +299,13 @@ where
 
     fn judged(self, planned: Carrying) -> Judged<K> {
         let merging = planned.merging();
-        match (&self.specs, merging.is_empty()) {
-            (Some(specs), false) => {
+        match (self.local.specced(), merging.is_empty()) {
+            (Some(_specced), false) => {
                 let views = merging.iter().map(|pull| self.origin.files(*pull)).collect();
                 let checks = merging.iter().map(|pull| self.origin.checks(*pull)).collect();
                 let diffs = merging.iter().map(|pull| self.origin.diff(*pull)).collect();
-                let (fetch, folder) = (self.origin.fetch(), specs.clone());
-                Judged::Viewing(Boxed::new(Viewing { views, checks, diffs, fetch, reconciles: self, planned, folder }))
+                let fetch = self.origin.fetch();
+                Judged::Viewing(Boxed::new(Viewing { views, checks, diffs, fetch, reconciles: self, planned }))
             }
             (Some(_), true) | (None, _) => self.advanced(planned),
         }
@@ -359,7 +358,7 @@ where
 #[derive(Asking, Debug)]
 pub struct Locating<'ground> {
     #[asks]
-    local: Read,
+    local: Locals,
     ground: &'ground Ground,
     persistence: Persistence,
 }
@@ -432,7 +431,6 @@ where
     fetch: Fetch,
     reconciles: Reconciles<K>,
     planned: Carrying,
-    folder: Place,
 }
 
 #[derive(Asking, Debug)]
@@ -516,9 +514,9 @@ where
 impl State for Locating<'_> {
     type Next = Located<Telling>;
 
-    fn next(self, read: Self::Answer) -> Located<Telling> {
+    fn next(self, local: Self::Answer) -> Located<Telling> {
         let Locating { ground, persistence, .. } = self;
-        Reconcile::new(Local::heard(read), Pass::from(persistence), Telling(persistence)).take(ground)
+        Reconcile::new(local, Pass::from(persistence), Telling(persistence)).take(ground)
     }
 }
 
@@ -568,8 +566,8 @@ where
     fn next(self, ObservingAsks { pulls: opened, main, installed, closed, worktrees }: Self::Answer) -> Judged<K> {
         let seen = self.reconciles.seen(main);
         let Ok(open) = opened else { return Judged::Done(seen.ending.ended(Err(Failure::Unobserved))) };
-        let built = installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head);
-        let install = built.map_or_default(Build::from).install(seen.main);
+        let built = installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned));
+        let install = seen.main.filter(|head| built != Some(Versioned::from(*head)));
         let shut = closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
         let landings: Landings = shut.filter_map(|pull| pull.landed()).collect();
         let tips: Vec<Tip> = open.iter().map(Open::tip).collect();
@@ -615,7 +613,7 @@ where
     type Next = Judged<K>;
 
     fn next(self, ViewingAsks { views: viewed, checks: listed, diffs, fetch: _fetched }: Self::Answer) -> Judged<K> {
-        let Viewing { reconciles, planned, folder, .. } = self;
+        let Viewing { reconciles, planned, .. } = self;
         let merging = planned.merging();
         let diffed: Vec<Diffed> = merging.iter().zip(diffs).map(|(pull, diff)| Diffed::new(*pull, diff)).collect();
         let answered: Vec<_> = merging.iter().zip(viewed.into_iter().zip(listed)).collect();
@@ -631,7 +629,7 @@ where
                 (Err(_unanswered), _) | (_, Err(_unanswered)) => None,
             })
             .collect();
-        let specs = Barred::reads(&barred, &folder);
+        let specs = Barred::reads(&barred, &reconciles.local);
         let held = planned.barred(&unread);
         let measuring = Measuring::new(&barred, diffed, &reconciles.queue, reconciles.main, &reconciles.origin);
         let blames = measuring.blames();
@@ -719,7 +717,8 @@ where
         let released = removed
             .into_iter()
             .scan(deleted.into_iter(), |deletions, ran| {
-                Some(ran.filter(|worktree| worktree.succeeded().is_some()).and_then(|_gone| deletions.next().flatten()))
+                let gone = matches!(ran, Some(Ran::Succeeded(_printed)));
+                Some(gone.then(|| deletions.next().flatten()).flatten())
             })
             .collect();
         reconciles.advanced(planned.heard(Heard::Removed(released)))
@@ -732,8 +731,7 @@ impl Edge<Result<Reconciled, Failure>> for Telling {
     fn take(self, reconciled: Result<Reconciled, Failure>) -> Ended<Result<Uttered, Failure>> {
         let Telling(persistence) = self;
         Ended::new(reconciled.map(|done| {
-            let refused = done.completed().is_err() || done.installed().is_err();
-            let ended = match (persistence, refused) {
+            let ended = match (persistence, done.completed().is_err()) {
                 (Persistence::File, true) => Err(Failure::Unemitted),
                 (Persistence::File, false) | (Persistence::DryRun, true | false) => Ok(Outcome::Reconciled),
             };

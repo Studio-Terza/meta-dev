@@ -29,8 +29,8 @@ impl Checks {
         files.create_directories(&contract)?;
         files.create_directories(&root.join("batch"))?;
         let at = |name: &str| contract.join(name);
-        let note = files.write(&at("note.txt"), Bytes::from("written"))?;
-        assert_eq!(note.size(), files.size(&at("note.txt"))?);
+        files.write(&at("note.txt"), Bytes::from("written"))?;
+        assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
         assert_eq!(files.read_text(&at("note.txt"))?.read(), "written");
         files.append(&at("log.txt"), &Bytes::from("one "))?;
@@ -227,9 +227,9 @@ fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCo
     let written = Location::from(scratch.path()).join("aged.txt");
     Disk.write(&written, Bytes::from("aged"))?;
     let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
-    let retouched = Disk.retouch(&written, then)?;
+    Disk.retouch(&written, then)?;
     let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
-    Passed::equal(&(retouched.size(), Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
+    Passed::equal(&(Disk.size(&written)?, Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
 }
 
 #[test]

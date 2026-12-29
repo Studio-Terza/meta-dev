@@ -5,7 +5,7 @@ use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::{Branch, Checkout, Tip};
 use newtype::Newtype;
-use reconcile::{Attempt, Build, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step, Tried};
+use reconcile::{Attempt, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step, Tried};
 use test_failure::{Drawn, Failed, Passed};
 use variant_ports::Enumerated;
 
@@ -34,7 +34,6 @@ struct Ran {
 #[derive(Debug)]
 struct Fixtures {
     heads: [CommitSha; 3],
-    main: CommitSha,
     branches: [Branch; 2],
 }
 
@@ -74,7 +73,6 @@ impl Fixtures {
         let branch = |named: &str| Branch::try_from(named.to_owned());
         Ok(Fixtures {
             heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
-            main: sha(format!("a{:039x}", 1_u8))?,
             branches: [branch("graph/one")?, branch("graph/two")?],
         })
     }
@@ -306,19 +304,4 @@ fn a_checkout_at_its_merged_head_is_released_but_one_at_another_head_or_with_an_
         ],
         &[Some(Lane::One.number()), Some(Lane::Two.number()), None, None, Some(Lane::Two.number())],
     )
-}
-
-#[test]
-fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_and_an_unseen_main_installs_nothing()
--> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let [moved, ..] = fixtures.heads;
-    let main = Some(fixtures.main);
-    let installs = [
-        Build::from(fixtures.main).install(main),
-        Build::from(moved).install(main),
-        Build::default().install(main),
-        Build::from(moved).install(None),
-    ];
-    Passed::equal(&installs, &[None, main, main, None])
 }

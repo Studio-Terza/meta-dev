@@ -41,18 +41,18 @@ impl Stored {
     }
 
     fn read<Asking: Query + Clone>(&self, query: Asking, rows: Vec<Vec<Value>>) -> Result<Asking::Rows, Unheld> {
-        Ok(Fetch::new(query).heard(&Answered::Rows(Ok(rows)), self.now)?)
+        Ok(Fetch::new(query).heard(&[Answered::Rows(rows)], self.now)?)
     }
 
     fn asked<Asking: Query + Clone>(&self, query: Asking) -> Result<Text, Unheld> {
-        let Asked::Fetched(statement) = Fetch::new(query).asked(self.now) else {
+        let Some(Asked::Fetched(statement)) = Fetch::new(query).asked(self.now).into_iter().next() else {
             return Err(Unheld::Absent);
         };
         Ok(Stored::shown(&statement))
     }
 
     fn committed<Writing: Batch>(&self, batch: Writing) -> Result<Vec<Text>, Unheld> {
-        let Asked::Committed(statements) = Commit::of(batch).asked(self.now) else {
+        let Some(Asked::Committed(statements)) = Commit::of(batch).asked(self.now).into_iter().next() else {
             return Err(Unheld::Absent);
         };
         Ok(statements.iter().map(Stored::shown).collect())

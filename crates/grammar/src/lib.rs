@@ -7,7 +7,7 @@ mod unlexed;
 use std::str::FromStr;
 
 use invariants::Ignoring;
-pub use json_ports::{Grammar, Unread};
+pub use json_ports::{Grammar, Listing, Unread};
 use logos::Logos;
 
 use unlexed::Unlexed;

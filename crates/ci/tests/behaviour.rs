@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::slice::Iter;
 
 use ci::Cli;
-use console_ports::{Argument, Complaint, Shown};
+use console_ports::{Argument, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
 use machine::{Answered, Answerer, Asked, Exhausted};
@@ -26,7 +26,7 @@ struct Fixture {
 struct Case {
     arguments: Vec<Word>,
     #[serde(default)]
-    heard: Vec<Answered>,
+    heard: Vec<Turn>,
     code: Code,
     #[serde(default)]
     out: Contents,
@@ -40,9 +40,19 @@ struct Case {
     ran: Vec<Spoken>,
 }
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Turn {
+    Many {
+        #[serde(rename = "All")]
+        all: Vec<Answered>,
+    },
+    One(Answered),
+}
+
 #[derive(Debug)]
 struct Recorder<'case> {
-    heard: RefCell<Iter<'case, Answered>>,
+    heard: RefCell<Iter<'case, Turn>>,
     asked: RefCell<Vec<Asked>>,
 }
 
@@ -68,7 +78,8 @@ enum Filing {
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
     let cases: Fixture = test_failure::cases!("tests/cases.toml")?;
     let start = Wall::now();
-    let drifted: Vec<Shown> = cases.case.iter().filter_map(|case| case.drifted(start)).collect();
+    let judged = cases.case.iter().map(|case| case.drifted(start)).collect::<Result<Vec<Option<Shown>>, Failed>>()?;
+    let drifted: Vec<Shown> = judged.into_iter().flatten().collect();
     Passed::equal(&drifted, &Vec::new())
 }
 
@@ -100,32 +111,28 @@ mod ports {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
-        self.asked.borrow_mut().joining(vec![asked.clone()]);
-        self.heard.borrow_mut().next().cloned().ok_or(Exhausted)
+    fn answered(&self, asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
+        self.asked.borrow_mut().joining(asked.to_vec());
+        match self.heard.borrow_mut().next().ok_or(Exhausted)? {
+            Turn::Many { all } => Ok(all.clone()),
+            Turn::One(answered) => Ok(vec![answered.clone()]),
+        }
     }
 }
 
 impl Case {
-    fn drifted(&self, start: Wall) -> Option<Shown> {
+    fn drifted(&self, start: Wall) -> Result<Option<Shown>, Failed> {
         let arguments: Vec<Argument> =
             self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
         let recorder = Recorder { heard: RefCell::new(self.heard.iter()), asked: RefCell::default() };
         let answer = Cli::from_args(&arguments).recorded(start, &recorder);
         let asked = recorder.asked.into_inner();
-        let leaves: Vec<&Asked> = asked
-            .iter()
-            .flat_map(|ask| match ask {
-                Asked::All(each) => each.iter().collect(),
-                single => vec![single],
-            })
-            .collect();
         let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
-            leaves
+            asked
                 .iter()
-                .filter_map(|ask| match (*ask, filing) {
+                .filter_map(|ask| match (ask, filing) {
                     (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((Named(path.inner().clone()), Contents(text.read().to_owned())))
+                        Some((Named(path.clone()), Contents(text.read().to_owned())))
                     }
                     _ => None,
                 })
@@ -133,29 +140,28 @@ impl Case {
         };
         let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
         let ran: Vec<Spoken> = asked.iter().flat_map(Case::calls).collect();
-        let out = AsRef::<Shown>::as_ref(&answer).read();
-        let err = AsRef::<Complaint>::as_ref(&answer).read();
+        let [mut shown, mut complained] = [Vec::new(), Vec::new()];
+        let code = answer.written(&mut shown, &mut complained);
+        let (out, err) = (String::from_utf8(shown)?, String::from_utf8(complained)?);
         let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
             expected.iter().all(|(path, text)| seen.get(path) == Some(text))
         };
-        let held = answer.code() == ExitCode::from(self.code.0)
+        let held = code == ExitCode::from(self.code.0)
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
             && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
             && kept(&self.written, &written)
             && kept(&self.appended, &appended)
             && ran.get(..self.ran.len()) == Some(self.ran.as_slice());
         let drift = || {
-            let said =
-                format!("{:?}: exit {:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments, answer.code());
+            let said = format!("{:?}: exit {code:?}\n{out}{err}{written:?}{appended:?}{ran:?}", self.arguments);
             Shown::said(said)
         };
-        (!held).then(drift)
+        Ok((!held).then(drift))
     }
 
     fn calls(ask: &Asked) -> Vec<Spoken> {
         match ask {
             Asked::Ran(calls) => calls.iter().map(Spoken::said).collect(),
-            Asked::All(asks) => asks.iter().flat_map(Case::calls).collect(),
             _ => Vec::new(),
         }
     }

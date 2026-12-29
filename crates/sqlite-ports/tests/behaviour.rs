@@ -373,7 +373,9 @@ fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<Ex
     let overran: Overran = [task.clone()].into_iter().collect();
     let written = store.ask(Write::new(Commit::of(overran))).map_err(Refusal::said);
     let fetch = Fetch::new(Overruns);
-    let Asked::Fetched(statement) = fetch.asked(at) else { return Err("a fetch asks the store for rows".into()) };
-    let heard = fetch.heard(&Answered::Rows(store.ask(store_ports::Read::new(statement)).map_err(Refusal::said)), at);
+    let Some(Asked::Fetched(statement)) = fetch.asked(at).into_iter().next() else {
+        return Err("a fetch asks the store for rows".into());
+    };
+    let heard = fetch.heard(&[Answered::Rows(store.ask(store_ports::Read::new(statement))?)], at);
     Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(vec![task])))
 }

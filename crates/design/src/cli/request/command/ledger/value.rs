@@ -15,7 +15,6 @@ use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Writt
 use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
 use crate::cli::Count;
-use crate::cli::request::Given;
 use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::{Lane, Spec};
@@ -241,10 +240,8 @@ impl Worktrees {
         }))
     }
 
-    pub fn projects(&self) -> Vec<Given> {
-        let files: BTreeSet<Location> =
-            self.pulls.values().flat_map(|pull| pull.details.iter().map(Detail::spec)).collect();
-        files.into_iter().map(Given::new).collect()
+    pub fn projects(&self) -> BTreeSet<Location> {
+        self.pulls.values().flat_map(|pull| pull.details.iter().map(Detail::spec)).collect()
     }
 
     pub fn valued(&self, place: Option<&Location>, at: &Instant, trigger: Option<Trigger>, specs: &[Spec]) -> Value {

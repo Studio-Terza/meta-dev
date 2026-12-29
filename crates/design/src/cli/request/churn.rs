@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use cites::Cites;
 use dispatch_ports::Unanswered;
 use gh_ports::{CommitSha, Diff, PullNumber};
-use git_ports::{Blame, Blamed, Log};
+use git_ports::{Blame, Log};
 use invariants::Ignoring;
 
 use super::bars::Barred;
@@ -95,7 +95,7 @@ impl Measuring {
         self.asked.iter().map(|asked| asked.blame.clone()).collect()
     }
 
-    pub fn traced(self, answered: Vec<Result<Blamed, Unanswered<Infallible>>>) -> Traced {
+    pub fn traced(self, answered: Vec<Result<Vec<CommitSha>, Unanswered<Infallible>>>) -> Traced {
         let Measuring { areas, asked } = self;
         let read = asked
             .into_iter()

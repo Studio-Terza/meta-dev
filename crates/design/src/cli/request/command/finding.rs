@@ -1,19 +1,20 @@
 use console_ports::Shown;
+use file_ports::Location;
 use machine::{Edge, Ended, Read, State};
 use machine_derive::Asking;
 use toml_ports::Toml;
 
-use super::super::{Encoded, Findings, Given, Ground};
+use super::super::{Encoded, Findings, Ground};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 
 #[derive(Debug)]
-pub struct Found(Given);
+pub struct Found(Location);
 
 impl Found {
     #[must_use]
-    pub fn new(file: Given) -> Found {
+    pub fn new(file: Location) -> Found {
         Found(file)
     }
 }
@@ -28,7 +29,7 @@ impl Edge<&Ground> for Found {
     type Next = Reading;
 
     fn take(self, ground: &Ground) -> Reading {
-        Reading { file: Read::new(ground.resolved(&self.0).file()) }
+        Reading { file: Read::new(ground.resolved(&self.0)) }
     }
 }
 

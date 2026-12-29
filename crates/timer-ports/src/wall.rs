@@ -32,7 +32,7 @@ enum Span {
 #[ask(Answer = Wall)]
 pub struct Pause(u32);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Deadline(Wall);
 
 #[derive(Debug, thiserror::Error)]
@@ -90,6 +90,13 @@ impl Wall {
     }
 
     #[must_use]
+    pub fn before(self, span: Elapsed) -> Wall {
+        let delta = TimeDelta::from_std(span.into()).ignoring(Ignored::Unbounded);
+        let earlier = delta.and_then(|behind| self.at().checked_sub_signed(behind));
+        earlier.map_or(Wall(i64::MIN), Wall::from)
+    }
+
+    #[must_use]
     pub fn read(text: &str) -> Option<Wall> {
         DateTime::parse_from_rfc3339(text).ignoring(Ignored::Unstamped).map(|at| Wall::from(at.to_utc()))
     }
@@ -136,6 +143,12 @@ impl From<SystemTime> for Wall {
 impl From<Wall> for SystemTime {
     fn from(wall: Wall) -> SystemTime {
         SystemTime::from(wall.at())
+    }
+}
+
+impl From<Wall> for Deadline {
+    fn from(at: Wall) -> Deadline {
+        Deadline(at)
     }
 }
 

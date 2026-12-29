@@ -5,8 +5,8 @@ use file_ports::{Absent, Files, Location, LockFailure};
 use newtype::{Checked, Guarded, Newtype};
 use newtype_derive::{Newtype, Spelled};
 use store_ports::{
-    Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
-    Prepared, StoreFailure, StoreLock, Value, Values, Write, Written,
+    Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, IntoArgument, Prepared,
+    StoreFailure, StoreLock, Value, Values, Write, Written,
 };
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
@@ -176,12 +176,12 @@ impl Held {
 
     fn decoded(values: &mut Values) -> Result<Held, ColumnFailure> {
         let raw = HeldRaw {
-            name: String::from_value(values.taken()?)?,
-            tally: i64::from_value(values.taken()?)?,
-            slots: i64::from_value(values.taken()?)?,
-            area: String::from_value(values.taken()?)?,
-            gate: String::from_value(values.taken()?)?,
-            spare: Option::from_value(values.taken()?)?,
+            name: values.taken()?,
+            tally: values.taken()?,
+            slots: values.taken()?,
+            area: values.taken()?,
+            gate: values.taken()?,
+            spare: values.taken()?,
         };
         Held::from_raw(raw)
     }

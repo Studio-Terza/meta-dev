@@ -11,7 +11,7 @@ use json_ports::{Decode, Json};
 use machine::{Answerer, Driven, Edge, Tape};
 use newtype::Wrapping;
 
-use super::Ground;
+use super::{Command, Ground};
 use crate::HookEvent;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
@@ -35,7 +35,7 @@ impl Hooked {
     ) -> Result<Uttered, Failure> {
         let input = heard.cloned().ok_or(Failure::Usage);
         match self {
-            Hooked::Install => Installing.take(ground).driven(tape)?,
+            Hooked::Install => Command::ended(Installing.take(ground).driven(tape)),
             Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
             Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, A>(input, ground, tape),
             Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
@@ -51,6 +51,6 @@ impl Hooked {
         H: Decode + Edge<&'ground Ground, Next: Driven<Ended = Result<Reply, Failure>>>,
     {
         let hook = Json::read::<H>(input?.inner()).map_err(Failure::Unheard)?;
-        hook.take(ground).driven(tape)??.uttered()
+        Command::ended(hook.take(ground).driven(tape))?.uttered()
     }
 }

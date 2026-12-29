@@ -110,8 +110,6 @@ fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not()
     let read = |text: &str| Json::read::<Lenient<Line>>(text).map_err(|unread| unread.to_string());
     let known = read(Line::WRITTEN);
     let unknown = read("[1, 2]");
-    assert_eq!(known.as_ref().map(|lenient| lenient.read().cloned()), Ok(Some(Line::said())));
-    assert_eq!(unknown.as_ref().map(|lenient| lenient.read().cloned()), Ok(None));
     assert_eq!(known.map(Result::<Line, Unread>::from), Ok(Ok(Line::said())));
     assert_eq!(unknown.map(Result::<Line, Unread>::from), Ok(Err(Unread)));
 }

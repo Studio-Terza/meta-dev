@@ -52,15 +52,13 @@ impl Gathered<'_> {
         quote! {
             type Answer = #name<#(<#requests as ::machine::Request>::Answer),*>;
 
-            fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
-                ::machine::Asked::gathered(::std::vec![#(::machine::Request::asked(&self.#fields, now)),*])
+            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
+                ::std::vec![#(::machine::Request::asked(&self.#fields, now)),*].concat()
             }
 
-            fn heard(&self, answered: &::machine::Answered, now: ::timer_ports::Wall) -> Self::Answer {
-                let asked = [#(::machine::Request::asked(&self.#fields, now)),*];
-                let mut split = ::machine::Answered::split(answered, &asked).into_iter();
-                let mut part = || split.next().unwrap_or_else(::machine::Answered::idle);
-                #name { #(#fields: ::machine::Request::heard(&self.#fields, &part(), now)),* }
+            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
+                let mut hearing = ::machine::Hearing::new(answered, now);
+                #name { #(#fields: hearing.heard(&self.#fields)),* }
             }
         }
     }
@@ -72,11 +70,11 @@ impl Asked<'_> {
         quote! {
             type Answer = <#request as ::machine::Request>::Answer;
 
-            fn asked(&self, now: ::timer_ports::Wall) -> ::machine::Asked {
+            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
                 ::machine::Request::asked(&self.#field, now)
             }
 
-            fn heard(&self, answered: &::machine::Answered, now: ::timer_ports::Wall) -> Self::Answer {
+            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
                 ::machine::Request::heard(&self.#field, answered, now)
             }
         }

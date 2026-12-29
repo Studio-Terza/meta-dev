@@ -2,15 +2,17 @@
 
 use std::cell::RefCell;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::process::ExitCode;
 use std::slice::Iter;
+use std::time::Duration;
 use test_failure::Failed;
 
-use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
-use design::{Built, Cli, Failure};
+use console_ports::{Argument, Variable, Variables};
+use design::{Built, Cli};
 use file_ports::Location;
 use machine::{Answered, Answerer, Asked, Exhausted};
-use newtype::{Newtype, Wrapping};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use timer_ports::Wall;
@@ -29,9 +31,19 @@ struct Text(String);
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Spot(Location);
 
+#[derive(Debug, serde::Deserialize)]
+#[serde(untagged)]
+enum Turn {
+    Many {
+        #[serde(rename = "All")]
+        all: Vec<Turn>,
+    },
+    One(Answered),
+}
+
 #[derive(Debug)]
 struct Recorder<'step> {
-    heard: RefCell<Iter<'step, Answered>>,
+    heard: RefCell<Iter<'step, Turn>>,
     asked: RefCell<Vec<Asked>>,
 }
 
@@ -52,7 +64,7 @@ struct Step {
     #[serde(default)]
     input: Text,
     #[serde(default)]
-    heard: Vec<Answered>,
+    heard: Vec<Turn>,
     #[serde(default)]
     built: Option<Text>,
 }
@@ -63,14 +75,23 @@ struct Home {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
-        self.asked.borrow_mut().joining(vec![asked.clone()]);
-        self.heard.borrow_mut().next().cloned().ok_or(Exhausted)
+    fn answered(&self, asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
+        self.asked.borrow_mut().joining(asked.to_vec());
+        self.heard.borrow_mut().next().map(Turn::flat).ok_or(Exhausted)
+    }
+}
+
+impl Turn {
+    fn flat(&self) -> Vec<Answered> {
+        match self {
+            Turn::Many { all } => all.iter().flat_map(Turn::flat).collect(),
+            Turn::One(answered) => vec![answered.clone()],
+        }
     }
 }
 
 impl Home {
-    fn heard(&self, step: &Step) -> Text {
+    fn heard(&self, step: &Step) -> Result<Text, Failed> {
         let slug = ProjectSlug::of(&format!("{HOME}/{WORKSPACE}"));
         let named = [
             ("HOME", OsString::from(HOME)),
@@ -83,7 +104,7 @@ impl Home {
             .map(|(name, value)| Variable::new(OsString::from(name), value))
             .into_iter()
             .collect::<Variables>()
-            .hearing(Heard::new(step.input.0.clone()));
+            .hearing(step.input.0.clone());
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
         let spoken = rooted
             .into_iter()
@@ -92,17 +113,15 @@ impl Home {
         let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
         let recorder = Recorder { heard: RefCell::new(step.heard.iter()), asked: RefCell::default() };
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &recorder);
-        let shown = AsRef::<Shown>::as_ref(&uttered).clone();
-        let leaves = recorder.asked.into_inner().into_iter().flat_map(Asked::leaves);
-        let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
-        let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
-        let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());
-        let complaint: &Complaint = answer.as_ref();
-        Text(format!("{}{ended:?} {:?} {:?}\n{calls}", shown.read(), answer.code(), complaint.read()))
+        let calls: String = recorder.asked.into_inner().iter().map(|asked| self.leaf(asked).0).collect();
+        let said = uttered.to_string();
+        let mut complained = Vec::new();
+        let code = uttered.answered().written(&mut io::sink(), &mut complained);
+        Ok(Text(format!("{said} {code:?} {:?}\n{calls}", String::from_utf8(complained)?)))
     }
 
-    fn leaf(asked: &Asked) -> Text {
-        let rooted = |file: &machine::File| Spot(file.inner().clone()).rooted().0.display().to_string();
+    fn leaf(&self, asked: &Asked) -> Text {
+        let rooted = |file: &Location| Spot(file.clone()).rooted().0.display().to_string();
         Text(match asked {
             Asked::Paused(pause) => format!("pause {}\n", pause.inner()),
             Asked::Said(line) => format!("say {}\n", line.read()),
@@ -112,7 +131,7 @@ impl Home {
                 format!("tail {} last {} within {}\n", rooted(file), length.inner(), bound.inner())
             }
             Asked::Statted(file) => format!("stat {}\n", rooted(file)),
-            Asked::Listed(file) => format!("list {}\n", rooted(file)),
+            Asked::Listed(root) => format!("list {}\n", rooted(&Location::from(root))),
             Asked::Made(file) => format!("make {}\n", rooted(file)),
             Asked::Locked(file) => format!("lock {}\n", rooted(file)),
             Asked::Unlocked(file) => format!("unlock {}\n", rooted(file)),
@@ -121,18 +140,18 @@ impl Home {
             Asked::Committed(statements) => {
                 statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
             }
-            Asked::All(_flattened) => String::new(),
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {
                     let spoken = [call.program().to_owned()].into_iter().chain(
                         call.arguments().iter().map(|word| Spot(Location::new(word)).rooted().0.display().to_string()),
                     );
-                    let Spot(shown) = Spot(call.directory().clone()).rooted();
-                    let elsewhere = Some(shown).filter(|directory| *directory != Location::from(AGENT));
+                    let command = call.command();
+                    let shown = command.get_current_dir().map(|directory| Spot(Location::from(directory)).rooted().0);
+                    let elsewhere = shown.filter(|directory| *directory != Location::from(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
                     let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = *call.timeout().inner();
+                    let after = Duration::from(call.deadline(self.at).left(self.at)).as_secs();
                     format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
                 })
                 .collect::<Vec<String>>()
@@ -155,22 +174,18 @@ impl Story {
         Ok(test_failure::cases!("tests/behaviour/stories.toml").map(|stories: Stories| stories)?.story)
     }
 
-    fn shown(&self, home: &Home) -> Text {
-        let steps: Vec<String> = self
-            .step
-            .iter()
-            .map(|step| {
-                let words: Vec<&str> = step.words.iter().map(|word| word.0.as_str()).collect();
-                format!("$ {} < {}\n{}", words.join(" "), step.input, home.heard(step))
-            })
-            .collect();
-        Text(format!("## {}\n{}\n", self.name, steps.concat()))
+    fn shown(&self, home: &Home) -> Result<Text, Failed> {
+        let stepped = self.step.iter().map(|step| {
+            let words: Vec<&str> = step.words.iter().map(|word| word.0.as_str()).collect();
+            Ok(format!("$ {} < {}\n{}", words.join(" "), step.input, home.heard(step)?))
+        });
+        Ok(Text(format!("## {}\n{}\n", self.name, stepped.collect::<Result<String, Failed>>()?)))
     }
 }
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
-    let shown: String = Story::all()?.iter().map(|story| story.shown(&home).0).collect();
+    let shown = Story::all()?.iter().map(|story| Ok(story.shown(&home)?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
 }

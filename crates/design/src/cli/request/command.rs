@@ -14,24 +14,28 @@ mod wait;
 
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
-use machine::{Answerer, Driven, Edge, Tape};
+use machine::{Answerer, Driven, Edge, Played, Tape};
 use newtype::{Enumerated, Guarded};
 use timer_ports::{Timeout, Wall};
 
+use super::Ground;
 use super::persistence::Persistence;
-use super::{Given, Ground};
 use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 pub use config::Config;
 use design_messages::Day;
+pub use emit::{Filing, Seizing};
+use file_ports::Location;
 use finding::Found;
+pub use harness::{Harness, Outputs};
 use hook::Hooked;
 pub use hook::answers::Unread;
 use ingest::{Ingest, Told};
 use invariants::Ignoring;
 use ledger::Spending;
+pub use ledger::{Ledger, Spent};
 use memory::Remember;
 use planting::Rooting;
 use recall::Recall;
@@ -39,8 +43,10 @@ use recall::Recall;
 use super::ignored::Ignored;
 use claude_ports::Opened;
 use reconciling::Reconciling;
+pub use reconciling::Site;
 use session::Spawning;
 use transcript_ports::{Body, SessionId};
+pub use wait::Watcher;
 use wait::{Growing, Waiting};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,7 +57,7 @@ pub enum Command {
     Plant(Rooting),
     Remember,
     Hook(Hooked),
-    Findings(Given),
+    Findings(Location),
     Wait(Waiting),
     Session(Spawning),
     Reconcile(Persistence),
@@ -140,7 +146,7 @@ impl Command {
             }
             ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
                 let timeout = span.as_os_str().to_str().and_then(Timeout::read);
-                let watched = timeout.map(|bound| Growing::new(bound, Given::from(log)));
+                let watched = timeout.map(|bound| Growing::new(bound, Location::from(log)));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
             (
@@ -148,7 +154,7 @@ impl Command {
                 [_, _, span, _, brief, _, session, said],
             ) => {
                 let timeout = span.as_os_str().to_str().and_then(Timeout::read);
-                let appended = Given::from(brief);
+                let appended = Location::from(brief);
                 let opened = Word::opened(*opening, session);
                 let text = said
                     .as_os_str()
@@ -159,12 +165,12 @@ impl Command {
                 spawning.map(Command::Session).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
-            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Given::from(file))),
+            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Location::from(file))),
             _ => Err(Failure::Usage),
         }
     }
 
-    pub fn heard(self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
+    pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
             Command::Ingest(_)
@@ -188,20 +194,28 @@ impl Command {
         built: Built,
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
-        match self {
+        let played = match self {
             Command::Ingest(persistence) => {
-                Ingest::new(persistence, Told::new(Outcome::Ingested)).take(ground).driven(tape)?
+                Ingest::new(persistence, Told::new(Outcome::Ingested)).take(ground).driven(tape)
             }
-            Command::Ledger(day) => Spending::new(day).take(ground).driven(tape)?,
-            Command::Recall(recall) => recall.take(ground).driven(tape)?,
-            Command::Plant(rooting) => rooting.take(ground).driven(tape)?,
-            Command::Remember => Remember.take(ground).driven(tape)?,
-            Command::Hook(hook) => hook.answered(heard, ground, tape),
-            Command::Findings(given) => Found::new(given).take(ground).driven(tape)?,
-            Command::Wait(waiting) => waiting.take(ground).driven(tape)?,
-            Command::Session(spawning) => spawning.take(ground).driven(tape)?,
-            Command::Reconcile(persistence) => Reconciling::new(persistence).take(ground).driven(tape)?,
-            Command::Version => built.uttered(),
+            Command::Ledger(day) => Spending::new(day).take(ground).driven(tape),
+            Command::Recall(recall) => recall.take(ground).driven(tape),
+            Command::Plant(rooting) => rooting.take(ground).driven(tape),
+            Command::Remember => Remember.take(ground).driven(tape),
+            Command::Hook(hook) => Played::Out(hook.answered(heard, ground, tape)),
+            Command::Findings(given) => Found::new(given).take(ground).driven(tape),
+            Command::Wait(waiting) => waiting.take(ground).driven(tape),
+            Command::Session(spawning) => spawning.take(ground).driven(tape),
+            Command::Reconcile(persistence) => Reconciling::new(persistence).take(ground).driven(tape),
+            Command::Version => Played::Out(built.uttered()),
+        };
+        Command::ended(played)
+    }
+
+    fn ended<Out>(played: Played<Result<Out, Failure>>) -> Result<Out, Failure> {
+        match played {
+            Played::Out(ended) => ended,
+            Played::Short(exhausted) => Err(Failure::Unanswered(exhausted)),
         }
     }
 }

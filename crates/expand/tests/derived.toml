@@ -123,6 +123,7 @@ request = [
     "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply), failed)] struct Prompt { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
+    "#[request(program = \"git\", words(\"worktree\", \"list\"), timeout = 60, answer = listed(Checkouts))] struct Worktrees { directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, inherited, timeout = *cap.inner(), answer = ran)] struct Sat { said: String, cap: Timeout, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), inherited, answer = ran)] struct Uncapped { directory: PathBuf }",
