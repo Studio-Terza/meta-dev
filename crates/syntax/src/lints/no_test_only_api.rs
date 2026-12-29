@@ -112,7 +112,7 @@ impl NoTestOnlyApi<'_> {
 }
 
 impl Hooks for NoTestOnlyApi<'_> {
-    const READS: &'static [Node] = &[Node::Item, Node::Module, Node::Impl, Node::Field, Node::Attribute, Node::Macro];
+    const READS: &'static [Node] = &[Node::Item, Node::Module, Node::Impl, Node::Field, Node::Attribute];
 
     fn item(&mut self, item: Item<'_>) -> Descent {
         let found = item.head().and_then(|head| self.hidden(head, None));

@@ -88,7 +88,7 @@ impl<'file> PublicApiTests<'file> {
 }
 
 impl Hooks for PublicApiTests<'_> {
-    const READS: &'static [Node] = &[Node::Module, Node::Impl, Node::Function, Node::Macro];
+    const READS: &'static [Node] = &[Node::Module, Node::Impl, Node::Function];
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let walked = self.entered(module.attributes(), module.name().line());

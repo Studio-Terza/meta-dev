@@ -26,7 +26,7 @@ impl NoFreeFns {
 }
 
 impl Hooks for NoFreeFns {
-    const READS: &'static [Node] = &[Node::Function, Node::Macro];
+    const READS: &'static [Node] = &[Node::Function];
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)

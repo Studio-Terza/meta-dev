@@ -23,7 +23,7 @@ impl VecOutParams {
 }
 
 impl Hooks for VecOutParams {
-    const READS: &'static [Node] = &[Node::Impl, Node::Macro, Node::Signature];
+    const READS: &'static [Node] = &[Node::Impl, Node::Signature];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         item.implemented().map_or(Descent::Into, |_trait| Descent::Over)

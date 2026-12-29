@@ -164,7 +164,7 @@ impl Stepping for Run {
 }
 
 impl Hooks for ProcessStarters {
-    const READS: &'static [Node] = &[Node::Module, Node::Use, Node::Path, Node::Expr, Node::Macro];
+    const READS: &'static [Node] = &[Node::Module, Node::Use, Node::Path, Node::Expr];
 
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
         self.open.joining(vec![self.modules.len()]);

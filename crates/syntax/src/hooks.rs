@@ -109,7 +109,6 @@ macro_rules! hooks {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub(crate) enum Node {
             $($view,)*
-            Macro,
         }
 
         pub(crate) trait Hooks {

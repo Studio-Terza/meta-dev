@@ -63,7 +63,6 @@ impl Hooks for ExpressionFlow {
     const READS: &'static [Node] = &[
         Node::Constant,
         Node::Function,
-        Node::Macro,
         Node::Block,
         Node::If,
         Node::Loop,

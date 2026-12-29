@@ -12,7 +12,7 @@ pub(crate) struct HiddenTypes {
 }
 
 impl Hooks for HiddenTypes {
-    const READS: &'static [Node] = &[Node::Alias, Node::Macro];
+    const READS: &'static [Node] = &[Node::Alias];
 
     fn alias(&mut self, alias: Alias<'_>) -> Descent {
         let name = alias.name();

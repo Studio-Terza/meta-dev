@@ -16,7 +16,7 @@ impl NamedLifetimes {
 }
 
 impl Hooks for NamedLifetimes {
-    const READS: &'static [Node] = &[Node::Lifetime, Node::Macro];
+    const READS: &'static [Node] = &[Node::Lifetime];
 
     fn lifetime(&mut self, parameter: Lifetime<'_>) -> Descent {
         let name = parameter.name();

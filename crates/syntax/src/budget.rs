@@ -49,7 +49,7 @@ impl Fact for Budget {
 }
 
 impl Hooks for TestBudget {
-    const READS: &'static [Node] = &[Node::Module, Node::Macro];
+    const READS: &'static [Node] = &[Node::Module];
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let skipped = module.attributes().gate().only(Gate::Skipped);

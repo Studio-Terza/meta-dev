@@ -17,7 +17,7 @@ impl DerivesOnly {
 }
 
 impl Hooks for DerivesOnly {
-    const READS: &'static [Node] = &[Node::Function, Node::Macro];
+    const READS: &'static [Node] = &[Node::Function];
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();

@@ -123,7 +123,7 @@ impl Base {
 }
 
 impl Hooks for TestPaths {
-    const READS: &'static [Node] = &[Node::Expr, Node::Attribute, Node::Constant, Node::Module, Node::Macro];
+    const READS: &'static [Node] = &[Node::Expr, Node::Attribute, Node::Constant, Node::Module];
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);

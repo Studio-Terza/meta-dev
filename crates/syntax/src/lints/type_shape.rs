@@ -166,7 +166,7 @@ impl TypeShape {
 }
 
 impl Hooks for TypeShape {
-    const READS: &'static [Node] = &[Node::Impl, Node::Macro, Node::Struct, Node::Enum, Node::Alias, Node::Signature];
+    const READS: &'static [Node] = &[Node::Impl, Node::Struct, Node::Enum, Node::Alias, Node::Signature];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);

@@ -63,7 +63,7 @@ impl ManualIteration {
 }
 
 impl Hooks for ManualIteration {
-    const READS: &'static [Node] = &[Node::Macro, Node::Local, Node::Expr, Node::MethodCall];
+    const READS: &'static [Node] = &[Node::Local, Node::Expr, Node::MethodCall];
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements

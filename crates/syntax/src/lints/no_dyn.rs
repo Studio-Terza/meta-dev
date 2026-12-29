@@ -19,7 +19,7 @@ impl NoDyn {
 }
 
 impl Hooks for NoDyn {
-    const READS: &'static [Node] = &[Node::TraitObject, Node::Macro];
+    const READS: &'static [Node] = &[Node::TraitObject];
 
     fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
         self.found.gathering(Vec::from_iter(object.line().map(NoDyn::flagged)));

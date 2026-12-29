@@ -68,8 +68,7 @@ impl<Walked: Hooks> Pausable<Walked> {
     }
 
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        let read = Walked::READS.iter().find(|node| **node == Node::Macro);
-        self.active().map(|_awake| read.map_or(Expanded::INHERITED, |_read| hook(&mut self.lint)))
+        self.active().map(|_awake| hook(&mut self.lint))
     }
 
     fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
