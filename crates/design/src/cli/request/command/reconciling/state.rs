@@ -4,7 +4,7 @@ use file_ports::Location;
 use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, Open, PullMerge, PullNumber, RunCancel, RunId};
 use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
-use machine::{Driven, Edge, Request, State, Unlock, Written};
+use machine::{Driven, Edge, State, Unlock, Written};
 use machine_derive::Asking;
 use newtype::Newtype;
 use reconcile::Step;
@@ -448,7 +448,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, released: <Self::Asks as Request>::Answer) -> K::Next {
+    fn next(self, released: Self::Answer) -> K::Next {
         let _released = released.and_then(|unlocked| unlocked.ignoring(Ignored::Unreleased));
         self.then.take(self.reconciled)
     }

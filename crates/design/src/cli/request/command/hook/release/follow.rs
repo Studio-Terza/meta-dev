@@ -1,7 +1,7 @@
 use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use machine::{Driven, Edge, Request, State};
+use machine::{Driven, Edge, State};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
@@ -106,7 +106,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, LocatingAsks { branch: current, remote }: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, LocatingAsks { branch: current, remote }: Self::Answer) -> Pushing<K> {
         let Locating { pushes, respelled, place, .. } = self;
         match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
@@ -124,7 +124,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, viewed: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, viewed: Self::Answer) -> Pushing<K> {
         let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
@@ -142,7 +142,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, compared: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, compared: Self::Answer) -> Pushing<K> {
         let Respelling { pushes, respelled, origin, described, .. } = self;
         let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
         let citing = cites.filter(|cited| cited.details().next().is_some());
@@ -162,7 +162,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, _edited: <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, _edited: Self::Answer) -> Pushing<K> {
         let Spelling { pushes, respelled, .. } = self;
         pushes.take(respelled)
     }

@@ -2,16 +2,10 @@ use timer_ports::Wall;
 
 use crate::asked::{Answered, Asked, Request};
 
-pub trait Asking: Sized {
-    type Asks: Request;
-
-    fn asks(&self) -> Self::Asks;
-}
-
-pub trait State: Asking {
+pub trait State: Request + Sized {
     type Next: Driven;
 
-    fn next(self, answer: <Self::Asks as Request>::Answer) -> Self::Next;
+    fn next(self, answer: Self::Answer) -> Self::Next;
 }
 
 pub trait Driven: Sized {
@@ -62,13 +56,13 @@ impl<'answers, A: Answerer> Tape<'answers, A> {
 
     fn played<S: State>(self, state: S) -> Result<<S::Next as Driven>::Ended, Exhausted> {
         let Tape { now, answers } = self;
-        let asks = state.asks();
-        let first = match asks.asked(now) {
+        let first = match state.asked(now) {
             Asked::All(each) if each.is_empty() => Answered::idle(),
             asking => answers.answered(&asking, now)?,
         };
         let later = now.after(first.took());
-        state.next(asks.heard(&first, later)).driven(Tape { now: later, answers })
+        let heard = state.heard(&first, later);
+        state.next(heard).driven(Tape { now: later, answers })
     }
 }
 

@@ -1,6 +1,6 @@
 use claude_ports::{Opened, Session};
 use dispatch_ports::Ran;
-use machine::{Edge, Ended, Request, State};
+use machine::{Edge, Ended, State};
 use machine_derive::Asking;
 use newtype::Wrapping;
 use timer_ports::Timeout;
@@ -47,7 +47,7 @@ impl Edge<&Ground> for Spawning {
 impl State for Sitting {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, ran: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, ran: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         Ended::new(match ran {
             Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Spawned))),
             Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),

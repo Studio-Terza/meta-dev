@@ -7,9 +7,9 @@ use std::time::Duration;
 use dispatch_ports::{Complained, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
-    Absent, Answered, Answerer, Append, Asked, Asking, Commit, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch,
-    File, FileOf, Keyed, List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape,
-    Unlock, Unparsed, Unstored, Word, Write, Written,
+    Absent, Answered, Answerer, Append, Asked, Commit, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, File,
+    FileOf, Keyed, List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock,
+    Unparsed, Unstored, Word, Write, Written,
 };
 use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
@@ -44,7 +44,7 @@ struct Recorder<'answers> {
 }
 
 #[derive(Debug)]
-struct Single;
+struct Single(Read);
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
@@ -141,11 +141,15 @@ impl Keyed<Shut, Named> for Opening {
     }
 }
 
-impl Asking for Single {
-    type Asks = Read;
+impl Request for Single {
+    type Answer = Result<Text, Refusal>;
 
-    fn asks(&self) -> Read {
-        Read::new(Answers::file("/w/a.txt"))
+    fn asked(&self, now: Wall) -> Asked {
+        self.0.asked(now)
+    }
+
+    fn heard(&self, answered: &Answered, now: Wall) -> Result<Text, Refusal> {
+        self.0.heard(answered, now)
     }
 }
 
@@ -157,11 +161,15 @@ impl State for Single {
     }
 }
 
-impl Asking for Reading {
-    type Asks = Vec<Read>;
+impl Request for Reading {
+    type Answer = Vec<Result<Text, Refusal>>;
 
-    fn asks(&self) -> Vec<Read> {
-        self.0.clone()
+    fn asked(&self, now: Wall) -> Asked {
+        self.0.asked(now)
+    }
+
+    fn heard(&self, answered: &Answered, now: Wall) -> Vec<Result<Text, Refusal>> {
+        self.0.heard(answered, now)
     }
 }
 
@@ -356,10 +364,11 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
     let at = Answers::at()?;
     let held = [answers.read, answers.gathered];
     let recorder = Recorder::of(&held);
-    let one = Single.driven(Tape::new(at, &recorder));
+    let single = || Single(Read::new(Answers::file("/w/a.txt")));
+    let one = single().driven(Tape::new(at, &recorder));
     let nothing = Reading(Vec::new()).driven(Tape::new(at, &recorder));
     let two = Reading(Vec::from(Answers::reads())).driven(Tape::new(at, &recorder));
-    let unanswered = Single.driven(Tape::new(at, &recorder));
+    let unanswered = single().driven(Tape::new(at, &recorder));
     let [first, second] = Answers::reads().map(|read| read.asked(at));
     let said = |text: &str| Ok(Text::new(text.to_owned()));
     Passed::all([

@@ -26,7 +26,9 @@ impl Failure {
             .map(|path| Ok(Json::read::<Crate>(Disk.read_text(&path)?.read())?))
             .collect::<Result<Vec<Crate>, Failure>>()?;
         let who = arguments.get(1).and_then(|argument| argument.as_os_str().to_str());
-        Ok(Answer::new(ExitCode::SUCCESS).showing(Graph::of(&docs).shown(who)))
+        let graph = Graph::of(&docs);
+        let getters: String = graph.getters().into_iter().collect();
+        Ok(Answer::new(ExitCode::SUCCESS).showing(format!("{}{getters}", graph.shown(who))))
     }
 }
 

@@ -12,7 +12,7 @@ use newtype_derive::{Newtype, Serialize};
 use file_ports::{Kind, Location};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
-use machine::{Edge, Ended, Read, Request, Stat, State};
+use machine::{Edge, Ended, Read, Stat, State};
 use machine_derive::{Asking, Next};
 
 use super::super::Ground;
@@ -163,7 +163,7 @@ pub struct Locating<'ground> {
 impl<'ground> State for Probing<'ground> {
     type Next = Probed<'ground>;
 
-    fn next(self, kinds: <Self::Asks as Request>::Answer) -> Probed<'ground> {
+    fn next(self, kinds: Self::Answer) -> Probed<'ground> {
         let Probing { input, judging, .. } = self;
         let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
         let judged = Judging { markers: markers.into_iter().zip(kinds).collect(), ..judging };
@@ -182,7 +182,7 @@ impl<'ground> State for Probing<'ground> {
 impl State for Locating<'_> {
     type Next = Heading;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Heading {
+    fn next(self, read: Self::Answer) -> Heading {
         self.merge.take(Local::heard(read))
     }
 }

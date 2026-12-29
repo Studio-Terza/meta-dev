@@ -12,7 +12,7 @@ use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
-use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
+use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
@@ -237,7 +237,7 @@ pub struct Writing {
 impl State for Gathering {
     type Next = Remembering;
 
-    fn next(self, GatheringAsks { owners, planted, listed, made }: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, GatheringAsks { owners, planted, listed, made }: Self::Answer) -> Remembering {
         let spots = self.spots;
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
@@ -262,7 +262,7 @@ impl State for Gathering {
 impl State for Reading {
     type Next = Remembering;
 
-    fn next(self, reads: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, reads: Self::Answer) -> Remembering {
         let Reading { names, tree, history, spots, .. } = self;
         let texts: Result<Vec<Text>, Refusal> = reads.into_iter().collect();
         match texts {
@@ -334,7 +334,7 @@ impl Held {
 impl State for Filing {
     type Next = Remembering;
 
-    fn next(self, attached: <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, attached: Self::Answer) -> Remembering {
         let Filing { unfiled, held, .. } = self;
         let grown = attached.ignoring(Ignored::Unreplied).map(|listed| held.tree.clone().grown(listed, &unfiled));
         held.written(grown.as_ref())
@@ -344,7 +344,7 @@ impl State for Filing {
 impl State for Writing {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, WritingAsks { index, grown }: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, WritingAsks { index, grown }: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let shown = self.shown;
         let written = index.and_then(|_index| grown.transpose()).map_err(Failure::Refused);
         Ended::new(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))

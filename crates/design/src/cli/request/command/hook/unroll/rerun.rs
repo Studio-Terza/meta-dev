@@ -2,7 +2,7 @@ use console_ports::Shown;
 use gh_ports::{
     Attempted, CheckName, ChecksList, PullFiles, PullHead, PullNumber, Repository, RunAttempt, RunList, Viewed,
 };
-use machine::{Edge, Ended, Read, Request, State};
+use machine::{Edge, Ended, Read, State};
 use machine_derive::{Asking, Next};
 
 use super::super::super::Ground;
@@ -132,7 +132,7 @@ impl Edge<Local> for Merge<'_> {
 impl State for Heading {
     type Next = Gate;
 
-    fn next(self, headed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, headed: Self::Answer) -> Gate {
         let Heading { merging, .. } = self;
         match headed {
             Ok(head) => Gate::Listing(Listing { runs: merging.origin.runs(head.head()), merging }),
@@ -144,7 +144,7 @@ impl State for Heading {
 impl State for Listing {
     type Next = Gate;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, listed: Self::Answer) -> Gate {
         let Listing { merging, .. } = self;
         match listed {
             Ok(runs) => Gate::attempts(&merging.origin.earlier(&runs), merging),
@@ -156,7 +156,7 @@ impl State for Listing {
 impl State for Attempting {
     type Next = Gate;
 
-    fn next(self, attempted: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, attempted: Self::Answer) -> Gate {
         let Attempting { rest, merging, .. } = self;
         match attempted.map(Attempted::gated) {
             Ok(Some(gate)) => Gate::denied(&MergeDenial::Rerun { pull: merging.pull, gate }),
@@ -169,7 +169,7 @@ impl State for Attempting {
 impl State for Viewing {
     type Next = Gate;
 
-    fn next(self, answered: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, answered: Self::Answer) -> Gate {
         let Viewing { merging, .. } = self;
         match answered {
             Ok(viewed) => Gate::Checking(Checking { checks: merging.origin.checks(merging.pull), merging, viewed }),
@@ -181,7 +181,7 @@ impl State for Viewing {
 impl State for Checking {
     type Next = Gate;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, listed: Self::Answer) -> Gate {
         let Checking { merging, viewed, .. } = self;
         match (listed, &merging.specs) {
             (Ok(checks), Some(folder)) => {
@@ -198,7 +198,7 @@ impl State for Checking {
 impl State for Reading {
     type Next = Gate;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Gate {
+    fn next(self, read: Self::Answer) -> Gate {
         let Reading { merging, barred, .. } = self;
         match (barred.judged(&Barred::specs(read)), &merging.queue) {
             (Judgment::Clear, _) => Gate::passed(),

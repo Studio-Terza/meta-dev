@@ -1,6 +1,6 @@
 use file_ports::Text;
 use invariants::Ignoring;
-use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written};
+use machine::{Commit, Driven, Edge, Lock, Patch, Read, Refusal, State, Unlock, Write, Written};
 use machine_derive::{Asking, Next};
 use toml_ports::Toml;
 
@@ -154,7 +154,7 @@ where
 {
     type Next = Rewriting<K>;
 
-    fn next(self, RereadingAsks { lock: locked, read }: <Self::Asks as Request>::Answer) -> Rewriting<K> {
+    fn next(self, RereadingAsks { lock: locked, read }: Self::Answer) -> Rewriting<K> {
         let Rereading { file, patch, then, .. } = self;
         let held = Locked::held(file, &locked);
         let emitted = match Queue::locked(locked, read) {
@@ -171,10 +171,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(
-        self,
-        RewritingAsks { write: wrote, unlock: unlocked, commits: committed }: <Self::Asks as Request>::Answer,
-    ) -> K::Next {
+    fn next(self, RewritingAsks { write: wrote, unlock: unlocked, commits: committed }: Self::Answer) -> K::Next {
         let Rewriting { patched, then, .. } = self;
         let released = wrote.into_iter().chain(unlocked).collect::<Result<Vec<Written>, Refusal>>();
         let _stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>().ignoring(Ignored::Unremembered);

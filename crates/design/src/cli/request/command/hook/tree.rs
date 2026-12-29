@@ -5,7 +5,7 @@ use std::ops::Not;
 use claude_ports::{Long, Prompt};
 use design_messages::Said;
 use invariants::Ignoring;
-use machine::{Boxed, Driven, Edge, Fanned, Request, State, Write, Written};
+use machine::{Boxed, Driven, Edge, Fanned, State, Write, Written};
 use machine_derive::{Asking, Next};
 use pipeline::Measure;
 use transcript_ports::Body;
@@ -136,7 +136,7 @@ where
 {
     type Next = Grown<K>;
 
-    fn next(self, built: <Self::Asks as Request>::Answer) -> Grown<K> {
+    fn next(self, built: Self::Answer) -> Grown<K> {
         let Building { planted, slice, grove, .. } = self;
         let halves = slice.split_at_checked(slice.len() / 2).filter(|(front, _back)| front.is_empty().not());
         match (&built, halves) {
@@ -180,10 +180,7 @@ where
 {
     type Next = Quoted<K>;
 
-    fn next(
-        self,
-        SeekingAsks { searching: searched, attaching: attached }: <Self::Asks as Request>::Answer,
-    ) -> Quoted<K> {
+    fn next(self, SeekingAsks { searching: searched, attaching: attached }: Self::Answer) -> Quoted<K> {
         let Seeking { seen, then, .. } = self;
         let Seen { tree, fresh, inquiry: Inquiry { asked, history, plot } } = &seen;
         let unread = Unread::heard(&searched).joined(attached.as_ref().map_or_default(Unread::heard));
@@ -210,7 +207,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, QuotingAsks { fanned, write: written }: <Self::Asks as Request>::Answer) -> K::Next {
+    fn next(self, QuotingAsks { fanned, write: written }: Self::Answer) -> K::Next {
         let Quoting { reading, unread, picks, then, .. } = self;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
         then.take(picks.shelving(reading.quoted(fanned), unread))

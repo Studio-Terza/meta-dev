@@ -7,7 +7,7 @@ use design_messages::{
     PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
 };
 use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
-use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, Request, State};
+use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, State};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use store_ports::Written;
@@ -150,7 +150,7 @@ impl Edge<&Ground> for Spending {
 impl State for Surveying {
     type Next = Surveyed;
 
-    fn next(self, SurveyingAsks { local, projects: listed }: <Self::Asks as Request>::Answer) -> Surveyed {
+    fn next(self, SurveyingAsks { local, projects: listed }: Self::Answer) -> Surveyed {
         let Surveying { workspace, home, budget, day, .. } = self;
         let configured = Local::heard(local);
         let then = Tallying { budget, day, specs: configured.specs(&home), origin: configured.origin(&home) };
@@ -192,7 +192,7 @@ impl Edge<Result<Tally, Failure>> for Tallying {
 impl State for Pulling {
     type Next = Recording;
 
-    fn next(self, PullingAsks { listed, runs }: <Self::Asks as Request>::Answer) -> Recording {
+    fn next(self, PullingAsks { listed, runs }: Self::Answer) -> Recording {
         let Pulling { budget, day, specs, .. } = self;
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
@@ -207,7 +207,7 @@ impl State for Pulling {
 impl State for Recording {
     type Next = Recorded;
 
-    fn next(self, committed: <Self::Asks as Request>::Answer) -> Recorded {
+    fn next(self, committed: Self::Answer) -> Recorded {
         let Recording { budget, day, specs, ran, .. } = self;
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
@@ -228,10 +228,7 @@ impl State for Recording {
 impl State for Querying {
     type Next = Queried;
 
-    fn next(
-        self,
-        QueryingAsks { calls, tools, branchings, pulls, details }: <Self::Asks as Request>::Answer,
-    ) -> Queried {
+    fn next(self, QueryingAsks { calls, tools, branchings, pulls, details }: Self::Answer) -> Queried {
         let Querying { budget, specs, ran, .. } = self;
         let fetched = calls.and_then(|called| {
             let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
@@ -252,7 +249,7 @@ impl State for Querying {
 impl State for Valuing {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, read: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let Spent { budget, calls, tools, worktrees, runs } = self.spent;
         let ledger = Ledger::of(budget, &calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();

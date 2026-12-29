@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use machine::{Edge, Ended, Read, Request, State};
+use machine::{Edge, Ended, Read, State};
 use machine_derive::Asking;
 use toml_ports::Toml;
 
@@ -35,7 +35,7 @@ impl Edge<&Ground> for Found {
 impl State for Reading {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, read: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let typed = read
             .map_err(Failure::Unfound)
             .and_then(|text| Toml::read::<Findings>(text.read()).map_err(Failure::Unfindable));

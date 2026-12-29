@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Shown};
 use json_ports::Json;
-use machine::{Ended, File, FileOf, Request, State, Unparsed};
+use machine::{Ended, File, FileOf, State, Unparsed};
 use machine_derive::{Asking, Next};
 use pipeline::Pipeline;
 
@@ -101,7 +101,7 @@ impl Gathered {
 impl State for Kills {
     type Next = Followed;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, read: Self::Answer) -> Followed {
         let Kills { directory, gathered, .. } = self;
         let failure = match read {
             Ok(outcomes) => {
@@ -117,7 +117,7 @@ impl State for Kills {
 impl State for Logging {
     type Next = Followed;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, read: Self::Answer) -> Followed {
         let Logging { outcomes, gathered, .. } = self;
         match read.into_iter().collect::<Result<Vec<Log>, _>>().map_err(Failure::from) {
             Ok(logs) => {

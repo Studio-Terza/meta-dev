@@ -13,7 +13,7 @@ use gh_ports::{
 use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, Tip, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
-use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, Request, State, Written};
+use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use reconcile::{Attempt, Build, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
@@ -465,7 +465,7 @@ where
 impl State for Locating<'_> {
     type Next = Located<Telling>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Located<Telling> {
+    fn next(self, read: Self::Answer) -> Located<Telling> {
         let Locating { ground, persistence, .. } = self;
         Reconcile::new(Local::heard(read), Pass::from(persistence), Telling(persistence)).take(ground)
     }
@@ -477,7 +477,7 @@ where
 {
     type Next = Queued<K>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Queued<K> {
+    fn next(self, read: Self::Answer) -> Queued<K> {
         let Queueing { lock, reconciles, .. } = self;
         match Queue::heard(read) {
             Ok(queue) => Queued::Locking(Boxed::new(Reconciles { queue, ..reconciles }.locking(lock))),
@@ -492,7 +492,7 @@ where
 {
     type Next = Seized<K>;
 
-    fn next(self, locked: <Self::Asks as Request>::Answer) -> Seized<K> {
+    fn next(self, locked: Self::Answer) -> Seized<K> {
         let Locking { lock, observing } = self;
         let Observing { reconciles, .. } = observing;
         match locked {
@@ -514,10 +514,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(
-        self,
-        ObservingAsks { pulls: opened, main, installed, closed, worktrees }: <Self::Asks as Request>::Answer,
-    ) -> Judged<K> {
+    fn next(self, ObservingAsks { pulls: opened, main, installed, closed, worktrees }: Self::Answer) -> Judged<K> {
         let seen = self.reconciles.seen(main);
         let Ok(open) = opened else { return Judged::Done(seen.ending.ended(Err(Failure::Unobserved))) };
         let built = installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head);
@@ -545,7 +542,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(self, ComparingAsks { runs: ran, behind: compared }: <Self::Asks as Request>::Answer) -> Judged<K> {
+    fn next(self, ComparingAsks { runs: ran, behind: compared }: Self::Answer) -> Judged<K> {
         let Comparing { reconciles, planned, open: opened, .. } = self;
         let Ok(listed) = ran else { return Judged::Done(reconciles.ending.ended(Err(Failure::Unobserved))) };
         let runs: Runs = listed.iter().filter_map(Reconciling::run).collect();
@@ -567,10 +564,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(
-        self,
-        ViewingAsks { views: viewed, checks: listed, diffs, fetch: _fetched }: <Self::Asks as Request>::Answer,
-    ) -> Judged<K> {
+    fn next(self, ViewingAsks { views: viewed, checks: listed, diffs, fetch: _fetched }: Self::Answer) -> Judged<K> {
         let Viewing { reconciles, planned, folder, .. } = self;
         let merging = planned.merging();
         let diffed: Vec<Diffed> = merging.iter().zip(diffs).map(|(pull, diff)| Diffed::new(*pull, diff)).collect();
@@ -602,7 +596,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(self, ReadingAsks { specs: read, blames: blamed }: <Self::Asks as Request>::Answer) -> Judged<K> {
+    fn next(self, ReadingAsks { specs: read, blames: blamed }: Self::Answer) -> Judged<K> {
         let Reading { reconciles, planned, barred, measuring, .. } = self;
         let specs = Barred::specs(read);
         let traced = measuring.traced(blamed);
@@ -621,7 +615,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(self, logged: <Self::Asks as Request>::Answer) -> Judged<K> {
+    fn next(self, logged: Self::Answer) -> Judged<K> {
         let Logging { traced, reconciles, planned, barred, specs, .. } = self;
         let escalations = reconciles.escalations.churning(traced.churned(logged));
         Reconciles { escalations, ..reconciles }.judging(planned, &barred, &specs)
@@ -634,10 +628,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(
-        self,
-        MovingAsks { cancels: cancelled, updates: updated, merges: merged }: <Self::Asks as Request>::Answer,
-    ) -> Judged<K> {
+    fn next(self, MovingAsks { cancels: cancelled, updates: updated, merges: merged }: Self::Answer) -> Judged<K> {
         let Moving { reconciles, planned, .. } = self;
         reconciles.advanced(planned.heard(Heard::Moved { cancelled, updated, merged }))
     }
@@ -649,7 +640,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(self, dispatched: <Self::Asks as Request>::Answer) -> Judged<K> {
+    fn next(self, dispatched: Self::Answer) -> Judged<K> {
         let Dispatching { reconciles, planned, .. } = self;
         reconciles.advanced(planned.heard(Heard::Dispatched(dispatched)))
     }
@@ -661,7 +652,7 @@ where
 {
     type Next = Deleting<K>;
 
-    fn next(self, removed: <Self::Asks as Request>::Answer) -> Deleting<K> {
+    fn next(self, removed: Self::Answer) -> Deleting<K> {
         let Removing { reconciles, planned, .. } = self;
         let deletions = planned.deletions(&reconciles.origin, &removed);
         Deleting { deletions, reconciles, planned, removed }
@@ -674,7 +665,7 @@ where
 {
     type Next = Judged<K>;
 
-    fn next(self, deleted: <Self::Asks as Request>::Answer) -> Judged<K> {
+    fn next(self, deleted: Self::Answer) -> Judged<K> {
         let Deleting { reconciles, planned, removed, .. } = self;
         let released = removed
             .into_iter()

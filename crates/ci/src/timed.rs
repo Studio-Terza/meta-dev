@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Argument};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Boxed, Ended, Exit, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
+use machine::{Boxed, Ended, Exit, File, FileOf, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use pipeline::{Measure, Verdict};
@@ -102,7 +102,7 @@ impl Timed {
 impl State for Timed {
     type Next = Step<Spawning, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Spawning, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Spawning, Result<Answer, Failure>> {
         let limited = read.map_err(Failure::from).and_then(|limits| {
             limits.stage(&self.stage).cloned().ok_or_else(|| Failure::Unlimited(self.stage.clone()))
         });
@@ -116,7 +116,7 @@ impl State for Timed {
 impl State for Spawning {
     type Next = Finished;
 
-    fn next(self, ran: <Self::Asks as Request>::Answer) -> Finished {
+    fn next(self, ran: Self::Answer) -> Finished {
         let Spawning { timed, limit, .. } = self;
         match (ran, timed.since.clone()) {
             (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted { program: timed.program, said }))),
@@ -132,7 +132,7 @@ impl State for Spawning {
 impl State for Marking {
     type Next = Ended<Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Ended<Result<Answer, Failure>> {
         let Marking { mark, timed, limit, spawned } = self;
         let spent = match read {
             Ok(seconds) => Wall::from_seconds(*seconds.inner())

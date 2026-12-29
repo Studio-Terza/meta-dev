@@ -1,5 +1,5 @@
 use design_messages::{OwnerHistory, Said};
-use machine::{Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
+use machine::{Boxed, Edge, Ended, Fetch, Make, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::{Guarded, Wrapping};
 use transcript_ports::Instant;
@@ -76,7 +76,7 @@ pub struct Writing {
 impl State for Gathering {
     type Next = Planting;
 
-    fn next(self, GatheringAsks { owners, scratch: made }: <Self::Asks as Request>::Answer) -> Planting {
+    fn next(self, GatheringAsks { owners, scratch: made }: Self::Answer) -> Planting {
         let Gathering { plot, rooting, .. } = self;
         match (owners.map_err(Failure::Refused).and_then(|read| rooting.rooted(read)), made) {
             (Ok(history), Ok(_made)) => {
@@ -92,7 +92,7 @@ impl State for Gathering {
 impl State for Writing {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, written: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, written: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let shown = self.census.shown();
         Ended::new(written.map_err(Failure::Refused).map(|_written| Uttered::new(shown, Ok(Outcome::Planted))))
     }

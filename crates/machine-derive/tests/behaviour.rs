@@ -7,8 +7,8 @@ use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Answerer, Asked, Asking, Driven, Edge, Ended, Exhausted, File, Keyed, Patch, Read, Refusal,
-    Request, State, Tape,
+    Absent, Answered, Answerer, Asked, Driven, Edge, Ended, Exhausted, File, Keyed, Patch, Read, Refusal, Request,
+    State, Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
 use newtype::{Newtype, Wrapping};
@@ -109,7 +109,7 @@ impl From<&Shut> for Named {
 impl State for Reading {
     type Next = Stepped;
 
-    fn next(self, held: <Self::Asks as Request>::Answer) -> Stepped {
+    fn next(self, held: Self::Answer) -> Stepped {
         match held {
             Ok(read) => Stepped::Read(Boxed { held: Ok(read), file: self.file }),
             Err(refused) => Stepped::Ended(Ended::new(Err(refused))),
@@ -120,7 +120,7 @@ impl State for Reading {
 impl State for Boxed {
     type Next = Ended<Result<Text, Refusal>>;
 
-    fn next(self, _again: <Self::Asks as Request>::Answer) -> Ended<Result<Text, Refusal>> {
+    fn next(self, _again: Self::Answer) -> Ended<Result<Text, Refusal>> {
         Ended::new(self.held)
     }
 }
@@ -128,7 +128,7 @@ impl State for Boxed {
 impl State for Paired {
     type Next = Ended<Vec<Result<Text, Refusal>>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Self::Next {
+    fn next(self, read: Self::Answer) -> Self::Next {
         let PairedAsks { first, second } = read;
         Ended::new([first].into_iter().chain(second).collect())
     }
@@ -186,7 +186,7 @@ fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
 
 #[test]
 fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_answer() {
-    let asked = Said::at().map(|now| Said::reading().asks().asked(now));
+    let asked = Said::at().map(|now| Said::reading().asked(now));
     let line = Text::new(String::from("a line"));
     let played = Said::played(Said::reading(), &[Said::read(&line), Said::read(&line)]);
     let refused = Said::played(Said::reading(), &[Answered::Filed(Err(Refusal::Missing))]);

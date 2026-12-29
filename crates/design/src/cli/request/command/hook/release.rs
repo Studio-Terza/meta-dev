@@ -3,7 +3,7 @@ mod follow;
 
 use console_ports::Shown;
 use gh_ports::PullNumber;
-use machine::{Boxed, Edge, Ended, Read, Request, State};
+use machine::{Boxed, Edge, Ended, Read, State};
 use machine_derive::{Asking, Next};
 
 use super::super::Ground;
@@ -141,7 +141,7 @@ pub struct Opening<'ground> {
 impl State for Rereading<'_> {
     type Next = Ended<Result<Reply, Failure>>;
 
-    fn next(self, RereadingAsks { local, edited }: <Self::Asks as Request>::Answer) -> Ended<Result<Reply, Failure>> {
+    fn next(self, RereadingAsks { local, edited }: Self::Answer) -> Ended<Result<Reply, Failure>> {
         let Rereading { ground, path, .. } = self;
         let reread = edited.unwrap_or_else(|| local.clone());
         Ended::new(Ok(match ground.typed(&path, &Local::heard(local)).map(|typed| (typed, typed.reread(reread))) {
@@ -158,7 +158,7 @@ impl State for Rereading<'_> {
 impl<'ground> State for Opening<'ground> {
     type Next = Pushing<Merging<'ground>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Pushing<Merging<'ground>> {
+    fn next(self, read: Self::Answer) -> Pushing<Merging<'ground>> {
         let Opening { places, ground, pull, .. } = self;
         let merged = Some(Merged { pull, local: Local::heard(read) });
         Pushes::new(places, Merging { ground, merged }).take(Respelled::default())

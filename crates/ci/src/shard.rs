@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use console_ports::{Answer, Argument};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Asking, Ended, Exit, File, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
+use machine::{Ended, Exit, File, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 
@@ -94,7 +94,7 @@ impl Shard {
     const CAUGHT: &'static str = "mutants.out/caught.txt";
     const BORNE: &'static str = "mutants: the shard ran";
 
-    fn opened(self, read: <<Shard as Asking>::Asks as Request>::Answer) -> Result<Followed, Failure> {
+    fn opened(self, read: <Shard as Request>::Answer) -> Result<Followed, Failure> {
         let ShardAsks { shards: planned, carried: copied } = read;
         let shards = planned?;
         let scopes = shards.scopes(self.held).ok_or(Failure::Unplanned(self.held))?;
@@ -158,7 +158,7 @@ impl Shard {
 impl State for Shard {
     type Next = Followed;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, read: Self::Answer) -> Followed {
         match self.opened(read) {
             Ok(followed) => followed,
             Err(failure) => Followed::Ended(Ended::new(Err(failure))),
@@ -169,7 +169,7 @@ impl State for Shard {
 impl State for Making {
     type Next = Followed;
 
-    fn next(self, made: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, made: Self::Answer) -> Followed {
         let Making { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         let caught = FileOf::from(File::new(shard.under(&done).join(Shard::CAUGHT)));
@@ -184,7 +184,7 @@ impl State for Making {
 impl State for Filing {
     type Next = Followed;
 
-    fn next(self, written: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, written: Self::Answer) -> Followed {
         let Filing { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match written {
@@ -200,7 +200,7 @@ impl State for Filing {
 impl State for Mutating {
     type Next = Followed;
 
-    fn next(self, ran: <Self::Asks as Request>::Answer) -> Followed {
+    fn next(self, ran: Self::Answer) -> Followed {
         let Mutating { running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
         match ran {

@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use console_ports::{Answer, Argument};
 use github_ports::{Annotation, Level, Message, StepOutput};
-use machine::{Asking, Ended, FileOf, Request, State, Step, Write, Written};
+use machine::{Ended, FileOf, Request, State, Step, Write, Written};
 use machine_derive::Asking;
 use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
@@ -47,7 +47,7 @@ impl TryFrom<&[Argument]> for Sweep {
 impl Sweep {
     const SWEPT: &'static str = "mutants: every one of the workspace swept";
 
-    fn swept(self, listed: <<Sweep as Asking>::Asks as Request>::Answer) -> Result<Filing, Failure> {
+    fn swept(self, listed: <Sweep as Request>::Answer) -> Result<Filing, Failure> {
         let workspace = Mutants::total(listed.into_iter().collect::<Result<Vec<Mutants>, _>>()?);
         let shards = Shards::planned(&workspace, self.count);
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.tally().inner(), shards.tally().inner());
@@ -63,7 +63,7 @@ impl Sweep {
 impl State for Sweep {
     type Next = Step<Filing, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Filing, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Filing, Result<Answer, Failure>> {
         match self.swept(read) {
             Ok(filing) => Step::Next(filing),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
@@ -74,7 +74,7 @@ impl State for Sweep {
 impl State for Filing {
     type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn next(self, written: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+    fn next(self, written: Self::Answer) -> Step<Writing, Result<Answer, Failure>> {
         let Filing { write, writing } = self;
         match written {
             Ok(Written) => Step::Next(writing),

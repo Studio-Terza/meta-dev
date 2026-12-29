@@ -4,7 +4,7 @@ use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
-use machine::{Boxed, Driven, Edge, Make, Request, State};
+use machine::{Boxed, Driven, Edge, Make, State};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 
@@ -176,7 +176,7 @@ where
 {
     type Next = Fetched<K>;
 
-    fn next(self, BegunAsks { scratch: made, fetch: fetched }: <Self::Asks as Request>::Answer) -> Fetched<K> {
+    fn next(self, BegunAsks { scratch: made, fetch: fetched }: Self::Answer) -> Fetched<K> {
         let steps = self.steps;
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Site::ran(fetched, InstallStep::Fetch)) {
@@ -195,7 +195,7 @@ where
 {
     type Next = Added<K>;
 
-    fn next(self, added: <Self::Asks as Request>::Answer) -> Added<K> {
+    fn next(self, added: Self::Answer) -> Added<K> {
         let steps = self.steps;
         match Site::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
@@ -213,7 +213,7 @@ where
 {
     type Next = Cleaning<K>;
 
-    fn next(self, built: <Self::Asks as Request>::Answer) -> Cleaning<K> {
+    fn next(self, built: Self::Answer) -> Cleaning<K> {
         let steps = self.steps;
         let removal = steps.reconciles.origin.removing(&steps.reconciles.site.checkout(steps.head));
         Cleaning { removal, built: Site::ran(built, InstallStep::Build), steps }
@@ -226,7 +226,7 @@ where
 {
     type Next = Cleaned<K>;
 
-    fn next(self, removed: <Self::Asks as Request>::Answer) -> Cleaned<K> {
+    fn next(self, removed: Self::Answer) -> Cleaned<K> {
         let Cleaning { built, steps, .. } = self;
         match built.and(Site::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
@@ -244,7 +244,7 @@ where
 {
     type Next = Unlocking<K>;
 
-    fn next(self, hooked: <Self::Asks as Request>::Answer) -> Unlocking<K> {
+    fn next(self, hooked: Self::Answer) -> Unlocking<K> {
         self.steps.ended(Site::ran(hooked, InstallStep::Hooks).map(|_printed| Installed))
     }
 }

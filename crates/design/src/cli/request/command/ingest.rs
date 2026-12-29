@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
 use file_ports::Size;
 use json_derive::Ours;
-use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, Request, State};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, State};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
@@ -206,7 +206,7 @@ where
 {
     type Next = Descending<K>;
 
-    fn next(self, ListingAsks { cursors, transcripts: listed }: <Self::Asks as Request>::Answer) -> Descending<K> {
+    fn next(self, ListingAsks { cursors, transcripts: listed }: Self::Answer) -> Descending<K> {
         let Listing { reaches, ingest, .. } = self;
         let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
         let found: Result<(Cursors, Vec<Resumed>, Vec<List>), Failure> = resumed.and_then(|known| {
@@ -239,7 +239,7 @@ where
 {
     type Next = Reading<K>;
 
-    fn next(self, listed: <Self::Asks as Request>::Answer) -> Reading<K> {
+    fn next(self, listed: Self::Answer) -> Reading<K> {
         let Descending { known, sessions, ingest, .. } = self;
         let nested = listed
             .into_iter()
@@ -276,7 +276,7 @@ where
 {
     type Next = Committing<K>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Committing<K> {
+    fn next(self, read: Self::Answer) -> Committing<K> {
         let Reading { sessions, rest, held, ingest, .. } = self;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { session, cursor: start, reach, .. }, bytes)| {
@@ -314,7 +314,7 @@ where
 {
     type Next = Chunked<K>;
 
-    fn next(self, committed: <Self::Asks as Request>::Answer) -> Chunked<K> {
+    fn next(self, committed: Self::Answer) -> Chunked<K> {
         let Committing { tally, rest, ingest, .. } = self;
         let written = committed.into_iter().collect::<Result<Vec<Written>, Refusal>>().map_err(Failure::Refused);
         let summed = written.and_then(|counts| {

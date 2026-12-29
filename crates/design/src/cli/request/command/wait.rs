@@ -4,7 +4,7 @@ use console_ports::Shown;
 use file_ports::Size;
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
+use machine::{Edge, Ended, Refusal, Say, State, Tail, Tailed};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
@@ -134,7 +134,7 @@ impl Watch {
 impl State for Telling {
     type Next = Pausing;
 
-    fn next(self, now: <Self::Asks as Request>::Answer) -> Pausing {
+    fn next(self, now: Self::Answer) -> Pausing {
         let Telling { pause, tails, watch, .. } = self;
         let told = Watch { told: now.after(Elapsed::from(watch.watching.progress)), ..watch };
         Pausing { pause, tails, watch: told }
@@ -144,7 +144,7 @@ impl State for Telling {
 impl State for Pausing {
     type Next = Watched;
 
-    fn next(self, PausingAsks { pause: now, tails: read }: <Self::Asks as Request>::Answer) -> Watched {
+    fn next(self, PausingAsks { pause: now, tails: read }: Self::Answer) -> Watched {
         let watch = self.watch;
         let due = |heard: Result<Tailed, Refusal>| match heard {
             Ok(tailed) => tailed.due(watch.watching.progress),

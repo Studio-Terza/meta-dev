@@ -8,7 +8,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::Json;
-use machine::{Asking, Ended, FileOf, Request, State};
+use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use newtype::Newtype;
 use pipeline::{Measure, Stepping, Verdict, Walk};
@@ -86,13 +86,13 @@ impl Grammar for Timings {
 impl State for Budgets {
     type Next = Ended<Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Ended<Result<Answer, Failure>> {
         Ended::new(Budgets::budgeted(read))
     }
 }
 
 impl Budgets {
-    fn budgeted(read: <<Budgets as Asking>::Asks as Request>::Answer) -> Result<Answer, Failure> {
+    fn budgeted(read: <Budgets as Request>::Answer) -> Result<Answer, Failure> {
         let BudgetsAsks { limits: limited, metadata, timings } = read;
         let limits = limited?;
         let members = metadata?.members();

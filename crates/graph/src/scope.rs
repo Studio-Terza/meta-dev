@@ -3,7 +3,7 @@ use std::fmt;
 
 use rustdoc_types::{
     AssocItemConstraintKind, Crate, Function, GenericArg, GenericArgs, GenericBound, GenericParamDefKind, Generics, Id,
-    Item, ItemEnum, Path, Term, Type, WherePredicate,
+    Item, ItemEnum, Path, Struct, StructKind, Term, Type, Variant, VariantKind, WherePredicate,
 };
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -12,6 +12,8 @@ pub(crate) struct Signature<'doc> {
     owners: BTreeSet<&'doc [String]>,
     from: BTreeSet<&'doc [String]>,
     output: BTreeSet<&'doc [String]>,
+    alone: BTreeSet<&'doc [String]>,
+    at: String,
 }
 
 impl fmt::Display for Signature<'_> {
@@ -28,6 +30,13 @@ impl<'doc> Signature<'doc> {
     pub(crate) fn joins(&self) -> impl Iterator<Item = [&'doc [String]; 2]> {
         let pairs = self.from.iter().flat_map(|from| self.output.iter().map(move |output| [*from, *output]));
         pairs.filter(|[from, output]| from != output)
+    }
+
+    pub(crate) fn gives(&self, holds: &BTreeSet<[&'doc [String]; 2]>) -> impl Iterator<Item = String> {
+        let pairs = self.owners.iter().flat_map(|own| self.alone.iter().map(move |part| [*own, *part]));
+        pairs.filter(|pair| holds.contains(pair)).map(|[own, part]| {
+            format!("{}: {}::{} gives out {}, which it holds\n", self.at, own.join("::"), self.name, part.join("::"))
+        })
     }
 }
 
@@ -161,15 +170,39 @@ impl<'doc> Scope<'doc> {
 
     pub(crate) fn signatures(&self, owners: &BTreeSet<&'doc [String]>) -> Vec<Signature<'doc>> {
         let functions = self.own().filter_map(|item| match &item.inner {
-            ItemEnum::Function(function) => Some(self.signature(item.name.as_deref()?, function, owners)),
+            ItemEnum::Function(function) => {
+                let spanned = item.span.as_ref();
+                let at = spanned.map(|span| format!("{}:{}", span.filename.display(), span.begin.0));
+                Some(self.signature(item.name.as_deref()?, at.unwrap_or_default(), function, owners))
+            }
             _ => None,
         });
         functions.collect()
     }
 
+    pub(crate) fn parts(&self, item: &'doc Item) -> BTreeSet<&'doc [String]> {
+        let found = |ids: &[Id]| ids.iter().filter_map(|id| self.doc.index.get(id)).collect::<Vec<&'doc Item>>();
+        let nested: Vec<&'doc Item> = match &item.inner {
+            ItemEnum::Struct(Struct { kind: StructKind::Plain { fields, .. }, .. })
+            | ItemEnum::Variant(Variant { kind: VariantKind::Struct { fields, .. }, .. }) => found(fields),
+            ItemEnum::Struct(Struct { kind: StructKind::Tuple(fields), .. })
+            | ItemEnum::Variant(Variant { kind: VariantKind::Tuple(fields), .. }) => {
+                found(&fields.iter().flatten().copied().collect::<Vec<Id>>())
+            }
+            ItemEnum::Enum(chosen) => found(&chosen.variants),
+            _ => Vec::new(),
+        };
+        let deeper = nested.into_iter().flat_map(|each| self.parts(each));
+        match &item.inner {
+            ItemEnum::StructField(said) => self.names(said, 0),
+            _ => deeper.collect(),
+        }
+    }
+
     fn signature(
         &self,
         name: &'doc str,
+        at: String,
         function: &'doc Function,
         owners: &BTreeSet<&'doc [String]>,
     ) -> Signature<'doc> {
@@ -179,6 +212,11 @@ impl<'doc> Scope<'doc> {
             Some((first, _)) if first == Scope::RECEIVER => owners.clone(),
             _ => here.every(function.sig.inputs.iter().map(|(_, taken)| taken), 0),
         };
-        Signature { name, owners: owners.clone(), from, output: here.every(&function.sig.output, 0) }
+        let output = here.every(&function.sig.output, 0);
+        let alone = match function.sig.inputs.as_slice() {
+            [(only, _)] if only == Scope::RECEIVER => output.clone(),
+            _ => BTreeSet::new(),
+        };
+        Signature { name, owners: owners.clone(), from, output, alone, at }
     }
 }

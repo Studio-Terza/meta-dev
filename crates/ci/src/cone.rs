@@ -10,7 +10,7 @@ use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
-use machine::{Asking, Ended, FileOf, Request, State, Step};
+use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::{Guarded, Newtype, Wrapping};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -122,7 +122,7 @@ struct Depth(usize);
 impl State for Cone {
     type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
@@ -133,7 +133,7 @@ impl State for Cone {
 impl Cone {
     const CRATES: &'static str = "crates";
 
-    fn judged(self, read: <<Cone as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+    fn judged(self, read: <Cone as Request>::Answer) -> Result<Writing, Failure> {
         let ConeAsks { base, head, changed } = read;
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);

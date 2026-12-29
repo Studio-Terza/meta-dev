@@ -4,7 +4,7 @@ mod slice;
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::Location;
-use machine::{Boxed, Edge, Ended, Fetch, Make, Read, Request, State};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Read, State};
 use machine_derive::{Asking, Next};
 use newtype::{Guarded, Newtype};
 use toml_ports::Toml;
@@ -127,7 +127,7 @@ pub struct Judging {
 impl State for Gathering {
     type Next = Scoring;
 
-    fn next(self, GatheringAsks { log, owners, scratch: made, planted }: <Self::Asks as Request>::Answer) -> Scoring {
+    fn next(self, GatheringAsks { log, owners, scratch: made, planted }: Self::Answer) -> Scoring {
         let plot = self.plot;
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
@@ -150,7 +150,7 @@ impl State for Gathering {
 impl State for Checking {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, record: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, record: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
@@ -180,7 +180,7 @@ impl Run {
 impl State for Seeing {
     type Next = Scoring;
 
-    fn next(self, planted: <Self::Asks as Request>::Answer) -> Scoring {
+    fn next(self, planted: Self::Answer) -> Scoring {
         let pending = self.pending;
         let among = pending.stop.before(&pending.run.history);
         let inquiry = Inquiry::new(pending.stop.said(), among, pending.run.plot.clone());
@@ -210,7 +210,7 @@ impl Pending {
 impl State for Judging {
     type Next = Scoring;
 
-    fn next(self, judge: <Self::Asks as Request>::Answer) -> Scoring {
+    fn next(self, judge: Self::Answer) -> Scoring {
         let Judging { answers, pending, .. } = self;
         let unread = Unread::heard(&judge);
         let bearing = judge.ignoring(Ignored::Unreplied).map(|listed| answers.bearing(listed));

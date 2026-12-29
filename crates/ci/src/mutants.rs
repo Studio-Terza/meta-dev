@@ -10,7 +10,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
-use machine::{Asking, Ended, FileOf, Request, State, Step};
+use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::{Guarded, Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -167,7 +167,7 @@ struct Planned<'plan> {
 impl State for Plan {
     type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+    fn next(self, read: Self::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
@@ -198,7 +198,7 @@ impl TryFrom<&[Argument]> for Plan {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    fn judged(self, read: <<Plan as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+    fn judged(self, read: <Plan as Request>::Answer) -> Result<Writing, Failure> {
         let PlanAsks { workspace: listed, diff, changed: rows, base, head } = read;
         let (workspace, Mutants(within)) = (listed?, diff?);
         let (before, metadata, numstat) = (base?, head?, rows?);

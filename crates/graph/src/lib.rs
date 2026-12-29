@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use petgraph::algo::tarjan_scc;
 use petgraph::graphmap::DiGraphMap;
-use rustdoc_types::{Crate, Item, ItemEnum, ItemKind};
+use rustdoc_types::{Crate, Enum, Item, ItemEnum, ItemKind, Struct};
 
 use scope::{Scope, Signature};
 
@@ -13,12 +13,14 @@ pub struct Graph<'doc> {
     nodes: BTreeMap<&'doc [String], ItemKind>,
     signatures: Vec<Signature<'doc>>,
     has: BTreeSet<[&'doc [String]; 2]>,
+    holds: BTreeSet<[&'doc [String]; 2]>,
 }
 
 #[derive(Debug, Default)]
 struct Stated<'doc> {
     signatures: Vec<Signature<'doc>>,
     has: Vec<[&'doc [String]; 2]>,
+    holds: Vec<[&'doc [String]; 2]>,
 }
 
 impl<'doc> Graph<'doc> {
@@ -29,12 +31,21 @@ impl<'doc> Graph<'doc> {
         let items = || docs.iter().flat_map(|doc| doc.index.values().map(move |item| (Scope::of(doc), item)));
         let kinds = [ItemKind::Struct, ItemKind::Enum, ItemKind::Trait];
         let kinded = items().filter(|(_, item)| kinds.contains(&item.inner.item_kind()));
-        let nodes = kinded.filter_map(|(scope, item)| Some((scope.path(item.id)?, item.inner.item_kind()))).collect();
+        let nodes: BTreeMap<_, _> =
+            kinded.filter_map(|(scope, item)| Some((scope.path(item.id)?, item.inner.item_kind()))).collect();
         let stated: Vec<Stated<'_>> = items().map(|(scope, item)| Stated::of(&scope, item)).collect();
         let has = stated.iter().flat_map(|each| each.has.iter().copied()).collect();
+        let held = stated.iter().flat_map(|each| each.holds.iter().copied());
+        let typed = |part: &[String]| nodes.get(part).is_some_and(|kind| *kind != ItemKind::Trait);
+        let holds = held.filter(|[_, part]| typed(part)).collect();
         let mut signatures: Vec<Signature<'_>> = stated.into_iter().flat_map(|each| each.signatures).collect();
         signatures.sort_unstable();
-        Graph { nodes, signatures, has }
+        Graph { nodes, signatures, has, holds }
+    }
+
+    #[must_use]
+    pub fn getters(&self) -> BTreeSet<String> {
+        self.signatures.iter().flat_map(|signature| signature.gives(&self.holds)).collect()
     }
 
     fn arrows(&self) -> DiGraphMap<&[String], &Signature<'doc>> {
@@ -93,14 +104,22 @@ impl<'doc> Stated<'doc> {
                 Stated {
                     signatures: scope.within(&declared.items, &declared.generics, me.clone()).signatures(&me),
                     has,
+                    holds: Vec::new(),
                 }
+            }
+            ItemEnum::Struct(Struct { generics, .. }) | ItemEnum::Enum(Enum { generics, .. }) => {
+                let me: BTreeSet<_> = scope.path(item.id).into_iter().collect();
+                let parts = scope.within(&[], generics, me.clone()).parts(item);
+                let holds = me.iter().flat_map(|own| parts.iter().map(move |part| [*own, *part])).collect();
+                Stated { holds, ..Stated::default() }
             }
             ItemEnum::Impl(written) if !written.is_synthetic && written.blanket_impl.is_none() => {
                 let me = scope.within(&written.items, &written.generics, BTreeSet::new()).names(&written.for_, 0);
                 let bearer = scope.bearer(&written.for_).map_or_else(|| me.clone(), |own| BTreeSet::from([own]));
                 let worn = written.trait_.as_ref().and_then(|path| scope.path(path.id));
                 let has = bearer.iter().filter_map(|own| worn.map(|each| [*own, each])).collect();
-                Stated { signatures: scope.within(&written.items, &written.generics, me).signatures(&bearer), has }
+                let signatures = scope.within(&written.items, &written.generics, me).signatures(&bearer);
+                Stated { signatures, has, holds: Vec::new() }
             }
             _ => Stated::default(),
         }

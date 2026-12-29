@@ -1,7 +1,7 @@
 mod boundary;
 
 use claude_ports::Prompt;
-use machine::{Driven, Edge, Fanned, Request, State};
+use machine::{Driven, Edge, Fanned, State};
 use machine_derive::{Asking, Next};
 
 pub use boundary::{Answers, Asked, Heading, Picked, Reading, Shelf, Unread};
@@ -48,7 +48,7 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, fanned: <Self::Asks as Request>::Answer) -> K::Next {
+    fn next(self, fanned: Self::Answer) -> K::Next {
         self.then.take(self.reading.quoted(fanned))
     }
 }
