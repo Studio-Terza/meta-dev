@@ -1,4 +1,5 @@
 use json_derive::Ours;
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use toml_ports::{Placed, Toml};
 

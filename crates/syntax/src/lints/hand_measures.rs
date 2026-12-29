@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::Impl;
 use crate::source::Source;
@@ -18,7 +18,7 @@ impl HandMeasures {
 }
 
 impl Hooks for HandMeasures {
-    const READS: Nodes = Nodes::of(&[Node::Impl]);
+    const READS: &'static [Node] = &[Node::Impl];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let measured = item.implemented().and_then(|path| path.names().next_back());

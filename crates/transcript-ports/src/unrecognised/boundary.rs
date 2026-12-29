@@ -1,4 +1,5 @@
 use invariants::{invariant, invariants};
+use newtype::Guarded;
 
 use super::Unrecognised;
 use crate::Kind;

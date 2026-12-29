@@ -15,6 +15,7 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, Request, State, Written};
 use machine_derive::{Asking, Next};
+use newtype::Newtype;
 use reconcile::{Attempt, Build, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
 
 use super::super::Ground;

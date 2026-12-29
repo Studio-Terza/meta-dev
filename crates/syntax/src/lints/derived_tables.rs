@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pattern, PatternKind};
 
@@ -91,7 +91,7 @@ impl DerivedTables {
 }
 
 impl Hooks for DerivedTables {
-    const READS: Nodes = Nodes::of(&[Node::Expr, Node::Constant]);
+    const READS: &'static [Node] = &[Node::Expr, Node::Constant];
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let (variants, shape): (Option<Vec<Variant>>, &str) = match expr.kind() {

@@ -17,7 +17,7 @@ use machine::{
     Boxed, Commit, Edge, Ended, Fetch, List, Lock, Make, Read, Refusal, Request, Stat, State, Tail, Write, Written,
 };
 use machine_derive::{Asking, Next};
-use newtype::{Enumerated, Wrapping};
+use newtype::{Enumerated, Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, Uuid};
@@ -352,7 +352,7 @@ impl Settings {
         }
     }
 
-    const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
+    fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
         match event {
             HookEvent::Stop => &[None],
             HookEvent::PreToolUse => &[Some(Tool::Bash)],
@@ -371,7 +371,7 @@ impl Settings {
         }
     }
 
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
+    fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
         Seconds(match event {
             HookEvent::Stop => 3600,
             HookEvent::PreToolUse => 30,
@@ -581,9 +581,9 @@ impl<'ground> State for Gathering<'ground> {
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.or(last);
                 let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
-                let plot = Plot::live(ground);
+                let (plot, aging) = (Plot::live(ground), ground.config().tasks());
                 Gathered::Tailing(Boxed::new(Tailing {
-                    tails: outputs.iter().flatten().map(Output::tail).collect(),
+                    tails: outputs.iter().flatten().map(|output: &Output| output.tail(aging)).collect(),
                     overruns: Fetch::new(Overruns),
                     scratch: plot.make(),
                     tree: plot.read(),
@@ -608,10 +608,11 @@ impl<'ground> State for Tailing<'ground> {
         let Tailing { plot, outputs, stopped, stop, .. } = self;
         let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
         let tasks = outputs.map(|listed| {
+            let aging = stop.ground.config().tasks();
             let read = listed
                 .into_iter()
                 .zip(tails)
-                .filter_map(|(output, tail)| Task::new(output, &tail.ignoring(Ignored::Untasked)?));
+                .filter_map(|(output, tail)| Task::new(output, &tail.ignoring(Ignored::Untasked)?, aging));
             read.collect::<Tasks>().unstopped(&stopped)
         });
         let fresh: Vec<Body> =

@@ -5,6 +5,7 @@ use git_ports::{
 };
 use grammar::Grammar;
 use machine::{Answered, Asked, Request};
+use newtype::Newtype;
 use timer_ports::{Elapsed, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";

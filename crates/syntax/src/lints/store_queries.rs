@@ -3,7 +3,7 @@ use std::mem;
 
 use pipeline::Measure;
 
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
@@ -35,7 +35,7 @@ impl QueryFacts {
 }
 
 impl Hooks for StoreQueries {
-    const READS: Nodes = Nodes::of(&[Node::Struct]);
+    const READS: &'static [Node] = &[Node::Struct];
 
     fn structure(&mut self, item: Struct<'_>) -> Descent {
         let listed = item.attributes().named(StoreQueries::STATEMENT).filter_map(Attribute::listed);

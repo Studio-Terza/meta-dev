@@ -1,5 +1,6 @@
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
+use newtype::Newtype;
 
 use super::classified::Classified;
 use super::closing::Closing;

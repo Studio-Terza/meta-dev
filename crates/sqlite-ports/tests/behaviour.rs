@@ -10,6 +10,7 @@ use gh_ports::{CheckName, PullNumber};
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
+use newtype::{Guarded, Newtype};
 use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};

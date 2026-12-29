@@ -3,7 +3,7 @@ use pipeline::{Gathered, Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, Module};
 use crate::source::{Place, Source};
@@ -88,7 +88,7 @@ impl<'file> PublicApiTests<'file> {
 }
 
 impl Hooks for PublicApiTests<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Impl, Node::Function, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Module, Node::Impl, Node::Function];
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let walked = self.entered(module.attributes(), module.name().line());

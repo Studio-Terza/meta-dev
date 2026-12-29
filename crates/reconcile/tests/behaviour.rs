@@ -4,6 +4,7 @@ use std::process::ExitCode;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::{Branch, Checkout, Tip};
+use newtype::Newtype;
 use reconcile::{Attempt, Build, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step, Tried};
 use test_failure::{Drawn, Failed, Passed};
 use variant_ports::Enumerated;

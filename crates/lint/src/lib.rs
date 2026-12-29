@@ -8,7 +8,7 @@ use std::io::Write;
 use console_ports::Argument;
 use file_ports::{Files, Location};
 use invariants::Ignoring;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use syntax::{Half, Judged, Shown};
 
 use cache::{Cache, Drift};

@@ -2,7 +2,7 @@ use file_ports::{Naming, Size, Text};
 use grammar::Grammar;
 use invariants::Ignoring;
 use machine::{Tail, Tailed};
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
@@ -39,6 +39,13 @@ enum Grown {
     Lately,
     Quiet,
     Long,
+}
+
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aging {
+    quiet: Timeout,
+    gone: Timeout,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,14 +152,14 @@ impl Output {
         Some(Output { runner, path: path.clone(), name })
     }
 
-    pub fn tail(&self) -> Tail {
-        Tail::new(self.path.file(), self.runner.tail(), Task::GONE)
+    pub fn tail(&self, aging: Aging) -> Tail {
+        Tail::new(self.path.file(), self.runner.tail(), aging.gone)
     }
 }
 
-impl Grown {
-    fn of(tailed: &Tailed) -> Grown {
-        match (tailed.due(Task::QUIET), tailed.due(Task::GONE)) {
+impl Aging {
+    fn grown(self, tailed: &Tailed) -> Grown {
+        match (tailed.due(self.quiet), tailed.due(self.gone)) {
             (Due::Pending, Due::Pending | Due::Passed) => Grown::Lately,
             (Due::Passed, Due::Pending) => Grown::Quiet,
             (Due::Passed, Due::Passed) => Grown::Long,
@@ -162,12 +169,10 @@ impl Grown {
 
 impl Task {
     const TRAILERS: [&'static str; 2] = ["[exited with code", "[killed]"];
-    const QUIET: Timeout = Timeout::new(20 * 60);
-    const GONE: Timeout = Timeout::new(60 * 60);
 
-    pub fn new(Output { runner, name, .. }: Output, tailed: &Tailed) -> Option<Task> {
+    pub fn new(Output { runner, name, .. }: Output, tailed: &Tailed, aging: Aging) -> Option<Task> {
         let text = tailed.text().ignoring(Ignored::Untasked)?;
-        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(tailed)), name })
+        Some(Task { runner, status: runner.status(runner.ending(&text), aging.grown(tailed)), name })
     }
 }
 

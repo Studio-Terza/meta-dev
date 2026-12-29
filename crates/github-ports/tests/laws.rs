@@ -1,6 +1,7 @@
 use std::process::ExitCode;
 
 use github_ports::{Annotation, OutputName, OutputValue, StepOutput};
+use newtype::Guarded;
 use port_core::Protocol;
 use test_failure::{Drawn, Failed, Passed};
 

@@ -1,4 +1,4 @@
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Cursor, Instant, Offset, Record, SessionId, Uuid};

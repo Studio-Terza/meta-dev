@@ -3,7 +3,7 @@ use std::iter;
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Function, Held, Impl, Segment, Signature, Type, TypePath};
 use crate::source::Source;
@@ -80,7 +80,7 @@ impl BareOutcomes {
 }
 
 impl Hooks for BareOutcomes {
-    const READS: Nodes = Nodes::of(&[Node::Impl, Node::Function, Node::TypePath]);
+    const READS: &'static [Node] = &[Node::Impl, Node::Function, Node::TypePath];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         self.signed = Some(item.implemented().map_or(Signed::Ours, |_| Signed::Theirs));

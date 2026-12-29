@@ -1,3 +1,4 @@
+mod config;
 mod emit;
 mod finding;
 mod harness;
@@ -14,7 +15,7 @@ mod wait;
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
 use machine::{Answerer, Driven, Edge, Ended, Tape};
-use newtype::Enumerated;
+use newtype::{Enumerated, Guarded};
 use timer_ports::{Timeout, Wall};
 
 use super::persistence::Persistence;
@@ -23,6 +24,7 @@ use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
+pub use config::Config;
 use design_messages::Day;
 use finding::Found;
 use hook::Hooked;

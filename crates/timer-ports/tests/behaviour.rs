@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use grammar::Grammar;
+use newtype::Newtype;
 use pipeline::Measure;
 use port_core::{Calls, Run};
 use timer_ports::{Deadline, Due, Elapsed, Now, Pause, SystemClock, Timeout, Wall};

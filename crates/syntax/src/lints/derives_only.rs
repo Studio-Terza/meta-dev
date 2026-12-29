@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Function, Macro};
 
@@ -17,7 +17,7 @@ impl DerivesOnly {
 }
 
 impl Hooks for DerivesOnly {
-    const READS: Nodes = Nodes::of(&[Node::Function, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Function];
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();

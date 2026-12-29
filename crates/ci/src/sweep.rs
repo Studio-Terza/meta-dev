@@ -4,7 +4,7 @@ use console_ports::{Answer, Argument};
 use github_ports::{Annotation, Level, Message, StepOutput};
 use machine::{Asking, Ended, FileOf, Request, State, Step, Write, Written};
 use machine_derive::Asking;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 
 use crate::failure::Failure;

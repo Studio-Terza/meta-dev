@@ -10,7 +10,7 @@ use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Answerer, Asked};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use timer_ports::Wall;

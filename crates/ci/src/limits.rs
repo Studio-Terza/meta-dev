@@ -6,6 +6,7 @@ use github_ports::{Annotation, Level, Message};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::{Edges, Limit, Measure, Verdict};
 use timer_ports::Elapsed;

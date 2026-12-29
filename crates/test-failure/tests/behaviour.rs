@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
+use newtype::Newtype;
 use proptest::strategy::Strategy;
 use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Pattern, Runs, Text, Tree, Trials};
 

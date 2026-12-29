@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said};
 use machine::{Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Guarded, Wrapping};
 use transcript_ports::Instant;
 
 use super::super::Ground;

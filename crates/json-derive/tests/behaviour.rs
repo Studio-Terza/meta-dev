@@ -1,5 +1,6 @@
 use json_derive::{Foreign, Ours, Shaped};
 use json_ports::{Foreign, Json, JsonFailure, Ours, Provenance, Shaped};
+use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 
 #[derive(Newtype, Serialize, Shaped, Clone, Debug, PartialEq, Eq)]

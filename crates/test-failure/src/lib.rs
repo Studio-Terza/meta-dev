@@ -7,6 +7,7 @@ use console_ports::Shown;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::Decode;
+pub use newtype::Newtype;
 use newtype::Wrapping;
 use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
@@ -108,10 +109,10 @@ macro_rules! round_trips {
         $crate::Passed::parsed::<$spelled>(&$strategy)
     };
     (@ spelled $spelled:ty, $strategy:expr) => {
-        $crate::Passed::spelled::<$spelled>($crate::Pattern::new($strategy))
+        $crate::Passed::spelled::<$spelled>(<$crate::Pattern as $crate::Newtype>::new($strategy))
     };
     (@ read $spelled:ty, $strategy:expr) => {
-        $crate::Passed::read($crate::Pattern::new($strategy), |text: &$crate::Text| {
+        $crate::Passed::read(<$crate::Pattern as $crate::Newtype>::new($strategy), |text: &$crate::Text| {
             <$spelled as ::grammar::Grammar>::read(text.read()).map(|read| $crate::Text::new(read.to_string()))
         })
     };

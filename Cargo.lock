@@ -62,6 +62,7 @@ dependencies = [
  "gh-ports",
  "machine",
  "machine-derive",
+ "newtype",
  "timer-ports",
 ]
 
@@ -323,6 +324,7 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
+ "newtype",
  "plist",
  "serde",
  "thiserror",

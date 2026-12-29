@@ -6,7 +6,7 @@ use std::str::FromStr;
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location};

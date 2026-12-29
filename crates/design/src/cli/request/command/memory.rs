@@ -14,7 +14,7 @@ use json_derive::Foreign;
 use logos::Logos;
 use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
 use transcript_ports::{Body, Uuid};
 

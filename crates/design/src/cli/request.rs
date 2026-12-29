@@ -14,12 +14,13 @@ mod typed;
 mod words;
 
 use console_ports::{Argument, Variables};
+use grammar::Grammar;
 use timer_ports::Wall;
 
 use super::failure::Failure;
 pub(crate) use bars::{Barred, Judgment};
 pub(crate) use churn::{Diffed, Measuring, Traced};
-use command::Command;
+use command::{Command, Config};
 pub(crate) use findings::Findings;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
@@ -60,7 +61,8 @@ impl Request {
     }
 
     pub fn ground(&self, variables: Variables, now: Wall) -> Result<Ground, Failure> {
-        Ground::new(variables, now, self.workspace.as_ref(), self.harness.as_ref())
+        let config = Config::parsed(Config::WRITTEN).map_err(Failure::Unconfigured)?;
+        Ground::new(variables, now, config, self.workspace.as_ref(), self.harness.as_ref())
     }
 
     pub fn command(&self) -> Command {

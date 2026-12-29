@@ -6,6 +6,7 @@ use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
 use machine::{Driven, Edge, Request, State, Unlock, Written};
 use machine_derive::Asking;
+use newtype::Newtype;
 use reconcile::Step;
 
 use super::super::emit::Patched;

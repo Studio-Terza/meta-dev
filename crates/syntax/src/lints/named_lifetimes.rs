@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Lifetime, Macro};
 
@@ -16,7 +16,7 @@ impl NamedLifetimes {
 }
 
 impl Hooks for NamedLifetimes {
-    const READS: Nodes = Nodes::of(&[Node::Lifetime, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Lifetime];
 
     fn lifetime(&mut self, parameter: Lifetime<'_>) -> Descent {
         let name = parameter.name();

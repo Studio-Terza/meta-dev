@@ -4,6 +4,7 @@ use std::{fmt, iter};
 use design_messages::{Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};

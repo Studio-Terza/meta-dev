@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_ports::Grammar;
+use newtype::Newtype;
 use port_core::{Calls, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;

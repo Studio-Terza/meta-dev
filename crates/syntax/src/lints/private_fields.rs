@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Field, Macro, Visibility};
 
@@ -16,7 +16,7 @@ impl PrivateFields {
 }
 
 impl Hooks for PrivateFields {
-    const READS: Nodes = Nodes::of(&[Node::Field, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Field];
 
     fn field(&mut self, field: Field<'_>) -> Descent {
         let opened = match field.visibility() {

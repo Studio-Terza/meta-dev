@@ -1,4 +1,5 @@
 use json_derive::Ours;
+use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 use rusqlite::{Connection, Statement};
 use store_ports::StoreFailure;

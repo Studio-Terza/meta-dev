@@ -4,7 +4,7 @@ use std::iter;
 use pipeline::{Gathered, Measure};
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{
     Assign, Binary, Block, Constant, Constness, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro,
@@ -60,10 +60,9 @@ impl ExpressionFlow {
 }
 
 impl Hooks for ExpressionFlow {
-    const READS: Nodes = Nodes::of(&[
+    const READS: &'static [Node] = &[
         Node::Constant,
         Node::Function,
-        Node::Macro,
         Node::Block,
         Node::If,
         Node::Loop,
@@ -71,7 +70,7 @@ impl Hooks for ExpressionFlow {
         Node::Binary,
         Node::Local,
         Node::Expr,
-    ]);
+    ];
 
     fn constant(&mut self, _: Constant<'_>) -> Descent {
         Descent::Over

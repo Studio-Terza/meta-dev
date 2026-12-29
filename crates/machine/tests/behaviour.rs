@@ -11,7 +11,7 @@ use machine::{
     Keyed, List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock,
     Unparsed, Unstored, Word, Write, Written,
 };
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::{Calls, Run};

@@ -5,7 +5,7 @@ use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
 use file_ports::{Bytes, FileFailure, Files, Locked, Stamp};
 use invariants::{Ignoring, Unpoisoned};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write};

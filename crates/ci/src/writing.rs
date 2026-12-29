@@ -3,6 +3,7 @@ use std::fmt::Display;
 use console_ports::Answer;
 use machine::{Append, Ended, Refusal, Request, State, Step, Write, Written};
 use machine_derive::Asking;
+use newtype::Newtype;
 
 use crate::failure::Failure;
 use crate::named::Filed;

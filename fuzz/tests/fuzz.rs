@@ -7,6 +7,7 @@ use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use invariants::{Ignoring, ignored};
 use lint::{Holding, Lint, Root, Verdict};
+use newtype::Newtype;
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
 use test_failure::{Drawn, Failed, Passed, Runs, Trials};

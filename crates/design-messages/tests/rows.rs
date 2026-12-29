@@ -5,7 +5,7 @@ use design_messages::{
 };
 use file_ports::Text;
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use store_ports::{Batch, Query, Value};
 use timer_ports::Wall;
 use transcript_ports::{

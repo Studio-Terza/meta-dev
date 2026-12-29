@@ -3,7 +3,7 @@ use grammar::Grammar;
 use json_derive::Foreign;
 use json_ports::{Json, JsonFailure};
 use machine::{File, FileOf};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::kills::log::Log;

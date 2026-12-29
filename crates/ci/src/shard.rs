@@ -5,7 +5,7 @@ use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
 use machine::{Asking, Ended, Exit, File, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards, Unselected};

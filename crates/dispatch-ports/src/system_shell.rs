@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use invariants::Ignoring;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use port_core::{Pass, Serve};
 use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
@@ -44,7 +44,7 @@ impl SystemShell {
     const KILL: &'static str = "kill";
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const CURRENT: &'static str = "PWD";
-    const SLICE: Timeout = Timeout::new(60);
+    const SLICE: u32 = 60;
 
     fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
         match call.output() {
@@ -129,14 +129,13 @@ impl SystemShell {
 
     fn waited(waiting: &Receiver<io::Result<ExitStatus>>, deadline: Deadline) -> Result<Waited, DispatchFailure> {
         let heard = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()))
-            .map_while(|now| deadline.slice(now, SystemShell::SLICE))
+            .map_while(|now| deadline.slice(now, Timeout::new(SystemShell::SLICE)))
             .find_map(|left| SystemShell::sliced(waiting, left));
         heard.unwrap_or(Ok(Waited::Overdue))
     }
 
     fn sliced(waiting: &Receiver<io::Result<ExitStatus>>, left: Elapsed) -> Option<Result<Waited, DispatchFailure>> {
-        let slice = Duration::from(left).min(Duration::from(Elapsed::from(SystemShell::SLICE)));
-        match waiting.recv_timeout(slice) {
+        match waiting.recv_timeout(Duration::from(left)) {
             Ok(Ok(status)) => Some(Ok(Waited::Exited(status))),
             Ok(Err(failure)) => Some(Err(DispatchFailure::Collect(failure))),
             Err(RecvTimeoutError::Timeout) => None,
@@ -155,7 +154,7 @@ impl SystemShell {
 }
 
 impl Running {
-    const REAPING: Timeout = Timeout::new(1);
+    const REAPING: Duration = Duration::from_secs(1);
 
     fn slain(pid: u32) -> io::Result<ExitStatus> {
         Command::new(SystemShell::KILL).args(SystemShell::SIGNAL).arg(format!("-{pid}")).stderr(Stdio::null()).status()
@@ -172,9 +171,8 @@ impl Running {
 impl Drop for Running {
     fn drop(&mut self) {
         let signalled = self.alive().and_then(|_running| Running::slain(self.pid).ignoring(Ignored::Unsignalled));
-        let reaping = Duration::from(Elapsed::from(Running::REAPING));
         signalled.map_or_default(|_sent| {
-            self.waiting.recv_timeout(reaping).ignoring(Ignored::Unreaped);
+            self.waiting.recv_timeout(Running::REAPING).ignoring(Ignored::Unreaped);
         });
     }
 }

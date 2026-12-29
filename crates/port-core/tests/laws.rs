@@ -5,8 +5,7 @@ use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype::Wrapping;
 use newtype_derive::{Display, Newtype};
 use port_core::{
-    Ask, Calls, Counted, Held, Op, OpName, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve,
-    Snapshot,
+    Ask, Calls, Counted, Held, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve, Snapshot,
 };
 use test_failure::Failed;
 
@@ -50,8 +49,8 @@ struct SessionLock {
 }
 
 impl Resource for SessionLock {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::SessionLock"));
-    const RELEASE: OpName = OpName::new(concat!(module_path!(), "::SessionLock::release"));
+    const NAME: &'static str = concat!(module_path!(), "::SessionLock");
+    const RELEASE: &'static str = concat!(module_path!(), "::SessionLock::release");
 }
 
 impl SessionLock {
@@ -100,7 +99,7 @@ struct Count;
 struct Names;
 
 impl Op for Sessions {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::Sessions"));
+    const NAME: &'static str = concat!(module_path!(), "::Sessions");
 }
 
 impl Ask for Sessions {
@@ -108,7 +107,7 @@ impl Ask for Sessions {
 }
 
 impl Op for ReadFrom {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::ReadFrom"));
+    const NAME: &'static str = concat!(module_path!(), "::ReadFrom");
 }
 
 impl Ask for ReadFrom {
@@ -116,7 +115,7 @@ impl Ask for ReadFrom {
 }
 
 impl Op for Lock {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::Lock"));
+    const NAME: &'static str = concat!(module_path!(), "::Lock");
 }
 
 impl Ask for Lock {
@@ -124,7 +123,7 @@ impl Ask for Lock {
 }
 
 impl Op for TryLock {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::TryLock"));
+    const NAME: &'static str = concat!(module_path!(), "::TryLock");
 }
 
 impl Ask for TryLock {
@@ -132,7 +131,7 @@ impl Ask for TryLock {
 }
 
 impl Op for LockBare {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::LockBare"));
+    const NAME: &'static str = concat!(module_path!(), "::LockBare");
 }
 
 impl Ask for LockBare {
@@ -140,7 +139,7 @@ impl Ask for LockBare {
 }
 
 impl Op for Clear {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::Clear"));
+    const NAME: &'static str = concat!(module_path!(), "::Clear");
 }
 
 impl Ask for Clear {
@@ -152,11 +151,11 @@ impl<Q: Query> Ask for Queried<Q> {
 }
 
 impl Op for Count {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::Count"));
+    const NAME: &'static str = concat!(module_path!(), "::Count");
 }
 
 impl Op for Names {
-    const NAME: OpName = OpName::new(concat!(module_path!(), "::Names"));
+    const NAME: &'static str = concat!(module_path!(), "::Names");
 }
 
 #[derive(Debug, Default)]
@@ -165,7 +164,7 @@ struct Memory {
 }
 
 impl<Q: Query> Op for Queried<Q> {
-    const NAME: OpName = Q::NAME;
+    const NAME: &'static str = Q::NAME;
 }
 
 impl Query for Count {
@@ -285,8 +284,7 @@ impl Scenario {
         }),
         Scenario(Title("an op that answers nothing"), Seeded(&[]), |port| Said(format!("{:?}", port.ask(Clear)))),
         Scenario(Title("names"), Seeded(&[]), |_| {
-            let names = [SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME, Queried::<Count>::NAME]
-                .map(|name| *name.inner());
+            let names = [SessionLock::NAME, Released::<SessionLock>::NAME, Count::NAME, Queried::<Count>::NAME];
             Said(names.join(" "))
         }),
     ];

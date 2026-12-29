@@ -6,7 +6,7 @@ use newtype_derive::Newtype;
 pub struct OpName(&'static str);
 
 pub trait Op {
-    const NAME: OpName;
+    const NAME: &'static str;
 }
 
 pub trait Ask: Op {

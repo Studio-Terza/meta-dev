@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::lints::BareOutcomes;
 use crate::model::{Expr, ExprKind, LiteralKind, Name, Path};
@@ -126,7 +126,7 @@ impl BareValues<'_> {
 }
 
 impl Hooks for BareValues<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Expr]);
+    const READS: &'static [Node] = &[Node::Expr];
 
     fn expr(&mut self, written: Expr<'_>) -> Descent {
         let read = Making::of(written).and_then(|making| self.told(&making));
