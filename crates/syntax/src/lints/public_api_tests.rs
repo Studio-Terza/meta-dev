@@ -75,7 +75,7 @@ impl<'file> PublicApiTests<'file> {
         let reaching = module
             .attributes()
             .text(PublicApiTests::PATH_ATTRIBUTE)
-            .filter(|path| directory.join(&within).join(&path.value).normalized().under(&source).is_some());
+            .filter(|path| directory.join(&within).join(path.to_string()).normalized().under(&source).is_some());
         let found = reaching.map(|_| {
             Found::at(
                 module.name().line(),

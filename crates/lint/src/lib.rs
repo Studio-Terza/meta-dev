@@ -6,21 +6,27 @@ mod root;
 use std::io::Write;
 
 use console_ports::Argument;
-use file_ports::{Filed, Files, Location};
+use file_ports::{Files, Location};
 use invariants::Ignoring;
 use newtype::Wrapping;
 use syntax::{Half, Judged, Shown};
 
-use cache::{Cache, Compared, Drift, Recording};
+use cache::{Cache, Drift};
 use gathering::Gathering;
 use ignored::Ignored;
 pub use root::Root;
 pub use syntax::{Holding, Verdict};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Recording {
+    Checked,
+    Recorded,
+}
+
 #[derive(Debug)]
-struct Judging<'run> {
+struct Judging {
     judged: Judged,
-    compared: Vec<Compared<'run>>,
+    drifts: Vec<Drift>,
 }
 
 #[derive(Debug)]
@@ -70,16 +76,12 @@ impl Lint {
     }
 
     pub fn run(&self, files: &impl Files, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
-        let holding = self.gathered(files, working);
-        let Judging { judged, compared } = self.compared(&holding, working);
-        let writes =
-            compared.iter().flat_map(|held| held.filings.iter().map(|filing| filing.filed(files, &held.cache)));
-        let unfiled = match writes.collect::<Result<Vec<Filed>, Drift>>() {
-            Ok(_filed) => Vec::new(),
-            Err(drift) => vec![drift],
+        let Judging { judged, drifts } = self.compared(&self.gathered(files, working), working);
+        let left: Vec<Drift> = match self.recording {
+            Recording::Checked => drifts,
+            Recording::Recorded => drifts.into_iter().filter_map(|drift| drift.settled(files)).collect(),
         };
-        let drifts: Vec<Drift> = compared.into_iter().flat_map(|held| held.drifts).chain(unfiled).collect();
-        self.ruled(judged, &drifts, out, err)
+        self.ruled(judged, &left, out, err)
     }
 
     #[must_use]
@@ -90,17 +92,16 @@ impl Lint {
     }
 
     pub fn verdict(&self, holding: &Holding, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
-        let Judging { judged, compared } = self.compared(holding, working);
-        let drifts: Vec<Drift> = compared.into_iter().flat_map(|held| held.drifts).collect();
+        let Judging { judged, drifts } = self.compared(holding, working);
         self.ruled(judged, &drifts, out, err)
     }
 
-    fn compared<'run>(&self, holding: &Holding, working: &'run Root) -> Judging<'run> {
+    fn compared(&self, holding: &Holding, working: &Root) -> Judging {
         let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
         let judged = Judged::read(holding, working.inner(), &roots, self.shown);
         let caches = self.roots.iter().map(|root| Cache::new(working, root));
-        let compared = caches.map(|cache| cache.compared(holding, &judged, self.recording)).collect();
-        Judging { judged, compared }
+        let drifts = caches.flat_map(|cache| cache.compared(holding, &judged)).collect();
+        Judging { judged, drifts }
     }
 
     fn ruled(&self, judged: Judged, drifts: &[Drift], out: &mut impl Write, err: &mut impl Write) -> Verdict {

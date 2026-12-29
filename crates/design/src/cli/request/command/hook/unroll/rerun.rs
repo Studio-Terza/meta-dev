@@ -186,7 +186,7 @@ impl State for Checking {
         match (listed, &merging.specs) {
             (Ok(checks), Some(folder)) => {
                 let barred = Barred::new(merging.pull, viewed, &checks);
-                let specs = barred.files().iter().map(|file| Read(folder.joined(file).file())).collect();
+                let specs = barred.files().iter().map(|file| Read::new(folder.joined(file).file())).collect();
                 Gate::Reading(Reading { specs, merging, barred })
             }
             (Ok(_checks), None) => Gate::passed(),
@@ -207,9 +207,9 @@ impl State for Reading {
                 let cause = Cause::Missed(missed);
                 let patch = Queue::escalation(Some(Target::Pull(merging.pull)), cause, &merging.from);
                 let reply = Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)));
-                Gate::Applying(Patched { file: file.clone(), patch }.take(Concluding::new(reply)))
+                Gate::Applying(Patched::new(file.clone(), patch).take(Concluding::new(reply)))
             }
-            (Judgment::Signalled(_missed), None) => Gate::Ended(Ended(Err(Failure::Unplaced))),
+            (Judgment::Signalled(_missed), None) => Gate::Ended(Ended::new(Err(Failure::Unplaced))),
         }
     }
 }
@@ -223,11 +223,11 @@ impl Gate {
     }
 
     fn passed() -> Gate {
-        Gate::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)))))
+        Gate::Ended(Ended::new(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse)))))
     }
 
     fn denied(denial: &MergeDenial) -> Gate {
         let told = Shown::said(<&'static str>::from(denial));
-        Gate::Ended(Ended(Ok(Reply::Deny { reason: Encoded::told(&told, [denial]) })))
+        Gate::Ended(Ended::new(Ok(Reply::Deny { reason: Encoded::told(&told, [denial]) })))
     }
 }

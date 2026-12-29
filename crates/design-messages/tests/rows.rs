@@ -47,11 +47,11 @@ impl Stored {
     }
 
     fn read<Asking: Query + Clone>(&self, query: Asking, rows: Vec<Vec<Value>>) -> Result<Asking::Rows, Unheld> {
-        Ok(Fetch(query).heard(&Answered::Rows(Ok(rows)), self.now)?)
+        Ok(Fetch::new(query).heard(&Answered::Rows(Ok(rows)), self.now)?)
     }
 
     fn asked<Asking: Query + Clone>(&self, query: Asking) -> Result<Text, Unheld> {
-        let Asked::Fetched(statement) = Fetch(query).asked(self.now) else {
+        let Asked::Fetched(statement) = Fetch::new(query).asked(self.now) else {
             return Err(Unheld::Absent);
         };
         Ok(Stored::shown(&statement))

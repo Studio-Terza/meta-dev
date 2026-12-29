@@ -5,6 +5,7 @@ mod expansion;
 mod failure;
 mod finding;
 mod gate;
+mod head;
 mod hooks;
 mod ignored;
 mod judged;

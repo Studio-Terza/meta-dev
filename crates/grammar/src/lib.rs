@@ -15,20 +15,16 @@ use unlexed::Unlexed;
 #[derive(Debug)]
 pub struct Whole;
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Prefixed<'text, Token> {
-    pub token: Token,
-    pub rest: &'text str,
-}
-
 impl Whole {
     #[must_use]
-    pub(crate) fn prefixed<'text, Token: Logos<'text, Source = str, Extras = ()>>(
-        text: &'text str,
-    ) -> Option<Prefixed<'text, Token>> {
+    pub(crate) fn opening<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Token> {
+        Token::lexer(text).next()?.ignoring(Unlexed::NotThisGrammar)
+    }
+
+    #[must_use]
+    pub(crate) fn after<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<&'text str> {
         let mut lexer = Token::lexer(text);
-        let token = lexer.next().and_then(|lexed| lexed.ignoring(Unlexed::NotThisGrammar))?;
-        Some(Prefixed { token, rest: text.get(lexer.span().end..)? })
+        lexer.next()?.ignoring(Unlexed::NotThisGrammar).and_then(|_opening| text.get(lexer.span().end..))
     }
 
     #[must_use]

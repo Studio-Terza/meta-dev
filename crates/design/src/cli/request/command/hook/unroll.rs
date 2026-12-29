@@ -140,7 +140,7 @@ impl<'ground> Edge<&'ground Ground> for Running {
         let Running { cwd, input } = self;
         let judging = Judging { ground, cwd: ground.resolved(&cwd), markers: BTreeMap::new() };
         let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
-        let stats = markers.iter().map(|marker| Stat(marker.file())).collect();
+        let stats = markers.iter().map(|marker| Stat::new(marker.file())).collect();
         Probing { markers: stats, input, judging }
     }
 }
@@ -168,11 +168,11 @@ impl<'ground> State for Probing<'ground> {
         let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
         let judged = Judging { markers: markers.into_iter().zip(kinds).collect(), ..judging };
         match judged.judged(&input) {
-            Verdict::Denied(denial) => Probed::Ended(Ended(Ok(Reply::Deny { reason: denial.shown() }))),
-            Verdict::Passed => Probed::Ended(Ended(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
+            Verdict::Denied(denial) => Probed::Ended(Ended::new(Ok(Reply::Deny { reason: denial.shown() }))),
+            Verdict::Passed => Probed::Ended(Ended::new(Ok(Reply::Pass(Outcome::Hooked(HookEvent::PreToolUse))))),
             Verdict::Merging(pull, repository) => {
                 let Judging { ground, cwd, .. } = judged;
-                let local = Read(ground.kept(Kept::Local).file());
+                let local = Read::new(ground.kept(Kept::Local).file());
                 Probed::Locating(Locating { local, merge: Merge::new(pull, repository, ground, cwd) })
             }
         }

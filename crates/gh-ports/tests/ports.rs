@@ -210,7 +210,7 @@ fn every_pull_gh_listed_says_its_number_state_title_branch_and_the_details_its_b
 }
 
 #[test]
-fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_merged() {
+fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_the_head_it_ended_at() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let opening = OpenPulls::new(gh.repository.clone(), gh.directory.clone());
@@ -226,9 +226,7 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         let shown = |pull: &Open| {
             format!("{} {} {} {:?} {}", pull.number(), pull.head(), pull.branch(), pull.mergeable(), pull.cites())
         };
-        let ended = |pull: &Closed| {
-            format!("{} {} {} {:?}", pull.number(), pull.branch().as_ref(), pull.head(), pull.merged().is_some())
-        };
+        let ended = |pull: &Closed| format!("{} {} {}", pull.number(), pull.branch().as_ref(), pull.head());
         assert_eq!(
             opened.iter().map(shown).collect::<Vec<String>>(),
             vec![
@@ -239,9 +237,8 @@ fn every_open_pull_says_whether_it_merges_cleanly_and_every_closed_one_when_it_m
         assert_eq!(opened.first().map(Open::mergeable), Some(Mergeability::Clean));
         assert_eq!(
             shut.iter().map(ended).collect::<Vec<String>>(),
-            vec![format!("850 architecture/own-crate {HEAD} true"), format!("848 architecture/deep {BASE} false")]
+            vec![format!("850 architecture/own-crate {HEAD}"), format!("848 architecture/deep {BASE}")]
         );
-        assert_eq!(shut.first().and_then(Closed::merged), Some(gh.now));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -286,7 +283,6 @@ fn a_run_gh_listed_says_its_workflow_attempt_and_whether_it_is_active_passed_fai
             ]
         );
         assert_eq!(runs.first().map(Workflowed::workflow), Some(Workflow::Ci));
-        assert_eq!(runs.first().map(Workflowed::updated), Some(gh.now));
         assert_eq!(runs.first().map(Workflowed::status), Some(RunStatus::Passed));
         Ok(())
     };

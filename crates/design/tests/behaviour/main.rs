@@ -1,18 +1,20 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use std::cell::RefCell;
 use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
+use std::slice::Iter;
 use test_failure::Failed;
 
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
-use machine::{Answered, Asked};
+use machine::{Answered, Answerer, Asked};
 use newtype::Wrapping;
+use newtype_derive::{Deserialize, Display, Newtype};
+use pipeline::Measure;
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
-
-use words::{Spot, Text};
 
 const HOME: &str = "/h";
 const WORKSPACE: &str = "work";
@@ -21,15 +23,16 @@ const AGENT: &str = "work/agent";
 const START: &str = "2026-12-02T00:00:00Z";
 const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
 
-mod words {
-    use file_ports::Location;
-    use newtype_derive::{Deserialize, Display, Newtype};
+#[derive(Newtype, Deserialize, Display, Clone, Debug, Default, PartialEq, Eq)]
+struct Text(String);
 
-    #[derive(Newtype, Deserialize, Display, Clone, Debug, Default, PartialEq, Eq)]
-    pub struct Text(pub String);
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+struct Spot(Location);
 
-    #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-    pub struct Spot(pub Location);
+#[derive(Debug)]
+struct Recorder<'step> {
+    heard: RefCell<Iter<'step, Answered>>,
+    asked: RefCell<Vec<Asked>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -59,6 +62,13 @@ struct Home {
     at: Wall,
 }
 
+impl Answerer for Recorder<'_> {
+    fn answered(&self, asked: &Asked, _now: Wall) -> Option<Answered> {
+        self.asked.borrow_mut().joining(vec![asked.clone()]);
+        self.heard.borrow_mut().next().cloned()
+    }
+}
+
 impl Home {
     fn heard(&self, step: &Step) -> Text {
         let slug = ProjectSlug::of(&format!("{HOME}/{WORKSPACE}"));
@@ -80,9 +90,10 @@ impl Home {
             .chain(step.words.iter().map(|word| word.0.clone()))
             .map(|word| Argument::new(OsString::from(word)));
         let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
-        let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &step.heard);
+        let recorder = Recorder { heard: RefCell::new(step.heard.iter()), asked: RefCell::default() };
+        let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &recorder);
         let shown = AsRef::<Shown>::as_ref(&uttered).clone();
-        let leaves = AsRef::<[Asked]>::as_ref(&uttered).iter().cloned().flat_map(Asked::leaves);
+        let leaves = recorder.asked.into_inner().into_iter().flat_map(Asked::leaves);
         let calls: String = leaves.map(|leaf| Home::leaf(&leaf).0).collect();
         let ended = uttered.ended().map_err(|failure: Failure| failure.to_string());
         let answer = console_ports::Answer::reported(ended.as_ref()).showing(shown.read());

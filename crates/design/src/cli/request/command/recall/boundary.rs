@@ -5,7 +5,7 @@ use json_derive::Ours;
 use newtype::Wrapping;
 use pipeline::Measure;
 
-use super::super::hook::answers::{Answers, Parts, Unread};
+use super::super::hook::answers::{Answers, Unread};
 use super::slice::Stop;
 use crate::cli::{Count, Permille, Sought};
 
@@ -37,15 +37,14 @@ pub enum Verdict {
 }
 
 impl Scored {
-    pub fn of(stop: &Stop, history: &[Said], answers: Answers, bearing: Count, judging: Unread) -> Scored {
-        let Parts { kept, unread } = answers.parts();
+    pub fn of(stop: &Stop, history: &[Said], answers: &Answers, bearing: Count, judging: Unread) -> Scored {
         let gold = stop.gold(history);
         Scored {
             gold: Count::new(gold.len()),
-            kept: Count::new(gold.iter().filter(|uuid| kept.contains(**uuid)).count()),
-            injected: Count::new(kept.len()),
+            kept: answers.bearing(gold.into_iter().cloned()),
+            injected: answers.injected(),
             bearing,
-            unread: unread.joined(judging),
+            unread: answers.missed(judging),
         }
     }
 }

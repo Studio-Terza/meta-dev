@@ -6,6 +6,7 @@ mod checkout;
 mod diff;
 mod repository;
 mod sha;
+mod tip;
 
 use cites::Cites;
 use file_ports::Location;
@@ -17,6 +18,7 @@ pub use checkout::{Checkout, Checkouts};
 pub use diff::{Diff, Range};
 pub use repository::{Named, Owner, Repository, Unowned};
 pub use sha::{CommitSha, Unhexed};
+pub use tip::{Standing, Tip};
 
 #[derive(Debug)]
 struct Git;

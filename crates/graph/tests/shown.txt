@@ -3,7 +3,7 @@ Some(1)
 usage: graph <directory of rustdoc JSON> [type]
 $ graph tests/.sample
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -14,7 +14,7 @@ largest cycle 8
   7 without sample::Plain
 $ graph tests/.sample Hub
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -53,7 +53,7 @@ sample::Hub has sample::Sub
 sample::Hub has sample::Super
 $ graph tests/.sample Lent
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -69,7 +69,7 @@ sample::Lent has sample::Make
 sample::Lent has sample::Worn
 $ graph tests/.sample Listed
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -80,7 +80,7 @@ largest cycle 8
   7 without sample::Plain
 $ graph tests/.sample Make
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -92,7 +92,7 @@ largest cycle 8
 sample::Make --make--> sample::Promised
 $ graph tests/.sample Pair
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub
@@ -102,9 +102,11 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Pair --held--> sample::Outer
+sample::Pair --worn--> sample::Choice
+sample::Pair has sample::Worn
 $ graph tests/.sample Sub
 Some(0)
-types 23 traits 14 signatures 31 has 10 joined pairs 39
+types 23 traits 14 signatures 32 has 11 joined pairs 40
 impls whose bearer is not a named type: 1 signatures
 largest cycle 8
   1 without sample::Hub

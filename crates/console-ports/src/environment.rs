@@ -23,6 +23,11 @@ impl Variables {
     pub fn hearing(self, heard: Heard) -> Variables {
         Variables { named: self.named, heard }
     }
+
+    #[must_use]
+    pub fn spelled(&self, name: &str) -> Option<String> {
+        self.variable(OsStr::new(name))?.to_str().map(str::to_owned)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

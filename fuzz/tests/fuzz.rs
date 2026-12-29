@@ -9,7 +9,7 @@ use invariants::{Ignoring, ignored};
 use lint::{Holding, Lint, Root, Verdict};
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
-use test_failure::{Bound, Drawn, Failed, Nesting, Passed, Runs, Trials};
+use test_failure::{Drawn, Failed, Passed, Runs, Trials};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {
@@ -78,7 +78,6 @@ const BYTES: usize = 512;
 const LISTED: usize = 4;
 const ITEMS: usize = 10;
 const BATCH: u32 = 64;
-const NESTING: Nesting = Nesting { depth: Bound::new(4), size: Bound::new(48), branch: Bound::new(4) };
 const SECONDS: Option<&str> = option_env!("FUZZ_SECONDS");
 const DEFAULT_SECONDS: u64 = 5;
 
@@ -262,7 +261,7 @@ impl Rule for Name {
 
 impl Rule for Ty {
     fn strategy() -> Drawn<Source> {
-        picked!(TYPES).nested(NESTING, |inner| {
+        picked!(TYPES).nested(|inner| {
             Drawn::either(vec![
                 inner.clone().mapped(|ty| Source(format!("Vec<{ty}>"))),
                 inner.clone().mapped(|ty| Source(format!("&mut {ty}"))),
@@ -274,7 +273,7 @@ impl Rule for Ty {
 
 impl Rule for Expression {
     fn strategy() -> Drawn<Source> {
-        Name::strategy().nested(NESTING, |inner| {
+        Name::strategy().nested(|inner| {
             let paired = || Drawn::of((inner.clone(), inner.clone()));
             Drawn::either(vec![
                 Drawn::of((Name::strategy(), Syntax::list(inner.clone())))
@@ -322,7 +321,7 @@ impl Rule for Item {
             Drawn::of((Name::strategy(), Ty::strategy(), Expression::strategy()))
                 .mapped(|(name, ty, value)| Source(format!("pub const {name}: {ty} = {value};"))),
         ]);
-        Drawn::either(vec![Function::strategy(), declaration, picked!(FLAT)]).nested(NESTING, |inner| {
+        Drawn::either(vec![Function::strategy(), declaration, picked!(FLAT)]).nested(|inner| {
             let items = inner.many(0..LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
             let members = Function::strategy().many(0..LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
             Drawn::either(vec![

@@ -6,7 +6,10 @@ use grammar::{Grammar, Unread, Whole};
 use json_derive::{Foreign, Ours};
 use logos::Logos;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
-use pipeline::{Stepping, Walk};
+use pipeline::{Measure, Stepping, Walk};
+
+use crate::kills::outcomes::Fate;
+use crate::kills::report::Matrix;
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
@@ -32,11 +35,11 @@ pub(crate) struct Binary {
 
 #[derive(Foreign, Debug, Default)]
 pub(crate) struct Log {
-    pub binary: Option<Binary>,
-    pub failing: Option<Test>,
-    pub ran: BTreeSet<Test>,
-    pub failed: BTreeSet<Test>,
-    pub differed: BTreeSet<Test>,
+    binary: Option<Binary>,
+    failing: Option<Test>,
+    ran: BTreeSet<Test>,
+    failed: BTreeSet<Test>,
+    differed: BTreeSet<Test>,
 }
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
@@ -86,6 +89,18 @@ impl Grammar for Log {
 
     fn parsed(text: &str) -> Result<Log, Infallible> {
         Ok(Walk::stepped(Log::default(), Whole::known(text)))
+    }
+}
+
+impl Log {
+    pub(crate) fn matrix(self, fate: Fate) -> Matrix {
+        let seen = Matrix::seen(self.ran);
+        match fate {
+            Fate::Inventory => seen,
+            Fate::Caught(mutant) => seen.joined(Matrix::caught(&mutant, self.failed, self.differed)),
+            Fate::Missed(mutant) => seen.joined(Matrix::missed(mutant)),
+            Fate::Unviable(mutant) => seen.joined(Matrix::unviable(mutant)),
+        }
     }
 }
 

@@ -1,17 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
-use std::ffi::OsStr;
 use std::fmt;
 use std::process::ExitCode;
 
-use console_ports::Answer;
-use file_ports::{Location, Part};
+use console_ports::{Answer, Argument};
+use file_ports::Location;
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
-use machine::{Asking, Both, Ended, FileOf, Request, State, Step};
+use machine::{Asking, Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -26,25 +25,27 @@ use crate::writing::Writing;
 #[derive(Asking, Debug)]
 pub(crate) struct Plan {
     #[asks]
-    pub workspace: FileOf<Mutants>,
+    workspace: FileOf<Mutants>,
     #[asks]
-    pub diff: FileOf<Mutants>,
+    diff: FileOf<Mutants>,
     #[asks]
-    pub changed: FileOf<Numstat>,
+    changed: FileOf<Numstat>,
     #[asks]
-    pub base: FileOf<Before>,
+    base: FileOf<Before>,
     #[asks]
-    pub head: FileOf<Metadata>,
-    pub unselected: FileOf<Unselected>,
-    pub shards: FileOf<Shards>,
-    pub output: FileOf<StepOutput>,
+    head: FileOf<Metadata>,
+    unselected: FileOf<Unselected>,
+    shards: FileOf<Shards>,
+    output: FileOf<StepOutput>,
 }
 
-#[derive(Foreign, Debug)]
-pub(crate) struct Mutants(pub Vec<Listed>);
+pipeline::measured! {
+    #[derive(Foreign, Debug)]
+    pub(crate) struct Mutants(Vec<Listed>);
+}
 
-#[derive(Foreign, Clone, Debug)]
-pub(crate) struct Unselected(pub Vec<Mutant>);
+#[derive(Foreign, Clone, Debug, Default)]
+pub(crate) struct Unselected(Vec<Mutant>);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(crate) struct Listed {
@@ -74,8 +75,8 @@ pub(crate) struct Census {
 pipeline::measured! {
     #[derive(Debug)]
     struct Partition {
-        selected: Vec<Listed>,
-        unselected: Vec<Listed>,
+        selected: Mutants,
+        unselected: Mutants,
     }
 }
 
@@ -156,7 +157,7 @@ struct Selecting<'plan> {
 #[derive(Debug)]
 struct Planned<'plan> {
     changed: &'plan Changed<'plan>,
-    selected: &'plan [Listed],
+    selected: Tally,
     count: Tally,
     in_diff: &'plan BTreeSet<Mutant>,
     shards: &'plan Shards,
@@ -169,36 +170,52 @@ impl State for Plan {
     fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
-            Err(failure) => Step::Ended(Ended(Err(failure))),
+            Err(failure) => Step::Ended(Ended::new(Err(failure))),
         }
+    }
+}
+
+impl TryFrom<&[Argument]> for Plan {
+    type Error = Failure;
+
+    fn try_from(given: &[Argument]) -> Result<Plan, Failure> {
+        let [workspace, diff, changed, base, head, unselected, shards, output] = given else {
+            return Err(Failure::Usage);
+        };
+        Ok(Plan {
+            workspace: workspace.into(),
+            diff: diff.into(),
+            changed: changed.into(),
+            base: base.into(),
+            head: head.into(),
+            unselected: unselected.into(),
+            shards: shards.into(),
+            output: output.into(),
+        })
     }
 }
 
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    fn judged(
-        self,
-        Both(listed, Both(diff, Both(rows, Both(base, head)))): <<Plan as Asking>::Asks as Request>::Answer,
-    ) -> Result<Writing, Failure> {
-        let (Mutants(workspace), Mutants(within)) = (listed?, diff?);
+    fn judged(self, read: <<Plan as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+        let PlanAsks { workspace: listed, diff, changed: rows, base, head } = read;
+        let (workspace, Mutants(within)) = (listed?, diff?);
         let (before, metadata, numstat) = (base?, head?, rows?);
         let census = Census::of(&workspace);
         let in_diff: BTreeSet<Mutant> = within.into_iter().map(|mutant| mutant.name).collect();
         let cone = metadata.reached(before, &numstat);
         let changed = Changed::of(&numstat, &metadata, &cone);
-        let count = Tally(workspace.len());
+        let count = workspace.tally();
         let selecting = Selecting { in_diff: &in_diff, changed: &changed };
         let Partition { selected, unselected } =
-            Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
-        let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
+            Partition::total(workspace.0.into_iter().map(|mutant| selecting.parted(mutant)));
+        let planning = Count::new(selected.0.len().div_ceil(Plan::PER_SHARD));
         let shards = Shards::planned(&selected, planning);
-        let names = Unselected(unselected.into_iter().map(|mutant| mutant.name).collect());
-        let writes = vec![self.unselected.write(&names)?, self.shards.write(&shards)?];
-        let appends = vec![self.output.append(&shards.output()?)?];
+        let names = Unselected(unselected.0.into_iter().map(|mutant| mutant.name).collect());
         let telling = Planned {
             changed: &changed,
-            selected: &selected,
+            selected: selected.tally(),
             count,
             in_diff: &in_diff,
             shards: &shards,
@@ -206,7 +223,20 @@ impl Plan {
         };
         let [scope, plan, counted] = telling.annotations()?;
         let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan).showing(counted);
-        Ok(Writing { writes, appends, answer })
+        Ok(Writing::answering(answer)
+            .writing(self.unselected.write(&names)?)
+            .writing(self.shards.write(&shards)?)
+            .appending(self.output.append(&shards.output()?)?))
+    }
+}
+
+impl Mutants {
+    pub(crate) fn tally(&self) -> Tally {
+        Tally(self.0.len())
+    }
+
+    fn crates(&self) -> BTreeMap<Crate, Tally> {
+        Measure::total(self.0.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Tally(1))])))
     }
 }
 
@@ -247,10 +277,9 @@ impl fmt::Display for Shards {
 }
 
 impl Census {
-    pub(crate) fn of(listed: &[Listed]) -> Census {
-        let crates = listed.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Tally::new(1))]));
-        let kinds = listed.iter().map(|mutant| BTreeMap::from([(mutant.genre, Tally::new(1))]));
-        Census { mutants: Tally(listed.len()), crates: Measure::total(crates), kinds: Measure::total(kinds) }
+    pub(crate) fn of(listed: &Mutants) -> Census {
+        let kinds = listed.0.iter().map(|mutant| BTreeMap::from([(mutant.genre, Tally::new(1))]));
+        Census { mutants: listed.tally(), crates: listed.crates(), kinds: Measure::total(kinds) }
     }
 
     pub(crate) fn said(&self) -> Result<Message, Failure> {
@@ -264,17 +293,15 @@ impl Selecting<'_> {
         let depended = self.changed.depended.values().any(|root| mutant.file.under(&root.0).is_some());
         let blind = matches!(self.changed.cone, Reached::Every { .. });
         if blind || self.in_diff.contains(&mutant.name) || reached || depended {
-            Partition { selected: vec![mutant], unselected: Vec::new() }
+            Partition { selected: Mutants(vec![mutant]), ..Partition::default() }
         } else {
-            Partition { selected: Vec::new(), unselected: vec![mutant] }
+            Partition { unselected: Mutants(vec![mutant]), ..Partition::default() }
         }
     }
 }
 
 impl<'cone> Changed<'cone> {
-    const TESTS: &'static str = "tests";
-
-    fn of(Numstat(paths): &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
+    fn of(numstat: &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
         let inside = metadata.inside();
         let depended: BTreeMap<Crate, Root> = match cone {
             Reached::Every { .. } => BTreeMap::new(),
@@ -282,10 +309,7 @@ impl<'cone> Changed<'cone> {
                 depended.keys().filter_map(|name| Some((name.clone(), Root(inside.get(name)?.clone())))).collect()
             }
         };
-        let tests = Part::Named(OsStr::new(Changed::TESTS));
-        let inside_tests = paths.iter().filter(|path| path.components().any(|part| part == tests));
-        let tested = inside_tests.map(|path| Root(path.components().take_while(|part| *part != tests).collect()));
-        Changed { tested: tested.collect(), depended, cone }
+        Changed { tested: numstat.tested().into_iter().map(Root).collect(), depended, cone }
     }
 }
 
@@ -307,11 +331,9 @@ impl Changed<'_> {
 impl Shards {
     const OUTPUT: &'static str = "shards";
 
-    pub(crate) fn planned(selected: &[Listed], count: Count) -> Shards {
-        let held: BTreeMap<Crate, Tally> =
-            Measure::total(selected.iter().map(|mutant| BTreeMap::from([(mutant.package.clone(), Tally::new(1))])));
-        let capacity = Capacity::new(selected.len().div_ceil(*count.inner().max(&1)).max(1));
-        let sharing = held.into_iter().map(|(mutated, tally)| Sharing::of(mutated, tally, capacity));
+    pub(crate) fn planned(selected: &Mutants, count: Count) -> Shards {
+        let capacity = Capacity::new(selected.0.len().div_ceil(*count.inner().max(&1)).max(1));
+        let sharing = selected.crates().into_iter().map(|(mutated, tally)| Sharing::of(mutated, tally, capacity));
         Shards::packed(sharing.flat_map(|scope| scope.pieces()).collect(), count)
     }
 
@@ -405,7 +427,7 @@ impl Planned<'_> {
         let Planned { changed, selected, count, in_diff, shards, census } = self;
         let planned = format!(
             "mutants: {} of {} selected, {} in the diff, the rest carried forward as killed; in {} shards",
-            selected.len(),
+            selected.0,
             count.0,
             in_diff.len(),
             shards.tally().0

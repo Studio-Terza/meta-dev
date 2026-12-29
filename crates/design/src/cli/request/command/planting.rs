@@ -1,12 +1,11 @@
 use design_messages::{OwnerHistory, Said};
-use file_ports::Text;
-use json_ports::Json;
-use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use transcript_ports::Instant;
 
-use super::super::{Ground, Kept, Place};
+use super::super::Ground;
+use super::hook::plot::Plot;
 use super::hook::tree::{Census, Grove, Grown, Planted};
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -21,7 +20,7 @@ pub enum Planting {
 
 #[derive(Debug)]
 pub struct Filing {
-    file: Place,
+    plot: Plot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,12 +48,11 @@ impl Edge<&Ground> for Rooting {
     type Next = Gathering;
 
     fn take(self, ground: &Ground) -> Gathering {
-        let place = ground.kept(Kept::Agents);
-        let file = match self {
-            Rooting::Live => ground.kept(Kept::Tree),
-            Rooting::Measured => ground.kept(Kept::Sapling),
+        let plot = match self {
+            Rooting::Live => Plot::live(ground),
+            Rooting::Measured => Plot::measured(ground),
         };
-        Gathering { owners: Fetch(OwnerHistory), scratch: Make(place.file()), place, file, rooting: self }
+        Gathering { owners: Fetch::new(OwnerHistory), scratch: plot.make(), plot, rooting: self }
     }
 }
 
@@ -64,8 +62,7 @@ pub struct Gathering {
     owners: Fetch<OwnerHistory>,
     #[asks]
     scratch: Make,
-    place: Place,
-    file: Place,
+    plot: Plot,
     rooting: Rooting,
 }
 
@@ -79,15 +76,15 @@ pub struct Writing {
 impl State for Gathering {
     type Next = Planting;
 
-    fn next(self, Both(owners, made): <Self::Asks as Request>::Answer) -> Planting {
-        let Gathering { place, file, rooting, .. } = self;
+    fn next(self, GatheringAsks { owners, scratch: made }: <Self::Asks as Request>::Answer) -> Planting {
+        let Gathering { plot, rooting, .. } = self;
         match (owners.map_err(Failure::Refused).and_then(|read| rooting.rooted(read)), made) {
             (Ok(history), Ok(_made)) => {
-                let grove = Grove { rest: vec![history], scratch: place, then: Filing { file } };
+                let grove = Grove::new(history, plot.clone(), Filing { plot });
                 Planting::Growing(Boxed::new(grove.take(Planted::seeded())))
             }
-            (Err(failed), _) => Planting::Ended(Ended(Err(failed))),
-            (Ok(_history), Err(refused)) => Planting::Ended(Ended(Err(Failure::Refused(refused)))),
+            (Err(failed), _) => Planting::Ended(Ended::new(Err(failed))),
+            (Ok(_history), Err(refused)) => Planting::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
@@ -97,7 +94,7 @@ impl State for Writing {
 
     fn next(self, written: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         let shown = self.census.shown();
-        Ended(written.map_err(Failure::Refused).map(|_written| Uttered::new(shown, Ok(Outcome::Planted))))
+        Ended::new(written.map_err(Failure::Refused).map(|_written| Uttered::new(shown, Ok(Outcome::Planted))))
     }
 }
 
@@ -109,12 +106,12 @@ impl Edge<Planted> for Filing {
             0 => {
                 let tree = planted.tree();
                 let census = tree.census();
-                match Json::Compact.written(&tree) {
-                    Ok(json) => Planting::Writing(Writing { write: Write(self.file.file(), Text::new(json)), census }),
-                    Err(unrendered) => Planting::Ended(Ended(Err(Failure::Unplanted(unrendered)))),
+                match self.plot.written(&tree) {
+                    Ok(write) => Planting::Writing(Writing { write, census }),
+                    Err(unrendered) => Planting::Ended(Ended::new(Err(Failure::Unplanted(unrendered)))),
                 }
             }
-            _failed => Planting::Ended(Ended(Err(Failure::Unbuilt))),
+            _failed => Planting::Ended(Ended::new(Err(Failure::Unbuilt))),
         }
     }
 }

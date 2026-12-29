@@ -20,6 +20,9 @@ src/lib.rs:92: assignment to a local; build the value in one expression or give 
 src/lib.rs:92: assignment to a local; build the value in one expression or give its type an updater method
 a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
 src/lib.rs:91: fn probe -> bool; return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type
+every field is private: only the type that holds a field reads it or fills it in:
+src/lib.rs:10: field that is not private; keep it private: build the type from whole values, and give it the work its readers did with the field
+src/lib.rs:12: field that is not private; keep it private: build the type from whole values, and give it the work its readers did with the field
 no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and carrying untyped data are banned paths in clippy.toml:
 src/lib.rs:70: type GatedType renames a type; name the type itself, or make the alias a newtype
 shipped code has no test-only API:

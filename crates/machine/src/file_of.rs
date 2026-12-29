@@ -3,12 +3,13 @@ use std::marker::PhantomData;
 
 use file_ports::Text;
 use json_ports::Grammar;
+use newtype::Wrapping;
 use timer_ports::Wall;
 
 use crate::asked::{Answered, Append, Asked, File, Read, Refusal, Request, Write};
 
 #[derive(Debug)]
-pub struct FileOf<Held>(pub File, pub PhantomData<Held>);
+pub struct FileOf<Held>(File, PhantomData<Held>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unparsed<Unread> {
@@ -28,13 +29,19 @@ impl<Held> Clone for FileOf<Held> {
     }
 }
 
+impl<Held> Display for FileOf<Held> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0.inner().display())
+    }
+}
+
 impl<Held: Display> FileOf<Held> {
     pub fn write(&self, held: &Held) -> Result<Write, fmt::Error> {
-        Ok(Write(self.0.clone(), FileOf::text(held)?))
+        Ok(Write::new(self.0.clone(), FileOf::text(held)?))
     }
 
     pub fn append(&self, held: &Held) -> Result<Append, fmt::Error> {
-        Ok(Append(self.0.clone(), FileOf::text(held)?))
+        Ok(Append::new(self.0.clone(), FileOf::text(held)?))
     }
 
     fn text(held: &Held) -> Result<Text, fmt::Error> {
@@ -48,12 +55,12 @@ impl<Held: Grammar> Request for FileOf<Held> {
     type Answer = Result<Held, Unparsed<Held::Unread>>;
 
     fn asked(&self, now: Wall) -> Asked {
-        Read(self.0.clone()).asked(now)
+        Read::new(self.0.clone()).asked(now)
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Self::Answer {
         let FileOf(file, _) = self;
-        let read = Read(file.clone()).heard(answered, now);
+        let read = Read::new(file.clone()).heard(answered, now);
         let text = read.map_err(|said| Unparsed::Refused { file: file.clone(), said })?;
         Held::parsed(text.read()).map_err(|said| Unparsed::Unread { file: file.clone(), said })
     }

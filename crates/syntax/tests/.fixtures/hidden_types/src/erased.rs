@@ -1,6 +1,6 @@
 use std::any::Any;
 
-pub struct Held(pub Box<dyn Any>);
+pub struct Held(Box<dyn Any>);
 
 impl Held {
     pub fn named(&self) -> std::any::TypeId {

@@ -1,14 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use console_ports::Answer;
-use dispatch_ports::Ran;
+use console_ports::{Answer, Argument};
 use file_ports::Location;
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::{Json, Switch};
-use machine::{Asking, Both, Ended, File, FileOf, Request, Spawn, Spawned, State};
+use machine::{Asking, Ended, Exit, File, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use pipeline::Measure;
 
@@ -22,12 +21,12 @@ use crate::timed::Unfinished;
 #[derive(Asking, Debug)]
 pub(crate) struct Suites {
     #[asks]
-    pub limits: FileOf<Limits>,
+    limits: FileOf<Limits>,
     #[asks]
-    pub metadata: FileOf<Metadata>,
+    metadata: FileOf<Metadata>,
     #[asks]
-    pub artifacts: FileOf<Artifacts>,
-    pub cone: BTreeSet<Crate>,
+    artifacts: FileOf<Artifacts>,
+    cone: BTreeSet<Crate>,
 }
 
 #[derive(Foreign, Debug)]
@@ -91,11 +90,23 @@ impl Grammar for Artifacts {
     }
 }
 
+impl TryFrom<&[Argument]> for Suites {
+    type Error = Failure;
+
+    fn try_from(given: &[Argument]) -> Result<Suites, Failure> {
+        let [limits, metadata, artifacts, cone @ ..] = given else { return Err(Failure::Usage) };
+        Ok(Suites {
+            limits: limits.into(),
+            metadata: metadata.into(),
+            artifacts: artifacts.into(),
+            cone: cone.iter().map(Crate::from).collect(),
+        })
+    }
+}
+
 impl Running {
-    fn read(
-        cone: &BTreeSet<Crate>,
-        Both(limited, Both(metadata, artifacts)): <<Suites as Asking>::Asks as Request>::Answer,
-    ) -> Result<Running, Failure> {
+    fn read(cone: &BTreeSet<Crate>, read: <<Suites as Asking>::Asks as Request>::Answer) -> Result<Running, Failure> {
+        let SuitesAsks { limits: limited, metadata, artifacts } = read;
         let limits = limited?;
         let manifests = metadata?.manifests();
         let Artifacts(messages) = artifacts?;
@@ -121,7 +132,7 @@ impl State for Suites {
     fn next(self, read: <Self::Asks as Request>::Answer) -> Gathered {
         match Running::read(&self.cone, read) {
             Ok(running) => running.following(),
-            Err(failure) => Gathered::Ended(Ended(Err(failure))),
+            Err(failure) => Gathered::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -129,12 +140,12 @@ impl State for Suites {
 impl State for Spawning {
     type Next = Gathered;
 
-    fn next(self, Spawned { ran, took, .. }: <Self::Asks as Request>::Answer) -> Gathered {
+    fn next(self, ran: <Self::Asks as Request>::Answer) -> Gathered {
         let Spawning { suite, running, .. } = self;
         let program = Program::new(suite.executable.display().to_string());
         match ran {
-            Ok(finished) => running.ran(&suite, &finished, Duration::from(took)).following(),
-            Err(said) => Gathered::Ended(Ended(Err(Failure::Unstarted { program, said }))),
+            Ok(spawned) => running.ran(&suite, &spawned).following(),
+            Err(said) => Gathered::Ended(Ended::new(Err(Failure::Unstarted { program, said }))),
         }
     }
 }
@@ -144,22 +155,20 @@ impl Running {
         let Running { limits, mut suites, spent, failed } = self;
         let Some(suite) = suites.pop() else {
             let unfinished = failed.iter().map(|stage| Unfinished::new(stage).annotation()).collect();
-            return Gathered::Ended(Ended(Budgets::answered(&limits, Measured::Test, spent, unfinished)));
+            return Gathered::Ended(Ended::new(Budgets::answered(&limits, Measured::Test, spent, unfinished)));
         };
-        let spawn = Spawn {
-            program: machine::Program::new(suite.executable.display().to_string()),
-            arguments: Vec::new(),
-            directory: File::new(suite.directory.clone()),
-        };
+        let program = machine::Program::new(suite.executable.display().to_string());
+        let spawn = Spawn::new(program, Vec::new(), File::new(suite.directory.clone()));
         Gathered::Spawning(Spawning { spawn, suite, running: Running { limits, suites, spent, failed } })
     }
 
-    fn ran(self, suite: &Suite, ran: &Ran, took: Duration) -> Running {
+    fn ran(self, suite: &Suite, spawned: &Spawned) -> Running {
         let Running { limits, suites, spent: earlier, failed: before } = self;
-        let spent = earlier.joined(BTreeMap::from([(suite.name.clone(), took)]));
-        let failed = match ran {
-            Ran::Succeeded(_) => before,
-            Ran::Failed(..) | Ran::Overdue => before.into_iter().chain([Measured::Test.stage(&suite.name)]).collect(),
+        let took = spawned.spent(None).map(|took| BTreeMap::from([(suite.name.clone(), Duration::from(took))]));
+        let spent = earlier.joined(BTreeMap::total(took));
+        let failed = match spawned.exit() {
+            Exit::Passed => before,
+            Exit::Failed => before.into_iter().chain([Measured::Test.stage(&suite.name)]).collect(),
         };
         Running { limits, suites, spent, failed }
     }

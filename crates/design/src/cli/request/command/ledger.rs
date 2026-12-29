@@ -7,7 +7,7 @@ use design_messages::{
     PullRow, Pulls, Reach, Standing, ToolSpent, Worked,
 };
 use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
-use machine::{Both, Commit, Edge, Ended, Fetch, List, Read, Refusal, Request, State};
+use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use store_ports::Written;
@@ -24,7 +24,14 @@ use turns::Ledger;
 use value::Worktrees;
 
 #[derive(Debug)]
-pub struct Spending(pub Option<Day>);
+pub struct Spending(Option<Day>);
+
+impl Spending {
+    #[must_use]
+    pub fn new(day: Option<Day>) -> Spending {
+        Spending(day)
+    }
+}
 
 #[derive(Debug)]
 pub struct Tallying {
@@ -123,7 +130,7 @@ impl Edge<&Ground> for Spending {
 
     fn take(self, ground: &Ground) -> Surveying {
         Surveying {
-            local: Read(ground.kept(Kept::Local).file()),
+            local: Read::new(ground.kept(Kept::Local).file()),
             projects: ground.listing(Transcripts::Every),
             workspace: ground.listing(Transcripts::Workspace),
             home: ground.resolved(&super::super::Given::default()),
@@ -135,9 +142,8 @@ impl Edge<&Ground> for Spending {
 impl State for Surveying {
     type Next = Surveyed;
 
-    fn next(self, Both(local, listed): <Self::Asks as Request>::Answer) -> Surveyed {
+    fn next(self, SurveyingAsks { local, projects: listed }: <Self::Asks as Request>::Answer) -> Surveyed {
         let Surveying { workspace, home, day, .. } = self;
-        let List(own) = workspace;
         let configured = Local::heard(local);
         let then = Tallying { day, specs: configured.specs(&home), origin: configured.origin(&home) };
         match listed {
@@ -145,13 +151,14 @@ impl State for Surveying {
                 let surveys: Vec<Survey> = projects
                     .into_iter()
                     .map(|project| {
-                        let reach = if project == own { Reach::Workspace } else { Reach::Foreign };
-                        Survey::new(List(project), reach, Nesting::Subagents)
+                        let list = List::new(project);
+                        let reach = if list == workspace { Reach::Workspace } else { Reach::Foreign };
+                        Survey::new(list, reach, Nesting::Subagents)
                     })
                     .collect();
-                Surveyed::Listing(Ingest { persistence: Persistence::File, then }.take(surveys))
+                Surveyed::Listing(Ingest::new(Persistence::File, then).take(surveys))
             }
-            Err(refused) => Surveyed::Ended(Ended(Err(Failure::Refused(refused)))),
+            Err(refused) => Surveyed::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
@@ -168,7 +175,7 @@ impl Edge<Result<Tally, Failure>> for Tallying {
                 day,
                 specs,
             }),
-            Err(failure) => Tallied::Ended(Ended(Err(failure))),
+            Err(failure) => Tallied::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -176,7 +183,7 @@ impl Edge<Result<Tally, Failure>> for Tallying {
 impl State for Pulling {
     type Next = Recording;
 
-    fn next(self, Both(listed, runs): <Self::Asks as Request>::Answer) -> Recording {
+    fn next(self, PullingAsks { listed, runs }: <Self::Asks as Request>::Answer) -> Recording {
         let Pulling { day, specs, .. } = self;
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
@@ -195,15 +202,15 @@ impl State for Recording {
         let Recording { day, specs, ran, .. } = self;
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
-                calls: Fetch(DayCalls::from(day.clone())),
-                tools: Fetch(DayTools::from(day)),
-                branchings: Fetch(Branchings),
-                pulls: Fetch(Pulls),
-                details: Fetch(PullDetails),
+                calls: Fetch::new(DayCalls::from(day.clone())),
+                tools: Fetch::new(DayTools::from(day)),
+                branchings: Fetch::new(Branchings),
+                pulls: Fetch::new(Pulls),
+                details: Fetch::new(PullDetails),
                 specs,
                 ran,
             }),
-            Err(refused) => Recorded::Ended(Ended(Err(Failure::Refused(refused)))),
+            Err(refused) => Recorded::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
@@ -213,7 +220,7 @@ impl State for Querying {
 
     fn next(
         self,
-        Both(calls, Both(tools, Both(branchings, Both(pulls, details)))): <Self::Asks as Request>::Answer,
+        QueryingAsks { calls, tools, branchings, pulls, details }: <Self::Asks as Request>::Answer,
     ) -> Queried {
         let Querying { specs, ran, .. } = self;
         let fetched = calls.and_then(|called| {
@@ -223,11 +230,11 @@ impl State for Querying {
         match fetched {
             Ok(spent) => {
                 let files = specs.map_or_default(|at| {
-                    spent.worktrees.projects().iter().map(|file| Read(at.joined(file).file())).collect()
+                    spent.worktrees.projects().iter().map(|file| Read::new(at.joined(file).file())).collect()
                 });
                 Queried::Valuing(Valuing { files, spent })
             }
-            Err(refused) => Queried::Ended(Ended(Err(Failure::Refused(refused)))),
+            Err(refused) => Queried::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
@@ -239,7 +246,7 @@ impl State for Valuing {
         let Spent { calls, tools, worktrees, runs } = self.spent;
         let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
-        Ended(Ok(Uttered::new(shown, ledger.ended())))
+        Ended::new(Ok(Uttered::new(shown, ledger.ended())))
     }
 }
 

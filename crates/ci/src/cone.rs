@@ -1,33 +1,49 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
+use std::ffi::OsStr;
 use std::process::ExitCode;
 
-use console_ports::Answer;
-use file_ports::Location;
+use console_ports::{Answer, Argument};
+use file_ports::{Location, Part};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
-use machine::{Asking, Both, Ended, FileOf, Request, State, Step};
+use machine::{Asking, Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
-use crate::named::Row;
+use crate::named::{Row, Word};
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Cone {
     #[asks]
-    pub base: FileOf<Before>,
+    base: FileOf<Before>,
     #[asks]
-    pub head: FileOf<Metadata>,
+    head: FileOf<Metadata>,
     #[asks]
-    pub changed: FileOf<Numstat>,
-    pub output: FileOf<StepOutput>,
+    changed: FileOf<Numstat>,
+    output: FileOf<StepOutput>,
+}
+
+impl From<&Argument> for Crate {
+    fn from(argument: &Argument) -> Crate {
+        Crate(Word::from(argument).inner().clone())
+    }
+}
+
+impl TryFrom<&[Argument]> for Cone {
+    type Error = Failure;
+
+    fn try_from(given: &[Argument]) -> Result<Cone, Failure> {
+        let [base, head, changed, output] = given else { return Err(Failure::Usage) };
+        Ok(Cone { base: base.into(), head: head.into(), changed: changed.into(), output: output.into() })
+    }
 }
 
 #[derive(Foreign, Debug)]
@@ -37,7 +53,7 @@ pub(crate) enum Before {
 }
 
 #[derive(Foreign, Debug)]
-pub(crate) struct Numstat(pub Vec<Location>);
+pub(crate) struct Numstat(Vec<Location>);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Crate(String);
@@ -109,7 +125,7 @@ impl State for Cone {
     fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
         match self.judged(read) {
             Ok(writing) => Step::Next(writing),
-            Err(failure) => Step::Ended(Ended(Err(failure))),
+            Err(failure) => Step::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -117,15 +133,12 @@ impl State for Cone {
 impl Cone {
     const CRATES: &'static str = "crates";
 
-    fn judged(
-        self,
-        Both(base, Both(head, changed)): <<Cone as Asking>::Asks as Request>::Answer,
-    ) -> Result<Writing, Failure> {
+    fn judged(self, read: <<Cone as Asking>::Asks as Request>::Answer) -> Result<Writing, Failure> {
+        let ConeAsks { base, head, changed } = read;
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);
         let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
-        let appends = vec![self.output.append(&Cone::outputs(&reached)?)?];
-        Ok(Writing { writes: Vec::new(), appends, answer })
+        Ok(Writing::answering(answer).appending(self.output.append(&Cone::outputs(&reached)?)?))
     }
 
     fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
@@ -164,6 +177,16 @@ impl Grammar for Numstat {
             _ => Err(Failure::Numstat(Row::new(line))),
         });
         paths.collect::<Result<_, _>>().map(Numstat)
+    }
+}
+
+impl Numstat {
+    const TESTS: &'static str = "tests";
+
+    pub(crate) fn tested(&self) -> BTreeSet<Location> {
+        let tests = Part::Named(OsStr::new(Numstat::TESTS));
+        let inside = self.0.iter().filter(|path| path.components().any(|part| part == tests));
+        inside.map(|path| path.components().take_while(|part| *part != tests).collect()).collect()
     }
 }
 

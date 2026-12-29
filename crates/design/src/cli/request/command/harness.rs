@@ -27,7 +27,7 @@ impl Harness {
             harness.joined(&Given::new([project, session, OsStr::new(Self::TASKS)].iter().collect()))
         });
         let subagents = Place::new(written.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
-        tasks.into_iter().chain([subagents]).map(|folder| List(folder.file())).collect()
+        tasks.into_iter().chain([subagents]).map(|folder| List::new(folder.file())).collect()
     }
 
     pub fn outputs(listed: Vec<Result<Vec<File>, Refusal>>) -> Vec<Output> {

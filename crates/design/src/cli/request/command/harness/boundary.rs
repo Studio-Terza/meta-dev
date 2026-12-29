@@ -1,14 +1,13 @@
-use console_ports::Shown;
-use file_ports::{Bytes, Naming, Size, Stamp};
+use file_ports::{Naming, Size, Text};
 use grammar::Grammar;
 use invariants::Ignoring;
-use machine::{Aged, Tail};
+use machine::{Tail, Tailed};
 use newtype::Wrapping;
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::num::NonZeroUsize;
-use timer_ports::{Elapsed, Timeout};
+use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
 use crate::cli::Count;
@@ -115,8 +114,8 @@ impl Runner {
         })
     }
 
-    fn ending(self, said: &Shown) -> Option<Ended> {
-        let text: &str = said.read();
+    fn ending(self, said: &Text) -> Option<Ended> {
+        let text = said.read();
         match self {
             Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
             Runner::Agent => (Turn::from(text) == Turn::Ended).then_some(Ended),
@@ -147,17 +146,16 @@ impl Output {
     }
 
     pub fn tail(&self) -> Tail {
-        Tail(self.path.file(), self.runner.tail(), Task::GONE)
+        Tail::new(self.path.file(), self.runner.tail(), Task::GONE)
     }
 }
 
 impl Grown {
-    fn of(aged: Aged) -> Grown {
-        let within = |limit: Timeout| aged.since(Stamp::Touched) < Elapsed::from(limit);
-        match (within(Task::QUIET), within(Task::GONE)) {
-            (true, true | false) => Grown::Lately,
-            (false, true) => Grown::Quiet,
-            (false, false) => Grown::Long,
+    fn of(tailed: &Tailed) -> Grown {
+        match (tailed.due(Task::QUIET), tailed.due(Task::GONE)) {
+            (Due::Pending, Due::Pending | Due::Passed) => Grown::Lately,
+            (Due::Passed, Due::Pending) => Grown::Quiet,
+            (Due::Passed, Due::Passed) => Grown::Long,
         }
     }
 }
@@ -166,14 +164,10 @@ impl Task {
     const TRAILERS: [&'static str; 2] = ["[exited with code", "[killed]"];
     const QUIET: Timeout = Timeout::new(20 * 60);
     const GONE: Timeout = Timeout::new(60 * 60);
-    const CONTINUATION: u8 = 0b1100_0000;
-    const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
-        let whole: Vec<u8> =
-            tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
-        let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
-        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(aged)), name })
+    pub fn new(Output { runner, name, .. }: Output, tailed: &Tailed) -> Option<Task> {
+        let text = tailed.text().ignoring(Ignored::Untasked)?;
+        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(tailed)), name })
     }
 }
 

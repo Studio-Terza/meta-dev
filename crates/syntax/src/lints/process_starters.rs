@@ -46,7 +46,6 @@ impl ProcessStarters {
     const COMMAND: &'static str = "Command";
     const NEW: &'static str = "new";
     const STD: &'static str = "std";
-    const OWN: &'static str = "self";
 
     const ENVIRONMENT: &'static str = "env";
     const BINARY: &'static str = "CARGO_BIN_EXE_";
@@ -101,24 +100,8 @@ impl Spelled {
 
 impl Bound {
     fn of_leaf(leaf: &UseLeaf<'_>) -> Option<Bound> {
-        let parent = leaf.path().last()?.text();
-        let end = leaf.end();
-        let spelled = end.original.zip(end.bound);
-        spelled.map_or_else(
-            || (parent == ProcessStarters::PROCESS).then(|| Bound::Command(ProcessStarters::COMMAND.to_owned())),
-            |(original, bound)| Bound::named(&parent, &original.text(), bound.text()),
-        )
-    }
-
-    fn named(parent: &str, original: &str, bound: String) -> Option<Bound> {
-        let in_process = parent == ProcessStarters::PROCESS;
-        let itself = in_process && original == ProcessStarters::OWN;
-        let from_std = parent == ProcessStarters::STD && original == ProcessStarters::PROCESS;
-        let module_name =
-            if bound == ProcessStarters::OWN { ProcessStarters::PROCESS.to_owned() } else { bound.clone() };
-        let module = (itself || from_std).then_some(Bound::Process(module_name));
-        let command = (in_process && original == ProcessStarters::COMMAND).then_some(Bound::Command(bound));
-        command.or(module)
+        let command = leaf.binding(ProcessStarters::PROCESS, ProcessStarters::COMMAND).map(Bound::Command);
+        command.or_else(|| leaf.binding(ProcessStarters::STD, ProcessStarters::PROCESS).map(Bound::Process))
     }
 }
 

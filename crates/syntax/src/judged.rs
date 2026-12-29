@@ -10,7 +10,7 @@ use crate::failure::Failure;
 use crate::finding::Findings;
 use crate::lints::QueryFacts;
 use crate::pool::Pool;
-use crate::reading::{Read, Reader};
+use crate::reading::Reader;
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Tree};
@@ -54,12 +54,20 @@ impl Judged {
         };
         match Pool::installed(run) {
             Ok(judged) => judged,
-            Err(failure) => Judged::failed(failure),
+            Err(failure) => Judged::failed(vec![failure]),
         }
     }
 
-    fn failed(failure: Failure) -> Judged {
-        Judged { failures: vec![failure], ..Judged::default() }
+    pub(crate) fn failed(failures: Vec<Failure>) -> Judged {
+        Judged { failures, ..Judged::default() }
+    }
+
+    pub(crate) fn found(findings: Findings, queries: QueryFacts) -> Judged {
+        Judged { findings, queries, ..Judged::default() }
+    }
+
+    pub(crate) fn timed(spent: Spent) -> Judged {
+        Judged { spent, ..Judged::default() }
     }
 
     fn tree(holding: &Holding, working: &Location, root: &Location, shown: Shown) -> Judged {
@@ -70,17 +78,14 @@ impl Judged {
         match found {
             Ok((tree, workspace)) => {
                 let packages = workspace.packages().to_vec();
-                let Read { failures: unparsed, mut facts, spent: reading } =
-                    Reader::new(&tree).read(workspace.into_roots());
-                let queries = facts.store_queries.asked();
-                let findings = Findings::from(spent.timed(Stage::Reduce, || facts.findings(&packages)));
+                let judged = Reader::new(&tree).read(workspace.into_roots()).judged(&packages);
                 let asked = match shown {
                     Shown::Smells(half) => Some(half),
                     Shown::Gate | Shown::Timings => None,
                 };
                 let (smelled, unread) =
                     match asked.map(|half| tree.rooted(holding, Rooted::Smells).map(|smells| (half, smells))) {
-                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &findings), None),
+                        Some(Ok((half, smells))) => (Smells::judged(smells, half, &tree, &judged.findings), None),
                         Some(Err(failure)) => (Vec::new(), Some(failure)),
                         None => (Vec::new(), None),
                     };
@@ -88,10 +93,10 @@ impl Judged {
                     Ok(audit) => audit.unplaced(&tree),
                     Err(failure) => vec![failure],
                 };
-                let failures = unparsed.into_iter().chain(unread).chain(audited).collect();
-                Judged { failures, findings, queries, smelled, spent: spent.joined(reading) }
+                let failures = unread.into_iter().chain(audited).collect();
+                judged.joined(Judged { smelled, spent, ..Judged::failed(failures) })
             }
-            Err(failure) => Judged { spent, ..Judged::failed(failure) },
+            Err(failure) => Judged { spent, ..Judged::failed(vec![failure]) },
         }
     }
 

@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use console_ports::Answer;
+use console_ports::{Answer, Argument};
 use github_ports::{Annotation, Level, Message};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::Json;
-use machine::{Asking, Both, Ended, FileOf, Request, State};
+use machine::{Asking, Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use pipeline::{Measure, Stepping, Verdict, Walk};
 
@@ -16,16 +16,24 @@ use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
 use crate::limits::{Limits, Seconds, Took};
 use crate::named::StageName;
-use crate::timed::Judged;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Budgets {
     #[asks]
-    pub limits: FileOf<Limits>,
+    limits: FileOf<Limits>,
     #[asks]
-    pub metadata: FileOf<Metadata>,
+    metadata: FileOf<Metadata>,
     #[asks]
-    pub timings: FileOf<Timings>,
+    timings: FileOf<Timings>,
+}
+
+impl TryFrom<&[Argument]> for Budgets {
+    type Error = Failure;
+
+    fn try_from(given: &[Argument]) -> Result<Budgets, Failure> {
+        let [limits, metadata, timings] = given else { return Err(Failure::Usage) };
+        Ok(Budgets { limits: limits.into(), metadata: metadata.into(), timings: timings.into() })
+    }
 }
 
 #[derive(Foreign, Debug)]
@@ -78,14 +86,13 @@ impl State for Budgets {
     type Next = Ended<Result<Answer, Failure>>;
 
     fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
-        Ended(Budgets::budgeted(read))
+        Ended::new(Budgets::budgeted(read))
     }
 }
 
 impl Budgets {
-    fn budgeted(
-        Both(limited, Both(metadata, timings)): <<Budgets as Asking>::Asks as Request>::Answer,
-    ) -> Result<Answer, Failure> {
+    fn budgeted(read: <<Budgets as Asking>::Asks as Request>::Answer) -> Result<Answer, Failure> {
+        let BudgetsAsks { limits: limited, metadata, timings } = read;
         let limits = limited?;
         let members = metadata?.members();
         let Timings(units) = timings?;
@@ -112,7 +119,7 @@ impl Budgets {
             match limits.stage(stage).or(within) {
                 Some(limit) => {
                     let verdict = limit.judged(*took)?;
-                    Ok((verdict, Judged::new(stage, limit, verdict, *took).annotation()))
+                    Ok((verdict, limit.annotated(stage, verdict, *took)))
                 }
                 None => Ok((
                     Verdict::Over,

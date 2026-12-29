@@ -4,11 +4,12 @@ use std::time::TryFromFloatSecsError;
 
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::{File, Refusal, Unparsed};
+use machine::{File, FileOf, Refusal, Unparsed};
 use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
-use crate::named::{Count, Program, Row, StageName};
+use crate::limits::Seconds;
+use crate::named::{Count, Filed, Program, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -18,8 +19,8 @@ pub(crate) enum Failure {
     Usage,
     #[error("cannot read {}: {said}", .path.inner().display())]
     Unreadable { path: File, said: Refusal },
-    #[error("cannot write {}: {said}", .path.inner().display())]
-    Unwritable { path: File, said: Refusal },
+    #[error("cannot write {path}: {said}")]
+    Unwritable { path: Filed, said: Refusal },
     #[error("cannot read the limits: {0}")]
     Limits(#[from] TomlFailure),
     #[error("the limits hold no stage named {0}")]
@@ -32,8 +33,8 @@ pub(crate) enum Failure {
     Overspent(StageName),
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
-    #[error("{} does not hold a start time in seconds since 1970, before now", .0.inner().display())]
-    Unmarked(File),
+    #[error("{0} does not hold a start time in seconds since 1970, before now")]
+    Unmarked(FileOf<Seconds>),
     #[error("cannot start {program}: {said}")]
     Unstarted { program: Program, said: Refusal },
     #[error("cannot read the mutants: {0}")]

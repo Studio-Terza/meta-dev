@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use console_ports::Shown;
-use file_ports::{Size, Stamp};
+use file_ports::Size;
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Both, Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
+use machine::{Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
@@ -108,16 +108,16 @@ impl Watch {
             Due::Passed => {
                 let waited = Waited { waited: Seconds::of(now.since(self.start)) };
                 let said = Shown::said(format!("{}\n", Encoded::lines([&waited]).read()));
-                Watched::Passed(Ended(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
+                Watched::Passed(Ended::new(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
                 let left = self.deadline.inner().since(now);
                 let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
-                let tails = self.log.iter().map(|log| Tail(log.file(), Size::new(0), Watch::PROGRESS)).collect();
+                let tails = self.log.iter().map(|log| Tail::new(log.file(), Size::new(0), Watch::PROGRESS)).collect();
                 match Deadline::new(self.told).due(now) {
                     Due::Passed => {
-                        let said = Say(Encoded::lines([&Left { left: Seconds::of(left) }]));
+                        let said = Say::new(Encoded::lines([&Left { left: Seconds::of(left) }]));
                         Watched::Telling(Telling { said, pause, tails, watch: self })
                     }
                     Due::Pending => Watched::Pausing(Pausing { pause, tails, watch: self }),
@@ -140,16 +140,15 @@ impl State for Telling {
 impl State for Pausing {
     type Next = Watched;
 
-    fn next(self, Both(now, read): <Self::Asks as Request>::Answer) -> Watched {
+    fn next(self, PausingAsks { pause: now, tails: read }: <Self::Asks as Request>::Answer) -> Watched {
         let watch = self.watch;
-        let quiet = Duration::from(Elapsed::from(Watch::PROGRESS));
-        let silent = |heard: Result<Tailed, Refusal>| match heard {
-            Ok(tailed) => Duration::from(tailed.aged.since(Stamp::Touched)) >= quiet,
-            Err(_gone) => true,
+        let due = |heard: Result<Tailed, Refusal>| match heard {
+            Ok(tailed) => tailed.due(Watch::PROGRESS),
+            Err(_unread) => Due::Passed,
         };
-        let stalled = read.into_iter().any(silent).then(|| watch.log.clone()).flatten();
+        let stalled = read.into_iter().any(|heard| due(heard) == Due::Passed).then(|| watch.log.clone()).flatten();
         match stalled {
-            Some(log) => Watched::Passed(Ended(Err(Failure::Stalled(log.inner().clone())))),
+            Some(log) => Watched::Passed(Ended::new(Err(Failure::Stalled(log.inner().clone())))),
             None => watch.watched(now),
         }
     }

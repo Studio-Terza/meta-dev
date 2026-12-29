@@ -1,61 +1,14 @@
-use std::iter;
 use std::num::NonZeroU32;
 
-use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
-use git_ports::{Branch, Checkout};
-use newtype::Wrapping;
-use newtype_derive::{Newtype, Serialize};
-use timer_ports::Elapsed;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Observed {
-    pub pulls: Vec<Pull>,
-    pub runs: Vec<Run>,
-    pub escalated: Vec<PullNumber>,
-    pub held: Vec<PullNumber>,
-    pub main: Option<CommitSha>,
-    pub installed: Option<CommitSha>,
-    pub landed: Vec<Landed>,
-    pub checkouts: Vec<Checkout>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Landed {
-    pub number: PullNumber,
-    pub branch: Branch,
-    pub head: CommitSha,
-    pub merged: Option<Elapsed>,
-}
+use git_ports::{Checkout, Standing, Tip};
+use newtype_derive::Newtype;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
-    pub number: PullNumber,
-    pub branch: Branch,
-    pub head: CommitSha,
-    pub merge: Mergeable,
+    tip: Tip,
+    merge: Mergeable,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Run {
-    pub id: RunId,
-    pub branch: Branch,
-    pub head: CommitSha,
-    pub workflow: Workflow,
-    pub attempt: Attempt,
-    pub status: Status,
-    pub since: Elapsed,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Raised {
-    pub pull: PullNumber,
-    pub head: CommitSha,
-    pub cause: Cause,
-}
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Attempt(NonZeroU32);
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mergeable {
@@ -64,42 +17,41 @@ pub enum Mergeable {
     Conflicting,
 }
 
+#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tried(NonZeroU32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Attempt {
+    tried: Tried,
+    status: Status,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Run {
+    id: RunId,
+    tip: Tip,
+    workflow: Workflow,
+    attempt: Attempt,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Runs(Vec<Run>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Wait,
+    Update,
+    Dispatch,
+    Merge,
+    Escalate(Cause),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause {
     Repeated(Workflow),
     Rerun(Workflow),
     Cancelled(Workflow),
     Conflicting,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Plan {
-    pub install: Option<CommitSha>,
-    pub cancels: Vec<RunId>,
-    pub updates: Vec<PullNumber>,
-    pub dispatches: Vec<Dispatch>,
-    pub escalations: Vec<Raised>,
-    pub merges: Vec<Merge>,
-    pub removals: Vec<Removal>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Dispatch {
-    pub pull: PullNumber,
-    pub branch: Branch,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Merge {
-    pub pull: PullNumber,
-    pub head: CommitSha,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Removal {
-    pub pull: PullNumber,
-    pub checkout: Location,
-    pub branch: Branch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,106 +63,140 @@ enum Gate {
     Raised(Cause),
 }
 
-impl Observed {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landed {
+    pull: PullNumber,
+    tip: Tip,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Landings(Vec<Landed>);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Build(Option<CommitSha>);
+
+impl Pull {
     #[must_use]
-    pub fn reconciled(&self) -> Plan {
-        let install = self.main.filter(|main| self.installed != Some(*main));
-        let removals = self.checkouts.iter().filter_map(|checkout| self.released(checkout)).collect();
-        let settled = self.pulls.iter().map(|pull| self.settled(pull));
-        let started = iter::once(Plan { install, removals, ..Plan::default() });
-        started.chain(settled).reduce(Plan::joined).unwrap_or_default()
-    }
-
-    fn released(&self, checkout: &Checkout) -> Option<Removal> {
-        let open = self.pulls.iter().find(|pull| pull.branch == checkout.branch);
-        let landed = self.landed.iter().find(|landed| landed.branch == checkout.branch && landed.head == checkout.head);
-        let pull = landed.filter(|_landed| open.is_none())?.number;
-        Some(Removal { pull, checkout: checkout.path.clone(), branch: checkout.branch.clone() })
-    }
-
-    fn settled(&self, pull: &Pull) -> Plan {
-        let ours = |run: &&Run| run.branch == pull.branch;
-        let gating = |run: &&Run| run.workflow != Workflow::Other;
-        let gates = self.runs.iter().filter(ours).filter(gating);
-        let stale = gates.filter(|run| run.head != pull.head && run.status == Status::Active);
-        let cancels = stale.map(|run| run.id).collect();
-        let verdicts = [Workflow::Ci, Workflow::Mutants].map(|workflow| self.gate(pull, workflow));
-        let judged = match pull.merge {
-            Mergeable::Behind => Plan { updates: vec![pull.number], ..Plan::default() },
-            Mergeable::Clean | Mergeable::Conflicting => self.judged(pull, verdicts),
-        };
-        Plan { cancels, ..judged }
-    }
-
-    fn judged(&self, pull: &Pull, [ci, mutants]: [Gate; 2]) -> Plan {
-        let conflict = (pull.merge == Mergeable::Conflicting).then_some(Cause::Conflicting);
-        let cause = [ci, mutants].into_iter().filter_map(Gate::cause).chain(conflict).next();
-        let raised = cause.map(|first| Raised { pull: pull.number, head: pull.head, cause: first });
-        let escalations = raised.filter(|fresh| !self.escalated.contains(&fresh.pull)).into_iter().collect();
-        let ready = ci == Gate::Green && pull.merge == Mergeable::Clean && !self.held.contains(&pull.number);
-        let dispatches = (ready && mutants == Gate::Missing)
-            .then(|| Dispatch { pull: pull.number, branch: pull.branch.clone() })
-            .into_iter()
-            .collect();
-        let merges = (ready && mutants == Gate::Green)
-            .then_some(Merge { pull: pull.number, head: pull.head })
-            .into_iter()
-            .collect();
-        Plan { dispatches, escalations, merges, ..Plan::default() }
+    pub fn new(tip: Tip, merge: Mergeable) -> Pull {
+        Pull { tip, merge }
     }
 }
 
-impl Plan {
+impl Attempt {
     #[must_use]
-    pub fn joined(self, more: Plan) -> Plan {
-        Plan {
-            install: self.install.or(more.install),
-            cancels: Plan::chained(self.cancels, more.cancels),
-            updates: Plan::chained(self.updates, more.updates),
-            dispatches: Plan::chained(self.dispatches, more.dispatches),
-            escalations: Plan::chained(self.escalations, more.escalations),
-            merges: Plan::chained(self.merges, more.merges),
-            removals: Plan::chained(self.removals, more.removals),
+    pub fn new(tried: Tried, status: Status) -> Attempt {
+        Attempt { tried, status }
+    }
+
+    fn gate(self, workflow: Workflow, before: Option<Attempt>) -> Gate {
+        match (self.status, before.map(|earlier| earlier.status)) {
+            (Status::Active, _) => Gate::Waiting,
+            (Status::Passed, _) if self.tried.0 == NonZeroU32::MIN => Gate::Green,
+            (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
+            (Status::Failed, Some(Status::Failed)) => Gate::Raised(Cause::Repeated(workflow)),
+            (Status::Failed, Some(Status::Active | Status::Passed | Status::Cancelled) | None) => Gate::Failing,
+            (Status::Cancelled, _) => Gate::Raised(Cause::Cancelled(workflow)),
+        }
+    }
+}
+
+impl Run {
+    #[must_use]
+    pub fn new(id: RunId, tip: Tip, workflow: Workflow, attempt: Attempt) -> Run {
+        Run { id, tip, workflow, attempt }
+    }
+
+    fn superseded(&self, pull: &Pull) -> Option<RunId> {
+        let moved = self.tip.against(&pull.tip) == Standing::Moved;
+        (moved && self.workflow != Workflow::Other && self.attempt.status == Status::Active).then_some(self.id)
+    }
+}
+
+impl FromIterator<Run> for Runs {
+    fn from_iter<Listed: IntoIterator<Item = Run>>(listed: Listed) -> Runs {
+        Runs(listed.into_iter().collect())
+    }
+}
+
+impl Runs {
+    pub fn superseded(&self, pull: &Pull) -> impl Iterator<Item = RunId> {
+        self.0.iter().filter_map(|run| run.superseded(pull))
+    }
+
+    #[must_use]
+    pub fn step(&self, pull: &Pull) -> Step {
+        match (pull.merge, self.gate(pull, Workflow::Ci), self.gate(pull, Workflow::Mutants)) {
+            (Mergeable::Behind, _, _) => Step::Update,
+            (Mergeable::Clean | Mergeable::Conflicting, Gate::Raised(cause), _)
+            | (Mergeable::Clean | Mergeable::Conflicting, _, Gate::Raised(cause)) => Step::Escalate(cause),
+            (Mergeable::Conflicting, _, _) => Step::Escalate(Cause::Conflicting),
+            (Mergeable::Clean, Gate::Green, Gate::Missing) => Step::Dispatch,
+            (Mergeable::Clean, Gate::Green, Gate::Green) => Step::Merge,
+            (Mergeable::Clean, Gate::Green, Gate::Waiting | Gate::Failing)
+            | (Mergeable::Clean, Gate::Missing | Gate::Waiting | Gate::Failing, _) => Step::Wait,
         }
     }
 
-    fn chained<T>(held: Vec<T>, added: Vec<T>) -> Vec<T> {
-        held.into_iter().chain(added).collect()
-    }
-}
-
-impl Observed {
-    fn gating<'runs>(&'runs self, pull: &'runs Pull, workflow: Workflow) -> impl Iterator<Item = &'runs Run> {
-        self.runs.iter().filter(move |run| run.branch == pull.branch && run.workflow == workflow)
-    }
-
-    fn latest<'runs>(&'runs self, pull: &'runs Pull, workflow: Workflow) -> Option<&'runs Run> {
-        self.gating(pull, workflow).filter(|run| run.head == pull.head).max_by_key(|run| run.id)
-    }
-
     fn gate(&self, pull: &Pull, workflow: Workflow) -> Gate {
-        let gating = || self.gating(pull, workflow);
-        self.latest(pull, workflow).map_or(Gate::Missing, |run| match (run.status, run.attempt.inner().get()) {
-            (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, 1) => Gate::Green,
-            (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
-            (Status::Failed, _) => {
-                let earlier = gating().filter(|before| before.id < run.id);
-                match earlier.max_by_key(|before| before.id).map(|before| before.status) {
-                    Some(Status::Failed) => Gate::Raised(Cause::Repeated(workflow)),
-                    Some(Status::Active | Status::Passed | Status::Cancelled) | None => Gate::Failing,
-                }
-            }
-            (Status::Cancelled, _) => Gate::Raised(Cause::Cancelled(workflow)),
+        let gating = || self.0.iter().filter(|run| run.workflow == workflow);
+        let latest = gating().filter(|run| run.tip.against(&pull.tip) == Standing::Same).max_by_key(|run| run.id);
+        latest.map_or(Gate::Missing, |run| {
+            let earlier = gating().filter(|before| before.id < run.id);
+            let ours = earlier.filter(|before| before.tip.against(&pull.tip) != Standing::Elsewhere);
+            run.attempt.gate(workflow, ours.max_by_key(|before| before.id).map(|before| before.attempt))
         })
     }
 }
 
-impl Gate {
-    fn cause(self) -> Option<Cause> {
+impl Step {
+    #[must_use]
+    pub fn held(self) -> Step {
         match self {
-            Gate::Raised(cause) => Some(cause),
-            Gate::Missing | Gate::Waiting | Gate::Failing | Gate::Green => None,
+            Step::Dispatch | Step::Merge => Step::Wait,
+            Step::Wait | Step::Update | Step::Escalate(_) => self,
         }
+    }
+
+    #[must_use]
+    pub fn raised(self) -> Step {
+        match self {
+            Step::Escalate(_) => Step::Wait,
+            Step::Wait | Step::Update | Step::Dispatch | Step::Merge => self,
+        }
+    }
+}
+
+impl Landed {
+    #[must_use]
+    pub fn new(pull: PullNumber, tip: Tip) -> Landed {
+        Landed { pull, tip }
+    }
+}
+
+impl FromIterator<Landed> for Landings {
+    fn from_iter<Closed: IntoIterator<Item = Landed>>(closed: Closed) -> Landings {
+        Landings(closed.into_iter().collect())
+    }
+}
+
+impl Landings {
+    #[must_use]
+    pub fn released(&self, checkout: &Checkout, open: &[Tip]) -> Option<PullNumber> {
+        let closed = open.iter().all(|tip| checkout.against(tip) == Standing::Elsewhere);
+        let landed = self.0.iter().find(|landed| checkout.against(&landed.tip) == Standing::Same);
+        landed.filter(|_landed| closed).map(|Landed { pull, .. }| *pull)
+    }
+}
+
+impl From<CommitSha> for Build {
+    fn from(head: CommitSha) -> Build {
+        Build(Some(head))
+    }
+}
+
+impl Build {
+    #[must_use]
+    pub fn install(self, main: Option<CommitSha>) -> Option<CommitSha> {
+        main.filter(|head| self.0 != Some(*head))
     }
 }

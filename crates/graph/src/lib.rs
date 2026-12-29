@@ -37,20 +37,17 @@ impl<'doc> Graph<'doc> {
         Graph { nodes, signatures, has }
     }
 
-    fn arrows(&self) -> DiGraphMap<&[String], &str> {
-        let ours = |name: &&&[String]| self.nodes.contains_key(**name);
-        let joined = self.signatures.iter().flat_map(|signature| {
-            let from = signature.from.iter().filter(ours);
-            from.flat_map(move |a| signature.output.iter().filter(ours).map(move |b| (*a, *b, signature.name)))
-        });
-        joined.filter(|(a, b, _)| a != b).collect()
+    fn arrows(&self) -> DiGraphMap<&[String], &Signature<'doc>> {
+        let joined =
+            self.signatures.iter().flat_map(|signature| signature.joins().map(move |[a, b]| (a, b, signature)));
+        joined.filter(|(a, b, _)| self.nodes.contains_key(a) && self.nodes.contains_key(b)).collect()
     }
 
     #[must_use]
     pub fn shown(&self, who: Option<&str>) -> String {
         let arrows = self.arrows();
         let traits = self.nodes.values().filter(|kind| **kind == ItemKind::Trait).count();
-        let unborne = self.signatures.iter().filter(|signature| signature.owners.is_empty()).count();
+        let unborne = self.signatures.iter().filter_map(Signature::unborne).count();
         let cycle = Graph::largest(&arrows);
         let without: BTreeSet<_> = cycle
             .iter()
@@ -81,7 +78,7 @@ impl<'doc> Graph<'doc> {
         counted.into_iter().chain(held).chain(left).chain(worn).collect()
     }
 
-    fn largest<'arrows>(arrows: &DiGraphMap<&'arrows [String], &'arrows str>) -> Vec<&'arrows [String]> {
+    fn largest<'arrows>(arrows: &DiGraphMap<&'arrows [String], &'arrows Signature<'doc>>) -> Vec<&'arrows [String]> {
         tarjan_scc(arrows).into_iter().max_by_key(Vec::len).unwrap_or_default()
     }
 }

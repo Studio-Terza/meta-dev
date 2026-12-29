@@ -30,16 +30,6 @@ pub enum Trials {
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Runs(u32);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bound(u32);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Nesting {
-    pub depth: Bound,
-    pub size: Bound,
-    pub branch: Bound,
-}
-
 #[derive(PartialEq, Eq)]
 pub struct Failed(Vec<Fault>);
 
@@ -356,10 +346,9 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     }
 
     #[must_use]
-    pub fn nested(self, nesting: Nesting, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
-        let Nesting { depth, size, branch } = nesting;
-        let [deepest, largest, widest] = [depth, size, branch].map(|bound| *bound.inner());
-        Drawn::of(self.0.prop_recursive(deepest, largest, widest, move |inner| grown(Drawn(inner)).0))
+    pub fn nested(self, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
+        let grow = move |inner| grown(Drawn(inner)).0;
+        Drawn::of(self.0.prop_recursive(Drawn::DEEPEST, Drawn::LARGEST, Drawn::WIDEST, grow))
     }
 
     pub fn samples(&self) -> Result<Vec<Value>, Failed> {
@@ -376,6 +365,10 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 }
 
 impl Drawn<Text> {
+    const DEEPEST: u32 = 4;
+    const LARGEST: u32 = 48;
+    const WIDEST: u32 = 4;
+
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
         Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
     }

@@ -4,16 +4,14 @@ use std::ops::Not;
 
 use claude_ports::{Long, Prompt};
 use design_messages::Said;
-use file_ports::Text;
 use invariants::Ignoring;
-use json_ports::Json;
-use machine::{Both, Boxed, Driven, Edge, Fanned, Request, State, Write, Written};
+use machine::{Boxed, Driven, Edge, Fanned, Request, State, Write, Written};
 use machine_derive::{Asking, Next};
 use pipeline::Measure;
 use transcript_ports::Body;
 
-use super::answers::{Answers, Asked, Picked, Picking, Reading, Search, Shelf, Unread};
-use crate::cli::request::Place;
+use super::answers::{Answers, Asked, Picked, Picking, Reading, Search, Unread};
+use super::plot::Plot;
 use crate::cli::request::ignored::Ignored;
 pub use boundary::{Census, Planted, Ruling, Tree};
 use boundary::{NodeId, Picks};
@@ -33,34 +31,29 @@ pub enum Quoted<K: Edge<Answers>>
 where
     K::Next: Driven,
 {
-    Quoting(Quoting<K>),
+    Quoting(Boxed<Quoting<K>>),
     Found(K::Next),
 }
 
 #[derive(Debug)]
 pub struct Grove<K> {
-    pub rest: Vec<Vec<Said>>,
-    pub scratch: Place,
-    pub then: K,
+    rest: Vec<Vec<Said>>,
+    plot: Plot,
+    then: K,
+}
+
+#[derive(Debug)]
+pub struct Inquiry {
+    asked: Asked,
+    history: Vec<Said>,
+    plot: Plot,
 }
 
 #[derive(Debug)]
 pub struct Seen {
     tree: Tree,
-    history: Vec<Said>,
     fresh: Vec<Said>,
-    asked: Asked,
-    scratch: Place,
-    file: Place,
-}
-
-#[derive(Debug)]
-pub struct Looking<'asked, K> {
-    pub scratch: &'asked Place,
-    pub said: &'asked Body,
-    pub history: &'asked [Said],
-    pub file: &'asked Place,
-    pub then: K,
+    inquiry: Inquiry,
 }
 
 #[derive(Asking, Debug)]
@@ -108,8 +101,14 @@ where
     write: Option<Write>,
     reading: Reading,
     unread: Unread,
-    shelves: Vec<Shelf>,
+    picks: Picks,
     then: K,
+}
+
+impl<K> Grove<K> {
+    pub fn new(history: Vec<Said>, plot: Plot, then: K) -> Grove<K> {
+        Grove { rest: vec![history], plot, then }
+    }
 }
 
 impl<K: Edge<Planted>> Edge<Planted> for Grove<K>
@@ -119,11 +118,11 @@ where
     type Next = Grown<K>;
 
     fn take(self, planted: Planted) -> Grown<K> {
-        let Grove { rest, scratch, then } = self;
+        let Grove { rest, plot, then } = self;
         match rest.split_first() {
             Some((slice, later)) => {
-                let planting = planted.building(slice, &scratch);
-                let grove = Grove { rest: later.to_vec(), scratch, then };
+                let planting = planted.building(slice, &plot);
+                let grove = Grove { rest: later.to_vec(), plot, then };
                 Grown::Building(Boxed::new(Building { planting, planted, slice: slice.clone(), grove }))
             }
             None => Grown::Planted(then.take(planted)),
@@ -150,30 +149,24 @@ where
     }
 }
 
-impl<K: Edge<Answers>> Edge<Option<Tree>> for Looking<'_, K>
-where
-    K::Next: Driven,
-{
-    type Next = Looked<K>;
+impl Inquiry {
+    pub fn new(said: &Body, history: Vec<Said>, plot: Plot) -> Inquiry {
+        Inquiry { asked: Asked::new(said), history, plot }
+    }
 
-    fn take(self, tree: Option<Tree>) -> Looked<K> {
-        let Looking { scratch, said, history, file, then } = self;
-        match tree.filter(|planted| planted.planted().is_some()) {
-            Some(planted) => {
-                let fresh = planted.since(history);
-                let attaching = fresh.first().map(|_first| planted.attaching(&fresh, scratch));
-                let searching = planted.searching(said, scratch);
-                let seen = Seen {
-                    tree: planted,
-                    history: history.to_vec(),
-                    fresh,
-                    asked: Asked::new(said),
-                    scratch: scratch.clone(),
-                    file: file.clone(),
-                };
+    pub fn looked<K: Edge<Answers>>(self, kept: Option<Tree>, then: K) -> Looked<K>
+    where
+        K::Next: Driven,
+    {
+        match kept.filter(|planted| planted.planted().is_some()) {
+            Some(tree) => {
+                let fresh = tree.since(&self.history);
+                let attaching = fresh.first().map(|_first| tree.attaching(&fresh, &self.plot));
+                let searching = tree.searching(&self.asked, &self.plot);
+                let seen = Seen { tree, fresh, inquiry: self };
                 Looked::Seeking(Boxed::new(Seeking { searching, attaching, seen, then }))
             }
-            None => match Asked::new(said).reading(history, scratch).take(then) {
+            None => match self.asked.reading(&self.history, &self.plot).take(then) {
                 Search::Picking(picking) => Looked::Picking(picking),
                 Search::Found(next) => Looked::Found(next),
             },
@@ -187,22 +180,24 @@ where
 {
     type Next = Quoted<K>;
 
-    fn next(self, Both(searched, attached): <Self::Asks as Request>::Answer) -> Quoted<K> {
+    fn next(
+        self,
+        SeekingAsks { searching: searched, attaching: attached }: <Self::Asks as Request>::Answer,
+    ) -> Quoted<K> {
         let Seeking { seen, then, .. } = self;
-        let Seen { tree, history, fresh, asked, scratch, file } = &seen;
+        let Seen { tree, fresh, inquiry: Inquiry { asked, history, plot } } = &seen;
         let unread = Unread::heard(&searched).joined(attached.as_ref().map_or_default(Unread::heard));
         let picked = searched.ignoring(Ignored::Unreplied).map(|listed| tree.picked(listed, history));
         let grown = attached
             .and_then(|reply| reply.ignoring(Ignored::Unreplied))
             .map(|listed| tree.clone().grown(listed, fresh));
-        let Picks { said, shelves } = picked.unwrap_or_else(Picks::none);
-        let reading = asked.reading(&Tree::among(said, fresh), scratch);
-        let json = grown.and_then(|kept| Json::Compact.written(&kept).ignoring(Ignored::Ungrafted));
-        let write = json.map(|written| Write(file.file(), Text::new(written)));
+        let picks = picked.unwrap_or_default();
+        let reading = asked.reading(&picks.among(fresh), plot);
+        let write = grown.and_then(|kept| plot.written(&kept).ignoring(Ignored::Ungrafted));
         match reading.prompts().first() {
             Some(_first) => {
-                let fanned = Fanned(reading.prompts().to_vec());
-                Quoted::Quoting(Quoting { fanned, write, reading, unread, shelves, then })
+                let fanned = Fanned::new(reading.prompts().to_vec());
+                Quoted::Quoting(Boxed::new(Quoting { fanned, write, reading, unread, picks, then }))
             }
             None => Quoted::Found(then.take(Answers::found(Vec::new(), unread))),
         }
@@ -215,9 +210,9 @@ where
 {
     type Next = K::Next;
 
-    fn next(self, Both(fanned, written): <Self::Asks as Request>::Answer) -> K::Next {
-        let Quoting { reading, unread, shelves, then, .. } = self;
+    fn next(self, QuotingAsks { fanned, write: written }: <Self::Asks as Request>::Answer) -> K::Next {
+        let Quoting { reading, unread, picks, then, .. } = self;
         let _kept: Option<Written> = written.and_then(|wrote| wrote.ignoring(Ignored::Ungrafted));
-        then.take(reading.quoted(fanned).shelved(shelves, unread))
+        then.take(picks.shelving(reading.quoted(fanned), unread))
     }
 }

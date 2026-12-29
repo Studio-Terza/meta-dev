@@ -1,7 +1,6 @@
 use std::marker::PhantomData;
 
 use console_ports::Shown;
-use machine::Asked;
 use port_core::Snapshot;
 
 use super::failure::Failure;
@@ -17,37 +16,26 @@ pub enum Settled {}
 pub struct Uttered<State = Said> {
     shown: Shown,
     ended: Result<Outcome, Failure>,
-    asked: Vec<Asked>,
     state: PhantomData<State>,
 }
 
 impl Uttered<Said> {
     pub(crate) fn new(shown: Shown, ended: Result<Outcome, Failure>) -> Uttered<Said> {
-        Uttered { shown, ended, asked: Vec::new(), state: PhantomData }
+        Uttered { shown, ended, state: PhantomData }
     }
 
     pub(crate) fn silent(ended: Result<Outcome, Failure>) -> Uttered<Said> {
         Uttered::new(Shown::default(), ended)
     }
 
-    pub(crate) fn asking(self, asked: Vec<Asked>) -> Uttered<Said> {
-        Uttered { asked, ..self }
-    }
-
     pub(crate) fn settled(self, _counted: Snapshot) -> Uttered<Settled> {
-        Uttered { shown: self.shown, ended: self.ended, asked: self.asked, state: PhantomData }
+        Uttered { shown: self.shown, ended: self.ended, state: PhantomData }
     }
 }
 
 impl<State> Uttered<State> {
     pub fn ended(self) -> Result<Outcome, Failure> {
         self.ended
-    }
-}
-
-impl<State> AsRef<[Asked]> for Uttered<State> {
-    fn as_ref(&self) -> &[Asked] {
-        &self.asked
     }
 }
 

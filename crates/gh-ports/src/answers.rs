@@ -7,7 +7,6 @@ use grammar::{Grammar, Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::{Display, Newtype};
-use timer_ports::Wall;
 
 use crate::names::{CheckName, PullNumber, RunId};
 
@@ -68,8 +67,6 @@ pub struct Closed {
     branch: HeadName,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
-    #[serde(rename = "mergedAt")]
-    merged: Option<Wall>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -97,8 +94,6 @@ pub struct Workflowed {
     attempt: NonZeroU32,
     status: Progress,
     conclusion: Conclusion,
-    #[serde(rename = "updatedAt")]
-    updated: Wall,
 }
 
 #[derive(
@@ -396,11 +391,6 @@ impl Closed {
     pub fn head(&self) -> CommitSha {
         self.head
     }
-
-    #[must_use]
-    pub fn merged(&self) -> Option<Wall> {
-        self.merged
-    }
 }
 
 impl Workflowed {
@@ -427,11 +417,6 @@ impl Workflowed {
     #[must_use]
     pub fn attempt(&self) -> NonZeroU32 {
         self.attempt
-    }
-
-    #[must_use]
-    pub fn updated(&self) -> Wall {
-        self.updated
     }
 
     #[must_use]

@@ -3,7 +3,7 @@ pub mod target;
 #[derive(store_derive::Statement)]
 #[statement("SELECT name FROM people WHERE id = ?1", Row = Named)]
 pub struct NamedPerson {
-    pub id: PersonId,
+    id: PersonId,
 }
 
 #[derive(store_derive::Statement)]

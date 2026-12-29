@@ -1,18 +1,15 @@
 use std::ffi::OsStr;
-use std::num::NonZeroU32;
 
 use console_ports::{Environment, Variables};
 use design_ports::Agent;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
-use invariants::Ignoring;
 use newtype::Wrapping;
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
 
-use super::ignored::Ignored;
 use super::local::{Local, Origin};
 use super::place::{Given, Place};
 use super::typed::Typed;
@@ -155,10 +152,10 @@ impl Ground {
 
     pub fn listing(&self, transcripts: Transcripts) -> machine::List {
         match transcripts {
-            Transcripts::Workspace => machine::List(self.transcripts.file()),
+            Transcripts::Workspace => machine::List::new(self.transcripts.file()),
             Transcripts::Every => {
                 let projects = Location::from(Ground::CLAUDE).join(Ground::PROJECTS);
-                machine::List(self.home.joined(&Given::new(projects)).file())
+                machine::List::new(self.home.joined(&Given::new(projects)).file())
             }
         }
     }
@@ -168,7 +165,7 @@ impl Ground {
         session
             .name(Naming::Extension)
             .is_none()
-            .then(|| machine::List(machine::File::new(session.join(Ground::SUBAGENTS))))
+            .then(|| machine::List::new(machine::File::new(session.join(Ground::SUBAGENTS))))
     }
 
     pub fn transcript(&self, session: &SessionId) -> Place {
@@ -206,20 +203,15 @@ impl Ground {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        let written = self.expanded(merged.pull.as_ref()?)?;
-        written.inner().to_str()?.parse::<NonZeroU32>().ignoring(Ignored::Unnumbered).map(PullNumber::new)
+        merged.numbered(|name| self.variables.spelled(name)).map(PullNumber::new)
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {
-        let written = self.expanded(merged.repository.as_ref()?)?;
-        written.inner().to_str()?.parse::<Repository>().ignoring(Ignored::Unowned)
+        merged.housed(|name| self.variables.spelled(name))
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Given> {
-        let written = target.resolved(|name| {
-            self.variables.variable(OsStr::new(name)).and_then(|value| value.to_str().map(str::to_owned))
-        });
-        written.map(|text| Given::new(Location::from(text)))
+        target.resolved(|name| self.variables.spelled(name)).map(|text| Given::new(Location::from(text)))
     }
 
     pub fn directed(&self, cwd: &Place, directory: &shell::Directory) -> Option<Place> {

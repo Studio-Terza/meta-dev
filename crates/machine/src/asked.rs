@@ -1,12 +1,14 @@
+use std::fmt;
+use std::string::FromUtf8Error;
 use std::time::Duration;
 
 use console_ports::{Argument, Shown};
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
+use file_ports::{Bytes, Kind, Location, Size, Text};
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
-use timer_ports::{Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::statement::{Cell, Statement};
 
@@ -54,14 +56,8 @@ pub enum Answered {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tailed {
-    pub bytes: Bytes,
-    pub aged: Aged,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Aged {
-    born: Elapsed,
-    touched: Elapsed,
+    bytes: Bytes,
+    quiet: Elapsed,
 }
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -114,7 +110,7 @@ enum Recorded {
     Unwritable(Recording),
     Missing,
     Taken,
-    Tailed { text: Recording, born: Minutes, touched: Minutes },
+    Tailed { text: Recording, touched: Minutes },
     Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
@@ -135,49 +131,46 @@ enum Kinded {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Say(pub Shown);
+pub struct Say(Shown);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fanned<R>(pub Vec<R>);
+pub struct Fanned<R>(Vec<R>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Both<A, B>(pub A, pub B);
+pub struct Read(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Read(pub File);
+pub struct ReadFrom(File, Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ReadFrom(pub File, pub Size);
+pub struct Tail(File, Size, Timeout);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tail(pub File, pub Size, pub Timeout);
+pub struct Stat(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Stat(pub File);
+pub struct List(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct List(pub File);
+pub struct Make(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Make(pub File);
+pub struct Write(File, Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Write(pub File, pub Text);
+pub struct Append(File, Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Append(pub File, pub Text);
+pub struct Lock(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lock(pub File);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unlock(pub File);
+pub struct Unlock(File);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawn {
-    pub program: Program,
-    pub arguments: Vec<Word>,
-    pub directory: File,
+    program: Program,
+    arguments: Vec<Word>,
+    directory: File,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,9 +178,15 @@ pub struct Written;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawned {
-    pub ran: Result<Ran, Refusal>,
-    pub took: Elapsed,
-    pub ended: Wall,
+    ran: Ran,
+    took: Elapsed,
+    ended: Wall,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Exit {
+    Passed,
+    Failed,
 }
 
 impl From<&Argument> for File {
@@ -247,33 +246,160 @@ impl Answered {
         split.collect()
     }
 
-    pub(crate) fn idle() -> Answered {
+    #[must_use]
+    pub fn idle() -> Answered {
         Answered::All(Vec::new())
     }
 }
 
-impl Aged {
-    pub(crate) fn new(born: Elapsed, touched: Elapsed) -> Aged {
-        Aged { born, touched }
+impl Tailed {
+    const CONTINUATION: u8 = 0b1100_0000;
+    const FOLLOWER: u8 = 0b1000_0000;
+
+    pub(crate) fn new(bytes: Bytes, quiet: Elapsed) -> Tailed {
+        Tailed { bytes, quiet }
     }
 
-    fn recorded(born: Minutes, touched: Minutes) -> Aged {
-        let aged = |minutes: Minutes| Elapsed::from(Duration::from_secs(minutes.0.saturating_mul(60)));
-        Aged::new(aged(born), aged(touched))
+    pub fn text(&self) -> Result<Text, FromUtf8Error> {
+        let follows = |byte: &u8| byte & Tailed::CONTINUATION == Tailed::FOLLOWER;
+        String::from_utf8(self.bytes.read().iter().copied().skip_while(follows).collect()).map(Text::new)
     }
 
     #[must_use]
-    pub fn since(self, stamp: Stamp) -> Elapsed {
-        match stamp {
-            Stamp::Born => self.born,
-            Stamp::Touched => self.touched,
+    pub fn due(&self, limit: Timeout) -> Due {
+        if self.quiet < Elapsed::from(limit) { Due::Pending } else { Due::Passed }
+    }
+}
+
+impl Spawned {
+    #[must_use]
+    pub fn exit(&self) -> Exit {
+        match self.ran {
+            Ran::Succeeded(_) => Exit::Passed,
+            Ran::Failed(..) | Ran::Overdue => Exit::Failed,
         }
+    }
+
+    #[must_use]
+    pub fn spent(&self, start: Option<Wall>) -> Option<Elapsed> {
+        match start {
+            Some(earlier) => (earlier <= self.ended).then(|| self.ended.since(earlier)),
+            None => Some(self.took),
+        }
+    }
+}
+
+impl Say {
+    #[must_use]
+    pub fn new(line: Shown) -> Say {
+        Say(line)
+    }
+}
+
+impl<R> Fanned<R> {
+    #[must_use]
+    pub fn new(requests: Vec<R>) -> Fanned<R> {
+        Fanned(requests)
+    }
+}
+
+impl Read {
+    #[must_use]
+    pub fn new(file: File) -> Read {
+        Read(file)
+    }
+}
+
+impl ReadFrom {
+    #[must_use]
+    pub fn new(file: File, from: Size) -> ReadFrom {
+        ReadFrom(file, from)
+    }
+}
+
+impl Tail {
+    #[must_use]
+    pub fn new(file: File, length: Size, bound: Timeout) -> Tail {
+        Tail(file, length, bound)
+    }
+}
+
+impl Stat {
+    #[must_use]
+    pub fn new(file: File) -> Stat {
+        Stat(file)
+    }
+}
+
+impl List {
+    #[must_use]
+    pub fn new(directory: File) -> List {
+        List(directory)
+    }
+}
+
+impl Make {
+    #[must_use]
+    pub fn new(directory: File) -> Make {
+        Make(directory)
+    }
+}
+
+impl Write {
+    #[must_use]
+    pub fn new(file: File, text: Text) -> Write {
+        Write(file, text)
+    }
+}
+
+impl Append {
+    #[must_use]
+    pub fn new(file: File, text: Text) -> Append {
+        Append(file, text)
+    }
+}
+
+impl fmt::Display for Write {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0.0.display())
+    }
+}
+
+impl fmt::Display for Append {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0.0.display())
+    }
+}
+
+impl Lock {
+    #[must_use]
+    pub fn new(file: File) -> Lock {
+        Lock(file)
+    }
+
+    #[must_use]
+    pub fn unlock(&self) -> Unlock {
+        Unlock(self.0.clone())
+    }
+}
+
+impl Unlock {
+    #[must_use]
+    pub fn new(file: File) -> Unlock {
+        Unlock(file)
+    }
+}
+
+impl Spawn {
+    #[must_use]
+    pub fn new(program: Program, arguments: Vec<Word>, directory: File) -> Spawn {
+        Spawn { program, arguments, directory }
     }
 }
 
 impl Refusal {
     #[must_use]
-    pub fn said(reason: impl std::fmt::Display) -> Refusal {
+    pub fn said(reason: impl fmt::Display) -> Refusal {
         Refusal::Said(Reason(reason.to_string()))
     }
 }
@@ -367,21 +493,6 @@ impl<R: Request> Request for Vec<R> {
     fn heard(&self, answered: &Answered, now: Wall) -> Vec<R::Answer> {
         let asked: Vec<Asked> = self.iter().map(|request| request.asked(now)).collect();
         self.iter().zip(answered.split(&asked)).map(|(request, one)| request.heard(&one, now)).collect()
-    }
-}
-
-impl<A: Request, B: Request> Request for Both<A, B> {
-    type Answer = Both<A::Answer, B::Answer>;
-
-    fn asked(&self, now: Wall) -> Asked {
-        Asked::gathered(vec![self.0.asked(now), self.1.asked(now)])
-    }
-
-    fn heard(&self, answered: &Answered, now: Wall) -> Both<A::Answer, B::Answer> {
-        let split = answered.split(&[self.0.asked(now), self.1.asked(now)]);
-        let idle = Answered::idle();
-        let (first, rest) = split.split_first().unwrap_or((&idle, &[]));
-        Both(self.0.heard(first, now), self.1.heard(rest.first().unwrap_or(&idle), now))
     }
 }
 
@@ -535,7 +646,7 @@ impl Request for Unlock {
 }
 
 impl Request for Spawn {
-    type Answer = Spawned;
+    type Answer = Result<Spawned, Refusal>;
 
     fn asked(&self, _: Wall) -> Asked {
         let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
@@ -543,9 +654,9 @@ impl Request for Spawn {
         Asked::Ran(vec![call.printing(Output::Inherited)])
     }
 
-    fn heard(&self, answered: &Answered, now: Wall) -> Spawned {
-        let ran = answered.spawned().first().cloned().unwrap_or(Err(Refusal::Unrecorded));
-        Spawned { ran, took: answered.took(), ended: now }
+    fn heard(&self, answered: &Answered, now: Wall) -> Result<Spawned, Refusal> {
+        let first = answered.spawned().first().cloned().unwrap_or(Err(Refusal::Unrecorded));
+        first.map(|ran| Spawned { ran, took: answered.took(), ended: now })
     }
 }
 
@@ -572,9 +683,9 @@ impl From<Recorded> for Answered {
             Recorded::Written => Answered::Filed(Ok(Bytes::default())),
             Recorded::Missing => Answered::Filed(Err(Refusal::Missing)),
             Recorded::Taken => Answered::Filed(Err(Refusal::Taken)),
-            Recorded::Tailed { text, born, touched } => {
-                let bytes = Bytes::new(text.0.into_bytes());
-                Answered::Tailed(Ok(Tailed { bytes, aged: Aged::recorded(born, touched) }))
+            Recorded::Tailed { text, touched } => {
+                let quiet = Elapsed::from(Duration::from_secs(touched.0.saturating_mul(60)));
+                Answered::Tailed(Ok(Tailed::new(Bytes::new(text.0.into_bytes()), quiet)))
             }
             Recorded::Kind(kinded) => Answered::Kind(Kind::from(kinded)),
             Recorded::Listed(paths) => {

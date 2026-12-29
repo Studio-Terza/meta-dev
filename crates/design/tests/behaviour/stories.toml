@@ -493,15 +493,15 @@ a wait on the log of a job pauses while the log is being written and ends as sta
 words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
 heard = [
   'Said',
-  { All = [{ Paused = 60 }, { Tailed = { born = 2, text = 'reading the first half', touched = 0 } }] },
-  { All = [{ Paused = 60 }, { Tailed = { born = 3, text = 'reading the second half', touched = 1 } }] },
+  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the first half', touched = 0 } }] },
+  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the second half', touched = 1 } }] },
 ]
 
 [[story.step]]
 words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
 heard = [
   'Said',
-  { All = [{ Paused = 60 }, { Tailed = { born = 40, text = 'reading the first half', touched = 25 } }] },
+  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the first half', touched = 25 } }] },
 ]
 
 [[story.step]]
@@ -610,7 +610,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output'] }, 'Missing'] },
-  { All = [{ Tailed = { born = 0, text = '''
+  { All = [{ Tailed = { text = '''
 building
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
@@ -635,7 +635,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b2.output'] }, 'Missing'] },
-  { All = [{ Tailed = { born = 0, text = '''
+  { All = [{ Tailed = { text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ''', touched = 0 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
@@ -660,7 +660,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b8klq98et.output'] }, 'Missing'] },
-  { All = [{ Tailed = { born = 45, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"assistant"}
 ''', touched = 1 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
@@ -686,7 +686,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/bsilent.output'] }, 'Missing'] },
-  { All = [{ Tailed = { born = 35, text = '''
+  { All = [{ Tailed = { text = '''
 {"waited":120}
 ''', touched = 33 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
@@ -713,7 +713,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-busy.jsonl'] }] },
-  { All = [{ Tailed = { born = 19, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"user"}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
   { Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' },
@@ -738,7 +738,7 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-agolden-abc70b35e83567d0.jsonl'] }] },
-  { All = [{ Tailed = { born = 19, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 19 } }, { Rows = [] }, 'Written'] },
@@ -764,13 +764,13 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Listed = ['/h/tmp/-h-work/s/tasks/b1.output', '/h/tmp/-h-work/s/tasks/b2.log', '/h/tmp/-h-work/s/tasks/b3.output'] }, { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-done.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-done.meta.json'] }] },
-  { All = [{ Tailed = { born = 0, text = '''
+  { All = [{ Tailed = { text = '''
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 [exited with code 0]
-''', touched = 0 } }, { Tailed = { born = 0, text = '''
+''', touched = 0 } }, { Tailed = { text = '''
 building
 
-[killed]''', touched = 0 } }, { Tailed = { born = 20, text = '''
+[killed]''', touched = 0 } }, { Tailed = { text = '''
 {"type":"user"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","content":[],"stop_reason":"end_turn"}}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
@@ -800,13 +800,13 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
-  { All = [{ Tailed = { born = 20, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [] }, 'Written'] },
@@ -826,13 +826,13 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-a26ca09f4c3ef4cfd.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-anoskip-0bb9aacb9e503d6c.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-hung.jsonl'] }] },
-  { All = [{ Tailed = { born = 20, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"user"}
 {"type":"api-request"}
 ''', touched = 20 } }, { Rows = [['agent-hung']] }, 'Written'] },
@@ -860,23 +860,23 @@ specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing', { Listed = ['/h/.claude/projects/-h-work/s/subagents/agent-blocked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-checked.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-erred.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-gone.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-let.jsonl', '/h/.claude/projects/-h-work/s/subagents/agent-sequenced.jsonl'] }] },
-  { All = [{ Tailed = { born = 20, text = '''
+  { All = [{ Tailed = { text = '''
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"hook_blocking_error","hookEvent":"SubagentStop","hookName":"SubagentStop"}}
-''', touched = 20 } }, { Tailed = { born = 59, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"hook_success","hookEvent":"PostToolUse","hookName":"PostToolUse:Bash","exitCode":0}}
-''', touched = 59 } }, { Tailed = { born = 20, text = '''
+''', touched = 59 } }, { Tailed = { text = '''
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"hook_non_blocking_error","hookEvent":"SubagentStop","hookName":"SubagentStop","exitCode":1}}
-''', touched = 20 } }, { Tailed = { born = 60, text = '', touched = 60 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '', touched = 60 } }, { Tailed = { text = '''
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"end_turn"}}
 {"type":"attachment","uuid":"a2","parentUuid":"a1","sessionId":"t","timestamp":"2026-01-01T00:00:02Z","attachment":{"type":"prompt_snapshot","tools":[]}}
 {"type":"attachment","uuid":"a3","parentUuid":"a2","sessionId":"t","timestamp":"2026-01-01T00:00:03Z","attachment":{"type":"hook_success","hookEvent":"SubagentStop","hookName":"SubagentStop","exitCode":0}}
-''', touched = 20 } }, { Tailed = { born = 20, text = '''
+''', touched = 20 } }, { Tailed = { text = '''
 {"type":"user","message":{"role":"user"}}
 {"type":"api-request"}
 {"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"t","timestamp":"2026-01-01T00:00:01Z","message":{"model":"claude","role":"assistant","content":[],"stop_reason":"stop_sequence"}}

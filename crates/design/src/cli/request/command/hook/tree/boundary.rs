@@ -15,9 +15,9 @@ use file_ports::Text;
 use machine::Refusal;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Asked, Heading, Shelf, Unread};
+use super::super::answers::{Answers, Asked, Heading, Shelf, Unread};
+use super::super::plot::Plot;
 use crate::cli::Count;
-use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
@@ -65,10 +65,10 @@ pub struct Tree {
     nodes: Vec<Node>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Picks {
-    pub said: Vec<Said>,
-    pub shelves: Vec<Shelf>,
+    said: Vec<Said>,
+    shelves: Vec<Shelf>,
 }
 
 #[derive(Shaped, serde::Deserialize, Clone, Debug)]
@@ -188,23 +188,22 @@ impl Entry {
 }
 
 impl Tree {
-    pub fn building(history: &[Said], scratch: &Place) -> Long<Ruling> {
-        Long::new(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet, scratch.inner())
+    pub fn building(history: &[Said], plot: &Plot) -> Long<Ruling> {
+        plot.long(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet)
     }
 
-    pub fn slicing(&self, slice: &[Said], scratch: &Place) -> Long<Ruling> {
+    pub fn slicing(&self, slice: &[Said], plot: &Plot) -> Long<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        Long::new(&Task::Attaching.said(&attaching).read(), Model::Sonnet, scratch.inner())
+        plot.long(&Task::Attaching.said(&attaching).read(), Model::Sonnet)
     }
 
-    pub fn attaching(&self, messages: &[Said], scratch: &Place) -> Prompt<Ruling> {
+    pub fn attaching(&self, messages: &[Said], plot: &Plot) -> Prompt<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        Prompt::new(&Task::Attaching.said(&attaching).read(), Model::Haiku, scratch.inner())
+        plot.prompt(&Task::Attaching.said(&attaching).read(), Model::Haiku)
     }
 
-    pub fn searching(&self, said: &Body, scratch: &Place) -> Prompt<NodeId> {
-        let asked = format!("{}\n{said}\n\n{}", Asked::STOPPED, Task::Searching.said(&self.outline()).read());
-        Prompt::new(&asked, Model::Haiku, scratch.inner())
+    pub fn searching(&self, asked: &Asked, plot: &Plot) -> Prompt<NodeId> {
+        plot.prompt(&format_args!("{asked}\n\n{}", Task::Searching.said(&self.outline()).read()), Model::Haiku)
     }
 
     #[must_use]
@@ -224,14 +223,6 @@ impl Tree {
         let fresh =
             |said: &&Said| self.through.as_ref().is_none_or(|through| AsRef::<Instant>::as_ref(*said) > through);
         history.iter().filter(fresh).cloned().collect()
-    }
-
-    pub fn among(picked: Vec<Said>, fresh: &[Said]) -> Vec<Said> {
-        let named: BTreeSet<Uuid> = picked.iter().map(AsRef::<Uuid>::as_ref).cloned().collect();
-        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not()).cloned();
-        let mut read: Vec<Said> = picked.into_iter().chain(unfiled).collect();
-        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
-        read
     }
 
     pub fn picked(&self, listed: Listed<NodeId>, history: &[Said]) -> Picks {
@@ -327,8 +318,16 @@ impl<'said> Stepping for Grafting<'said> {
 }
 
 impl Picks {
-    pub fn none() -> Picks {
-        Picks { said: Vec::new(), shelves: Vec::new() }
+    pub fn among(&self, fresh: &[Said]) -> Vec<Said> {
+        let named: BTreeSet<&Uuid> = self.said.iter().map(AsRef::<Uuid>::as_ref).collect();
+        let unfiled = fresh.iter().filter(|said| named.contains(AsRef::<Uuid>::as_ref(*said)).not());
+        let mut read: Vec<Said> = self.said.iter().chain(unfiled).cloned().collect();
+        read.sort_by(|left, right| AsRef::<Instant>::as_ref(left).cmp(AsRef::<Instant>::as_ref(right)));
+        read
+    }
+
+    pub fn shelving(self, answers: Answers, searching: Unread) -> Answers {
+        answers.shelved(self.shelves, searching)
     }
 }
 
@@ -337,10 +336,10 @@ impl Planted {
         Planted { tree: Tree::default(), unread: Unread::default() }
     }
 
-    pub fn building(&self, slice: &[Said], scratch: &Place) -> Long<Ruling> {
+    pub fn building(&self, slice: &[Said], plot: &Plot) -> Long<Ruling> {
         match self.tree.planted() {
-            Some(_root) => self.tree.slicing(slice, scratch),
-            None => Tree::building(slice, scratch),
+            Some(_root) => self.tree.slicing(slice, plot),
+            None => Tree::building(slice, plot),
         }
     }
 

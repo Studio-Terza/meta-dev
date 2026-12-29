@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 
 use proptest::strategy::Strategy;
-use test_failure::{Bound, Cases, Drawn, Failed, Golden, Location, Nesting, Passed, Pattern, Runs, Text, Tree, Trials};
+use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Pattern, Runs, Text, Tree, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 
@@ -20,13 +20,12 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
 #[test]
 fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed> {
     let one = |value: u8| Drawn::chosen(vec![value]);
-    let nesting = Nesting { depth: Bound::new(3), size: Bound::new(8), branch: Bound::new(2) };
     let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(drawn.samples()?.into_iter().collect());
     let four = one(4);
     let lengths: BTreeSet<usize> = one(7).many(2..=3).samples()?.iter().map(Vec::len).collect();
     let maybe: BTreeSet<Option<u8>> = one(7).maybe().samples()?.into_iter().collect();
     let paired: BTreeSet<(u8, u8)> = Drawn::of((one(1), one(2))).samples()?.into_iter().collect();
-    let nested = seen(one(0).nested(nesting, |inner| inner.mapped(|below| below.saturating_add(1))))?;
+    let nested = seen(one(0).nested(|inner| inner.mapped(|below| below.saturating_add(1))))?;
     Passed::all([
         Passed::equal(&seen(Drawn::chosen(vec![1, 2]))?, &BTreeSet::from([1, 2])),
         Passed::equal(&seen(Drawn::either(vec![one(1), one(2)]))?, &BTreeSet::from([1, 2])),
@@ -36,7 +35,7 @@ fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed>
         Passed::equal(&maybe, &BTreeSet::from([None, Some(7)])),
         Passed::equal(&paired, &BTreeSet::from([(1, 2)])),
         Passed::equal(
-            &(nested.first(), nested.len() > 1, nested.iter().all(|depth| *depth <= 3)),
+            &(nested.first(), nested.len() > 1, nested.iter().all(|depth| *depth <= 4)),
             &(Some(&0), true, true),
         ),
     ])

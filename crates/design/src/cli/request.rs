@@ -17,7 +17,7 @@ use console_ports::{Argument, Variables};
 use timer_ports::Wall;
 
 use super::failure::Failure;
-pub(crate) use bars::{Barred, Judgment, Misses};
+pub(crate) use bars::{Barred, Judgment};
 pub(crate) use churn::{Diffed, Measuring, Traced};
 use command::Command;
 pub(crate) use findings::Findings;
@@ -25,7 +25,7 @@ pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
-    BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Target,
+    BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Raising, Target,
 };
 pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;

@@ -4,7 +4,7 @@ use gh_ports::{
     MutantsDispatch, OpenPulls, PullBody, PullDiff, PullFiles, PullHead, PullList, PullMerge, PullNumber, RecentRuns,
     Repository, Run, RunAttempt, RunCancel, RunId, RunList,
 };
-use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
+use git_ports::{Blame, Branch, BranchDelete, Checkout, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use machine::Refusal;
 use newtype::Wrapping;
@@ -157,8 +157,8 @@ impl Origin {
         WorktreeRemove::Forced { checkout: checkout.inner().clone(), directory: self.checkout.inner().clone() }
     }
 
-    pub fn deleting(&self, branch: Branch) -> BranchDelete {
-        BranchDelete::new(branch, self.checkout.inner().clone())
+    pub fn deleting(&self, checkout: &Checkout) -> BranchDelete {
+        checkout.deletion(self.checkout.inner().clone())
     }
 
     pub fn log(&self, commit: CommitSha) -> Log {

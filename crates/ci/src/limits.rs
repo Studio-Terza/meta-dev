@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::num::ParseFloatError;
 use std::time::Duration;
 
+use github_ports::{Annotation, Level, Message};
 use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
@@ -19,9 +20,9 @@ pub(crate) struct Limits(BTreeMap<StageName, Stage>);
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Stage {
-    pub within: Option<StageName>,
-    pub warn: Seconds,
-    pub block: Option<Seconds>,
+    within: Option<StageName>,
+    warn: Seconds,
+    block: Option<Seconds>,
 }
 
 #[derive(Newtype, Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -56,6 +57,24 @@ impl Stage {
     pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
         let block = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Duration::MAX);
         Ok(Limit::warned(Took(self.warn.spanned()?), Took(block)).judged(&spent))
+    }
+
+    pub(crate) fn annotated(&self, stage: &StageName, verdict: Verdict, spent: Took) -> Annotation {
+        let (warn, took) = (self.warn, spent.seconds());
+        let block = self.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
+        match verdict {
+            Verdict::Within => Annotation::new(
+                Level::Notice,
+                Message::new(format!("{stage}: within warn {warn} s and block {block}, took {took} s")),
+            ),
+            Verdict::Warned => Annotation::new(
+                Level::Warning,
+                Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {took} s")),
+            ),
+            Verdict::Over => {
+                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {took} s")))
+            }
+        }
     }
 }
 

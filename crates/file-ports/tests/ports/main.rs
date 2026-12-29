@@ -308,19 +308,17 @@ fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn tail_returns_the_last_bytes_with_the_stamps_and_misses_an_absent_file() -> Result<ExitCode, Failed> {
+fn tail_returns_the_last_bytes_and_misses_an_absent_file() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails =
-        [3, 10, 16].map(|length| Disk.tail(&path, length).map(|trailing| trailing.bytes).ignoring(Ignored::Failing));
-    let stamps = Disk.tail(&path, 0)?.stamps;
+    let tails = [3, 10, 16].map(|length| Disk.tail(&path, length).ignoring(Ignored::Failing));
     let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), 1));
     Passed::all([
         Passed::equal(
             &tails,
             &[Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))],
         ),
-        Passed::equal(&(stamps, absent.as_str()), &(Disk.stamps(&path)?, "missing")),
+        Passed::equal(&absent.as_str(), &"missing"),
     ])
 }

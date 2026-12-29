@@ -1,5 +1,4 @@
 pub mod asking;
-mod clause;
 pub mod edge;
 mod expanded;
 pub mod machine;

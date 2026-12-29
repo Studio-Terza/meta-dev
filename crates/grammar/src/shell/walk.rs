@@ -11,7 +11,7 @@ use super::{
     Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
     Ran, Reach, Simple, Target, Unreadable, Word,
 };
-use crate::{Prefixed, Whole};
+use crate::Whole;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Depth {
@@ -200,10 +200,10 @@ impl Target {
     }
 
     fn joined(self) -> Option<Target> {
-        let Prefixed { token: Joined::Repository, rest: text } = Whole::prefixed(&self.text)?;
+        let text = Whole::after::<Joined>(&self.text)?;
         let (first, later) = self.parts.split_first()?;
         let kept = match first {
-            Part::Text(written) => Whole::prefixed(written).map(|Prefixed { token: Joined::Repository, rest }| rest),
+            Part::Text(written) => Whole::after::<Joined>(written),
             Part::Variable(_) | Part::Opaque => None,
         }?;
         let parts = iter::once(Part::Text(kept.to_owned())).chain(later.iter().cloned()).collect();
@@ -291,9 +291,9 @@ impl Assigned {
             Part::Text(text) => Some(text),
             Part::Variable(_) | Part::Opaque => None,
         }?;
-        let prefixed: Prefixed<'_, Assigning<'_>> = Whole::prefixed(text)?;
-        let Assigning::Name(name) = prefixed.token;
-        let head = Some(prefixed.rest).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
+        let Assigning::Name(name) = Whole::opening(text)?;
+        let written = Whole::after::<Assigning<'_>>(text)?;
+        let head = Some(written).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
         let value = head.into_iter().chain(rest.iter().cloned());
         let parts = value.flat_map(|part| Part::substituted(&part, earlier)).collect();
         Some(Assigned { name: name.to_owned(), parts })

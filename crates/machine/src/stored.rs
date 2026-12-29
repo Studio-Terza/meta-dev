@@ -5,7 +5,14 @@ use crate::asked::{Answered, Asked, Refusal, Request};
 use crate::statement::{Capture, Commit, Replay};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fetch<Q>(pub Q);
+pub struct Fetch<Q>(Q);
+
+impl<Q> Fetch<Q> {
+    #[must_use]
+    pub fn new(query: Q) -> Fetch<Q> {
+        Fetch(query)
+    }
+}
 
 impl<Q: Query + Clone> Request for Fetch<Q> {
     type Answer = Result<Q::Rows, Refusal>;

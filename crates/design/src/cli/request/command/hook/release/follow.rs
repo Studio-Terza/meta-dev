@@ -1,7 +1,7 @@
 use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use machine::{Both, Driven, Edge, Request, State};
+use machine::{Driven, Edge, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
@@ -106,7 +106,7 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, Both(current, remote): <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, LocatingAsks { branch: current, remote }: <Self::Asks as Request>::Answer) -> Pushing<K> {
         let Locating { pushes, respelled, place, .. } = self;
         match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {

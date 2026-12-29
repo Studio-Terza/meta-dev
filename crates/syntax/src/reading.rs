@@ -11,7 +11,9 @@ use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use syn::Item;
 
 use crate::failure::Failure;
+use crate::finding::Findings;
 use crate::gate::Gate;
+use crate::judged::Judged;
 use crate::source::{ModulePath, Source};
 use crate::spent::{Spent, Stage};
 use crate::tree::Tree;
@@ -21,13 +23,20 @@ use crate::workspace::{CrateKind, CrateRoot, Package};
 pipeline::measured! {
     #[derive(Debug)]
     pub struct Read {
-        pub failures: Vec<Failure>,
-        pub facts: Facts,
-        pub spent: Spent,
+        failures: Vec<Failure>,
+        facts: Facts,
+        spent: Spent,
     }
 }
 
 impl Read {
+    pub(crate) fn judged(self, packages: &[Arc<Package>]) -> Judged {
+        let Read { failures, mut facts, mut spent } = self;
+        let queries = facts.asked();
+        let findings = spent.timed(Stage::Reduce, || facts.findings(packages));
+        Judged::failed(failures).joined(Judged::found(Findings::from(findings), queries)).joined(Judged::timed(spent))
+    }
+
     fn failed(failure: Failure) -> Read {
         Read { failures: vec![failure], ..Read::default() }
     }

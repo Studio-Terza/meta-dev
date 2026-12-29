@@ -1,6 +1,6 @@
 pub type Count = u8;
 
-pub struct Counted(pub Count);
+pub struct Counted(Count);
 
 pub trait Counter {
     type Each;

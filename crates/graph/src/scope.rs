@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt;
 
 use rustdoc_types::{
     AssocItemConstraintKind, Crate, Function, GenericArg, GenericArgs, GenericBound, GenericParamDefKind, Generics, Id,
@@ -7,10 +8,27 @@ use rustdoc_types::{
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Signature<'doc> {
-    pub name: &'doc str,
-    pub owners: BTreeSet<&'doc [String]>,
-    pub from: BTreeSet<&'doc [String]>,
-    pub output: BTreeSet<&'doc [String]>,
+    name: &'doc str,
+    owners: BTreeSet<&'doc [String]>,
+    from: BTreeSet<&'doc [String]>,
+    output: BTreeSet<&'doc [String]>,
+}
+
+impl fmt::Display for Signature<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name)
+    }
+}
+
+impl<'doc> Signature<'doc> {
+    pub(crate) fn unborne(&self) -> Option<&Signature<'doc>> {
+        self.owners.is_empty().then_some(self)
+    }
+
+    pub(crate) fn joins(&self) -> impl Iterator<Item = [&'doc [String]; 2]> {
+        let pairs = self.from.iter().flat_map(|from| self.output.iter().map(move |output| [*from, *output]));
+        pairs.filter(|[from, output]| from != output)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -47,6 +65,7 @@ impl<'doc> Scope<'doc> {
     pub(crate) fn bearer(&self, said: &Type) -> Option<&'doc [String]> {
         match said {
             Type::ResolvedPath(path) => self.path(path.id),
+            Type::BorrowedRef { type_: inner, .. } => self.bearer(inner),
             _ => None,
         }
     }

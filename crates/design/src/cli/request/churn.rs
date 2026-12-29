@@ -26,8 +26,8 @@ pub(crate) struct Traced {
 
 #[derive(Debug)]
 pub(crate) struct Diffed {
-    pub pull: PullNumber,
-    pub diff: Result<Diff, Unanswered<Infallible>>,
+    pull: PullNumber,
+    diff: Result<Diff, Unanswered<Infallible>>,
 }
 
 #[derive(Debug)]
@@ -53,6 +53,12 @@ struct Measured {
     pull: PullNumber,
     areas: Vec<Detail>,
     diff: Diff,
+}
+
+impl Diffed {
+    pub fn new(pull: PullNumber, diff: Result<Diff, Unanswered<Infallible>>) -> Diffed {
+        Diffed { pull, diff }
+    }
 }
 
 impl Measuring {
@@ -123,16 +129,17 @@ impl Traced {
             })
             .collect();
         let Traced { areas, changed } = self;
-        let churns = |churned: &Churned| {
+        let churns = |pull: PullNumber, area: &Detail| {
             changed
                 .iter()
-                .filter(|line| line.pull == churned.pull)
-                .any(|line| cited.contains(&Citing { commit: line.last, area: churned.area.clone() }))
+                .filter(|line| line.pull == pull)
+                .any(|line| cited.contains(&Citing { commit: line.last, area: area.clone() }))
         };
         areas
             .into_iter()
-            .flat_map(|(pull, held)| held.into_iter().map(move |area| Churned { pull, area }))
-            .filter(churns)
+            .flat_map(|(pull, held)| held.into_iter().map(move |area| (pull, area)))
+            .filter(|(pull, area)| churns(*pull, area))
+            .map(|(pull, area)| Churned::new(pull, area))
             .collect()
     }
 }

@@ -9,7 +9,7 @@ use console_ports::{Argument, Environment, Heard, Shown};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
+use machine::{Answerer, Commit, Crew, Statement, Tape};
 use newtype::Wrapping;
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
@@ -94,7 +94,7 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         &self,
         arguments: impl Iterator<Item = Argument>,
         start: Wall,
-        answers: &[Answered],
+        answers: &impl Answerer,
     ) -> Uttered<Settled> {
         let run = Run::root();
         let uttered = match self.invoked(arguments, start) {
@@ -113,18 +113,16 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
+    fn played<A: Answerer>(&self, tape: Tape<'_, A>) -> Option<Result<Uttered, Failure>> {
         let Invoked { request, ground, heard, built } = self;
         request.command().written(heard.as_ref(), ground, *built, tape)
     }
 
-    fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {
-        let Played { asked, ended } = played;
-        let uttered = match ended {
+    fn uttered(played: Option<Result<Uttered, Failure>>) -> Uttered {
+        match played {
             Some(Ok(uttered)) => uttered,
             Some(Err(failure)) => Uttered::silent(Err(failure)),
             None => Uttered::silent(Err(Failure::Unanswered)),
-        };
-        uttered.asking(asked)
+        }
     }
 }

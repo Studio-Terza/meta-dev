@@ -9,8 +9,8 @@ pub enum Other {
 }
 
 pub struct Section {
-    pub key: &'static str,
-    pub kind: Kind,
+    key: &'static str,
+    kind: Kind,
 }
 
 pub const ALL: [Kind; 3] = [Kind::Lib, Kind::Bin, Kind::Test];

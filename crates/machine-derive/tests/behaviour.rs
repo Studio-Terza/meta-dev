@@ -1,11 +1,13 @@
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::slice::Iter;
 
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Asked, Asking, Driven, Edge, Ended, File, Keyed, Patch, Played, Read, Refusal, Request, State,
+    Absent, Answered, Answerer, Asked, Asking, Driven, Edge, Ended, File, Keyed, Patch, Read, Refusal, Request, State,
     Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
@@ -72,6 +74,17 @@ struct Boxed {
     file: Read,
 }
 
+#[derive(Asking, Debug)]
+struct Paired {
+    #[asks]
+    first: Read,
+    #[asks]
+    second: Option<Read>,
+}
+
+#[derive(Debug)]
+struct Recorder<'answers>(RefCell<Iter<'answers, Answered>>);
+
 #[derive(Debug)]
 struct Said;
 
@@ -99,7 +112,7 @@ impl State for Reading {
     fn next(self, held: <Self::Asks as Request>::Answer) -> Stepped {
         match held {
             Ok(read) => Stepped::Read(Boxed { held: Ok(read), file: self.file }),
-            Err(refused) => Stepped::Ended(Ended(Err(refused))),
+            Err(refused) => Stepped::Ended(Ended::new(Err(refused))),
         }
     }
 }
@@ -108,7 +121,22 @@ impl State for Boxed {
     type Next = Ended<Result<Text, Refusal>>;
 
     fn next(self, _again: <Self::Asks as Request>::Answer) -> Ended<Result<Text, Refusal>> {
-        Ended(self.held)
+        Ended::new(self.held)
+    }
+}
+
+impl State for Paired {
+    type Next = Ended<Vec<Result<Text, Refusal>>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Self::Next {
+        let PairedAsks { first, second } = read;
+        Ended::new([first].into_iter().chain(second).collect())
+    }
+}
+
+impl Answerer for Recorder<'_> {
+    fn answered(&self, _asked: &Asked, _now: Wall) -> Option<Answered> {
+        self.0.borrow_mut().next().cloned()
     }
 }
 
@@ -124,7 +152,11 @@ impl Said {
     }
 
     fn reading() -> Reading {
-        Reading { file: Read(File::new(Location::from("/w/a.txt"))) }
+        Reading { file: Said::file("/w/a.txt") }
+    }
+
+    fn file(path: impl Into<Location>) -> Read {
+        Read::new(File::new(path.into()))
     }
 
     fn echoed() -> Echoed {
@@ -135,8 +167,8 @@ impl Said {
         Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Printed::new(String::from("said hello"))))])
     }
 
-    fn played(answers: &[Answered]) -> Option<Played<Result<Text, Refusal>>> {
-        Said::at().map(|now| Said::reading().driven(Tape::new(now, answers)))
+    fn played<S: Driven>(state: S, answers: &[Answered]) -> Option<S::Ended> {
+        state.driven(Tape::new(Said::at()?, &Recorder(RefCell::new(answers.iter()))))
     }
 }
 
@@ -156,11 +188,22 @@ fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
 fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_answer() {
     let asked = Said::at().map(|now| Said::reading().asks().asked(now));
     let line = Text::new(String::from("a line"));
-    let played = Said::played(&[Said::read(&line), Said::read(&line)]);
-    let refused = Said::played(&[Answered::Filed(Err(Refusal::Missing))]);
+    let played = Said::played(Said::reading(), &[Said::read(&line), Said::read(&line)]);
+    let refused = Said::played(Said::reading(), &[Answered::Filed(Err(Refusal::Missing))]);
     assert_eq!(asked, Some(Asked::Read(File::new(Location::from("/w/a.txt")))));
-    assert_eq!(played.and_then(|play| play.ended), Some(Ok(Text::new(String::from("a line")))));
-    assert_eq!(refused.and_then(|play| play.ended), Some(Err(Refusal::Missing)));
+    assert_eq!(played, Some(Ok(line)));
+    assert_eq!(refused, Some(Err(Refusal::Missing)));
+}
+
+#[test]
+fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_asked_by() {
+    let paired = |second| Paired { first: Said::file("/w/a.txt"), second };
+    let [one, two] = ["one", "two"].map(|said| Text::new(String::from(said)));
+    let both =
+        Said::played(paired(Some(Said::file("/w/b.txt"))), &[Answered::All(vec![Said::read(&one), Said::read(&two)])]);
+    let alone = Said::played(paired(None), &[Answered::All(vec![Said::read(&one)])]);
+    assert_eq!(both, Some(vec![Ok(one.clone()), Ok(two)]));
+    assert_eq!(alone, Some(vec![Ok(one)]));
 }
 
 #[test]

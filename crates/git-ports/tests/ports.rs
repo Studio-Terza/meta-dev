@@ -1,6 +1,8 @@
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
-use git_ports::{Branch, Checkouts, CommitSha, Diff, Log, Repository, Unbranched, Unhexed};
+use git_ports::{
+    Branch, Checkout, Checkouts, CommitSha, Diff, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
+};
 use grammar::Grammar;
 use machine::{Answered, Asked, Request};
 use timer_ports::{Elapsed, Wall};
@@ -70,19 +72,47 @@ fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
 
 #[test]
 fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
-    let listed = format!(
-        "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
-    );
-    let shown = |checkouts: Checkouts| -> Vec<String> {
-        let each = checkouts.into_iter();
-        each.map(|checkout| format!("{} {} {}", checkout.path.display(), checkout.head, checkout.branch)).collect()
+    let checked = || -> Result<(), Unread> {
+        let listed = format!(
+            "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
+        );
+        let read = |text: &str| Checkouts::read(text).map(|held| held.into_iter().collect::<Vec<Checkout>>());
+        let at = |path: &str, branch: &str, head: &str| -> Result<Checkout, Unread> {
+            Ok(Checkout::new(Location::from(path), Tip::new(branch.parse()?, head.parse()?)))
+        };
+        let named = vec![at("/w/wt-tests", "architecture/own-tests", HEAD)?, at("/w/wt-next", "area/next", OTHER)?];
+        assert_eq!(named.iter().map(ToString::to_string).collect::<Vec<String>>(), ["/w/wt-tests", "/w/wt-next"]);
+        assert_eq!(read(&listed), Some(named));
+        assert_eq!(read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n"), Some(Vec::new()));
+        assert_eq!(read(""), Some(Vec::new()));
+        Ok(())
     };
-    assert_eq!(
-        Checkouts::read(&listed).map(shown),
-        Some(vec![format!("/w/wt-tests {HEAD} architecture/own-tests"), format!("/w/wt-next {OTHER} area/next"),])
-    );
-    assert_eq!(Checkouts::read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n").map(shown), Some(Vec::new()));
-    assert_eq!(Checkouts::read("").map(shown), Some(Vec::new()));
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_checkout_is_removed_from_its_own_path_and_its_branch_from_the_repository_it_came_from() {
+    let checked = || -> Result<(), Unread> {
+        let git = Git::of()?;
+        let checkout = Checkout::new(Location::from("/w/wt-next"), Tip::new("area/next".parse()?, HEAD.parse()?));
+        assert_eq!(checkout.removal(), WorktreeRemove::Here { directory: Location::from("/w/wt-next") });
+        let deletion = checkout.deletion(Location::from("/w"));
+        assert_eq!(git.spoken(&deletion), ["git", "branch", "-D", "area/next"].map(String::from));
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_tip_is_the_same_as_its_branch_at_one_head_moved_at_another_and_elsewhere_on_another_branch() {
+    let checked = || -> Result<(), Unread> {
+        let tip = |branch: &str, head: &str| -> Result<Tip, Unread> { Ok(Tip::new(branch.parse()?, head.parse()?)) };
+        let held = tip("area/next", HEAD)?;
+        let others = [tip("area/next", HEAD)?, tip("area/next", OTHER)?, tip("area/last", HEAD)?];
+        assert_eq!(others.map(|other| held.against(&other)), [Standing::Same, Standing::Moved, Standing::Elsewhere]);
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
@@ -128,6 +158,8 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
 enum Unread {
     #[error(transparent)]
     Hex(#[from] Unhexed),
+    #[error(transparent)]
+    Name(#[from] Unbranched),
     #[error("the fixtures name no {0}")]
     Absent(&'static str),
 }

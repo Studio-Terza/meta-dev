@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
+use std::fmt;
 
 use digest_ports::{Digested, Hex};
-use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
+use file_ports::{Bytes, FileFailure, Files, Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use newtype::Wrapping;
@@ -12,12 +13,6 @@ use syntax::{Holding, Judged};
 
 use crate::ignored::Ignored;
 use crate::root::Root;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Recording {
-    Checked,
-    Recorded,
-}
 
 #[derive(Debug)]
 pub struct Cache<'run> {
@@ -30,39 +25,56 @@ pub struct Cached(Location);
 
 #[derive(Debug)]
 pub struct Filing {
+    directory: Location,
     path: Cached,
+    shown: Cached,
     text: Text,
-}
-
-#[derive(Debug)]
-pub struct Compared<'run> {
-    pub cache: Cache<'run>,
-    pub drifts: Vec<Drift>,
-    pub filings: Vec<Filing>,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum Drift {
     #[error(
-        "{}: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries",
-        .0.0.display()
+        "{0}: the query cache misses or differs from what the schema describes; rerun with design lint --record-queries"
     )]
-    Stale(Cached),
-    #[error("{}: the query cache holds a query no code asks for; remove it", .0.0.display())]
+    Stale(Filing),
+    #[error("{0}: the query cache holds a query no code asks for; remove it")]
     Orphan(Cached),
     #[error("cannot describe the store's queries: {0}")]
     Undescribed(#[from] StoreFailure),
     #[error("cannot render a cached query: {0}")]
     Unrendered(#[from] JsonFailure),
-    #[error("cannot write {}: {source}", .path.0.display())]
+    #[error("cannot write {path}: {source}")]
     Unfiled { path: Cached, source: FileFailure },
 }
 
+impl fmt::Display for Cached {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.display().fmt(formatter)
+    }
+}
+
+impl fmt::Display for Filing {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.shown.fmt(formatter)
+    }
+}
+
 impl Filing {
-    pub fn filed(&self, files: &impl Files, cache: &Cache<'_>) -> Result<Filed, Drift> {
-        let made = files.create_directories(&cache.directory());
-        made.and_then(|_made| files.write(&self.path.0, Bytes::from(self.text.read())))
-            .map_err(|source| Drift::Unfiled { path: cache.shown(&self.path), source })
+    fn filed(self, files: &impl Files) -> Option<Drift> {
+        let made = files.create_directories(&self.directory);
+        match made.and_then(|_made| files.write(&self.path.0, Bytes::from(self.text.read()))) {
+            Ok(_filed) => None,
+            Err(source) => Some(Drift::Unfiled { path: self.shown, source }),
+        }
+    }
+}
+
+impl Drift {
+    pub fn settled(self, files: &impl Files) -> Option<Drift> {
+        match self {
+            Drift::Stale(filing) => filing.filed(files),
+            Drift::Orphan(_) | Drift::Undescribed(_) | Drift::Unrendered(_) | Drift::Unfiled { .. } => Some(self),
+        }
     }
 }
 
@@ -92,12 +104,12 @@ impl<'run> Cache<'run> {
         Cached(inside.unwrap_or_else(|| path.0.clone()))
     }
 
-    pub fn compared(self, holding: &Holding, judged: &Judged, recording: Recording) -> Compared<'run> {
+    pub fn compared(&self, holding: &Holding, judged: &Judged) -> Vec<Drift> {
         let described = holding.text(&self.schema().0).map(|schema| self.wanted(schema, judged));
         match described {
-            Some(Ok(wanted)) => self.recorded(holding, wanted, recording),
-            Some(Err(drift)) => Compared { cache: self, drifts: vec![drift], filings: Vec::new() },
-            None => Compared { cache: self, drifts: Vec::new(), filings: Vec::new() },
+            Some(Ok(wanted)) => self.drifted(holding, wanted),
+            Some(Err(drift)) => vec![drift],
+            None => Vec::new(),
         }
     }
 
@@ -115,7 +127,7 @@ impl<'run> Cache<'run> {
             .collect()
     }
 
-    fn recorded(self, holding: &Holding, wanted: BTreeMap<Cached, Text>, recording: Recording) -> Compared<'run> {
+    fn drifted(&self, holding: &Holding, wanted: BTreeMap<Cached, Text>) -> Vec<Drift> {
         let directory = self.directory();
         let held: BTreeMap<Cached, &Text> = holding
             .below(&directory)
@@ -127,12 +139,12 @@ impl<'run> Cache<'run> {
             .filter(|path| !wanted.contains_key(*path))
             .map(|path| Drift::Orphan(self.shown(path)))
             .collect();
-        let stale =
-            wanted.into_iter().filter(|(path, text)| held.get(path).map(|kept| kept.read()) != Some(text.read()));
-        let (drifts, filings): (Vec<Drift>, Vec<Filing>) = match recording {
-            Recording::Checked => (stale.map(|(path, _text)| Drift::Stale(self.shown(&path))).collect(), Vec::new()),
-            Recording::Recorded => (Vec::new(), stale.map(|(path, text)| Filing { path, text }).collect()),
-        };
-        Compared { cache: self, drifts: drifts.into_iter().chain(orphans).collect(), filings }
+        wanted
+            .into_iter()
+            .filter(|(path, text)| held.get(path).map(|kept| kept.read()) != Some(text.read()))
+            .map(|(path, text)| (self.shown(&path), path, text))
+            .map(|(shown, path, text)| Drift::Stale(Filing { directory: directory.clone(), path, shown, text }))
+            .chain(orphans)
+            .collect()
     }
 }

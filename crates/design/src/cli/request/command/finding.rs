@@ -9,7 +9,14 @@ use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 
 #[derive(Debug)]
-pub struct Found(pub Given);
+pub struct Found(Given);
+
+impl Found {
+    #[must_use]
+    pub fn new(file: Given) -> Found {
+        Found(file)
+    }
+}
 
 #[derive(Asking, Debug)]
 pub struct Reading {
@@ -21,7 +28,7 @@ impl Edge<&Ground> for Found {
     type Next = Reading;
 
     fn take(self, ground: &Ground) -> Reading {
-        Reading { file: Read(ground.resolved(&self.0).file()) }
+        Reading { file: Read::new(ground.resolved(&self.0).file()) }
     }
 }
 
@@ -32,7 +39,7 @@ impl State for Reading {
         let typed = read
             .map_err(Failure::Unfound)
             .and_then(|text| Toml::read::<Findings>(text.read()).map_err(Failure::Unfindable));
-        Ended(typed.map(|findings| {
+        Ended::new(typed.map(|findings| {
             let shown = Shown::said(format!("{}\n", Encoded::lines([&findings]).read()));
             Uttered::new(shown, Ok(Outcome::Found))
         }))

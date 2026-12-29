@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan};
-use file_ports::{Bytes, FileFailure, Files, Locked, Stamp, Stamps, Trailing};
+use file_ports::{Bytes, FileFailure, Files, Locked, Stamp};
 use invariants::{Ignoring, Unpoisoned};
 use newtype::Wrapping;
 use pipeline::Measure;
@@ -11,9 +11,9 @@ use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write};
 use timer_ports::{Deadline, Due, Now, Pause, Wall};
 
-use crate::asked::{Aged, Answered, Asked, File, Refusal, Tailed};
+use crate::asked::{Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
-use crate::state::{Answerer, Heard, Played, Tape};
+use crate::state::{Answerer, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
@@ -77,7 +77,7 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    pub fn played<E>(&self, run: impl FnOnce(Tape<&Self>) -> Played<E>) -> Played<E> {
+    pub fn played<E>(&self, run: impl FnOnce(Tape<'_, Self>) -> Option<E>) -> Option<E> {
         run(Tape::new(self.clock.ask(Now), self))
     }
 
@@ -97,15 +97,15 @@ where
             Asked::Read(file) => filed(self.files.read(file.inner())),
             Asked::ReadFrom(file, from) => filed(self.files.read_from(file.inner(), *from.inner())),
             Asked::Tailed(file, length, bound) => {
-                let tail = |last: u64| self.files.tail(file.inner(), last).map_err(Refusal::from);
-                let read = tail(0).and_then(|stamped| {
-                    let touched = Wall::from(stamped.stamps.dated(Stamp::Touched));
-                    match Deadline::after(touched, *bound).due(self.clock.ask(Now)) {
-                        Due::Pending => tail(*length.inner()),
-                        Due::Passed => Ok(stamped),
-                    }
+                let read = self.files.stamps(file.inner()).and_then(|stamps| {
+                    let (touched, now) = (Wall::from(stamps.dated(Stamp::Touched)), self.clock.ask(Now));
+                    let bytes = match Deadline::after(touched, *bound).due(now) {
+                        Due::Pending => self.files.tail(file.inner(), *length.inner()),
+                        Due::Passed => Ok(Bytes::default()),
+                    };
+                    bytes.map(|tail| Tailed::new(tail, now.since(touched)))
                 });
-                Answered::Tailed(read.map(|Trailing { bytes, stamps }| Tailed { bytes, aged: self.aged(stamps) }))
+                Answered::Tailed(read.map_err(Refusal::from))
             }
             Asked::Statted(file) => Answered::Kind(self.files.kind(file.inner())),
             Asked::Listed(file) => {
@@ -119,9 +119,11 @@ where
             Asked::Appended(file, text) => {
                 filed(self.files.append(file.inner(), &Bytes::from(text.read())).map(|_filed| Bytes::default()))
             }
-            Asked::Fetched(statement) => Answered::Rows(self.store.ask(Read(statement.clone())).map_err(Refusal::said)),
+            Asked::Fetched(statement) => {
+                Answered::Rows(self.store.ask(Read::new(statement.clone())).map_err(Refusal::said))
+            }
             Asked::Committed(statements) => {
-                let commit = Write(Commit::from(statements.clone()));
+                let commit = Write::new(Commit::from(statements.clone()));
                 Answered::Committed(self.store.ask(commit).map_err(Refusal::said))
             }
             Asked::Locked(file) => {
@@ -143,11 +145,6 @@ where
         }
     }
 
-    fn aged(&self, stamps: Stamps) -> Aged {
-        let aged = |stamp: Stamp| self.clock.ask(Now).since(Wall::from(stamps.dated(stamp)));
-        Aged::new(aged(Stamp::Born), aged(Stamp::Touched))
-    }
-
     fn refused(failure: DispatchFailure) -> Refusal {
         match failure {
             DispatchFailure::Spawn(source) => Refusal::said(source),
@@ -156,7 +153,7 @@ where
     }
 }
 
-impl<C, G, T, F, D> Answerer for &Crew<'_, C, G, T, F, D>
+impl<C, G, T, F, D> Answerer for Crew<'_, C, G, T, F, D>
 where
     C: Serve<Now> + Serve<Pause>,
     G: Serve<Call> + Serve<Fan>,
@@ -164,13 +161,12 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    fn answered(self, asked: &Asked, now: Wall) -> Heard<Self> {
-        let answered = match asked {
+    fn answered(&self, asked: &Asked, now: Wall) -> Option<Answered> {
+        Some(match asked {
             Asked::All(leaves) => {
                 Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
             }
             single => self.heard(single, now),
-        };
-        Heard { answered: Some(answered), rest: self }
+        })
     }
 }

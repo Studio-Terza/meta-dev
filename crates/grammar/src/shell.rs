@@ -3,8 +3,12 @@ mod reading;
 mod spelled;
 mod walk;
 
+use std::str::FromStr;
+
 use file_ports::Location;
 use pipeline::{Stepping, Walk};
+
+use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plain {
@@ -33,8 +37,8 @@ pub struct Ran {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Merged {
-    pub pull: Option<Target>,
-    pub repository: Option<Target>,
+    pull: Option<Target>,
+    repository: Option<Target>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -209,6 +213,18 @@ impl Ran {
     #[must_use]
     pub fn spoken(&self) -> &[String] {
         &self.spoken
+    }
+}
+
+impl Merged {
+    #[must_use]
+    pub fn numbered<Number: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Number> {
+        Whole::spelled(&self.pull.as_ref()?.resolved(variable)?)
+    }
+
+    #[must_use]
+    pub fn housed<Repository: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Repository> {
+        Whole::spelled(&self.repository.as_ref()?.resolved(variable)?)
     }
 }
 

@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{Cursors, Reach, SessionCursors, SessionRecords};
 use file_ports::Size;
 use json_derive::Ours;
-use machine::{Both, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, Request, State};
+use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
@@ -96,8 +96,14 @@ pipeline::measured! {
 
 #[derive(Debug)]
 pub struct Ingest<K> {
-    pub persistence: Persistence,
-    pub then: K,
+    persistence: Persistence,
+    then: K,
+}
+
+impl<K> Ingest<K> {
+    pub fn new(persistence: Persistence, then: K) -> Ingest<K> {
+        Ingest { persistence, then }
+    }
 }
 
 #[derive(Next, Debug)]
@@ -110,7 +116,13 @@ where
 }
 
 #[derive(Debug)]
-pub struct Told(pub Outcome);
+pub struct Told(Outcome);
+
+impl Told {
+    pub fn new(outcome: Outcome) -> Told {
+        Told(outcome)
+    }
+}
 
 #[derive(Asking, Debug)]
 pub struct Listing<K: Edge<Result<Tally, Failure>>>
@@ -181,7 +193,7 @@ where
     type Next = Listing<K>;
 
     fn take(self, surveys: Vec<Survey>) -> Listing<K> {
-        let cursors = (self.persistence == Persistence::File).then_some(Fetch(SessionCursors));
+        let cursors = (self.persistence == Persistence::File).then_some(Fetch::new(SessionCursors));
         let reaches = surveys.iter().map(|survey| Scope { reach: survey.reach, nesting: survey.nesting }).collect();
         let transcripts = surveys.into_iter().map(|survey| survey.list).collect();
         Listing { cursors, transcripts, reaches, ingest: self }
@@ -194,7 +206,7 @@ where
 {
     type Next = Descending<K>;
 
-    fn next(self, Both(cursors, listed): <Self::Asks as Request>::Answer) -> Descending<K> {
+    fn next(self, ListingAsks { cursors, transcripts: listed }: <Self::Asks as Request>::Answer) -> Descending<K> {
         let Listing { reaches, ingest, .. } = self;
         let resumed = cursors.unwrap_or_else(|| Ok(Cursors::default())).map_err(Failure::Refused);
         let found: Result<(Cursors, Vec<Resumed>, Vec<List>), Failure> = resumed.and_then(|known| {
@@ -329,7 +341,7 @@ impl Resumed {
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom(self.file.clone(), Size::new(self.cursor.inner().position()))
+        ReadFrom::new(self.file.clone(), Size::new(self.cursor.inner().position()))
     }
 }
 
@@ -347,7 +359,7 @@ impl Edge<Result<Tally, Failure>> for Told {
     type Next = Ended<Result<Uttered, Failure>>;
 
     fn take(self, tally: Result<Tally, Failure>) -> Ended<Result<Uttered, Failure>> {
-        Ended(tally.map(|read| Uttered::new(read.shown(), Ok(self.0))))
+        Ended::new(tally.map(|read| Uttered::new(read.shown(), Ok(self.0))))
     }
 }
 

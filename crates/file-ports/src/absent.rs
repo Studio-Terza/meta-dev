@@ -3,7 +3,6 @@ use std::time::SystemTime;
 
 use crate::{
     Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text,
-    Trailing,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -28,7 +27,7 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn tail(&self, _path: &Location, _length: u64) -> Result<Trailing, FileFailure> {
+    fn tail(&self, _path: &Location, _length: u64) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 

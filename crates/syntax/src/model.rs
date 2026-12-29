@@ -1,6 +1,5 @@
-use std::iter;
 use std::marker::PhantomData;
-use std::ptr;
+use std::{fmt, iter, ptr};
 
 use invariants::Ignoring;
 use proc_macro2::{Ident, TokenStream, TokenTree};
@@ -9,7 +8,9 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{LitStr, Token};
 
+use crate::finding::Found;
 use crate::gate::{Gate, TestMark};
+use crate::head::Head;
 use crate::ignored::Ignored;
 use crate::tokens::Tokens;
 
@@ -413,16 +414,17 @@ struct Under<'tree> {
     tree: &'tree syn::UseTree,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct UseEnd<'tree> {
-    pub original: Option<Name<'tree>>,
-    pub bound: Option<Name<'tree>>,
-}
-
 #[derive(Debug)]
 pub(crate) struct UseLeaf<'tree> {
     path: Vec<Name<'tree>>,
-    end: UseEnd<'tree>,
+    renamed: Option<Name<'tree>>,
+    reach: Imported,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Imported {
+    Named,
+    Everything,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -436,14 +438,8 @@ pub(crate) struct Word(Ident);
 
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
-    pub value: String,
-    pub line: usize,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Head<'node> {
-    pub attributes: Attributes<'node>,
-    pub visibility: Visibility,
+    value: String,
+    line: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -517,41 +513,6 @@ impl<'node> ExprKind<'node> {
     }
 }
 
-impl<'node> Head<'node> {
-    fn of(item: &'node syn::Item) -> Option<Head<'node>> {
-        let head = match item {
-            syn::Item::Const(constant) => Some((&constant.attrs, &constant.vis)),
-            syn::Item::Enum(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Fn(function) => Some((&function.attrs, &function.vis)),
-            syn::Item::Mod(module) => Some((&module.attrs, &module.vis)),
-            syn::Item::Static(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Struct(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Trait(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Type(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Union(declared) => Some((&declared.attrs, &declared.vis)),
-            syn::Item::Use(import) => Some((&import.attrs, &import.vis)),
-            _ => None,
-        };
-        head.map(|(attributes, visibility)| Head {
-            attributes: Attributes(attributes),
-            visibility: Visibility::of(visibility),
-        })
-    }
-
-    fn member(member: &'node syn::ImplItem) -> Option<Head<'node>> {
-        let head = match member {
-            syn::ImplItem::Const(constant) => Some((&constant.attrs, &constant.vis)),
-            syn::ImplItem::Fn(function) => Some((&function.attrs, &function.vis)),
-            syn::ImplItem::Type(alias) => Some((&alias.attrs, &alias.vis)),
-            _ => None,
-        };
-        head.map(|(attributes, visibility)| Head {
-            attributes: Attributes(attributes),
-            visibility: Visibility::of(visibility),
-        })
-    }
-}
-
 impl Visibility {
     pub(crate) fn of(visibility: &syn::Visibility) -> Visibility {
         match visibility {
@@ -609,6 +570,16 @@ impl<Spelled: ?Sized + AsRef<str>> PartialEq<Spelled> for Word {
 impl Text {
     fn of(literal: &LitStr) -> Text {
         Text { value: literal.value(), line: literal.span().start().line }
+    }
+
+    pub(crate) fn told(&self, problem: impl fmt::Display, fix: &'static str) -> Found {
+        Found::at(self.line, problem, fix)
+    }
+}
+
+impl fmt::Display for Text {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.value)
     }
 }
 
@@ -816,19 +787,23 @@ impl<'tree> Under<'tree> {
     }
 
     fn leaf(self) -> Option<UseLeaf<'tree>> {
-        let end = match self.tree {
-            syn::UseTree::Name(name) => UseEnd { original: Some(Name(&name.ident)), bound: Some(Name(&name.ident)) },
-            syn::UseTree::Rename(rename) => {
-                UseEnd { original: Some(Name(&rename.ident)), bound: Some(Name(&rename.rename)) }
-            }
-            syn::UseTree::Glob(_) => UseEnd::default(),
-            syn::UseTree::Path(_) | syn::UseTree::Group(_) => return None,
-        };
-        Some(UseLeaf { path: self.path, end })
+        match self.tree {
+            syn::UseTree::Name(name) => Some(self.named(&name.ident, None)),
+            syn::UseTree::Rename(rename) => Some(self.named(&rename.ident, Some(Name(&rename.rename)))),
+            syn::UseTree::Glob(_) => Some(UseLeaf { path: self.path, renamed: None, reach: Imported::Everything }),
+            syn::UseTree::Path(_) | syn::UseTree::Group(_) => None,
+        }
+    }
+
+    fn named(self, last: &'tree Ident, renamed: Option<Name<'tree>>) -> UseLeaf<'tree> {
+        let own = Some(Name(last)).filter(|name| *name != UseLeaf::OWN);
+        UseLeaf { path: self.path.into_iter().chain(own).collect(), renamed, reach: Imported::Named }
     }
 }
 
 impl<'tree> UseLeaf<'tree> {
+    const OWN: &'static str = "self";
+
     fn of_tree(root: &'tree syn::UseTree) -> Vec<UseLeaf<'tree>> {
         let levels = iter::successors(Some(vec![Under { path: Vec::new(), tree: root }]), |level| {
             let deeper: Vec<Under<'tree>> = level.iter().flat_map(Under::deeper).collect();
@@ -840,12 +815,14 @@ impl<'tree> UseLeaf<'tree> {
         levels.flatten().filter_map(Under::leaf).collect()
     }
 
-    pub(crate) fn path(&self) -> &[Name<'tree>] {
-        &self.path
-    }
-
-    pub(crate) fn end(&self) -> UseEnd<'tree> {
-        self.end
+    pub(crate) fn binding(&self, module: &str, name: &str) -> Option<String> {
+        match (self.reach, self.path.as_slice()) {
+            (Imported::Everything, [.., held]) if *held == module => Some(name.to_owned()),
+            (Imported::Named, [.., held, last]) if *held == module && *last == name => {
+                Some(self.renamed.map_or_else(|| name.to_owned(), Name::text))
+            }
+            (Imported::Everything | Imported::Named, [..]) => None,
+        }
     }
 }
 

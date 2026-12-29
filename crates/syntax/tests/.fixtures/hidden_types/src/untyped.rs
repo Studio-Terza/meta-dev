@@ -2,10 +2,10 @@ use serde_json::{Map, Value};
 use store::Value as Stored;
 
 pub struct Loose {
-    pub held: Value,
-    pub rest: Map<String, Value>,
-    pub table: toml::de::DeTable<'static>,
-    pub stored: Stored,
+    held: Value,
+    rest: Map<String, Value>,
+    table: toml::de::DeTable<'static>,
+    stored: Stored,
 }
 
 impl Loose {
@@ -15,7 +15,7 @@ impl Loose {
 }
 
 mod boundary {
-    pub struct Kept(pub serde_json::Value);
+    pub struct Kept(serde_json::Value);
 }
 
-pub struct After(pub serde_json::Value);
+pub struct After(serde_json::Value);
