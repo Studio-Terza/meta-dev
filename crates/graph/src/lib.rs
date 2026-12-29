@@ -35,9 +35,7 @@ impl<'doc> Graph<'doc> {
             kinded.filter_map(|(scope, item)| Some((scope.path(item.id)?, item.inner.item_kind()))).collect();
         let stated: Vec<Stated<'_>> = items().map(|(scope, item)| Stated::of(&scope, item)).collect();
         let has = stated.iter().flat_map(|each| each.has.iter().copied()).collect();
-        let held = stated.iter().flat_map(|each| each.holds.iter().copied());
-        let typed = |part: &[String]| part.len() == 1 || nodes.get(part).is_some_and(|kind| *kind != ItemKind::Trait);
-        let holds = held.filter(|[_, part]| typed(part)).collect();
+        let holds = stated.iter().flat_map(|each| each.holds.iter().copied()).collect();
         let mut signatures: Vec<Signature<'_>> = stated.into_iter().flat_map(|each| each.signatures).collect();
         signatures.sort_unstable();
         Graph { nodes, signatures, has, holds }

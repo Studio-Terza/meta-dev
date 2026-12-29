@@ -12,6 +12,7 @@ pub(crate) struct Signature<'doc> {
     owners: BTreeSet<&'doc [String]>,
     from: BTreeSet<&'doc [String]>,
     output: BTreeSet<&'doc [String]>,
+    taken: BTreeSet<&'doc [String]>,
     given: BTreeSet<&'doc [String]>,
     at: String,
 }
@@ -33,9 +34,9 @@ impl<'doc> Signature<'doc> {
     }
 
     pub(crate) fn gives(&self, holds: &BTreeSet<[&'doc [String]; 2]>) -> impl Iterator<Item = String> {
-        let pairs = self.owners.iter().flat_map(|own| self.given.iter().map(move |part| [*own, *part]));
-        pairs.filter(|pair| holds.contains(pair)).map(|[own, part]| {
-            format!("{}: {}::{} gives out {}, which it holds\n", self.at, own.join("::"), self.name, part.join("::"))
+        let pairs = self.taken.iter().flat_map(|input| self.given.iter().map(move |part| [*input, *part]));
+        pairs.filter(|pair| holds.contains(pair)).map(|[input, part]| {
+            format!("{}: {} gives out {}, which {} holds\n", self.at, self.name, part.join("::"), input.join("::"))
         })
     }
 }
@@ -116,7 +117,8 @@ impl<'doc> Scope<'doc> {
             | Type::BorrowedRef { type_: inner, .. } => self.names(inner, deeper),
             Type::ImplTrait(bounds) => self.bounds(bounds, deeper),
             Type::QualifiedPath { name, self_type, .. } => self.associated(name, self_type, deeper),
-            Type::Primitive(_) | Type::Infer => BTreeSet::new(),
+            Type::Primitive(name) => BTreeSet::from([slice::from_ref(name)]),
+            Type::Infer => BTreeSet::new(),
         }
     }
 
@@ -167,11 +169,11 @@ impl<'doc> Scope<'doc> {
         let ours = named
             .and_then(<[String]>::first)
             .is_some_and(|own| self.docs.iter().any(|doc| Scope::root(doc) == Some(own)));
+        let inside = self.arguments(path.args.as_deref(), depth);
         match (self.reading, ours) {
-            (Reading::Whole, true) => named.into_iter().collect(),
-            (Reading::Whole, false) | (Reading::Reached, _) => {
-                named.into_iter().chain(self.arguments(path.args.as_deref(), depth)).collect()
-            }
+            (Reading::Whole, false) if !inside.is_empty() => inside,
+            (Reading::Whole, _) => named.into_iter().collect(),
+            (Reading::Reached, _) => named.into_iter().chain(inside).collect(),
         }
     }
 
@@ -239,13 +241,13 @@ impl<'doc> Scope<'doc> {
         let generics = self.generics.iter().copied().chain([&function.generics]).collect();
         let here = Scope { generics, ..self.clone() };
         let output = here.every(&function.sig.output, 0);
-        let (from, given) = match function.sig.inputs.first() {
-            Some((first, _)) if first == Scope::RECEIVER => {
-                let whole = Scope { me: owners.clone(), reading: Reading::Whole, ..here.clone() };
-                (owners.clone(), whole.every(&function.sig.output, 0))
-            }
-            _ => (here.every(function.sig.inputs.iter().map(|(_, taken)| taken), 0), BTreeSet::new()),
+        let inputs = || function.sig.inputs.iter().map(|(_, taken)| taken);
+        let from = match function.sig.inputs.first() {
+            Some((first, _)) if first == Scope::RECEIVER => owners.clone(),
+            _ => here.every(inputs(), 0),
         };
-        Signature { name, owners: owners.clone(), from, output, given, at }
+        let whole = Scope { me: owners.clone(), reading: Reading::Whole, ..here };
+        let (taken, given) = (whole.every(inputs(), 0), whole.every(&function.sig.output, 0));
+        Signature { name, owners: owners.clone(), from, output, taken, given, at }
     }
 }
