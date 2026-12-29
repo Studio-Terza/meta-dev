@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
+use std::fmt;
 
 use json_derive::Ours;
+use json_ports::Json;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::{Edges, Measure};
 
@@ -104,6 +106,12 @@ impl From<Matrix> for Report {
                 .map(|test| Row { test: test.clone(), killed: killed(test).into_iter().collect() })
                 .collect(),
         }
+    }
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(formatter, "{}", Json::Pretty.written(self).map_err(|_unwritten| fmt::Error)?)
     }
 }
 

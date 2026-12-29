@@ -8,7 +8,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::Json;
-use machine::{Asking, Both, Ended, File, Parse, Request, State};
+use machine::{Asking, Both, Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use pipeline::{Measure, Stepping, Verdict, Walk};
 
@@ -21,11 +21,11 @@ use crate::timed::Judged;
 #[derive(Asking, Debug)]
 pub(crate) struct Budgets {
     #[asks]
-    limits: Parse<Limits>,
+    pub limits: FileOf<Limits>,
     #[asks]
-    metadata: Parse<Metadata>,
+    pub metadata: FileOf<Metadata>,
     #[asks]
-    timings: Parse<Timings>,
+    pub timings: FileOf<Timings>,
 }
 
 #[derive(Foreign, Debug)]
@@ -83,10 +83,6 @@ impl State for Budgets {
 }
 
 impl Budgets {
-    pub(crate) fn new([limits, metadata, timings]: [File; 3]) -> Budgets {
-        Budgets { limits: Parse::from(limits), metadata: Parse::from(metadata), timings: Parse::from(timings) }
-    }
-
     fn budgeted(
         Both(limited, Both(metadata, timings)): <<Budgets as Asking>::Asks as Request>::Answer,
     ) -> Result<Answer, Failure> {

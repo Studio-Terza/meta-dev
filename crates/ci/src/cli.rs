@@ -14,7 +14,7 @@ use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::Count;
+use crate::named::{Count, Program, StageName, Word};
 use crate::shard::Shard;
 use crate::suites::Suites;
 use crate::sweep::Sweep;
@@ -51,48 +51,77 @@ impl Cli {
     pub fn from_args(arguments: &[Argument]) -> Cli {
         let named = arguments.split_first().map(|(name, given)| (name.as_os_str().to_str(), given));
         let usage = || Command::Usage(Ended(Err(Failure::Usage)));
+        let said = |argument: &Argument| argument.as_os_str().to_string_lossy().into_owned();
         Cli(match named {
-            Some((Some(Cli::TIMED), [limits, stage, flag, mark, program, rest @ ..]))
-                if flag.as_os_str() == Cli::SINCE =>
-            {
-                Command::Timed(Timed::new([limits, stage], Some(mark), program, rest))
-            }
-            Some((Some(Cli::TIMED), [limits, stage, program, rest @ ..])) => {
-                Command::Timed(Timed::new([limits, stage], None, program, rest))
+            Some((Some(Cli::TIMED), [limits, stage, given @ ..])) => {
+                let (since, run) = match given {
+                    [flag, mark, run @ ..] if !run.is_empty() && flag.as_os_str() == Cli::SINCE => {
+                        (Some(mark.into()), run)
+                    }
+                    run => (None, run),
+                };
+                run.split_first().map_or_else(usage, |(program, rest)| {
+                    Command::Timed(Timed {
+                        limits: limits.into(),
+                        stage: StageName::new(said(stage)),
+                        since,
+                        program: Program::new(said(program)),
+                        arguments: rest.iter().map(said).map(Word::new).collect(),
+                    })
+                })
             }
             Some((Some(Cli::PLAN), [workspace, diff, changed, base, head, unselected, shards, output])) => {
-                let files = [workspace, diff, changed, base, head, unselected, shards, output];
-                Command::Plan(Plan::new(files.map(File::from)))
+                Command::Plan(Plan {
+                    workspace: workspace.into(),
+                    diff: diff.into(),
+                    changed: changed.into(),
+                    base: base.into(),
+                    head: head.into(),
+                    unselected: unselected.into(),
+                    shards: shards.into(),
+                    output: output.into(),
+                })
             }
-            Some((Some(Cli::SWEEP), [workspace, count, unselected, shards, output])) => match Cli::spelled(count) {
-                Some(held) => Command::Sweep(Sweep::new(
-                    File::from(workspace),
-                    Count::new(held),
-                    [unselected, shards, output].map(File::from),
-                )),
-                None => usage(),
-            },
+            Some((Some(Cli::SWEEP), [workspace, count, carried, shards, output])) => {
+                Cli::spelled(count).map_or_else(usage, |held| {
+                    Command::Sweep(Sweep {
+                        workspace: vec![workspace.into()],
+                        count: Count::new(held),
+                        carried: carried.into(),
+                        shards: shards.into(),
+                        output: output.into(),
+                    })
+                })
+            }
             Some((Some(Cli::SHARD), [bearing, shards, count, carried, output])) => {
-                match (Cli::spelled(bearing), Cli::spelled(count)) {
-                    (Some(borne), Some(held)) => {
-                        Command::Shard(Shard::new(borne, [shards, carried, output].map(File::from), Count::new(held)))
-                    }
-                    _unread => usage(),
-                }
+                Cli::spelled(bearing).zip(Cli::spelled(count)).map_or_else(usage, |(borne, held)| {
+                    Command::Shard(Shard {
+                        shards: shards.into(),
+                        carried: carried.into(),
+                        bearing: borne,
+                        held: Count::new(held),
+                        output: output.into(),
+                    })
+                })
             }
             Some((Some(Cli::KILLS), [report, first, rest @ ..])) => {
-                Command::Kills(Kills::new(File::from(report), File::from(first), rest.iter().map(File::from)))
+                Command::Kills(Kills::new(report.into(), first.into(), rest.iter().map(File::from)))
             }
-            Some((Some(Cli::CONE), [base, head, changed, output])) => {
-                Command::Cone(Cone::new([base, head, changed, output].map(File::from)))
-            }
+            Some((Some(Cli::CONE), [base, head, changed, output])) => Command::Cone(Cone {
+                base: base.into(),
+                head: head.into(),
+                changed: changed.into(),
+                output: output.into(),
+            }),
             Some((Some(Cli::BUDGETS), [limits, metadata, timings])) => {
-                Command::Budgets(Budgets::new([limits, metadata, timings].map(File::from)))
+                Command::Budgets(Budgets { limits: limits.into(), metadata: metadata.into(), timings: timings.into() })
             }
-            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Command::Suites(Suites::new(
-                [limits, metadata, artifacts].map(File::from),
-                cone.iter().map(|member| Crate::new(member.as_os_str().to_string_lossy().into_owned())).collect(),
-            )),
+            Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Command::Suites(Suites {
+                limits: limits.into(),
+                metadata: metadata.into(),
+                artifacts: artifacts.into(),
+                cone: cone.iter().map(said).map(Crate::new).collect(),
+            }),
             _ => usage(),
         })
     }
