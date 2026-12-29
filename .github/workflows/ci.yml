@@ -125,6 +125,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
-      - run: cargo build --locked -q --bin ci --bin design
+      - run: cargo build --locked -q --bin ci --bin design --bin graph
       - run: $TIMED lint target/debug/design lint --timings .
+      - name: every signature of the workspace as the pinned compiler prints it, whose JSON is still unstable
+        env:
+          RUSTC_BOOTSTRAP: "1"
+          RUSTDOCFLAGS: -Z unstable-options --output-format json --document-private-items
+        run: cargo doc --locked -q --workspace --lib --no-deps --target-dir target/doc-json
+      - name: no method gives back a part its type holds
+        run: target/debug/graph target/doc-json/doc > /dev/null
       - run: target/debug/design recall --check
