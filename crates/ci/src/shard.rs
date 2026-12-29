@@ -2,14 +2,14 @@ use std::process::ExitCode;
 
 use console_ports::Answer;
 use dispatch_ports::Ran;
-use file_ports::{Location, Text};
+use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Asking, Both, Ended, File, Make, Parse, Read, Request, Spawn, State, Write, Written};
+use machine::{Asking, Both, Ended, File, FileOf, Make, Request, Spawn, State, Write, Written};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
 use crate::failure::Failure;
-use crate::mutants::{Scope, Shards};
+use crate::mutants::{Scope, Shards, Unselected};
 use crate::named::{Count, Program};
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,19 +22,19 @@ pub(crate) enum Bearing {
 #[derive(Asking, Debug)]
 pub(crate) struct Shard {
     #[asks]
-    shards: Parse<Shards>,
+    pub shards: FileOf<Shards>,
     #[asks]
-    carried: Read,
-    bearing: Bearing,
-    held: Count,
-    output: File,
+    pub carried: FileOf<Unselected>,
+    pub bearing: Bearing,
+    pub held: Count,
+    pub output: File,
 }
 
 #[derive(Debug)]
 struct Running {
     shard: Shard,
     scopes: Vec<Scope>,
-    carried: Text,
+    carried: Unselected,
     done: Vec<Ran>,
 }
 
@@ -80,15 +80,10 @@ impl Shard {
     const CAUGHT: &'static str = "mutants.out/caught.txt";
     const BORNE: &'static str = "mutants: the shard ran";
 
-    pub(crate) fn new(bearing: Bearing, [shards, carried, output]: [File; 3], held: Count) -> Shard {
-        Shard { shards: Parse::from(shards), carried: Read(carried), bearing, held, output }
-    }
-
     fn opened(self, Both(planned, copied): <<Shard as Asking>::Asks as Request>::Answer) -> Result<Followed, Failure> {
         let shards = planned?;
         let scopes = shards.scopes(self.held).ok_or(Failure::Unplanned(self.held))?;
-        let carried = copied.map_err(|said| Failure::Unreadable { path: self.carried.0.clone(), said })?;
-        Ok(self.following(scopes, carried, Vec::new()))
+        Ok(self.following(scopes, copied?, Vec::new()))
     }
 
     fn under(&self, done: &[Ran]) -> Location {
@@ -112,7 +107,7 @@ impl Shard {
         }
     }
 
-    fn following(self, scopes: &[Scope], carried: Text, done: Vec<Ran>) -> Followed {
+    fn following(self, scopes: &[Scope], carried: Unselected, done: Vec<Ran>) -> Followed {
         match scopes.split_first() {
             Some((first, rest)) => {
                 let make = Make(File::new(self.under(&done).join(Shard::WITHIN)));
@@ -160,7 +155,7 @@ impl State for Making {
         let Running { shard, scopes, carried, done } = running;
         match made {
             Ok(Written) => {
-                let write = Write(File::new(shard.under(&done).join(Shard::CAUGHT)), carried.clone());
+                let write = FileOf::from(File::new(shard.under(&done).join(Shard::CAUGHT))).write(&carried);
                 Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
             }
             Err(said) => {

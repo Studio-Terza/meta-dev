@@ -1,10 +1,10 @@
 use std::process::ExitCode;
 
-use console_ports::{Answer, Argument};
+use console_ports::Answer;
 use dispatch_ports::Ran;
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Boxed, Ended, File, Parse, Request, Spawn, Spawned, State, Step, Unparsed};
+use machine::{Boxed, Ended, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 use pipeline::Verdict;
@@ -17,11 +17,11 @@ use crate::named::{Program, StageName, Word};
 #[derive(Asking, Debug)]
 pub(crate) struct Timed {
     #[asks]
-    limits: Parse<Limits>,
-    stage: StageName,
-    since: Option<Parse<Seconds>>,
-    program: Program,
-    arguments: Vec<Word>,
+    pub limits: FileOf<Limits>,
+    pub stage: StageName,
+    pub since: Option<FileOf<Seconds>>,
+    pub program: Program,
+    pub arguments: Vec<Word>,
 }
 
 #[derive(Debug)]
@@ -52,7 +52,7 @@ pub(crate) struct Spawning {
 #[derive(Asking, Debug)]
 pub(crate) struct Marking {
     #[asks]
-    mark: Parse<Seconds>,
+    mark: FileOf<Seconds>,
     timed: Timed,
     limit: Stage,
     ran: Ran,
@@ -61,22 +61,6 @@ pub(crate) struct Marking {
 
 impl Timed {
     const CURRENT: &'static str = ".";
-
-    pub(crate) fn new(
-        [limits, stage]: [&Argument; 2],
-        since: Option<&Argument>,
-        program: &Argument,
-        arguments: &[Argument],
-    ) -> Timed {
-        let said = |argument: &Argument| argument.as_os_str().to_string_lossy().into_owned();
-        Timed {
-            limits: Parse::from(File::from(limits)),
-            stage: StageName::new(said(stage)),
-            since: since.map(File::from).map(Parse::from),
-            program: Program::new(said(program)),
-            arguments: arguments.iter().map(|argument| Word::new(said(argument))).collect(),
-        }
-    }
 
     fn judged(&self, limit: &Stage, ran: &Ran, spent: Took) -> Result<Answer, Failure> {
         let verdict = limit.judged(spent)?;

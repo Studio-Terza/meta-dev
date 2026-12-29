@@ -328,6 +328,25 @@ appended = { "output" = "shards=[0,1]\n" }
 [{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
 '''
 
+# A sweep stops at the first file it cannot write and names it.
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
+heard = [{ All = [{ Read = "[]" }] }, { Unwritable = "Read-only file system (os error 30)" }]
+code = 1
+err = "cannot write shards.json: Read-only file system"
+
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
+heard = [{ All = [{ Read = "[]" }] }, "Written", { Unwritable = "Read-only file system (os error 30)" }]
+code = 1
+err = "cannot write unselected.txt: Read-only file system"
+
+[[case]]
+arguments = ["mutants-sweep", "workspace.json", "2", "unselected.txt", "shards.json", "output"]
+heard = [{ All = [{ Read = "[]" }] }, "Written", "Written", { Unwritable = "Read-only file system (os error 30)" }]
+code = 1
+err = "cannot write output: Read-only file system"
+
 [[case]]
 arguments = ["mutants-sweep", "workspace.json", "unselected.txt", "shards.json", "output"]
 code = 1

@@ -8,7 +8,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::{Json, Switch};
-use machine::{Asking, Both, Ended, File, Parse, Request, Spawn, Spawned, State};
+use machine::{Asking, Both, Ended, File, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use pipeline::Measure;
 
@@ -22,12 +22,12 @@ use crate::timed::Unfinished;
 #[derive(Asking, Debug)]
 pub(crate) struct Suites {
     #[asks]
-    limits: Parse<Limits>,
+    pub limits: FileOf<Limits>,
     #[asks]
-    metadata: Parse<Metadata>,
+    pub metadata: FileOf<Metadata>,
     #[asks]
-    artifacts: Parse<Artifacts>,
-    cone: BTreeSet<Crate>,
+    pub artifacts: FileOf<Artifacts>,
+    pub cone: BTreeSet<Crate>,
 }
 
 #[derive(Foreign, Debug)]
@@ -80,12 +80,6 @@ pub(crate) struct Spawning {
     spawn: Spawn,
     suite: Suite,
     running: Running,
-}
-
-impl Suites {
-    pub(crate) fn new([limits, metadata, artifacts]: [File; 3], cone: BTreeSet<Crate>) -> Suites {
-        Suites { limits: Parse::from(limits), metadata: Parse::from(metadata), artifacts: Parse::from(artifacts), cone }
-    }
 }
 
 impl Grammar for Artifacts {

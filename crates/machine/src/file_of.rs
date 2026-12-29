@@ -1,12 +1,14 @@
+use std::fmt::Display;
 use std::marker::PhantomData;
 
+use file_ports::Text;
 use json_ports::Grammar;
 use timer_ports::Wall;
 
-use crate::asked::{Answered, Asked, File, Read, Refusal, Request};
+use crate::asked::{Answered, Append, Asked, File, Read, Refusal, Request, Write};
 
 #[derive(Debug)]
-pub struct Parse<Parsed>(pub File, pub PhantomData<Parsed>);
+pub struct FileOf<Held>(pub File, pub PhantomData<Held>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unparsed<Unread> {
@@ -14,29 +16,39 @@ pub enum Unparsed<Unread> {
     Unread { file: File, said: Unread },
 }
 
-impl<Parsed> From<File> for Parse<Parsed> {
-    fn from(file: File) -> Parse<Parsed> {
-        Parse(file, PhantomData)
+impl<Held, Named: Into<File>> From<Named> for FileOf<Held> {
+    fn from(named: Named) -> FileOf<Held> {
+        FileOf(named.into(), PhantomData)
     }
 }
 
-impl<Parsed> Clone for Parse<Parsed> {
-    fn clone(&self) -> Parse<Parsed> {
-        Parse::from(self.0.clone())
+impl<Held> Clone for FileOf<Held> {
+    fn clone(&self) -> FileOf<Held> {
+        FileOf::from(self.0.clone())
     }
 }
 
-impl<Parsed: Grammar> Request for Parse<Parsed> {
-    type Answer = Result<Parsed, Unparsed<Parsed::Unread>>;
+impl<Held: Display> FileOf<Held> {
+    pub fn write(&self, held: &Held) -> Write {
+        Write(self.0.clone(), Text::new(held.to_string()))
+    }
+
+    pub fn append(&self, held: &Held) -> Append {
+        Append(self.0.clone(), Text::new(held.to_string()))
+    }
+}
+
+impl<Held: Grammar> Request for FileOf<Held> {
+    type Answer = Result<Held, Unparsed<Held::Unread>>;
 
     fn asked(&self, now: Wall) -> Asked {
         Read(self.0.clone()).asked(now)
     }
 
     fn heard(&self, answered: &Answered, now: Wall) -> Self::Answer {
-        let Parse(file, _) = self;
+        let FileOf(file, _) = self;
         let read = Read(file.clone()).heard(answered, now);
         let text = read.map_err(|said| Unparsed::Refused { file: file.clone(), said })?;
-        Parsed::parsed(text.read()).map_err(|said| Unparsed::Unread { file: file.clone(), said })
+        Held::parsed(text.read()).map_err(|said| Unparsed::Unread { file: file.clone(), said })
     }
 }

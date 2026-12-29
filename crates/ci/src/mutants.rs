@@ -1,14 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::convert::Infallible;
 use std::ffi::OsStr;
+use std::fmt;
 use std::process::ExitCode;
 
-use console_ports::{Answer, Shown};
-use file_ports::{Location, Part, Text};
+use console_ports::Answer;
+use file_ports::{Location, Part};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
+use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
-use machine::{Append, Asking, Both, Ended, File, Parse, Request, State, Step, Write};
+use machine::{Asking, Both, Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -23,22 +26,25 @@ use crate::writing::Writing;
 #[derive(Asking, Debug)]
 pub(crate) struct Plan {
     #[asks]
-    workspace: Parse<Mutants>,
+    pub workspace: FileOf<Mutants>,
     #[asks]
-    diff: Parse<Mutants>,
+    pub diff: FileOf<Mutants>,
     #[asks]
-    changed: Parse<Numstat>,
+    pub changed: FileOf<Numstat>,
     #[asks]
-    base: Parse<Before>,
+    pub base: FileOf<Before>,
     #[asks]
-    head: Parse<Metadata>,
-    unselected: File,
-    shards: File,
-    output: File,
+    pub head: FileOf<Metadata>,
+    pub unselected: FileOf<Unselected>,
+    pub shards: FileOf<Shards>,
+    pub output: FileOf<StepOutput>,
 }
 
 #[derive(Foreign, Debug)]
 pub(crate) struct Mutants(pub Vec<Listed>);
+
+#[derive(Foreign, Clone, Debug)]
+pub(crate) struct Unselected(pub Vec<Mutant>);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(crate) struct Listed {
@@ -171,19 +177,6 @@ impl State for Plan {
 impl Plan {
     const PER_SHARD: usize = 120;
 
-    pub(crate) fn new([workspace, diff, changed, base, head, unselected, shards, output]: [File; 8]) -> Plan {
-        Plan {
-            workspace: Parse::from(workspace),
-            diff: Parse::from(diff),
-            changed: Parse::from(changed),
-            base: Parse::from(base),
-            head: Parse::from(head),
-            unselected,
-            shards,
-            output,
-        }
-    }
-
     fn judged(
         self,
         Both(listed, Both(diff, Both(rows, Both(base, head)))): <<Plan as Asking>::Asks as Request>::Answer,
@@ -200,9 +193,9 @@ impl Plan {
             Partition::total(workspace.into_iter().map(|mutant| selecting.parted(mutant)));
         let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
         let shards = Shards::planned(&selected, planning);
-        let names = Text::new(unselected.iter().flat_map(|mutant| [mutant.name.inner().as_str(), "\n"]).collect());
-        let writes = vec![Write(self.unselected, names), Write(self.shards, shards.written()?)];
-        let appends = vec![Append(self.output, Text::new(Shown::said(shards.output()?).read().to_owned()))];
+        let names = Unselected(unselected.into_iter().map(|mutant| mutant.name).collect());
+        let writes = vec![self.unselected.write(&names), self.shards.write(&shards)];
+        let appends = vec![self.output.append(&shards.output()?)];
         let telling = Planned {
             changed: &changed,
             selected: &selected,
@@ -225,11 +218,31 @@ impl Grammar for Mutants {
     }
 }
 
+impl Grammar for Unselected {
+    type Unread = Infallible;
+
+    fn parsed(text: &str) -> Result<Unselected, Infallible> {
+        Ok(Unselected(Lines::from(text).into_iter().map(Mutant::new).collect()))
+    }
+}
+
+impl fmt::Display for Unselected {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0.iter().flat_map(|mutant| [mutant.inner(), "\n"]).collect::<String>())
+    }
+}
+
 impl Grammar for Shards {
     type Unread = Failure;
 
     fn parsed(text: &str) -> Result<Shards, Failure> {
         Json::read(text).map_err(Failure::Shards)
+    }
+}
+
+impl fmt::Display for Shards {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(formatter, "{}", Json::Compact.written(&self.0).map_err(|_unwritten| fmt::Error)?)
     }
 }
 
@@ -312,11 +325,6 @@ impl Shards {
 
     pub(crate) fn tally(&self) -> Tally {
         Tally(self.0.len())
-    }
-
-    pub(crate) fn written(&self) -> Result<Text, Failure> {
-        let listed = Json::Compact.written(&self.0).map_err(Failure::Unserialized)?;
-        Ok(Text::new(format!("{listed}\n")))
     }
 
     pub(crate) fn scopes(&self, shard: Count) -> Option<&[Scope]> {

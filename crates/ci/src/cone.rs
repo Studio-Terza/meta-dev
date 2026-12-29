@@ -2,14 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::process::ExitCode;
 
-use console_ports::{Answer, Shown};
-use file_ports::{Location, Text};
+use console_ports::Answer;
+use file_ports::Location;
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
-use machine::{Append, Asking, Both, Ended, File, Parse, Request, State, Step};
+use machine::{Asking, Both, Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -22,12 +22,12 @@ use crate::writing::Writing;
 #[derive(Asking, Debug)]
 pub(crate) struct Cone {
     #[asks]
-    base: Parse<Before>,
+    pub base: FileOf<Before>,
     #[asks]
-    head: Parse<Metadata>,
+    pub head: FileOf<Metadata>,
     #[asks]
-    changed: Parse<Numstat>,
-    output: File,
+    pub changed: FileOf<Numstat>,
+    pub output: FileOf<StepOutput>,
 }
 
 #[derive(Foreign, Debug)]
@@ -117,10 +117,6 @@ impl State for Cone {
 impl Cone {
     const CRATES: &'static str = "crates";
 
-    pub(crate) fn new([base, head, changed, output]: [File; 4]) -> Cone {
-        Cone { base: Parse::from(base), head: Parse::from(head), changed: Parse::from(changed), output }
-    }
-
     fn judged(
         self,
         Both(base, Both(head, changed)): <<Cone as Asking>::Asks as Request>::Answer,
@@ -128,15 +124,15 @@ impl Cone {
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);
         let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
-        let appends = vec![Append(self.output, Cone::outputs(&reached)?)];
+        let appends = vec![self.output.append(&Cone::outputs(&reached)?)];
         Ok(Writing { writes: Vec::new(), appends, answer })
     }
 
-    fn outputs(reached: &Reached) -> Result<Text, Failure> {
+    fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
         let named: Vec<String> = reached.crates().iter().map(|name| name.inner().clone()).collect();
         let value = OutputValue::try_new(named.join(" ")).map_err(Failure::Unassigned)?;
         let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
-        Ok(Text::new(Shown::said(StepOutput::new(name, value)).read().to_owned()))
+        Ok(StepOutput::new(name, value))
     }
 }
 
