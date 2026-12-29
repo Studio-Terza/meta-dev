@@ -5,15 +5,17 @@ use std::process::ExitCode;
 use console_ports::Process;
 use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
-use file_ports::{Disk, Location};
+use file_ports::Disk;
 use lint::{Lint, Verdict};
+use port_core::Run;
 use sqlite_ports::SqliteOpener;
 use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
-            match lint.run(&Disk, &Location::default(), out, err) {
+            let run = Run::root();
+            match lint.run(&Disk, &run.port(SystemShell), out, err) {
                 Verdict::Clean => ExitCode::SUCCESS,
                 Verdict::Violations | Verdict::Refused => ExitCode::FAILURE,
             }

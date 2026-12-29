@@ -5,8 +5,11 @@ mod ignored;
 use std::io::Write;
 
 use console_ports::Argument;
+use dispatch_ports::Call;
 use file_ports::{Files, Location};
+use git_ports::Homed;
 use invariants::Ignoring;
+use port_core::{Port, Serve};
 use syntax::{Half, Judged, Shown};
 
 use cache::{Cache, Drift};
@@ -72,9 +75,17 @@ impl Lint {
         Lint { roots, shown, recording }
     }
 
-    pub fn run(&self, files: &impl Files, working: &Location, out: &mut impl Write, err: &mut impl Write) -> Verdict {
-        let Judging { judged, drifts } = self.compared(&self.gathered(files, working), working);
-        let left: Vec<Drift> = match self.recording {
+    pub fn run(
+        &self,
+        files: &impl Files,
+        shell: &Port<'_, impl Serve<Call>>,
+        out: &mut impl Write,
+        err: &mut impl Write,
+    ) -> Verdict {
+        let working = Location::default();
+        let homed = Homed::found(shell.ask(Homed::search(Location::from(Lint::CURRENT))));
+        let Judging { judged, drifts } = self.compared(&self.gathered(files, &working), &working);
+        let settled: Vec<Drift> = match self.recording {
             Recording::Checked => drifts,
             Recording::Recorded => {
                 let unsettled = |drift: Drift| {
@@ -84,6 +95,7 @@ impl Lint {
                 drifts.into_iter().filter_map(unsettled).collect()
             }
         };
+        let left: Vec<Drift> = settled.into_iter().chain(homed.into_iter().map(Drift::Homed)).collect();
         self.ruled(judged, &left, out, err)
     }
 
