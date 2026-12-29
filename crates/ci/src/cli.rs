@@ -4,7 +4,7 @@ use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use grammar::Whole;
-use machine::{Answered, Crew, Driven, Ended, Played, Tape, Unstored};
+use machine::{Answered, Crew, Driven, Ended, File, Played, Tape, Unstored};
 use machine_derive::Next;
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
@@ -14,12 +14,11 @@ use crate::cone::{Cone, Crate};
 use crate::failure::Failure;
 use crate::kills::Kills;
 use crate::mutants::Plan;
-use crate::named::{Count, File};
+use crate::named::Count;
 use crate::shard::Shard;
 use crate::suites::Suites;
 use crate::sweep::Sweep;
 use crate::timed::Timed;
-use crate::transform::Reading;
 
 #[derive(Debug)]
 pub struct Cli(Command);
@@ -27,12 +26,12 @@ pub struct Cli(Command);
 #[derive(Next, Debug)]
 enum Command {
     Timed(Timed),
-    Plan(Reading<Plan>),
+    Plan(Plan),
     Sweep(Sweep),
     Shard(Shard),
     Kills(Kills),
-    Cone(Reading<Cone>),
-    Budgets(Reading<Budgets>),
+    Cone(Cone),
+    Budgets(Budgets),
     Suites(Suites),
     Usage(Ended<Result<Answer, Failure>>),
 }
@@ -63,7 +62,7 @@ impl Cli {
             }
             Some((Some(Cli::PLAN), [workspace, diff, changed, base, head, unselected, shards, output])) => {
                 let files = [workspace, diff, changed, base, head, unselected, shards, output];
-                Command::Plan(Reading::from(Plan::new(files.map(File::from))))
+                Command::Plan(Plan::new(files.map(File::from)))
             }
             Some((Some(Cli::SWEEP), [workspace, count, unselected, shards, output])) => match Cli::spelled(count) {
                 Some(held) => Command::Sweep(Sweep::new(
@@ -85,10 +84,10 @@ impl Cli {
                 Command::Kills(Kills::new(File::from(report), File::from(first), rest.iter().map(File::from)))
             }
             Some((Some(Cli::CONE), [base, head, changed, output])) => {
-                Command::Cone(Reading::from(Cone::new([base, head, changed, output].map(File::from))))
+                Command::Cone(Cone::new([base, head, changed, output].map(File::from)))
             }
             Some((Some(Cli::BUDGETS), [limits, metadata, timings])) => {
-                Command::Budgets(Reading::from(Budgets::new([limits, metadata, timings].map(File::from))))
+                Command::Budgets(Budgets::new([limits, metadata, timings].map(File::from)))
             }
             Some((Some(Cli::SUITES), [limits, metadata, artifacts, cone @ ..])) => Command::Suites(Suites::new(
                 [limits, metadata, artifacts].map(File::from),

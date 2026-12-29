@@ -15,6 +15,7 @@ console-ports = { path = "../console-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
+json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }

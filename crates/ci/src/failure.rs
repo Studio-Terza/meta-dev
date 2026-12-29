@@ -1,12 +1,13 @@
+use std::convert::Infallible;
 use std::time::TryFromFloatSecsError;
 
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::Refusal;
+use machine::{File, Refusal, Unparsed};
 use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
-use crate::named::{Count, File, Program, Row, StageName};
+use crate::named::{Count, Program, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -56,4 +57,22 @@ pub(crate) enum Failure {
     Numstat(Row),
     #[error("no answer is recorded for the call it made next")]
     Unanswered,
+}
+
+impl From<Infallible> for Failure {
+    fn from(never: Infallible) -> Failure {
+        match never {}
+    }
+}
+
+impl<Unread> From<Unparsed<Unread>> for Failure
+where
+    Failure: From<Unread>,
+{
+    fn from(unparsed: Unparsed<Unread>) -> Failure {
+        match unparsed {
+            Unparsed::Refused { file, said } => Failure::Unreadable { path: file, said },
+            Unparsed::Unread { said, .. } => Failure::from(said),
+        }
+    }
 }

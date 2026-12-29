@@ -1,16 +1,15 @@
-use file_ports::{Location, Text};
-use json_ports::Json;
+use file_ports::Location;
+use grammar::Grammar;
+use json_derive::Foreign;
+use json_ports::{Json, JsonFailure};
+use machine::{File, Parse};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
-use crate::failure::Failure;
 use crate::kills::log::Log;
-use crate::named::File;
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
-
-#[derive(Debug)]
-pub(crate) struct Shard;
 
 #[derive(Debug)]
 pub(crate) struct Ran {
@@ -27,16 +26,16 @@ pub(crate) enum Fate<'outcome> {
     Unviable(&'outcome Mutant),
 }
 
-#[derive(Debug, serde::Deserialize)]
-struct Outcomes {
-    outcomes: Vec<Outcome>,
+#[derive(Foreign, Debug, serde::Deserialize)]
+pub(crate) struct Outcomes {
+    pub outcomes: Vec<Outcome>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
 pub(crate) struct Outcome {
     scenario: Scenario,
     summary: Summary,
-    log_path: File,
+    log_path: Location,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -60,26 +59,29 @@ enum Summary {
     Timeout,
 }
 
-impl Shard {
-    const OUTCOMES: &'static str = "outcomes.json";
+impl Grammar for Outcomes {
+    type Unread = JsonFailure;
 
-    pub(crate) fn listing(directory: &File) -> File {
-        directory.joined(&File::new(Location::from(Shard::OUTCOMES)))
+    fn parsed(text: &str) -> Result<Outcomes, JsonFailure> {
+        Json::read(text)
     }
+}
 
-    pub(crate) fn outcomes(path: File, text: &Text) -> Result<Vec<Outcome>, Failure> {
-        let outcomes: Outcomes = Json::read(text.read()).map_err(|source| Failure::Outcomes { path, source })?;
-        Ok(outcomes.outcomes)
+impl Outcomes {
+    const LISTING: &'static str = "outcomes.json";
+
+    pub(crate) fn within(directory: &File) -> Parse<Outcomes> {
+        Parse::from(File::new(directory.inner().join(Outcomes::LISTING)))
     }
 }
 
 impl Outcome {
-    pub(crate) fn log(&self, directory: &File) -> File {
-        directory.joined(&self.log_path)
+    pub(crate) fn log(&self, directory: &File) -> Parse<Log> {
+        Parse::from(File::new(directory.inner().join(&self.log_path)))
     }
 
-    pub(crate) fn ran(self, text: &Text) -> Ran {
-        Ran { scenario: self.scenario, summary: self.summary, log: Log::read(text) }
+    pub(crate) fn ran(self, log: Log) -> Ran {
+        Ran { scenario: self.scenario, summary: self.summary, log }
     }
 }
 

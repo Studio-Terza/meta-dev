@@ -6,8 +6,8 @@ use dispatch_ports::{Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use machine::{
     Absent, Answered, Append, Asked, Asking, Both, Commit, Driven, Edge, Ended, Fanned, Fetch, File, Keyed, List, Lock,
-    Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unstored, Word, Write,
-    Written,
+    Make, Parse, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock, Unparsed, Unstored,
+    Word, Write, Written,
 };
 use newtype::Wrapping;
 use newtype_derive::Newtype;
@@ -31,6 +31,7 @@ struct Answers {
     after: Answered,
     committed: Answered,
     gathered: Answered,
+    spanned: Answered,
 }
 
 #[derive(Debug)]
@@ -190,6 +191,23 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
         Passed::equal(&Append(file.clone(), text).heard(&answers.missing, at), &Err(Refusal::Missing)),
         Passed::equal(&Lock(file.clone()).heard(&answers.written, at), &Ok(Written)),
         Passed::equal(&Unlock(file).heard(&answers.missing, at), &Err(Refusal::Missing)),
+    ])
+}
+
+#[test]
+fn a_parse_asks_for_its_file_and_hears_what_it_holds_or_the_file_with_why_not() -> Result<ExitCode, Failed> {
+    let answers = Answers::of()?;
+    let at = Answers::at()?;
+    let file = File::from(&console_ports::Argument::new("/w/a.txt".into()));
+    let parse: Parse<Timeout> = Parse::from(file.clone());
+    Passed::all([
+        Passed::equal(&parse.clone().asked(at), &Asked::Read(File::new(Location::from("/w/a.txt")))),
+        Passed::equal(&parse.heard(&answers.spanned, at), &Ok(Timeout::new(3))),
+        Passed::equal(
+            &parse.heard(&answers.missing, at),
+            &Err(Unparsed::Refused { file: file.clone(), said: Refusal::Missing }),
+        ),
+        Passed::equal(&parse.heard(&answers.read, at), &Err(Unparsed::Unread { file, said: json_ports::Unread })),
     ])
 }
 

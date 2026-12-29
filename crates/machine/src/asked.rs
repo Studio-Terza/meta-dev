@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use console_ports::Shown;
+use console_ports::{Argument, Shown};
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Stamp, Text};
 use newtype_derive::{Deserialize, Display, Newtype};
@@ -188,6 +188,12 @@ pub struct Spawned {
     pub ran: Result<Ran, Refusal>,
     pub took: Elapsed,
     pub ended: Wall,
+}
+
+impl From<&Argument> for File {
+    fn from(argument: &Argument) -> File {
+        File(Location::new(argument.as_os_str()))
+    }
 }
 
 impl Answered {
