@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::fmt;
 use std::time::TryFromFloatSecsError;
 
 use github_ports::Unassignable;
@@ -51,6 +52,8 @@ pub(crate) enum Failure {
     Artifacts(JsonFailure),
     #[error("cannot write the kill report: {0}")]
     Unserialized(JsonFailure),
+    #[error("cannot write what a file holds as text: {0}")]
+    Unspelled(#[from] fmt::Error),
     #[error("cannot write a step output: {0}")]
     Unassigned(Unassignable),
     #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]

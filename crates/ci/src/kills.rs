@@ -81,13 +81,16 @@ impl Gathered {
                 listed: Outcomes::within(&directory),
                 gathered: Gathered { report, shards, outcomes, ran },
             }),
-            (_, None) => match KillMatrix.run(ran) {
-                Ok(Reported { report: held, summary }) => {
+            (_, None) => {
+                let writing = KillMatrix.run(ran).and_then(|Reported { report: held, summary }| {
                     let answer = Answer::new(ExitCode::SUCCESS).showing(summary.read());
-                    Followed::Reporting(Writing { writes: vec![report.write(&held)], appends: Vec::new(), answer })
+                    Ok(Writing { writes: vec![report.write(&held)?], appends: Vec::new(), answer })
+                });
+                match writing {
+                    Ok(reporting) => Followed::Reporting(reporting),
+                    Err(failure) => Followed::Ended(Ended(Err(failure))),
                 }
-                Err(failure) => Followed::Ended(Ended(Err(failure))),
-            },
+            }
         }
     }
 

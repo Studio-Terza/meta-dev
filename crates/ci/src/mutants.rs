@@ -194,8 +194,8 @@ impl Plan {
         let planning = Count::new(selected.len().div_ceil(Plan::PER_SHARD));
         let shards = Shards::planned(&selected, planning);
         let names = Unselected(unselected.into_iter().map(|mutant| mutant.name).collect());
-        let writes = vec![self.unselected.write(&names), self.shards.write(&shards)];
-        let appends = vec![self.output.append(&shards.output()?)];
+        let writes = vec![self.unselected.write(&names)?, self.shards.write(&shards)?];
+        let appends = vec![self.output.append(&shards.output()?)?];
         let telling = Planned {
             changed: &changed,
             selected: &selected,

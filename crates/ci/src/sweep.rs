@@ -38,10 +38,10 @@ impl Sweep {
         let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.len(), shards.tally().inner());
         let [told, counted] =
             [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
-        let writes = vec![self.carried.write(&Unselected(Vec::new()))];
-        let appends = vec![self.output.append(&shards.output()?)];
+        let writes = vec![self.carried.write(&Unselected(Vec::new()))?];
+        let appends = vec![self.output.append(&shards.output()?)?];
         let answer = Answer::new(ExitCode::SUCCESS).showing(told).showing(counted);
-        Ok(Filing { write: self.shards.write(&shards), writing: Writing { writes, appends, answer } })
+        Ok(Filing { write: self.shards.write(&shards)?, writing: Writing { writes, appends, answer } })
     }
 }
 

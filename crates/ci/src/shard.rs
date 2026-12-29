@@ -153,15 +153,12 @@ impl State for Making {
     fn next(self, made: <Self::Asks as Request>::Answer) -> Followed {
         let Making { scope, running, .. } = self;
         let Running { shard, scopes, carried, done } = running;
-        match made {
-            Ok(Written) => {
-                let write = FileOf::from(File::new(shard.under(&done).join(Shard::CAUGHT))).write(&carried);
-                Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } })
-            }
-            Err(said) => {
-                let path = File::new(shard.under(&done));
-                Followed::Ended(Ended(Err(Failure::Unwritable { path, said })))
-            }
+        let under = shard.under(&done);
+        let caught = FileOf::from(File::new(under.join(Shard::CAUGHT)));
+        let opened = made.map_err(|said| Failure::Unwritable { path: File::new(under), said });
+        match opened.and_then(|Written| Ok(caught.write(&carried)?)) {
+            Ok(write) => Followed::Filing(Filing { write, scope, running: Running { shard, scopes, carried, done } }),
+            Err(failure) => Followed::Ended(Ended(Err(failure))),
         }
     }
 }

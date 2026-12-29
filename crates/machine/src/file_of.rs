@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::fmt::{self, Display};
 use std::marker::PhantomData;
 
 use file_ports::Text;
@@ -29,12 +29,18 @@ impl<Held> Clone for FileOf<Held> {
 }
 
 impl<Held: Display> FileOf<Held> {
-    pub fn write(&self, held: &Held) -> Write {
-        Write(self.0.clone(), Text::new(held.to_string()))
+    pub fn write(&self, held: &Held) -> Result<Write, fmt::Error> {
+        Ok(Write(self.0.clone(), FileOf::text(held)?))
     }
 
-    pub fn append(&self, held: &Held) -> Append {
-        Append(self.0.clone(), Text::new(held.to_string()))
+    pub fn append(&self, held: &Held) -> Result<Append, fmt::Error> {
+        Ok(Append(self.0.clone(), FileOf::text(held)?))
+    }
+
+    fn text(held: &Held) -> Result<Text, fmt::Error> {
+        let mut text = String::new();
+        fmt::write(&mut text, format_args!("{held}"))?;
+        Ok(Text::new(text))
     }
 }
 

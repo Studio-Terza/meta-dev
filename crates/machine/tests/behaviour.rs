@@ -213,8 +213,8 @@ fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode
             &read.heard(&answers.read, at),
             &Err(Unparsed::Unread { file: file.clone(), said: json_ports::Unread }),
         ),
-        Passed::equal(&written.write(&3), &Write(file.clone(), Text::new("3".to_owned()))),
-        Passed::equal(&written.append(&3), &Append(file, Text::new("3".to_owned()))),
+        Passed::equal(&written.write(&3), &Ok(Write(file.clone(), Text::new("3".to_owned())))),
+        Passed::equal(&written.append(&3), &Ok(Append(file, Text::new("3".to_owned())))),
     ])
 }
 

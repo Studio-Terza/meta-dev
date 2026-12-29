@@ -124,7 +124,7 @@ impl Cone {
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);
         let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
-        let appends = vec![self.output.append(&Cone::outputs(&reached)?)];
+        let appends = vec![self.output.append(&Cone::outputs(&reached)?)?];
         Ok(Writing { writes: Vec::new(), appends, answer })
     }
 
