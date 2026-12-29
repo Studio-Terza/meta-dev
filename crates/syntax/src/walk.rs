@@ -68,8 +68,7 @@ impl<Walked: Hooks> Pausable<Walked> {
     }
 
     fn chose(&mut self, hook: impl FnOnce(&mut Walked) -> Expanded) -> Option<Expanded> {
-        let read = Walked::READS.reads(Node::Macro);
-        self.active().map(|_awake| read.map_or(Expanded::INHERITED, |_read| hook(&mut self.lint)))
+        self.active().map(|_awake| hook(&mut self.lint))
     }
 
     fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
@@ -104,7 +103,7 @@ macro_rules! dispatched {
     (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
         $read:ident $hook:ident, $depth:expr, $node:expr) => {
         let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+            match <$kind as Hooks>::READS.contains(&Node::$read) {
                 true => $lineup.$lint.entered($depth, |lint| Hooks::$hook(lint, $node.into())),
                 false => (),
             },
@@ -113,7 +112,7 @@ macro_rules! dispatched {
     (left $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
         $read:ident $left:ident, $depth:expr, $node:expr) => {
         let _dispatched = [(), $(
-            match const { <$kind as Hooks>::READS.reads(Node::$read).is_some() } {
+            match <$kind as Hooks>::READS.contains(&Node::$read) {
                 true => $lineup.$lint.left($depth, |lint| Hooks::$left(lint, $node.into())),
                 false => (),
             },

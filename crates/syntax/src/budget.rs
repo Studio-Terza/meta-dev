@@ -4,7 +4,7 @@ use pipeline::{Limit, Verdict};
 
 use crate::finding::{Finding, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
@@ -49,7 +49,7 @@ impl Fact for Budget {
 }
 
 impl Hooks for TestBudget {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Module];
 
     fn module(&mut self, module: Module<'_>) -> Descent {
         let skipped = module.attributes().gate().only(Gate::Skipped);

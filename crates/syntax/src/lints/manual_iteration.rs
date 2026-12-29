@@ -3,7 +3,7 @@ use std::mem;
 use pipeline::Measure;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Expr, Identity, Local, Macro, MethodCall, Mutability, PatternKind};
 
@@ -63,7 +63,7 @@ impl ManualIteration {
 }
 
 impl Hooks for ManualIteration {
-    const READS: Nodes = Nodes::of(&[Node::Macro, Node::Local, Node::Expr, Node::MethodCall]);
+    const READS: &'static [Node] = &[Node::Local, Node::Expr, Node::MethodCall];
 
     fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
         Expanded::Statements

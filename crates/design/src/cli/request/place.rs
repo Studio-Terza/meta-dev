@@ -3,6 +3,7 @@ use std::fmt;
 use console_ports::Argument;
 use file_ports::{Location, Naming, Renaming};
 use invariants::Ignoring;
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use super::ignored::Ignored;

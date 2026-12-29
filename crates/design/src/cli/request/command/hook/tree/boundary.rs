@@ -4,7 +4,7 @@ use std::ops::Not;
 use design_messages::{Cited, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::{Encode, Json};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use transcript_ports::{Body, Instant, Uuid};
 

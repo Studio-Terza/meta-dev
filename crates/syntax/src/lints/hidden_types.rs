@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Alias, Macro};
 use crate::source::Source;
@@ -12,7 +12,7 @@ pub(crate) struct HiddenTypes {
 }
 
 impl Hooks for HiddenTypes {
-    const READS: Nodes = Nodes::of(&[Node::Alias, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Alias];
 
     fn alias(&mut self, alias: Alias<'_>) -> Descent {
         let name = alias.name();

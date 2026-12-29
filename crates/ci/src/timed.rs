@@ -6,7 +6,7 @@ use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
 use machine::{Boxed, Ended, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use pipeline::Verdict;
 use timer_ports::Wall;
 

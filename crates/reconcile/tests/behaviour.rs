@@ -5,6 +5,7 @@ use std::time::Duration;
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::{Branch, Checkout};
+use newtype::Newtype;
 use reconcile::{Attempt, Cause, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Elapsed;

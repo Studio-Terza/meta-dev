@@ -19,6 +19,7 @@ file-ports = { path = "../file-ports" }
 gh-ports = { path = "../gh-ports" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
+newtype = { path = "../newtype" }
 timer-ports = { path = "../timer-ports" }
 
 [lints]

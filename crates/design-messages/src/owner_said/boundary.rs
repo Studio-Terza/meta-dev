@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use grammar::Whole;
 use json_derive::Ours;
 use logos::Logos;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;

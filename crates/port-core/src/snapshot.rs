@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::mem;
 
+use newtype::Newtype;
 use pipeline::Measure;
 
 use super::calls::Calls;
@@ -32,7 +33,7 @@ impl Counted {
 impl Snapshot {
     #[must_use]
     pub fn calls<O: Op>(&self) -> Calls {
-        self.named(O::NAME)
+        self.named(OpName::new(O::NAME))
     }
 
     #[must_use]

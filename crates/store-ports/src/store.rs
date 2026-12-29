@@ -1,4 +1,4 @@
-use port_core::{Op, OpName};
+use port_core::Op;
 use port_derive::{Ask, Op};
 
 use crate::store_lock::StoreLock;
@@ -17,9 +17,9 @@ pub struct Write<B: Batch>(pub B);
 pub struct Lock;
 
 impl<Q: Query> Op for Read<Q> {
-    const NAME: OpName = Q::NAME;
+    const NAME: &'static str = Q::NAME;
 }
 
 impl<B: Batch> Op for Write<B> {
-    const NAME: OpName = B::NAME;
+    const NAME: &'static str = B::NAME;
 }

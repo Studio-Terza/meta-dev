@@ -4,7 +4,7 @@ use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
 use crate::source::{Place, Source};
@@ -112,7 +112,7 @@ impl NoTestOnlyApi<'_> {
 }
 
 impl Hooks for NoTestOnlyApi<'_> {
-    const READS: Nodes = Nodes::of(&[Node::Item, Node::Module, Node::Impl, Node::Field, Node::Attribute, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Item, Node::Module, Node::Impl, Node::Field, Node::Attribute];
 
     fn item(&mut self, item: Item<'_>) -> Descent {
         let found = item.head().and_then(|head| self.hidden(head, None));

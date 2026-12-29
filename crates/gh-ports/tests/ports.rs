@@ -12,7 +12,7 @@ use git_ports::{Branch, Unbranched};
 use grammar::Grammar;
 use json_ports::JsonFailure;
 use machine::{Answered, Asked, Request};
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use timer_ports::{Elapsed, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";

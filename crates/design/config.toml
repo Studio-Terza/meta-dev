@@ -1,0 +1,18 @@
+# Spans are in seconds and shares are per mille.
+
+[watch]
+progress = 1200
+
+[tasks]
+quiet = 1200
+gone = 3600
+
+[ledger.unclassified]
+by_trigger = 0
+by_activity = 7
+
+[ledger.targets]
+turns_per_pull = 100
+ci_runs_per_pull = 3
+opus = 500
+primary = 100

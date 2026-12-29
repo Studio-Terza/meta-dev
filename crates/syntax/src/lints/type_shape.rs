@@ -1,7 +1,7 @@
 use pipeline::{Gathered, Measure};
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
@@ -98,7 +98,7 @@ impl Shapes {
 }
 
 impl Hooks for Shapes {
-    const READS: Nodes = Nodes::of(&[Node::Tuple, Node::TypePath]);
+    const READS: &'static [Node] = &[Node::Tuple, Node::TypePath];
 
     fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
         self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
@@ -166,7 +166,7 @@ impl TypeShape {
 }
 
 impl Hooks for TypeShape {
-    const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro, Node::Struct, Node::Enum, Node::Alias, Node::Signature]);
+    const READS: &'static [Node] = &[Node::Impl, Node::Struct, Node::Enum, Node::Alias, Node::Signature];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         let arguments = item.implemented().into_iter().flat_map(Path::segments).flat_map(Segment::types);

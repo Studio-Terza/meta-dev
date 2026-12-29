@@ -3,7 +3,7 @@ use file_ports::{Bytes, Naming, Size, Stamp};
 use grammar::Grammar;
 use invariants::Ignoring;
 use machine::{Aged, Tail};
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
@@ -40,6 +40,13 @@ enum Grown {
     Lately,
     Quiet,
     Long,
+}
+
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Aging {
+    quiet: Timeout,
+    gone: Timeout,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,15 +153,15 @@ impl Output {
         Some(Output { runner, path: path.clone(), name })
     }
 
-    pub fn tail(&self) -> Tail {
-        Tail(self.path.file(), self.runner.tail(), Task::GONE)
+    pub fn tail(&self, aging: Aging) -> Tail {
+        Tail(self.path.file(), self.runner.tail(), aging.gone)
     }
 }
 
-impl Grown {
-    fn of(aged: Aged) -> Grown {
+impl Aging {
+    fn grown(self, aged: Aged) -> Grown {
         let within = |limit: Timeout| aged.since(Stamp::Touched) < Elapsed::from(limit);
-        match (within(Task::QUIET), within(Task::GONE)) {
+        match (within(self.quiet), within(self.gone)) {
             (true, true | false) => Grown::Lately,
             (false, true) => Grown::Quiet,
             (false, false) => Grown::Long,
@@ -164,16 +171,14 @@ impl Grown {
 
 impl Task {
     const TRAILERS: [&'static str; 2] = ["[exited with code", "[killed]"];
-    const QUIET: Timeout = Timeout::new(20 * 60);
-    const GONE: Timeout = Timeout::new(60 * 60);
     const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
 
-    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged) -> Option<Task> {
+    pub fn new(Output { runner, name, .. }: Output, tail: &Bytes, aged: Aged, aging: Aging) -> Option<Task> {
         let whole: Vec<u8> =
             tail.read().iter().copied().skip_while(|byte| byte & Self::CONTINUATION == Self::FOLLOWER).collect();
         let text = Shown::said(String::from_utf8(whole).ignoring(Ignored::Untasked)?);
-        Some(Task { runner, status: runner.status(runner.ending(&text), Grown::of(aged)), name })
+        Some(Task { runner, status: runner.status(runner.ending(&text), aging.grown(aged)), name })
     }
 }
 

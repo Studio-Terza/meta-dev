@@ -1,7 +1,7 @@
 use grammar::Whole;
 use json_derive::Shaped;
 use logos::Logos;
-use newtype::Checked;
+use newtype::{Checked, Guarded};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 #[derive(Debug, thiserror::Error)]

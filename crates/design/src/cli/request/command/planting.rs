@@ -3,7 +3,7 @@ use file_ports::Text;
 use json_ports::Json;
 use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Request, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Guarded, Wrapping};
 use transcript_ports::Instant;
 
 use super::super::{Ground, Kept, Place};

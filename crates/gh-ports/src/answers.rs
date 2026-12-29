@@ -6,6 +6,7 @@ use git_ports::{Branch, CommitSha};
 use grammar::{Grammar, Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 use timer_ports::Wall;
 

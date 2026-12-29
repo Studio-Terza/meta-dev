@@ -74,7 +74,10 @@ impl Strategy {
                 ::proptest::strategy::Strategy::prop_filter_map(
                     inner,
                     "the check refuses this value",
-                    |value| ::newtype::Ignoring::ignoring(Self::try_new(value), ::newtype::Ignored::Refused),
+                    |value| ::newtype::Ignoring::ignoring(
+                        <Self as ::newtype::Guarded>::try_new(value),
+                        ::newtype::Ignored::Refused,
+                    ),
                 )
             },
         }
@@ -127,13 +130,6 @@ impl Expansion for Input<Constructors> {
         let opened = quote! {
             #opened_store
 
-            impl #implemented #name #arguments #bounds {
-                #[must_use]
-                pub const fn new(inner: #inner) -> Self {
-                    Self { #member: inner }
-                }
-            }
-
             impl #implemented ::newtype::Newtype for #name #arguments #bounds {
                 fn new(inner: Self::Inner) -> Self {
                     Self { #member: inner }
@@ -142,12 +138,6 @@ impl Expansion for Input<Constructors> {
         };
         let guarded = quote! {
             #guarded_store
-
-            impl #implemented #name #arguments #bounds {
-                pub fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {
-                    <Self as ::newtype::Guarded>::try_new(inner)
-                }
-            }
 
             impl #implemented ::newtype::Guarded for #name #arguments #bounds {
                 fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {

@@ -8,7 +8,7 @@ use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
 use machine::{Answered, Asked};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 

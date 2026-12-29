@@ -15,7 +15,7 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Both, Boxed, Driven, Edge, Ended, Lock, Read, Refusal, Request, State, Unlock};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use reconcile::{Attempt, Landed, Mergeable, Observed, Pull, Raised, Run};
 use timer_ports::Wall;
 

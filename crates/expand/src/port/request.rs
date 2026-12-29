@@ -130,7 +130,7 @@ impl Request {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
                 let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
-                let timeout = ::timer_ports::Timeout::new(#timeout);
+                let timeout = <::timer_ports::Timeout as ::newtype::Newtype>::new(#timeout);
                 ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), timeout)#feeding
             }
         })

@@ -9,7 +9,7 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Location};
 use json_ports::{Json, JsonFailure};
 use lint::{Holding, Lint, Root, Verdict};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Display, Newtype};
 use test_failure::{Embedded, Failed, Passed, Tree};
 

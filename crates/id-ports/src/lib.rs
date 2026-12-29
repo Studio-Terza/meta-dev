@@ -7,6 +7,7 @@ use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use machine_derive::Request;
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]

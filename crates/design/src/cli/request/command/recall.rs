@@ -6,6 +6,7 @@ use design_messages::{OwnerHistory, Said};
 use file_ports::Location;
 use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Read, Request, State};
 use machine_derive::{Asking, Next};
+use newtype::{Guarded, Newtype};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Uuid};
 

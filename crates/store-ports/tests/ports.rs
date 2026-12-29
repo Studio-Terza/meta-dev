@@ -2,7 +2,7 @@ use std::mem;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
-use newtype::Checked;
+use newtype::{Checked, Guarded, Newtype};
 use newtype_derive::{Newtype, Spelled};
 use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,

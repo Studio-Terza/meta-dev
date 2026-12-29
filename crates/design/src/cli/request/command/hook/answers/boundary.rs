@@ -4,7 +4,7 @@ use std::iter;
 use design_messages::{Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};

@@ -3,6 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Complaint, Environment, Process, Shown, Variable, Variables};
+use newtype::Newtype;
 use port_core::{Calls, Run};
 
 #[test]

@@ -2,7 +2,7 @@ mod ignored;
 
 use file_ports::{Location, Naming};
 use invariants::Ignoring;
-use newtype::Checked;
+use newtype::{Checked, Guarded};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
 
 use crate::blank::Blank;

@@ -1,4 +1,4 @@
-use newtype::{Checked, Wrapping};
+use newtype::{Checked, Guarded, Newtype, Wrapping};
 use newtype_derive::Newtype;
 use store_derive::{Columns, Statement};
 use store_ports::{ColumnFailure, Columns, Prepared, Statement};

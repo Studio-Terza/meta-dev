@@ -12,11 +12,11 @@ pub struct Limit<Measured: PartialOrd> {
 }
 
 impl<Measured: PartialOrd + Copy> Limit<Measured> {
-    pub const fn at(most: Measured) -> Limit<Measured> {
+    pub fn at(most: Measured) -> Limit<Measured> {
         Limit { warn: most, block: most }
     }
 
-    pub const fn warned(warn: Measured, block: Measured) -> Limit<Measured> {
+    pub fn warned(warn: Measured, block: Measured) -> Limit<Measured> {
         Limit { warn, block }
     }
 

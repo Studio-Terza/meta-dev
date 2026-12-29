@@ -24,29 +24,6 @@ impl Expanded {
     pub(crate) const INHERITED: Expanded = Expanded::Path;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Nodes(&'static [Node]);
-
-impl Nodes {
-    pub(crate) const fn of(read: &'static [Node]) -> Nodes {
-        Nodes(read)
-    }
-
-    pub(crate) const fn reads(self, node: Node) -> Option<&'static Node> {
-        Nodes::looked(self.0, node)
-    }
-
-    const fn looked(read: &'static [Node], node: Node) -> Option<&'static Node> {
-        match read {
-            [] => None,
-            [first, rest @ ..] => match first.same(node) {
-                Some(_found) => Some(first),
-                None => Nodes::looked(rest, node),
-            },
-        }
-    }
-}
-
 impl<Entered> From<Option<Entered>> for Descent {
     fn from(entered: Option<Entered>) -> Descent {
         entered.map_or(Descent::Over, |_entered| Descent::Into)
@@ -132,21 +109,10 @@ macro_rules! hooks {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub(crate) enum Node {
             $($view,)*
-            Macro,
-        }
-
-        impl Node {
-            const fn same(self, other: Node) -> Option<Node> {
-                match (self, other) {
-                    $((Node::$view, Node::$view) => Some(other),)*
-                    (Node::Macro, Node::Macro) => Some(other),
-                    _other => None,
-                }
-            }
         }
 
         pub(crate) trait Hooks {
-            const READS: Nodes;
+            const READS: &'static [Node];
 
             $(
                 fn $hook(&mut self, _: $view<'_>) -> Descent {

@@ -7,7 +7,7 @@ use console_ports::{Argument, Complaint, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
 use machine::{Answered, Asked, Played};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype};
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
