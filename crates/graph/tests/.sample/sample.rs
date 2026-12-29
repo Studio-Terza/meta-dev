@@ -145,6 +145,70 @@ impl Lent {
     }
 }
 
+pub struct Keeper<Kept: Acted<Near>> {
+    near: Near,
+    listed: Option<Listed>,
+    pair: Pair<Far>,
+    kept: Kept,
+    made: fn(Other) -> Made,
+}
+pub enum Chosen {
+    Named { hub: Hub },
+    Lent(Lent),
+}
+
+impl<Kept: Acted<Near>> Keeper<Kept> {
+    pub fn borrowed(&self) -> &Near {
+        loop {}
+    }
+    pub fn owned(self) -> Near {
+        loop {}
+    }
+    pub fn looked(&self, _: Other) -> Result<Listed, Other> {
+        loop {}
+    }
+    pub fn every(&self) -> impl Iterator<Item = &Listed> {
+        core::iter::empty()
+    }
+    pub fn kept(self) -> Kept {
+        loop {}
+    }
+    pub fn moved(self) -> Pair<Near> {
+        loop {}
+    }
+    pub fn far(&self) -> Far {
+        loop {}
+    }
+    pub fn other(&self) -> Other {
+        loop {}
+    }
+    pub fn acted(&self) -> Kept::Made
+    where
+        Kept: Make,
+    {
+        loop {}
+    }
+    pub fn again(self) -> Self {
+        loop {}
+    }
+    pub fn built(_: Near) -> Near {
+        loop {}
+    }
+}
+impl Make for Chosen {
+    type Spare = Plain;
+    type Made = Hub;
+    fn make(self) -> Self::Made {
+        loop {}
+    }
+}
+impl Chosen {
+    pub fn lent(&self) -> Option<&Lent> {
+        loop {}
+    }
+}
+
+impl Promised for Hub {}
 impl Promised for Made {}
 impl Promised for Plain {}
 impl Ignored for Plain {}

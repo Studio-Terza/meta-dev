@@ -28,7 +28,8 @@ impl Failure {
         let who = arguments.get(1).and_then(|argument| argument.as_os_str().to_str());
         let graph = Graph::of(&docs);
         let getters: String = graph.getters().into_iter().collect();
-        Ok(Answer::new(ExitCode::SUCCESS).showing(format!("{}{getters}", graph.shown(who))))
+        let judged = if getters.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+        Ok(Answer::complained(judged, getters).showing(graph.shown(who)))
     }
 }
 
