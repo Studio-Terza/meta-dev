@@ -27,7 +27,7 @@ impl Stamps {
     }
 
     #[must_use]
-    pub const fn dated(self, stamp: Stamp) -> SystemTime {
+    pub fn dated(self, stamp: Stamp) -> SystemTime {
         match stamp {
             Stamp::Born => self.born,
             Stamp::Touched => self.touched,

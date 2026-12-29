@@ -1,3 +1,4 @@
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
 use port_derive::Op;

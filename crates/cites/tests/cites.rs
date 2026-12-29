@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use cites::{Cites, Detail, DetailNumber, Project};
 use grammar::Grammar;
+use newtype::{Guarded, Newtype};
 use test_failure::{Drawn, Failed, Passed};
 
 test_failure::round_trips! {

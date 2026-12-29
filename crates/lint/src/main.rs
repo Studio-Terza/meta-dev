@@ -7,6 +7,7 @@ use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Location};
 use lint::{Lint, Root, Verdict};
+use newtype::Newtype;
 use sqlite_ports::SqliteOpener;
 use timer_ports::SystemClock;
 

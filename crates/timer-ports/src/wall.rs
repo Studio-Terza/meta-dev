@@ -17,7 +17,7 @@ use crate::ignored::Ignored;
 #[serde(try_from = "String")]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Deserialize, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use json_ports::{Decode, Encode, Json, JsonFailure};
-use newtype::{Checked, Spelled, Stored, Wrapping};
+use newtype::{Checked, Guarded, Newtype, Spelled, Stored, Wrapping};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
 use proptest::arbitrary::Arbitrary as Generated;
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
@@ -151,7 +151,7 @@ impl Span {
 }
 
 impl Ratio {
-    const NOTHING: Edge = Edge::new(0);
+    const NOTHING: Edge = Edge(0);
 
     fn try_new(above: Edge, below: Edge) -> Result<Ratio, Refusal> {
         Some(Ratio { above, below }).filter(|ratio| ratio.below != Ratio::NOTHING).ok_or(Refusal)
@@ -222,8 +222,7 @@ impl Spelling {
 
 #[test]
 fn a_derived_newtype_wraps_what_it_holds_and_hands_it_back() {
-    const THREE: Rounds = Rounds::new(3);
-    assert_eq!(*THREE.inner(), 3);
+    assert_eq!(*Rounds::new(3).inner(), 3);
     assert_eq!(Label::new(String::from("said")).inner().as_str(), "said");
     assert_eq!(*Wrapper::new(7u16).inner(), 7);
     assert_eq!(Said::try_new(String::from("a")).map(|said| said.inner().clone()), Ok(String::from("a")));

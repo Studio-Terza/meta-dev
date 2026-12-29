@@ -7,11 +7,12 @@ use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
 use invariants::Ignoring;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
 use transcript_ports::{ProjectSlug, SessionId};
 
+use super::command::Config;
 use super::ignored::Ignored;
 use super::local::Local;
 use super::place::{Given, Place};
@@ -29,6 +30,7 @@ pub struct Ground {
     harness: Option<Place>,
     variables: Variables,
     now: Wall,
+    config: Config,
 }
 
 #[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +84,7 @@ impl Ground {
     pub fn new(
         variables: Variables,
         now: Wall,
+        config: Config,
         workspace: Option<&Given>,
         harness: Option<&Given>,
     ) -> Result<Ground, Failure> {
@@ -105,11 +108,16 @@ impl Ground {
             home,
             variables,
             now,
+            config,
         })
     }
 
     pub fn now(&self) -> Wall {
         self.now
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
     }
 
     pub fn searched(&self) -> Option<Location> {

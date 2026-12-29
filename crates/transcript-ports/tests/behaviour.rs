@@ -9,7 +9,7 @@ use grammar::Grammar;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use newtype::Wrapping;
+use newtype::{Guarded, Wrapping};
 use transcript_ports::{
     AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
     Skipped, Spend, Step, TaskFile, TaskId, Turn, Unrecognised, Uuid,

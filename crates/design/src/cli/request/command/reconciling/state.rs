@@ -5,6 +5,7 @@ use git_ports::Checkout;
 use invariants::Ignoring;
 use machine::{Driven, Edge, Request, State, Unlock};
 use machine_derive::Asking;
+use newtype::Newtype;
 use reconcile::{Dispatch, Landed, Merge, Plan, Raised, Removal};
 use timer_ports::Wall;
 

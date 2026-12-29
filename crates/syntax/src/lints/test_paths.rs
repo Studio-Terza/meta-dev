@@ -6,7 +6,7 @@ use invariants::Ignoring;
 use pipeline::Gathered;
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
@@ -123,7 +123,7 @@ impl Base {
 }
 
 impl Hooks for TestPaths {
-    const READS: Nodes = Nodes::of(&[Node::Expr, Node::Attribute, Node::Constant, Node::Module, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Expr, Node::Attribute, Node::Constant, Node::Module, Node::Macro];
 
     fn expr(&mut self, expr: Expr<'_>) -> Descent {
         let entered = TestPaths::entry(expr).filter(|_| self.place == Place::Tests);

@@ -1,7 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use newtype::Checked;
+use newtype::{Checked, Guarded};
 use newtype_derive::{Arbitrary, Newtype};
 use port_derive::Protocol;
 

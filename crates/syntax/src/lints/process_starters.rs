@@ -1,7 +1,7 @@
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
 use crate::source::{Place, Ported, Source};
@@ -164,7 +164,7 @@ impl Stepping for Run {
 }
 
 impl Hooks for ProcessStarters {
-    const READS: Nodes = Nodes::of(&[Node::Module, Node::Use, Node::Path, Node::Expr, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Module, Node::Use, Node::Path, Node::Expr, Node::Macro];
 
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
         self.open.joining(vec![self.modules.len()]);

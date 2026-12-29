@@ -3,7 +3,7 @@ use std::iter;
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Impl, Macro, Segment, Signature, Type};
 
@@ -23,7 +23,7 @@ impl VecOutParams {
 }
 
 impl Hooks for VecOutParams {
-    const READS: Nodes = Nodes::of(&[Node::Impl, Node::Macro, Node::Signature]);
+    const READS: &'static [Node] = &[Node::Impl, Node::Macro, Node::Signature];
 
     fn implementation(&mut self, item: Impl<'_>) -> Descent {
         item.implemented().map_or(Descent::Into, |_trait| Descent::Over)

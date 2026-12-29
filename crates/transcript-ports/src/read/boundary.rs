@@ -1,4 +1,4 @@
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 
 use super::Read;
 use crate::{Cursor, Line, ReadFailure};

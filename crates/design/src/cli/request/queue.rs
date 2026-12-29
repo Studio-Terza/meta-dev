@@ -7,7 +7,7 @@ use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Absent, Edge, Keyed, Patch, Refusal};
 use machine_derive::{Edge, Keyed, Patch};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Raised;

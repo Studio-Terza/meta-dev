@@ -13,7 +13,7 @@ use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
 use machine::{Asking, Both, Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 

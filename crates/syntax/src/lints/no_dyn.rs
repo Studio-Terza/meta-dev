@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Macro, Token, TraitObject};
 
@@ -19,7 +19,7 @@ impl NoDyn {
 }
 
 impl Hooks for NoDyn {
-    const READS: Nodes = Nodes::of(&[Node::TraitObject, Node::Macro]);
+    const READS: &'static [Node] = &[Node::TraitObject, Node::Macro];
 
     fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
         self.found.gathering(Vec::from_iter(object.line().map(NoDyn::flagged)));

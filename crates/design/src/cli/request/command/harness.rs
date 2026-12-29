@@ -5,11 +5,11 @@ use std::ffi::OsStr;
 use file_ports::{Naming, Renaming};
 use invariants::Ignoring;
 use machine::{File, List, Refusal};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Given, Place};
-pub use boundary::{Halt, Output, Stopped, Task, Tasks};
+pub use boundary::{Aging, Halt, Output, Stopped, Task, Tasks};
 
 #[derive(Debug)]
 pub struct Harness;

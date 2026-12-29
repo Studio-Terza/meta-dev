@@ -98,6 +98,6 @@ impl Named {
     fn constant(&self, constant: Constant) -> TokenStream {
         let declared = constant.declared();
         let path = constant.path(&self.ident);
-        quote! { const #declared: ::port_core::OpName = ::port_core::OpName::new(concat!(module_path!(), #path)); }
+        quote! { const #declared: &'static str = concat!(module_path!(), #path); }
     }
 }

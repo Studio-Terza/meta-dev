@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::io;
 
+use newtype::Newtype;
+
 use crate::Heard;
 
 pub trait Environment {

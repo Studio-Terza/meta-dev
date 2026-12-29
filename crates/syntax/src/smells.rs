@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::{Named, Placed};

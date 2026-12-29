@@ -2,7 +2,7 @@ use console_ports::Shown;
 use design_messages::Said;
 use digest_ports::{Digested, Hex};
 use json_derive::Ours;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use pipeline::Measure;
 
 use super::super::hook::answers::{Answers, Parts, Unread};

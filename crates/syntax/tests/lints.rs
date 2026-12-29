@@ -8,6 +8,7 @@ use failure_derive::Embedded;
 use file_ports::{Bytes, Location, Naming, Text};
 use json_ports::Json;
 use lint::{Lint, Root};
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use syntax::{Holding, Judged, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};

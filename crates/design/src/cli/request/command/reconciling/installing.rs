@@ -6,7 +6,7 @@ use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Both, Boxed, Driven, Edge, Make, Request, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 
 use super::Queuing;
 use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};

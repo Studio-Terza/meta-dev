@@ -1,7 +1,7 @@
 use pipeline::Gathered;
 
 use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node, Nodes};
+use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{Function, Held, Macro, Name};
 
@@ -26,7 +26,7 @@ impl NoFreeFns {
 }
 
 impl Hooks for NoFreeFns {
-    const READS: Nodes = Nodes::of(&[Node::Function, Node::Macro]);
+    const READS: &'static [Node] = &[Node::Function, Node::Macro];
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let found = NoFreeFns::stray(function)

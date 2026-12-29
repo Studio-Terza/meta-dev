@@ -18,7 +18,7 @@ use machine::{
     Write, Written,
 };
 use machine_derive::{Asking, Next};
-use newtype::{Enumerated, Wrapping};
+use newtype::{Enumerated, Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
 use transcript_ports::{Body, SessionId, Uuid};
@@ -351,7 +351,7 @@ impl Settings {
         }
     }
 
-    const fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
+    fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
         match event {
             HookEvent::Stop => &[None],
             HookEvent::PreToolUse => &[Some(Tool::Bash)],
@@ -370,7 +370,7 @@ impl Settings {
         }
     }
 
-    const fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
+    fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
         Seconds(match event {
             HookEvent::Stop => 3600,
             HookEvent::PreToolUse => 30,
@@ -574,8 +574,9 @@ impl<'ground> State for Gathering<'ground> {
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.or(last);
                 let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
+                let aging = ground.config().tasks();
                 Gathered::Tailing(Boxed::new(Tailing {
-                    tails: outputs.iter().flatten().map(Output::tail).collect(),
+                    tails: outputs.iter().flatten().map(|output: &Output| output.tail(aging)).collect(),
                     overruns: Fetch(Overruns),
                     scratch: Make(ground.kept(Kept::Agents).file()),
                     tree: Read(ground.kept(Kept::Tree).file()),
@@ -598,7 +599,7 @@ impl<'ground> State for Tailing<'ground> {
         let tasks = outputs.map(|listed| {
             let read = listed.into_iter().zip(tails).filter_map(|(output, tail)| {
                 let Tailed { bytes, aged } = tail.ignoring(Ignored::Untasked)?;
-                Task::new(output, &bytes, aged)
+                Task::new(output, &bytes, aged, stop.ground.config().tasks())
             });
             read.collect::<Tasks>().unstopped(&stopped)
         });

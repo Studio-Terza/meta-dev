@@ -7,7 +7,7 @@ use gh_ports::{Workflow, Workflowed};
 use grammar::shell::{Directory, Plain, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::Wrapping;
+use newtype::{Guarded, Newtype, Wrapping};
 use newtype_derive::Newtype;
 use pipeline::{Measure, Stepping, Walk};
 use transcript_ports::{Instant, Trigger};

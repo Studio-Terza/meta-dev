@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use json_derive::Ours;
 use json_ports::Json;
+use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use timer_ports::Wall;

@@ -9,7 +9,7 @@ use machine::{
     Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use timer_ports::{Elapsed, Wall};
 

@@ -6,6 +6,7 @@ use file_ports::Files;
 use grammar::Whole;
 use machine::{Answered, Crew, Driven, Ended, File, Played, Tape, Unstored};
 use machine_derive::Next;
+use newtype::Newtype;
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
 

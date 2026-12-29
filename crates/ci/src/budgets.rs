@@ -10,6 +10,7 @@ use json_derive::Foreign;
 use json_ports::Json;
 use machine::{Asking, Both, Ended, FileOf, Request, State};
 use machine_derive::Asking;
+use newtype::Newtype;
 use pipeline::{Measure, Stepping, Verdict, Walk};
 
 use crate::cone::{Crate, Metadata};

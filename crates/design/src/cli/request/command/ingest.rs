@@ -6,7 +6,7 @@ use file_ports::Size;
 use json_derive::Ours;
 use machine::{Both, Boxed, Commit, Driven, Edge, Ended, Fetch, File, List, ReadFrom, Refusal, Request, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use store_ports::Written;

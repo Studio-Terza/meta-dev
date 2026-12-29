@@ -9,7 +9,7 @@ use design_messages::{
 use gh_ports::{Listed, PullList, PullState, RecentRuns, Workflowed};
 use machine::{Both, Commit, Edge, Ended, Fetch, List, Read, Refusal, Request, State};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use store_ports::Written;
 
 use super::super::persistence::Persistence;
@@ -20,6 +20,7 @@ use crate::cli::request::bars::Barred;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use invariants::Ignoring;
+pub use turns::Budget;
 use turns::Ledger;
 use value::Worktrees;
 
@@ -28,6 +29,7 @@ pub struct Spending(pub Option<Day>);
 
 #[derive(Debug)]
 pub struct Tallying {
+    budget: Budget,
     day: Option<Day>,
     specs: Option<Place>,
     origin: Option<Origin>,
@@ -35,6 +37,7 @@ pub struct Tallying {
 
 #[derive(Debug)]
 pub struct Spent {
+    budget: Budget,
     calls: Vec<CallSpent>,
     tools: Vec<ToolSpent>,
     worktrees: Worktrees,
@@ -73,6 +76,7 @@ pub struct Surveying {
     projects: List,
     workspace: List,
     home: Place,
+    budget: Budget,
     day: Option<Day>,
 }
 
@@ -82,6 +86,7 @@ pub struct Pulling {
     listed: Option<PullList>,
     #[asks]
     runs: Option<RecentRuns>,
+    budget: Budget,
     day: Option<Day>,
     specs: Option<Place>,
 }
@@ -90,6 +95,7 @@ pub struct Pulling {
 pub struct Recording {
     #[asks]
     commits: Vec<Commit>,
+    budget: Budget,
     day: Option<Day>,
     specs: Option<Place>,
     ran: Vec<Workflowed>,
@@ -107,6 +113,7 @@ pub struct Querying {
     pulls: Fetch<Pulls>,
     #[asks]
     details: Fetch<PullDetails>,
+    budget: Budget,
     specs: Option<Place>,
     ran: Vec<Workflowed>,
 }
@@ -127,6 +134,7 @@ impl Edge<&Ground> for Spending {
             projects: ground.listing(Transcripts::Every),
             workspace: ground.listing(Transcripts::Workspace),
             home: ground.resolved(&super::super::Given::default()),
+            budget: ground.config().ledger(),
             day: self.0,
         }
     }
@@ -136,11 +144,11 @@ impl State for Surveying {
     type Next = Surveyed;
 
     fn next(self, Both(local, listed): <Self::Asks as Request>::Answer) -> Surveyed {
-        let Surveying { workspace, home, day, .. } = self;
+        let Surveying { workspace, home, budget, day, .. } = self;
         let List(own) = workspace;
         let configured = Local::heard(local);
         let origin = configured.origin(|given| home.joined(given));
-        let then = Tallying { day, specs: configured.specs.map(|folder| home.joined(&folder)), origin };
+        let then = Tallying { budget, day, specs: configured.specs.map(|folder| home.joined(&folder)), origin };
         match listed {
             Ok(projects) => {
                 let surveys: Vec<Survey> = projects
@@ -161,7 +169,7 @@ impl Edge<Result<Tally, Failure>> for Tallying {
     type Next = Tallied;
 
     fn take(self, tally: Result<Tally, Failure>) -> Tallied {
-        let Tallying { day, specs, origin } = self;
+        let Tallying { budget, day, specs, origin } = self;
         match tally {
             Ok(_tally) => Tallied::Pulling(Pulling {
                 listed: origin.clone().map(|Origin { checkout, repository }| PullList {
@@ -172,6 +180,7 @@ impl Edge<Result<Tally, Failure>> for Tallying {
                     repository,
                     directory: checkout.inner().clone(),
                 }),
+                budget,
                 day,
                 specs,
             }),
@@ -184,14 +193,14 @@ impl State for Pulling {
     type Next = Recording;
 
     fn next(self, Both(listed, runs): <Self::Asks as Request>::Answer) -> Recording {
-        let Pulling { day, specs, .. } = self;
+        let Pulling { budget, day, specs, .. } = self;
         let pulls = listed.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let ran = runs.and_then(|answer| answer.ignoring(Ignored::Undrained)).unwrap_or_default();
         let rows = pulls.iter().map(Spending::row).collect();
         let details = pulls.iter().flat_map(Spending::cited).collect();
         let worked: Vec<Commit> =
             (!pulls.is_empty()).then(|| Commit::of(Worked::new(rows, details))).into_iter().collect();
-        Recording { commits: worked, day, specs, ran }
+        Recording { commits: worked, budget, day, specs, ran }
     }
 }
 
@@ -199,7 +208,7 @@ impl State for Recording {
     type Next = Recorded;
 
     fn next(self, committed: <Self::Asks as Request>::Answer) -> Recorded {
-        let Recording { day, specs, ran, .. } = self;
+        let Recording { budget, day, specs, ran, .. } = self;
         match committed.into_iter().collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Recorded::Querying(Querying {
                 calls: Fetch(DayCalls::from(day.clone())),
@@ -207,6 +216,7 @@ impl State for Recording {
                 branchings: Fetch(Branchings),
                 pulls: Fetch(Pulls),
                 details: Fetch(PullDetails),
+                budget,
                 specs,
                 ran,
             }),
@@ -222,10 +232,10 @@ impl State for Querying {
         self,
         Both(calls, Both(tools, Both(branchings, Both(pulls, details)))): <Self::Asks as Request>::Answer,
     ) -> Queried {
-        let Querying { specs, ran, .. } = self;
+        let Querying { budget, specs, ran, .. } = self;
         let fetched = calls.and_then(|called| {
             let worktrees = Worktrees::of(&branchings?, &pulls?, &details?);
-            Ok(Spent { calls: called, tools: tools?, worktrees, runs: ran })
+            Ok(Spent { budget, calls: called, tools: tools?, worktrees, runs: ran })
         });
         match fetched {
             Ok(spent) => {
@@ -243,8 +253,8 @@ impl State for Valuing {
     type Next = Ended<Result<Uttered, Failure>>;
 
     fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
-        let Spent { calls, tools, worktrees, runs } = self.spent;
-        let ledger = Ledger::of(&calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
+        let Spent { budget, calls, tools, worktrees, runs } = self.spent;
+        let ledger = Ledger::of(budget, &calls, &tools, &worktrees, &Barred::specs(read), &worktrees.ran(&runs));
         let shown = ledger.shown();
         Ended(Ok(Uttered::new(shown, ledger.ended())))
     }

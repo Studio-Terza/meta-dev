@@ -4,7 +4,7 @@ use console_ports::Shown;
 use design_messages::{CallSpent, Millis, PullId, ToolSpent};
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::{Measure, Pipeline};
 use transcript_ports::{MessageId, ModelName, SessionId, Spend, Trigger, Uuid, WorkingDirectory};
@@ -107,14 +107,34 @@ struct Unclassified {
     turns_by_trigger: Count,
 }
 
-impl Unclassified {
-    const BY_TRIGGER: Permille = Permille::new(0);
-    const BY_ACTIVITY: Permille = Permille::new(7);
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Budget {
+    unclassified: Unnamed,
+    targets: Aimed,
+}
 
-    fn judged(self, turns: Count, calls: Count) -> Result<Outcome, Failure> {
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Unnamed {
+    by_trigger: Permille,
+    by_activity: Permille,
+}
+
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Aimed {
+    turns_per_pull: Count,
+    ci_runs_per_pull: Count,
+    opus: Permille,
+    primary: Permille,
+}
+
+impl Unclassified {
+    fn judged(self, turns: Count, calls: Count, most: Unnamed) -> Result<Outcome, Failure> {
         let shares = [
-            (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), Unclassified::BY_TRIGGER),
-            (Axis::Activity, Permille::of(self.calls_by_activity, calls), Unclassified::BY_ACTIVITY),
+            (Axis::Trigger, Permille::of(self.turns_by_trigger, turns), most.by_trigger),
+            (Axis::Activity, Permille::of(self.calls_by_activity, calls), most.by_activity),
         ];
         let over = shares.into_iter().find(|(_axis, measured, at_most)| measured > at_most);
         over.map_or(Ok(Outcome::Ledgered), |(axis, measured, at_most)| {
@@ -175,6 +195,7 @@ enum Row {
 
 #[derive(Debug)]
 struct Accounting<'call> {
+    budget: Budget,
     calls: &'call [CallSpent],
     worktrees: &'call Worktrees,
     specs: &'call [Spec],
@@ -212,6 +233,7 @@ pub struct Ledger {
 
 impl Ledger {
     pub fn of(
+        budget: Budget,
         calls: &[CallSpent],
         tools: &[ToolSpent],
         worktrees: &Worktrees,
@@ -231,7 +253,7 @@ impl Ledger {
         let turns = charged.chunk_by(|earlier, later| {
             earlier.call.session() == later.call.session() && earlier.call.opening() == later.call.opening()
         });
-        Accounting { calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
+        Accounting { budget, calls, worktrees, specs, ran }.run(turns.map(<[Charged<'_>]>::to_vec))
     }
 
     pub fn ended(self) -> Result<Outcome, Failure> {
@@ -257,8 +279,9 @@ impl<'call> Pipeline for Accounting<'call> {
         let turns: Vec<Turn> = billed.iter().filter_map(|turn| Turn::of(turn)).collect();
         let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
         let totals = Totals::of(self.calls, &turns, &every, self.specs);
-        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(self.calls.len()));
-        let targets = Targets::of(&turns, &billed, self.ran);
+        let Budget { unclassified, targets: aimed } = self.budget;
+        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(self.calls.len()), unclassified);
+        let targets = Targets::of(&turns, &billed, self.ran, aimed);
         Accounted { turns, totals, targets, judged }
     }
 
@@ -359,13 +382,9 @@ impl Bound<Permille> {
 }
 
 impl Targets {
-    const TURNS_PER_PULL: Count = Count::new(100);
-    const CI_RUNS_PER_PULL: Count = Count::new(3);
-    const OPUS: Permille = Permille::new(500);
-    const PRIMARY: Permille = Permille::new(100);
     const OPUS_NAMED: &'static str = "opus";
 
-    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>) -> Targets {
+    fn of(turns: &[Turn], billed: &[Vec<Billed<'_>>], ran: &BTreeMap<PullId, Count>, aimed: Aimed) -> Targets {
         let primary: BTreeSet<&SessionId> =
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
@@ -394,15 +413,15 @@ impl Targets {
                 let ci_runs = ran.get(&pull).copied().unwrap_or(Count::new(0));
                 PullCost {
                     pull,
-                    turns: Bound::of(taken, Targets::TURNS_PER_PULL),
-                    ci_runs: Bound::of(ci_runs, Targets::CI_RUNS_PER_PULL),
+                    turns: Bound::of(taken, aimed.turns_per_pull),
+                    ci_runs: Bound::of(ci_runs, aimed.ci_runs_per_pull),
                 }
             })
             .collect();
         Targets {
             pulls,
-            opus: Bound::share(opus, whole, Targets::OPUS),
-            primary: Bound::share(led, whole, Targets::PRIMARY),
+            opus: Bound::share(opus, whole, aimed.opus),
+            primary: Bound::share(led, whole, aimed.primary),
             context_per_agent_turn: per_turn,
         }
     }

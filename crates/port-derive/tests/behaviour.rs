@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use invariants::Unpoisoned;
-use newtype::Wrapping;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
 use port_core::{Ask, Held, Op, OpName, Pass, Protocol, Real, Release, ReleaseReceipt, Released, Resource, Run, Serve};
 use port_derive::{Ask, Op, Protocol, Real, Resource};
@@ -85,7 +85,7 @@ impl Spoken {
     }
 
     fn answer<Asking: Ask>() -> OpName {
-        Asking::NAME
+        OpName::new(Asking::NAME)
     }
 }
 
@@ -93,9 +93,9 @@ impl Spoken {
 fn a_derived_op_names_itself_by_the_module_and_type_that_declare_it() {
     assert_eq!(Spoken::answer::<Sessions>(), OpName::new("behaviour::Sessions"));
     assert_eq!(Spoken::answer::<Counted>(), OpName::new("behaviour::Counted"));
-    assert_eq!(SessionLock::NAME, OpName::new("behaviour::SessionLock"));
-    assert_eq!(SessionLock::RELEASE, OpName::new("behaviour::SessionLock::release"));
-    assert_eq!(Released::<SessionLock>::NAME, OpName::new("behaviour::SessionLock::release"));
+    assert_eq!(SessionLock::NAME, "behaviour::SessionLock");
+    assert_eq!(SessionLock::RELEASE, "behaviour::SessionLock::release");
+    assert_eq!(Released::<SessionLock>::NAME, "behaviour::SessionLock::release");
 }
 
 #[test]

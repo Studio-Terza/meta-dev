@@ -10,6 +10,7 @@ use json_derive::Foreign;
 use json_ports::{Json, Switch};
 use machine::{Asking, Both, Ended, File, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
+use newtype::Newtype;
 use pipeline::Measure;
 
 use crate::budgets::{Budgets, Measured};
