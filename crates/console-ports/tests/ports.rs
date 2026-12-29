@@ -3,8 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Environment, Process, Shown, Variable, Variables};
-use newtype::Newtype;
-use port_core::{Calls, Run};
+use port_core::Run;
 
 #[test]
 fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
@@ -28,7 +27,7 @@ fn the_process_says_a_line_on_standard_output_as_it_goes() {
     let said = run.port(Process).ask(Shown::said("a progress line"));
     let snapshot = run.finish();
     assert!(said.is_ok_and(|line| AsRef::<str>::as_ref(&line) == "a progress line"));
-    assert_eq!(snapshot.calls::<Shown>(), Calls::new(1));
+    assert_eq!(snapshot.to_string(), "console_ports::answer::boundary::Shown 1");
 }
 
 #[test]

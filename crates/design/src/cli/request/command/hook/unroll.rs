@@ -11,7 +11,7 @@ use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Root};
 use gh_ports::{PullNumber, Repository};
-use grammar::shell::{Directory, Edit, Edited, Plain, Ran, Reach, Target};
+use grammar::shell::{Act, Directory, Edit, Reach, Target};
 use machine::{Edge, Ended, Stat, State};
 use machine_derive::{Asking, Next};
 
@@ -142,7 +142,7 @@ impl<'ground> Edge<&'ground Ground> for Running {
     fn take(self, ground: &'ground Ground) -> Probing<'ground> {
         let Running { cwd, input } = self;
         let judging = Judging { ground, cwd: Root::from(ground.resolved(&cwd)), repositories: Repositories::default() };
-        let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
+        let markers = judging.markers(&input);
         Probing { markers: markers.into_iter().map(Stat::new).collect(), input, judging }
     }
 }
@@ -167,7 +167,7 @@ impl State for Probing<'_> {
 
     fn next(self, kinds: Self::Answer) -> Probed {
         let Probing { input, judging, .. } = self;
-        let markers = Judging::plain(&input).map_or_default(|plain| judging.markers(&plain));
+        let markers = judging.markers(&input);
         let judged = Judging { repositories: Repositories(markers.into_iter().zip(kinds).collect()), ..judging };
         match judged.judged(&input) {
             Verdict::Denied(denial) => Probed::Ended(Ended::new(Ok(Reply::Deny { reason: denial.shown() }))),
@@ -205,23 +205,33 @@ impl Repositories {
 }
 
 impl Judging<'_> {
-    fn spawner(ran: &Ran) -> Option<Denial> {
+    fn unruled(act: &Act) -> Option<Denial> {
+        let Act::Unruled(deletion) = act else { return None };
+        Some(Denial::Unruled(Line::new(deletion.to_string())))
+    }
+
+    fn interpreted(act: &Act) -> Option<Denial> {
+        let Act::Interpreted(program) = act else { return None };
+        Some(Denial::Interpreted(Line::new(program.to_string())))
+    }
+
+    fn spawner(act: &Act) -> Option<Denial> {
+        let Act::Ran(ran) = act else { return None };
         let spawned = Spawner::from_str(ran.program()).ignoring(Ignored::Unplain)?;
         Some(Denial::Unspawned(Line::new(spawned.to_string())))
     }
 
-    fn plain(input: &Input) -> Option<Plain> {
-        Plain::read(input.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unprobed)
-    }
-
-    fn markers(&self, plain: &Plain) -> BTreeSet<Location> {
-        let written = plain.edits().iter().flat_map(|edited| {
-            let targets = match edited.edit() {
+    fn markers(&self, input: &Input) -> BTreeSet<Location> {
+        let command = input.command.as_ref().map(Wrapping::inner);
+        let read = command.and_then(|line| Act::read(line, Reach::Plain).ignoring(Ignored::Unprobed));
+        let written = read.unwrap_or_default().into_iter().flat_map(|act| {
+            let Act::Edited { edit, directory } = act else { return Vec::new() };
+            let targets = match edit {
                 Edit::InPlace(_) => Vec::new(),
                 Edit::Wrote(written) => vec![written],
-                Edit::Moved { sources, destination } => sources.iter().chain([destination]).collect(),
+                Edit::Moved { sources, destination } => sources.into_iter().chain([destination]).collect(),
             };
-            targets.into_iter().filter_map(|target| self.resolved(target, edited.directory()))
+            targets.iter().filter_map(|target| self.resolved(target, &directory)).collect::<Vec<Location>>()
         });
         written.flat_map(|path| Repositories::markers(&path).collect::<Vec<Location>>()).collect()
     }
@@ -229,32 +239,33 @@ impl Judging<'_> {
     fn judged(&self, input: &Input) -> Verdict {
         let line = input.command.clone().unwrap_or_default();
         let command = line.inner().as_str();
-        let plain = match Plain::read(command, Reach::Plain) {
-            Ok(plain) => plain,
+        let acts = match Act::read(command, Reach::Plain) {
+            Ok(acts) => acts,
             Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
         };
-        let refused = plain
-            .unruled()
-            .first()
-            .map(|deletion| Denial::Unruled(Line::new(deletion.to_string())))
-            .or_else(|| plain.interpreted().first().map(|program| Denial::Interpreted(Line::new(program.to_string()))))
-            .or_else(|| plain.ran().iter().find_map(Judging::spawner))
-            .or_else(|| plain.edits().iter().find_map(|edited| self.refusal(edited)));
-        let merging = || {
-            let (pull, merged) =
-                plain.merges().iter().find_map(|merged| Some((self.ground.merged(merged)?, merged)))?;
-            Some(match self.ground.owned(merged) {
-                Some(repository) => Verdict::Merging(pull, repository),
-                None => Verdict::Denied(Denial::Unowned { pull }),
-            })
-        };
-        refused.map_or_else(|| merging().unwrap_or(Verdict::Passed), Verdict::Denied)
+        let refused = acts
+            .iter()
+            .find_map(Judging::unruled)
+            .or_else(|| acts.iter().find_map(Judging::interpreted))
+            .or_else(|| acts.iter().find_map(Judging::spawner))
+            .or_else(|| acts.iter().find_map(|act| self.refusal(act)));
+        let merging = || acts.iter().find_map(|act| self.merging(act)).unwrap_or(Verdict::Passed);
+        refused.map_or_else(merging, Verdict::Denied)
     }
 
-    fn refusal(&self, edited: &Edited) -> Option<Denial> {
-        let directory = edited.directory();
+    fn merging(&self, act: &Act) -> Option<Verdict> {
+        let Act::Merged(merged) = act else { return None };
+        let pull = self.ground.merged(merged)?;
+        Some(match self.ground.owned(merged) {
+            Some(repository) => Verdict::Merging(pull, repository),
+            None => Verdict::Denied(Denial::Unowned { pull }),
+        })
+    }
+
+    fn refusal(&self, act: &Act) -> Option<Denial> {
+        let Act::Edited { edit, directory } = act else { return None };
         let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
-        match edited.edit() {
+        match edit {
             Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
             Edit::Wrote(written) => match self.resolved(written, directory) {
                 Some(path) => {

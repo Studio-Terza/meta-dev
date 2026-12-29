@@ -48,15 +48,12 @@ impl<'doc> Graph<'doc> {
         self.signatures.iter().flat_map(|signature| signature.gives(&self.holds)).collect()
     }
 
-    fn arrows(&self) -> DiGraphMap<&[String], &Signature<'doc>> {
-        let joined =
-            self.signatures.iter().flat_map(|signature| signature.joins().map(move |[a, b]| (a, b, signature)));
-        joined.filter(|(a, b, _)| self.nodes.contains_key(a) && self.nodes.contains_key(b)).collect()
-    }
-
     #[must_use]
     pub fn shown(&self, who: Option<&str>) -> String {
-        let arrows = self.arrows();
+        let joined =
+            self.signatures.iter().flat_map(|signature| signature.joins().map(move |[a, b]| (a, b, signature)));
+        let arrows: DiGraphMap<&[String], &Signature<'doc>> =
+            joined.filter(|(a, b, _)| self.nodes.contains_key(a) && self.nodes.contains_key(b)).collect();
         let traits = self.nodes.values().filter(|kind| **kind == ItemKind::Trait).count();
         let unborne = self.signatures.iter().filter_map(Signature::unborne).count();
         let cycle = Graph::largest(&arrows);

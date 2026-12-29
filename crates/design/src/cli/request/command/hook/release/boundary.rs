@@ -1,6 +1,6 @@
 use file_ports::Location;
 use gh_ports::PullNumber;
-use grammar::shell::{Plain, Reach};
+use grammar::shell::{Act, Reach};
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 use machine::{Boxed, Edge, Read};
@@ -78,15 +78,24 @@ impl<'ground> Edge<&'ground Ground> for Used {
 
 impl Input {
     fn merged(&self, ground: &Ground) -> Option<PullNumber> {
-        self.plain()?.merges().iter().find_map(|merged| ground.merged(merged))
+        self.acts().iter().find_map(|act| {
+            let Act::Merged(merged) = act else { return None };
+            ground.merged(merged)
+        })
     }
 
     fn pushed(&self, ground: &Ground, cwd: &Location) -> Vec<Location> {
-        let pushes = self.plain().map_or_default(|plain| plain.pushes().to_vec());
-        pushes.iter().filter_map(|pushed| ground.directed(cwd, pushed.directory())).map(|at| at.normalized()).collect()
+        let acts = self.acts();
+        let pushes = acts.iter().filter_map(|act| {
+            let Act::Pushed { directory } = act else { return None };
+            ground.directed(cwd, directory)
+        });
+        pushes.map(|at| at.normalized()).collect()
     }
 
-    fn plain(&self) -> Option<Plain> {
-        Plain::read(self.command.as_ref()?.inner(), Reach::Plain).ignoring(Ignored::Unplain)
+    fn acts(&self) -> Vec<Act> {
+        let command = self.command.as_ref().map(Wrapping::inner);
+        let read = command.and_then(|line| Act::read(line, Reach::Plain).ignoring(Ignored::Unplain));
+        read.unwrap_or_default()
     }
 }

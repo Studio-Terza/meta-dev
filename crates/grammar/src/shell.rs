@@ -11,22 +11,15 @@ use pipeline::{Stepping, Walk};
 use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Plain {
-    unruled: Vec<Deletion>,
-    interpreted: Vec<Interpreter>,
-    edits: Vec<Edited>,
-    merges: Vec<Merged>,
-    pushes: Vec<Pushed>,
-    branched: Vec<Branched>,
-    named: Vec<Target>,
-    ran: Vec<Ran>,
-    ended: Directory,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Branched {
-    directory: Directory,
-    branch: String,
+pub enum Act {
+    Unruled(Deletion),
+    Interpreted(Interpreter),
+    Edited { edit: Edit, directory: Directory },
+    Merged(Merged),
+    Pushed { directory: Directory },
+    Branched { directory: Directory, branch: String },
+    Named(Target),
+    Ran(Ran),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -39,11 +32,6 @@ pub struct Ran {
 pub struct Merged {
     pull: Option<Target>,
     repository: Option<Target>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pushed {
-    directory: Directory,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,12 +82,6 @@ pub struct Target {
     parts: Vec<Part>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Edited {
-    edit: Edit,
-    directory: Directory,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Directory {
     #[default]
@@ -125,8 +107,11 @@ enum Changed {
 struct Simple {
     words: Vec<Word>,
     written: Vec<Word>,
-    scripts: Vec<Vec<Simple>>,
+    scripts: Vec<Commands>,
 }
+
+#[derive(Clone, Debug, Default)]
+struct Commands(Vec<Simple>);
 
 #[derive(Clone, Debug, Default)]
 struct Word {
@@ -157,50 +142,15 @@ enum Expanding {
     Expanded,
 }
 
-impl Plain {
-    #[must_use]
-    pub fn unruled(&self) -> &[Deletion] {
-        &self.unruled
-    }
-
-    #[must_use]
-    pub fn interpreted(&self) -> &[Interpreter] {
-        &self.interpreted
-    }
-
-    #[must_use]
-    pub fn edits(&self) -> &[Edited] {
-        &self.edits
-    }
-
-    #[must_use]
-    pub fn merges(&self) -> &[Merged] {
-        &self.merges
-    }
-
-    #[must_use]
-    pub fn pushes(&self) -> &[Pushed] {
-        &self.pushes
-    }
-
-    #[must_use]
-    pub fn branched(&self) -> &[Branched] {
-        &self.branched
-    }
-
-    #[must_use]
-    pub fn ended(&self) -> &Directory {
-        &self.ended
-    }
-
-    #[must_use]
-    pub fn named(&self) -> &[Target] {
-        &self.named
-    }
-
-    #[must_use]
-    pub fn ran(&self) -> &[Ran] {
-        &self.ran
+impl Act {
+    fn beneath(self, outer: &Directory) -> Act {
+        let within = |inner| outer.clone().within(inner);
+        match self {
+            Act::Edited { edit, directory } => Act::Edited { edit, directory: within(directory) },
+            Act::Pushed { directory } => Act::Pushed { directory: within(directory) },
+            Act::Branched { directory, branch } => Act::Branched { directory: within(directory), branch },
+            Act::Unruled(_) | Act::Interpreted(_) | Act::Merged(_) | Act::Named(_) | Act::Ran(_) => self,
+        }
     }
 }
 
@@ -228,53 +178,10 @@ impl Merged {
     }
 }
 
-impl Pushed {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
-    }
-
-    fn beneath(self, outer: &Directory) -> Pushed {
-        Pushed { directory: outer.clone().within(self.directory) }
-    }
-}
-
-impl Branched {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &str {
-        &self.branch
-    }
-
-    fn beneath(self, outer: &Directory) -> Branched {
-        Branched { directory: outer.clone().within(self.directory), branch: self.branch }
-    }
-}
-
 impl Unreadable {
     #[must_use]
     pub fn span(&self) -> &str {
         &self.span
-    }
-}
-
-impl Edited {
-    #[must_use]
-    pub fn directory(&self) -> &Directory {
-        &self.directory
-    }
-
-    #[must_use]
-    pub fn edit(&self) -> &Edit {
-        &self.edit
-    }
-
-    fn beneath(self, outer: &Directory) -> Edited {
-        Edited { edit: self.edit, directory: outer.clone().within(self.directory) }
     }
 }
 
@@ -295,9 +202,11 @@ impl Target {
             })
             .collect()
     }
+}
 
-    fn opaque(&self) -> Option<&Part> {
-        self.parts.iter().find(|part| **part == Part::Opaque)
+impl From<Target> for Changed {
+    fn from(step: Target) -> Changed {
+        if step.parts.contains(&Part::Opaque) { Changed::Unknown } else { Changed::To(step) }
     }
 }
 

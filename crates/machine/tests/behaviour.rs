@@ -14,7 +14,7 @@ use machine::{
 use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
 use pipeline::Measure;
-use port_core::{Calls, Run};
+use port_core::Run;
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Due, Elapsed, Timeout, Wall};
@@ -207,7 +207,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
         Passed::equal(&committed.map(|rows| *rows.inner()), &Err(unopened)),
-        Passed::equal(&asking.calls::<machine::Statement>(), &Calls::new(1)),
+        Passed::equal(asking.to_string().as_str(), "machine::statement::Commit 1, machine::statement::Statement 1"),
     ])
 }
 

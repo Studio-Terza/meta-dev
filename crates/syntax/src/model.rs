@@ -94,7 +94,6 @@ views! {
 
     Signature(signature: syn::Signature) {
         name -> Name<'node> = Name(&signature.ident);
-        constness -> Constness = signature.constness.map_or(Constness::Runtime, |_const| Constness::Const);
         parameters -> impl Iterator<Item = Parameter<'node>> =
             signature.inputs.iter().filter_map(|input| match input {
                 syn::FnArg::Typed(typed) => Some(Parameter(typed)),
@@ -384,12 +383,6 @@ pub(crate) enum Looping {
 pub(crate) enum Mutability {
     Mutable,
     Shared,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Constness {
-    Const,
-    Runtime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

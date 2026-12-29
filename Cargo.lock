@@ -1002,7 +1002,6 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
- "proptest",
  "test-failure",
  "thiserror",
 ]

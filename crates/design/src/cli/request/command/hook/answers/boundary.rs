@@ -25,6 +25,12 @@ pub struct Asked {
 }
 
 #[derive(Debug)]
+struct Posed<'asked> {
+    asked: &'asked Asked,
+    history: &'asked [Said],
+}
+
+#[derive(Debug)]
 pub struct Reading {
     asked: Asked,
     chunks: Vec<Vec<Said>>,
@@ -102,16 +108,18 @@ impl Asked {
     }
 
     pub fn reading(&self, history: &[Said], plot: &Plot) -> Reading {
-        let whole = self.said(history);
-        let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
+        let posed = Posed { asked: self, history }.to_string();
+        let shards = posed.len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks = history.chunks(size).map(<[Said]>::to_vec).collect();
         Reading { asked: self.clone(), chunks, plot: plot.clone() }
     }
+}
 
-    fn said(&self, history: &[Said]) -> Shown {
-        let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Shown::said(format!("{self}\n\n{}\n\n{json}", Asked::SELECTING))
+impl fmt::Display for Posed<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let json = Json::Compact.written(&self.history).ignoring(Ignored::Unencoded).unwrap_or_default();
+        write!(formatter, "{}\n\n{}\n\n{json}", self.asked, Asked::SELECTING)
     }
 }
 
@@ -127,7 +135,8 @@ impl Reading {
     const FITS: usize = Reading::WINDOW * Reading::BYTES_PER_TOKEN;
 
     pub fn fanned(&self) -> Option<Fanned<Prompt<Picked>>> {
-        let prompts = self.chunks.iter().map(|chunk| self.plot.prompt(&self.asked.said(chunk).read(), Model::Haiku));
+        let posed = self.chunks.iter().map(|chunk| Posed { asked: &self.asked, history: chunk });
+        let prompts = posed.map(|asking| self.plot.prompt(&asking, Model::Haiku));
         self.chunks.first().map(|_first| Fanned::new(prompts.collect()))
     }
 

@@ -1,6 +1,6 @@
 use std::{iter, slice};
 
-use pipeline::{Frontier, Walked};
+use pipeline::{Frontier, Measure, Stepping, Walked};
 
 use super::lexeme::Assigning;
 use super::reading::Reading;
@@ -8,8 +8,8 @@ use super::spelled::{
     Argued, Branching, Flag, Flagged, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
 };
 use super::{
-    Branched, Changed, Deletion, Directory, Edit, Edited, Editor, Expanding, Interpreter, Merged, Part, Plain, Pushed,
-    Ran, Reach, Simple, Target, Unreadable, Word,
+    Act, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged, Part, Ran, Reach,
+    Simple, Target, Unreadable, Word,
 };
 use crate::Whole;
 
@@ -39,11 +39,10 @@ struct Walking<'simples, 'walk> {
     scope: Scope<'walk>,
 }
 
-#[derive(Debug)]
-struct Executing<'words, 'word, 'walk> {
-    exec: Exec<'word>,
-    rest: slice::Iter<'words, &'word Word>,
-    scope: Scope<'walk>,
+#[derive(Debug, Default)]
+struct Executing<'word> {
+    ended: Vec<Vec<&'word Word>>,
+    run: Option<Vec<&'word Word>>,
 }
 
 #[derive(Debug)]
@@ -64,14 +63,7 @@ impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
             None | Some(Gitting::Push) => Walked::Reached(Some(Commanded { at, verb: first, rest })),
             Some(Gitting::Directed) => match rest.split_first() {
                 None => Walked::Reached(None),
-                Some((target, after)) => {
-                    let step = Target::of(target, assigned);
-                    let changed = match step.opaque() {
-                        Some(_opaque) => Changed::Unknown,
-                        None => Changed::To(step),
-                    };
-                    going(after, at.changed(changed))
-                }
+                Some((target, after)) => going(after, at.changed(Changed::from(Target::of(target, assigned)))),
             },
             Some(Gitting::Valued) => going(rest.get(1..).unwrap_or_default(), at),
             Some(Gitting::Flag) => going(rest, at),
@@ -94,17 +86,18 @@ impl Frontier for Walking<'_, '_> {
     }
 }
 
-impl<'word> Frontier for Executing<'_, 'word, '_> {
-    type Reached = Result<Exec<'word>, Unreadable>;
+impl<'word> Stepping for Executing<'word> {
+    type Item = &'word Word;
 
-    fn stepped(self) -> Walked<Self, Result<Exec<'word>, Unreadable>> {
-        let Executing { exec, mut rest, scope } = self;
-        match rest.next() {
-            None => Walked::Reached(Ok(exec)),
-            Some(word) => match exec.read(word, scope) {
-                Ok(read) => Walked::Going(Executing { exec: read, rest, scope }),
-                Err(unreadable) => Walked::Reached(Err(unreadable)),
-            },
+    fn stepped(self, word: &'word Word) -> Executing<'word> {
+        let Executing { ended, run } = self;
+        match (run, Argued::of(&word.text)) {
+            (None, Some(Argued::Exec)) => Executing { ended, run: Some(Vec::new()) },
+            (None, _) => Executing { ended, run: None },
+            (Some(whole), Some(Argued::Terminator)) => {
+                Executing { ended: ended.into_iter().chain([whole]).collect(), run: None }
+            }
+            (Some(begun), _) => Executing { ended, run: Some(begun.into_iter().chain([word]).collect()) },
         }
     }
 }
@@ -120,58 +113,43 @@ struct Scope<'walk> {
 struct Walk {
     directory: Directory,
     assigned: Vec<Assigned>,
-    unruled: Vec<Deletion>,
-    interpreted: Vec<Interpreter>,
-    edits: Vec<Edited>,
-    merges: Vec<Merged>,
-    pushes: Vec<Pushed>,
-    branched: Vec<Branched>,
-    named: Vec<Target>,
-    ran: Vec<Ran>,
+    acts: Vec<Act>,
 }
 
-#[derive(Debug, Default)]
-struct Found {
-    unruled: Vec<Deletion>,
-    interpreted: Vec<Interpreter>,
-    edits: Vec<Edit>,
-    scripted: Vec<Edited>,
-    merges: Vec<Merged>,
-    pushes: Vec<Pushed>,
-    branched: Vec<Branched>,
-    named: Vec<Target>,
-    changed: Option<Changed>,
+pipeline::measured! {
+    #[derive(Debug)]
+    struct Found {
+        acts: Vec<Act>,
+        changed: Option<Changed>,
+    }
 }
 
-#[derive(Debug, Default)]
-struct Exec<'words> {
-    found: Found,
-    run: Option<Vec<&'words Word>>,
-}
-
-impl Plain {
-    pub fn read(command: &str, reach: Reach) -> Result<Plain, Unreadable> {
-        Plain::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach })
+impl Act {
+    pub fn read(command: &str, reach: Reach) -> Result<Vec<Act>, Unreadable> {
+        Walk::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach }).map(|walk| walk.acts)
     }
 
-    fn scanned(command: &str, scope: Scope<'_>) -> Result<Plain, Unreadable> {
-        Plain::walked(&Reading::simples(command, scope.reach)?, scope)
+    fn wrote(path: &Word, assigned: &[Assigned]) -> Act {
+        Act::from(Edit::Wrote(Target::of(path, assigned)))
     }
+}
 
-    fn walked(simples: &[Simple], scope: Scope<'_>) -> Result<Plain, Unreadable> {
+impl From<Edit> for Act {
+    fn from(edit: Edit) -> Act {
+        Act::Edited { edit, directory: Directory::Started }
+    }
+}
+
+impl Directory {
+    pub fn after(command: &str, reach: Reach) -> Result<Directory, Unreadable> {
+        Walk::scanned(command, Scope { depth: Depth::Top, assigned: &[], reach }).map(|walk| walk.directory)
+    }
+}
+
+impl Commands {
+    fn walked(&self, scope: Scope<'_>) -> Result<Walk, Unreadable> {
         let first = Walk { assigned: scope.assigned.to_vec(), ..Walk::default() };
-        let walked = pipeline::Walk::walked(Walking { walk: first, rest: simples.iter(), scope })?;
-        Ok(Plain {
-            unruled: walked.unruled,
-            interpreted: walked.interpreted,
-            edits: walked.edits,
-            merges: walked.merges,
-            pushes: walked.pushes,
-            branched: walked.branched,
-            named: walked.named,
-            ran: walked.ran,
-            ended: walked.directory,
-        })
+        pipeline::Walk::walked(Walking { walk: first, rest: self.0.iter(), scope })
     }
 }
 
@@ -225,45 +203,32 @@ impl Part {
 }
 
 impl Walk {
+    fn scanned(command: &str, scope: Scope<'_>) -> Result<Walk, Unreadable> {
+        Reading::commands(command, scope.reach)?.walked(scope)
+    }
+
     fn stepped(self, simple: &Simple, outer: Scope<'_>) -> Result<Walk, Unreadable> {
+        let Walk { directory: here, assigned, acts } = self;
         let words: Vec<&Word> = simple.words.iter().collect();
-        let scope = Scope { assigned: &self.assigned, ..outer };
+        let scope = Scope { assigned: &assigned, ..outer };
         let found = Found::command(&words, scope)?;
         let nested = Scope { depth: Depth::Nested, ..scope };
-        let scripts =
-            simple.scripts.iter().map(|script| Plain::walked(script, nested)).collect::<Result<Vec<_>, _>>()?;
-        let here = &self.directory;
-        let wrote = simple.written.iter().map(|written| Edit::Wrote(Target::of(written, &self.assigned)));
-        let local = wrote.chain(found.edits).map(|edit| Edited { edit, directory: here.clone() });
-        let inner_edits = scripts.iter().flat_map(|plain| plain.edits.iter().cloned());
-        let scripted = found.scripted.into_iter().chain(inner_edits).map(|edited| edited.beneath(here));
-        let inner_unruled = scripts.iter().flat_map(|plain| plain.unruled.iter().copied());
-        let inner_interpreted = scripts.iter().flat_map(|plain| plain.interpreted.iter().copied());
-        let inner_merges = scripts.iter().flat_map(|plain| plain.merges.iter().cloned());
-        let inner_pushes = scripts.iter().flat_map(|plain| plain.pushes.iter().cloned());
-        let pushed = found.pushes.into_iter().chain(inner_pushes).map(|pushes| pushes.beneath(here));
-        let inner_branched = scripts.iter().flat_map(|plain| plain.branched.iter().cloned());
-        let branched = found.branched.into_iter().chain(inner_branched).map(|made| made.beneath(here));
+        let scripts = simple.scripts.iter().map(|script| Ok(script.walked(nested)?.acts));
+        let inner = scripts.collect::<Result<Vec<Vec<Act>>, Unreadable>>()?;
+        let wrote = simple.written.iter().map(|written| Act::wrote(written, &assigned));
         let spelled = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Assignment);
         let arguments = words.iter().skip_while(spelled).skip(1).copied().chain(&simple.written);
-        let rooted = arguments.filter(|word| Word::rooted(word).is_some()).map(|word| Target::of(word, &self.assigned));
-        let inner_named = scripts.iter().flat_map(|plain| plain.named.iter().cloned());
-        let next = found.changed.map_or_else(|| here.clone(), |changed| here.clone().changed(changed));
-        let assigned = Assigned::recorded(&words, &self.assigned);
-        let ran = Ran::of(&Found::unassigned(&words), &self.assigned);
-        let inner_ran = scripts.iter().flat_map(|plain| plain.ran.iter().cloned());
-        Ok(Walk {
-            directory: next,
-            ran: self.ran.into_iter().chain(ran).chain(inner_ran).collect(),
-            unruled: self.unruled.into_iter().chain(found.unruled).chain(inner_unruled).collect(),
-            interpreted: self.interpreted.into_iter().chain(found.interpreted).chain(inner_interpreted).collect(),
-            merges: self.merges.into_iter().chain(found.merges).chain(inner_merges).collect(),
-            pushes: self.pushes.into_iter().chain(pushed).collect(),
-            branched: self.branched.into_iter().chain(branched).collect(),
-            named: self.named.into_iter().chain(rooted).chain(found.named).chain(inner_named).collect(),
-            edits: self.edits.into_iter().chain(local).chain(scripted).collect(),
-            assigned: self.assigned.iter().cloned().chain(assigned).collect(),
-        })
+        let rooted = arguments.filter_map(Word::rooted).map(|word| Act::Named(Target::of(word, &assigned)));
+        let ran = Ran::of(&Found::unassigned(&words), &assigned).map(Act::Ran);
+        let own = wrote.chain(rooted).chain(ran).chain(found.acts);
+        let placed = own.chain(inner.into_iter().flatten()).map(|act| act.beneath(&here));
+        let done = acts.into_iter().chain(placed).collect();
+        let recorded = Assigned::recorded(&words, &assigned);
+        let directory = match found.changed {
+            Some(changed) => here.changed(changed),
+            None => here,
+        };
+        Ok(Walk { directory, assigned: assigned.into_iter().chain(recorded).collect(), acts: done })
     }
 }
 
@@ -316,9 +281,10 @@ impl Found {
                 Some(Spelling::Cargo) => Ok(Found::deleted(Deletion::CargoClean, arguments, depth)),
                 Some(Spelling::Git) => {
                     let commanded = Found::commanded(arguments, scope.assigned);
-                    let pushes = Found::pushed(commanded.as_ref()).into_iter().collect();
-                    let branched = Found::branched(commanded.as_ref(), scope.assigned).into_iter().collect();
-                    Ok(Found { pushes, branched, ..Found::deleted(Deletion::GitClean, arguments, depth) })
+                    let pushed = Found::pushed(commanded.as_ref());
+                    let branched = Found::branched(commanded.as_ref(), scope.assigned);
+                    let acted = Found::acted(pushed.into_iter().chain(branched));
+                    Ok(acted.joined(Found::deleted(Deletion::GitClean, arguments, depth)))
                 }
                 Some(Spelling::Find) => {
                     let deleting = arguments.iter().any(|word| Argued::of(&word.text) == Some(Argued::Delete));
@@ -327,9 +293,12 @@ impl Found {
                     } else {
                         Found::default()
                     };
-                    let first = Exec { found: deleted, run: None };
-                    let executing = Executing { exec: first, rest: arguments.iter(), scope };
-                    pipeline::Walk::walked(executing)?.ended(scope)
+                    let executing = pipeline::Walk::stepped(Executing::default(), arguments.iter().copied());
+                    let nested = Scope { depth: Depth::Nested, ..scope };
+                    let commands = executing.ended.into_iter().chain(executing.run);
+                    let executed = commands.map(|command| Found::command(&command, nested));
+                    let runs = executed.collect::<Result<Vec<Found>, Unreadable>>()?;
+                    Ok(deleted.joined(Found::total(runs)))
                 }
                 Some(Spelling::Shell) => {
                     let optional = |word: &&Word| {
@@ -348,9 +317,7 @@ impl Found {
                 }
                 Some(Spelling::Sed) => Ok(Found::edited(arguments)),
                 Some(Spelling::Tee) => {
-                    let edits =
-                        Found::paths(arguments).map(|path| Edit::Wrote(Target::of(path, scope.assigned))).collect();
-                    Ok(Found { edits, ..Found::default() })
+                    Ok(Found::acted(Found::paths(arguments).map(|path| Act::wrote(path, scope.assigned))))
                 }
                 Some(Spelling::Mv) => {
                     let paths: Vec<Target> =
@@ -361,15 +328,11 @@ impl Found {
                             destination: destination.clone(),
                         },
                     );
-                    Ok(Found { edits: moved.into_iter().collect(), ..Found::default() })
+                    Ok(Found::acted(moved.map(Act::from)))
                 }
                 Some(Spelling::Cd) => {
                     let target = Found::paths(arguments).next().map(|word| Target::of(word, scope.assigned));
-                    let changed = target.map_or(Changed::Unknown, |step| match step.opaque() {
-                        Some(_opaque) => Changed::Unknown,
-                        None => Changed::To(step),
-                    });
-                    Ok(Found { changed: Some(changed), ..Found::default() })
+                    Ok(Found { changed: Some(target.map_or(Changed::Unknown, Changed::from)), ..Found::default() })
                 }
                 Some(Spelling::Gh) => Ok(match arguments {
                     [pr, merge, rest @ ..]
@@ -378,17 +341,14 @@ impl Found {
                     {
                         let pull = Found::positional::<Merging>(rest).map(|word| Target::of(word, scope.assigned));
                         let repository = Found::repository(rest, scope.assigned);
-                        Found { merges: vec![Merged { pull, repository }], ..Found::default() }
+                        Found::acted([Act::Merged(Merged { pull, repository })])
                     }
                     [] | [_] | [_, _, ..] => Found::default(),
                 }),
                 Some(Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Xargs) => {
                     Ok(Found::default())
                 }
-                None => {
-                    let interpreted = Interpreter::of(&head.text).into_iter().collect();
-                    Ok(Found { interpreted, ..Found::default() })
-                }
+                None => Ok(Found::acted(Interpreter::of(&head.text).map(Act::Interpreted))),
             },
             None => Ok(Found::default()),
         }
@@ -398,18 +358,8 @@ impl Found {
         run.iter().copied().skip_while(|word| Spelling::of(&word.text) == Some(Spelling::Assignment)).collect()
     }
 
-    fn joined(self, other: Found) -> Found {
-        Found {
-            unruled: self.unruled.into_iter().chain(other.unruled).collect(),
-            interpreted: self.interpreted.into_iter().chain(other.interpreted).collect(),
-            edits: self.edits.into_iter().chain(other.edits).collect(),
-            scripted: self.scripted.into_iter().chain(other.scripted).collect(),
-            merges: self.merges.into_iter().chain(other.merges).collect(),
-            pushes: self.pushes.into_iter().chain(other.pushes).collect(),
-            branched: self.branched.into_iter().chain(other.branched).collect(),
-            named: self.named.into_iter().chain(other.named).collect(),
-            changed: other.changed.or(self.changed),
-        }
+    fn acted(acts: impl IntoIterator<Item = Act>) -> Found {
+        Found { acts: acts.into_iter().collect(), changed: None }
     }
 
     fn deleted(deletion: Deletion, arguments: &[&Word], depth: Depth) -> Found {
@@ -423,21 +373,12 @@ impl Found {
         };
         let expanded = arguments.iter().any(|word| word.expanding == Expanding::Expanded);
         let unruled = (deleting && (depth == Depth::Nested || expanded)).then_some(deletion);
-        Found { unruled: unruled.into_iter().collect(), ..Found::default() }
+        Found::acted(unruled.map(Act::Unruled))
     }
 
     fn scripted(script: &str, scope: Scope<'_>) -> Result<Found, Unreadable> {
-        let plain = Plain::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
-        Ok(Found {
-            unruled: plain.unruled,
-            interpreted: plain.interpreted,
-            scripted: plain.edits,
-            merges: plain.merges,
-            pushes: plain.pushes,
-            branched: plain.branched,
-            named: plain.named,
-            ..Found::default()
-        })
+        let walk = Walk::scanned(script, Scope { depth: Depth::Nested, ..scope })?;
+        Ok(Found::acted(walk.acts.into_iter().filter(|act| !matches!(act, Act::Ran(_)))))
     }
 
     fn repository(arguments: &[&Word], assigned: &[Assigned]) -> Option<Target> {
@@ -469,24 +410,24 @@ impl Found {
         pipeline::Walk::walked(Pushing { remaining: arguments, at: Directory::Started, assigned })
     }
 
-    fn pushed(commanded: Option<&Commanded<'_, '_>>) -> Option<Pushed> {
+    fn pushed(commanded: Option<&Commanded<'_, '_>>) -> Option<Act> {
         let pushing = commanded.filter(|git| Gitting::of(&git.verb.text) == Some(Gitting::Push))?;
-        Some(Pushed { directory: pushing.at.clone() })
+        Some(Act::Pushed { directory: pushing.at.clone() })
     }
 
-    fn branched(commanded: Option<&Commanded<'_, '_>>, assigned: &[Assigned]) -> Option<Branched> {
+    fn branched(commanded: Option<&Commanded<'_, '_>>, assigned: &[Assigned]) -> Option<Act> {
         let git = commanded?;
         let named = git.rest.iter().zip(git.rest.iter().skip(1)).find_map(|(flag, branch)| {
             (Branching::of(&flag.text) == Some(Branching::Named)).then(|| branch.text.clone())
         })?;
         match Branching::of(&git.verb.text) {
-            Some(Branching::Switch) => Some(Branched { directory: git.at.clone(), branch: named }),
+            Some(Branching::Switch) => Some(Act::Branched { directory: git.at.clone(), branch: named }),
             Some(Branching::Worktree) => {
                 let (add, options) = git.rest.split_first()?;
                 let adding = Branching::of(&add.text) == Some(Branching::Add);
                 let path = adding.then(|| Found::positional::<Branching>(options)).flatten()?;
                 let directory = git.at.clone().changed(Changed::To(Target::of(path, assigned)));
-                Some(Branched { directory, branch: named })
+                Some(Act::Branched { directory, branch: named })
             }
             Some(Branching::Add | Branching::Named | Branching::Valued | Branching::Flag) | None => None,
         }
@@ -494,37 +435,12 @@ impl Found {
 
     fn edited(arguments: &[&Word]) -> Found {
         let in_place = arguments.iter().any(|word| SedFlag::of(&word.text) == Some(SedFlag::InPlace));
-        let edits = in_place.then_some(Edit::InPlace(Editor::Sed)).into_iter().collect();
-        Found { edits, ..Found::default() }
+        Found::acted(in_place.then_some(Act::from(Edit::InPlace(Editor::Sed))))
     }
 
     fn paths<'words, 'word>(
         arguments: &'words [&'word Word],
     ) -> impl Iterator<Item = &'word Word> + use<'words, 'word> {
         arguments.iter().copied().filter(|word| Flag::of(&word.text).is_none())
-    }
-}
-
-impl<'words> Exec<'words> {
-    fn read(self, word: &'words Word, scope: Scope<'_>) -> Result<Exec<'words>, Unreadable> {
-        let argued = Argued::of(&word.text);
-        let nested = Scope { depth: Depth::Nested, ..scope };
-        match (self.run, argued) {
-            (None, Some(Argued::Exec)) => Ok(Exec { found: self.found, run: Some(Vec::new()) }),
-            (None, _) => Ok(Exec { found: self.found, run: None }),
-            (Some(run), Some(Argued::Terminator)) => {
-                let found = self.found.joined(Found::command(&run, nested)?);
-                Ok(Exec { found, run: None })
-            }
-            (Some(run), _) => Ok(Exec { found: self.found, run: Some(run.into_iter().chain([word]).collect()) }),
-        }
-    }
-
-    fn ended(self, scope: Scope<'_>) -> Result<Found, Unreadable> {
-        let nested = Scope { depth: Depth::Nested, ..scope };
-        match self.run {
-            Some(run) => Ok(self.found.joined(Found::command(&run, nested)?)),
-            None => Ok(self.found),
-        }
     }
 }

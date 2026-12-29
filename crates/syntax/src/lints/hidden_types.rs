@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -8,7 +8,7 @@ use crate::source::Source;
 
 #[derive(Debug, Default)]
 pub(crate) struct HiddenTypes {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl Hooks for HiddenTypes {
@@ -16,7 +16,7 @@ impl Hooks for HiddenTypes {
 
     fn alias(&mut self, alias: Alias<'_>) -> Descent {
         let name = alias.name();
-        self.found.gathering(vec![Found::at(
+        self.found.joining(vec![Found::at(
             name.line(),
             format_args!("type {} renames a type", name.text()),
             "name the type itself, or make the alias a newtype",
@@ -42,6 +42,6 @@ impl<'file> Telling<'file> for HiddenTypes {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(HiddenTypes::HEADLINE, source.shown(), self.found)
+        source.findings(HiddenTypes::HEADLINE, self.found)
     }
 }

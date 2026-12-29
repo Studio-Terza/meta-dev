@@ -1,20 +1,17 @@
 mod cache;
 mod gathering;
 mod ignored;
-mod root;
 
 use std::io::Write;
 
 use console_ports::Argument;
 use file_ports::{Files, Location};
 use invariants::Ignoring;
-use newtype::{Newtype, Wrapping};
 use syntax::{Half, Judged, Shown};
 
 use cache::{Cache, Drift};
 use gathering::Gathering;
 use ignored::Ignored;
-pub use root::Root;
 pub use syntax::{Holding, Verdict};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +28,7 @@ struct Judging {
 
 #[derive(Debug)]
 pub struct Lint {
-    roots: Vec<Root>,
+    roots: Vec<Location>,
     shown: Shown,
     recording: Recording,
 }
@@ -63,19 +60,19 @@ impl Lint {
         let recorded = |argument: &Argument| (argument.as_os_str() == Lint::RECORD).then_some(Recording::Recorded);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
         let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
-        let named: Vec<Root> = given
+        let named: Vec<Location> = given
             .iter()
             .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
-            .map(|argument| Root::new(Location::new(argument.as_os_str())))
+            .map(|argument| Location::new(argument.as_os_str()))
             .collect();
         let roots = match named.first() {
             Some(_) => named,
-            None => vec![Root::new(Location::from(Lint::CURRENT))],
+            None => vec![Location::from(Lint::CURRENT)],
         };
         Lint { roots, shown, recording }
     }
 
-    pub fn run(&self, files: &impl Files, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
+    pub fn run(&self, files: &impl Files, working: &Location, out: &mut impl Write, err: &mut impl Write) -> Verdict {
         let Judging { judged, drifts } = self.compared(&self.gathered(files, working), working);
         let left: Vec<Drift> = match self.recording {
             Recording::Checked => drifts,
@@ -91,20 +88,24 @@ impl Lint {
     }
 
     #[must_use]
-    pub fn gathered(&self, files: &impl Files, working: &Root) -> Holding {
-        let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
+    pub fn gathered(&self, files: &impl Files, working: &Location) -> Holding {
         let cached: Vec<Location> = self.roots.iter().flat_map(|root| Cache::new(working, root).named(files)).collect();
-        Gathering::read(files, working.inner(), &roots).added(Gathering::named(files, &cached))
+        Gathering::read(files, working, &self.roots).added(Gathering::named(files, &cached))
     }
 
-    pub fn verdict(&self, holding: &Holding, working: &Root, out: &mut impl Write, err: &mut impl Write) -> Verdict {
+    pub fn verdict(
+        &self,
+        holding: &Holding,
+        working: &Location,
+        out: &mut impl Write,
+        err: &mut impl Write,
+    ) -> Verdict {
         let Judging { judged, drifts } = self.compared(holding, working);
         self.ruled(judged, &drifts, out, err)
     }
 
-    fn compared(&self, holding: &Holding, working: &Root) -> Judging {
-        let roots: Vec<Location> = self.roots.iter().map(|root| root.inner().clone()).collect();
-        let judged = Judged::read(holding, working.inner(), &roots, self.shown);
+    fn compared(&self, holding: &Holding, working: &Location) -> Judging {
+        let judged = Judged::read(holding, working, &self.roots, self.shown);
         let caches = self.roots.iter().map(|root| Cache::new(working, root));
         let drifts = caches.flat_map(|cache| cache.compared(holding, &judged)).collect();
         Judging { judged, drifts }

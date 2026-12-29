@@ -15,10 +15,12 @@ pub(crate) struct ProcessStarters {
     wired: Vec<usize>,
 }
 
-#[derive(Debug, Default)]
-struct Module {
-    imports: Vec<Bound>,
-    spelled: Vec<Spelled>,
+pipeline::measured! {
+    #[derive(Debug)]
+    struct Module {
+        imports: Vec<Bound>,
+        spelled: Vec<Spelled>,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,9 +69,10 @@ impl ProcessStarters {
         own.then_some(line)
     }
 
-    fn current(&mut self) -> Option<&mut Module> {
+    fn noted(&mut self, noted: Module) {
         let at = self.open.last().copied();
-        at.and_then(|index| self.modules.get_mut(index))
+        let current = at.and_then(|index| self.modules.get_mut(index));
+        current.map_or_default(|module| module.joining(noted));
     }
 
     fn starts(&self) -> Vec<usize> {
@@ -160,14 +163,14 @@ impl Hooks for ProcessStarters {
     }
 
     fn import(&mut self, item: Use<'_>) -> Descent {
-        let imports = item.leaves().iter().filter_map(Bound::of_leaf).collect::<Vec<Bound>>();
-        self.current().map_or_default(|module| module.imports.joining(imports));
+        let imports = item.leaves().iter().filter_map(Bound::of_leaf).collect();
+        self.noted(Module { imports, spelled: Vec::new() });
         Descent::Over
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
         let spelled = Spelled { line: path.line(), segments: path.spelled() };
-        self.current().map_or_default(|module| module.spelled.joining(vec![spelled]));
+        self.noted(Module { imports: Vec::new(), spelled: vec![spelled] });
         Descent::Into
     }
 
@@ -181,8 +184,7 @@ impl Hooks for ProcessStarters {
     }
 
     fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let spoken = Run::scanned(&invocation.tokens());
-        self.current().map_or_default(|module| module.spelled.joining(spoken));
+        self.noted(Module { imports: Vec::new(), spelled: Run::scanned(&invocation.tokens()) });
         Expanded::Nothing
     }
 }
@@ -192,7 +194,7 @@ impl<'file> Lint<'file> for ProcessStarters {
 
     fn new(source: &'file Source) -> ProcessStarters {
         let own = match source.place() {
-            Place::Tests => source.package().binaries().to_vec(),
+            Place::Tests => source.binaries().to_vec(),
             Place::Shipped | Place::Elsewhere => Vec::new(),
         };
         ProcessStarters::scanning(source.ported(), own)
@@ -210,6 +212,6 @@ impl<'file> Telling<'file> for ProcessStarters {
                 "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
             )
         });
-        Findings::found(ProcessStarters::HEADLINE, source.shown(), found.collect::<Vec<Found>>())
+        source.findings(ProcessStarters::HEADLINE, found)
     }
 }

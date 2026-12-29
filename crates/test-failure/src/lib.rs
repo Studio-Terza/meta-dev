@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::process::ExitCode;
 use std::str::FromStr;
@@ -14,7 +14,7 @@ use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
 use proptest::option;
 use proptest::sample::select;
-use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union, ValueTree};
+use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union};
 use proptest::string::string_regex;
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 use toml_ports::Toml;
@@ -36,13 +36,10 @@ pub struct Failed(Vec<Fault>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Fault {
-    Said(Reason),
+    Said(Shown),
     Recorded(Record),
-    Differed(Reason),
+    Differed(Shown),
 }
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Reason(Shown);
 
 #[derive(Debug)]
 #[non_exhaustive]
@@ -55,7 +52,14 @@ pub struct Tree {
 }
 
 pub trait Embedded {
-    fn tree() -> Tree;
+    fn base() -> Location;
+
+    fn files() -> BTreeMap<Location, Text>;
+
+    #[must_use]
+    fn tree() -> Tree {
+        Tree::new(Self::base(), Self::files())
+    }
 }
 
 #[derive(Debug)]
@@ -66,9 +70,6 @@ pub struct Golden {
 
 #[derive(Debug)]
 pub struct Cases;
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Root(Location);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pattern(&'static str);
@@ -126,7 +127,7 @@ impl<Failure: fmt::Display> From<Failure> for Failed {
 
 impl Failed {
     fn said(reason: impl fmt::Display) -> Failed {
-        Failed(vec![Fault::Said(Reason(Shown::said(reason)))])
+        Failed(vec![Fault::Said(Shown::said(reason))])
     }
 }
 
@@ -136,8 +137,8 @@ impl fmt::Debug for Failed {
             .0
             .iter()
             .map(|fault| match fault {
-                Fault::Said(Reason(shown)) => Ok(format!("{}\n", shown.read())),
-                Fault::Differed(Reason(shown)) => Ok(format!("golden-differs\n{}\n", shown.read())),
+                Fault::Said(shown) => Ok(format!("{}\n", shown.read())),
+                Fault::Differed(shown) => Ok(format!("golden-differs\n{}\n", shown.read())),
                 Fault::Recorded(record) => {
                     let line = record.marked().map_err(|_unwritten| fmt::Error)?;
                     Ok(format!("{}\n", line.read()))
@@ -155,35 +156,9 @@ impl Tree {
     }
 
     #[must_use]
-    pub fn files(&self) -> &BTreeMap<Location, Text> {
-        &self.files
-    }
-
-    #[must_use]
-    pub fn folders(&self, directory: &Location) -> BTreeSet<Location> {
-        let depth = directory.components().count();
-        let inside = self.files.keys().filter_map(|path| path.under(directory));
-        inside.filter_map(|path| path.components().nth(depth).map(|first| directory.join(first.as_os_str()))).collect()
-    }
-
-    #[must_use]
     pub fn golden(&self, relative: &Location) -> Golden {
         let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
         Golden { held: Shown::said(held), path: self.base.join(relative) }
-    }
-}
-
-impl Root {
-    fn started<'root>(&'root self, shown: &Shown) -> Option<&'root Root> {
-        let text: &str = shown.read();
-        let root = self.0.to_string_lossy();
-        let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
-        let found = text.match_indices(root.as_ref()).find(|(at, _)| {
-            let before = text.get(..*at).and_then(|head| head.chars().next_back());
-            let after = text.get(at + root.len()..).and_then(|tail| tail.chars().next());
-            !before.is_some_and(named) && !after.is_some_and(named)
-        });
-        found.map(|_whole| self)
     }
 }
 
@@ -192,15 +167,28 @@ impl Machine {
     const ROOTS: [Option<&'static str>; 2] = [option_env!("HOME"), option_env!("TMPDIR")];
 
     fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
-        let roots = Machine::ROOTS.into_iter().flatten().map(|root| Root(Location::from(root).components().collect()));
-        let leaked = roots.filter(|root| root.0.parent().is_some()).find(|root| root.started(shown).is_some());
+        let given = Machine::ROOTS.into_iter().flatten();
+        let roots = given.map(|root| Location::from(root).components().collect::<Location>());
+        let leaked = roots.filter(|root| root.parent().is_some()).find(|root| Machine::started(root, shown).is_some());
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
                 "{} shows {}, a directory of the machine running the test; show paths relative to the test's own root",
                 named.display(),
-                root.0.display()
+                root.display()
             )))
         })
+    }
+
+    fn started<'root>(root: &'root Location, shown: &Shown) -> Option<&'root Location> {
+        let text: &str = shown.read();
+        let spelled = root.to_string_lossy();
+        let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
+        let found = text.match_indices(spelled.as_ref()).find(|(at, _)| {
+            let before = text.get(..*at).and_then(|head| head.chars().next_back());
+            let after = text.get(at + spelled.len()..).and_then(|tail| tail.chars().next());
+            !before.is_some_and(named) && !after.is_some_and(named)
+        });
+        found.map(|_whole| root)
     }
 }
 
@@ -217,10 +205,10 @@ impl Golden {
         match (self.held.read() == text, Machine::RECORDING) {
             (true, _) => Ok(ExitCode::SUCCESS),
             (false, Some(_recording)) => Err(Failed(vec![Fault::Recorded(Record::new(&self.path, &rendered))])),
-            (false, None) => Err(Failed(vec![Fault::Differed(Reason(Shown::said(format_args!(
+            (false, None) => Err(Failed(vec![Fault::Differed(Shown::said(format_args!(
                 "{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{}",
                 rendered.read()
-            ))))])),
+            )))])),
         }
     }
 }
@@ -253,10 +241,10 @@ impl Passed {
         Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug + 'static,
         Spelled::Err: fmt::Display,
     {
-        Passed::all(values.samples()?.into_iter().map(|value| {
+        Passed::always(values, |value| {
             let read = value.to_string().parse::<Spelled>().map_err(|unread| unread.to_string());
             Passed::equal(&read, &Ok(value))
-        }))
+        })
     }
 
     pub fn spelled<Spelled>(texts: Pattern) -> Result<ExitCode, Failed>
@@ -264,19 +252,15 @@ impl Passed {
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
     {
-        Passed::all(Passed::samples(texts)?.into_iter().map(|text| {
+        Passed::always(&Drawn::matching(texts)?, |text| {
             let parsed = text.read().parse::<Spelled>();
             let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
             Passed::equal(&reread, &Ok(text))
-        }))
+        })
     }
 
     pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
-        Passed::all(Passed::samples(texts)?.into_iter().map(|text| Passed::equal(&reread(&text), &Some(text))))
-    }
-
-    pub fn samples(texts: Pattern) -> Result<Vec<Text>, Failed> {
-        Drawn::matching(texts)?.samples()
+        Passed::always(&Drawn::matching(texts)?, |text| Passed::equal(&reread(&text), &Some(text)))
     }
 
     pub fn always<Value: fmt::Debug + 'static>(
@@ -350,13 +334,6 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     pub fn nested(self, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
         let grow = move |inner| grown(Drawn(inner)).0;
         Drawn::of(self.0.prop_recursive(Drawn::DEEPEST, Drawn::LARGEST, Drawn::WIDEST, grow))
-    }
-
-    pub fn samples(&self) -> Result<Vec<Value>, Failed> {
-        let mut seeded = Trials::Seeded.runner();
-        let cases = seeded.config().cases;
-        let draw = |_case| self.0.new_tree(&mut seeded).map(|tree| tree.current()).map_err(Failed::from);
-        (0..cases).map(draw).collect()
     }
 
     pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<ExitCode, Failed>) -> Result<ExitCode, Failed> {

@@ -5,9 +5,17 @@ use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
 use invariants::Ignoring;
+use pipeline::Measure;
 use variant_ports::Enumerated;
 
+pub(crate) use boundary::Listed;
+
+use crate::finding::{Findings, Found};
 use crate::ignored::Ignored;
+use crate::judged::Judged;
+use crate::lint::Lint;
+use crate::lints::{NoTestOnlyApi, TargetOptouts};
+use crate::reading::{Module, Reader};
 use crate::tree::Tree;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,25 +29,9 @@ pub(crate) enum CrateKind {
 }
 
 #[derive(Debug)]
-pub(crate) struct Feature {
+struct Feature {
     name: String,
     line: usize,
-}
-
-impl Feature {
-    pub(crate) fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub(crate) fn line(&self) -> usize {
-        self.line
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Charter {
-    Port,
-    Plain,
 }
 
 #[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -76,10 +68,11 @@ pub(crate) enum Folder {
 struct Read<'manifest> {
     directory: &'manifest Location,
     named: &'manifest str,
+    text: &'manifest str,
 }
 
 #[derive(Clone, Debug)]
-struct Target {
+pub(crate) struct Target {
     path: Location,
     kind: CrateKind,
 }
@@ -90,53 +83,51 @@ pub(crate) struct Package {
     name: String,
     manifest: Arc<Location>,
     features: Vec<Feature>,
-    charter: Charter,
+    claims: Vec<String>,
     binaries: Vec<String>,
     unopted: Vec<Feature>,
     declared: Vec<Target>,
 }
 
-pub(crate) trait Listing {
-    fn listed(package: &Package) -> &[Feature];
-}
-
-#[derive(Debug)]
-pub(crate) struct Features;
-
-#[derive(Debug)]
-pub(crate) struct Unopted;
-
-impl Listing for Features {
-    fn listed(package: &Package) -> &[Feature] {
-        &package.features
-    }
-}
-
-impl Listing for Unopted {
-    fn listed(package: &Package) -> &[Feature] {
-        &package.unopted
+impl Target {
+    pub(crate) fn within(folder: &Location, path: &Location, kind: CrateKind) -> Option<Target> {
+        let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
+        let parts: Vec<Part<'_>> = inside.components().collect();
+        let rooted = match parts.as_slice() {
+            [Part::Named(_file)] => inside.name(Naming::Extension) == Some(OsStr::new(Workspace::SOURCE_EXTENSION)),
+            [_, Part::Named(main)] => *main == Workspace::MAIN,
+            _ => false,
+        };
+        rooted.then(|| Target { path: path.clone(), kind })
     }
 }
 
 impl Package {
-    pub(crate) fn directory(&self) -> &Location {
-        &self.directory
-    }
-
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
-    pub(crate) fn charter(&self) -> Charter {
-        self.charter
+    pub(crate) fn claim(&self) -> Option<&str> {
+        self.claims.first().map(String::as_str)
     }
 
     pub(crate) fn binaries(&self) -> &[String] {
         &self.binaries
     }
 
-    pub(crate) fn manifest(&self) -> &Arc<Location> {
-        &self.manifest
+    pub(crate) fn parts(&self, real: &Location) -> Option<Vec<String>> {
+        let inside = real.strip_prefix(&self.directory).ignoring(Ignored::Outside)?;
+        Some(inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect())
+    }
+
+    pub(crate) fn found(&self, headline: &'static str, found: impl IntoIterator<Item = Found>) -> Findings {
+        Findings::found(headline, &self.manifest, found)
+    }
+
+    pub(crate) fn audited(&self) -> Findings {
+        let tested = self.features.iter().filter_map(|feature| NoTestOnlyApi::feature(feature.line, &feature.name));
+        let open = self.unopted.iter().map(|target| Found::at(target.line, &target.name, TargetOptouts::FIX));
+        self.found(NoTestOnlyApi::HEADLINE, tested).joined(self.found(TargetOptouts::HEADLINE, open))
     }
 }
 
@@ -146,17 +137,9 @@ pub(crate) struct CrateRoot {
     package: Arc<Package>,
 }
 
-impl CrateRoot {
-    pub(crate) fn path(&self) -> &Location {
-        &self.target.path
-    }
-
-    pub(crate) fn kind(&self) -> CrateKind {
-        self.target.kind
-    }
-
-    pub(crate) fn package(&self) -> &Arc<Package> {
-        &self.package
+impl From<CrateRoot> for Module {
+    fn from(root: CrateRoot) -> Module {
+        Module::root(root.target.path, root.target.kind, root.package)
     }
 }
 
@@ -170,12 +153,8 @@ impl Workspace {
     const SOURCE_EXTENSION: &'static str = "rs";
     const MAIN: &'static str = "main.rs";
 
-    pub(crate) fn packages(&self) -> &[Arc<Package>] {
-        &self.packages
-    }
-
-    pub(crate) fn into_roots(self) -> Vec<CrateRoot> {
-        self.roots
+    pub(crate) fn judged(self, reader: &Reader<'_>) -> Judged {
+        reader.read(self.roots.into_iter().map(Module::from).collect()).judged(&self.packages)
     }
 
     fn directory(manifest: &Location) -> Location {
@@ -187,26 +166,13 @@ impl Workspace {
         let fixed = Fixed::VARIANTS
             .iter()
             .map(|file| Target { path: directory.join(file.spelled()), kind: CrateKind::from(*file) });
-        let targets = Folder::VARIANTS.iter().flat_map(|folder| {
-            let inside = directory.join(folder.spelled());
-            let roots = tree.below(&inside).filter(|path| Workspace::target_root(&inside, path).is_some());
-            roots.map(|path| Target { path: path.clone(), kind: CrateKind::from(*folder) }).collect::<Vec<Target>>()
-        });
+        let targets = Folder::VARIANTS
+            .iter()
+            .flat_map(|folder| tree.targets(&directory.join(folder.spelled()), CrateKind::from(*folder)));
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.text(&target.path).is_some())
             .map(|target| CrateRoot { target, package: Arc::clone(package) })
             .collect()
-    }
-
-    fn target_root(folder: &Location, path: &Location) -> Option<Location> {
-        let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
-        let parts: Vec<Part<'_>> = inside.components().collect();
-        match parts.as_slice() {
-            [Part::Named(file)] => Some(Location::new(file))
-                .filter(|root| root.name(Naming::Extension) == Some(OsStr::new(Workspace::SOURCE_EXTENSION))),
-            [_, Part::Named(main)] => Some(Location::new(main)).filter(|root| root.as_os_str() == Workspace::MAIN),
-            _ => None,
-        }
     }
 }
 
@@ -215,10 +181,8 @@ impl Section {
         let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
         match self {
             Section::Bin => {
-                let bins = directory.join(Folder::Bins.spelled());
-                let nested: Vec<Location> =
-                    tree.below(&bins).filter(|path| Workspace::target_root(&bins, path).is_some()).cloned().collect();
-                file(Fixed::Binary.spelled()).into_iter().chain(nested).collect()
+                let nested = tree.targets(&directory.join(Folder::Bins.spelled()), CrateKind::Binary);
+                file(Fixed::Binary.spelled()).into_iter().chain(nested.into_iter().map(|bin| bin.path)).collect()
             }
             Section::Lib | Section::Test | Section::Example | Section::Bench => {
                 file(Fixed::Library.spelled()).into_iter().collect()

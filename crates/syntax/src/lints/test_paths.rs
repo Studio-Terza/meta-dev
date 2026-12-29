@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
 use std::{iter, mem};
 
-use file_ports::{Location, Naming, Part};
-use invariants::Ignoring;
-use pipeline::Gathered;
+use file_ports::{Location, Part};
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::ignored::Ignored;
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
@@ -17,8 +15,8 @@ pub(crate) struct TestPaths {
     place: Place,
     from: Base,
     consts: BTreeMap<String, Text>,
-    named: Gathered<String>,
-    found: Gathered<Found>,
+    named: Vec<String>,
+    found: Vec<Found>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +29,6 @@ struct Base {
 impl TestPaths {
     const FIX: &'static str =
         "a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture";
-    const MODULE_FILE: &'static str = "mod.rs";
     const PATH_ATTRIBUTE: &'static str = "path";
     const JOIN: &'static str = "join";
     const FILES: &'static str = "fs";
@@ -67,10 +64,10 @@ impl TestPaths {
         match peeled.last().map(Expr::kind) {
             Some(ExprKind::Lit(literal)) => {
                 let found = TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text));
-                self.found.gathering(Vec::from_iter(found));
+                self.found.joining(Vec::from_iter(found));
             }
             Some(ExprKind::Path(path)) => {
-                self.named.gathering(Vec::from_iter(path.names().next_back().map(Name::text)));
+                self.named.joining(Vec::from_iter(path.names().next_back().map(Name::text)));
             }
             _ => {}
         }
@@ -104,17 +101,6 @@ impl TestPaths {
 }
 
 impl Base {
-    fn of(source: &Source) -> Base {
-        let directory = source.real().parent().map(|parent| parent.strip_prefix(source.package().directory()));
-        let file = directory
-            .and_then(|inside| inside.ignoring(Ignored::Unhoused))
-            .map_or(0, |inside| inside.components().count());
-        let module_file = source.real().name(Naming::Whole).filter(|name| *name == TestPaths::MODULE_FILE);
-        let root = source.module().names().first().map_or(Some(0), |_named| None);
-        let named = module_file.map(|_file| 0).or(root).unwrap_or(1);
-        Base { file, named, inline: 0 }
-    }
-
     fn attributed(self) -> usize {
         match self.inline {
             0 => self.file,
@@ -135,7 +121,7 @@ impl Hooks for TestPaths {
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
         let base = self.from.attributed();
-        self.found.gathering(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
+        self.found.joining(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
         Descent::Over
     }
 
@@ -169,10 +155,10 @@ impl<'file> Lint<'file> for TestPaths {
     fn new(source: &'file Source) -> TestPaths {
         TestPaths {
             place: source.place(),
-            from: Base::of(source),
+            from: Base { file: source.depth(), named: source.nested(), inline: 0 },
             consts: BTreeMap::new(),
-            named: Gathered::default(),
-            found: Gathered::default(),
+            named: Vec::new(),
+            found: Vec::new(),
         }
     }
 }
@@ -184,7 +170,7 @@ impl<'file> Telling<'file> for TestPaths {
         let consts = &self.consts;
         let named = self.named.iter().filter_map(|name| consts.get(name));
         let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(0, text)).collect();
-        self.found.gathering(leaving);
-        Findings::found(TestPaths::HEADLINE, source.shown(), self.found)
+        self.found.joining(leaving);
+        source.findings(TestPaths::HEADLINE, self.found)
     }
 }

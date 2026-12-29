@@ -1,5 +1,4 @@
 use std::marker::PhantomData;
-use std::ops::{Deref, DerefMut};
 
 use invariants::Ignoring;
 use newtype::Newtype;
@@ -60,20 +59,6 @@ impl<'run, R: Release> Held<'run, R> {
             Holding::Held => self.run.released(&mut self.resource),
             Holding::Released => Ok(ReleaseReceipt(OpName::new(R::RELEASE))),
         }
-    }
-}
-
-impl<R: Release> Deref for Held<'_, R> {
-    type Target = R;
-
-    fn deref(&self) -> &R {
-        &self.resource
-    }
-}
-
-impl<R: Release> DerefMut for Held<'_, R> {
-    fn deref_mut(&mut self) -> &mut R {
-        &mut self.resource
     }
 }
 

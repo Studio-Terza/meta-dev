@@ -2,13 +2,13 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::{Newtype, Wrapping};
+use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
-use crate::cited::{Named, Placed};
+use crate::cited::Named;
 use crate::finding::Findings;
 use crate::placed::Spans;
-use crate::tree::Tree;
+use crate::tree::{Presence, Site, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,7 +22,7 @@ pub(crate) struct Smells {
 struct Smell {
     owner: Said,
     words: Said,
-    path: Placed,
+    path: Location,
     item: Option<Named>,
     fixed: Option<Pull>,
 }
@@ -59,26 +59,26 @@ enum Standing {
 pub(crate) struct Smelled {
     half: Half,
     smell: Smell,
-    shown: Placed,
+    shown: Location,
     standing: Standing,
 }
 
 impl Smells {
-    pub(crate) fn judged(self, half: Half, tree: &Tree, findings: &Findings) -> Vec<Smelled> {
+    pub(crate) fn judged(self, half: Half, tree: &Tree, site: &Site, findings: &Findings) -> Vec<Smelled> {
         let judged = |smell: Smell| {
-            let real = smell.path.real(tree);
-            let shown = tree.shown(&real);
+            let real = site.placed(&smell.path);
+            let shown = site.shown(&real);
             let placed = smell.item.as_ref().map(|named| named.placed(tree, &real));
-            let standing = match (smell.fixed, tree.below(&real).next(), placed) {
+            let standing = match (smell.fixed, tree.presence(&real), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
-                (None, None, _) => Standing::Gone,
-                (None, Some(_present), Some(items)) if items.lines().is_empty() => Standing::Unplaced,
-                (None, Some(_present), items) => {
+                (None, Presence::Gone, _) => Standing::Gone,
+                (None, Presence::Held, Some(items)) if items.lines().is_empty() => Standing::Unplaced,
+                (None, Presence::Held, items) => {
                     let flagging = findings.flagging(&shown, items.as_ref().map(Spans::lines));
                     Standing::Flagged(flagging.into_iter().map(Headline).collect())
                 }
             };
-            Smelled { half, smell, shown: Placed::new(Location::clone(&shown)), standing }
+            Smelled { half, smell, shown, standing }
         };
         self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
     }

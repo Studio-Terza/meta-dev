@@ -1,4 +1,4 @@
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::Found;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
@@ -7,7 +7,7 @@ use crate::model::{Field, Macro, Visibility};
 
 #[derive(Debug, Default)]
 pub(crate) struct PrivateFields {
-    found: Gathered<Found>,
+    found: Vec<Found>,
 }
 
 impl PrivateFields {
@@ -23,7 +23,7 @@ impl Hooks for PrivateFields {
             Visibility::Public(line) | Visibility::Restricted(line) => Some(line),
             Visibility::Private => None,
         };
-        self.found.gathering(Vec::from_iter(
+        self.found.joining(Vec::from_iter(
             opened.map(|line| Found::at(line, "field that is not private", PrivateFields::FIX)),
         ));
         Descent::Into

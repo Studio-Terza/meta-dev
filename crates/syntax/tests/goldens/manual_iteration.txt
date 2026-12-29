@@ -23,11 +23,11 @@ src/filtered.rs:1: primitive leaf in signature; wrap it in a newtype
 src/mutable.rs:1: primitive leaf in signature; wrap it in a newtype
 src/working.rs:1: primitive leaf in signature; wrap it in a newtype
 control flow is an expression; every branch yields the value the function returns:
-src/accumulating.rs:2: for loop; drive the iterator with combinators, const fns excepted
+src/accumulating.rs:2: for loop; drive the iterator with combinators
 src/counter.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
 src/diverging.rs:2: mutable local that is only reassigned; a mutable binding is borrowed as &mut or has methods called on it
-src/filtered.rs:2: for loop; drive the iterator with combinators, const fns excepted
+src/filtered.rs:2: for loop; drive the iterator with combinators
 src/filtered.rs:3: if without else yields nothing; use then_some, filter, or an else branch that produces the value
-src/working.rs:2: for loop; drive the iterator with combinators, const fns excepted
+src/working.rs:2: for loop; drive the iterator with combinators
 iterators are driven by combinators, not by hand:
 src/mutable.rs:2: mutable iterator local; drive it with combinators such as format, collect, or sum

@@ -1,7 +1,7 @@
 use json_derive::Ours;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
-use toml_ports::{Placed, Toml};
+use toml_ports::{Spanned, Toml};
 
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Headline(String);
@@ -17,13 +17,13 @@ struct Notice {
 
 #[derive(serde::Deserialize, Debug)]
 struct Spoken {
-    name: Placed<Said>,
+    name: Spanned<Said>,
     held: Held,
 }
 
 #[derive(serde::Deserialize, Debug)]
 struct Held {
-    word: Placed<Said>,
+    word: Spanned<Said>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -49,10 +49,10 @@ impl Notice {
 impl Reading {
     fn of(spoken: &Spoken) -> Reading {
         Reading {
-            name: spoken.name.read().clone(),
-            named: spoken.name.line(Notice::SPOKEN),
-            word: spoken.held.word.read().clone(),
-            worded: spoken.held.word.line(Notice::SPOKEN),
+            name: spoken.name.get_ref().clone(),
+            named: Toml::line(&spoken.name, Notice::SPOKEN),
+            word: spoken.held.word.get_ref().clone(),
+            worded: Toml::line(&spoken.held.word, Notice::SPOKEN),
         }
     }
 }

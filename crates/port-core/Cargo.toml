@@ -16,7 +16,6 @@ invariants = { path = "../invariants" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
-proptest.workspace = true
 
 [dev-dependencies]
 test-failure = { path = "../test-failure" }

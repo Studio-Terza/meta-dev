@@ -1,6 +1,6 @@
 use std::iter;
 
-use pipeline::Gathered;
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Hooks, Node};
@@ -10,7 +10,7 @@ use crate::source::Source;
 
 #[derive(Debug, Default)]
 pub(crate) struct BareOutcomes {
-    found: Gathered<Found>,
+    found: Vec<Found>,
     signed: Option<Signed>,
 }
 
@@ -90,7 +90,7 @@ impl Hooks for BareOutcomes {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let enclosing = self.signed.filter(|_| function.held() == Held::Member);
         let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
-        self.found.gathering(Vec::from_iter(ours.and_then(BareOutcomes::shaped)));
+        self.found.joining(Vec::from_iter(ours.and_then(BareOutcomes::shaped)));
         Descent::Into
     }
 
@@ -100,7 +100,7 @@ impl Hooks for BareOutcomes {
         let option = last.filter(|segment| segment.name() == Shape::OPTION && unit.is_some());
         let presence = option
             .map(|segment| Found::at(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
-        self.found.gathering(Vec::from_iter(presence));
+        self.found.joining(Vec::from_iter(presence));
         Descent::Into
     }
 }
@@ -117,6 +117,6 @@ impl<'file> Telling<'file> for BareOutcomes {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        Findings::found(BareOutcomes::HEADLINE, source.shown(), self.found)
+        source.findings(BareOutcomes::HEADLINE, self.found)
     }
 }

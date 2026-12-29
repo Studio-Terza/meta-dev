@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
 use std::ops::Not;
 
-use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::{Behaviour, Cited, Named};
 use crate::failure::Failure;
-use crate::tree::Tree;
+use crate::tree::{Site, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,16 +45,11 @@ enum Target<'audit> {
 }
 
 impl Audit {
-    pub(crate) fn unplaced(self, tree: &Tree) -> Vec<Failure> {
+    pub(crate) fn unplaced(self, tree: &Tree, site: &Site) -> Vec<Failure> {
         let Audit { abstraction, proposal } = self;
         let homes = abstraction.iter().filter_map(|named| named.home.as_ref());
         let merged = proposal.iter().flat_map(|each| each.merges.iter());
-        let missing = homes.chain(merged).filter_map(|cited| {
-            let real = cited.path().real(tree);
-            let unplaced =
-                || Failure::Unplaced { path: Location::clone(&tree.shown(&real)), item: cited.item().clone() };
-            cited.item().placed(tree, &real).lines().is_empty().then(unplaced)
-        });
+        let missing = homes.chain(merged).filter_map(|cited| cited.unplaced(tree, site));
         let unnamed = proposal.iter().filter_map(|each| match each.target(&abstraction) {
             Target::Covered => None,
             Target::Unnamed => Some(Failure::Unnamed { into: each.into.clone() }),

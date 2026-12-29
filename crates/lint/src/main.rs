@@ -6,15 +6,14 @@ use console_ports::Process;
 use design::{Agents, Built, Cli};
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Location};
-use lint::{Lint, Root, Verdict};
-use newtype::Newtype;
+use lint::{Lint, Verdict};
 use sqlite_ports::SqliteOpener;
 use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
-            match lint.run(&Disk, &Root::new(Location::default()), out, err) {
+            match lint.run(&Disk, &Location::default(), out, err) {
                 Verdict::Clean => ExitCode::SUCCESS,
                 Verdict::Violations | Verdict::Refused => ExitCode::FAILURE,
             }

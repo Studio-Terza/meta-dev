@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use design_messages::Day;
 use file_ports::Location;
-use grammar::shell::{Directory, Plain, Ran, Reach};
+use grammar::shell::{Act, Directory, Ran, Reach};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::{Foreign, Ours};
@@ -507,7 +507,7 @@ impl Activity {
         match Tool::from_str(tool.name.inner()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?.ended().clone();
+                let ended = Directory::after(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -519,9 +519,17 @@ impl Activity {
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
         let said = command.map_or("", Body::read);
-        let plain = Plain::read(said, Reach::Compound);
-        let ran = plain.map(|read| read.ran().iter().filter_map(Activity::ran).collect::<BTreeSet<_>>());
-        match ran {
+        let classed = |act: &Act| match act {
+            Act::Ran(ran) => Activity::ran(ran),
+            Act::Unruled(_)
+            | Act::Interpreted(_)
+            | Act::Edited { .. }
+            | Act::Merged(_)
+            | Act::Pushed { .. }
+            | Act::Branched { .. }
+            | Act::Named(_) => None,
+        };
+        match Act::read(said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
             Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.span().to_owned())))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),

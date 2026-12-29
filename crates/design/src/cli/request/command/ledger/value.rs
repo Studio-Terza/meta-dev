@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cites::{Cites, PullNumber};
 use file_ports::Location;
 use gh_ports::{HeadName, PullState, Workflow};
-use grammar::shell::{Directory, Plain, Reach};
+use grammar::shell::{Act, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
 use newtype::{Newtype, Wrapping};
@@ -295,16 +295,14 @@ impl Worktrees {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         let cwd = Location::from(row.place.inner().as_str());
-        let plain = Plain::read(row.target.read(), Reach::Compound).ignoring(Ignored::Unclassed);
-        plain.map_or_default(|read| {
-            read.branched()
-                .iter()
-                .filter_map(|made| {
-                    let root = Worktrees::directed(&cwd, made.directory())?;
-                    Some(Sighting { root, branch: HeadName::new(made.branch().to_owned()), at: row.at.clone() })
-                })
-                .collect()
-        })
+        let acts = Act::read(row.target.read(), Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
+        acts.into_iter()
+            .filter_map(|act| {
+                let Act::Branched { directory, branch } = act else { return None };
+                let root = Worktrees::directed(&cwd, &directory)?;
+                Some(Sighting { root, branch: HeadName::new(branch), at: row.at.clone() })
+            })
+            .collect()
     }
 
     fn nearest<'seen>(sightings: &'seen [Sighting], here: &Location, at: &Instant) -> Option<&'seen Sighting> {

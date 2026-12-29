@@ -21,14 +21,10 @@ impl Found {
     pub(crate) fn at(line: usize, problem: impl fmt::Display, fix: &'static str) -> Found {
         Found { line, problem: problem.to_string(), fix }
     }
-
-    pub(crate) fn in_file(self, headline: &'static str, path: &Arc<Location>) -> Finding {
-        Finding { headline, path: Arc::clone(path), found: self }
-    }
 }
 
 #[derive(Debug)]
-pub(crate) struct Finding {
+struct Finding {
     headline: &'static str,
     path: Arc<Location>,
     found: Found,
@@ -45,7 +41,7 @@ impl Findings {
         path: &Arc<Location>,
         found: impl IntoIterator<Item = Found>,
     ) -> Findings {
-        Findings(found.into_iter().map(|each| each.in_file(headline, path)).collect())
+        Findings(found.into_iter().map(|each| Finding { headline, path: Arc::clone(path), found: each }).collect())
     }
 
     pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
@@ -78,20 +74,5 @@ impl Findings {
             })
             .collect::<io::Result<Vec<Told>>>()?;
         Ok(Told::total(told))
-    }
-}
-
-impl From<Vec<Finding>> for Findings {
-    fn from(found: Vec<Finding>) -> Findings {
-        Findings(found)
-    }
-}
-
-impl IntoIterator for Findings {
-    type Item = Finding;
-    type IntoIter = std::vec::IntoIter<Finding>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
     }
 }

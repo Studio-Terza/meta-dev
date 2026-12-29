@@ -4,7 +4,7 @@ use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShe
 use file_ports::Location;
 use json_ports::Grammar;
 use newtype::Newtype;
-use port_core::{Calls, Run};
+use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
@@ -87,9 +87,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         assert_eq!(read, [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None]);
         format!("{}alone {alone:?}\n", ran.concat())
     };
-    let snapshot = run.finish();
-    let counted = [snapshot.calls::<Fan>(), snapshot.calls::<Call>()];
-    assert_eq!(counted, [Calls::new(1); 2]);
+    assert_eq!(run.finish().to_string(), format!("{} 1, {} 1", Call::NAME, Fan::NAME));
     test_failure::golden!("tests/ran.txt").checked(shown)
 }
 

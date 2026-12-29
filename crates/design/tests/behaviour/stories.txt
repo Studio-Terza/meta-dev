@@ -2852,7 +2852,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "5018495de85a525f793c25e1f337e4458ca072e267c7298bab2e600650b9baec"
+search = "843e2fd584499c7ac2388607406f609f595616f3938068a861edf129eaf2e162"
 cases = 1
 injected = 1
 bearing = 1
@@ -3083,7 +3083,7 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 9\n  |\n1 | cases = \"many\"\n  |         ^^^^^^\ninvalid type: string \"many\", expected usize\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 00, but the search now digests to 5018495de85a525f793c25e1f337e4458ca072e267c7298bab2e600650b9baec; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 5018495de85a525f793c25e1f337e4458ca072e267c7298bab2e600650b9baec; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 00, but the search now digests to 843e2fd584499c7ac2388607406f609f595616f3938068a861edf129eaf2e162; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 00, but the search now digests to 843e2fd584499c7ac2388607406f609f595616f3938068a861edf129eaf2e162; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
 Err("the recall record could not read 2 of its model replies, so it measures nothing; run design recall again") ExitCode(unix_exit_status(1)) "the recall record could not read 2 of its model replies, so it measures nothing; run design recall again\n"

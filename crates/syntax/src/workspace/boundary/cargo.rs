@@ -3,17 +3,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use file_ports::{Location, Part};
 use json_ports::Switch;
 use pipeline::{Stepping, Walk};
-use toml_ports::Placed;
-use variant_ports::Enumerated;
+use toml_ports::{Spanned, Toml};
 
-use super::super::{Charter, CrateKind, Feature, Fixed, Folder, Section, Target, Workspace};
+use super::super::{Feature, Fixed, Folder, Read, Section, Workspace};
+use super::Entry;
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
 struct Requirements(BTreeMap<String, Requirement>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
-pub(super) struct Members {
+struct Members {
     #[serde(default, rename = "members")]
     listed: Vec<String>,
     #[serde(default, rename = "exclude")]
@@ -34,20 +34,20 @@ pub(super) struct Cargo {
     #[serde(default)]
     build_dependencies: Requirements,
     #[serde(default)]
-    features: BTreeMap<Placed<String>, Vec<String>>,
-    lib: Option<Placed<Targeted>>,
+    features: BTreeMap<Spanned<String>, Vec<String>>,
+    lib: Option<Spanned<Targeted>>,
     #[serde(default)]
-    bin: Vec<Placed<Targeted>>,
+    bin: Vec<Spanned<Targeted>>,
     #[serde(default)]
-    test: Vec<Placed<Targeted>>,
+    test: Vec<Spanned<Targeted>>,
     #[serde(default)]
-    example: Vec<Placed<Targeted>>,
+    example: Vec<Spanned<Targeted>>,
     #[serde(default)]
-    bench: Vec<Placed<Targeted>>,
+    bench: Vec<Spanned<Targeted>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub(super) struct Packaged {
+struct Packaged {
     name: Option<String>,
     metadata: Option<Metadata>,
 }
@@ -80,7 +80,7 @@ struct Detailed {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub(super) struct Targeted {
+struct Targeted {
     name: Option<String>,
     path: Option<String>,
     test: Option<Switch>,
@@ -93,22 +93,33 @@ impl Cargo {
         self.package.as_ref().and_then(|package| package.name.as_deref())
     }
 
-    pub(super) fn packaged(&self) -> Option<&Packaged> {
-        self.package.as_ref()
+    pub(super) fn members(&self) -> Option<&[String]> {
+        self.workspace.as_ref().map(|members| members.listed.as_slice())
     }
 
-    pub(super) fn grouped(&self) -> Option<&Members> {
-        self.workspace.as_ref()
+    pub(super) fn admits(&self, relative: &Location) -> Option<&String> {
+        let members = self.workspace.as_ref()?;
+        let excluded = Members::matching(&members.excluded, relative);
+        Members::matching(&members.listed, relative).filter(|_| excluded.is_none())
     }
 
-    pub(super) fn targets(&self, section: Section) -> &[Placed<Targeted>] {
-        match section {
+    pub(super) fn entries(&self, section: Section, read: Read<'_>) -> Vec<Entry> {
+        let targets: &[Spanned<Targeted>] = match section {
             Section::Lib => self.lib.as_slice(),
             Section::Bin => &self.bin,
             Section::Test => &self.test,
             Section::Example => &self.example,
             Section::Bench => &self.bench,
-        }
+        };
+        let entered = targets.iter().map(|spanned| {
+            let target = spanned.get_ref();
+            Entry {
+                given: target.path.as_deref().map(|path| read.directory.join(path)),
+                located: target.located(section, read),
+                open: target.unopted().map(|_target| Toml::line(spanned, read.text)),
+            }
+        });
+        entered.collect()
     }
 
     pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
@@ -117,41 +128,25 @@ impl Cargo {
         sections.flat_map(|listed| listed.0.values()).filter_map(Requirement::path)
     }
 
-    pub(super) fn charter(&self) -> Charter {
+    pub(super) fn claims(&self) -> Vec<String> {
         let package = self.package.as_ref();
         let port = package.and_then(|inner| inner.metadata.as_ref()).and_then(|metadata| metadata.port.as_ref());
-        let claim = port.and_then(|ported| ported.owns.values().flatten().next());
-        claim.map_or(Charter::Plain, |_claim| Charter::Port)
+        port.map_or_default(|ported| ported.owns.values().flatten().cloned().collect())
     }
 
     pub(super) fn features(&self, text: &str) -> Vec<Feature> {
-        self.features.keys().map(|name| Feature { name: name.read().clone(), line: name.line(text) }).collect()
+        let named = self.features.keys();
+        named.map(|name| Feature { name: name.get_ref().clone(), line: Toml::line(name, text) }).collect()
     }
 
     pub(super) fn binaries(&self, named: &str) -> Vec<String> {
-        let listed = self.bin.iter().filter_map(|target| target.read().name.as_deref());
+        let listed = self.bin.iter().filter_map(|target| target.get_ref().name.as_deref());
         [named].into_iter().chain(listed).map(str::to_owned).collect()
-    }
-
-    pub(super) fn declared(&self, directory: &Location) -> Vec<Target> {
-        Section::VARIANTS
-            .iter()
-            .flat_map(|section| {
-                let kind = CrateKind::from(*section);
-                let given = self.targets(*section).iter().filter_map(|target| target.read().path.as_deref());
-                given.map(|path| Target { path: directory.join(path), kind }).collect::<Vec<Target>>()
-            })
-            .collect()
     }
 }
 
 impl Members {
     const ANY: char = '*';
-
-    pub(super) fn admits(&self, relative: &Location) -> Option<&String> {
-        let excluded = Members::matching(&self.excluded, relative);
-        Members::matching(&self.listed, relative).filter(|_| excluded.is_none())
-    }
 
     fn matching<'list>(patterns: &'list [String], relative: &Location) -> Option<&'list String> {
         patterns.iter().find(|pattern| Members::matches(pattern, relative).is_some())
@@ -224,12 +219,13 @@ impl Requirement {
 }
 
 impl Targeted {
-    pub(super) fn unopted(&self) -> Option<&Targeted> {
+    fn unopted(&self) -> Option<&Targeted> {
         let opted = [self.test, self.doctest, self.bench].iter().all(|switch| *switch == Some(Switch::Off));
         (!opted).then_some(self)
     }
 
-    pub(super) fn located(&self, section: Section, directory: &Location, named: &str) -> Vec<Location> {
+    fn located(&self, section: Section, read: Read<'_>) -> Vec<Location> {
+        let Read { directory, named, .. } = read;
         let name = self.name.as_deref().unwrap_or(named);
         let bins = directory.join(Folder::Bins.spelled());
         self.path.as_deref().map_or_else(

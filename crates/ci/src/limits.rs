@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::num::ParseFloatError;
 use std::time::Duration;
 
@@ -8,7 +9,7 @@ use grammar::lines::Lines;
 use json_derive::Foreign;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype};
-use pipeline::{Edges, Limit, Measure, Verdict};
+use pipeline::{Limit, Measure, Verdict};
 use timer_ports::Elapsed;
 use toml_ports::Toml;
 
@@ -98,15 +99,15 @@ impl Limits {
     }
 
     fn fitted(self) -> Result<Limits, Failure> {
-        let tree: Edges<&StageName, &StageName> =
-            Edges::total(self.0.iter().map(|(name, stage)| match &stage.within {
-                Some(parent) => Edges::edge(name, parent),
-                None => Edges::node(name),
-            }));
-        let unknown = tree.reached().into_iter().find(|parent| !self.0.contains_key(**parent));
-        unknown.map_or(Ok(()), |parent| Err(Failure::Unknown((*parent).clone())))?;
-        let looped = tree.nodes().find(|stage| tree.ancestors(stage).contains(stage));
-        looped.map_or(Ok(()), |stage| Err(Failure::Looped((*stage).clone())))?;
+        let parents: BTreeMap<&StageName, &StageName> =
+            self.0.iter().filter_map(|(name, stage)| stage.within.as_ref().map(|parent| (name, parent))).collect();
+        let unknown = parents.values().copied().filter(|parent| !self.0.contains_key(*parent)).min();
+        unknown.map_or(Ok(()), |parent| Err(Failure::Unknown(parent.clone())))?;
+        let looped = parents.iter().find(|(stage, parent)| {
+            let above = iter::successors(Some(**parent), |held| parents.get(held).copied());
+            above.take(parents.len()).any(|ancestor| ancestor == **stage)
+        });
+        looped.map_or(Ok(()), |(stage, _parent)| Err(Failure::Looped((*stage).clone())))?;
         let blocks = self
             .0
             .iter()
@@ -114,7 +115,7 @@ impl Limits {
             .map(|(name, block)| Ok((name, block.spanned()?)))
             .collect::<Result<BTreeMap<&StageName, Duration>, Failure>>()?;
         let within = |parent: &StageName| {
-            let children = blocks.iter().filter(|(child, _)| tree.ancestors(child).first() == Some(&&parent));
+            let children = blocks.iter().filter(|(child, _)| parents.get(*child).copied() == Some(parent));
             Duration::total(children.map(|(_, block)| *block))
         };
         let over = blocks.iter().find(|(name, block)| within(name) > **block).map(|(name, _)| (*name).clone());
