@@ -7,9 +7,9 @@ use std::time::Duration;
 use dispatch_ports::{Complained, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use machine::{
-    Absent, Answered, Answerer, Append, Asked, Asking, Commit, Driven, Edge, Ended, Exit, Fanned, Fetch, File, FileOf,
-    Keyed, List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape, Unlock,
-    Unparsed, Unstored, Word, Write, Written,
+    Absent, Answered, Answerer, Append, Asked, Asking, Commit, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch,
+    File, FileOf, Keyed, List, Lock, Make, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail, Tape,
+    Unlock, Unparsed, Unstored, Word, Write, Written,
 };
 use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
@@ -105,9 +105,9 @@ impl Recorder<'_> {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &Asked, _now: Wall) -> Option<Answered> {
+    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
         self.asked.borrow_mut().joining(vec![asked.clone()]);
-        self.answers.borrow_mut().next().cloned()
+        self.answers.borrow_mut().next().cloned().ok_or(Exhausted)
     }
 }
 
@@ -363,10 +363,10 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
     let [first, second] = Answers::reads().map(|read| read.asked(at));
     let said = |text: &str| Ok(Text::new(text.to_owned()));
     Passed::all([
-        Passed::equal(&one, &Some(said("said plainly"))),
-        Passed::equal(&nothing, &Some(Vec::new())),
-        Passed::equal(&two, &Some(vec![said("first"), said("second")])),
-        Passed::equal(&unanswered, &None),
+        Passed::equal(&one, &Ok(said("said plainly"))),
+        Passed::equal(&nothing, &Ok(Vec::new())),
+        Passed::equal(&two, &Ok(vec![said("first"), said("second")])),
+        Passed::equal(&unanswered, &Err(Exhausted)),
         Passed::equal(
             &recorder.asked.into_inner(),
             &vec![first.clone(), Asked::All(vec![first.clone(), second]), first],

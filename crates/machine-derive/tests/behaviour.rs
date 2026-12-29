@@ -7,8 +7,8 @@ use file_ports::{Bytes, Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Answerer, Asked, Asking, Driven, Edge, Ended, File, Keyed, Patch, Read, Refusal, Request, State,
-    Tape,
+    Absent, Answered, Answerer, Asked, Asking, Driven, Edge, Ended, Exhausted, File, Keyed, Patch, Read, Refusal,
+    Request, State, Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
 use newtype::{Newtype, Wrapping};
@@ -135,8 +135,8 @@ impl State for Paired {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, _asked: &Asked, _now: Wall) -> Option<Answered> {
-        self.0.borrow_mut().next().cloned()
+    fn answered(&self, _asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
+        self.0.borrow_mut().next().cloned().ok_or(Exhausted)
     }
 }
 
@@ -167,8 +167,8 @@ impl Said {
         Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Printed::new(String::from("said hello"))))])
     }
 
-    fn played<S: Driven>(state: S, answers: &[Answered]) -> Option<S::Ended> {
-        state.driven(Tape::new(Said::at()?, &Recorder(RefCell::new(answers.iter()))))
+    fn played<S: Driven>(state: S, answers: &[Answered]) -> Option<Result<S::Ended, Exhausted>> {
+        Some(state.driven(Tape::new(Said::at()?, &Recorder(RefCell::new(answers.iter())))))
     }
 }
 
@@ -191,8 +191,8 @@ fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_an
     let played = Said::played(Said::reading(), &[Said::read(&line), Said::read(&line)]);
     let refused = Said::played(Said::reading(), &[Answered::Filed(Err(Refusal::Missing))]);
     assert_eq!(asked, Some(Asked::Read(File::new(Location::from("/w/a.txt")))));
-    assert_eq!(played, Some(Ok(line)));
-    assert_eq!(refused, Some(Err(Refusal::Missing)));
+    assert_eq!(played, Some(Ok(Ok(line))));
+    assert_eq!(refused, Some(Ok(Err(Refusal::Missing))));
 }
 
 #[test]
@@ -202,8 +202,8 @@ fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_aske
     let both =
         Said::played(paired(Some(Said::file("/w/b.txt"))), &[Answered::All(vec![Said::read(&one), Said::read(&two)])]);
     let alone = Said::played(paired(None), &[Answered::All(vec![Said::read(&one)])]);
-    assert_eq!(both, Some(vec![Ok(one.clone()), Ok(two)]));
-    assert_eq!(alone, Some(vec![Ok(one)]));
+    assert_eq!(both, Some(Ok(vec![Ok(one.clone()), Ok(two)])));
+    assert_eq!(alone, Some(Ok(vec![Ok(one)])));
 }
 
 #[test]

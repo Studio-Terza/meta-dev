@@ -14,7 +14,7 @@ mod wait;
 
 use console_ports::{Argument, Environment, Heard};
 use grammar::Grammar;
-use machine::{Answerer, Driven, Edge, Ended, Tape};
+use machine::{Answerer, Driven, Edge, Tape};
 use newtype::{Enumerated, Guarded};
 use timer_ports::{Timeout, Wall};
 
@@ -186,21 +186,21 @@ impl Command {
         ground: &Ground,
         built: Built,
         tape: Tape<'_, A>,
-    ) -> Option<Result<Uttered, Failure>> {
+    ) -> Result<Uttered, Failure> {
         match self {
             Command::Ingest(persistence) => {
-                Ingest::new(persistence, Told::new(Outcome::Ingested)).take(ground).driven(tape)
+                Ingest::new(persistence, Told::new(Outcome::Ingested)).take(ground).driven(tape)?
             }
-            Command::Ledger(day) => Spending::new(day).take(ground).driven(tape),
-            Command::Recall(recall) => recall.take(ground).driven(tape),
-            Command::Plant(rooting) => rooting.take(ground).driven(tape),
-            Command::Remember => Remember.take(ground).driven(tape),
+            Command::Ledger(day) => Spending::new(day).take(ground).driven(tape)?,
+            Command::Recall(recall) => recall.take(ground).driven(tape)?,
+            Command::Plant(rooting) => rooting.take(ground).driven(tape)?,
+            Command::Remember => Remember.take(ground).driven(tape)?,
             Command::Hook(hook) => hook.answered(heard, ground, tape),
-            Command::Findings(given) => Found::new(given).take(ground).driven(tape),
-            Command::Wait(waiting) => waiting.take(ground).driven(tape),
-            Command::Session(spawning) => spawning.take(ground).driven(tape),
-            Command::Reconcile(persistence) => Reconciling::new(persistence).take(ground).driven(tape),
-            Command::Version => Ended::new(built.uttered()).driven(tape),
+            Command::Findings(given) => Found::new(given).take(ground).driven(tape)?,
+            Command::Wait(waiting) => waiting.take(ground).driven(tape)?,
+            Command::Session(spawning) => spawning.take(ground).driven(tape)?,
+            Command::Reconcile(persistence) => Reconciling::new(persistence).take(ground).driven(tape)?,
+            Command::Version => built.uttered(),
         }
     }
 }

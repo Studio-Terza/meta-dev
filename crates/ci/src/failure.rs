@@ -4,7 +4,7 @@ use std::time::TryFromFloatSecsError;
 
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::{File, FileOf, Refusal, Unparsed};
+use machine::{Exhausted, File, FileOf, Refusal, Unparsed};
 use newtype::Wrapping;
 use toml_ports::TomlFailure;
 
@@ -59,8 +59,8 @@ pub(crate) enum Failure {
     Unassigned(Unassignable),
     #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
     Numstat(Row),
-    #[error("no answer is recorded for the call it made next")]
-    Unanswered,
+    #[error(transparent)]
+    Unanswered(#[from] Exhausted),
 }
 
 impl From<Infallible> for Failure {

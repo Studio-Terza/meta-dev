@@ -79,7 +79,13 @@ impl Lint {
         let Judging { judged, drifts } = self.compared(&self.gathered(files, working), working);
         let left: Vec<Drift> = match self.recording {
             Recording::Checked => drifts,
-            Recording::Recorded => drifts.into_iter().filter_map(|drift| drift.settled(files)).collect(),
+            Recording::Recorded => {
+                let unsettled = |drift: Drift| {
+                    let Err(left) = drift.settled(files) else { return None };
+                    Some(left)
+                };
+                drifts.into_iter().filter_map(unsettled).collect()
+            }
         };
         self.ruled(judged, &left, out, err)
     }

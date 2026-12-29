@@ -816,13 +816,13 @@ impl<'tree> UseLeaf<'tree> {
     }
 
     pub(crate) fn binding(&self, module: &str, name: &str) -> Option<String> {
-        match (self.reach, self.path.as_slice()) {
-            (Imported::Everything, [.., held]) if *held == module => Some(name.to_owned()),
-            (Imported::Named, [.., held, last]) if *held == module && *last == name => {
-                Some(self.renamed.map_or_else(|| name.to_owned(), Name::text))
-            }
-            (Imported::Everything | Imported::Named, [..]) => None,
-        }
+        let globbed = match self.reach {
+            Imported::Everything => Some(name.to_owned()),
+            Imported::Named => None,
+        };
+        let sought = [name, module];
+        let ending = globbed.into_iter().chain(self.path.iter().rev().copied().map(Name::text)).take(sought.len());
+        ending.eq(sought).then(|| self.renamed.map_or_else(|| name.to_owned(), Name::text))
     }
 }
 

@@ -2,7 +2,7 @@ use std::io;
 
 use design_ports::Unlisted;
 use json_ports::JsonFailure;
-use machine::Refusal;
+use machine::{Exhausted, Refusal};
 use newtype::Wrapping;
 use timer_ports::Timeout;
 use toml_ports::TomlFailure;
@@ -70,8 +70,8 @@ pub enum Failure {
     Unlisted(#[source] Unlisted),
     #[error("launchctl did not load the launch agent")]
     Unlaunched,
-    #[error("no answer is recorded for the call it made next")]
-    Unanswered,
+    #[error(transparent)]
+    Unanswered(#[from] Exhausted),
     #[error("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to")]
     Uncheckedout,
     #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]

@@ -1,7 +1,7 @@
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answerer, Crew, Driven, Ended, Tape, Unstored};
+use machine::{Answerer, Crew, Driven, Ended, Exhausted, Tape, Unstored};
 use machine_derive::Next;
 use port_core::{Run, Serve};
 use timer_ports::{Now, Pause, Wall};
@@ -92,7 +92,7 @@ impl Cli {
         Cli::answered(self.0.driven(Tape::new(start, answers)))
     }
 
-    fn answered(ended: Option<Result<Answer, Failure>>) -> Answer {
-        Answer::answered(ended.unwrap_or(Err(Failure::Unanswered)))
+    fn answered(ended: Result<Result<Answer, Failure>, Exhausted>) -> Answer {
+        Answer::answered(ended.map_err(Failure::from).flatten())
     }
 }

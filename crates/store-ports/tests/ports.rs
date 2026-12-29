@@ -6,7 +6,7 @@ use newtype::{Checked, Guarded, Newtype};
 use newtype_derive::{Newtype, Spelled};
 use store_ports::{
     Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, FromValue, IntoArgument,
-    Prepared, StoreFailure, StoreLock, Value, Values, Written,
+    Prepared, StoreFailure, StoreLock, Value, Values, Write, Written,
 };
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
@@ -289,7 +289,7 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;
         let mut store = Store::holding(Vec::new());
-        let batches = [Prepared::written(INSERT, held.arguments()), Prepared::written(INSERT, Vec::new())];
+        let batches = [held.arguments(), Vec::new()].map(|row| Write::new(Prepared::written(INSERT, row)));
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
         let asked = [Asked::said(INSERT, held.arguments()), Asked::said(INSERT, Vec::new())];
         assert_eq!(written, Ok(Written::new(2)));

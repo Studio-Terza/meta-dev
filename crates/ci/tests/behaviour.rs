@@ -8,7 +8,7 @@ use ci::Cli;
 use console_ports::{Argument, Complaint, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
-use machine::{Answered, Answerer, Asked};
+use machine::{Answered, Answerer, Asked, Exhausted};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
@@ -100,9 +100,9 @@ mod ports {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &Asked, _now: Wall) -> Option<Answered> {
+    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
         self.asked.borrow_mut().joining(vec![asked.clone()]);
-        self.heard.borrow_mut().next().cloned()
+        self.heard.borrow_mut().next().cloned().ok_or(Exhausted)
     }
 }
 

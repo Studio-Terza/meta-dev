@@ -16,6 +16,6 @@ pub use asked::{
 pub use crew::{Crew, Unstored};
 pub use file_of::{FileOf, Unparsed};
 pub use keyed::{Absent, Edge, Keyed, Patch};
-pub use state::{Answerer, Asking, Boxed, Driven, Ended, State, Step, Tape};
+pub use state::{Answerer, Asking, Boxed, Driven, Ended, Exhausted, State, Step, Tape};
 pub use statement::{Commit, Statement};
 pub use stored::Fetch;

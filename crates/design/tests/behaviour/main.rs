@@ -9,7 +9,7 @@ use test_failure::Failed;
 use console_ports::{Argument, Complaint, Heard, Shown, Variable, Variables};
 use design::{Built, Cli, Failure};
 use file_ports::Location;
-use machine::{Answered, Answerer, Asked};
+use machine::{Answered, Answerer, Asked, Exhausted};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
@@ -63,9 +63,9 @@ struct Home {
 }
 
 impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &Asked, _now: Wall) -> Option<Answered> {
+    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
         self.asked.borrow_mut().joining(vec![asked.clone()]);
-        self.heard.borrow_mut().next().cloned()
+        self.heard.borrow_mut().next().cloned().ok_or(Exhausted)
     }
 }
 

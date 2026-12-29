@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use digest_ports::{Digested, Hex};
-use file_ports::{Bytes, FileFailure, Files, Location, Text};
+use file_ports::{Bytes, FileFailure, Filed, Files, Location, Text};
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use newtype::{Newtype, Wrapping};
@@ -60,20 +60,18 @@ impl fmt::Display for Filing {
 }
 
 impl Filing {
-    fn filed(self, files: &impl Files) -> Option<Drift> {
+    fn filed(self, files: &impl Files) -> Result<Filed, Drift> {
         let made = files.create_directories(&self.directory);
-        match made.and_then(|_made| files.write(&self.path.0, Bytes::from(self.text.read()))) {
-            Ok(_filed) => None,
-            Err(source) => Some(Drift::Unfiled { path: self.shown, source }),
-        }
+        made.and_then(|_made| files.write(&self.path.0, Bytes::from(self.text.read())))
+            .map_err(|source| Drift::Unfiled { path: self.shown, source })
     }
 }
 
 impl Drift {
-    pub fn settled(self, files: &impl Files) -> Option<Drift> {
+    pub fn settled(self, files: &impl Files) -> Result<Filed, Drift> {
         match self {
             Drift::Stale(filing) => filing.filed(files),
-            Drift::Orphan(_) | Drift::Undescribed(_) | Drift::Unrendered(_) | Drift::Unfiled { .. } => Some(self),
+            Drift::Orphan(_) | Drift::Undescribed(_) | Drift::Unrendered(_) | Drift::Unfiled { .. } => Err(self),
         }
     }
 }

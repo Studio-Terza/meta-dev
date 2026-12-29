@@ -13,7 +13,7 @@ use timer_ports::{Deadline, Due, Now, Pause, Wall};
 
 use crate::asked::{Answered, Asked, File, Refusal, Tailed};
 use crate::ignored::Ignored;
-use crate::state::{Answerer, Tape};
+use crate::state::{Answerer, Exhausted, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
@@ -77,7 +77,7 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    pub fn played<E>(&self, run: impl FnOnce(Tape<'_, Self>) -> Option<E>) -> Option<E> {
+    pub fn played<E>(&self, run: impl FnOnce(Tape<'_, Self>) -> E) -> E {
         run(Tape::new(self.clock.ask(Now), self))
     }
 
@@ -161,8 +161,8 @@ where
     F: Files,
     D: Serve<Read<Statement>> + Serve<Write<Commit>>,
 {
-    fn answered(&self, asked: &Asked, now: Wall) -> Option<Answered> {
-        Some(match asked {
+    fn answered(&self, asked: &Asked, now: Wall) -> Result<Answered, Exhausted> {
+        Ok(match asked {
             Asked::All(leaves) => {
                 Answered::All(leaves.iter().map(|leaf| self.heard(leaf, self.clock.ask(Now))).collect())
             }

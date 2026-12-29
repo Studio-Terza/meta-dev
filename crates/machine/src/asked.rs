@@ -254,15 +254,15 @@ impl Answered {
 }
 
 impl Tailed {
-    const CONTINUATION: u8 = 0b1100_0000;
     const FOLLOWER: u8 = 0b1000_0000;
+    const FOLLOWED: u8 = 0b1011_1111;
 
     pub(crate) fn new(bytes: Bytes, quiet: Elapsed) -> Tailed {
         Tailed { bytes, quiet }
     }
 
     pub fn text(&self) -> Result<Text, FromUtf8Error> {
-        let follows = |byte: &u8| byte & Tailed::CONTINUATION == Tailed::FOLLOWER;
+        let follows = |byte: &u8| matches!(byte, Tailed::FOLLOWER..=Tailed::FOLLOWED);
         String::from_utf8(self.bytes.read().iter().copied().skip_while(follows).collect()).map(Text::new)
     }
 

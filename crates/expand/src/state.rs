@@ -57,7 +57,7 @@ impl Expansion for Input<Next> {
                 fn driven<Answers: ::machine::Answerer>(
                     self,
                     tape: ::machine::Tape<'_, Answers>,
-                ) -> ::core::option::Option<#ended> {
+                ) -> ::core::result::Result<#ended, ::machine::Exhausted> {
                     match self { #(#arms,)* }
                 }
             }

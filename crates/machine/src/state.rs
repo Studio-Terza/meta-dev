@@ -17,12 +17,16 @@ pub trait State: Asking {
 pub trait Driven: Sized {
     type Ended;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Option<Self::Ended>;
+    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Result<Self::Ended, Exhausted>;
 }
 
 pub trait Answerer {
-    fn answered(&self, asked: &Asked, now: Wall) -> Option<Answered>;
+    fn answered(&self, asked: &Asked, now: Wall) -> Result<Answered, Exhausted>;
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("no answer is recorded for the call it made next")]
+pub struct Exhausted;
 
 #[derive(Debug)]
 pub struct Tape<'answers, A> {
@@ -42,7 +46,7 @@ pub enum Step<S: Driven<Ended = O>, O> {
 impl<S: Driven<Ended = O>, O> Driven for Step<S, O> {
     type Ended = O;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Option<O> {
+    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Result<O, Exhausted> {
         match self {
             Step::Next(next) => Driven::driven(next, tape),
             Step::Ended(next) => Driven::driven(next, tape),
@@ -56,7 +60,7 @@ impl<'answers, A: Answerer> Tape<'answers, A> {
         Tape { now: start, answers }
     }
 
-    fn played<S: State>(self, state: S) -> Option<<S::Next as Driven>::Ended> {
+    fn played<S: State>(self, state: S) -> Result<<S::Next as Driven>::Ended, Exhausted> {
         let Tape { now, answers } = self;
         let asks = state.asks();
         let first = match asks.asked(now) {
@@ -71,7 +75,7 @@ impl<'answers, A: Answerer> Tape<'answers, A> {
 impl<S: State> Driven for S {
     type Ended = <S::Next as Driven>::Ended;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Option<Self::Ended> {
+    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Result<Self::Ended, Exhausted> {
         tape.played(self)
     }
 }
@@ -95,7 +99,7 @@ impl<D> Boxed<D> {
 impl<D: Driven> Driven for Boxed<D> {
     type Ended = D::Ended;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Option<D::Ended> {
+    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Result<D::Ended, Exhausted> {
         (*self.0).driven(tape)
     }
 }
@@ -103,7 +107,7 @@ impl<D: Driven> Driven for Boxed<D> {
 impl<O> Driven for Ended<O> {
     type Ended = O;
 
-    fn driven<A: Answerer>(self, _tape: Tape<'_, A>) -> Option<O> {
-        Some(self.0)
+    fn driven<A: Answerer>(self, _tape: Tape<'_, A>) -> Result<O, Exhausted> {
+        Ok(self.0)
     }
 }
