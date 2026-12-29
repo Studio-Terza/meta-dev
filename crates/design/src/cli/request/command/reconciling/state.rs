@@ -1,76 +1,34 @@
 use console_ports::Shown;
 use dispatch_ports::Ran;
-use gh_ports::{CommitSha, PullNumber, RunId};
-use git_ports::Checkout;
+use file_ports::Location;
+use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, Open, PullMerge, PullNumber, RunCancel, RunId};
+use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
-use machine::{Driven, Edge, Request, State, Unlock};
+use machine::{Driven, Edge, Request, State, Unlock, Written};
 use machine_derive::Asking;
 use newtype::Newtype;
-use reconcile::{Dispatch, Landed, Merge, Plan, Raised, Removal};
-use timer_ports::Wall;
+use reconcile::Step;
 
-use super::super::super::persistence::Persistence;
-use super::super::emit::Applied;
+use super::super::emit::Patched;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
-    BranchName, Cause, Churned, Complaint, Encoded, Given, InstallStep, Misses, Origin, Place, Queue, Sha,
+    BranchName, Cause, Churned, Complaint, Encoded, Given, InstallStep, Origin, Place, Queue, Raising, Sha,
 };
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Merges {
-    Taken { specs: Option<Place> },
-    Withheld,
+#[derive(Debug)]
+pub struct Escalations {
+    file: Option<Place>,
+    from: Given,
+    missed: Vec<Raising>,
+    churned: Vec<Churned>,
 }
 
 #[derive(Debug)]
-pub enum Escalations {
-    Withheld,
-    Taken(Ledger),
-}
-
-#[derive(Clone, Debug)]
-pub struct Ledger {
-    pub file: Place,
-    pub from: Given,
-}
-
-#[derive(Clone, Debug)]
-pub struct Site {
-    pub scratch: Place,
-    pub workspace: Place,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Heads {
-    pub main: Option<CommitSha>,
-    pub installed: Option<CommitSha>,
-    pub landed: Vec<Landed>,
-    pub checkouts: Vec<Checkout>,
-}
-
-#[derive(Clone, Debug)]
-pub struct Seat {
-    pub origin: Origin,
-    pub now: Wall,
-    pub lock: Place,
-}
-
-#[derive(Debug)]
-pub struct Reconciles<K> {
-    pub origin: Origin,
-    pub now: Wall,
-    pub unlock: Option<Unlock>,
-    pub queue: Queue,
-    pub persistence: Persistence,
-    pub merges: Merges,
-    pub installs: Site,
-    pub escalations: Escalations,
-    pub heads: Heads,
-    pub unmade: Option<Unmade>,
-    pub missed: Vec<Misses>,
-    pub churned: Vec<Churned>,
-    pub then: K,
+pub struct Ending<K> {
+    unlock: Option<Unlock>,
+    unmade: Option<Unmade>,
+    then: K,
 }
 
 #[derive(Debug)]
@@ -95,12 +53,43 @@ pub struct Unmade {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Carried<E, O> {
+struct Carried<E, O> {
     effect: E,
     outcome: O,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Debug)]
+struct Dispatch {
+    pull: PullNumber,
+    branch: Branch,
+}
+
+#[derive(Debug)]
+struct Merge {
+    pull: PullNumber,
+    head: CommitSha,
+}
+
+#[derive(Debug)]
+struct Raised {
+    pull: PullNumber,
+    cause: Cause,
+}
+
+#[derive(Debug)]
+pub(super) struct Removal {
+    pull: PullNumber,
+    checkout: Checkout,
+}
+
+#[derive(Debug)]
+pub(super) struct Decided {
+    open: Open,
+    step: Step,
+    superseded: Vec<RunId>,
+}
+
+#[derive(Debug, Default)]
 pub struct Carrying {
     install: Option<Carried<CommitSha, Made>>,
     cancels: Vec<Carried<RunId, Attempted>>,
@@ -196,12 +185,37 @@ impl Outcome for Made {
     const REFUSED: Made = Made::Refused;
 }
 
-impl<E, O: Outcome> Carried<E, O> {
-    fn planned(effect: E, outcome: O) -> Carried<E, O> {
-        Carried { effect, outcome }
+impl Escalations {
+    pub(super) fn new(file: Option<Place>, from: Given) -> Escalations {
+        Escalations { file, from, missed: Vec::new(), churned: Vec::new() }
     }
 
-    fn all(effects: Vec<E>, outcome: O) -> Vec<Carried<E, O>> {
+    pub(super) fn queued(&self) -> Queued {
+        self.file.as_ref().map_or(Queued::Withheld, |_file| Queued::Planned)
+    }
+
+    pub(super) fn missing(self, fresh: Vec<Raising>) -> Escalations {
+        Escalations { missed: self.missed.into_iter().chain(fresh).collect(), ..self }
+    }
+
+    pub(super) fn churning(self, fresh: Vec<Churned>) -> Escalations {
+        Escalations { churned: self.churned.into_iter().chain(fresh).collect(), ..self }
+    }
+
+    pub(super) fn settled(self) -> Escalations {
+        Escalations::new(self.file, self.from)
+    }
+
+    pub(super) fn raising(&self, queue: &Queue, planned: &Carrying) -> Option<Patched> {
+        let file = self.file.clone()?;
+        let raised: Vec<Raising> = planned.raised().chain(self.missed.iter().cloned()).collect();
+        let quiet = raised.is_empty() && self.churned.is_empty();
+        (!quiet).then(|| Patched::new(file, queue.raising(raised, &self.churned, &self.from)))
+    }
+}
+
+impl<E, O: Outcome> Carried<E, O> {
+    fn all(effects: impl IntoIterator<Item = E>, outcome: O) -> Vec<Carried<E, O>> {
         effects.into_iter().map(|effect| Carried { effect, outcome }).collect()
     }
 
@@ -235,24 +249,56 @@ impl<E, O: Outcome> Carried<E, O> {
     }
 }
 
+impl Removal {
+    pub(super) fn new(pull: PullNumber, checkout: Checkout) -> Removal {
+        Removal { pull, checkout }
+    }
+}
+
+impl Decided {
+    pub(super) fn new(open: Open, step: Step, superseded: Vec<RunId>) -> Decided {
+        Decided { open, step, superseded }
+    }
+
+    fn raised(&self) -> Option<Raised> {
+        match self.step {
+            Step::Escalate(cause) => Some(Raised { pull: self.open.number(), cause: Cause::from(cause) }),
+            Step::Wait | Step::Update | Step::Dispatch | Step::Merge => None,
+        }
+    }
+}
+
+impl From<&Open> for Dispatch {
+    fn from(open: &Open) -> Dispatch {
+        Dispatch { pull: open.number(), branch: open.branch().clone() }
+    }
+}
+
+impl From<&Open> for Merge {
+    fn from(open: &Open) -> Merge {
+        Merge { pull: open.number(), head: open.head() }
+    }
+}
+
 impl Carrying {
-    pub(super) fn new(plan: Plan, merges: &Merges, escalations: &Escalations) -> Carrying {
-        let landing = match merges {
-            Merges::Taken { .. } => Merged::Planned,
-            Merges::Withheld => Merged::Withheld,
-        };
-        let ledger = match escalations {
-            Escalations::Taken(_) => Queued::Planned,
-            Escalations::Withheld => Queued::Withheld,
-        };
+    pub(super) fn new(install: Option<CommitSha>, removals: impl IntoIterator<Item = Removal>) -> Carrying {
         Carrying {
-            install: plan.install.map(|head| Carried::planned(head, Made::Planned)),
-            cancels: Carried::all(plan.cancels, Attempted::Planned),
-            updates: Carried::all(plan.updates, Attempted::Planned),
-            dispatches: Carried::all(plan.dispatches, Attempted::Planned),
-            escalations: Carried::all(plan.escalations, ledger),
-            merges: Carried::all(plan.merges, landing),
-            removals: Carried::all(plan.removals, Made::Planned),
+            install: install.map(|effect| Carried { effect, outcome: Made::Planned }),
+            removals: Carried::all(removals, Made::Planned),
+            ..Carrying::default()
+        }
+    }
+
+    pub(super) fn decided(self, decided: &[Decided], merging: Merged, queuing: Queued) -> Carrying {
+        let on = |step: Step| decided.iter().filter(move |each| each.step == step).map(|each| &each.open);
+        let superseded = decided.iter().flat_map(|each| each.superseded.iter().copied());
+        Carrying {
+            cancels: Carried::all(superseded, Attempted::Planned),
+            updates: Carried::all(on(Step::Update).map(Open::number), Attempted::Planned),
+            dispatches: Carried::all(on(Step::Dispatch).map(Dispatch::from), Attempted::Planned),
+            merges: Carried::all(on(Step::Merge).map(Merge::from), merging),
+            escalations: Carried::all(decided.iter().filter_map(Decided::raised), queuing),
+            ..self
         }
     }
 
@@ -260,28 +306,40 @@ impl Carrying {
         self.install.as_ref().filter(|install| install.outcome == Made::Planned).map(|install| install.effect)
     }
 
-    pub(super) fn cancels(&self) -> impl Iterator<Item = &RunId> {
-        Carried::pending(&self.cancels)
+    pub(super) fn cancels(&self, origin: &Origin) -> Vec<RunCancel> {
+        Carried::pending(&self.cancels).map(|run| origin.cancelling(*run)).collect()
     }
 
-    pub(super) fn updates(&self) -> impl Iterator<Item = &PullNumber> {
-        Carried::pending(&self.updates)
+    pub(super) fn updates(&self, origin: &Origin) -> Vec<BranchUpdate> {
+        Carried::pending(&self.updates).map(|pull| origin.updating(*pull)).collect()
     }
 
-    pub(super) fn dispatches(&self) -> impl Iterator<Item = &Dispatch> {
-        Carried::pending(&self.dispatches)
+    pub(super) fn dispatches(&self, origin: &Origin) -> Vec<MutantsDispatch> {
+        let pending = Carried::pending(&self.dispatches);
+        pending.map(|dispatch| origin.dispatching(dispatch.branch.clone(), dispatch.pull)).collect()
     }
 
-    pub(super) fn escalations(&self) -> impl Iterator<Item = &Raised> {
-        Carried::pending(&self.escalations)
+    pub(super) fn merges(&self, origin: &Origin) -> Vec<PullMerge> {
+        Carried::pending(&self.merges).map(|merge| origin.merging(merge.pull, merge.head)).collect()
     }
 
-    pub(super) fn merges(&self) -> impl Iterator<Item = &Merge> {
-        Carried::pending(&self.merges)
+    pub(super) fn merging(&self) -> Vec<PullNumber> {
+        Carried::pending(&self.merges).map(|merge| merge.pull).collect()
     }
 
-    pub(super) fn removals(&self) -> impl Iterator<Item = &Removal> {
-        Carried::pending(&self.removals)
+    pub(super) fn removals(&self) -> Vec<WorktreeRemove> {
+        Carried::pending(&self.removals).map(|removal| removal.checkout.removal()).collect()
+    }
+
+    pub(super) fn deletions(&self, origin: &Origin, removed: &[Option<Ran>]) -> Vec<BranchDelete> {
+        let gone = Carried::pending(&self.removals)
+            .zip(removed)
+            .filter(|(_removal, ran)| ran.as_ref().and_then(Ran::succeeded).is_some());
+        gone.map(|(removal, _ran)| origin.deleting(&removal.checkout)).collect()
+    }
+
+    fn raised(&self) -> impl Iterator<Item = Raising> {
+        Carried::pending(&self.escalations).map(|raised| Raising::new(raised.pull, raised.cause.clone()))
     }
 
     pub(super) fn heard(self, heard: Heard) -> Carrying {
@@ -299,9 +357,9 @@ impl Carrying {
         }
     }
 
-    pub(super) fn queued(self, applied: Applied) -> Carrying {
-        let outcome = match applied.queued {
-            Ok(()) => Queued::Done,
+    pub(super) fn queued(self, queued: &Result<Written, Failure>) -> Carrying {
+        let outcome = match queued {
+            Ok(Written) => Queued::Done,
             Err(_unqueued) => Queued::Refused,
         };
         Carrying { escalations: Carried::settled(self.escalations, outcome), ..self }
@@ -337,7 +395,7 @@ impl Carrying {
         });
         let escalations = self.escalations.iter().map(|carried| Told::Escalate {
             pull: carried.effect.pull,
-            cause: Cause::from(carried.effect.cause),
+            cause: carried.effect.cause.clone(),
             carried: carried.outcome,
         });
         let merges = self.merges.iter().map(|carried| Told::Merge {
@@ -347,7 +405,7 @@ impl Carrying {
         });
         let removals = self.removals.iter().map(|carried| Told::Remove {
             pull: carried.effect.pull,
-            checkout: Given::new(carried.effect.checkout.clone()),
+            checkout: Given::new(Location::from(carried.effect.checkout.to_string())),
             carried: carried.outcome,
         });
         install
@@ -396,12 +454,24 @@ where
     }
 }
 
-impl<K: Edge<Result<Reconciled, Failure>>> Reconciles<K>
+impl<K: Edge<Result<Reconciled, Failure>>> Ending<K>
 where
     K::Next: Driven,
 {
+    pub(super) fn new(then: K) -> Ending<K> {
+        Ending { unlock: None, unmade: None, then }
+    }
+
+    pub(super) fn locked(self, unlock: Option<Unlock>) -> Ending<K> {
+        Ending { unlock, ..self }
+    }
+
+    pub(super) fn unread(self, unmade: Option<Unmade>) -> Ending<K> {
+        Ending { unmade, ..self }
+    }
+
     pub(super) fn ended(self, reconciled: Result<Carrying, Failure>) -> Unlocking<K> {
-        let Reconciles { unlock, unmade, then, .. } = self;
+        let Ending { unlock, unmade, then } = self;
         Unlocking { unlock, reconciled: reconciled.map(|carrying| Reconciled { carrying, unmade }), then }
     }
 
@@ -409,12 +479,16 @@ where
         self.then.take(Ok(Reconciled { carrying: Carrying::default(), unmade: None }))
     }
 
+    pub(super) fn failed(self, failure: Failure) -> K::Next {
+        self.then.take(Err(failure))
+    }
+
     pub(super) fn installed(self, planned: Carrying, made: Result<Installed, Unmade>) -> Unlocking<K> {
         let (outcome, unmade) = match made {
             Ok(Installed) => (Made::Done, None),
             Err(failed) => (Made::Refused, Some(failed)),
         };
-        Reconciles { unmade, ..self }.ended(Ok(planned.installed(outcome)))
+        self.unread(unmade).ended(Ok(planned.installed(outcome)))
     }
 }
 

@@ -1,28 +1,29 @@
 use cargo_ports::Install;
-use design_ports::HookInstall;
+use design_ports::{HookInstall, InstalledHead};
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
-use machine::{Both, Boxed, Driven, Edge, Make, Request, State};
+use machine::{Boxed, Driven, Edge, Make, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 
-use super::Queuing;
-use super::state::{Carrying, Installed, Reconciled, Reconciles, Site, Unlocking, Unmade};
+use super::state::{Carrying, Installed, Reconciled, Unlocking, Unmade};
+use super::{Queuing, Reconciles};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Complaint, Given, InstallStep, Place};
+use crate::cli::request::{Complaint, Given, Ground, InstallStep, Kept, Place};
 
 #[derive(Debug)]
-pub struct Installer;
+pub struct Site {
+    scratch: Place,
+    workspace: Place,
+}
 
 #[derive(Debug)]
 pub struct Steps<K> {
     reconciles: Reconciles<K>,
     planned: Carrying,
     head: CommitSha,
-    checkout: Place,
-    workspace: Place,
 }
 
 #[derive(Next, Debug)]
@@ -52,8 +53,28 @@ where
     Hooking(Boxed<Hooking<K>>),
 }
 
-impl Installer {
+impl Site {
     const PACKAGE: &'static str = "crates/lint";
+
+    pub fn new(ground: &Ground) -> Site {
+        Site { scratch: ground.kept(Kept::Agents), workspace: ground.workspace().clone() }
+    }
+
+    pub fn installed(&self) -> InstalledHead {
+        InstalledHead::new(self.workspace.inner().clone())
+    }
+
+    fn checkout(&self, head: CommitSha) -> Place {
+        self.scratch.joined(&Given::new(Location::from(format!("install-{head}"))))
+    }
+
+    fn built(&self, head: CommitSha) -> Install {
+        Install::new(Location::from(Site::PACKAGE), head, self.checkout(head).inner().clone())
+    }
+
+    fn hooks(&self) -> HookInstall {
+        HookInstall::new(self.workspace.inner().clone())
+    }
 
     fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Printed, Unmade> {
         match ran {
@@ -75,10 +96,11 @@ where
 
     fn take(self, head: CommitSha) -> Begun<K> {
         let Queuing { reconciles, planned } = self;
-        let Site { scratch, workspace } = reconciles.installs.clone();
-        let checkout = scratch.joined(&Given::new(Location::from(format!("install-{head}"))));
-        let fetch = Fetch { directory: reconciles.origin.checkout.inner().clone() };
-        Begun { scratch: Make(scratch.file()), fetch, steps: Steps { reconciles, planned, head, checkout, workspace } }
+        Begun {
+            scratch: Make::new(reconciles.site.scratch.file()),
+            fetch: reconciles.origin.fetch(),
+            steps: Steps { reconciles, planned, head },
+        }
     }
 }
 
@@ -86,12 +108,12 @@ impl<K: Edge<Result<Reconciled, Failure>>> Steps<K>
 where
     K::Next: Driven,
 {
-    fn failed(self, unmade: Unmade) -> Boxed<Unlocking<K>> {
-        Boxed::new(self.reconciles.installed(self.planned, Err(unmade)))
+    fn ended(self, made: Result<Installed, Unmade>) -> Unlocking<K> {
+        self.reconciles.ending.installed(self.planned, made)
     }
 
-    fn repository(&self) -> Location {
-        self.reconciles.origin.checkout.inner().clone()
+    fn failed(self, unmade: Unmade) -> Boxed<Unlocking<K>> {
+        Boxed::new(self.ended(Err(unmade)))
     }
 }
 
@@ -154,12 +176,12 @@ where
 {
     type Next = Fetched<K>;
 
-    fn next(self, Both(made, fetched): <Self::Asks as Request>::Answer) -> Fetched<K> {
+    fn next(self, BegunAsks { scratch: made, fetch: fetched }: <Self::Asks as Request>::Answer) -> Fetched<K> {
         let steps = self.steps;
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
-        match ready.and_then(|_made| Installer::ran(fetched, InstallStep::Fetch)) {
+        match ready.and_then(|_made| Site::ran(fetched, InstallStep::Fetch)) {
             Ok(_printed) => {
-                let add = WorktreeAdd { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
+                let add = steps.reconciles.origin.adding(&steps.reconciles.site.checkout(steps.head));
                 Fetched::Adding(Boxed::new(Adding { add, steps }))
             }
             Err(unmade) => Fetched::Done(steps.failed(unmade)),
@@ -175,10 +197,9 @@ where
 
     fn next(self, added: <Self::Asks as Request>::Answer) -> Added<K> {
         let steps = self.steps;
-        match Installer::ran(added, InstallStep::Checkout) {
+        match Site::ran(added, InstallStep::Checkout) {
             Ok(_printed) => {
-                let package = Location::from(Installer::PACKAGE);
-                let install = Install { package, head: steps.head, directory: steps.checkout.inner().clone() };
+                let install = steps.reconciles.site.built(steps.head);
                 Added::Building(Boxed::new(Building { install, steps }))
             }
             Err(unmade) => Added::Done(steps.failed(unmade)),
@@ -194,9 +215,8 @@ where
 
     fn next(self, built: <Self::Asks as Request>::Answer) -> Cleaning<K> {
         let steps = self.steps;
-        let removal =
-            WorktreeRemove::Forced { checkout: steps.checkout.inner().clone(), directory: steps.repository() };
-        Cleaning { removal, built: Installer::ran(built, InstallStep::Build), steps }
+        let removal = steps.reconciles.origin.removing(&steps.reconciles.site.checkout(steps.head));
+        Cleaning { removal, built: Site::ran(built, InstallStep::Build), steps }
     }
 }
 
@@ -208,9 +228,9 @@ where
 
     fn next(self, removed: <Self::Asks as Request>::Answer) -> Cleaned<K> {
         let Cleaning { built, steps, .. } = self;
-        match built.and(Installer::ran(removed, InstallStep::Unchecked)) {
+        match built.and(Site::ran(removed, InstallStep::Unchecked)) {
             Ok(_printed) => {
-                let hooks = HookInstall { directory: steps.workspace.inner().clone() };
+                let hooks = steps.reconciles.site.hooks();
                 Cleaned::Hooking(Boxed::new(Hooking { hooks, steps }))
             }
             Err(unmade) => Cleaned::Done(steps.failed(unmade)),
@@ -225,8 +245,6 @@ where
     type Next = Unlocking<K>;
 
     fn next(self, hooked: <Self::Asks as Request>::Answer) -> Unlocking<K> {
-        let steps = self.steps;
-        let made = Installer::ran(hooked, InstallStep::Hooks).map(|_printed| Installed);
-        steps.reconciles.installed(steps.planned, made)
+        self.steps.ended(Site::ran(hooked, InstallStep::Hooks).map(|_printed| Installed))
     }
 }

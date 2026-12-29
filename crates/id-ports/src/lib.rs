@@ -13,7 +13,14 @@ use newtype_derive::{Display, Newtype};
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "id", words("-u"), timeout = 60, answer = heard(Uid))]
 pub struct UserId {
-    pub directory: Location,
+    directory: Location,
+}
+
+impl UserId {
+    #[must_use]
+    pub fn new(directory: Location) -> UserId {
+        UserId { directory }
+    }
 }
 
 #[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]

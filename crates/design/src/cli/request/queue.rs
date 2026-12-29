@@ -5,18 +5,17 @@ use file_ports::{Kind, Location, Text};
 use gh_ports::{Listed, Open as OpenPull, PullNumber, PullState, Workflow};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Absent, Edge, Keyed, Patch, Refusal};
+use machine::{Absent, Edge, Keyed, Patch, Refusal, Written};
 use machine_derive::{Edge, Keyed, Patch};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
-use reconcile::Raised;
+use reconcile::Step;
 use toml_ports::Toml;
 
-use super::bars::Misses;
 pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
-use super::place::Given;
+use super::place::{Given, Place};
 use super::spec::{Entry, Lane, Missed, Spec};
 use super::words::Line;
 use crate::cli::failure::Failure;
@@ -144,8 +143,14 @@ pub(crate) struct Churn {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Churned {
-    pub pull: PullNumber,
-    pub area: Detail,
+    pull: PullNumber,
+    area: Detail,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Raising {
+    at: Target,
+    cause: Cause,
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -217,29 +222,19 @@ impl Queue {
         Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
     }
 
-    pub fn raising(&self, raised: &[Raised], missed: &[Misses], churned: &[Churned], from: &Given) -> QueuePatch {
-        let fresh = raised.iter().map(|each| Raising { at: Target::Pull(each.pull), cause: Cause::from(each.cause) });
-        let barred = missed
-            .iter()
-            .map(|misses| Raising { at: Target::Pull(misses.pull), cause: Cause::Missed(misses.missed.clone()) });
+    pub fn locked(locked: Result<Written, Refusal>, read: Result<Text, Refusal>) -> Result<Queue, Failure> {
+        locked.map_err(Failure::Unqueued).and_then(|_locked| Queue::heard(read))
+    }
+
+    pub fn raising(&self, raised: Vec<Raising>, churned: &[Churned], from: &Given) -> QueuePatch {
         let escalating = Escalating { queue: self.clone(), from };
-        let escalated = Walk::stepped(escalating, fresh.chain(barred)).queue;
+        let escalated = Walk::stepped(escalating, raised).queue;
         let churning = Churning { queue: escalated, from };
         Queue::between(self, &Walk::stepped(churning, churned.iter().cloned()).queue)
     }
 
     pub fn awaiting(&self, detail: &Detail) -> Option<&Detail> {
         self.specs.get_key_value(detail).map(|(awaited, _spec)| awaited)
-    }
-
-    pub fn raised(&self) -> Vec<PullNumber> {
-        self.escalations
-            .keys()
-            .filter_map(|scope| match scope {
-                Scope::Target(Target::Pull(pull)) => Some(*pull),
-                Scope::Target(Target::Branch(_)) | Scope::Question(_) | Scope::Churn(_) | Scope::Directory(_) => None,
-            })
-            .collect()
     }
 
     pub fn directories(&self) -> Vec<Given> {
@@ -249,9 +244,8 @@ impl Queue {
         directories.into_iter().collect()
     }
 
-    pub fn specs(&self, folder: &Given) -> Vec<Given> {
-        let files: BTreeSet<Given> = self.specs.keys().map(|cited| folder.spec(cited.project())).collect();
-        files.into_iter().collect()
+    pub fn specs(&self, folder: &Place) -> BTreeSet<Place> {
+        self.specs.keys().map(|cited| folder.joined(&Given::default().spec(cited.project()))).collect()
     }
 
     pub fn open(&self) -> Option<&Queue> {
@@ -291,12 +285,15 @@ impl Queue {
         closing.closed(queue)
     }
 
-    pub fn holding(&self, open: &OpenPull) -> Option<PullNumber> {
+    pub fn allowed(&self, open: &OpenPull, step: Step) -> Step {
         let asked = |detail: Detail| {
             let question = Cause::Blocker(Blocker::Question(detail));
             self.escalations.values().any(|escalated| escalated.cause == question)
         };
-        open.cites().details().cloned().any(asked).then_some(open.number())
+        let held = open.cites().details().cloned().any(asked);
+        let raised = self.escalations.contains_key(&Scope::Target(Target::Pull(open.number())));
+        let answered = if held { step.held() } else { step };
+        if raised { answered.raised() } else { answered }
     }
 
     #[must_use]
@@ -420,6 +417,18 @@ impl Churn {
     const DISCUSSED: usize = 2;
 }
 
+impl Churned {
+    pub fn new(pull: PullNumber, area: Detail) -> Churned {
+        Churned { pull, area }
+    }
+}
+
+impl Raising {
+    pub fn new(pull: PullNumber, cause: Cause) -> Raising {
+        Raising { at: Target::Pull(pull), cause }
+    }
+}
+
 #[derive(Debug)]
 struct Churning<'given> {
     queue: Queue,
@@ -443,12 +452,6 @@ struct Clearing<State, Keys> {
 struct Escalating<'given> {
     queue: Queue,
     from: &'given Given,
-}
-
-#[derive(Debug)]
-struct Raising {
-    at: Target,
-    cause: Cause,
 }
 
 #[derive(Debug)]

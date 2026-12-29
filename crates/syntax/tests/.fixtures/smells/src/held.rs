@@ -1,3 +1,3 @@
 pub trait Shape {}
 
-pub struct Held(pub Vec<Box<dyn Shape>>);
+pub struct Held(Vec<Box<dyn Shape>>);

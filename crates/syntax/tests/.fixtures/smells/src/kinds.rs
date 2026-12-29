@@ -23,8 +23,8 @@ pub static COUNT: u8 = 0;
 pub type Alias = u8;
 
 pub union Both {
-    pub narrow: u8,
-    pub wide: u16,
+    narrow: u8,
+    wide: u16,
 }
 
 pub struct Plainer;

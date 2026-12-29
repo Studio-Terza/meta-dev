@@ -11,15 +11,15 @@ use file_ports::{Location, Naming, Text};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
-use json_ports::Json;
 use logos::Logos;
-use machine::{Both, Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
+use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, Request, State, Write};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
 use transcript_ports::{Body, Uuid};
 
-use super::super::{Given, Ground, Homed, Kept, Line, Place};
+use super::super::{Given, Ground, Homed, Line, Place};
+use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
 use crate::cli::failure::Failure;
@@ -31,8 +31,7 @@ pub struct Remember;
 
 #[derive(Debug)]
 pub struct Spots {
-    scratch: Place,
-    tree: Place,
+    plot: Plot,
     folder: Place,
 }
 
@@ -184,14 +183,13 @@ impl Edge<&Ground> for Remember {
     type Next = Gathering;
 
     fn take(self, ground: &Ground) -> Gathering {
-        let scratch = ground.kept(Kept::Agents);
-        let folder = ground.homed(Homed::Memory);
+        let (plot, folder) = (Plot::live(ground), ground.homed(Homed::Memory));
         Gathering {
-            owners: Fetch(OwnerHistory),
-            planted: Read(ground.kept(Kept::Tree).file()),
-            listed: List(folder.file()),
-            made: Make(scratch.file()),
-            spots: Spots { scratch, tree: ground.kept(Kept::Tree), folder },
+            owners: Fetch::new(OwnerHistory),
+            planted: plot.read(),
+            listed: List::new(folder.file()),
+            made: plot.make(),
+            spots: Spots { plot, folder },
         }
     }
 }
@@ -239,7 +237,7 @@ pub struct Writing {
 impl State for Gathering {
     type Next = Remembering;
 
-    fn next(self, Both(owners, Both(planted, Both(listed, made))): <Self::Asks as Request>::Answer) -> Remembering {
+    fn next(self, GatheringAsks { owners, planted, listed, made }: <Self::Asks as Request>::Answer) -> Remembering {
         let spots = self.spots;
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
@@ -248,14 +246,14 @@ impl State for Gathering {
                         .into_iter()
                         .filter_map(|file| Remember::remembered(&file).map(|named| (file, named)))
                         .collect();
-                    let reads = kept.iter().map(|(file, _named)| Read(file.clone())).collect();
+                    let reads = kept.iter().map(|(file, _named)| Read::new(file.clone())).collect();
                     let names = kept.into_iter().map(|(_file, named)| named).collect();
                     Remembering::Reading(Reading { reads, names, tree, history, spots })
                 }
-                None => Remembering::Ended(Ended(Err(Failure::Unrooted))),
+                None => Remembering::Ended(Ended::new(Err(Failure::Unrooted))),
             },
             (Err(refused), _, _) | (_, Err(refused), _) | (_, _, Err(refused)) => {
-                Remembering::Ended(Ended(Err(Failure::Refused(refused))))
+                Remembering::Ended(Ended::new(Err(Failure::Refused(refused))))
             }
         }
     }
@@ -283,7 +281,7 @@ impl State for Reading {
                     .collect();
                 Held { tree, history, recalled, spots }.unfiled()
             }
-            Err(refused) => Remembering::Ended(Ended(Err(Failure::Refused(refused)))),
+            Err(refused) => Remembering::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
@@ -305,7 +303,7 @@ impl Held {
         });
         match unfiled.first() {
             Some(_first) => {
-                let attaching = self.tree.attaching(&unfiled, &self.spots.scratch);
+                let attaching = self.tree.attaching(&unfiled, &self.spots.plot);
                 Remembering::Filing(Filing { attaching, unfiled, held: self })
             }
             None => self.written(None),
@@ -328,9 +326,8 @@ impl Held {
         let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
         let shown = Shown::said(told);
         let place = self.spots.folder.joined(&Given::new(Location::from(Remember::INDEX)));
-        let json = grown.and_then(|planted| Json::Compact.written(planted).ignoring(Ignored::Ungrafted));
-        let rewrite = json.map(|written| Write(self.spots.tree.file(), Text::new(written)));
-        Remembering::Writing(Writing { index: Write(place.file(), Text::new(listed)), grown: rewrite, shown })
+        let rewrite = grown.and_then(|planted| self.spots.plot.written(planted).ignoring(Ignored::Ungrafted));
+        Remembering::Writing(Writing { index: Write::new(place.file(), Text::new(listed)), grown: rewrite, shown })
     }
 }
 
@@ -347,10 +344,10 @@ impl State for Filing {
 impl State for Writing {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, Both(index, grown): <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, WritingAsks { index, grown }: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
         let shown = self.shown;
         let written = index.and_then(|_index| grown.transpose()).map_err(Failure::Refused);
-        Ended(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))
+        Ended::new(written.map(|_written| Uttered::new(shown, Ok(Outcome::Remembered))))
     }
 }
 

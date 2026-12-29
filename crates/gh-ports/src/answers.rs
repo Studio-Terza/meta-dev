@@ -6,9 +6,7 @@ use git_ports::{Branch, CommitSha};
 use grammar::{Grammar, Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
-use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
-use timer_ports::Wall;
 
 use crate::names::{CheckName, PullNumber, RunId};
 
@@ -53,11 +51,6 @@ pub enum PullState {
 }
 
 #[derive(Debug, serde::Deserialize)]
-pub struct Opened {
-    number: NonZeroU32,
-}
-
-#[derive(Debug, serde::Deserialize)]
 pub struct Listed {
     number: PullNumber,
     state: PullState,
@@ -74,8 +67,6 @@ pub struct Closed {
     branch: HeadName,
     #[serde(rename = "headRefOid")]
     head: CommitSha,
-    #[serde(rename = "mergedAt")]
-    merged: Option<Wall>,
 }
 
 #[derive(Clone, Debug, serde::Deserialize)]
@@ -103,8 +94,6 @@ pub struct Workflowed {
     attempt: NonZeroU32,
     status: Progress,
     conclusion: Conclusion,
-    #[serde(rename = "updatedAt")]
-    updated: Wall,
 }
 
 #[derive(
@@ -155,7 +144,7 @@ pub struct Described {
     body: PullBody,
 }
 
-#[derive(Newtype, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Newtype, Display, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct PullBody(String);
 
@@ -333,13 +322,6 @@ impl Head {
     }
 }
 
-impl Opened {
-    #[must_use]
-    pub fn pull(self) -> PullNumber {
-        PullNumber::new(self.number)
-    }
-}
-
 impl Listed {
     #[must_use]
     pub fn number(&self) -> PullNumber {
@@ -409,11 +391,6 @@ impl Closed {
     pub fn head(&self) -> CommitSha {
         self.head
     }
-
-    #[must_use]
-    pub fn merged(&self) -> Option<Wall> {
-        self.merged
-    }
 }
 
 impl Workflowed {
@@ -440,11 +417,6 @@ impl Workflowed {
     #[must_use]
     pub fn attempt(&self) -> NonZeroU32 {
         self.attempt
-    }
-
-    #[must_use]
-    pub fn updated(&self) -> Wall {
-        self.updated
     }
 
     #[must_use]

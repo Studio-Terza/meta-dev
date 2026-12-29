@@ -33,7 +33,7 @@ impl Reading {
 }
 
 pub struct Marked {
-    pub seen: Option<()>,
+    seen: Option<()>,
 }
 
 impl PartialEq for Switch {

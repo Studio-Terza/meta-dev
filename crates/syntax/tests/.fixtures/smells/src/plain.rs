@@ -1,1 +1,1 @@
-pub struct Plain(pub u8);
+pub struct Plain(u8);

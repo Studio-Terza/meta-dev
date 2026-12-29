@@ -9,7 +9,7 @@ use console_ports::{Argument, Environment, Heard, Shown};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
-use machine::{Answered, Answerer, Commit, Crew, Played, Statement, Tape};
+use machine::{Answerer, Commit, Crew, Statement, Tape};
 use newtype::Wrapping;
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
@@ -78,30 +78,24 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
         let console = run.port(agents.console);
-        let uttered = match self.invoked(arguments, clock.ask(Now)) {
-            Ok(invoked) => {
-                let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).inner().clone());
-                let store = run.port(opened);
-                let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
-                Invoked::uttered(crew.played(|tape| invoked.played(tape)))
-            }
-            Err(failure) => Uttered::silent(Err(failure)),
-        };
-        uttered.settled(run.finish())
+        let played = self.invoked(arguments, clock.ask(Now)).and_then(|invoked| {
+            let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store).inner().clone());
+            let store = run.port(opened);
+            let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
+            crew.played(|tape| invoked.played(tape))
+        });
+        Invoked::uttered(played).settled(run.finish())
     }
 
     pub fn recorded(
         &self,
         arguments: impl Iterator<Item = Argument>,
         start: Wall,
-        answers: &[Answered],
+        answers: &impl Answerer,
     ) -> Uttered<Settled> {
         let run = Run::root();
-        let uttered = match self.invoked(arguments, start) {
-            Ok(invoked) => Invoked::uttered(invoked.played(Tape::new(start, answers))),
-            Err(failure) => Uttered::silent(Err(failure)),
-        };
-        uttered.settled(run.finish())
+        let played = self.invoked(arguments, start).and_then(|invoked| invoked.played(Tape::new(start, answers)));
+        Invoked::uttered(played).settled(run.finish())
     }
 
     fn invoked(&self, arguments: impl Iterator<Item = Argument>, now: Wall) -> Result<Invoked, Failure> {
@@ -113,18 +107,15 @@ impl<'environment, E: Environment> Cli<'environment, E> {
 }
 
 impl Invoked {
-    fn played<A: Answerer>(&self, tape: Tape<A>) -> Played<Result<Uttered, Failure>> {
+    fn played<A: Answerer>(&self, tape: Tape<'_, A>) -> Result<Uttered, Failure> {
         let Invoked { request, ground, heard, built } = self;
         request.command().written(heard.as_ref(), ground, *built, tape)
     }
 
-    fn uttered(played: Played<Result<Uttered, Failure>>) -> Uttered {
-        let Played { asked, ended } = played;
-        let uttered = match ended {
-            Some(Ok(uttered)) => uttered,
-            Some(Err(failure)) => Uttered::silent(Err(failure)),
-            None => Uttered::silent(Err(Failure::Unanswered)),
-        };
-        uttered.asking(asked)
+    fn uttered(played: Result<Uttered, Failure>) -> Uttered {
+        match played {
+            Ok(uttered) => uttered,
+            Err(failure) => Uttered::silent(Err(failure)),
+        }
     }
 }

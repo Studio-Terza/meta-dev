@@ -11,8 +11,8 @@ use crate::hooks::{Descent, Expanded, Hooks, Node, nodes};
 use crate::lint::{Fact, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
-    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, ProcessStarters, PublicApiTests, QueryFacts,
-    StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TypeShape, VecOutParams,
+    NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, PrivateFields, ProcessStarters, PublicApiTests,
+    QueryFacts, StoreQueries, TargetOptouts, TestOnlyFacts, TestPaths, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -99,6 +99,12 @@ impl<'file> Walker<'file> {
     }
 }
 
+impl Facts {
+    pub(crate) fn asked(&mut self) -> QueryFacts {
+        self.store_queries.asked()
+    }
+}
+
 macro_rules! dispatched {
     (entered $lineup:expr, [$($lint:ident: $kind:ty => $fact:ty),* $(,)?],
         $read:ident $hook:ident, $depth:expr, $node:expr) => {
@@ -141,8 +147,8 @@ macro_rules! lineup {
         pipeline::measured! {
             #[derive(Debug)]
             pub(crate) struct Facts {
-                $(pub $lint: $fact,)*
-                $(pub $report: $gathered,)*
+                $($lint: $fact,)*
+                $($report: $gathered,)*
             }
         }
 
@@ -278,6 +284,7 @@ nodes!(walker {
         process_starters: ProcessStarters => Findings,
         bare_values: BareValues<'file> => Findings,
         no_dyn: NoDyn => Findings,
+        private_fields: PrivateFields => Findings,
         derives_only: DerivesOnly => Findings,
         derived_tables: DerivedTables => Findings,
         hidden_types: HiddenTypes => Findings,

@@ -6,8 +6,7 @@ use invariants::Ignoring;
 
 use crate::ignored::Ignored;
 use crate::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Removed, Size, Stamps,
-    Text, Trailing,
+    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Removed, Size, Stamps, Text,
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,10 +31,8 @@ impl Files for Disk {
         Ok(Bytes::new(bytes))
     }
 
-    fn tail(&self, path: &Location, length: u64) -> Result<Trailing, FileFailure> {
-        let metadata = fs::metadata(path)?;
-        let stamps = Stamps::new(metadata.created()?, metadata.modified()?);
-        Ok(Trailing { bytes: self.read_from(path, metadata.len().saturating_sub(length))?, stamps })
+    fn tail(&self, path: &Location, length: u64) -> Result<Bytes, FileFailure> {
+        self.read_from(path, fs::metadata(path)?.len().saturating_sub(length))
     }
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {

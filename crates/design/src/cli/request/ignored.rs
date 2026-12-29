@@ -19,8 +19,6 @@ invariants::ignored! {
         Unsliced => "a wait's slice is clamped to a minute, so it always fits a pause",
         Unsaid => "a progress line that cannot be written is lost, and the wait goes on to its deadline",
         Unplain => "a command that is not plain shell was refused before it ran, so it merged or pushed nothing to follow",
-        Unnumbered => "a gh pr merge whose pull request is not a number names no pull request, so its release is skipped",
-        Unowned => "a gh pr merge whose -R is not owner/name names no repository, so the merge gate refuses it",
         Unfollowed => "open pull requests that cannot be listed are not updated after a merge; the next reconcile lists them again",
         Uncompared => "an open pull request whose comparison with main cannot be read is left as it is; the next reconcile compares it again",
         Unprobed => "a command that is not plain shell places no write to probe; it is refused as unreadable",

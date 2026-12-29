@@ -1,20 +1,21 @@
 use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use machine::{Both, Driven, Edge, Request, State};
+use machine::{Driven, Edge, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::Wrapping;
 
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Origin, Place};
+use crate::{HookEvent, Outcome};
 
 #[derive(Debug, Default)]
-pub struct Respelled(pub Vec<PullNumber>);
+pub struct Respelled(Vec<PullNumber>);
 
 #[derive(Debug)]
 pub struct Pushes<K> {
-    pub places: Vec<Place>,
-    pub then: K,
+    places: Vec<Place>,
+    then: K,
 }
 
 #[derive(Next, Debug)]
@@ -39,8 +40,8 @@ where
         let Pushes { places, then } = self;
         match places.split_first() {
             Some((place, rest)) => {
-                let branch = CurrentBranch { directory: place.inner().clone() };
-                let remote = OriginRemote { directory: place.inner().clone() };
+                let branch = CurrentBranch::new(place.inner().clone());
+                let remote = OriginRemote::new(place.inner().clone());
                 let pushes = Pushes { places: rest.to_vec(), then };
                 Pushing::Locating(Locating { branch, remote, pushes, respelled, place: place.clone() })
             }
@@ -105,14 +106,12 @@ where
 {
     type Next = Pushing<K>;
 
-    fn next(self, Both(current, remote): <Self::Asks as Request>::Answer) -> Pushing<K> {
+    fn next(self, LocatingAsks { branch: current, remote }: <Self::Asks as Request>::Answer) -> Pushing<K> {
         let Locating { pushes, respelled, place, .. } = self;
         match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
-                let viewed =
-                    CheckedOutPull { branch, repository: repository.clone(), directory: place.inner().clone() };
-                let origin = Origin { checkout: place, repository };
-                Pushing::Describing(Describing { viewed, pushes, respelled, origin })
+                let origin = Origin::new(place, repository);
+                Pushing::Describing(Describing { viewed: origin.checked_out(branch), pushes, respelled, origin })
             }
             (None, _) | (_, None) => pushes.take(respelled),
         }
@@ -129,11 +128,7 @@ where
         let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
-                let ahead = Compare::Ahead {
-                    head: described.head(),
-                    repository: origin.repository.clone(),
-                    directory: origin.checkout.inner().clone(),
-                };
+                let ahead = origin.ahead(described.head());
                 Pushing::Respelling(Respelling { ahead, pushes, respelled, origin, described })
             }
             None => pushes.take(respelled),
@@ -153,13 +148,8 @@ where
         let citing = cites.filter(|cited| cited.details().next().is_some());
         match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| generated != described.body()) {
             Some(generated) => {
-                let edit = BodyEdit {
-                    pull: described.number(),
-                    body: generated.inner().clone(),
-                    repository: origin.repository.clone(),
-                    directory: origin.checkout.inner().clone(),
-                };
-                Pushing::Spelling(Spelling { edit, pushes, respelled })
+                let edit = origin.editing(described.number(), generated);
+                Pushing::Spelling(Spelling { edit, pushes, respelled: respelled.with(described.number()) })
             }
             None => pushes.take(respelled),
         }
@@ -173,7 +163,23 @@ where
     type Next = Pushing<K>;
 
     fn next(self, _edited: <Self::Asks as Request>::Answer) -> Pushing<K> {
-        let Spelling { edit, pushes, respelled } = self;
-        pushes.take(Respelled(respelled.0.into_iter().chain([edit.pull]).collect()))
+        let Spelling { pushes, respelled, .. } = self;
+        pushes.take(respelled)
+    }
+}
+
+impl<K> Pushes<K> {
+    pub fn new(places: Vec<Place>, then: K) -> Pushes<K> {
+        Pushes { places, then }
+    }
+}
+
+impl Respelled {
+    pub fn outcome(&self) -> Outcome {
+        self.0.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled)
+    }
+
+    fn with(self, pull: PullNumber) -> Respelled {
+        Respelled(self.0.into_iter().chain([pull]).collect())
     }
 }

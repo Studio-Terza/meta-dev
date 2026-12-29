@@ -14,13 +14,13 @@ use machine_derive::Request;
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "design", words("--workspace", ".", "hook", "--install"), timeout = 120, answer = ran)]
 pub struct HookInstall {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "design", words("version"), timeout = 10, answer = heard(Versioned))]
 pub struct InstalledHead {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +32,20 @@ pub enum Unversioned {
     Empty,
     #[error("design version printed no commit sha")]
     Unhexed(#[from] Unhexed),
+}
+
+impl HookInstall {
+    #[must_use]
+    pub fn new(directory: Location) -> HookInstall {
+        HookInstall { directory }
+    }
+}
+
+impl InstalledHead {
+    #[must_use]
+    pub fn new(directory: Location) -> InstalledHead {
+        InstalledHead { directory }
+    }
 }
 
 impl Versioned {

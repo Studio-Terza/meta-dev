@@ -1,14 +1,13 @@
 use std::process::ExitCode;
 
-use console_ports::Answer;
-use dispatch_ports::Ran;
+use console_ports::{Answer, Argument};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Boxed, Ended, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
+use machine::{Boxed, Ended, Exit, File, FileOf, Request, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
-use pipeline::Verdict;
-use timer_ports::Wall;
+use pipeline::{Measure, Verdict};
+use timer_ports::{Elapsed, Wall};
 
 use crate::failure::Failure;
 use crate::limits::{Limits, Seconds, Stage, Took};
@@ -17,19 +16,11 @@ use crate::named::{Program, StageName, Word};
 #[derive(Asking, Debug)]
 pub(crate) struct Timed {
     #[asks]
-    pub limits: FileOf<Limits>,
-    pub stage: StageName,
-    pub since: Option<FileOf<Seconds>>,
-    pub program: Program,
-    pub arguments: Vec<Word>,
-}
-
-#[derive(Debug)]
-pub(crate) struct Judged<'timed> {
-    stage: &'timed StageName,
-    limit: &'timed Stage,
-    verdict: Verdict,
-    spent: Took,
+    limits: FileOf<Limits>,
+    stage: StageName,
+    since: Option<FileOf<Seconds>>,
+    program: Program,
+    arguments: Vec<Word>,
 }
 
 #[derive(Debug)]
@@ -55,30 +46,56 @@ pub(crate) struct Marking {
     mark: FileOf<Seconds>,
     timed: Timed,
     limit: Stage,
-    ran: Ran,
-    ended: Wall,
+    spawned: Spawned,
+}
+
+impl TryFrom<&[Argument]> for Timed {
+    type Error = Failure;
+
+    fn try_from(given: &[Argument]) -> Result<Timed, Failure> {
+        let [limits, stage, rest @ ..] = given else { return Err(Failure::Usage) };
+        let (since, run) = match rest {
+            [flag, mark, run @ ..] if !run.is_empty() && flag.as_os_str() == Timed::SINCE => (Some(mark.into()), run),
+            run => (None, run),
+        };
+        let (program, arguments) = run.split_first().ok_or(Failure::Usage)?;
+        Ok(Timed {
+            limits: limits.into(),
+            stage: stage.into(),
+            since,
+            program: program.into(),
+            arguments: arguments.iter().map(Word::from).collect(),
+        })
+    }
 }
 
 impl Timed {
+    const SINCE: &'static str = "--since";
     const CURRENT: &'static str = ".";
 
-    fn judged(&self, limit: &Stage, ran: &Ran, spent: Took) -> Result<Answer, Failure> {
-        let verdict = limit.judged(spent)?;
-        let unfinished = match ran {
-            Ran::Succeeded(_) => None,
-            Ran::Failed(..) | Ran::Overdue => Some(Unfinished(&self.stage)),
+    fn spawn(&self) -> Spawn {
+        let program = machine::Program::new(self.program.inner().clone());
+        let arguments = self.arguments.iter().map(|argument| machine::Word::new(argument.inner().clone()));
+        Spawn::new(program, arguments.collect(), File::new(Location::from(Timed::CURRENT)))
+    }
+
+    fn judged(&self, limit: &Stage, exit: Exit, spent: Elapsed) -> Result<Answer, Failure> {
+        let took = Took::from(spent);
+        let verdict = limit.judged(took)?;
+        let unfinished = match exit {
+            Exit::Passed => None,
+            Exit::Failed => Some(Unfinished(&self.stage)),
         };
         let code = match (&unfinished, verdict) {
             (None, Verdict::Within | Verdict::Warned) => ExitCode::SUCCESS,
             (Some(_), _) | (None, Verdict::Over) => ExitCode::FAILURE,
         };
-        let judged = Judged { stage: &self.stage, limit, verdict, spent };
         let opened = Answer::new(code);
         let told = match unfinished {
             Some(failed) => opened.showing(failed.annotation()),
             None => opened,
         };
-        Ok(told.showing(judged.annotation()))
+        Ok(told.showing(limit.annotated(&self.stage, verdict, took)))
     }
 }
 
@@ -90,19 +107,8 @@ impl State for Timed {
             limits.stage(&self.stage).cloned().ok_or_else(|| Failure::Unlimited(self.stage.clone()))
         });
         match limited {
-            Ok(limit) => {
-                let spawn = Spawn {
-                    program: machine::Program::new(self.program.inner().clone()),
-                    arguments: self
-                        .arguments
-                        .iter()
-                        .map(|argument| machine::Word::new(argument.inner().clone()))
-                        .collect(),
-                    directory: File::new(Location::from(Timed::CURRENT)),
-                };
-                Step::Next(Spawning { spawn, timed: self, limit })
-            }
-            Err(failure) => Step::Ended(Ended(Err(failure))),
+            Ok(limit) => Step::Next(Spawning { spawn: self.spawn(), timed: self, limit }),
+            Err(failure) => Step::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -110,12 +116,15 @@ impl State for Timed {
 impl State for Spawning {
     type Next = Finished;
 
-    fn next(self, Spawned { ran: finished, took, ended }: <Self::Asks as Request>::Answer) -> Finished {
+    fn next(self, ran: <Self::Asks as Request>::Answer) -> Finished {
         let Spawning { timed, limit, .. } = self;
-        match (finished, timed.since.clone()) {
-            (Err(said), _) => Finished::Ended(Ended(Err(Failure::Unstarted { program: timed.program, said }))),
-            (Ok(ran), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limit, ran, ended })),
-            (Ok(ran), None) => Finished::Ended(Ended(timed.judged(&limit, &ran, Took::from(took)))),
+        match (ran, timed.since.clone()) {
+            (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted { program: timed.program, said }))),
+            (Ok(spawned), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limit, spawned })),
+            (Ok(spawned), None) => {
+                let spent = Elapsed::total(spawned.spent(None));
+                Finished::Ended(Ended::new(timed.judged(&limit, spawned.exit(), spent)))
+            }
         }
     }
 }
@@ -124,15 +133,15 @@ impl State for Marking {
     type Next = Ended<Result<Answer, Failure>>;
 
     fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
-        let Marking { mark, timed, limit, ran, ended } = self;
-        let started = match read {
-            Ok(seconds) => {
-                Wall::from_seconds(*seconds.inner()).filter(|start| *start <= ended).ok_or(Failure::Unmarked(mark.0))
-            }
+        let Marking { mark, timed, limit, spawned } = self;
+        let spent = match read {
+            Ok(seconds) => Wall::from_seconds(*seconds.inner())
+                .and_then(|start| spawned.spent(Some(start)))
+                .ok_or(Failure::Unmarked(mark)),
             Err(Unparsed::Refused { file, said }) => Err(Failure::Unreadable { path: file, said }),
-            Err(Unparsed::Unread { file, .. }) => Err(Failure::Unmarked(file)),
+            Err(Unparsed::Unread { .. }) => Err(Failure::Unmarked(mark)),
         };
-        Ended(started.and_then(|start| timed.judged(&limit, &ran, Took::from(ended.since(start)))))
+        Ended::new(spent.and_then(|took| timed.judged(&limit, spawned.exit(), took)))
     }
 }
 
@@ -143,35 +152,5 @@ impl Unfinished<'_> {
 
     pub(crate) fn annotation(&self) -> Annotation {
         Annotation::new(Level::Error, Message::new(format!("{} failed", self.0)))
-    }
-}
-
-impl Judged<'_> {
-    pub(crate) fn new<'timed>(
-        stage: &'timed StageName,
-        limit: &'timed Stage,
-        verdict: Verdict,
-        spent: Took,
-    ) -> Judged<'timed> {
-        Judged { stage, limit, verdict, spent }
-    }
-
-    pub(crate) fn annotation(&self) -> Annotation {
-        let Judged { stage, limit, verdict, spent } = self;
-        let (warn, took) = (limit.warn, spent.seconds());
-        let block = limit.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
-        match verdict {
-            Verdict::Within => Annotation::new(
-                Level::Notice,
-                Message::new(format!("{stage}: within warn {warn} s and block {block}, took {took} s")),
-            ),
-            Verdict::Warned => Annotation::new(
-                Level::Warning,
-                Message::new(format!("{stage}: above warn {warn} s, within block {block}, took {took} s")),
-            ),
-            Verdict::Over => {
-                Annotation::new(Level::Error, Message::new(format!("{stage}: above block {block}, took {took} s")))
-            }
-        }
     }
 }

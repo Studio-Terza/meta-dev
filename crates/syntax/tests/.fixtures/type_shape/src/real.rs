@@ -1,4 +1,4 @@
 #[cfg(not(test))]
 mod real {
-    pub struct S { pub on: bool }
+    pub struct S { on: bool }
 }

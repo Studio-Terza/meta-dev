@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::fmt;
 use std::vec::IntoIter;
 
 use file_ports::Location;
@@ -6,13 +7,12 @@ use grammar::{Grammar, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 
-use crate::{Branch, CommitSha};
+use crate::{Branch, BranchDelete, CommitSha, Standing, Tip, WorktreeRemove};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Checkout {
-    pub path: Location,
-    pub branch: Branch,
-    pub head: CommitSha,
+    path: Location,
+    tip: Tip,
 }
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
@@ -39,11 +39,39 @@ enum Line {
 }
 
 impl Checkout {
+    #[must_use]
+    pub fn new(path: Location, tip: Tip) -> Checkout {
+        Checkout { path, tip }
+    }
+
+    #[must_use]
+    pub fn against(&self, tip: &Tip) -> Standing {
+        self.tip.against(tip)
+    }
+
+    #[must_use]
+    pub fn removal(&self) -> WorktreeRemove {
+        WorktreeRemove::Here { directory: self.path.clone() }
+    }
+
+    #[must_use]
+    pub fn deletion(&self, directory: Location) -> BranchDelete {
+        self.tip.deletion(directory)
+    }
+
     fn listed(entry: &str) -> Option<Checkout> {
         match Whole::exactly(entry)? {
-            [Line::Path(path), Line::Head(head), Line::Branch(branch)] => Some(Checkout { path, branch, head }),
+            [Line::Path(path), Line::Head(head), Line::Branch(branch)] => {
+                Some(Checkout::new(path, Tip::new(branch, head)))
+            }
             [Line::Path(_) | Line::Head(_) | Line::Branch(_), _, _] => None,
         }
+    }
+}
+
+impl fmt::Display for Checkout {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.path.display())
     }
 }
 

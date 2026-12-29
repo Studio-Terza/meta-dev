@@ -52,10 +52,11 @@ impl TestPaths {
     }
 
     fn leaving(base: usize, text: &Text) -> Option<Found> {
-        let leaving = Some(text).filter(|written| TestPaths::landed(base, &written.value).is_none());
-        leaving.map(|written| {
-            Found::at(written.line, format_args!("test path {:?} leaves its crate", written.value), TestPaths::FIX)
-        })
+        let written = text.to_string();
+        match TestPaths::landed(base, &written) {
+            Some(_inside) => None,
+            None => Some(text.told(format_args!("test path {written:?} leaves its crate"), TestPaths::FIX)),
+        }
     }
 
     fn argued(&mut self, argument: Expr<'_>) {

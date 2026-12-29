@@ -20,12 +20,6 @@ pub(crate) struct Barred {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Misses {
-    pub pull: PullNumber,
-    pub missed: Vec<Missed>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Judgment {
     Clear,
     Signalled(Vec<Missed>),

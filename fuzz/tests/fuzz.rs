@@ -10,7 +10,7 @@ use lint::{Holding, Lint, Root, Verdict};
 use newtype::Newtype;
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
-use test_failure::{Bound, Drawn, Failed, Nesting, Passed, Runs, Trials};
+use test_failure::{Drawn, Failed, Passed, Runs, Trials};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {
@@ -234,10 +234,6 @@ impl Input {
 }
 
 impl Syntax {
-    fn nesting() -> Nesting {
-        Nesting { depth: Bound::new(4), size: Bound::new(48), branch: Bound::new(4) }
-    }
-
     fn list(each: Drawn<Source>) -> Drawn<Source> {
         each.many(0..LISTED).mapped(|parts| Syntax::joined(&parts, Between::Comma))
     }
@@ -266,7 +262,7 @@ impl Rule for Name {
 
 impl Rule for Ty {
     fn strategy() -> Drawn<Source> {
-        picked!(TYPES).nested(Syntax::nesting(), |inner| {
+        picked!(TYPES).nested(|inner| {
             Drawn::either(vec![
                 inner.clone().mapped(|ty| Source(format!("Vec<{ty}>"))),
                 inner.clone().mapped(|ty| Source(format!("&mut {ty}"))),
@@ -278,7 +274,7 @@ impl Rule for Ty {
 
 impl Rule for Expression {
     fn strategy() -> Drawn<Source> {
-        Name::strategy().nested(Syntax::nesting(), |inner| {
+        Name::strategy().nested(|inner| {
             let paired = || Drawn::of((inner.clone(), inner.clone()));
             Drawn::either(vec![
                 Drawn::of((Name::strategy(), Syntax::list(inner.clone())))
@@ -326,7 +322,7 @@ impl Rule for Item {
             Drawn::of((Name::strategy(), Ty::strategy(), Expression::strategy()))
                 .mapped(|(name, ty, value)| Source(format!("pub const {name}: {ty} = {value};"))),
         ]);
-        Drawn::either(vec![Function::strategy(), declaration, picked!(FLAT)]).nested(Syntax::nesting(), |inner| {
+        Drawn::either(vec![Function::strategy(), declaration, picked!(FLAT)]).nested(|inner| {
             let items = inner.many(0..LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
             let members = Function::strategy().many(0..LISTED).mapped(|parts| Syntax::joined(&parts, Between::Line));
             Drawn::either(vec![

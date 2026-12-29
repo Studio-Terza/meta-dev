@@ -48,7 +48,7 @@ impl State for Sitting {
     type Next = Ended<Result<Uttered, Failure>>;
 
     fn next(self, ran: <Self::Asks as Request>::Answer) -> Ended<Result<Uttered, Failure>> {
-        Ended(match ran {
+        Ended::new(match ran {
             Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Spawned))),
             Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),
             Some(Ran::Failed(..)) | None => Err(Failure::Unspawned),

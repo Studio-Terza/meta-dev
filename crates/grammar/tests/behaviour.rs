@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use grammar::Whole;
 use grammar::lines::{Fields, KeptLines, Lines};
-use grammar::shell::{Plain, Ran, Reach, Target, Unreadable};
+use grammar::shell::{Merged, Plain, Ran, Reach, Target, Unreadable};
 use test_failure::Failed;
 
 #[derive(Debug, serde::Deserialize)]
@@ -55,6 +55,20 @@ impl Lexed<'_> {
 fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
     assert_eq!(Whole::spelled::<u8>("7"), Some(7));
     assert_eq!(Whole::spelled::<u8>("300"), None);
+}
+
+#[test]
+fn a_merge_names_its_pull_and_repository_once_its_variables_are_known() {
+    let named = |text: &str| -> Option<Vec<String>> {
+        let Ok(plain) = Plain::read(text, Reach::Plain) else { return None };
+        let known = |name: &str| (name == "R").then(|| "o/r".to_owned());
+        let shown =
+            |merged: &Merged| format!("{:?} {:?}", merged.numbered::<u8>(known), merged.housed::<String>(known));
+        Some(plain.merges().iter().map(shown).collect())
+    };
+    assert_eq!(named("gh pr merge 12 -R $R"), Some(vec!["Some(12) Some(\"o/r\")".to_owned()]));
+    assert_eq!(named("gh pr merge $N --repo=a/b"), Some(vec!["None Some(\"a/b\")".to_owned()]));
+    assert_eq!(named("gh pr merge --auto"), Some(vec!["None None".to_owned()]));
 }
 
 #[test]

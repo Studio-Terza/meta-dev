@@ -1,14 +1,12 @@
 use std::num::{NonZeroU32, NonZeroU64};
 use std::process::ExitCode;
-use std::time::Duration;
 
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
-use git_ports::{Branch, Checkout};
+use git_ports::{Branch, Checkout, Tip};
 use newtype::Newtype;
-use reconcile::{Attempt, Cause, Dispatch, Landed, Merge, Mergeable, Observed, Plan, Pull, Raised, Removal, Run};
+use reconcile::{Attempt, Build, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step, Tried};
 use test_failure::{Drawn, Failed, Passed};
-use timer_ports::Elapsed;
 use variant_ports::Enumerated;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,47 +23,19 @@ enum Head {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Opening {
-    head: Head,
-    merge: Mergeable,
-}
-
-#[derive(Clone, Copy, Debug)]
 struct Ran {
     lane: Lane,
     head: Head,
     workflow: Workflow,
-    attempt: Attempt,
     status: Status,
-    since: Elapsed,
-}
-
-#[derive(Debug)]
-struct Plans;
-
-#[derive(Debug)]
-struct Lanes<T> {
-    one: T,
-    two: T,
+    tried: Tried,
 }
 
 #[derive(Debug)]
 struct Fixtures {
     heads: [CommitSha; 3],
     main: CommitSha,
-    moved: CommitSha,
-    updated: Lanes<CommitSha>,
-    merged: Lanes<CommitSha>,
-    branches: Lanes<Branch>,
-}
-
-impl<T> Lanes<T> {
-    fn at(&self, lane: Lane) -> &T {
-        match lane {
-            Lane::One => &self.one,
-            Lane::Two => &self.two,
-        }
-    }
+    branches: [Branch; 2],
 }
 
 impl Lane {
@@ -75,225 +45,78 @@ impl Lane {
             Lane::Two => NonZeroU32::MIN.saturating_add(1),
         })
     }
-
-    fn of(pull: PullNumber) -> Option<Lane> {
-        Lane::VARIANTS.iter().copied().find(|lane| lane.number() == pull)
-    }
 }
 
 impl Ran {
     fn first(head: Head, workflow: Workflow, status: Status) -> Ran {
-        Ran {
-            lane: Lane::One,
-            head,
-            workflow,
-            attempt: Attempt::new(NonZeroU32::MIN),
-            status,
-            since: Elapsed::default(),
-        }
+        Ran { lane: Lane::One, head, workflow, status, tried: Tried::new(NonZeroU32::MIN) }
     }
 
     fn rerun(self) -> Ran {
-        Ran { attempt: Attempt::new(NonZeroU32::MIN.saturating_add(1)), ..self }
+        Ran { tried: Tried::new(NonZeroU32::MIN.saturating_add(1)), ..self }
+    }
+
+    fn any() -> Drawn<Ran> {
+        Drawn::of((
+            Drawn::chosen(Lane::VARIANTS.to_vec()),
+            Drawn::chosen(Head::VARIANTS.to_vec()),
+            Drawn::chosen(Workflow::VARIANTS.to_vec()),
+            Drawn::chosen(Status::VARIANTS.to_vec()),
+            Drawn::chosen([NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Tried::new).to_vec()),
+        ))
+        .mapped(|(lane, head, workflow, status, tried)| Ran { lane, head, workflow, status, tried })
     }
 }
 
 impl Fixtures {
     fn new() -> Result<Fixtures, Failed> {
         let sha = |spelled: String| -> Result<CommitSha, Failed> { Ok(spelled.parse::<CommitSha>()?) };
-        let marked = |mark: char| -> Result<Lanes<CommitSha>, Failed> {
-            Ok(Lanes { one: sha(format!("{mark}{:039x}", 1_u8))?, two: sha(format!("{mark}{:039x}", 2_u8))? })
-        };
         let branch = |named: &str| Branch::try_from(named.to_owned());
         Ok(Fixtures {
             heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
             main: sha(format!("a{:039x}", 1_u8))?,
-            moved: sha(format!("a{:039x}", 2_u8))?,
-            updated: marked('b')?,
-            merged: marked('c')?,
-            branches: Lanes { one: branch("graph/one")?, two: branch("graph/two")? },
+            branches: [branch("graph/one")?, branch("graph/two")?],
         })
     }
 
-    fn head(&self, head: Head) -> CommitSha {
+    fn tip(&self, lane: Lane, head: Head) -> Tip {
+        let [one, two] = &self.branches;
         let [old, new, other] = self.heads;
-        match head {
+        let branch = match lane {
+            Lane::One => one,
+            Lane::Two => two,
+        };
+        let sha = match head {
             Head::Old => old,
             Head::New => new,
             Head::Other => other,
-        }
+        };
+        Tip::new(branch.clone(), sha)
     }
 
-    fn pull(&self, lane: Lane, opening: Opening) -> Pull {
-        let branch = self.branches.at(lane).clone();
-        Pull { number: lane.number(), branch, head: self.head(opening.head), merge: opening.merge }
+    fn pull(&self, merge: Mergeable) -> Pull {
+        Pull::new(self.tip(Lane::One, Head::New), merge)
     }
 
-    fn observed(&self, openings: &[Opening], ran: &[Ran]) -> Observed {
-        let pulls = Lane::VARIANTS.iter().zip(openings).map(|(lane, opening)| self.pull(*lane, *opening));
+    fn runs(&self, ran: &[Ran]) -> Runs {
         let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new);
-        let runs = ids.zip(ran).map(|(id, seeded)| Run {
-            id,
-            branch: self.branches.at(seeded.lane).clone(),
-            head: self.head(seeded.head),
-            workflow: seeded.workflow,
-            attempt: seeded.attempt,
-            status: seeded.status,
-            since: seeded.since,
-        });
-        Observed {
-            pulls: pulls.collect(),
-            runs: runs.collect(),
-            escalated: Vec::new(),
-            held: Vec::new(),
-            main: Some(self.main),
-            installed: Some(self.main),
-            landed: Vec::new(),
-            checkouts: Vec::new(),
-        }
+        let run = |(id, seeded): (RunId, &Ran)| {
+            let attempt = Attempt::new(seeded.tried, seeded.status);
+            Run::new(id, self.tip(seeded.lane, seeded.head), seeded.workflow, attempt)
+        };
+        ids.zip(ran).map(run).collect()
     }
 
-    fn landed(&self, lane: Lane, head: Head) -> Landed {
-        Landed { number: lane.number(), branch: self.branches.at(lane).clone(), head: self.head(head), merged: None }
+    fn step(&self, merge: Mergeable, ran: &[Ran]) -> Step {
+        self.runs(ran).step(&self.pull(merge))
+    }
+
+    fn superseded(&self, ran: &[Ran]) -> Vec<RunId> {
+        self.runs(ran).superseded(&self.pull(Mergeable::Clean)).collect()
     }
 
     fn checkout(&self, lane: Lane, head: Head) -> Checkout {
-        let path = Location::from(format!("wt-{lane:?}-{head:?}"));
-        Checkout { path, branch: self.branches.at(lane).clone(), head: self.head(head) }
-    }
-
-    fn removal(&self, lane: Lane, head: Head) -> Removal {
-        let Checkout { path, branch, .. } = self.checkout(lane, head);
-        Removal { pull: lane.number(), checkout: path, branch }
-    }
-
-    fn applied(&self, observed: Observed, plan: &Plan) -> Observed {
-        let Observed { pulls, runs, escalated, held, main, installed, landed, checkouts } = observed;
-        let ids = (1..).filter_map(NonZeroU64::new).map(RunId::new).skip(runs.len());
-        let started = plan.dispatches.iter().zip(ids).filter_map(|(Dispatch { pull, branch }, id)| {
-            let head = pulls.iter().find(|open| open.number == *pull).map(|open| open.head)?;
-            let (attempt, since) = (Attempt::new(NonZeroU32::MIN), Elapsed::default());
-            let workflow = Workflow::Mutants;
-            Some(Run { id, branch: branch.clone(), head, workflow, attempt, status: Status::Active, since })
-        });
-        let cancelled =
-            |run: Run| if plan.cancels.contains(&run.id) { Run { status: Status::Cancelled, ..run } } else { run };
-        let ran: Vec<Run> = runs.into_iter().chain(started).map(cancelled).collect();
-        let moved = |open: Pull| {
-            let updated =
-                plan.updates.iter().filter(|updated| **updated == open.number).find_map(|updated| Lane::of(*updated));
-            match updated.map(|lane| *self.updated.at(lane)) {
-                Some(head) => Pull { head, merge: Mergeable::Clean, ..open },
-                None => open,
-            }
-        };
-        let current: Vec<Pull> = pulls.into_iter().map(moved).collect();
-        let lands = plan.merges.iter().flat_map(|Merge { pull, head }| {
-            let landing = current.iter().filter(move |open| open.number == *pull);
-            let merged = Some(Elapsed::default());
-            landing.map(move |open| Landed { number: open.number, branch: open.branch.clone(), head: *head, merged })
-        });
-        let merged = |open: &Pull| plan.merges.iter().any(|merge| merge.pull == open.number);
-        let tips = plan.merges.iter().filter_map(|merge| Lane::of(merge.pull));
-        let removed = |kept: &Checkout| plan.removals.iter().any(|removal| removal.checkout == kept.path);
-        Observed {
-            landed: landed.into_iter().chain(lands).collect(),
-            pulls: current.iter().filter(|open| !merged(open)).cloned().collect(),
-            runs: ran,
-            escalated: escalated.into_iter().chain(plan.escalations.iter().map(|raised| raised.pull)).collect(),
-            held,
-            main: tips.map(|lane| *self.merged.at(lane)).next_back().or(main),
-            installed: plan.install.or(installed),
-            checkouts: checkouts.into_iter().filter(|kept| !removed(kept)).collect(),
-        }
-    }
-
-    fn reconciled(&self, merge: Mergeable, ran: &[Ran]) -> Plan {
-        self.observed(&[Opening { head: Head::New, merge }], ran).reconciled()
-    }
-
-    fn raised(&self, cause: Cause) -> Raised {
-        Raised { pull: Lane::One.number(), head: self.head(Head::New), cause }
-    }
-
-    fn dispatched(&self) -> Plan {
-        Plan {
-            dispatches: vec![Dispatch { pull: Lane::One.number(), branch: self.branches.one.clone() }],
-            ..Plans::none()
-        }
-    }
-}
-
-impl Plans {
-    fn none() -> Plan {
-        Plan::default()
-    }
-
-    fn escalated(raised: Raised) -> Plan {
-        Plan { escalations: vec![raised], ..Plans::none() }
-    }
-
-    fn repeated(first: &Plan, again: &Plan) -> Plan {
-        Plan {
-            install: first.install.filter(|head| again.install == Some(*head)),
-            cancels: Plans::shared(&first.cancels, &again.cancels),
-            updates: Plans::shared(&first.updates, &again.updates),
-            dispatches: Plans::shared(&first.dispatches, &again.dispatches),
-            escalations: Plans::shared(&first.escalations, &again.escalations),
-            merges: Plans::shared(&first.merges, &again.merges),
-            removals: Plans::shared(&first.removals, &again.removals),
-        }
-    }
-
-    fn shared<T: PartialEq + Clone>(first: &[T], again: &[T]) -> Vec<T> {
-        first.iter().filter(|done| again.contains(done)).cloned().collect()
-    }
-}
-
-impl Ran {
-    fn any() -> Drawn<Ran> {
-        let attempts = [NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Attempt::new);
-        Drawn::of((
-            Drawn::chosen(Lane::VARIANTS.to_vec()),
-            Drawn::chosen(Head::VARIANTS.to_vec()),
-            Drawn::chosen(Workflow::VARIANTS.to_vec()),
-            Drawn::chosen(attempts.to_vec()),
-            Drawn::chosen(Status::VARIANTS.to_vec()),
-            Drawn::chosen(Ran::ages()),
-        ))
-        .mapped(|(lane, head, workflow, attempt, status, since)| Ran {
-            lane,
-            head,
-            workflow,
-            attempt,
-            status,
-            since,
-        })
-    }
-
-    fn ages() -> Vec<Elapsed> {
-        [0, 5, 19, 20, 25, 30].map(|count| Elapsed::from(Duration::from_mins(count))).to_vec()
-    }
-}
-
-impl Opening {
-    fn any() -> Drawn<Opening> {
-        Drawn::of((Drawn::chosen(Head::VARIANTS.to_vec()), Drawn::chosen(Mergeable::VARIANTS.to_vec())))
-            .mapped(|(head, merge)| Opening { head, merge })
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Placed {
-    lane: Lane,
-    head: Head,
-}
-
-impl Placed {
-    fn some() -> Drawn<Vec<Placed>> {
-        Drawn::of((Drawn::chosen(Lane::VARIANTS.to_vec()), Drawn::chosen(Head::VARIANTS.to_vec())))
-            .mapped(|(lane, head)| Placed { lane, head })
-            .many(0..=2)
+        Checkout::new(Location::from("wt-one"), self.tip(lane, head))
     }
 }
 
@@ -304,26 +127,34 @@ test_failure::round_trips! {
 }
 
 #[test]
-fn once_its_actions_are_applied_reconciling_again_repeats_none_of_them() -> Result<ExitCode, Failed> {
-    let cases = Drawn::of((
-        Opening::any().many(0..=2),
-        Ran::any().many(0..8),
-        Drawn::<bool>::any(),
-        Placed::some(),
-        Placed::some(),
-    ));
-    Passed::always(&cases, |(openings, runs, current, landings, checkouts)| {
+fn a_step_once_taken_is_not_asked_for_again_and_no_run_is_cancelled_twice() -> Result<ExitCode, Failed> {
+    let cases = Drawn::of((Drawn::chosen(Mergeable::VARIANTS.to_vec()), Ran::any().many(0..8)));
+    Passed::always(&cases, |(merge, ran)| {
         let fixtures = Fixtures::new()?;
-        let seen = fixtures.observed(&openings, &runs);
-        let observed = Observed {
-            installed: Some(if current { fixtures.main } else { fixtures.moved }),
-            landed: landings.iter().map(|placed| fixtures.landed(placed.lane, placed.head)).collect(),
-            checkouts: checkouts.iter().map(|placed| fixtures.checkout(placed.lane, placed.head)).collect(),
-            ..seen
+        let step = fixtures.step(merge, &ran);
+        let mutants = Ran::first(Head::New, Workflow::Mutants, Status::Active);
+        let dispatched: Vec<Ran> = ran.iter().copied().chain([mutants]).collect();
+        let again = match step {
+            Step::Wait | Step::Merge => Step::Wait,
+            Step::Update => fixtures.step(Mergeable::Clean, &ran),
+            Step::Dispatch => fixtures.step(merge, &dispatched),
+            Step::Escalate(_) => step.raised(),
         };
-        let first = observed.reconciled();
-        let again = fixtures.applied(observed, &first).reconciled();
-        Passed::equal(&(Plans::repeated(&first, &again), &first, &again), &(Plans::none(), &first, &again))
+        let stale = |seeded: &Ran| {
+            seeded.lane == Lane::One
+                && seeded.head != Head::New
+                && seeded.workflow != Workflow::Other
+                && seeded.status == Status::Active
+        };
+        let cancelled: Vec<Ran> = ran
+            .iter()
+            .map(|seeded| if stale(seeded) { Ran { status: Status::Cancelled, ..*seeded } } else { *seeded })
+            .collect();
+        Passed::all([
+            Passed::equal(&(step == again && step != Step::Wait), &false),
+            Passed::equal(&fixtures.superseded(&ran).len(), &ran.iter().filter(|seeded| stale(seeded)).count()),
+            Passed::equal(&fixtures.superseded(&cancelled), &Vec::new()),
+        ])
     })
 }
 
@@ -332,12 +163,11 @@ fn a_head_gets_one_mutants_run_once_its_ci_is_green_though_an_older_head_had_one
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let older = Ran::first(Head::Old, Workflow::Mutants, Status::Passed);
-    let ci = |status| [older, Ran::first(Head::New, Workflow::Ci, status)];
     let judged = [Status::Active, Status::Failed, Status::Passed].map(|status| {
-        let runs = ci(status);
-        fixtures.reconciled(Mergeable::Clean, &runs)
+        let runs = [older, Ran::first(Head::New, Workflow::Ci, status)];
+        fixtures.step(Mergeable::Clean, &runs)
     });
-    Passed::equal(&judged, &[Plans::none(), Plans::none(), fixtures.dispatched()])
+    Passed::equal(&judged, &[Step::Wait, Step::Wait, Step::Dispatch])
 }
 
 #[test]
@@ -345,89 +175,94 @@ fn a_run_on_a_superseded_head_is_cancelled_and_the_current_head_gets_its_own_onc
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let stale = Ran::first(Head::Old, Workflow::Mutants, Status::Active);
-    let running = [stale, Ran::first(Head::New, Workflow::Ci, Status::Active)];
-    let green = [stale, Ran::first(Head::New, Workflow::Ci, Status::Passed)];
-    let cancels = vec![RunId::new(NonZeroU64::MIN)];
+    let elsewhere = Ran { lane: Lane::Two, ..stale };
+    let running = [stale, elsewhere, Ran::first(Head::New, Workflow::Ci, Status::Active)];
+    let green = [stale, elsewhere, Ran::first(Head::New, Workflow::Ci, Status::Passed)];
+    let cancelled = vec![RunId::new(NonZeroU64::MIN)];
     Passed::equal(
-        &[fixtures.reconciled(Mergeable::Clean, &running), fixtures.reconciled(Mergeable::Clean, &green)],
-        &[Plan { cancels: cancels.clone(), ..Plans::none() }, Plan { cancels, ..fixtures.dispatched() }],
+        &[&running, &green].map(|ran| (fixtures.superseded(ran), fixtures.step(Mergeable::Clean, ran))),
+        &[(cancelled.clone(), Step::Wait), (cancelled, Step::Dispatch)],
     )
 }
 
 #[test]
-fn a_green_pull_held_on_an_open_question_or_conflicting_with_main_gets_no_mutants_run() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
+fn a_pull_held_on_an_open_question_gets_no_mutants_run_and_no_merge_but_is_still_updated_and_escalated()
+-> Result<ExitCode, Failed> {
+    let conflicting = Step::Escalate(Cause::Conflicting);
+    let steps = [Step::Wait, Step::Dispatch, Step::Merge, Step::Update, conflicting];
+    Passed::equal(&steps.map(Step::held), &[Step::Wait, Step::Wait, Step::Wait, Step::Update, conflicting])
+}
+
+#[test]
+fn a_pull_already_escalated_is_not_raised_again_and_its_other_steps_go_on() -> Result<ExitCode, Failed> {
+    let conflicting = Step::Escalate(Cause::Conflicting);
+    let steps = [conflicting, Step::Wait, Step::Dispatch, Step::Merge, Step::Update];
+    Passed::equal(&steps.map(Step::raised), &[Step::Wait, Step::Wait, Step::Dispatch, Step::Merge, Step::Update])
+}
+
+#[test]
+fn a_green_pull_conflicting_with_main_is_escalated_and_gets_no_mutants_run() -> Result<ExitCode, Failed> {
     let runs = [Ran::first(Head::New, Workflow::Ci, Status::Passed)];
-    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
-    let held = Observed { held: vec![Lane::One.number()], ..observed };
-    let conflicting = Plans::escalated(fixtures.raised(Cause::Conflicting));
-    Passed::equal(
-        &[held.reconciled(), fixtures.reconciled(Mergeable::Conflicting, &runs)],
-        &[Plans::none(), conflicting],
-    )
+    let step = Fixtures::new()?.step(Mergeable::Conflicting, &runs);
+    Passed::equal(&step, &Step::Escalate(Cause::Conflicting))
 }
 
 #[test]
 fn a_mutants_run_already_on_the_head_is_never_started_twice() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Mutants, Status::Active), Ran::first(Head::New, Workflow::Ci, Status::Passed)];
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Plans::none())
+    Passed::equal(&Fixtures::new()?.step(Mergeable::Clean, &runs), &Step::Wait)
 }
 
 #[test]
 fn green_on_an_older_head_merges_nothing_whatever_was_reported_done() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
     let runs = [
         Ran::first(Head::Old, Workflow::Mutants, Status::Passed),
         Ran::first(Head::Old, Workflow::Ci, Status::Passed),
         Ran::first(Head::New, Workflow::Ci, Status::Active),
         Ran::first(Head::New, Workflow::Mutants, Status::Active),
     ];
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Plans::none())
+    Passed::equal(&Fixtures::new()?.step(Mergeable::Clean, &runs), &Step::Wait)
 }
 
 #[test]
 fn a_failure_on_an_older_head_is_not_judged_against_the_current_one() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
     let runs = [
         Ran::first(Head::Old, Workflow::Ci, Status::Failed),
         Ran::first(Head::New, Workflow::Ci, Status::Active),
         Ran::first(Head::New, Workflow::Mutants, Status::Active),
     ];
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Plans::none())
+    Passed::equal(&Fixtures::new()?.step(Mergeable::Clean, &runs), &Step::Wait)
 }
 
 #[test]
-fn a_green_that_came_from_a_rerun_is_escalated_and_never_merged() -> Result<ExitCode, Failed> {
+fn a_green_that_came_from_a_rerun_and_a_cancelled_gate_are_escalated_and_never_merged() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let runs = [
-        Ran::first(Head::New, Workflow::Ci, Status::Passed).rerun(),
-        Ran::first(Head::New, Workflow::Mutants, Status::Passed),
-    ];
-    let raised = fixtures.raised(Cause::Rerun(Workflow::Ci));
-    Passed::equal(&fixtures.reconciled(Mergeable::Clean, &runs), &Plans::escalated(raised))
+    let green = Ran::first(Head::New, Workflow::Ci, Status::Passed);
+    let rerun = [green.rerun(), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
+    let cancelled = [green, Ran::first(Head::New, Workflow::Mutants, Status::Cancelled)];
+    Passed::equal(
+        &[rerun, cancelled].map(|runs| fixtures.step(Mergeable::Clean, &runs)),
+        &[Step::Escalate(Cause::Rerun(Workflow::Ci)), Step::Escalate(Cause::Cancelled(Workflow::Mutants))],
+    )
 }
 
 #[test]
-fn a_failure_is_left_to_its_worker_until_the_previous_head_failed_too_and_an_escalated_pull_is_not_raised_again()
--> Result<ExitCode, Failed> {
+fn a_failure_is_left_to_its_worker_until_the_previous_head_failed_too() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
     let failed = |head| Ran::first(head, Workflow::Ci, Status::Failed);
     let waiting = Ran::first(Head::New, Workflow::Mutants, Status::Active);
-    let opened = [Opening { head: Head::New, merge: Mergeable::Clean }];
-    let once = fixtures.observed(&opened, &[failed(Head::New), waiting]);
-    let after = fixtures.observed(&opened, &[failed(Head::New), failed(Head::Other), waiting]);
-    let between =
-        [failed(Head::Old), Ran::first(Head::Other, Workflow::Ci, Status::Passed), failed(Head::New), waiting];
-    let mended = fixtures.observed(&opened, &between);
-    let repeated = fixtures.observed(&opened, &[failed(Head::Old), failed(Head::New), waiting]);
-    let seen = Observed { escalated: vec![Lane::One.number()], ..repeated.clone() };
-    let raised = Plans::escalated(fixtures.raised(Cause::Repeated(Workflow::Ci)));
-    Passed::equal(
-        &[once.reconciled(), after.reconciled(), mended.reconciled(), repeated.reconciled(), seen.reconciled()],
-        &[Plans::none(), Plans::none(), Plans::none(), raised, Plans::none()],
-    )
+    let elsewhere = Ran { lane: Lane::Two, ..failed(Head::Old) };
+    let mended = Ran::first(Head::Other, Workflow::Ci, Status::Passed);
+    let judged = [
+        fixtures.step(Mergeable::Clean, &[failed(Head::New), waiting]),
+        fixtures.step(Mergeable::Clean, &[failed(Head::New), failed(Head::Other), waiting]),
+        fixtures.step(Mergeable::Clean, &[elsewhere, failed(Head::New), waiting]),
+        fixtures.step(Mergeable::Clean, &[failed(Head::Old), mended, failed(Head::New), waiting]),
+        fixtures.step(Mergeable::Clean, &[failed(Head::Old), failed(Head::New), waiting]),
+    ];
+    let repeated = Step::Escalate(Cause::Repeated(Workflow::Ci));
+    Passed::equal(&judged, &[Step::Wait, Step::Wait, Step::Wait, Step::Wait, repeated])
 }
 
 #[test]
@@ -435,59 +270,41 @@ fn both_gates_green_on_the_head_merge_it_or_update_it_when_behind() -> Result<Ex
     let fixtures = Fixtures::new()?;
     let runs =
         [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
-    let landed = Mergeable::VARIANTS.iter().map(|merge| fixtures.reconciled(*merge, &runs)).collect::<Vec<_>>();
-    let expected = vec![
-        Plan { merges: vec![Merge { pull: Lane::One.number(), head: fixtures.head(Head::New) }], ..Plans::none() },
-        Plan { updates: vec![Lane::One.number()], ..Plans::none() },
-        Plans::escalated(fixtures.raised(Cause::Conflicting)),
-    ];
-    Passed::equal(&landed, &expected)
-}
-
-#[test]
-fn a_green_pull_held_on_an_open_question_is_never_merged() -> Result<ExitCode, Failed> {
-    let fixtures = Fixtures::new()?;
-    let runs =
-        [Ran::first(Head::New, Workflow::Ci, Status::Passed), Ran::first(Head::New, Workflow::Mutants, Status::Passed)];
-    let observed = fixtures.observed(&[Opening { head: Head::New, merge: Mergeable::Clean }], &runs);
-    let held = Observed { held: vec![Lane::One.number()], ..observed };
-    Passed::equal(&held.reconciled(), &Plans::none())
+    let merges = [Mergeable::Clean, Mergeable::Behind, Mergeable::Conflicting];
+    Passed::equal(
+        &merges.map(|merge| fixtures.step(merge, &runs)),
+        &[Step::Merge, Step::Update, Step::Escalate(Cause::Conflicting)],
+    )
 }
 
 #[test]
 fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run_even_when_green()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let judged = [Status::Failed, Status::Passed].map(|status| {
-        let runs = [Ran::first(Head::New, Workflow::Ci, status)];
-        fixtures.reconciled(Mergeable::Behind, &runs)
-    });
-    let updated = Plan { updates: vec![Lane::One.number()], ..Plans::none() };
-    Passed::equal(&judged, &[updated.clone(), updated])
+    let judged = [Status::Failed, Status::Passed]
+        .map(|status| fixtures.step(Mergeable::Behind, &[Ran::first(Head::New, Workflow::Ci, status)]));
+    Passed::equal(&judged, &[Step::Update, Step::Update])
 }
 
 #[test]
-fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_open_pull_on_its_branch_is_kept()
+fn a_checkout_at_its_merged_head_is_released_but_one_at_another_head_or_with_an_open_pull_on_its_branch_is_kept()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let observed = Observed {
-        landed: vec![fixtures.landed(Lane::One, Head::New), fixtures.landed(Lane::Two, Head::New)],
-        checkouts: vec![
-            fixtures.checkout(Lane::One, Head::New),
-            fixtures.checkout(Lane::One, Head::Old),
-            fixtures.checkout(Lane::Two, Head::New),
-        ],
-        ..fixtures.observed(&[], &[])
-    };
-    let reopened = Observed {
-        pulls: vec![fixtures.pull(Lane::One, Opening { head: Head::Other, merge: Mergeable::Clean })],
-        ..observed.clone()
-    };
-    let removed = vec![fixtures.removal(Lane::One, Head::New), fixtures.removal(Lane::Two, Head::New)];
-    let kept = vec![fixtures.removal(Lane::Two, Head::New)];
+    let landings: Landings = [Lane::One, Lane::Two]
+        .map(|lane| Landed::new(lane.number(), fixtures.tip(lane, Head::New)))
+        .into_iter()
+        .collect();
+    let reopened = [fixtures.tip(Lane::One, Head::Other)];
+    let released = |lane, head, open: &[Tip]| landings.released(&fixtures.checkout(lane, head), open);
     Passed::equal(
-        &[observed.reconciled(), reopened.reconciled()],
-        &[Plan { removals: removed, ..Plans::none() }, Plan { removals: kept, ..Plans::none() }],
+        &[
+            released(Lane::One, Head::New, &[]),
+            released(Lane::Two, Head::New, &[]),
+            released(Lane::One, Head::Old, &[]),
+            released(Lane::One, Head::New, &reopened),
+            released(Lane::Two, Head::New, &reopened),
+        ],
+        &[Some(Lane::One.number()), Some(Lane::Two.number()), None, None, Some(Lane::Two.number())],
     )
 }
 
@@ -495,17 +312,13 @@ fn a_checkout_at_its_merged_head_is_removed_but_one_at_another_head_or_with_an_o
 fn main_ahead_of_the_installed_binary_or_an_unversioned_install_installs_main_and_an_unseen_main_installs_nothing()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let observed = fixtures.observed(&[], &[]);
-    let stale = Observed { installed: Some(fixtures.moved), ..observed.clone() };
-    let unversioned = Observed { installed: None, ..observed.clone() };
-    let unseen = Observed { main: None, ..stale.clone() };
-    Passed::equal(
-        &[observed.reconciled(), stale.reconciled(), unversioned.reconciled(), unseen.reconciled()],
-        &[
-            Plans::none(),
-            Plan { install: Some(fixtures.main), ..Plans::none() },
-            Plan { install: Some(fixtures.main), ..Plans::none() },
-            Plans::none(),
-        ],
-    )
+    let [moved, ..] = fixtures.heads;
+    let main = Some(fixtures.main);
+    let installs = [
+        Build::from(fixtures.main).install(main),
+        Build::from(moved).install(main),
+        Build::default().install(main),
+        Build::from(moved).install(None),
+    ];
+    Passed::equal(&installs, &[None, main, main, None])
 }

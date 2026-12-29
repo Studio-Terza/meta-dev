@@ -4,9 +4,10 @@ use pipeline::{Gathered, Measure};
 
 use crate::finding::{Finding, Findings, Found};
 use crate::gate::Gate;
+use crate::head::{Head, Hidden};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Fact, Lint, Telling};
-use crate::model::{Attribute, Attributes, Field, Head, Impl, Item, Macro, Module, Name, Stream, Token, Visibility};
+use crate::model::{Attribute, Field, Impl, Item, Macro, Module, Name, Stream, Token};
 use crate::source::{Place, Source};
 use crate::workspace::{Features, Listing, Package};
 
@@ -22,38 +23,6 @@ pub(crate) struct NoTestOnlyApi<'file> {
     source: &'file Source,
     found: Gathered<Found>,
     gates: Vec<Gate>,
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Hidden {
-    GatedOnTest,
-    DocHidden,
-}
-
-impl Hidden {
-    fn of(attributes: Attributes<'_>) -> Option<Hidden> {
-        let gated = attributes.gate().only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
-        gated.or_else(|| attributes.named("doc").find_map(Hidden::hiding))
-    }
-
-    fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
-        let hidden =
-            attribute.listed()?.trees().into_iter().find(|tree| matches!(tree, Token::Word(word) if word == "hidden"));
-        hidden.map(|_| Hidden::DocHidden)
-    }
-
-    fn found(self, visibility: Visibility) -> Option<Found> {
-        let (problem, fix) = match self {
-            Hidden::GatedOnTest => {
-                ("visible item gated on test", "remove the gate and test through the real public API")
-            }
-            Hidden::DocHidden => ("#[doc(hidden)] on a visible item", "document it as real API, or make it private"),
-        };
-        match visibility {
-            Visibility::Public(line) | Visibility::Restricted(line) => Some(Found::at(line, problem, fix)),
-            Visibility::Private => None,
-        }
-    }
 }
 
 impl NoTestOnlyApi<'_> {
@@ -101,9 +70,7 @@ impl NoTestOnlyApi<'_> {
     }
 
     fn hidden(&self, head: Head<'_>, enclosing: Option<Hidden>) -> Option<Found> {
-        self.shown()
-            .and_then(|_shown| Hidden::of(head.attributes).or(enclosing))
-            .and_then(|hidden| hidden.found(head.visibility))
+        self.shown().and_then(|_shown| head.hidden(enclosing))
     }
 
     fn conditional(path: crate::model::Path<'_>) -> Option<Name<'_>> {
@@ -137,8 +104,7 @@ impl Hooks for NoTestOnlyApi<'_> {
     }
 
     fn field(&mut self, field: Field<'_>) -> Descent {
-        let head = Head { attributes: field.attributes(), visibility: field.visibility() };
-        let found = self.hidden(head, None);
+        let found = self.hidden(Head::new(field.attributes(), field.visibility()), None);
         self.found.gathering(Vec::from_iter(found));
         Descent::Into
     }

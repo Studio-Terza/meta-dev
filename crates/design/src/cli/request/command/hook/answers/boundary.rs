@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
-use std::iter;
+use std::{fmt, iter};
 
 use design_messages::{Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
@@ -13,8 +13,8 @@ use claude_ports::{Listed, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
+use super::super::plot::Plot;
 use crate::cli::Count;
-use crate::cli::request::Place;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
@@ -51,12 +51,6 @@ pub struct Shelf {
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct Heading(String);
 
-#[derive(Debug)]
-pub struct Parts {
-    pub kept: BTreeSet<Uuid>,
-    pub unread: Unread,
-}
-
 pipeline::measured! {
     #[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub struct Unread {
@@ -69,7 +63,7 @@ pipeline::measured! {
 }
 
 impl Asked {
-    pub(crate) const STOPPED: &'static str = "An AI agent just ended its turn with this message to its owner:";
+    const STOPPED: &'static str = "An AI agent just ended its turn with this message to its owner:";
     const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
                                      its timestamp, its body and, when it replied to the lead, the lead's message \
                                      it answered.\nList every passage that bears on the message: an earlier answer \
@@ -82,19 +76,24 @@ impl Asked {
         Asked { question: said.clone() }
     }
 
-    pub fn reading(&self, history: &[Said], scratch: &Place) -> Reading {
+    pub fn reading(&self, history: &[Said], plot: &Plot) -> Reading {
         let whole = self.said(history);
         let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
         let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
-        let prompts =
-            chunks.iter().map(|chunk| Prompt::new(&self.said(chunk).read(), Model::Haiku, scratch.inner())).collect();
+        let prompts = chunks.iter().map(|chunk| plot.prompt(&self.said(chunk).read(), Model::Haiku)).collect();
         Reading { chunks, prompts }
     }
 
     fn said(&self, history: &[Said]) -> Shown {
         let json = Json::Compact.written(&history).ignoring(Ignored::Unencoded).unwrap_or_default();
-        Shown::said(format!("{}\n{}\n\n{}\n\n{json}", Asked::STOPPED, self.question, Asked::SELECTING))
+        Shown::said(format!("{self}\n\n{}\n\n{json}", Asked::SELECTING))
+    }
+}
+
+impl fmt::Display for Asked {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}\n{}", Asked::STOPPED, self.question)
     }
 }
 
@@ -146,8 +145,16 @@ impl Answers {
         Answers::found(Vec::new(), Unread::default())
     }
 
-    pub fn parts(self) -> Parts {
-        Parts { kept: self.quotes.iter().map(AsRef::<Uuid>::as_ref).cloned().collect(), unread: self.unread }
+    pub fn injected(&self) -> Count {
+        Count::new(self.uuids().len())
+    }
+
+    pub fn missed(&self, judging: Unread) -> Unread {
+        self.unread.joined(judging)
+    }
+
+    fn uuids(&self) -> BTreeSet<&Uuid> {
+        self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect()
     }
 }
 
@@ -158,15 +165,15 @@ impl Answers {
                                    preference or instruction it should follow, or the next step the owner set?\nList \
                                    the uuids of the excerpts that bear on it.";
 
-    pub fn judge(&self, said: &Body, scratch: &Place) -> Option<Prompt<Uuid>> {
+    pub fn judge(&self, asked: &Asked, plot: &Plot) -> Option<Prompt<Uuid>> {
         let lines = self.quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
         let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
-        let asked = format!("{}\n{said}\n\n{}\n\n{excerpts}", Asked::STOPPED, Answers::JUDGING);
-        self.quotes.first().map(|_first| Prompt::new(&asked, Model::Opus, scratch.inner()))
+        let judging = format!("{asked}\n\n{}\n\n{excerpts}", Answers::JUDGING);
+        self.quotes.first().map(|_first| plot.prompt(&judging, Model::Opus))
     }
 
-    pub fn bearing(&self, listed: Listed<Uuid>) -> Count {
-        let shown: BTreeSet<&Uuid> = self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect();
+    pub fn bearing(&self, listed: impl IntoIterator<Item = Uuid>) -> Count {
+        let shown = self.uuids();
         let bearing: BTreeSet<Uuid> = listed.into_iter().filter(|uuid| shown.contains(uuid)).collect();
         Count::new(bearing.len())
     }

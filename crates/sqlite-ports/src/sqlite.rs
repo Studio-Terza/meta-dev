@@ -68,14 +68,14 @@ impl<F: Files> Shared<F> {
 }
 
 impl<F: Files, Q: Query> Serve<Read<Q>> for Sqlite<F> {
-    fn served(&self, _pass: Pass<'_, Read<Q>>, Read(query): Read<Q>) -> Result<Q::Rows, StoreFailure> {
-        self.shared.opened(|opened| opened.read(query))
+    fn served(&self, _pass: Pass<'_, Read<Q>>, read: Read<Q>) -> Result<Q::Rows, StoreFailure> {
+        self.shared.opened(|opened| opened.read(read))
     }
 }
 
 impl<F: Files, B: Batch> Serve<Write<B>> for Sqlite<F> {
-    fn served(&self, _pass: Pass<'_, Write<B>>, Write(batch): Write<B>) -> Result<B::Done, B::Failure> {
-        self.shared.opened(|opened| opened.transacted(batch))
+    fn served(&self, _pass: Pass<'_, Write<B>>, write: Write<B>) -> Result<B::Done, B::Failure> {
+        self.shared.opened(|opened| opened.transacted(write))
     }
 }
 

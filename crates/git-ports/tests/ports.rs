@@ -1,6 +1,8 @@
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
-use git_ports::{Branch, Checkouts, CommitSha, Diff, Log, Repository, Unbranched, Unhexed};
+use git_ports::{
+    Branch, Checkout, Checkouts, CommitSha, Diff, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
+};
 use grammar::Grammar;
 use machine::{Answered, Asked, Request};
 use newtype::Newtype;
@@ -71,40 +73,67 @@ fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
 
 #[test]
 fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
-    let listed = format!(
-        "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
-    );
-    let shown = |checkouts: Checkouts| -> Vec<String> {
-        let each = checkouts.into_iter();
-        each.map(|checkout| format!("{} {} {}", checkout.path.display(), checkout.head, checkout.branch)).collect()
+    let checked = || -> Result<(), Unread> {
+        let listed = format!(
+            "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
+        );
+        let read = |text: &str| Checkouts::read(text).map(|held| held.into_iter().collect::<Vec<Checkout>>());
+        let at = |path: &str, branch: &str, head: &str| -> Result<Checkout, Unread> {
+            Ok(Checkout::new(Location::from(path), Tip::new(branch.parse()?, head.parse()?)))
+        };
+        let named = vec![at("/w/wt-tests", "architecture/own-tests", HEAD)?, at("/w/wt-next", "area/next", OTHER)?];
+        assert_eq!(named.iter().map(ToString::to_string).collect::<Vec<String>>(), ["/w/wt-tests", "/w/wt-next"]);
+        assert_eq!(read(&listed), Some(named));
+        assert_eq!(read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n"), Some(Vec::new()));
+        assert_eq!(read(""), Some(Vec::new()));
+        Ok(())
     };
-    assert_eq!(
-        Checkouts::read(&listed).map(shown),
-        Some(vec![format!("/w/wt-tests {HEAD} architecture/own-tests"), format!("/w/wt-next {OTHER} area/next"),])
-    );
-    assert_eq!(Checkouts::read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n").map(shown), Some(Vec::new()));
-    assert_eq!(Checkouts::read("").map(shown), Some(Vec::new()));
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_checkout_is_removed_from_its_own_path_and_its_branch_from_the_repository_it_came_from() {
+    let checked = || -> Result<(), Unread> {
+        let git = Git::of()?;
+        let checkout = Checkout::new(Location::from("/w/wt-next"), Tip::new("area/next".parse()?, HEAD.parse()?));
+        assert_eq!(checkout.removal(), WorktreeRemove::Here { directory: Location::from("/w/wt-next") });
+        let deletion = checkout.deletion(Location::from("/w"));
+        assert_eq!(git.spoken(&deletion), ["git", "branch", "-D", "area/next"].map(String::from));
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_tip_is_the_same_as_its_branch_at_one_head_moved_at_another_and_elsewhere_on_another_branch() {
+    let checked = || -> Result<(), Unread> {
+        let tip = |branch: &str, head: &str| -> Result<Tip, Unread> { Ok(Tip::new(branch.parse()?, head.parse()?)) };
+        let held = tip("area/next", HEAD)?;
+        let others = [tip("area/next", HEAD)?, tip("area/next", OTHER)?, tip("area/last", HEAD)?];
+        assert_eq!(others.map(|other| held.against(&other)), [Standing::Same, Standing::Moved, Standing::Elsewhere]);
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
 fn a_diff_is_blamed_for_the_base_lines_each_of_its_hunks_changes() {
-    let blamed = |diff: &str| -> Result<Vec<String>, Unhexed> {
-        let (base, directory) = (BASE.parse()?, Location::from("/w"));
+    let blamed = |diff: &str| -> Result<Vec<Vec<String>>, Unread> {
+        let (git, base, directory) = (Git::of()?, BASE.parse()?, Location::from("/w"));
         let blames = Diff::read(diff).into_iter().flat_map(|read| read.blames(base, &directory));
-        Ok(blames.map(|blame| format!("{} {}", blame.path.display(), blame.range)).collect())
+        Ok(blames.map(|blame| git.spoken(&blame)).collect())
     };
-    let checked = || -> Result<(), Unhexed> {
+    let checked = || -> Result<(), Unread> {
+        let spoken = |range: &str, path: &str| {
+            ["git", "blame", "-l", "-s", "-L", range, BASE, "--", path].map(String::from).to_vec()
+        };
         assert_eq!(
             blamed(DIFF)?,
-            [
-                String::from("crates/one.rs 12,+7"),
-                String::from("crates/one.rs 40,+1"),
-                String::from("crates/two.rs 3,+1"),
-            ]
+            [spoken("12,+7", "crates/one.rs"), spoken("40,+1", "crates/one.rs"), spoken("3,+1", "crates/two.rs")]
         );
-        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<String>::new());
-        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<String>::new());
-        assert_eq!(blamed("")?, Vec::<String>::new());
+        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<Vec<String>>::new());
+        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<Vec<String>>::new());
+        assert_eq!(blamed("")?, Vec::<Vec<String>>::new());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -130,6 +159,8 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
 enum Unread {
     #[error(transparent)]
     Hex(#[from] Unhexed),
+    #[error(transparent)]
+    Name(#[from] Unbranched),
     #[error("the fixtures name no {0}")]
     Absent(&'static str),
 }
@@ -206,7 +237,7 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
 fn a_log_asks_for_one_commit_s_message_and_hears_the_details_it_cites() {
     let checked = || -> Result<(), Unread> {
         let git = Git::of()?;
-        let log = Log { commit: HEAD.parse()?, directory: Location::from("/w") };
+        let log = Log::new(HEAD.parse()?, Location::from("/w"));
         assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
         let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
         let heard = git.heard(&log, printed).map(|cites| cites.to_string());

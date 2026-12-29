@@ -1,13 +1,10 @@
 use console_ports::Shown;
-use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::Json;
-use machine::{Edge, Ended};
+use machine::{Edge, Ended, Written};
 use newtype_derive::{Newtype, Serialize};
 
-use super::super::emit::Applied;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -22,13 +19,11 @@ impl Concluding {
     }
 }
 
-impl Edge<Applied> for Concluding {
+impl Edge<Result<Written, Failure>> for Concluding {
     type Next = Ended<Result<Reply, Failure>>;
 
-    fn take(self, applied: Applied) -> Ended<Result<Reply, Failure>> {
-        let Applied { queued, stored } = applied;
-        let _stored = stored.ignoring(Ignored::Unremembered);
-        Ended(queued.and(self.reply))
+    fn take(self, queued: Result<Written, Failure>) -> Ended<Result<Reply, Failure>> {
+        Ended::new(queued.and(self.reply))
     }
 }
 

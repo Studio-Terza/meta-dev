@@ -6,6 +6,7 @@ mod checkout;
 mod diff;
 mod repository;
 mod sha;
+mod tip;
 
 use cites::Cites;
 use file_ports::Location;
@@ -17,6 +18,7 @@ pub use checkout::{Checkout, Checkouts};
 pub use diff::{Diff, Range};
 pub use repository::{Named, Owner, Repository, Unowned};
 pub use sha::{CommitSha, Unhexed};
+pub use tip::{Standing, Tip};
 
 #[derive(Debug)]
 struct Git;
@@ -30,7 +32,7 @@ impl Git {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("fetch", "origin", "main"), timeout = Git::NETWORK, answer = ran)]
 pub struct Fetch {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -41,8 +43,8 @@ pub struct Fetch {
     answer = ran,
 )]
 pub struct WorktreeAdd {
-    pub checkout: Location,
-    pub directory: Location,
+    checkout: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -57,26 +59,26 @@ pub enum WorktreeRemove {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = heard(Checkouts))]
 pub struct WorktreeList {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("branch", "-D", branch), timeout = Git::QUICK, answer = ran)]
 pub struct BranchDelete {
-    pub branch: Branch,
-    pub directory: Location,
+    branch: Branch,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("branch", "--show-current"), timeout = Git::QUICK, answer = heard(Branch))]
 pub struct CurrentBranch {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("remote", "get-url", "origin"), timeout = Git::QUICK, answer = heard(Repository))]
 pub struct OriginRemote {
-    pub directory: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -87,15 +89,64 @@ pub struct OriginRemote {
     answer = heard(Blamed),
 )]
 pub struct Blame {
-    pub range: Range,
-    pub base: CommitSha,
-    pub path: Location,
-    pub directory: Location,
+    range: Range,
+    base: CommitSha,
+    path: Location,
+    directory: Location,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = Git::PROGRAM, words("log", "--no-walk", "--format=%B", commit), timeout = Git::QUICK, answer = heard(Cites))]
 pub struct Log {
-    pub commit: CommitSha,
-    pub directory: Location,
+    commit: CommitSha,
+    directory: Location,
+}
+
+impl Fetch {
+    #[must_use]
+    pub fn new(directory: Location) -> Fetch {
+        Fetch { directory }
+    }
+}
+
+impl WorktreeAdd {
+    #[must_use]
+    pub fn new(checkout: Location, directory: Location) -> WorktreeAdd {
+        WorktreeAdd { checkout, directory }
+    }
+}
+
+impl WorktreeList {
+    #[must_use]
+    pub fn new(directory: Location) -> WorktreeList {
+        WorktreeList { directory }
+    }
+}
+
+impl BranchDelete {
+    #[must_use]
+    pub fn new(branch: Branch, directory: Location) -> BranchDelete {
+        BranchDelete { branch, directory }
+    }
+}
+
+impl CurrentBranch {
+    #[must_use]
+    pub fn new(directory: Location) -> CurrentBranch {
+        CurrentBranch { directory }
+    }
+}
+
+impl OriginRemote {
+    #[must_use]
+    pub fn new(directory: Location) -> OriginRemote {
+        OriginRemote { directory }
+    }
+}
+
+impl Log {
+    #[must_use]
+    pub fn new(commit: CommitSha, directory: Location) -> Log {
+        Log { commit, directory }
+    }
 }

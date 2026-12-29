@@ -1,14 +1,17 @@
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::process::ExitCode;
+use std::slice::Iter;
 
 use ci::Cli;
 use console_ports::{Argument, Complaint, Shown};
 use dispatch_ports::Call;
 use file_ports::Location;
-use machine::{Answered, Asked, Played};
+use machine::{Answered, Answerer, Asked, Exhausted};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Deserialize, Newtype};
+use pipeline::Measure;
 use test_failure::{Failed, Passed};
 use timer_ports::Wall;
 
@@ -35,6 +38,12 @@ struct Case {
     appended: BTreeMap<Named, Contents>,
     #[serde(default)]
     ran: Vec<Spoken>,
+}
+
+#[derive(Debug)]
+struct Recorder<'case> {
+    heard: RefCell<Iter<'case, Answered>>,
+    asked: RefCell<Vec<Asked>>,
 }
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -90,11 +99,20 @@ mod ports {
     }
 }
 
+impl Answerer for Recorder<'_> {
+    fn answered(&self, asked: &Asked, _now: Wall) -> Result<Answered, Exhausted> {
+        self.asked.borrow_mut().joining(vec![asked.clone()]);
+        self.heard.borrow_mut().next().cloned().ok_or(Exhausted)
+    }
+}
+
 impl Case {
     fn drifted(&self, start: Wall) -> Option<Shown> {
         let arguments: Vec<Argument> =
             self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
-        let Played { asked, ended } = Cli::from_args(&arguments).recorded(start, &self.heard);
+        let recorder = Recorder { heard: RefCell::new(self.heard.iter()), asked: RefCell::default() };
+        let answer = Cli::from_args(&arguments).recorded(start, &recorder);
+        let asked = recorder.asked.into_inner();
         let leaves: Vec<&Asked> = asked
             .iter()
             .flat_map(|ask| match ask {
@@ -115,9 +133,6 @@ impl Case {
         };
         let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
         let ran: Vec<Spoken> = asked.iter().flat_map(Case::calls).collect();
-        let Some(answer) = ended else {
-            return Some(Shown::said(format!("{:?}: unanswered after {asked:?}", self.arguments)));
-        };
         let out = AsRef::<Shown>::as_ref(&answer).read();
         let err = AsRef::<Complaint>::as_ref(&answer).read();
         let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {

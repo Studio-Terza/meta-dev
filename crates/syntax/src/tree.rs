@@ -202,6 +202,6 @@ impl Tree {
     }
 
     pub(crate) fn path_attribute(attributes: &[Attribute]) -> Option<String> {
-        Attributes::from(attributes).text(Tree::PATH_ATTRIBUTE).map(|text| text.value)
+        Attributes::from(attributes).text(Tree::PATH_ATTRIBUTE).map(|text| text.to_string())
     }
 }

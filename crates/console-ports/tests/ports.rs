@@ -43,5 +43,7 @@ fn fake_variables_answer_from_their_pairs() {
     let variables: Variables = [Variable::new(OsString::from("CI"), OsString::from("true"))].into_iter().collect();
     assert_eq!(variables.variable(OsStr::new("CI")), Some(OsString::from("true")));
     assert_eq!(variables.variable(OsStr::new("HOME")), None);
+    assert_eq!(variables.spelled("CI"), Some(String::from("true")));
+    assert_eq!(variables.spelled("HOME"), None);
     assert_eq!(variables.variables().variable(OsStr::new("CI")), Some(OsString::from("true")));
 }

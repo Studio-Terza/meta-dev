@@ -4,18 +4,19 @@ mod slice;
 use console_ports::Shown;
 use design_messages::{OwnerHistory, Said};
 use file_ports::Location;
-use machine::{Both, Boxed, Edge, Ended, Fetch, Make, Read, Request, State};
+use machine::{Boxed, Edge, Ended, Fetch, Make, Read, Request, State};
 use machine_derive::{Asking, Next};
 use newtype::{Guarded, Newtype};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Uuid};
 
-use super::super::{Given, Ground, Kept, Place};
+use super::super::{Given, Ground};
 use claude_ports::Prompt;
 use invariants::Ignoring;
 
-use super::hook::answers::{Answers, Unread};
-use super::hook::tree::{Looked, Looking, Tree};
+use super::hook::answers::{Answers, Asked, Unread};
+use super::hook::plot::Plot;
+use super::hook::tree::{Inquiry, Looked, Tree};
 use crate::Outcome;
 use crate::cli::Count;
 use crate::cli::failure::Failure;
@@ -43,8 +44,7 @@ pub struct Run {
     rest: Vec<Stop>,
     history: Vec<Said>,
     scored: Vec<Scored>,
-    scratch: Place,
-    file: Place,
+    plot: Plot,
 }
 
 #[derive(Debug)]
@@ -65,21 +65,19 @@ impl Edge<&Ground> for Recall {
     fn take(self, ground: &Ground) -> Recalling {
         match (self, SessionId::try_new(Recall::SESSION.to_owned())) {
             (Recall::Measured, Ok(session)) => {
-                let place = ground.kept(Kept::Agents);
-                let file = ground.kept(Kept::Sapling);
+                let plot = Plot::measured(ground);
                 Recalling::Gathering(Gathering {
-                    log: Read(ground.transcript(&session).file()),
-                    owners: Fetch(OwnerHistory),
-                    scratch: Make(place.file()),
-                    planted: Read(file.file()),
-                    place,
-                    file,
+                    log: Read::new(ground.transcript(&session).file()),
+                    owners: Fetch::new(OwnerHistory),
+                    scratch: plot.make(),
+                    planted: plot.read(),
+                    plot,
                 })
             }
-            (Recall::Measured, Err(_bad)) => Recalling::Ended(Ended(Err(Failure::Usage))),
+            (Recall::Measured, Err(_bad)) => Recalling::Ended(Ended::new(Err(Failure::Usage))),
             (Recall::Checked, _session) => {
                 let record = ground.workspace().joined(&Given::new(Location::from(Recall::RECORD)));
-                Recalling::Checking(Checking { record: Read(record.file()) })
+                Recalling::Checking(Checking { record: Read::new(record.file()) })
             }
         }
     }
@@ -102,8 +100,7 @@ pub struct Gathering {
     scratch: Make,
     #[asks]
     planted: Read,
-    place: Place,
-    file: Place,
+    plot: Plot,
 }
 
 #[derive(Asking, Debug)]
@@ -130,23 +127,22 @@ pub struct Judging {
 impl State for Gathering {
     type Next = Scoring;
 
-    fn next(self, Both(log, Both(owners, Both(made, planted))): <Self::Asks as Request>::Answer) -> Scoring {
-        let Gathering { place, file, .. } = self;
+    fn next(self, GatheringAsks { log, owners, scratch: made, planted }: <Self::Asks as Request>::Answer) -> Scoring {
+        let plot = self.plot;
         let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
                 Some(_rooted) => {
                     let mut rest = Log::read(&text).held_out(&cutoff);
                     rest.reverse();
-                    let run = Run { rest, history, scored: Vec::new(), scratch: place, file };
-                    run.next()
+                    Run { rest, history, scored: Vec::new(), plot }.next()
                 }
-                None => Scoring::Ended(Ended(Err(Failure::Unrooted))),
+                None => Scoring::Ended(Ended::new(Err(Failure::Unrooted))),
             },
             (Err(refused), _, _, _) | (_, Err(refused), _, _) | (_, _, Err(refused), _) => {
-                Scoring::Ended(Ended(Err(Failure::Refused(refused))))
+                Scoring::Ended(Ended::new(Err(Failure::Refused(refused))))
             }
-            (Ok(_text), Ok(_history), Ok(_made), Err(failure)) => Scoring::Ended(Ended(Err(failure))),
+            (Ok(_text), Ok(_history), Ok(_made), Err(failure)) => Scoring::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -158,7 +154,7 @@ impl State for Checking {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
-        Ended(read.and_then(|measured| match measured.judged() {
+        Ended::new(read.and_then(|measured| match measured.judged() {
             Verdict::Held => {
                 let shown = Shown::said(format!("{}\n", measured.measures().read()));
                 Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
@@ -172,11 +168,11 @@ impl State for Checking {
 impl Run {
     fn next(mut self) -> Scoring {
         if let Some(stop) = self.rest.pop() {
-            Scoring::Seeing(Seeing { tree: Read(self.file.file()), pending: Pending { stop, run: self } })
+            Scoring::Seeing(Seeing { tree: self.plot.read(), pending: Pending { stop, run: self } })
         } else {
             let record = Record::of(&self.scored);
             let written = Toml::written(&record).map_err(Failure::Unwritten);
-            Scoring::Ended(Ended(written.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
+            Scoring::Ended(Ended::new(written.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
         }
     }
 }
@@ -187,10 +183,8 @@ impl State for Seeing {
     fn next(self, planted: <Self::Asks as Request>::Answer) -> Scoring {
         let pending = self.pending;
         let among = pending.stop.before(&pending.run.history);
-        let said = pending.stop.said().clone();
-        let (scratch, file) = (pending.run.scratch.clone(), pending.run.file.clone());
-        let looking = Looking { scratch: &scratch, said: &said, history: &among, file: &file, then: pending };
-        Scoring::Looking(Boxed::new(looking.take(Tree::read(planted))))
+        let inquiry = Inquiry::new(pending.stop.said(), among, pending.run.plot.clone());
+        Scoring::Looking(Boxed::new(inquiry.looked(Tree::read(planted), pending)))
     }
 }
 
@@ -198,15 +192,15 @@ impl Edge<Answers> for Pending {
     type Next = Scoring;
 
     fn take(self, answers: Answers) -> Scoring {
-        match answers.judge(self.stop.said(), &self.run.scratch) {
+        match answers.judge(&Asked::new(self.stop.said()), &self.run.plot) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
-            None => self.judged(answers, Count::new(0), Unread::default()),
+            None => self.judged(&answers, Count::new(0), Unread::default()),
         }
     }
 }
 
 impl Pending {
-    fn judged(self, answers: Answers, bearing: Count, judging: Unread) -> Scoring {
+    fn judged(self, answers: &Answers, bearing: Count, judging: Unread) -> Scoring {
         let Pending { stop, run } = self;
         let scored = Scored::of(&stop, &run.history, answers, bearing, judging);
         Run { scored: run.scored.into_iter().chain([scored]).collect(), ..run }.next()
@@ -220,6 +214,6 @@ impl State for Judging {
         let Judging { answers, pending, .. } = self;
         let unread = Unread::heard(&judge);
         let bearing = judge.ignoring(Ignored::Unreplied).map(|listed| answers.bearing(listed));
-        pending.judged(answers, bearing.unwrap_or(Count::new(0)), unread)
+        pending.judged(&answers, bearing.unwrap_or(Count::new(0)), unread)
     }
 }

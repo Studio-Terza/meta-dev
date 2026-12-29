@@ -20,8 +20,8 @@ pub struct Near;
 pub struct Far;
 pub struct Listed;
 pub struct Lent;
-pub struct Held<'held, Value, const SIZE: usize>(pub &'held [Value; SIZE]);
-pub struct Pair<Value>(pub Value);
+pub struct Held<'held, Value, const SIZE: usize>(&'held [Value; SIZE]);
+pub struct Pair<Value>(Value);
 pub enum Choice {
     One,
     Two,
@@ -157,6 +157,11 @@ impl Sub for Hub {
 }
 
 impl Worn for &Lent {
+    fn worn(&self) -> Choice {
+        loop {}
+    }
+}
+impl<Value: Wherein> Worn for &Pair<Value> {
     fn worn(&self) -> Choice {
         loop {}
     }

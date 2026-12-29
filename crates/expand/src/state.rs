@@ -56,8 +56,8 @@ impl Expansion for Input<Next> {
 
                 fn driven<Answers: ::machine::Answerer>(
                     self,
-                    tape: ::machine::Tape<Answers>,
-                ) -> ::machine::Played<#ended> {
+                    tape: ::machine::Tape<'_, Answers>,
+                ) -> ::core::result::Result<#ended, ::machine::Exhausted> {
                     match self { #(#arms,)* }
                 }
             }
