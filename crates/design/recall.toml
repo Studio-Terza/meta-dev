@@ -1,9 +1,9 @@
-search = "86456e3efa30fa35385228acc1b1738566505dd4d7bb7c40418c0e30fcf7ceab"
+search = "9c8b0070d5d0fa010c6159c8b5300fd3d1a54310962baef0b926719f8939909a"
 cases = 24
-injected = 511
-bearing = 213
+injected = 506
+bearing = 186
 gold = 191
-kept = 32
+kept = 34
 
 [unread]
 unrun = 0
