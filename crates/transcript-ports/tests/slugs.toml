@@ -1,1 +1,1 @@
-workspaces = ["/Users/me/my_repo", "abc123", "a.b é", ""]
+workspaces = ["/srv/me/my_repo", "abc123", "a.b é", ""]
