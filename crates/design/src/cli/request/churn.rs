@@ -70,9 +70,8 @@ impl Measuring {
         origin: &Origin,
     ) -> Measuring {
         let open = |pull: PullNumber| {
-            let cited = barred.iter().find(|bars| bars.pull() == pull).map_or_default(Barred::cited);
-            let areas: Vec<Detail> = cited.iter().filter_map(|detail| queue.awaiting(detail)).cloned().collect();
-            Some(areas).filter(|held| !held.is_empty())
+            let areas = barred.iter().map(|bars| bars.awaited(pull, queue));
+            areas.into_iter().find(|held| !held.is_empty())
         };
         let measured: Vec<Measured> = diffed
             .into_iter()

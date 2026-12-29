@@ -1,10 +1,9 @@
-use std::num::{NonZeroU32, NonZeroU64};
+use std::num::NonZeroU64;
 
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
 
-#[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PullNumber(NonZeroU32);
+pub use cites::PullNumber;
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RunId(NonZeroU64);

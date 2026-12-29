@@ -1,6 +1,8 @@
 mod boundary;
 
-use crate::{Kind, Skipped, Uuid};
+use std::fmt;
+
+use crate::{Kind, Uuid};
 
 #[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Unrecognised {
@@ -14,17 +16,13 @@ pub struct Unrecognised {
 impl Unrecognised {
     const UNREADABLE: &'static str = "unreadable";
 
-    #[must_use]
-    pub fn kind(&self) -> &Kind {
-        &self.kind
-    }
-
-    #[must_use]
-    pub fn passing(&self) -> Option<Skipped> {
-        self.uuid.clone().map(|uuid| Skipped::new(uuid, self.parent.clone()))
-    }
-
     pub(crate) fn within(self, uuid: Uuid, parent: Option<Uuid>) -> Unrecognised {
         Unrecognised { kind: self.kind, uuid: Some(uuid), parent }
+    }
+}
+
+impl fmt::Display for Unrecognised {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.kind.fmt(formatter)
     }
 }

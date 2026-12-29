@@ -1,0 +1,27 @@
+{
+  "query": "\nSELECT\n  session,\n  uuid,\n  trigger\nFROM\n  openings\nORDER BY\n  session\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "session",
+        "type_info": "Text"
+      },
+      {
+        "name": "uuid",
+        "type_info": "Text"
+      },
+      {
+        "name": "trigger",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  }
+}

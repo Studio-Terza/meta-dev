@@ -1,7 +1,5 @@
-use std::fmt;
-
 use console_ports::Argument;
-use file_ports::{Location, Naming, Renaming};
+use file_ports::{Location, Naming};
 use invariants::Ignoring;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -65,10 +63,5 @@ impl Given {
     #[must_use]
     pub fn absolute(&self) -> Option<Place> {
         self.0.absolute().map(|absolute| Place(absolute.clone()))
-    }
-
-    #[must_use]
-    pub fn spec(&self, project: &impl fmt::Display) -> Given {
-        Given(self.0.join(project.to_string()).renamed(Renaming::Extension(Given::SPEC)))
     }
 }

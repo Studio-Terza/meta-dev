@@ -1,10 +1,10 @@
-use std::collections::BTreeSet;
 use std::{fmt, iter};
 
-use design_messages::{Quote, Said};
+use design_messages::{Messages, Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
-use newtype::Newtype;
+use machine::Fanned;
+use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
@@ -14,19 +14,21 @@ use console_ports::Shown;
 use dispatch_ports::Unanswered;
 
 use super::super::plot::Plot;
-use crate::cli::Count;
+use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
+use crate::cli::{Count, Permille, Sought};
 use invariants::Ignoring;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Asked {
-    question: Body,
+    question: Shown,
 }
 
 #[derive(Debug)]
 pub struct Reading {
+    asked: Asked,
     chunks: Vec<Vec<Said>>,
-    prompts: Vec<Prompt<Picked>>,
+    plot: Plot,
 }
 
 #[derive(Shaped, serde::Deserialize, Clone, Debug)]
@@ -45,7 +47,7 @@ pub struct Answers {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shelf {
     heading: Heading,
-    quotes: Vec<Uuid>,
+    quotes: Messages,
 }
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
@@ -62,6 +64,29 @@ pipeline::measured! {
     }
 }
 
+pipeline::measured! {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Scored {
+        cases: Count,
+        injected: Count,
+        bearing: Count,
+        gold: Count,
+        kept: Count,
+        unread: Unread,
+    }
+}
+
+#[derive(Ours, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Record {
+    search: Sought,
+    cases: Count,
+    injected: Count,
+    bearing: Count,
+    gold: Count,
+    kept: Count,
+    unread: Unread,
+}
+
 impl Asked {
     const STOPPED: &'static str = "An AI agent just ended its turn with this message to its owner:";
     const SELECTING: &'static str = "Below is a JSON list of earlier messages from the owner, each with its uuid, \
@@ -72,17 +97,16 @@ impl Asked {
                                      an extra one, so when unsure, include it. Quote one or two sentences of the \
                                      message's body, copied exactly, character for character.";
 
-    pub fn new(said: &Body) -> Asked {
-        Asked { question: said.clone() }
+    pub fn new(said: &impl fmt::Display) -> Asked {
+        Asked { question: Shown::said(said) }
     }
 
     pub fn reading(&self, history: &[Said], plot: &Plot) -> Reading {
         let whole = self.said(history);
         let shards = whole.read().len().div_ceil(Reading::FITS).max(1);
         let size = history.len().div_ceil(shards).max(1);
-        let chunks: Vec<Vec<Said>> = history.chunks(size).map(<[Said]>::to_vec).collect();
-        let prompts = chunks.iter().map(|chunk| plot.prompt(&self.said(chunk).read(), Model::Haiku)).collect();
-        Reading { chunks, prompts }
+        let chunks = history.chunks(size).map(<[Said]>::to_vec).collect();
+        Reading { asked: self.clone(), chunks, plot: plot.clone() }
     }
 
     fn said(&self, history: &[Said]) -> Shown {
@@ -93,7 +117,7 @@ impl Asked {
 
 impl fmt::Display for Asked {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}\n{}", Asked::STOPPED, self.question)
+        write!(formatter, "{}\n{}", Asked::STOPPED, self.question.read())
     }
 }
 
@@ -102,8 +126,9 @@ impl Reading {
     const BYTES_PER_TOKEN: usize = 2;
     const FITS: usize = Reading::WINDOW * Reading::BYTES_PER_TOKEN;
 
-    pub fn prompts(&self) -> &[Prompt<Picked>] {
-        &self.prompts
+    pub fn fanned(&self) -> Option<Fanned<Prompt<Picked>>> {
+        let prompts = self.chunks.iter().map(|chunk| self.plot.prompt(&self.asked.said(chunk).read(), Model::Haiku));
+        self.chunks.first().map(|_first| Fanned::new(prompts.collect()))
     }
 
     pub fn quoted(&self, heard: Vec<Result<Listed<Picked>, Unanswered<Unreplied>>>) -> Answers {
@@ -130,9 +155,38 @@ impl Unread {
             Err(Unanswered::Unheard(Unreplied::Unlisted)) => Unread { unlisted: one, ..Unread::default() },
         }
     }
+}
 
-    pub fn summed(self) -> Count {
-        Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted])
+impl fmt::Display for Unread {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        Count::total([self.unrun, self.malformed, self.errored, self.unsucceeded, self.unlisted]).fmt(formatter)
+    }
+}
+
+impl Scored {
+    pub fn recorded(self, search: Sought) -> Record {
+        let Scored { cases, injected, bearing, gold, kept, unread } = self;
+        Record { search, cases, injected, bearing, gold, kept, unread }
+    }
+}
+
+impl Record {
+    pub fn checked(self, current: Sought) -> Result<Shown, Failure> {
+        match (self.search == current, self.unread == Unread::default()) {
+            (true, true) => Ok(self.measures()),
+            (true, false) => Err(Failure::Unread(self.unread)),
+            (false, _) => Err(Failure::Stale { recorded: self.search, current }),
+        }
+    }
+
+    fn measures(&self) -> Shown {
+        let precision = Permille::of(self.bearing, self.injected);
+        let kept = Permille::of(self.kept, self.gold);
+        Shown::said(format!(
+            "judged precision {precision} per mille: {} of {} passages shown over {} stops bear on their stop; \
+             kept recall {kept} per mille of the old hook's {} injected passages, heuristic evidence only\n",
+            self.bearing, self.injected, self.cases, self.gold
+        ))
     }
 }
 
@@ -143,18 +197,6 @@ impl Answers {
 
     pub fn none() -> Answers {
         Answers::found(Vec::new(), Unread::default())
-    }
-
-    pub fn injected(&self) -> Count {
-        Count::new(self.uuids().len())
-    }
-
-    pub fn missed(&self, judging: Unread) -> Unread {
-        self.unread.joined(judging)
-    }
-
-    fn uuids(&self) -> BTreeSet<&Uuid> {
-        self.quotes.iter().map(AsRef::<Uuid>::as_ref).collect()
     }
 }
 
@@ -172,10 +214,17 @@ impl Answers {
         self.quotes.first().map(|_first| plot.prompt(&judging, Model::Opus))
     }
 
-    pub fn bearing(&self, listed: impl IntoIterator<Item = Uuid>) -> Count {
-        let shown = self.uuids();
-        let bearing: BTreeSet<Uuid> = listed.into_iter().filter(|uuid| shown.contains(uuid)).collect();
-        Count::new(bearing.len())
+    pub fn scored(&self, gold: &Messages, bearing: &Messages, judging: Unread) -> Scored {
+        let shown = Messages::quoted(&self.quotes);
+        let count = |messages: &Messages| Count::new(*messages.count().inner());
+        Scored {
+            cases: Count::new(1),
+            injected: count(&shown),
+            bearing: count(&bearing.shared(&shown)),
+            gold: count(gold),
+            kept: count(&gold.shared(&shown)),
+            unread: self.unread.joined(judging),
+        }
     }
 }
 
@@ -191,8 +240,7 @@ impl Answers {
 
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
-        let home =
-            |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.contains(AsRef::<Uuid>::as_ref(quote)));
+        let home = |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.quoting(quote).is_some());
         let section = |at: Option<usize>, titled: &Heading| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
             let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();
@@ -206,7 +254,11 @@ impl Answers {
 }
 
 impl Shelf {
-    pub fn new(heading: Heading, quotes: Vec<Uuid>) -> Shelf {
+    pub fn new(heading: Heading, quotes: Messages) -> Shelf {
         Shelf { heading, quotes }
+    }
+
+    pub fn filed(shelves: &[Shelf]) -> Messages {
+        shelves.iter().map(|shelf| shelf.quotes.clone()).collect()
     }
 }

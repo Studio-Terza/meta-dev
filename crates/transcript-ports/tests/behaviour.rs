@@ -1,5 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
@@ -8,11 +9,10 @@ use file_ports::Location;
 use grammar::Grammar;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
-use json_ports::Json;
 use newtype::{Guarded, Wrapping};
 use transcript_ports::{
-    AgentId, Authorship, Body, Call, Cursor, Instant, Kind, Line, Offset, ProjectSlug, Read, Record, SessionId,
-    Skipped, Spend, Step, TaskFile, TaskId, Turn, Unrecognised, Uuid,
+    AgentId, Authorship, Body, Cursor, Instant, Kind, ProjectSlug, Read, ReadTo, SessionId, TaskFile, TaskId, Turn,
+    Uuid,
 };
 
 ignored! {
@@ -23,62 +23,6 @@ ignored! {
 
 const FIXTURE: &str = include_str!("lines.jsonl");
 const STEPS: &str = include_str!("steps.jsonl");
-
-struct Transcript;
-
-impl Transcript {
-    fn shown(line: Line) -> Vec<String> {
-        let edge = |skipped: &Skipped| skipped.parent().map(|above| format!("{} after {above}", skipped.uuid()));
-        match line {
-            Line::Said(record) => vec![Transcript::said(&record)],
-            Line::Fed(fed) => {
-                let placed = edge(fed.placed()).map_or_else(String::new, |after| format!(" [{after}]"));
-                vec![format!("fed at {}{placed}: {}", fed.at(), fed.text())]
-            }
-            Line::Ended(task) => vec![format!("ended {task}")],
-            Line::Skipped(skipped) => edge(&skipped).into_iter().collect(),
-            Line::Unrecognised(unrecognised) => {
-                let unknown: &Unrecognised = &unrecognised;
-                let passing = unknown.passing().as_ref().and_then(edge);
-                [format!("unrecognised {}", unknown.kind())].into_iter().chain(passing).collect()
-            }
-        }
-    }
-
-    fn said(record: &Record) -> String {
-        let parent = record.parent().map(ToString::to_string);
-        format!(
-            "{:?} {} [{} in {} after {parent:?} at {}]",
-            record.author(),
-            record.text(),
-            record.uuid(),
-            record.session(),
-            record.stamp()
-        )
-    }
-
-    fn called(call: &Call) -> String {
-        let spent =
-            [Spend::Fresh, Spend::Written, Spend::Read, Spend::Output].map(|spend| *call.usage().spent(spend).inner());
-        let tools: Vec<String> = call
-            .tools()
-            .iter()
-            .map(|tool| {
-                format!("{} {} {:?}", tool.id().inner(), tool.name().inner(), tool.target().map(ToString::to_string))
-            })
-            .collect();
-        format!("{} {spent:?} {tools:?} {:?}", call.message().inner(), call.place().map(|place| place.inner().clone()))
-    }
-
-    fn uuids(read: impl IntoIterator<Item = Line>) -> Vec<String> {
-        read.into_iter()
-            .filter_map(|line| match line {
-                Line::Said(record) => Some(record.uuid().to_string()),
-                Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
-            })
-            .collect()
-    }
-}
 
 #[derive(Debug, serde::Deserialize)]
 struct Slugs {
@@ -100,46 +44,26 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
     test_failure::golden!("tests/slugs.txt").checked(shown.concat())
 }
 
+struct Shown;
+
+impl Shown {
+    fn by_line(text: &str) -> Result<String, Failed> {
+        let shown = KeptLines::from(text).into_iter().map(|line| {
+            let read = Read::complete(line.as_bytes(), Cursor::default())?;
+            Ok(format!("{read:?}\n"))
+        });
+        shown.collect()
+    }
+}
+
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    let read = Read::complete(FIXTURE.as_bytes(), Cursor::default())?;
-    let shown: String =
-        read.into_iter().flat_map(Transcript::shown).flat_map(|class| [class, "\n".to_owned()]).collect();
-    test_failure::golden!("tests/lines.txt").checked(shown)
+    test_failure::golden!("tests/lines.txt").checked(Shown::by_line(FIXTURE)?)
 }
 
 #[test]
 fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<ExitCode, Failed> {
-    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
-    let shown = read.steps().iter().map(|step| Ok(format!("{}\n", Json::Compact.written(step)?)));
-    test_failure::golden!("tests/steps.txt").checked(shown.collect::<Result<String, Failed>>()?)
-}
-
-#[test]
-fn every_counted_call_says_its_usage_tools_and_place_under_its_own_names() -> Result<ExitCode, Failed> {
-    let read = Read::complete(STEPS.as_bytes(), Cursor::default())?;
-    let called = |step: &Step| match step {
-        Step::Called(call) => Some(Transcript::called(call)),
-        Step::Opened(_) => None,
-    };
-    let calls: Vec<String> = read.steps().iter().filter_map(called).collect();
-    Passed::all([
-        Passed::equal(&read.lines().len(), &34),
-        Passed::equal(
-            &calls,
-            &vec![
-                String::from("msg_1 [3, 200, 1000, 40] [] Some(\"/work/wt-ledger\")"),
-                String::from(
-                    "msg_1 [3, 200, 1000, 90] [\"t1 Bash Some(\\\"cargo test --workspace\\\")\"] Some(\"/work/wt-ledger\")",
-                ),
-                String::from(
-                    "msg_2 [1, 0, 0, 5] [\"t2 Read Some(\\\"/work/wt-ledger/src/lib.rs\\\")\", \"t3 Grep None\", \"t4 TaskList None\"] None",
-                ),
-                String::from("msg_5 [10, 0, 0, 7] [\"t5 Edit Some(\\\"/work/a.rs\\\")\"] Some(\"/work\")"),
-                String::from("msg_26 [0, 1, 0, 7] [] Some(\"/work/wt-ledger\")"),
-            ],
-        ),
-    ])
+    test_failure::golden!("tests/steps.txt").checked(Shown::by_line(STEPS)?)
 }
 
 #[test]
@@ -176,13 +100,13 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 
 #[test]
 fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
-    let made = |count: i64| Offset::try_new(count).map(|offset| *offset.inner()).map_err(|why| why.to_string());
+    let made = |count: i64| Cursor::try_new(count).map(|offset| *offset.inner()).map_err(|why| why.to_string());
     Passed::all([
         Passed::equal(&made(7), &Ok(7)),
         Passed::equal(&made(0), &Ok(0)),
         Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
         Passed::equal(
-            &Offset::try_new(7)
+            &Cursor::try_new(7)
                 .map(|offset| offset.advanced(5).map(|ahead| *ahead.inner()))
                 .map_err(|why| why.to_string()),
             &Ok(Some(12)),
@@ -216,18 +140,22 @@ fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
 
 #[test]
 fn a_task_file_s_stem_names_the_ids_its_task_may_be_stopped_by() -> Result<ExitCode, Failed> {
-    let ids = |stem: &str| {
-        TaskFile::read(stem).map(|file| file.into_iter().map(|id| id.to_string()).collect::<Vec<String>>().join(" "))
+    let stops = |stem: &str, task: &str| -> Result<bool, Failed> {
+        let tasks = BTreeSet::from([TaskId::try_new(task.to_owned())?]);
+        Ok(TaskFile::read(stem).and_then(|file| file.stopped(&tasks)).is_some())
     };
-    let named = |shown: &str| Some(shown.to_owned());
     Passed::all([
-        Passed::equal(&ids("bjjcy92fd"), &named("bjjcy92fd")),
-        Passed::equal(&ids("a26ca09f4c3ef4cfd"), &named("a26ca09f4c3ef4cfd")),
-        Passed::equal(&ids("agent-a26ca09f4c3ef4cfd"), &named("a26ca09f4c3ef4cfd")),
-        Passed::equal(&ids("agent-anoskip-0bb9aacb9e503d6c"), &named("anoskip-0bb9aacb9e503d6c noskip")),
-        Passed::equal(&ids("agent-ab0-sample-83f6552a698d193e"), &named("ab0-sample-83f6552a698d193e b0-sample")),
-        Passed::equal(&ids("agent-abusy"), &named("agent-abusy")),
-        Passed::equal(&["a/b", ""].map(ids), &[None, None]),
+        Passed::equal(&stops("bjjcy92fd", "bjjcy92fd")?, &true),
+        Passed::equal(&stops("bjjcy92fd", "another")?, &false),
+        Passed::equal(&stops("a26ca09f4c3ef4cfd", "a26ca09f4c3ef4cfd")?, &true),
+        Passed::equal(&stops("agent-a26ca09f4c3ef4cfd", "a26ca09f4c3ef4cfd")?, &true),
+        Passed::equal(&stops("agent-a26ca09f4c3ef4cfd", "agent-a26ca09f4c3ef4cfd")?, &false),
+        Passed::equal(&stops("agent-anoskip-0bb9aacb9e503d6c", "anoskip-0bb9aacb9e503d6c")?, &true),
+        Passed::equal(&stops("agent-anoskip-0bb9aacb9e503d6c", "noskip")?, &true),
+        Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "ab0-sample-83f6552a698d193e")?, &true),
+        Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "b0-sample")?, &true),
+        Passed::equal(&stops("agent-abusy", "agent-abusy")?, &true),
+        Passed::equal(&["a/b", ""].map(TaskFile::read), &[None, None]),
     ])
 }
 
@@ -266,12 +194,24 @@ fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
     let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
     let text = lines.concat();
+    let said = |read: &Read| -> Vec<String> {
+        [Authorship::Owner, Authorship::Lead]
+            .iter()
+            .flat_map(|author| read.by(*author))
+            .map(ToString::to_string)
+            .collect()
+    };
+    let start = ReadTo::from(SessionId::try_new("s1".to_owned())?);
     Passed::all((0..=text.len()).map(|cut| {
-        let first = Read::complete(text.as_bytes().get(..cut).unwrap_or_default(), Cursor::default())?;
-        let resumed = usize::try_from(first.cursor().inner().position())?;
-        let second = Read::complete(text.as_bytes().get(resumed..).unwrap_or_default(), first.cursor())?;
-        let together: Vec<String> = Transcript::uuids(first).into_iter().chain(Transcript::uuids(second)).collect();
-        Passed::equal(&(cut, together.as_slice()), &(cut, ["1", "2"].map(str::to_owned).as_slice()))
+        let first = start.complete(text.as_bytes().get(..cut).unwrap_or_default())?;
+        let reached = first.reached(&start).unwrap_or_else(|| start.clone());
+        let resumed = usize::try_from(reached.position())?;
+        let second = reached.complete(text.as_bytes().get(resumed..).unwrap_or_default())?;
+        let together: Vec<String> = said(&first).into_iter().chain(said(&second)).collect();
+        Passed::equal(
+            &(cut, together.as_slice()),
+            &(cut, ["typed words", "first second"].map(str::to_owned).as_slice()),
+        )
     }))
 }
 
@@ -284,22 +224,25 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
         Drawn::<Kind>::any(),
         Drawn::<SessionId>::any(),
     ));
-    Passed::always(&cases, |(kind, block, instant, named, session)| {
+    Passed::always(&cases, |(kind, block, instant, known, session)| {
         let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
         let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
         let blocked = format!(
             "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
         );
-        let shown = |text: String| {
-            Read::complete(text.as_bytes(), Cursor::default())
-                .map_err(Failed::from)
-                .map(|read| read.into_iter().flat_map(Transcript::shown).collect::<Vec<String>>())
+        let shown = |text: String| -> Result<Vec<String>, Failed> {
+            let read = Read::complete(text.as_bytes(), Cursor::default())?;
+            Ok(read.unrecognised().map(|unread| format!("{unread} {unread:?}")).collect())
+        };
+        let named = |tag: &str| {
+            let placed = "uuid: Some(Uuid(\"8\")), parent: Some(Uuid(\"1\"))";
+            Ok(vec![format!("{tag} Unrecognised {{ kind: Kind({tag:?}), {placed} }}")])
         };
         Passed::all([
-            Passed::equal(&shown(unknown), &Ok(vec![format!("unrecognised {kind}"), "8 after 1".to_owned()])),
-            Passed::equal(&shown(blocked), &Ok(vec![format!("unrecognised {block}"), "8 after 1".to_owned()])),
+            Passed::equal(&shown(unknown), &named(&kind)),
+            Passed::equal(&shown(blocked), &named(&block)),
             Passed::equal(&Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), &Some(instant)),
-            Passed::equal(&Kind::try_new(named.to_string()).ignoring(Ignored::Refused), &Some(named)),
+            Passed::equal(&Kind::try_new(known.to_string()).ignoring(Ignored::Refused), &Some(known)),
             Passed::equal(&SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), &Some(session)),
         ])
     })

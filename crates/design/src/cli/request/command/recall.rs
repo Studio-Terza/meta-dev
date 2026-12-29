@@ -2,28 +2,28 @@ mod boundary;
 mod slice;
 
 use console_ports::Shown;
-use design_messages::{OwnerHistory, Said};
+use design_messages::{Messages, OwnerHistory, Said};
 use file_ports::Location;
 use machine::{Boxed, Edge, Ended, Fetch, Make, Read, State};
 use machine_derive::{Asking, Next};
 use newtype::{Guarded, Newtype};
 use toml_ports::Toml;
-use transcript_ports::{Instant, SessionId, Uuid};
+use transcript_ports::{Instant, SessionId, Stop, Uuid};
 
 use super::super::{Given, Ground};
 use claude_ports::Prompt;
 use invariants::Ignoring;
+use pipeline::Measure;
 
-use super::hook::answers::{Answers, Asked, Unread};
+use super::hook::answers::{Answers, Asked, Record, Scored, Unread};
 use super::hook::plot::Plot;
 use super::hook::tree::{Inquiry, Looked, Tree};
 use crate::Outcome;
-use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
-use boundary::{Record, Scored, Verdict};
-use slice::{Log, Stop};
+use boundary::Search;
+use slice::Log;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recall {
@@ -43,7 +43,7 @@ pub enum Scoring {
 pub struct Run {
     rest: Vec<Stop>,
     history: Vec<Said>,
-    scored: Vec<Scored>,
+    scored: Scored,
     plot: Plot,
 }
 
@@ -135,7 +135,7 @@ impl State for Gathering {
                 Some(_rooted) => {
                     let mut rest = Log::read(&text).held_out(&cutoff);
                     rest.reverse();
-                    Run { rest, history, scored: Vec::new(), plot }.next()
+                    Run { rest, history, scored: Scored::default(), plot }.next()
                 }
                 None => Scoring::Ended(Ended::new(Err(Failure::Unrooted))),
             },
@@ -154,14 +154,8 @@ impl State for Checking {
         let read = record
             .map_err(Failure::Unfiled)
             .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
-        Ended::new(read.and_then(|measured| match measured.judged() {
-            Verdict::Held => {
-                let shown = Shown::said(format!("{}\n", measured.measures().read()));
-                Ok(Uttered::new(shown, Ok(Outcome::Recalled)))
-            }
-            Verdict::Stale(recorded) => Err(Failure::Stale { recorded, current: Record::digest() }),
-            Verdict::Unread(unread) => Err(Failure::Unread(unread)),
-        }))
+        let checked = read.and_then(|measured| measured.checked(Search::digest()));
+        Ended::new(checked.map(|measures| Uttered::new(measures, Ok(Outcome::Recalled))))
     }
 }
 
@@ -170,7 +164,7 @@ impl Run {
         if let Some(stop) = self.rest.pop() {
             Scoring::Seeing(Seeing { tree: self.plot.read(), pending: Pending { stop, run: self } })
         } else {
-            let record = Record::of(&self.scored);
+            let record = self.scored.recorded(Search::digest());
             let written = Toml::written(&record).map_err(Failure::Unwritten);
             Scoring::Ended(Ended::new(written.map(|text| Uttered::new(Shown::said(text), Ok(Outcome::Recalled)))))
         }
@@ -183,7 +177,7 @@ impl State for Seeing {
     fn next(self, planted: Self::Answer) -> Scoring {
         let pending = self.pending;
         let among = pending.stop.before(&pending.run.history);
-        let inquiry = Inquiry::new(pending.stop.said(), among, pending.run.plot.clone());
+        let inquiry = Inquiry::new(&pending.stop, among, pending.run.plot.clone());
         Scoring::Looking(Boxed::new(inquiry.looked(Tree::read(planted), pending)))
     }
 }
@@ -192,18 +186,18 @@ impl Edge<Answers> for Pending {
     type Next = Scoring;
 
     fn take(self, answers: Answers) -> Scoring {
-        match answers.judge(&Asked::new(self.stop.said()), &self.run.plot) {
+        match answers.judge(&Asked::new(&self.stop), &self.run.plot) {
             Some(judge) => Scoring::Judging(Judging { judge, answers, pending: self }),
-            None => self.judged(&answers, Count::new(0), Unread::default()),
+            None => self.judged(&answers, &Messages::default(), Unread::default()),
         }
     }
 }
 
 impl Pending {
-    fn judged(self, answers: &Answers, bearing: Count, judging: Unread) -> Scoring {
+    fn judged(self, answers: &Answers, bearing: &Messages, judging: Unread) -> Scoring {
         let Pending { stop, run } = self;
-        let scored = Scored::of(&stop, &run.history, answers, bearing, judging);
-        Run { scored: run.scored.into_iter().chain([scored]).collect(), ..run }.next()
+        let scored = answers.scored(&Messages::shown_in(&stop, &run.history), bearing, judging);
+        Run { scored: run.scored.joined(scored), ..run }.next()
     }
 }
 
@@ -213,7 +207,7 @@ impl State for Judging {
     fn next(self, judge: Self::Answer) -> Scoring {
         let Judging { answers, pending, .. } = self;
         let unread = Unread::heard(&judge);
-        let bearing = judge.ignoring(Ignored::Unreplied).map(|listed| answers.bearing(listed));
-        pending.judged(&answers, bearing.unwrap_or(Count::new(0)), unread)
+        let bearing: Messages = judge.ignoring(Ignored::Unreplied).into_iter().flatten().collect();
+        pending.judged(&answers, &bearing, unread)
     }
 }

@@ -52,7 +52,7 @@ struct Reading(Vec<Read>);
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Opening {
     held: BTreeMap<Named, Opened>,
     shut: BTreeMap<Named, Shut>,
@@ -120,24 +120,42 @@ impl Edge<Word> for Opened {
 }
 
 impl Keyed<Opened, Named> for Opening {
-    fn taken(&mut self, key: &Named) -> Option<Opened> {
-        self.held.remove(key)
+    fn placed(self, key: Named, state: Opened) -> Opening {
+        Opening { held: self.held.into_iter().chain([(key, state)]).collect(), ..self }
     }
 
-    fn placed(&mut self, key: Named, state: Opened) -> Named {
-        self.held = self.held.clone().into_iter().chain([(key.clone(), state)]).collect();
-        key
+    fn moved<I>(self, key: Named, input: I) -> Opening
+    where
+        Opened: Edge<I>,
+        Opening: Keyed<<Opened as Edge<I>>::Next, Named>,
+    {
+        match self.held.get(&key).copied() {
+            Some(state) => {
+                let held = self.held.into_iter().filter(|(other, _state)| *other != key).collect();
+                Keyed::placed(Opening { held, ..self }, key, state.take(input))
+            }
+            None => self,
+        }
     }
 }
 
 impl Keyed<Shut, Named> for Opening {
-    fn taken(&mut self, key: &Named) -> Option<Shut> {
-        self.shut.remove(key)
+    fn placed(self, key: Named, state: Shut) -> Opening {
+        Opening { shut: self.shut.into_iter().chain([(key, state)]).collect(), ..self }
     }
 
-    fn placed(&mut self, key: Named, state: Shut) -> Named {
-        self.shut = self.shut.clone().into_iter().chain([(key.clone(), state)]).collect();
-        key
+    fn moved<I>(self, key: Named, input: I) -> Opening
+    where
+        Shut: Edge<I>,
+        Opening: Keyed<<Shut as Edge<I>>::Next, Named>,
+    {
+        match self.shut.get(&key).copied() {
+            Some(state) => {
+                let shut = self.shut.into_iter().filter(|(other, _state)| *other != key).collect();
+                Keyed::placed(Opening { shut, ..self }, key, state.take(input))
+            }
+            None => self,
+        }
     }
 }
 
@@ -387,18 +405,15 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<ExitCode, Failed> {
     let key = Named::new("a-worker".to_owned());
     let said = || Word::new("said".to_owned());
-    let mut opening = Opening::default();
-    let unheld = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
-    let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns: Turns::new(2) });
-    let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), said());
-    let absent = <Opening as Keyed<Absent, Named>>::taken(&mut opening, &key);
+    let unheld = Keyed::<Opened, Named>::moved(Opening::default(), key.clone(), said());
+    let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
+    let stepped = Keyed::<Opened, Named>::moved(placed, key.clone(), said());
     let shut = Shut { turns: Turns::new(3) };
+    let held = Opening { shut: BTreeMap::from([(key.clone(), shut)]), ..Opening::default() };
     Passed::all([
-        Passed::equal(&unheld, &None),
-        Passed::equal(&placed, &key),
-        Passed::equal(&stepped, &Some(key.clone())),
-        Passed::equal(&<Opening as Keyed<Shut, Named>>::taken(&mut opening, &key), &Some(shut)),
-        Passed::equal(&absent, &Some(Absent)),
+        Passed::equal(&unheld, &Opening::default()),
+        Passed::equal(&stepped, &held),
+        Passed::equal(&held.clone().placed(key.clone(), Absent), &held),
         Passed::equal(&Absent.opened(shut), &shut),
         Passed::equal(&Absent::closed(shut, key), &Absent),
     ])

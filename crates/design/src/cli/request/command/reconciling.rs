@@ -1,21 +1,20 @@
 mod installing;
 mod state;
 
-use std::collections::BTreeSet;
-
+use cites::Cites;
 use design_ports::{InstalledHead, Versioned};
 use dispatch_ports::{Ran, Unanswered};
 use gh_ports::{
-    BranchUpdate, ChecksList, Closed, ClosedPulls, CommitSha, Compare, Compared, Found, HeadName, MainHead,
-    Mergeability, MutantsDispatch, Open, OpenPulls, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns, RunCancel,
-    Workflowed,
+    BranchUpdate, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion, Found, HeadName, MainHead,
+    Mergeability, MutantsDispatch, OpenPulls, Progress, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns,
+    RunCancel, RunId, RunStatus, Workflow,
 };
 use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, Tip, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
+use newtype::Wrapping;
 use reconcile::{Attempt, Build, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
 
 use super::super::Ground;
@@ -25,8 +24,8 @@ use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
-    Barred, Cause, Diffed, Given, InstallStep, Judgment, Kept, Local, Measuring, Origin, Place, Queue, Raising, Spec,
-    Traced,
+    Barred, Cause, Diffed, InstallStep, Judgment, Kept, Local, Measuring, Origin, Place, Queue, Raising, Spec, Traced,
+    Viewed,
 };
 use crate::cli::uttered::Uttered;
 pub use installing::Begun as Installing;
@@ -36,6 +35,42 @@ pub use state::{Reconciled, Unmade};
 
 #[derive(Debug)]
 pub struct Reconciling(Persistence);
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Open {
+    number: PullNumber,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    #[serde(rename = "headRefName")]
+    branch: Branch,
+    mergeable: Mergeability,
+    #[serde(default)]
+    body: Cites,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Closed {
+    number: PullNumber,
+    #[serde(rename = "headRefName")]
+    branch: HeadName,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Gated {
+    #[serde(rename = "databaseId")]
+    id: RunId,
+    #[serde(rename = "headBranch")]
+    branch: HeadName,
+    #[serde(rename = "headSha")]
+    head: CommitSha,
+    #[serde(rename = "workflowName")]
+    workflow: Workflow,
+    attempt: Tried,
+    status: Progress,
+    conclusion: Conclusion,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pass {
@@ -147,28 +182,39 @@ impl Reconciling {
         Reconciling(persistence)
     }
 
-    fn mergeable(open: &Open, compared: Result<Compared, Unanswered<JsonFailure>>) -> Mergeable {
+    fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
+        let branch = Branch::try_from(named.inner().clone()).ignoring(Ignored::Unbranched)?;
+        Some(Tip::new(branch, head))
+    }
+}
+
+impl Open {
+    fn tip(&self) -> Tip {
+        Tip::new(self.branch.clone(), self.head)
+    }
+
+    fn compared(&self, compared: Result<Compared, Unanswered<JsonFailure>>) -> Pull {
         let behind = compared.ignoring(Ignored::Uncompared).and_then(Compared::behind);
-        match (open.mergeable(), behind) {
+        let mergeable = match (self.mergeable, behind) {
             (Mergeability::Conflicting, _behind) => Mergeable::Conflicting,
             (Mergeability::Clean | Mergeability::Unknown, Some(_lacking)) => Mergeable::Behind,
             (Mergeability::Clean | Mergeability::Unknown, None) => Mergeable::Clean,
-        }
+        };
+        Pull::new(self.tip(), mergeable)
     }
+}
 
-    fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
-        let branch = Branch::try_from(named.as_ref().to_owned()).ignoring(Ignored::Unbranched)?;
-        Some(Tip::new(branch, head))
+impl Closed {
+    fn landed(&self) -> Option<Landed> {
+        Some(Landed::new(self.number, Reconciling::tip(&self.branch, self.head)?))
     }
+}
 
-    fn run(listed: &Workflowed) -> Option<Run> {
-        let tip = Reconciling::tip(listed.branch(), listed.head())?;
-        let attempt = Attempt::new(Tried::new(listed.attempt()), listed.status());
-        Some(Run::new(listed.id(), tip, listed.workflow(), attempt))
-    }
-
-    fn landed(closed: &Closed) -> Option<Landed> {
-        Some(Landed::new(closed.number(), Reconciling::tip(closed.branch(), closed.head())?))
+impl Gated {
+    fn run(&self) -> Option<Run> {
+        let tip = Reconciling::tip(&self.branch, self.head)?;
+        let status = RunStatus::concluded(self.status, self.conclusion);
+        Some(Run::new(self.id, tip, self.workflow, Attempt::new(self.attempt, status)))
     }
 }
 
@@ -267,12 +313,17 @@ where
     }
 
     fn judging(self, planned: Carrying, barred: &[Barred], specs: &[Spec]) -> Judged<K> {
-        let judged: Vec<(PullNumber, Judgment)> = barred.iter().map(|bars| (bars.pull(), bars.judged(specs))).collect();
-        let refusing = judged.iter().filter(|(_pull, judgment)| matches!(judgment, Judgment::Refused(_)));
-        let refused: Vec<PullNumber> = refusing.map(|(pull, _judgment)| *pull).collect();
-        let fresh = judged.into_iter().filter_map(|(pull, judgment)| match judgment {
+        let judged: Vec<Judgment> = barred.iter().map(|bars| bars.judged(specs)).collect();
+        let refusing = judged.iter().filter_map(|judgment| match judgment {
+            Judgment::Refused { pull, .. } => Some(*pull),
+            Judgment::Clear | Judgment::Signalled { .. } => None,
+        });
+        let refused: Vec<PullNumber> = refusing.collect();
+        let fresh = judged.into_iter().filter_map(|judgment| match judgment {
             Judgment::Clear => None,
-            Judgment::Refused(missed) | Judgment::Signalled(missed) => Some(Raising::new(pull, Cause::Missed(missed))),
+            Judgment::Refused { pull, missed } | Judgment::Signalled { pull, missed } => {
+                Some(Raising::new(pull, Cause::Missed(missed)))
+            }
         });
         let escalations = self.escalations.missing(fresh.collect());
         Reconciles { escalations, ..self }.advanced(planned.barred(&refused))
@@ -340,13 +391,13 @@ where
     K::Next: Driven,
 {
     #[asks]
-    pulls: OpenPulls,
+    pulls: OpenPulls<Open>,
     #[asks]
     main: Vec<MainHead>,
     #[asks]
     installed: Vec<InstalledHead>,
     #[asks]
-    closed: Vec<ClosedPulls>,
+    closed: Vec<ClosedPulls<Closed>>,
     #[asks]
     worktrees: Vec<WorktreeList>,
     reconciles: Reconciles<K>,
@@ -358,7 +409,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    runs: RecentRuns,
+    runs: RecentRuns<Gated>,
     #[asks]
     behind: Vec<Compare>,
     reconciles: Reconciles<K>,
@@ -372,7 +423,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    views: Vec<PullFiles>,
+    views: Vec<PullFiles<Viewed>>,
     #[asks]
     checks: Vec<ChecksList>,
     #[asks]
@@ -520,8 +571,8 @@ where
         let built = installed.into_iter().find_map(|read| read.ignoring(Ignored::Unversioned)).map(Versioned::head);
         let install = built.map_or_default(Build::from).install(seen.main);
         let shut = closed.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
-        let landings: Landings = shut.filter_map(|pull| Reconciling::landed(&pull)).collect();
-        let tips: Vec<Tip> = open.iter().map(|pull| Tip::new(pull.branch().clone(), pull.head())).collect();
+        let landings: Landings = shut.filter_map(|pull| pull.landed()).collect();
+        let tips: Vec<Tip> = open.iter().map(Open::tip).collect();
         let checkouts = worktrees.into_iter().filter_map(|read| read.ignoring(Ignored::Unremoved)).flatten();
         let removals = checkouts
             .filter_map(|checkout| landings.released(&checkout, &tips).map(|pull| Removal::new(pull, checkout)));
@@ -529,7 +580,7 @@ where
         if open.is_empty() {
             seen.judged(planned)
         } else {
-            let behind = open.iter().map(|pull| seen.origin.behind(pull.head())).collect();
+            let behind = open.iter().map(|pull| seen.origin.behind(pull.head)).collect();
             let runs = seen.origin.recent();
             Judged::Comparing(Boxed::new(Comparing { runs, behind, reconciles: seen, planned, open }))
         }
@@ -545,11 +596,10 @@ where
     fn next(self, ComparingAsks { runs: ran, behind: compared }: Self::Answer) -> Judged<K> {
         let Comparing { reconciles, planned, open: opened, .. } = self;
         let Ok(listed) = ran else { return Judged::Done(reconciles.ending.ended(Err(Failure::Unobserved))) };
-        let runs: Runs = listed.iter().filter_map(Reconciling::run).collect();
+        let runs: Runs = listed.iter().filter_map(Gated::run).collect();
         let decided = opened.into_iter().zip(compared).map(|(open, behind)| {
-            let tip = Tip::new(open.branch().clone(), open.head());
-            let pull = Pull::new(tip, Reconciling::mergeable(&open, behind));
-            let step = reconciles.queue.allowed(&open, runs.step(&pull));
+            let pull = open.compared(behind);
+            let step = reconciles.queue.allowed(open.number, &open.body, runs.step(&pull));
             Decided::new(open, step, runs.superseded(&pull).collect())
         });
         let steps: Vec<Decided> = decided.collect();
@@ -577,12 +627,11 @@ where
         let barred: Vec<_> = answered
             .into_iter()
             .filter_map(|(pull, answers)| match answers {
-                (Ok(view), Ok(checks)) => Some(Barred::new(*pull, view, &checks)),
+                (Ok(view), Ok(checks)) => Some(Barred::new(*pull, view, checks)),
                 (Err(_unanswered), _) | (_, Err(_unanswered)) => None,
             })
             .collect();
-        let files: BTreeSet<Given> = barred.iter().flat_map(Barred::files).collect();
-        let specs = files.iter().map(|file| Read::new(folder.joined(file).file())).collect();
+        let specs = Barred::reads(&barred, &folder);
         let held = planned.barred(&unread);
         let measuring = Measuring::new(&barred, diffed, &reconciles.queue, reconciles.main, &reconciles.origin);
         let blames = measuring.blames();

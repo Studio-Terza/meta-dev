@@ -1,13 +1,14 @@
 use std::num::NonZeroU32;
 
-use file_ports::Location;
-use gh_ports::{CheckName, Viewed};
+use gh_ports::{Check, CheckName};
 use json_derive::Ours;
-use newtype::Wrapping;
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
+use super::bars::Viewed;
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::place::Given;
+use super::words::Line;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -191,17 +192,29 @@ pub(crate) enum Lane {
 }
 
 impl Spec {
-    pub fn project(&self) -> &Project {
-        &self.project
+    pub fn lane(&self, detail: &Detail) -> Option<Lane> {
+        Entry::cited(self, detail).map(Entry::lane)
     }
 
-    pub fn entry(&self, detail: &Detail) -> Option<&Entry> {
-        let ours = *detail.project() == self.project;
-        self.details.iter().find(|entry| ours && entry.id == detail.number())
+    pub fn finishing(&self, detail: &Detail) -> Option<&Spec> {
+        Entry::cited(self, detail).filter(|entry| entry.status == Status::Done).map(|_done| self)
     }
 
-    fn finished(&self, id: DetailNumber) -> Option<&Entry> {
-        self.details.iter().find(|entry| entry.id == id && entry.status != Status::Open)
+    pub fn ready(&self, detail: &Detail) -> Option<Lane> {
+        let settled = |before: &DetailNumber| {
+            self.details.iter().any(|entry| entry.id == *before && entry.status != Status::Open)
+        };
+        Entry::cited(self, detail)
+            .filter(|entry| entry.status == Status::Open && entry.after.iter().all(settled))
+            .map(Entry::lane)
+    }
+
+    pub fn title(&self, detail: &Detail) -> Option<Line> {
+        Entry::cited(self, detail).map(|entry| Line::new(entry.title.to_string()))
+    }
+
+    pub fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {
+        Entry::cited(self, detail).map_or_default(|entry| entry.missed(detail, viewed, checks))
     }
 }
 
@@ -220,11 +233,11 @@ impl TryFrom<Spelled> for Entry {
 }
 
 impl Entry {
-    pub fn title(&self) -> &Heading {
-        &self.title
+    fn cited<'spec>(spec: &'spec Spec, detail: &Detail) -> Option<&'spec Entry> {
+        spec.details.iter().find(|entry| Detail::new(spec.project.clone(), entry.id) == *detail)
     }
 
-    pub fn lane(&self) -> Lane {
+    fn lane(&self) -> Lane {
         match &self.kind {
             Kind::Feature(Feature { tier: Tier::Core, .. }) => Lane::Core,
             Kind::Feature(Feature { tier: Tier::Secondary, .. }) => Lane::Secondary,
@@ -232,51 +245,29 @@ impl Entry {
         }
     }
 
-    pub fn status(&self) -> Status {
-        self.status
-    }
-
-    pub fn open(&self) -> Option<&Entry> {
-        Some(self).filter(|entry| entry.status == Status::Open)
-    }
-
-    pub fn ready<'spec>(&'spec self, spec: &'spec Spec) -> Option<&'spec Entry> {
-        self.open().filter(|open| open.after.iter().all(|before| spec.finished(*before).is_some()))
-    }
-
-    pub fn missed(&self, detail: &Detail, viewed: &Viewed, passed: &[CheckName]) -> Vec<Missed> {
+    fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {
         let bars = match &self.kind {
             Kind::Thesis(thesis) => thesis.bars.as_slice(),
             Kind::Feature(_) => &[],
         };
-        bars.iter().filter_map(|bar| bar.missed(detail, viewed, passed)).collect()
+        bars.iter().filter_map(|bar| bar.missed(detail, viewed, checks)).collect()
     }
 }
 
 impl Bar {
-    fn missed(&self, cited: &Detail, viewed: &Viewed, passed: &[CheckName]) -> Option<Missed> {
+    fn missed(&self, cited: &Detail, viewed: &Viewed, checks: &[Check]) -> Option<Missed> {
         let detail = cited.clone();
         match self {
             Bar::Passes { check } => {
-                (!passed.contains(check)).then(|| Missed::Unpassed { detail, check: check.clone() })
+                let passed = checks.iter().any(|ran| ran.passed(check).is_some());
+                (!passed).then(|| Missed::Unpassed { detail, check: check.clone() })
             }
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
-                let within = |path: &str| under.iter().any(|given| Location::from(path).under(given.inner()).is_some());
-                let measured = Delta(viewed.net(within));
+                let measured = viewed.net(under);
                 (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }
             Bar::Judged { ruled: None, .. } => Some(Missed::Unjudged { detail }),
-        }
-    }
-}
-
-impl Missed {
-    #[must_use]
-    pub fn unpassed(&self) -> Option<&CheckName> {
-        match self {
-            Missed::Unpassed { check, .. } => Some(check),
-            Missed::NetLines { .. } | Missed::Unjudged { .. } => None,
         }
     }
 }

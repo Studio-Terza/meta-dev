@@ -1,7 +1,8 @@
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
-use transcript_ports::TaskId;
+
+use crate::TaskId;
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct EndedTasks;

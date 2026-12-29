@@ -20,6 +20,12 @@ pub(crate) struct Stamp {
     chain: Chain,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rooted {
+    First,
+    Later,
+}
+
 #[derive(Debug)]
 struct Main(Stamp);
 
@@ -83,8 +89,8 @@ impl Stamp {
         Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
     }
 
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
+    pub fn rooted(&self) -> Rooted {
+        self.parent.as_ref().map_or(Rooted::First, |_parent| Rooted::Later)
     }
 }
 

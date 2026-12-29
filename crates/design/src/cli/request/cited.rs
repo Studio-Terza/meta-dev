@@ -1,8 +1,8 @@
 pub(crate) use cites::{Detail, DetailNumber, Project};
 use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Newtype, Serialize};
+use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub(crate) struct MessageRef(String);
 

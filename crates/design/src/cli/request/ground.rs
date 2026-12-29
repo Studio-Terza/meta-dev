@@ -5,6 +5,7 @@ use design_ports::Agent;
 use file_ports::{Location, Naming};
 use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Merged, Target};
+use machine::Stat;
 use newtype::{Newtype, Wrapping};
 use pipeline::{Stepping, Walk};
 use timer_ports::Wall;
@@ -13,6 +14,7 @@ use transcript_ports::{ProjectSlug, SessionId};
 use super::command::Config;
 use super::local::{Local, Origin};
 use super::place::{Given, Place};
+use super::queue::Queue;
 use super::typed::Typed;
 use crate::cli::failure::Failure;
 
@@ -152,6 +154,10 @@ impl Ground {
 
     pub fn specs(&self, local: &Local) -> Option<Place> {
         local.specs(&self.home)
+    }
+
+    pub fn stats(&self, queue: &Queue) -> Vec<Stat> {
+        queue.stats(&self.home)
     }
 
     pub fn origined(&self, origin: &Origin) -> Given {

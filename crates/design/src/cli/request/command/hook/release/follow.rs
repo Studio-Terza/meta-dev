@@ -1,4 +1,4 @@
-use gh_ports::{BodyEdit, CheckedOutPull, Compare, Compared, Described, PullBody, PullNumber};
+use gh_ports::{BodyEdit, CheckedOutPull, CommitSha, Compare, Compared, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
 use machine::{Driven, Edge, State};
@@ -11,6 +11,14 @@ use crate::{HookEvent, Outcome};
 
 #[derive(Debug, Default)]
 pub struct Respelled(Vec<PullNumber>);
+
+#[derive(Debug, serde::Deserialize)]
+pub struct Described {
+    number: PullNumber,
+    #[serde(rename = "headRefOid")]
+    head: CommitSha,
+    body: PullBody,
+}
 
 #[derive(Debug)]
 pub struct Pushes<K> {
@@ -70,7 +78,7 @@ where
     K::Next: Driven,
 {
     #[asks]
-    viewed: CheckedOutPull,
+    viewed: CheckedOutPull<Described>,
     pushes: Pushes<K>,
     respelled: Respelled,
     origin: Origin,
@@ -128,7 +136,7 @@ where
         let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
-                let ahead = origin.ahead(described.head());
+                let ahead = origin.ahead(described.head);
                 Pushing::Respelling(Respelling { ahead, pushes, respelled, origin, described })
             }
             None => pushes.take(respelled),
@@ -146,10 +154,10 @@ where
         let Respelling { pushes, respelled, origin, described, .. } = self;
         let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
         let citing = cites.filter(|cited| cited.details().next().is_some());
-        match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| generated != described.body()) {
+        match citing.map(|cited| PullBody::generated(&cited)).filter(|generated| *generated != described.body) {
             Some(generated) => {
-                let edit = origin.editing(described.number(), generated);
-                Pushing::Spelling(Spelling { edit, pushes, respelled: respelled.with(described.number()) })
+                let edit = origin.editing(described.number, generated);
+                Pushing::Spelling(Spelling { edit, pushes, respelled: respelled.with(described.number) })
             }
             None => pushes.take(respelled),
         }

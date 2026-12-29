@@ -1,4 +1,4 @@
-use std::vec::IntoIter;
+use std::collections::BTreeSet;
 
 use grammar::{Grammar, Unread, Whole};
 use json_derive::Foreign;
@@ -71,11 +71,9 @@ impl Grammar for TaskFile {
     }
 }
 
-impl IntoIterator for TaskFile {
-    type Item = TaskId;
-    type IntoIter = IntoIter<TaskId>;
-
-    fn into_iter(self) -> IntoIter<TaskId> {
-        self.0.into_iter()
+impl TaskFile {
+    #[must_use]
+    pub fn stopped(self, tasks: &BTreeSet<TaskId>) -> Option<TaskFile> {
+        self.0.iter().any(|id| tasks.contains(id)).then_some(self)
     }
 }

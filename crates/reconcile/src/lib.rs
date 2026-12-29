@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 
 use gh_ports::{CommitSha, PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::{Checkout, Standing, Tip};
-use newtype_derive::Newtype;
+use newtype_derive::{Deserialize, Newtype};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
@@ -17,7 +17,7 @@ pub enum Mergeable {
     Conflicting,
 }
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tried(NonZeroU32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

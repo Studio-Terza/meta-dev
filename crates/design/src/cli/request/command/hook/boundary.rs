@@ -1,13 +1,12 @@
 use std::collections::BTreeMap;
 use std::iter;
-use std::ops::Not;
 
 use console_ports::Shown;
-use design_messages::{EndedTasks, LastSaid, Overran, Overruns, OwnerHistory, Said};
+use design_messages::{LastSaid, Overran, Overruns, OwnerHistory, Said};
 use design_ports::{Agent, AgentLoad, AgentUnload};
 use dispatch_ports::Ran;
-use file_ports::{Kind, Location, Text};
-use gh_ports::{Listed, PullList};
+use file_ports::{Location, Text};
+use gh_ports::PullList;
 use grammar::lines::Lines;
 use id_ports::UserId;
 use invariants::Ignoring;
@@ -18,7 +17,7 @@ use machine_derive::{Asking, Next};
 use newtype::{Enumerated, Newtype, Wrapping};
 use newtype_derive::{Newtype, Serialize};
 use toml_ports::Toml;
-use transcript_ports::{Body, SessionId, Uuid};
+use transcript_ports::{Body, EndedTasks, SessionId};
 
 use super::super::Ground;
 use super::super::emit::{Emitted, Locked, Rewriting};
@@ -31,7 +30,9 @@ use super::tree::{Inquiry, Looked, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Given, Homed, Kept, Line, Local, MessageRef, Named, Place, Queue, Spec};
+use crate::cli::request::{
+    Detail, Given, Homed, Kept, Line, Listed, Local, MessageRef, Named, Place, Queue, Scheduled, Spec,
+};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -113,7 +114,7 @@ struct Stop<'ground> {
     local: Local,
     owners: Vec<Said>,
     said: Option<Body>,
-    fresh: Vec<Body>,
+    fresh: Overran,
     lines: Vec<Shown>,
 }
 
@@ -137,18 +138,12 @@ pub struct Finishing {
     lines: Vec<Shown>,
 }
 
-#[derive(Ours, Debug, serde::Serialize)]
-struct Scheduled {
-    next: Detail,
-    title: Option<Line>,
-}
-
 #[derive(Debug)]
 struct Queued<'shown> {
     queue: &'shown Queue,
     landed: &'shown [Listed],
     naming: &'shown Naming<'shown>,
-    next: Option<Detail>,
+    next: Option<Scheduled>,
 }
 
 #[derive(Debug)]
@@ -295,7 +290,7 @@ pub struct Locking<'ground> {
 #[derive(Asking, Debug)]
 pub struct Draining<'ground> {
     #[asks]
-    listed: PullList,
+    listed: PullList<Listed>,
     stop: Stop<'ground>,
     held: Locked,
     queue: Queue,
@@ -521,17 +516,12 @@ impl Stopping {
         lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
     }
 
-    fn lead(halt: Halt, fresh: &[Body]) -> Option<Shown> {
+    fn lead(halt: Halt, fresh: &Overran) -> Option<Shown> {
         match halt {
-            Halt::Overrun => Some(Self::overran(fresh)),
+            Halt::Overrun => Some(Shown::said(format_args!("{} {fresh}", Self::OVERRUN))),
             Halt::Stalled => Some(Shown::said(Self::STALLED)),
             Halt::Live => None,
         }
-    }
-
-    fn overran(fresh: &[Body]) -> Shown {
-        let listed = fresh.iter().map(ToString::to_string).collect::<Vec<String>>().join(", ");
-        Shown::said(format_args!("{} {listed}", Self::OVERRUN))
     }
 }
 
@@ -578,7 +568,7 @@ impl<'ground> State for Gathering<'ground> {
                 let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
                 let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
                 let said = stopping.said.or(last);
-                let stop = Stop { ground, local, owners, said, fresh: Vec::new(), lines: Vec::new() };
+                let stop = Stop { ground, local, owners, said, fresh: Overran::default(), lines: Vec::new() };
                 let (plot, aging) = (Plot::live(ground), ground.config().tasks());
                 Gathered::Tailing(Boxed::new(Tailing {
                     tails: outputs.iter().flatten().map(|output: &Output| output.tail(aging)).collect(),
@@ -608,11 +598,10 @@ impl<'ground> State for Tailing<'ground> {
                 .into_iter()
                 .zip(tails)
                 .filter_map(|(output, tail)| Task::new(output, &tail.ignoring(Ignored::Untasked)?, aging));
-            read.collect::<Tasks>().unstopped(&stopped)
+            read.collect::<Tasks>().unstopped(&stopped).unreported(&reported)
         });
-        let fresh: Vec<Body> =
-            tasks.iter().flat_map(Tasks::hung).filter(|task| reported.contains(task).not()).cloned().collect();
-        let halt = fresh.first().map_or_else(|| tasks.as_ref().map_or(Halt::Live, Halt::from), |_first| Halt::Overrun);
+        let halt = tasks.as_ref().map_or(Halt::Live, Halt::from);
+        let fresh = tasks.map_or_default(Tasks::overran);
         let inquiry = stop.said.as_ref().map(|said| Inquiry::new(said, stop.owners.clone(), plot));
         let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
         match (made, inquiry) {
@@ -659,16 +648,13 @@ impl<'ground> State for Locking<'ground> {
 
 impl<'ground> Stop<'ground> {
     fn settling(self, held: Locked, queue: Queue, landed: Vec<Listed>) -> Settling<'ground> {
-        let stats =
-            queue.directories().iter().map(|directory| Stat::new(self.ground.resolved(directory).file())).collect();
-        let folder = self.ground.specs(&self.local);
-        let specs =
-            folder.map_or_default(|specs| queue.specs(&specs).iter().map(|spec| Read::new(spec.file())).collect());
+        let stats = self.ground.stats(&queue);
+        let specs = self.ground.specs(&self.local).map_or_default(|folder| queue.reads(&folder));
         Settling { stats, specs, stop: self, held, queue, landed }
     }
 
     fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {
-        let commits = vec![Commit::of(Overran::from(self.fresh))];
+        let commits = vec![Commit::of(self.fresh)];
         emitted.committed(commits).take(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
     }
 }
@@ -687,12 +673,11 @@ impl State for Settling<'_> {
 
     fn next(self, SettlingAsks { stats: kinds, specs }: Self::Answer) -> Rewriting<Finishing> {
         let Settling { stop, held, queue, landed, .. } = self;
-        let gone: BTreeMap<Given, Kind> = queue.directories().into_iter().zip(kinds).collect();
-        let drained = queue.clone().drained(&landed, None, |given| gone.get(given).copied().unwrap_or(Kind::File));
+        let drained = queue.clone().drained(&landed, kinds);
         let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
         let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
         let naming = Naming { specs: typed.collect(), owners: &stop.owners };
-        let next = drained.next(&naming.specs, &landed);
+        let next = drained.scheduled(&naming.specs, &landed);
         let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
         stop.finished(shown, held.rewritten(&queue, &drained))
     }
@@ -709,17 +694,12 @@ impl Edge<Result<Written, Failure>> for Finishing {
 
 impl Named for Naming<'_> {
     fn spec(&self, cited: &Detail) -> Option<Line> {
-        self.specs.iter().find_map(|spec| spec.entry(cited)).map(|entry| Line::new(entry.title().to_string()))
+        self.specs.iter().find_map(|spec| spec.title(cited))
     }
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
-        let prefix = message.inner();
-        let said = self.owners.iter().find(|said| {
-            let uuid = AsRef::<Uuid>::as_ref(*said).to_string();
-            uuid.get(..prefix.len()) == Some(prefix.as_str())
-        })?;
-        let body: &Body = said.as_ref();
-        Lines::from(body.read()).into_iter().next().map(Line::new)
+        let said = self.owners.iter().find_map(|said| said.referred(message))?;
+        Lines::from(said.to_string().as_str()).into_iter().next().map(Line::new)
     }
 }
 
@@ -729,8 +709,7 @@ impl Queued<'_> {
     fn shown(&self) -> Shown {
         let open = self.queue.listed(self.landed, self.naming);
         let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
-        let scheduled = self.next.iter().map(|next| Scheduled { next: next.clone(), title: self.naming.spec(next) });
-        let next = scheduled.filter_map(|next| Json::Compact.written(&next).ignoring(Ignored::Unencoded));
+        let next = self.next.iter().filter_map(|next| Json::Compact.written(next).ignoring(Ignored::Unencoded));
         let headed = iter::once(format!("{}\n", Queued::HEADER));
         let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
         Shown::said(lines.collect::<Vec<String>>().concat())

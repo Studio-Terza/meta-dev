@@ -1,5 +1,6 @@
 mod boundary;
 
+use std::fmt;
 use std::ops::Not;
 
 use claude_ports::{Long, Prompt};
@@ -8,7 +9,6 @@ use invariants::Ignoring;
 use machine::{Boxed, Driven, Edge, Fanned, State, Write, Written};
 use machine_derive::{Asking, Next};
 use pipeline::Measure;
-use transcript_ports::Body;
 
 use super::answers::{Answers, Asked, Picked, Picking, Reading, Search, Unread};
 use super::plot::Plot;
@@ -150,7 +150,7 @@ where
 }
 
 impl Inquiry {
-    pub fn new(said: &Body, history: Vec<Said>, plot: Plot) -> Inquiry {
+    pub fn new(said: &impl fmt::Display, history: Vec<Said>, plot: Plot) -> Inquiry {
         Inquiry { asked: Asked::new(said), history, plot }
     }
 
@@ -184,18 +184,15 @@ where
         let Seeking { seen, then, .. } = self;
         let Seen { tree, fresh, inquiry: Inquiry { asked, history, plot } } = &seen;
         let unread = Unread::heard(&searched).joined(attached.as_ref().map_or_default(Unread::heard));
-        let picked = searched.ignoring(Ignored::Unreplied).map(|listed| tree.picked(listed, history));
+        let picked = searched.ignoring(Ignored::Unreplied).map(|listed| tree.picked(listed));
         let grown = attached
             .and_then(|reply| reply.ignoring(Ignored::Unreplied))
             .map(|listed| tree.clone().grown(listed, fresh));
         let picks = picked.unwrap_or_default();
-        let reading = asked.reading(&picks.among(fresh), plot);
+        let reading = asked.reading(&picks.among(history, fresh), plot);
         let write = grown.and_then(|kept| plot.written(&kept).ignoring(Ignored::Ungrafted));
-        match reading.prompts().first() {
-            Some(_first) => {
-                let fanned = Fanned::new(reading.prompts().to_vec());
-                Quoted::Quoting(Boxed::new(Quoting { fanned, write, reading, unread, picks, then }))
-            }
+        match reading.fanned() {
+            Some(fanned) => Quoted::Quoting(Boxed::new(Quoting { fanned, write, reading, unread, picks, then })),
             None => Quoted::Found(then.take(Answers::found(Vec::new(), unread))),
         }
     }

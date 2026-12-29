@@ -217,20 +217,23 @@ fn a_derived_edge_takes_its_input_to_the_state_the_edge_names() {
 #[test]
 fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_holds() {
     let key = Named::new(String::from("a worker"));
-    let mut opening = Opening::default();
-    let placed = <Opening as Keyed<Opened, Named>>::placed(&mut opening, key.clone(), Opened { turns: Turns::new(2) });
-    let stepped = <Opening as Keyed<Opened, Named>>::apply(&mut opening, key.clone(), Turned);
-    let shut = <Opening as Keyed<Shut, Named>>::taken(&mut opening, &key);
-    assert_eq!(placed, key);
-    assert_eq!(stepped, Some(key));
-    assert_eq!(shut, Some(Shut { turns: Turns::new(3) }));
+    let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
+    let opened =
+        Opening { opened: BTreeMap::from([(key.clone(), Opened { turns: Turns::new(2) })]), ..Opening::default() };
+    let stepped = Keyed::<Opened, Named>::moved(placed.clone(), key.clone(), Turned);
+    let shut = Opening { shut: BTreeMap::from([(key.clone(), Shut { turns: Turns::new(3) })]), ..Opening::default() };
+    let again = Keyed::<Opened, Named>::moved(shut.clone(), key.clone(), Turned);
+    let closed = Keyed::<Shut, Named>::moved(shut.clone(), key, Cleared);
+    assert_eq!(placed, opened);
+    assert_eq!(stepped, shut);
+    assert_eq!(again, shut);
+    assert_eq!(closed, Opening::default());
 }
 
 #[test]
 fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
-    let mut opening = Opening::default();
     let key = Named::new(String::from("a worker"));
-    let _placed = <Opening as Keyed<Shut, Named>>::placed(&mut opening, key, Shut { turns: Turns::new(4) });
+    let opening = Opening::default().placed(key, Shut { turns: Turns::new(4) });
     let written = Json::Compact.written(&opening).map_err(|unwritten| unwritten.to_string());
     let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
     assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
@@ -240,8 +243,7 @@ fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
 #[test]
 fn a_derived_patch_says_what_changed_and_acts_that_change_on_the_collection() {
     let key = Named::new(String::from("a worker"));
-    let mut after = Opening::default();
-    let _placed = <Opening as Keyed<Opened, Named>>::placed(&mut after, key, Opened { turns: Turns::new(1) });
+    let after = Opening::default().placed(key, Opened { turns: Turns::new(1) });
     let before = Opening::default();
     let patch = Patch::between(&before, &after);
     let unchanged = Patch::between(&after, &after);

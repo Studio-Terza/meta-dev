@@ -1,3 +1,4 @@
+use design_messages::Overran;
 use file_ports::{Naming, Size, Text};
 use grammar::Grammar;
 use invariants::Ignoring;
@@ -6,7 +7,6 @@ use newtype::{Guarded, Newtype, Wrapping};
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::num::NonZeroUsize;
 use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
@@ -178,7 +178,7 @@ impl Task {
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        TaskFile::read(name.read())?.into_iter().find(|id| self.0.contains(id)).map(|_stopped| Ended)
+        TaskFile::read(name.read())?.stopped(&self.0).map(|_stopped| Ended)
     }
 }
 
@@ -190,7 +190,11 @@ impl From<Vec<TaskId>> for Stopped {
 
 impl From<&Tasks> for Halt {
     fn from(tasks: &Tasks) -> Halt {
-        NonZeroUsize::new(*tasks.running().inner()).map_or(Halt::Stalled, |_running| Halt::Live)
+        match (tasks.hung.first(), tasks.shells.joined(tasks.agents) == Count::default()) {
+            (Some(_hung), _) => Halt::Overrun,
+            (None, true) => Halt::Stalled,
+            (None, false) => Halt::Live,
+        }
     }
 }
 
@@ -218,12 +222,13 @@ impl Tasks {
     }
 
     #[must_use]
-    pub fn running(&self) -> Count {
-        self.shells.joined(self.agents)
+    pub fn unreported(self, reported: &[Body]) -> Tasks {
+        Tasks { hung: self.hung.into_iter().filter(|name| !reported.contains(name)).collect(), ..self }
     }
+}
 
-    #[must_use]
-    pub fn hung(&self) -> &BTreeSet<Body> {
-        &self.hung
+impl Tasks {
+    pub fn overran(self) -> Overran {
+        self.hung.into_iter().collect()
     }
 }

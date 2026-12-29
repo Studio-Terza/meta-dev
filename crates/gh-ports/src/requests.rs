@@ -1,12 +1,12 @@
+use std::marker::PhantomData;
 use std::num::NonZeroU64;
 
 use file_ports::Location;
 use git_ports::{Branch, CommitSha, Diff, Repository};
+use json_ports::Decode;
 use machine_derive::Request;
 
-use crate::answers::{
-    Attempted, Check, Closed, Compared, Described, Found, Head, Listed, Open, PullBody, Run, Viewed, Workflowed,
-};
+use crate::answers::{Attempted, Check, Compared, Found, PullBody, Run};
 use crate::names::{PullNumber, RunId};
 
 #[derive(Debug)]
@@ -27,12 +27,13 @@ impl Gh {
     program = Gh::PROGRAM,
     words("pr", "view", pull, Gh::REPO, repository, "--json", "headRefName,headRefOid"),
     timeout = Gh::QUICK,
-    answer = json(Head),
+    answer = json(Viewed),
 )]
-pub struct PullHead {
+pub struct PullHead<Viewed: Decode> {
     pull: PullNumber,
     repository: Repository,
     directory: Location,
+    viewing: PhantomData<fn() -> Viewed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -42,10 +43,11 @@ pub struct PullHead {
     timeout = Gh::QUICK,
     answer = json(Viewed),
 )]
-pub struct PullFiles {
+pub struct PullFiles<Viewed: Decode> {
     pull: PullNumber,
     repository: Repository,
     directory: Location,
+    viewing: PhantomData<fn() -> Viewed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -58,9 +60,10 @@ pub struct PullFiles {
     timeout = Gh::QUICK,
     answer = json(Vec<Listed>),
 )]
-pub struct PullList {
+pub struct PullList<Listed: Decode> {
     repository: Repository,
     directory: Location,
+    listing: PhantomData<fn() -> Listed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -86,11 +89,12 @@ pub struct MainHead {
         "number,headRefOid,headRefName,mergeable,body",
     ),
     timeout = Gh::QUICK,
-    answer = json(Vec<Open>),
+    answer = json(Vec<Listed>),
 )]
-pub struct OpenPulls {
+pub struct OpenPulls<Listed: Decode> {
     repository: Repository,
     directory: Location,
+    listing: PhantomData<fn() -> Listed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -101,11 +105,12 @@ pub struct OpenPulls {
         "number,headRefName,headRefOid,mergedAt",
     ),
     timeout = Gh::QUICK,
-    answer = json(Vec<Closed>),
+    answer = json(Vec<Listed>),
 )]
-pub struct ClosedPulls {
+pub struct ClosedPulls<Listed: Decode> {
     repository: Repository,
     directory: Location,
+    listing: PhantomData<fn() -> Listed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -116,11 +121,12 @@ pub struct ClosedPulls {
         "databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt",
     ),
     timeout = Gh::QUICK,
-    answer = json(Vec<Workflowed>),
+    answer = json(Vec<Listed>),
 )]
-pub struct RecentRuns {
+pub struct RecentRuns<Listed: Decode> {
     repository: Repository,
     directory: Location,
+    listing: PhantomData<fn() -> Listed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -171,12 +177,13 @@ pub struct PullDiff {
     program = Gh::PROGRAM,
     words("pr", "view", branch, Gh::REPO, repository, "--json", "number,headRefOid,body"),
     timeout = Gh::QUICK,
-    answer = json(Described),
+    answer = json(Viewed),
 )]
-pub struct CheckedOutPull {
+pub struct CheckedOutPull<Viewed: Decode> {
     branch: Branch,
     repository: Repository,
     directory: Location,
+    viewing: PhantomData<fn() -> Viewed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -257,24 +264,24 @@ pub struct RunAttempt {
     directory: Location,
 }
 
-impl PullHead {
+impl<Viewed: Decode> PullHead<Viewed> {
     #[must_use]
-    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullHead {
-        PullHead { pull, repository, directory }
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullHead<Viewed> {
+        PullHead { pull, repository, directory, viewing: PhantomData }
     }
 }
 
-impl PullFiles {
+impl<Viewed: Decode> PullFiles<Viewed> {
     #[must_use]
-    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullFiles {
-        PullFiles { pull, repository, directory }
+    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullFiles<Viewed> {
+        PullFiles { pull, repository, directory, viewing: PhantomData }
     }
 }
 
-impl PullList {
+impl<Listed: Decode> PullList<Listed> {
     #[must_use]
-    pub fn new(repository: Repository, directory: Location) -> PullList {
-        PullList { repository, directory }
+    pub fn new(repository: Repository, directory: Location) -> PullList<Listed> {
+        PullList { repository, directory, listing: PhantomData }
     }
 }
 
@@ -285,24 +292,24 @@ impl MainHead {
     }
 }
 
-impl OpenPulls {
+impl<Listed: Decode> OpenPulls<Listed> {
     #[must_use]
-    pub fn new(repository: Repository, directory: Location) -> OpenPulls {
-        OpenPulls { repository, directory }
+    pub fn new(repository: Repository, directory: Location) -> OpenPulls<Listed> {
+        OpenPulls { repository, directory, listing: PhantomData }
     }
 }
 
-impl ClosedPulls {
+impl<Listed: Decode> ClosedPulls<Listed> {
     #[must_use]
-    pub fn new(repository: Repository, directory: Location) -> ClosedPulls {
-        ClosedPulls { repository, directory }
+    pub fn new(repository: Repository, directory: Location) -> ClosedPulls<Listed> {
+        ClosedPulls { repository, directory, listing: PhantomData }
     }
 }
 
-impl RecentRuns {
+impl<Listed: Decode> RecentRuns<Listed> {
     #[must_use]
-    pub fn new(repository: Repository, directory: Location) -> RecentRuns {
-        RecentRuns { repository, directory }
+    pub fn new(repository: Repository, directory: Location) -> RecentRuns<Listed> {
+        RecentRuns { repository, directory, listing: PhantomData }
     }
 }
 
@@ -334,10 +341,10 @@ impl PullDiff {
     }
 }
 
-impl CheckedOutPull {
+impl<Viewed: Decode> CheckedOutPull<Viewed> {
     #[must_use]
-    pub fn new(branch: Branch, repository: Repository, directory: Location) -> CheckedOutPull {
-        CheckedOutPull { branch, repository, directory }
+    pub fn new(branch: Branch, repository: Repository, directory: Location) -> CheckedOutPull<Viewed> {
+        CheckedOutPull { branch, repository, directory, viewing: PhantomData }
     }
 }
 

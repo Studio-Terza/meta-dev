@@ -6,6 +6,7 @@ use gh_ports::{
 };
 use git_ports::{Blame, Branch, BranchDelete, Checkout, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
+use json_ports::Decode;
 use machine::Refusal;
 use newtype::Wrapping;
 use toml_ports::{Toml, TomlFailure};
@@ -69,27 +70,27 @@ impl Origin {
         MainHead::new(self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn open(&self) -> OpenPulls {
+    pub fn open<Listed: Decode>(&self) -> OpenPulls<Listed> {
         OpenPulls::new(self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn closed(&self) -> ClosedPulls {
+    pub fn closed<Listed: Decode>(&self) -> ClosedPulls<Listed> {
         ClosedPulls::new(self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn listed(&self) -> PullList {
+    pub fn listed<Listed: Decode>(&self) -> PullList<Listed> {
         PullList::new(self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn recent(&self) -> RecentRuns {
+    pub fn recent<Listed: Decode>(&self) -> RecentRuns<Listed> {
         RecentRuns::new(self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn head(&self, pull: PullNumber) -> PullHead {
+    pub fn head<Viewed: Decode>(&self, pull: PullNumber) -> PullHead<Viewed> {
         PullHead::new(pull, self.repository.clone(), self.checkout.inner().clone())
     }
 
-    pub fn files(&self, pull: PullNumber) -> PullFiles {
+    pub fn files<Viewed: Decode>(&self, pull: PullNumber) -> PullFiles<Viewed> {
         PullFiles::new(pull, self.repository.clone(), self.checkout.inner().clone())
     }
 
@@ -125,7 +126,7 @@ impl Origin {
         Compare::Ahead { head, repository: self.repository.clone(), directory: self.checkout.inner().clone() }
     }
 
-    pub fn checked_out(&self, branch: Branch) -> CheckedOutPull {
+    pub fn checked_out<Viewed: Decode>(&self, branch: Branch) -> CheckedOutPull<Viewed> {
         CheckedOutPull::new(branch, self.repository.clone(), self.checkout.inner().clone())
     }
 

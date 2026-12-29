@@ -1,7 +1,7 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
 
-use design_messages::ToolSpent;
+use design_messages::Day;
 use file_ports::Location;
 use grammar::shell::{Directory, Plain, Ran, Reach};
 use grammar::{Grammar, Unread, Whole};
@@ -10,10 +10,46 @@ use json_derive::{Foreign, Ours};
 use logos::Logos;
 use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
-use transcript_ports::{Body, ToolName};
+use pipeline::Measure;
+use port_derive::Op;
+use store_derive::{Columns, Statement};
+use store_ports::{Fetches, Query, Statement, StoreFailure};
+use transcript_ports::{Body, MessageId, ToolName};
 
 use super::value::Worktrees;
 use crate::cli::request::ignored::Ignored;
+
+#[derive(Debug, Columns)]
+struct ToolSpent {
+    message: MessageId,
+    name: ToolName,
+    target: Option<Body>,
+}
+
+#[derive(Debug, Statement)]
+#[statement(
+    r#"
+SELECT
+  t.message,
+  t.name,
+  t.target
+FROM
+  tool_uses t
+  JOIN calls c ON c.message = t.message
+WHERE
+  date(c.at) = coalesce(?1, date(c.at))
+"#,
+    Row = ToolSpent
+)]
+struct ToolsOn<'day> {
+    day: &'day Option<Day>,
+}
+
+#[derive(Clone, Debug, Op)]
+pub struct DayTools(Option<Day>);
+
+#[derive(Debug)]
+pub struct Tooled(BTreeMap<MessageId, Vec<ToolSpent>>);
 
 #[derive(Ours, serde::Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -409,9 +445,35 @@ impl Grammar for ServedVerb {
     }
 }
 
+impl From<Option<Day>> for DayTools {
+    fn from(day: Option<Day>) -> DayTools {
+        DayTools(day)
+    }
+}
+
+impl Query for DayTools {
+    type Rows = Tooled;
+
+    fn rows(self, statements: &mut impl Fetches) -> Result<Tooled, StoreFailure> {
+        let rows = statements.rows(ToolsOn { day: &self.0 }.prepared())?;
+        let used = rows.into_iter().map(|tool| BTreeMap::from([(tool.message.clone(), vec![tool])]));
+        Ok(Tooled(BTreeMap::total(used)))
+    }
+}
+
+impl Tooled {
+    pub fn activity(&self, message: &MessageId) -> Activity {
+        Activity::of(self.0.get(message).map_or(&[], Vec::as_slice))
+    }
+
+    pub fn located(&self, message: &MessageId, cwd: &Location) -> Option<Location> {
+        self.0.get(message)?.iter().find_map(|tool| Activity::located(tool, cwd))
+    }
+}
+
 impl Activity {
-    pub fn of(tools: &[&ToolSpent]) -> Activity {
-        let kinds: BTreeSet<Activity> = tools.iter().flat_map(|tool| Activity::used(tool)).collect();
+    fn of(tools: &[ToolSpent]) -> Activity {
+        let kinds: BTreeSet<Activity> = tools.iter().flat_map(Activity::used).collect();
         let unclassified = kinds.iter().find(|kind| matches!(kind, Activity::Unclassified(_)));
         match (unclassified, kinds.first(), kinds.len()) {
             (Some(unknown), _, _) => unknown.clone(),
@@ -422,14 +484,13 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        let name = tool.name();
-        match Tool::from_str(name.inner()).ignoring(Ignored::Unclassed) {
+        match Tool::from_str(tool.name.inner()).ignoring(Ignored::Unclassed) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
             Some(Tool::Directed) => vec![Activity::Coordinate],
-            Some(Tool::Shell) => Activity::shell(tool.target()),
-            None => vec![Activity::served(name)],
+            Some(Tool::Shell) => Activity::shell(tool.target.as_ref()),
+            None => vec![Activity::served(&tool.name)],
         }
     }
 
@@ -441,9 +502,9 @@ impl Activity {
         }
     }
 
-    pub fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
-        let target = tool.target()?.read();
-        match Tool::from_str(tool.name().inner()).ignoring(Ignored::Unclassed)? {
+    fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
+        let target = tool.target.as_ref()?.read();
+        match Tool::from_str(tool.name.inner()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
                 let ended = Plain::read(target, Reach::Compound).ignoring(Ignored::Unclassed)?.ended().clone();

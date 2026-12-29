@@ -5,7 +5,7 @@ use newtype::Newtype;
 use super::classified::Classified;
 use super::closing::Closing;
 use super::said::{Block, Hears, Said, Spoken};
-use super::stamp::Stamp;
+use super::stamp::{Rooted, Stamp};
 use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
 
@@ -139,7 +139,10 @@ impl Assistant {
             self.stamp.called(message.clone(), model.name.clone(), *spent, tools, self.place.clone())
         };
         let call = id.as_ref().zip(usage.as_ref()).filter(|_spent| real).map(called).map(Step::Called);
-        let forked = self.stamp.parent().is_none().then(|| Step::Opened(self.stamp.opened(Trigger::Forked)));
+        let forked = match self.stamp.rooted() {
+            Rooted::First => Some(Step::Opened(self.stamp.opened(Trigger::Forked))),
+            Rooted::Later => None,
+        };
         call.map_or_default(|made| forked.into_iter().chain([made]).collect())
     }
 

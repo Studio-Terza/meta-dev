@@ -1,12 +1,20 @@
+mod stored;
+
 use std::fmt;
 use std::num::NonZeroU32;
 use std::str::FromStr;
 
+use file_ports::Location;
 use grammar::Whole;
 use json_derive::Ours;
 use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+
+pub use stored::PullDetails;
+
+#[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PullNumber(NonZeroU32);
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Detail {
@@ -34,19 +42,16 @@ enum Part {
 }
 
 impl Detail {
+    const SPEC: &'static str = "toml";
+
     #[must_use]
     pub fn new(project: Project, detail: DetailNumber) -> Detail {
         Detail { project, detail }
     }
 
     #[must_use]
-    pub fn project(&self) -> &Project {
-        &self.project
-    }
-
-    #[must_use]
-    pub fn number(&self) -> DetailNumber {
-        self.detail
+    pub fn spec(&self) -> Location {
+        Location::from(format!("{}.{}", self.project, Detail::SPEC))
     }
 }
 

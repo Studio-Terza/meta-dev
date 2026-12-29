@@ -1,6 +1,7 @@
 use std::process::ExitCode;
 
 use cites::{Cites, Detail, DetailNumber, Project};
+use file_ports::Location;
 use grammar::Grammar;
 use newtype::{Guarded, Newtype};
 use test_failure::{Drawn, Failed, Passed};
@@ -20,11 +21,12 @@ fn a_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode, Faile
 }
 
 #[test]
-fn a_detail_holds_the_project_and_the_number_it_was_made_from() -> Result<ExitCode, Failed> {
+fn a_detail_shows_the_project_and_the_number_it_was_made_from_and_names_its_project_s_spec() -> Result<ExitCode, Failed>
+{
     let detail = Detail::new(Project::try_new(String::from("graph"))?, DetailNumber::new("22".parse()?));
     Passed::all([
         Passed::equal(&detail.to_string(), &String::from("graph#D22")),
-        Passed::equal(&(detail.project().to_string(), detail.number().to_string()), &("graph".into(), "22".into())),
+        Passed::equal(&detail.spec(), &Location::from("graph.toml")),
         Passed::equal(&"D22#graph".parse::<Detail>().is_err(), &true),
         Passed::equal(&"graph#D0".parse::<Detail>().is_err(), &true),
     ])

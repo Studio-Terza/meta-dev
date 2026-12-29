@@ -2,36 +2,10 @@ use std::fmt;
 use std::num::{NonZeroU32, NonZeroU64};
 
 use cites::Cites;
-use git_ports::{Branch, CommitSha};
-use grammar::{Grammar, Unread, Whole};
-use json_derive::Foreign;
-use logos::Logos;
-use newtype_derive::{Display, Newtype};
+use git_ports::CommitSha;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
 
-use crate::names::{CheckName, PullNumber, RunId};
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Head {
-    #[serde(rename = "headRefName")]
-    branch: Branch,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Viewed {
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-    body: Cites,
-    files: Vec<Changed>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
-pub struct Changed {
-    path: String,
-    additions: u32,
-    deletions: u32,
-}
+use crate::names::CheckName;
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
@@ -42,58 +16,13 @@ pub enum Mergeability {
     Unknown,
 }
 
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
+#[strum(serialize_all = "lowercase")]
 pub enum PullState {
     Merged,
     Open,
     Closed,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Listed {
-    number: PullNumber,
-    state: PullState,
-    title: String,
-    #[serde(rename = "headRefName")]
-    branch: HeadName,
-    body: Cites,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Closed {
-    number: PullNumber,
-    #[serde(rename = "headRefName")]
-    branch: HeadName,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-}
-
-#[derive(Clone, Debug, serde::Deserialize)]
-pub struct Open {
-    number: PullNumber,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-    #[serde(rename = "headRefName")]
-    branch: Branch,
-    mergeable: Mergeability,
-    #[serde(default)]
-    body: Cites,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Workflowed {
-    #[serde(rename = "databaseId")]
-    id: RunId,
-    #[serde(rename = "headBranch")]
-    branch: HeadName,
-    #[serde(rename = "headSha")]
-    head: CommitSha,
-    #[serde(rename = "workflowName")]
-    workflow: Workflow,
-    attempt: NonZeroU32,
-    status: Progress,
-    conclusion: Conclusion,
 }
 
 #[derive(
@@ -121,7 +50,7 @@ pub enum Workflow {
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-enum Progress {
+pub enum Progress {
     Completed,
     #[serde(other)]
     Unfinished,
@@ -136,20 +65,11 @@ pub enum RunStatus {
     Cancelled,
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct Described {
-    number: PullNumber,
-    #[serde(rename = "headRefOid")]
-    head: CommitSha,
-    body: PullBody,
-}
-
 #[derive(Newtype, Display, Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(transparent)]
 pub struct PullBody(String);
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(transparent)]
+#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct HeadName(String);
 
 impl PullBody {
@@ -158,12 +78,6 @@ impl PullBody {
     #[must_use]
     pub fn generated(spec: &impl fmt::Display) -> PullBody {
         PullBody(format!("{spec}\n\n{}", PullBody::GENERATED))
-    }
-}
-
-impl AsRef<str> for HeadName {
-    fn as_ref(&self) -> &str {
-        &self.0
     }
 }
 
@@ -212,7 +126,6 @@ struct Message {
 pub struct Check {
     name: CheckName,
     bucket: Bucket,
-    link: Link,
 }
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,29 +136,6 @@ enum Bucket {
     Fail,
     Cancel,
     Pending,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    Passed,
-    Failed,
-    Waiting,
-}
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "String")]
-struct Link(Option<JobId>);
-
-#[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct JobId(NonZeroU64);
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Linked {
-    #[regex("/job/[0-9]+", |link| link.slice().get(5..).and_then(Whole::spelled).map(JobId))]
-    Job(JobId),
-    #[regex("[^/]+")]
-    #[token("/")]
-    Other,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -268,7 +158,7 @@ struct Job {
 
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-enum Conclusion {
+pub enum Conclusion {
     Success,
     Failure,
     TimedOut,
@@ -280,148 +170,10 @@ enum Conclusion {
     Unfinished,
 }
 
-impl Grammar for JobId {
-    type Unread = Unread;
-
-    fn parsed(link: &str) -> Result<JobId, Unread> {
-        let jobs = Whole::known(link).filter_map(|linked| match linked {
-            Linked::Job(job) => Some(job),
-            Linked::Other => None,
-        });
-        jobs.last().ok_or(Unread)
-    }
-}
-
-impl Viewed {
+impl RunStatus {
     #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn cites(&self) -> &Cites {
-        &self.body
-    }
-
-    #[must_use]
-    pub fn net(&self, under: impl Fn(&str) -> bool) -> i64 {
-        let changed = self.files.iter().filter(|file| under(&file.path));
-        changed.map(|file| i64::from(file.additions) - i64::from(file.deletions)).sum()
-    }
-}
-
-impl Head {
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(self) -> CommitSha {
-        self.head
-    }
-}
-
-impl Listed {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn state(&self) -> PullState {
-        self.state
-    }
-
-    #[must_use]
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-
-    #[must_use]
-    pub fn headed(&self) -> &HeadName {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn cites(&self) -> &Cites {
-        &self.body
-    }
-}
-
-impl Open {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &Branch {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn mergeable(&self) -> Mergeability {
-        self.mergeable
-    }
-
-    #[must_use]
-    pub fn cites(&self) -> &Cites {
-        &self.body
-    }
-}
-
-impl Closed {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &HeadName {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-}
-
-impl Workflowed {
-    #[must_use]
-    pub fn id(&self) -> RunId {
-        self.id
-    }
-
-    #[must_use]
-    pub fn branch(&self) -> &HeadName {
-        &self.branch
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn workflow(&self) -> Workflow {
-        self.workflow
-    }
-
-    #[must_use]
-    pub fn attempt(&self) -> NonZeroU32 {
-        self.attempt
-    }
-
-    #[must_use]
-    pub fn status(&self) -> RunStatus {
-        match (self.status, self.conclusion) {
+    pub fn concluded(status: Progress, conclusion: Conclusion) -> RunStatus {
+        match (status, conclusion) {
             (Progress::Unfinished, _) => RunStatus::Active,
             (Progress::Completed, Conclusion::Success) => RunStatus::Passed,
             (Progress::Completed, Conclusion::Cancelled) => RunStatus::Cancelled,
@@ -435,23 +187,6 @@ impl Workflowed {
                 | Conclusion::Unfinished,
             ) => RunStatus::Failed,
         }
-    }
-}
-
-impl Described {
-    #[must_use]
-    pub fn number(&self) -> PullNumber {
-        self.number
-    }
-
-    #[must_use]
-    pub fn head(&self) -> CommitSha {
-        self.head
-    }
-
-    #[must_use]
-    pub fn body(&self) -> &PullBody {
-        &self.body
     }
 }
 
@@ -476,28 +211,9 @@ impl Compared {
 
 impl Check {
     #[must_use]
-    pub fn name(&self) -> &CheckName {
-        &self.name
-    }
-
-    #[must_use]
-    pub fn state(&self) -> State {
-        match self.bucket {
-            Bucket::Pass | Bucket::Skipping => State::Passed,
-            Bucket::Fail | Bucket::Cancel => State::Failed,
-            Bucket::Pending => State::Waiting,
-        }
-    }
-
-    #[must_use]
-    pub fn job(&self) -> Option<JobId> {
-        self.link.0
-    }
-}
-
-impl From<String> for Link {
-    fn from(link: String) -> Link {
-        Link(JobId::read(&link))
+    pub fn passed(&self, name: &CheckName) -> Option<&Check> {
+        let green = matches!(self.bucket, Bucket::Pass | Bucket::Skipping);
+        (green && self.name == *name).then_some(self)
     }
 }
 

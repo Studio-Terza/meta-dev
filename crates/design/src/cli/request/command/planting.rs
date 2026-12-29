@@ -1,7 +1,7 @@
 use design_messages::{OwnerHistory, Said};
 use machine::{Boxed, Edge, Ended, Fetch, Make, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::{Guarded, Wrapping};
+use newtype::Guarded;
 use transcript_ports::Instant;
 
 use super::super::Ground;
@@ -37,8 +37,7 @@ impl Rooting {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
                 let cutoff = Instant::try_new(Rooting::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
-                let before = |said: &&Said| AsRef::<Instant>::as_ref(*said) < &cutoff;
-                Ok(history.iter().filter(before).cloned().collect())
+                Ok(history.into_iter().filter(|said| *said < cutoff).collect())
             }
         }
     }
@@ -102,16 +101,10 @@ impl Edge<Planted> for Filing {
     type Next = Planting;
 
     fn take(self, planted: Planted) -> Planting {
-        match *planted.unread().summed().inner() {
-            0 => {
-                let tree = planted.tree();
-                let census = tree.census();
-                match self.plot.written(&tree) {
-                    Ok(write) => Planting::Writing(Writing { write, census }),
-                    Err(unrendered) => Planting::Ended(Ended::new(Err(Failure::Unplanted(unrendered)))),
-                }
-            }
-            _failed => Planting::Ended(Ended::new(Err(Failure::Unbuilt))),
+        match planted.whole().map(|grown| grown.written(&self.plot)) {
+            Some(Ok(write)) => Planting::Writing(Writing { write, census: planted.census() }),
+            Some(Err(unrendered)) => Planting::Ended(Ended::new(Err(Failure::Unplanted(unrendered)))),
+            None => Planting::Ended(Ended::new(Err(Failure::Unbuilt))),
         }
     }
 }

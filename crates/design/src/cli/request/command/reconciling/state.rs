@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use dispatch_ports::Ran;
 use file_ports::Location;
-use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, Open, PullMerge, PullNumber, RunCancel, RunId};
+use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, PullMerge, PullNumber, RunCancel, RunId};
 use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
 use machine::{Driven, Edge, State, Unlock, Written};
@@ -10,6 +10,7 @@ use newtype::Newtype;
 use reconcile::Step;
 
 use super::super::emit::Patched;
+use super::Open;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{
@@ -262,7 +263,7 @@ impl Decided {
 
     fn raised(&self) -> Option<Raised> {
         match self.step {
-            Step::Escalate(cause) => Some(Raised { pull: self.open.number(), cause: Cause::from(cause) }),
+            Step::Escalate(cause) => Some(Raised { pull: self.open.number, cause: Cause::from(cause) }),
             Step::Wait | Step::Update | Step::Dispatch | Step::Merge => None,
         }
     }
@@ -270,13 +271,13 @@ impl Decided {
 
 impl From<&Open> for Dispatch {
     fn from(open: &Open) -> Dispatch {
-        Dispatch { pull: open.number(), branch: open.branch().clone() }
+        Dispatch { pull: open.number, branch: open.branch.clone() }
     }
 }
 
 impl From<&Open> for Merge {
     fn from(open: &Open) -> Merge {
-        Merge { pull: open.number(), head: open.head() }
+        Merge { pull: open.number, head: open.head }
     }
 }
 
@@ -294,7 +295,7 @@ impl Carrying {
         let superseded = decided.iter().flat_map(|each| each.superseded.iter().copied());
         Carrying {
             cancels: Carried::all(superseded, Attempted::Planned),
-            updates: Carried::all(on(Step::Update).map(Open::number), Attempted::Planned),
+            updates: Carried::all(on(Step::Update).map(|open| open.number), Attempted::Planned),
             dispatches: Carried::all(on(Step::Dispatch).map(Dispatch::from), Attempted::Planned),
             merges: Carried::all(on(Step::Merge).map(Merge::from), merging),
             escalations: Carried::all(decided.iter().filter_map(Decided::raised), queuing),

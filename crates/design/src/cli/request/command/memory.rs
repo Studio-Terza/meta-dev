@@ -1,12 +1,11 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::iter;
-use std::ops::Not;
 use std::str::FromStr;
 
 use claude_ports::Prompt;
 use console_ports::Shown;
-use design_messages::{Citation, Cited, OwnerHistory, Said};
+use design_messages::{Citation, Messages, OwnerHistory, Said};
 use file_ports::{Location, Naming, Text};
 use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
@@ -16,7 +15,6 @@ use machine::{Edge, Ended, Fetch, File, List, Make, Read, Refusal, State, Write}
 use machine_derive::{Asking, Next};
 use newtype::{Newtype, Wrapping};
 use newtype_derive::{Display, Newtype};
-use transcript_ports::{Body, Uuid};
 
 use super::super::{Given, Ground, Homed, Line, Place};
 use super::hook::plot::Plot;
@@ -164,13 +162,11 @@ impl Remember {
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
         let named = |said: &&Said| {
-            let body: &str = AsRef::<Body>::as_ref(*said).read();
-            let short = Cited::short(AsRef::<Uuid>::as_ref(*said));
+            let short = said.short();
             memory.mentions.iter().any(|mention| match mention {
                 Mention::Short(cited) => *cited == short,
                 Mention::Quoted(line) => {
-                    let passage: &str = line.inner();
-                    passage.chars().count() >= Remember::QUOTED && body.contains(passage)
+                    line.inner().chars().count() >= Remember::QUOTED && said.saying(line).is_some()
                 }
                 Mention::Front(_) | Mention::Other => false,
             })
@@ -289,18 +285,8 @@ impl State for Reading {
 impl Held {
     fn unfiled(self) -> Remembering {
         let filed = self.tree.filed();
-        let mut unfiled: Vec<Said> = self
-            .recalled
-            .iter()
-            .flat_map(|recalled| recalled.cited.iter())
-            .filter(|said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not())
-            .cloned()
-            .collect();
-        unfiled.sort_by(|left, right| AsRef::<Uuid>::as_ref(left).cmp(AsRef::<Uuid>::as_ref(right)));
-        unfiled.dedup_by(|left, right| AsRef::<Uuid>::as_ref(left) == AsRef::<Uuid>::as_ref(right));
-        unfiled.sort_by(|left, right| {
-            AsRef::<transcript_ports::Instant>::as_ref(left).cmp(AsRef::<transcript_ports::Instant>::as_ref(right))
-        });
+        let ordered: BTreeSet<Said> = self.recalled.iter().flat_map(|recalled| filed.beyond(&recalled.cited)).collect();
+        let unfiled: Vec<Said> = ordered.into_iter().collect();
         match unfiled.first() {
             Some(_first) => {
                 let attaching = self.tree.attaching(&unfiled, &self.spots.plot);
@@ -352,9 +338,9 @@ impl State for Writing {
 }
 
 impl Recalled {
-    fn fate(&self, filed: &BTreeSet<&Uuid>) -> Fate {
+    fn fate(&self, filed: &Messages) -> Fate {
         let feedback = self.memory.as_ref().is_some_and(|memory| memory.front.kind == Kind::Feedback);
-        let all = self.cited.iter().all(|said| filed.contains(AsRef::<Uuid>::as_ref(said)));
+        let all = filed.beyond(&self.cited).is_empty();
         match (feedback, self.cited.first(), all) {
             (false, _, _) => Fate::Standing,
             (true, None, _) => Fate::Uncited,
@@ -370,16 +356,14 @@ impl Recalled {
         })
     }
 
-    fn reported(&self, fate: Fate, filed: &BTreeSet<&Uuid>) -> Option<Shown> {
-        let shorts = |wanted: Fate| {
-            let unfiled = |said: &&Said| filed.contains(AsRef::<Uuid>::as_ref(*said)).not();
-            let picked = self.cited.iter().filter(|said| unfiled(said) == (wanted == Fate::Unfiled));
-            picked.map(|said| format!(" {}", Cited::short(said.as_ref()))).collect::<Vec<String>>().concat()
+    fn reported(&self, fate: Fate, filed: &Messages) -> Option<Shown> {
+        let shorts = |picked: Vec<Said>| {
+            picked.iter().map(|said| format!(" {}", said.short())).collect::<Vec<String>>().concat()
         };
         let line = match fate {
-            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(Fate::Replaced))),
+            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(filed.among(&self.cited)))),
             Fate::Uncited => Some(format!("kept {}: cites no owner message", self.named)),
-            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(Fate::Unfiled))),
+            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(filed.beyond(&self.cited)))),
             Fate::Standing => None,
         };
         line.map(Shown::said)

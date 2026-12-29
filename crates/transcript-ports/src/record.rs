@@ -1,12 +1,24 @@
 mod boundary;
 
-use crate::{Authorship, Body, Instant, SessionId, Skipped, Uuid};
+use std::fmt;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+use store_derive::Statement;
+
+use crate::{Authorship, Body, Instant, SessionId, Uuid};
+
+#[derive(Clone, Debug, PartialEq, Eq, Statement)]
+#[statement(
+    r#"
+INSERT
+  OR IGNORE INTO messages (uuid, session, parent, at, author, body)
+VALUES
+  (?1, ?2, ?3, ?4, ?5, ?6)
+"#
+)]
 pub struct Record {
     uuid: Uuid,
-    parent: Option<Uuid>,
     session: SessionId,
+    parent: Option<Uuid>,
     at: Instant,
     author: Authorship,
     text: Body,
@@ -14,39 +26,13 @@ pub struct Record {
 
 impl Record {
     #[must_use]
-    pub fn uuid(&self) -> &Uuid {
-        &self.uuid
-    }
-
-    #[must_use]
-    pub fn parent(&self) -> Option<&Uuid> {
-        self.parent.as_ref()
-    }
-
-    #[must_use]
-    pub fn session(&self) -> &SessionId {
-        &self.session
-    }
-
-    #[must_use]
-    pub fn stamp(&self) -> &Instant {
-        &self.at
-    }
-
-    #[must_use]
-    pub fn author(&self) -> Authorship {
-        self.author
-    }
-
-    #[must_use]
-    pub fn text(&self) -> &Body {
-        &self.text
+    pub fn by(&self, author: Authorship) -> Option<&Record> {
+        (self.author == author).then_some(self)
     }
 }
 
-impl Skipped {
-    #[must_use]
-    pub fn said(&self, session: SessionId, at: Instant, author: Authorship, text: Body) -> Record {
-        Record { uuid: self.uuid().clone(), parent: self.parent().cloned(), session, at, author, text }
+impl fmt::Display for Record {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.text.fmt(formatter)
     }
 }

@@ -18,15 +18,17 @@ use grammar::Grammar;
 use timer_ports::Wall;
 
 use super::failure::Failure;
-pub(crate) use bars::{Barred, Judgment};
+pub(crate) use bars::{Barred, Judgment, Viewed};
 pub(crate) use churn::{Diffed, Measuring, Traced};
+pub use command::Unread;
 use command::{Command, Config};
 pub(crate) use findings::Findings;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Origin};
 pub use place::{Given, Place};
 pub(crate) use queue::{
-    BranchName, Cause, Churned, Complaint, Detail, InstallStep, MessageRef, Named, Queue, QueuePatch, Raising, Target,
+    BranchName, Cause, Churned, Complaint, Detail, InstallStep, Listed, MessageRef, Named, Queue, QueuePatch, Raising,
+    Scheduled, Target,
 };
 pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;

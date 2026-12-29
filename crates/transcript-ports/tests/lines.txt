@@ -1,141 +1,134 @@
-Owner typed words [1 in s1 after None at 2026-01-01T00:00:01Z]
-Lead first second [2 in s1 after None at 2026-01-01T00:00:02Z]
-5 after 2
-unrecognised unreadable
-unrecognised unreadable
-Owner typed words [abc in s1 after None at 2026-01-01T00:00:0abcZ]
-Owner typed words [_a-9 in s1 after None at 2026-01-01T00:00:0_a-9Z]
-unrecognised unreadable
-unrecognised unreadable
-unrecognised unreadable
-unrecognised unreadable
-Owner typed words [1 in a b after None at 2026-01-01T00:00:01Z]
-unrecognised user
-Lead a [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-unrecognised demo-unheard
-8 after 1
-unrecognised x_unheard
-8 after 1
-unrecognised brand-new-kind
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-Owner typed [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-Owner look [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-unrecognised brand-new-kind
-8 after 1
-unrecognised brand-new-kind
-8 after 1
-unrecognised document
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-Lead said [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-unrecognised server_tool_use
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-Owner typed while busy [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-Owner see [8 in s1 after Some("1") at 2026-01-01T00:00:08Z]
-unrecognised brand-new-kind
-8 after 1
-unrecognised brand_new_attachment
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-8 after 1
-ended bkilled1
-ended a26ca09f4c3ef4cfd
-ended noskip
-Lead stopping it [9 in s1 after Some("8") at 2026-01-01T00:00:09Z]
-9 after 8
-9 after 8
-fed at 2026-01-01T00:00:10Z [f1 after 9]: Stop hook feedback:
-Earlier owner words bearing on this
-fed at 2026-01-01T00:00:11Z [f2 after f1]: Stop hook feedback:
-blocked
-f3 after f2
-f4 after f3
-f5 after f4
+Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], steps: [Opened(Opening { uuid: Uuid("1"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:01Z"), trigger: Owner })], cursor: Cursor(176) }
+Read { lines: [Said(Record { uuid: Uuid("2"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:02Z"), author: Lead, text: Body("first second") })], steps: [], cursor: Cursor(240) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("3"), parent: None })], steps: [], cursor: Cursor(194) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("4"), parent: None })], steps: [Opened(Opening { uuid: Uuid("4"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:04Z"), trigger: Notification })], cursor: Cursor(185) }
+Read { lines: [], steps: [], cursor: Cursor(44) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("5"), parent: Some(Uuid("2")) })], steps: [], cursor: Cursor(89) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(32) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(10) }
+Read { lines: [], steps: [], cursor: Cursor(1) }
+Read { lines: [Said(Record { uuid: Uuid("abc"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0abcZ"), author: Owner, text: Body("typed words") })], steps: [Opened(Opening { uuid: Uuid("abc"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:0abcZ"), trigger: Owner })], cursor: Cursor(180) }
+Read { lines: [Said(Record { uuid: Uuid("_a-9"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0_a-9Z"), author: Owner, text: Body("typed words") })], steps: [Opened(Opening { uuid: Uuid("_a-9"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:0_a-9Z"), trigger: Owner })], cursor: Cursor(182) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(184) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(180) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(178) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("unreadable"), uuid: None, parent: None })], steps: [], cursor: Cursor(174) }
+Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("a b"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], steps: [Opened(Opening { uuid: Uuid("1"), session: SessionId("a b"), at: Instant("2026-01-01T00:00:01Z"), trigger: Owner })], cursor: Cursor(160) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("user"), uuid: Some(Uuid("1")), parent: None })], steps: [], cursor: Cursor(157) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("a") })], steps: [], cursor: Cursor(169) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("demo-unheard"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(174) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("x_unheard"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(193) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("brand-new-kind"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(121) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(115) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(118) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(123) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(124) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(132) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(131) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(117) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(117) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(125) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(128) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(117) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(118) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(115) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(111) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(122) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(114) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(122) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(113) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(114) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(114) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(113) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(117) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed") })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(152) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("look") })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(205) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("brand-new-kind"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Unclassified })], cursor: Cursor(161) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("brand-new-kind"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(194) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("document"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(193) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(185) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(187) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Notification })], cursor: Cursor(167) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Notification })], cursor: Cursor(200) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Peer })], cursor: Cursor(188) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Peer })], cursor: Cursor(165) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Peer })], cursor: Cursor(184) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(211) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Unclassified })], cursor: Cursor(178) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Continued })], cursor: Cursor(181) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(173) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(178) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(158) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Tick })], cursor: Cursor(141) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(145) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Tick })], cursor: Cursor(159) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Owner })], cursor: Cursor(175) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Tick })], cursor: Cursor(165) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(203) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [Opened(Opening { uuid: Uuid("8"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:08Z"), trigger: Compacted })], cursor: Cursor(185) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("said") })], steps: [], cursor: Cursor(172) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("server_tool_use"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(169) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(179) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(176) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(201) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(198) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(195) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(207) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(202) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(226) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(195) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed while busy") })], steps: [], cursor: Cursor(195) }
+Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("see") })], steps: [], cursor: Cursor(224) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("brand-new-kind"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(193) }
+Read { lines: [Unrecognised(Unrecognised { kind: Kind("brand_new_attachment"), uuid: Some(Uuid("8")), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(147) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(199) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(187) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(183) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(161) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(161) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(151) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(167) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(164) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(161) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(164) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(156) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(146) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(162) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(163) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(158) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(153) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(146) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(165) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(161) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(165) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(166) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(154) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(161) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(154) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(156) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(164) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(147) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(155) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(157) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(164) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(163) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(157) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(160) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(162) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(155) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(155) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(153) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(155) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(163) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("8"), parent: Some(Uuid("1")) })], steps: [], cursor: Cursor(159) }
+Read { lines: [Ended(TaskId("bkilled1"))], steps: [Opened(Opening { uuid: Uuid("9"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:09Z"), trigger: Notification })], cursor: Cursor(254) }
+Read { lines: [Ended(TaskId("a26ca09f4c3ef4cfd"))], steps: [], cursor: Cursor(290) }
+Read { lines: [Ended(TaskId("noskip"))], steps: [], cursor: Cursor(224) }
+Read { lines: [Said(Record { uuid: Uuid("9"), session: SessionId("s1"), parent: Some(Uuid("8")), at: Instant("2026-01-01T00:00:09Z"), author: Lead, text: Body("stopping it") })], steps: [], cursor: Cursor(261) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("9"), parent: Some(Uuid("8")) })], steps: [], cursor: Cursor(206) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("9"), parent: Some(Uuid("8")) })], steps: [], cursor: Cursor(218) }
+Read { lines: [Fed(Fed { placed: Skipped { uuid: Uuid("f1"), parent: Some(Uuid("9")) }, at: Instant("2026-01-01T00:00:10Z"), text: Body("Stop hook feedback:\nEarlier owner words bearing on this") })], steps: [Opened(Opening { uuid: Uuid("f1"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:10Z"), trigger: HookBlock })], cursor: Cursor(192) }
+Read { lines: [Fed(Fed { placed: Skipped { uuid: Uuid("f2"), parent: Some(Uuid("f1")) }, at: Instant("2026-01-01T00:00:11Z"), text: Body("Stop hook feedback:\nblocked") })], steps: [Opened(Opening { uuid: Uuid("f2"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:11Z"), trigger: HookBlock })], cursor: Cursor(219) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("f3"), parent: Some(Uuid("f2")) })], steps: [Opened(Opening { uuid: Uuid("f3"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:12Z"), trigger: HookBlock })], cursor: Cursor(223) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("f4"), parent: Some(Uuid("f3")) })], steps: [Opened(Opening { uuid: Uuid("f4"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:13Z"), trigger: Peer })], cursor: Cursor(174) }
+Read { lines: [Skipped(Skipped { uuid: Uuid("f5"), parent: Some(Uuid("f4")) })], steps: [Opened(Opening { uuid: Uuid("f5"), session: SessionId("s1"), at: Instant("2026-01-01T00:00:14Z"), trigger: Owner })], cursor: Cursor(169) }

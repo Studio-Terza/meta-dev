@@ -1,18 +1,18 @@
 use invariants::Ignoring;
 use newtype::Checked;
-use newtype_derive::{Arbitrary, Display, Newtype};
+use newtype_derive::{Arbitrary, Display, Newtype, Serialize};
 
 use super::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Display, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Display, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked, strategy = 0..=i64::MAX)]
-pub struct Offset(i64);
+pub struct Cursor(i64);
 
 #[derive(Debug, thiserror::Error)]
 #[error("an offset into a file is never negative, not {0}")]
 pub struct Negative(i64);
 
-impl Checked for Offset {
+impl Checked for Cursor {
     type Error = Negative;
 
     fn checked(inner: &i64) -> Result<&i64, Negative> {
@@ -20,13 +20,13 @@ impl Checked for Offset {
     }
 }
 
-impl Offset {
+impl Cursor {
     #[must_use]
-    pub fn advanced(self, consumed: usize) -> Option<Offset> {
+    pub fn advanced(self, consumed: usize) -> Option<Cursor> {
         i64::try_from(consumed)
             .ignoring(Ignored::BeyondRange)
             .and_then(|counted| self.0.checked_add(counted))
-            .map(Offset)
+            .map(Cursor)
     }
 
     #[must_use]
