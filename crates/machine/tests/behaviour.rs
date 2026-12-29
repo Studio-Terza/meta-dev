@@ -1,15 +1,17 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::process::ExitCode;
+use std::ffi::OsStr;
+use std::process::{Command, ExitCode};
 use std::slice::Iter;
 use std::time::Duration;
 
-use dispatch_ports::{Complained, Printed, Ran};
+use console_ports::{Process, Shown};
+use dispatch_ports::{Call, Complained, Printed, Ran, SystemShell};
 use file_ports::{Bytes, Kind, Location, Root, Size, Text};
 use machine::{
-    Absent, Answered, Answerer, Append, Asked, Commit, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
-    Hearing, Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Refusal, Request, Spawn, Stat, State, Tail,
-    Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
+    Absent, Answered, Answerer, Append, Asked, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch,
+    FileOf, Hearing, Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Refusal, Request, Say, Spawn, Stat,
+    State, Tail, Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
 };
 use newtype::{Newtype, Wrapping};
 use newtype_derive::Newtype;
@@ -17,7 +19,7 @@ use pipeline::Measure;
 use port_core::Run;
 use store_ports::{Argument, Prepared, Value};
 use test_failure::{Failed, Passed};
-use timer_ports::{Due, Elapsed, Timeout, Wall};
+use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
@@ -48,6 +50,9 @@ struct Single(Read);
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
+
+#[derive(Debug)]
+struct Resting(Pause);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
@@ -190,6 +195,55 @@ impl State for Reading {
     }
 }
 
+impl Request for Resting {
+    type Answer = Wall;
+
+    fn asked(&self, now: Wall) -> Vec<Asked> {
+        self.0.asked(now)
+    }
+
+    fn heard(&self, answered: &[Answered], now: Wall) -> Wall {
+        self.0.heard(answered, now)
+    }
+}
+
+impl State for Resting {
+    type Next = Ended<Wall>;
+
+    fn next(self, rested: Wall) -> Ended<Wall> {
+        Ended::new(rested)
+    }
+}
+
+#[test]
+fn a_crew_answers_each_thing_a_state_asks_from_the_port_it_is_asked_of() -> Result<ExitCode, Failed> {
+    let run = Run::root();
+    let played = {
+        let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
+        let (console, store) = (run.port(Process), run.port(Unstored));
+        let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+        let one = crew.played(|tape| Single(Read::new(Location::from("/w/a.txt"))).driven(tape));
+        let two = crew.played(|tape| Reading(Vec::from(Answers::reads())).driven(tape));
+        (one, two)
+    };
+    let missing = || Err(Refusal::Missing);
+    Passed::equal(&played, &(Played::Out(missing()), Played::Out(vec![missing(), missing()])))
+}
+
+#[test]
+fn a_tape_s_clock_moves_on_by_the_time_each_answer_took() -> Result<ExitCode, Failed> {
+    let at = Answers::at()?;
+    let three = Elapsed::from(Duration::from_secs(3));
+    let held = [vec![Answered::Waited(three)]];
+    let recorder = Recorder::of(&held);
+    let rested = Resting(Pause::new(3)).driven(Tape::new(at, &recorder));
+    Passed::all([
+        Passed::equal(&rested, &Played::Out(at.after(three))),
+        Passed::equal(&recorder.asked.into_inner(), &vec![Asked::Paused(Pause::new(3))]),
+        Passed::equal(&Say::new(Shown::said("a line")).asked(at), &vec![Asked::Said(Shown::said("a line"))]),
+    ])
+}
+
 #[test]
 fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<ExitCode, Failed> {
     let at = Answers::at()?;
@@ -224,7 +278,15 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
     let write = Write::new(file.clone(), text.clone());
     let append = Append::new(file.clone(), text.clone());
     let lock = Lock::new(file.clone());
+    let make = Make::new(file.clone());
     Passed::all([
+        Passed::equal(&stat.asked(at), &vec![Asked::Statted(file.clone())]),
+        Passed::equal(&list.asked(at), &vec![Asked::Listed(Root::from(file.clone()))]),
+        Passed::equal(&make.asked(at), &vec![Asked::Made(file.clone())]),
+        Passed::equal(&write.asked(at), &vec![Asked::Wrote(file.clone(), text.clone())]),
+        Passed::equal(&append.asked(at), &vec![Asked::Appended(file.clone(), text.clone())]),
+        Passed::equal(&lock.asked(at), &vec![Asked::Locked(file.clone())]),
+        Passed::equal(&lock.unlock().asked(at), &vec![Asked::Unlocked(file.clone())]),
         Passed::equal(&read.asked(at), &vec![Asked::Read(file.clone())]),
         Passed::equal(&read.heard(&answers.read, at), &Ok(text)),
         Passed::equal(&read.heard(&answers.missing, at), &Err(Refusal::Missing)),
@@ -237,7 +299,7 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
             &Ok(vec![Location::from("/w/a.txt"), Location::from("/w/b.txt")]),
         ),
         Passed::equal(&list.heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&Make::new(file.clone()).heard(&answers.written, at), &Ok(Written)),
+        Passed::equal(&make.heard(&answers.written, at), &Ok(Written)),
         Passed::equal(&write.heard(&answers.written, at), &Ok(Written)),
         Passed::equal(&write.to_string(), &"/w/a.txt".to_owned()),
         Passed::equal(&append.heard(&answers.missing, at), &Err(Refusal::Missing)),
@@ -305,9 +367,10 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
     let Some(Asked::Ran(calls)) = fanned.asked(at).into_iter().next() else {
         return Err("a fan asks for calls".into());
     };
-    let words: Vec<Vec<String>> = calls.iter().map(|call| call.arguments().to_vec()).collect();
+    let commands: Vec<Command> = calls.iter().map(Call::command).collect();
+    let words: Vec<Vec<&OsStr>> = commands.iter().map(|command| command.get_args().collect()).collect();
     let exits = fanned.heard(&mixed, at).into_iter().map(|each| each.map(|one| one.exit())).collect::<Vec<_>>();
-    let named = |word: &str| vec![word.to_owned()];
+    let named = |word: &'static str| vec![OsStr::new(word)];
     Passed::all([
         Passed::equal(&spawned.exit(), &Exit::Passed),
         Passed::equal(&spent(None), &Some(5)),
@@ -333,6 +396,7 @@ fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitC
         Passed::equal(&reads.heard(&answers.read, at), &vec![said("said plainly"), Err(Refusal::Unrecorded)]),
         Passed::equal(&reads.asked(at).len(), &2),
         Passed::equal(&split, &(None, said("first"), vec![said("second")])),
+        Passed::equal(&Some(one.clone()).asked(at), &one.asked(at)),
         Passed::equal(&Some(one).heard(&answers.read, at), &Some(said("said plainly"))),
         Passed::equal(&None::<Read>.heard(&answers.read, at), &None),
         Passed::equal(&None::<Read>.asked(at), &Vec::new()),

@@ -69,10 +69,7 @@ impl Measuring {
         main: Option<CommitSha>,
         origin: &Origin,
     ) -> Measuring {
-        let open = |pull: PullNumber| {
-            let areas = barred.iter().map(|bars| bars.awaited(pull, queue));
-            areas.into_iter().find(|held| !held.is_empty())
-        };
+        let open = |pull: PullNumber| Some(Barred::awaited(barred, pull, queue)).filter(|held| !held.is_empty());
         let measured: Vec<Measured> = diffed
             .into_iter()
             .filter_map(|Diffed { pull, diff }| {

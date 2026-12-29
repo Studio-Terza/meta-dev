@@ -1,10 +1,7 @@
-use crate::{Bytes, Location, Size};
+use crate::Location;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Filed {
-    path: Location,
-    size: Size,
-}
+pub struct Filed(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Directory(Location);
@@ -13,12 +10,8 @@ pub struct Directory(Location);
 pub struct Removed(Location);
 
 impl Filed {
-    pub(crate) fn holding(path: &Location, bytes: &Bytes) -> Filed {
-        Filed { path: path.clone(), size: Size::from(bytes) }
-    }
-
-    pub(crate) fn sized(path: &Location, size: Size) -> Filed {
-        Filed { path: path.clone(), size }
+    pub(crate) fn at(path: &Location) -> Filed {
+        Filed(path.clone())
     }
 }
 

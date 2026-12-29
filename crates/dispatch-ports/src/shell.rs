@@ -63,16 +63,6 @@ impl Call {
     }
 
     #[must_use]
-    pub fn program(&self) -> &str {
-        &self.program
-    }
-
-    #[must_use]
-    pub fn arguments(&self) -> &[String] {
-        &self.arguments
-    }
-
-    #[must_use]
     pub fn input(&self) -> Option<&str> {
         self.fed.as_deref()
     }

@@ -9,10 +9,13 @@ use file_ports::Location;
 use grammar::Grammar;
 use grammar::lines::KeptLines;
 use invariants::{Ignoring, ignored};
+use machine::{Answered, Commit, Fetch, Request};
 use newtype::{Guarded, Wrapping};
+use store_ports::{Prepared, Query, Value};
+use timer_ports::Wall;
 use transcript_ports::{
-    AgentId, Authorship, Body, Cursor, Instant, Kind, ProjectSlug, Read, ReadTo, SessionId, TaskFile, TaskId, Turn,
-    Uuid,
+    AgentId, Authorship, Body, Cursor, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
+    TaskFile, TaskId, Turn, Uuid,
 };
 
 ignored! {
@@ -45,6 +48,15 @@ fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitC
 }
 
 struct Shown;
+
+struct Stored;
+
+impl Stored {
+    fn read<Asking: Query + Clone>(query: Asking, rows: Vec<Vec<Value>>) -> Result<Asking::Rows, Failed> {
+        let at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
+        Ok(Fetch::new(query).heard(&[Answered::Rows(rows)], at)?)
+    }
+}
 
 impl Shown {
     fn by_line(text: &str) -> Result<String, Failed> {
@@ -213,6 +225,84 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
             &(cut, ["typed words", "first second"].map(str::to_owned).as_slice()),
         )
     }))
+}
+
+#[test]
+fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<ExitCode, Failed> {
+    let session = |named: &str| SessionId::try_new(named.to_owned());
+    let row = vec![Value::Text("s1".to_owned()), Value::Integer(494)];
+    let read = Stored::read(SessionCursors, vec![row])?;
+    let none = Stored::read(SessionCursors, Vec::new())?;
+    Passed::all([
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&read).position(), &494),
+        Passed::equal(&ReadTo::from(session("s2")?).resumed(&read).position(), &0),
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&none).position(), &0),
+    ])
+}
+
+#[test]
+fn the_tasks_the_store_holds_are_the_ones_that_ended() -> Result<ExitCode, Failed> {
+    let task = |named: &str| vec![Value::Text(named.to_owned())];
+    let ended = Stored::read(EndedTasks, vec![task("t1"), task("t2")])?;
+    let named: Vec<String> = ended.iter().map(ToString::to_string).collect();
+    Passed::all([
+        Passed::equal(&named, &["t1", "t2"].map(str::to_owned).to_vec()),
+        Passed::equal(&Stored::read(EndedTasks, Vec::new())?, &Vec::new()),
+    ])
+}
+
+#[test]
+fn a_read_is_filed_as_its_messages_its_steps_and_where_it_ended() -> Result<ExitCode, Failed> {
+    let start = ReadTo::from(SessionId::try_new("s9".to_owned())?);
+    let read = start.complete(STEPS.as_bytes())?;
+    let shown = |rows: Vec<Prepared<()>>| -> String {
+        rows.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect::<Vec<String>>().join("\n")
+    };
+    let said = shown(read.said());
+    let filed = shown(read.reached(&start).ok_or("the read moved the cursor on")?.filed(&read));
+    Passed::all([
+        Passed::equal(&(said.contains("INTO messages"), said.contains(r#"Text("sure")"#)), &(true, true)),
+        Passed::equal(&said.contains("cursors"), &false),
+        Passed::equal(&(filed.contains("INTO openings"), filed.contains("INTO tool_uses")), &(true, true)),
+        Passed::equal(&filed.contains(&format!(r#"[Text("s9"), Integer({})]"#, STEPS.len())), &true),
+    ])
+}
+
+#[test]
+fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<ExitCode, Failed> {
+    let head = |minute: u8| {
+        format!(r#""uuid":"m{minute}","parentUuid":"m0","sessionId":"s1","timestamp":"2026-01-01T00:0{minute}:00Z""#)
+    };
+    let lead = |minute: u8, text: &str| {
+        let content = format!(r#"[{{"type":"text","text":"{text}"}}]"#);
+        let message = format!(r#"{{"model":"claude","content":{content}}}"#);
+        format!("{{\"type\":\"assistant\",{},\"message\":{message}}}\n", head(minute))
+    };
+    let fed = |minute: u8, text: &str| {
+        let message = format!(r#"{{"content":"Stop hook feedback:\n{text}"}}"#);
+        format!("{{\"type\":\"user\",{},\"message\":{message}}}\n", head(minute))
+    };
+    let unsaid = fed(1, "before anything was said");
+    let first = [lead(2, "first"), fed(3, "o1 said so"), fed(4, "blocked")].concat();
+    let text = [unsaid, first, lead(5, "second"), fed(6, "o2 said so")].concat();
+    let stops = Read::complete(text.as_bytes(), Cursor::default())?.stops();
+    let blocked = stops.iter().cloned().filter_map(|stop| stop.fed_with("blocked")).count();
+    let owner = Uuid::try_new("o1".to_owned())?;
+    let naming: Vec<bool> = stops.iter().map(|stop| stop.naming(&owner).is_some()).collect();
+    let times = ["2026-01-01T00:02:00Z", "2026-01-01T00:03:00Z", "2026-01-01T00:04:00Z"];
+    let later = times.map(|time| -> Result<bool, Failed> {
+        let at = Instant::try_new(time.to_owned())?;
+        Ok(stops.first().and_then(|stop| stop.later_than(&at)).is_some())
+    });
+    Passed::all([
+        Passed::equal(
+            &stops.iter().map(ToString::to_string).collect::<Vec<String>>(),
+            &["first", "first", "second"].map(str::to_owned).to_vec(),
+        ),
+        Passed::equal(&blocked, &1),
+        Passed::equal(&naming, &vec![true, false, false]),
+        Passed::equal(&later, &[Ok(true), Ok(false), Ok(false)]),
+    ])
 }
 
 #[test]

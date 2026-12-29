@@ -33,7 +33,9 @@ strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+machine = { path = "../machine" }
 test-failure = { path = "../test-failure" }
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

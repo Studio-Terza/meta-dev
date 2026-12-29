@@ -169,8 +169,8 @@ impl Case {
 
 impl Spoken {
     fn said(call: &Call) -> Spoken {
-        let program = [call.program().to_owned()];
-        let said = program.into_iter().chain(call.arguments().iter().cloned());
-        Spoken::new(said.map(Word::new).collect())
+        let command = call.command();
+        let said = [command.get_program()].into_iter().chain(command.get_args());
+        Spoken::new(said.map(|word| Word::new(word.to_string_lossy().into_owned())).collect())
     }
 }

@@ -206,6 +206,16 @@ impl Said {
     }
 
     #[must_use]
+    pub fn earlier_than(&self, at: &Instant) -> Option<&Said> {
+        (self.at < *at).then_some(self)
+    }
+
+    #[must_use]
+    pub fn before(stop: &Stop, history: &[Said]) -> Vec<Said> {
+        history.iter().filter(|said| stop.later_than(&said.at).is_some()).cloned().collect()
+    }
+
+    #[must_use]
     pub fn short(&self) -> Citation {
         Citation::short(&self.uuid)
     }
@@ -236,18 +246,6 @@ impl Ord for Said {
 impl PartialOrd for Said {
     fn partial_cmp(&self, other: &Said) -> Option<Ordering> {
         Some(self.cmp(other))
-    }
-}
-
-impl PartialEq<Instant> for Said {
-    fn eq(&self, at: &Instant) -> bool {
-        self.at == *at
-    }
-}
-
-impl PartialOrd<Instant> for Said {
-    fn partial_cmp(&self, at: &Instant) -> Option<Ordering> {
-        self.at.partial_cmp(at)
     }
 }
 

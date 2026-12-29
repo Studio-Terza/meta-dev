@@ -37,7 +37,7 @@ impl Rooting {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
                 let cutoff = Instant::try_new(Rooting::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
-                Ok(history.into_iter().filter(|said| *said < cutoff).collect())
+                Ok(history.into_iter().filter(|said| said.earlier_than(&cutoff).is_some()).collect())
             }
         }
     }

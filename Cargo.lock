@@ -139,6 +139,7 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
+ "machine",
  "newtype",
  "newtype-derive",
  "pipeline",
@@ -150,6 +151,7 @@ dependencies = [
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]
@@ -1571,6 +1573,7 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
+ "machine",
  "newtype",
  "newtype-derive",
  "pipeline",
@@ -1583,6 +1586,7 @@ dependencies = [
  "strum",
  "test-failure",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]

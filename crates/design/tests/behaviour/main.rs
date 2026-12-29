@@ -143,10 +143,11 @@ impl Home {
             Asked::Ran(calls) => calls
                 .iter()
                 .map(|call| {
-                    let spoken = [call.program().to_owned()].into_iter().chain(
-                        call.arguments().iter().map(|word| Spot(Location::new(word)).rooted().0.display().to_string()),
-                    );
                     let command = call.command();
+                    let program = command.get_program().to_string_lossy().into_owned();
+                    let words =
+                        command.get_args().map(|word| Spot(Location::new(word)).rooted().0.display().to_string());
+                    let spoken = [program].into_iter().chain(words);
                     let shown = command.get_current_dir().map(|directory| Spot(Location::from(directory)).rooted().0);
                     let elsewhere = shown.filter(|directory| *directory != Location::from(AGENT));
                     let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));

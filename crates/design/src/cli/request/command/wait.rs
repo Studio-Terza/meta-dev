@@ -98,7 +98,7 @@ impl Request for Starting {
     type Answer = Wall;
 
     fn asked(&self, _: Wall) -> Vec<Asked> {
-        Vec::new()
+        vec![]
     }
 
     fn heard(&self, _: &[Answered], now: Wall) -> Wall {

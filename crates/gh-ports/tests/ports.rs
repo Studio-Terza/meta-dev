@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::num::ParseIntError;
 use std::time::Duration;
 
@@ -67,7 +68,10 @@ impl Gh {
                 .iter()
                 .flat_map(|call| {
                     let left = Duration::from(call.deadline(self.now).left(self.now)).as_secs().to_string();
-                    [call.program().to_owned(), left].into_iter().chain(call.arguments().iter().cloned())
+                    let command = call.command();
+                    let said = |word: &OsStr| word.to_string_lossy().into_owned();
+                    let words: Vec<String> = command.get_args().map(said).collect();
+                    [said(command.get_program()), left].into_iter().chain(words)
                 })
                 .collect(),
             Asked::Paused(..)

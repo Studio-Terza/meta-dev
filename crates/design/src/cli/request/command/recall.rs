@@ -173,7 +173,7 @@ impl State for Seeing {
 
     fn next(self, planted: Self::Answer) -> Scoring {
         let pending = self.pending;
-        let among = pending.stop.before(&pending.run.history);
+        let among = Said::before(&pending.stop, &pending.run.history);
         let inquiry = Inquiry::new(&pending.stop, among, pending.run.plot.clone());
         Scoring::Looking(Boxed::new(inquiry.looked(Tree::read(planted), pending)))
     }

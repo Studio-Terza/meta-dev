@@ -1,6 +1,11 @@
-use claude_ports::Listed;
+use claude_ports::{Listed, Opened, Session};
 use dispatch_ports::Started;
+use file_ports::Location;
 use json_ports::{Grammar, Listing};
+use machine::{Asked, Request};
+use newtype::{Guarded, Newtype};
+use timer_ports::{Timeout, Wall};
+use transcript_ports::SessionId;
 
 const LISTED: &str = r#"{"subtype":"success","structured_output":{"listed":["o1","o2"]}}"#;
 
@@ -25,6 +30,22 @@ fn a_run_that_errored_said_nothing_or_printed_no_list_replies_with_why() {
     assert_eq!(heard(r#"{"subtype":"success","result":"[\"o1\"]"}"#), unlisted);
     assert_eq!(heard(r#"{"subtype":"success","structured_output":{"listed":[1]}}"#), malformed);
     assert_eq!(heard("not the result json"), malformed);
+}
+
+#[test]
+fn a_session_opens_afresh_or_resumes_under_the_id_it_is_given() {
+    let opening = |open: fn(SessionId) -> Opened| -> Option<Vec<String>> {
+        let session = SessionId::try_new(String::from("s1")).into_iter().next()?;
+        let here = Location::from("/w");
+        let asking = Session::new(&"go on", open(session), &Location::from("brief.md"), Timeout::new(60), &here);
+        let asked = asking.asked(Wall::read("2026-12-11T00:00:00Z")?).into_iter().next()?;
+        let Asked::Ran(calls) = asked else { return None };
+        let command = calls.first()?.command();
+        Some(command.get_args().take(3).map(|word| word.to_string_lossy().into_owned()).collect())
+    };
+    let words = |said: [&str; 3]| Some(said.map(String::from).to_vec());
+    assert_eq!(opening(Opened::Fresh), words(["-p", "--session-id", "s1"]));
+    assert_eq!(opening(Opened::Resumed), words(["-p", "--resume", "s1"]));
 }
 
 #[test]

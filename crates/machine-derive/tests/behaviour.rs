@@ -176,11 +176,15 @@ impl Said {
 fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
     let asked = Said::at().map(|now| Said::echoed().asked(now));
     let words = match asked.as_deref() {
-        Some([Asked::Ran(calls)]) => calls.first().map(|call| (call.program().to_owned(), call.arguments().to_vec())),
+        Some([Asked::Ran(calls)]) => calls.first().map(|call| {
+            let command = call.command();
+            let words = [command.get_program()].into_iter().chain(command.get_args());
+            words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>()
+        }),
         _unran => None,
     };
     let heard = Said::at().map(|now| Said::echoed().heard(&[Said::ran()], now));
-    assert_eq!(words, Some((String::from("echo"), vec![String::from("said"), String::from("hello")])));
+    assert_eq!(words, Some(["echo", "said", "hello"].map(String::from).to_vec()));
     assert_eq!(heard, Some(Some(Ran::Succeeded(Printed::new(String::from("said hello"))))));
 }
 

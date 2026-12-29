@@ -20,6 +20,7 @@ const SEALED: &str = "--smells=test";
 const SMELLED: &str = "smells";
 const EXCLUDED: &str = "members/libs/skipped";
 const SKIPPED: &str = "members_skipped";
+const FREE: &str = "no_free_fns";
 const WALKED: &str = ".tree";
 const LIBRARY: &str = "src/lib.rs";
 const GONE: &str = "src/gone.rs";
@@ -123,6 +124,24 @@ fn a_run_reads_the_tree_at_the_root_the_reader_canonicalised_for_it() -> Result<
     Passed::all([
         Passed::equal(&Walked::verdict(&rooted, &given)?, &Verdict::Clean),
         Passed::equal(&Walked::verdict(&unrooted, &given)?, &Verdict::Refused),
+    ])
+}
+
+#[test]
+fn a_finding_is_shown_under_the_root_the_run_was_given() -> Result<ExitCode, Failed> {
+    let holding = Holding::from(Fixtures::files());
+    let fixture = Location::from(FIXTURES).join(FREE);
+    let judged = Judged::read(&holding, &Location::from(HERE), &[fixture], Shown::Gate);
+    let mut err = Vec::new();
+    judged.written(Shown::Gate, &mut Vec::new(), &mut err)?;
+    Passed::equal(&String::from_utf8(err)?.contains("\n.fixtures/no_free_fns/src/free.rs:1: "), &true)
+}
+
+#[test]
+fn a_directory_names_the_files_held_right_inside_it() -> Result<ExitCode, Failed> {
+    Passed::all([
+        Passed::equal(&Walked::held().names(&Location::from(WALKED)), &vec![OsString::from("Cargo.toml")]),
+        Passed::equal(&Walked::held().names(&Location::from(NOWHERE)), &Vec::new()),
     ])
 }
 

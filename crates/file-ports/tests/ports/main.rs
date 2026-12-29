@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Size, Stamp, Stamps, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Root, Size, Stamp, Stamps,
+    Text,
 };
 use invariants::Ignoring;
 
@@ -140,6 +141,20 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
         Passed::equal(&path.under(&relative), &None),
         Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
         Passed::equal(&relative.absolute(), &None),
+    ])
+}
+
+#[test]
+fn a_root_places_what_is_below_it_and_says_where_a_path_lies_from_it() -> Result<ExitCode, Failed> {
+    let root = Root::from(Location::from("/w"));
+    let crates = root.below(&Location::from("crates"));
+    let placed = crates.joined(&Location::from("ci/src"));
+    let elsewhere = Location::from("/elsewhere");
+    Passed::all([
+        Passed::equal(&Location::from(&root), &Location::from("/w")),
+        Passed::equal(&placed, &Location::from("/w/crates/ci/src")),
+        Passed::equal(&crates.relative(&placed), &Location::from("ci/src")),
+        Passed::equal(&crates.relative(&elsewhere), &elsewhere),
     ])
 }
 

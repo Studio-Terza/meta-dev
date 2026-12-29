@@ -188,7 +188,11 @@ impl Git {
         match asked {
             Asked::Ran(calls) => calls
                 .iter()
-                .flat_map(|call| [call.program().to_owned()].into_iter().chain(call.arguments().iter().cloned()))
+                .flat_map(|call| {
+                    let command = call.command();
+                    let words = [command.get_program()].into_iter().chain(command.get_args());
+                    words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>()
+                })
                 .collect(),
             Asked::Paused(..)
             | Asked::Said(..)

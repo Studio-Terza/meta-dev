@@ -226,6 +226,12 @@ pub(crate) enum Open {
     Uninstalled { uninstalled: Uninstalled, title: Option<Line> },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Awaiting {
+    Listed,
+    Unlisted,
+}
+
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
         let text = read.ignoring(Ignored::Unqueued);
@@ -247,8 +253,8 @@ impl Queue {
         Queue::between(self, &Walk::stepped(churning, churned.iter().cloned()).queue)
     }
 
-    pub fn awaits(&self, detail: &Detail) -> Option<&Queue> {
-        self.specs.contains_key(detail).then_some(self)
+    pub fn awaits(&self, detail: &Detail) -> Awaiting {
+        self.specs.get(detail).map_or(Awaiting::Unlisted, |_awaited| Awaiting::Listed)
     }
 
     pub fn stats(&self, home: &Root) -> Vec<Stat> {

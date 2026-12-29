@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::fmt;
 
 use pipeline::Stepping;
@@ -63,20 +62,8 @@ impl Stop {
     }
 
     #[must_use]
-    pub fn before<Each: PartialOrd<Instant> + Clone>(&self, history: &[Each]) -> Vec<Each> {
-        history.iter().filter(|each| **each < self.fed.at).cloned().collect()
-    }
-}
-
-impl PartialEq<Instant> for Stop {
-    fn eq(&self, at: &Instant) -> bool {
-        self.fed.at == *at
-    }
-}
-
-impl PartialOrd<Instant> for Stop {
-    fn partial_cmp(&self, at: &Instant) -> Option<Ordering> {
-        self.fed.at.partial_cmp(at)
+    pub fn later_than(&self, at: &Instant) -> Option<&Stop> {
+        (self.fed.at > *at).then_some(self)
     }
 }
 

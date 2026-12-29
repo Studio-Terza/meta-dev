@@ -18,7 +18,7 @@ impl Log {
 
     pub fn held_out(self, after: &Instant) -> Vec<Stop> {
         let stops = self.0.into_iter().flat_map(Read::stops).filter_map(|stop| stop.fed_with(Log::INJECTED));
-        let placed = stops.filter(|stop| *stop > *after);
+        let placed = stops.filter(|stop| stop.later_than(after).is_some());
         let chosen = placed.enumerate().filter(|(index, _stop)| index.checked_rem(Log::EVERY) == Some(Log::OFFSET));
         chosen.map(|(_index, stop)| stop).collect()
     }

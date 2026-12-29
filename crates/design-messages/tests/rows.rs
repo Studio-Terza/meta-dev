@@ -1,12 +1,16 @@
-use design_messages::{Day, LastSaid, Overran, Overruns, OwnerHistory, Reach, Said, SessionRecords, Undated};
+use std::slice;
+
+use design_messages::{
+    Day, Entry, LastSaid, Messages, Number, Overran, Overruns, OwnerHistory, Reach, Said, SessionRecords, Through,
+    Undated,
+};
 use file_ports::Text;
+use json_ports::{Json, JsonFailure};
 use machine::{Answered, Asked, Commit, Fetch, Refusal, Request, Statement};
-use newtype::{Guarded, Wrapping};
+use newtype::{Guarded, Newtype, Wrapping};
 use store_ports::{Batch, Query, Value};
 use timer_ports::Wall;
-use transcript_ports::{
-    Authorship, Blank, Body, EndedTasks, Malformed, ReadFailure, ReadTo, SessionCursors, SessionId, Unbare, Uuid,
-};
+use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadFailure, ReadTo, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
@@ -26,6 +30,8 @@ enum Unheld {
     Transcript(#[from] ReadFailure),
     #[error(transparent)]
     Refused(#[from] Refusal),
+    #[error(transparent)]
+    Unlisted(#[from] JsonFailure),
     #[error("the fixtures name nothing the test asked them for")]
     Absent,
 }
@@ -62,6 +68,17 @@ impl Stored {
         Text::new(format!("{statement:?}"))
     }
 
+    fn history(&self) -> Result<Vec<Said>, Unheld> {
+        let text = |said: &str| Value::Text(String::from(said));
+        let row = |uuid: &str, at: &str, said: &str| [SESSION, uuid, at, "owner", said].map(text).to_vec();
+        let rows = vec![
+            row("o1", "2026-12-11T00:01:00Z", "do it"),
+            row("o2", "2026-12-11T00:02:00Z", "and sweep"),
+            row("o3", "2026-12-11T00:03:00Z", "then stop"),
+        ];
+        self.read(OwnerHistory, rows)
+    }
+
     fn session() -> Result<SessionId, Unheld> {
         Ok(SessionId::try_new(String::from(SESSION))?)
     }
@@ -75,38 +92,83 @@ impl Stored {
 }
 
 #[test]
-fn the_cursors_the_store_holds_say_where_each_session_was_read_to() {
+fn the_tasks_the_store_holds_are_the_ones_that_overran() {
     let checked = || -> Result<(), Unheld> {
         let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
-        let row = vec![vec![text(SESSION), Value::Integer(494)]];
-        let read = stored.read(SessionCursors, row)?;
-        let none = stored.read(SessionCursors, Vec::new())?;
-        let elsewhere = SessionId::try_new(String::from("another-session"))?;
-        assert_eq!(ReadTo::from(Stored::session()?).resumed(&read).position(), 494);
-        assert_eq!(ReadTo::from(elsewhere).resumed(&read).position(), 0);
-        assert_eq!(ReadTo::from(Stored::session()?).resumed(&none).position(), 0);
+        let named = "a task that ran past its deadline";
+        let tails = stored.read(Overruns, vec![vec![Value::Text(String::from(named))]])?;
+        assert_eq!(tails, vec![Body::try_new(String::from(named))?]);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[test]
-fn the_tasks_the_store_holds_are_the_ones_that_ended_and_the_ones_that_overran() {
+fn messages_name_each_message_once_and_part_a_history_into_theirs_and_the_rest() {
     let checked = || -> Result<(), Unheld> {
-        let stored = Stored::of()?;
-        let text = |said: &str| Value::Text(String::from(said));
-        let body = |said: &str| Body::try_new(String::from(said));
-        let task = |named: &str| vec![text(named)];
-        let tasks = stored.read(EndedTasks, vec![task("t1"), task("t2")])?;
-        let tails = stored.read(Overruns, vec![task("a task that ran past its deadline")])?;
-        let none = stored.read(EndedTasks, Vec::new())?;
-        assert_eq!(
-            tasks.iter().map(ToString::to_string).collect::<Vec<String>>(),
-            vec![String::from("t1"), String::from("t2")]
+        let history = Stored::of()?.history()?;
+        let of = |named: &[&str]| -> Result<Messages, Unheld> {
+            let uuids = named.iter().map(|uuid| Uuid::try_new(String::from(*uuid)));
+            Ok(uuids.collect::<Result<Vec<Uuid>, Unbare>>()?.into_iter().collect())
+        };
+        let shown = |said: Vec<Said>| said.iter().map(|each| each.short().to_string()).collect::<Vec<String>>();
+        let first = Uuid::try_new(String::from("o1"))?;
+        let excerpt = Body::try_new(String::from("do it"))?;
+        let quote = history.iter().find_map(|said| said.quoted(&first, &excerpt)).ok_or(Unheld::Absent)?;
+        let named = of(&["o3", "o1", "o3"])?;
+        assert_eq!(named, of(&["o3", "o1"])?);
+        assert_ne!(named, of(&["o3"])?);
+        assert_eq!([of(&["o1"])?, of(&["o2", "o1"])?].into_iter().collect::<Messages>(), of(&["o1", "o2"])?);
+        assert_eq!(named.shared(&of(&["o1", "o2"])?), of(&["o1"])?);
+        assert_eq!(shown(named.among(&history)), ["o1", "o3"]);
+        assert_eq!(shown(named.beyond(&history)), ["o2"]);
+        assert_eq!(Messages::quoted(slice::from_ref(&quote)), of(&["o1"])?);
+        assert_eq!(named.quoting(&quote), Some(&named));
+        assert_eq!(of(&["o2"])?.quoting(&quote), None);
+        assert_eq!(Messages::numbered(&[3, 0, 9, 1].map(Number::new), &history), of(&["o3", "o1"])?);
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_message_is_placed_by_when_it_was_said() {
+    let checked = || -> Result<(), Unheld> {
+        let history = Stored::of()?.history()?;
+        let shown = |said: Vec<Said>| said.iter().map(|each| each.short().to_string()).collect::<Vec<String>>();
+        let through = Through::default().filing(history.get(..2).unwrap_or_default());
+        let refiled = through.clone().filing(history.get(..1).unwrap_or_default());
+        let second = Instant::try_new(String::from("2026-12-11T00:02:00Z"))?;
+        let earlier = history.iter().filter(|said| said.earlier_than(&second).is_some()).cloned().collect();
+        let head = r#""parentUuid":null,"sessionId":"s1","timestamp":"2026-12-11T00:02:00Z""#;
+        let lead = format!(
+            r#"{{"type":"assistant","uuid":"l1",{head},"message":{{"model":"claude","content":[{{"type":"text","text":"held"}}]}}}}"#
         );
-        assert_eq!(tails, vec![body("a task that ran past its deadline")?]);
-        assert_eq!(none, Vec::new());
+        let fed = r#""message":{"content":"Stop hook feedback:\no3 2026-12-11 and more"}"#;
+        let text = format!("{lead}\n{{\"type\":\"user\",\"uuid\":\"f1\",{head},{fed}}}\n");
+        let stops = ReadTo::from(Stored::session()?).complete(text.as_bytes())?.stops();
+        let stop = stops.first().ok_or(Unheld::Absent)?;
+        let third: Messages = [Uuid::try_new(String::from("o3"))?].into_iter().collect();
+        assert!(history.is_sorted());
+        assert_eq!(shown(Through::default().since(&history)), ["o1", "o2", "o3"]);
+        assert_eq!(shown(through.since(&history)), ["o3"]);
+        assert_eq!(refiled, through);
+        assert_eq!(shown(earlier), ["o1"]);
+        assert_eq!(shown(Said::before(stop, &history)), ["o1"]);
+        assert_eq!(Messages::shown_in(stop, &history), third);
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_message_is_referred_to_by_the_start_of_its_uuid_and_listed_by_its_number() {
+    let checked = || -> Result<(), Unheld> {
+        let history = Stored::of()?.history()?;
+        let referred = |prefix: &str| history.iter().filter(|said| said.referred(&prefix).is_some()).count();
+        let listed = Json::Compact.written(&Entry::numbered(history.get(..2).unwrap_or_default()))?;
+        assert_eq!(["o2", "o", "p", "o2-and-more"].map(referred), [1, 3, 0, 0]);
+        assert_eq!(listed, r#"[{"n":1,"body":"do it"},{"n":2,"body":"and sweep"}]"#);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -277,6 +339,7 @@ fn every_task_that_overran_is_written_as_a_row_of_its_own() {
         let stored = Stored::of()?;
         let body = |said: &str| Body::try_new(String::from(said));
         let overran: Overran = [body("one task")?, body("another task")?].into_iter().collect();
+        assert_eq!(overran.to_string(), "one task, another task");
         let tasks = stored.committed(overran)?;
         assert_eq!(tasks.len(), 2);
         assert!(tasks.iter().any(|shown| shown.read().contains(r#"arguments: [Text("one task")]"#)));

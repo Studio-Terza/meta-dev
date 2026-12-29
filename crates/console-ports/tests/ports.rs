@@ -3,6 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Environment, Process, Shown, Variable, Variables};
+use file_ports::Location;
 use port_core::Run;
 
 #[test]
@@ -11,6 +12,11 @@ fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
     let code = Process::tell(|arguments| Answer::new(ExitCode::from(u8::from(arguments != expected))));
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(Process::tell(|_| Answer::new(ExitCode::FAILURE)), ExitCode::FAILURE);
+}
+
+#[test]
+fn an_argument_names_the_path_it_spells() {
+    assert_eq!(Location::from(&Argument::new(OsString::from("/w/a.txt"))), Location::from("/w/a.txt"));
 }
 
 #[test]

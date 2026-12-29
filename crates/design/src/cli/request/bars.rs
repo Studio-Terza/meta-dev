@@ -9,7 +9,7 @@ use toml_ports::Toml;
 
 use super::ignored::Ignored;
 use super::local::Local;
-use super::queue::{Detail, Queue};
+use super::queue::{Awaiting, Detail, Queue};
 use super::spec::{Delta, Missed, Spec};
 
 #[derive(Debug, serde::Deserialize)]
@@ -55,9 +55,9 @@ impl Barred {
         Barred { pull, viewed, checks }
     }
 
-    pub fn awaited(&self, pull: PullNumber, queue: &Queue) -> Vec<Detail> {
-        let cited = self.viewed.body.details().filter(|detail| self.pull == pull && queue.awaits(detail).is_some());
-        cited.cloned().collect()
+    pub fn awaited(barred: &[Barred], pull: PullNumber, queue: &Queue) -> Vec<Detail> {
+        let cited = barred.iter().filter(|bars| bars.pull == pull).flat_map(|bars| bars.viewed.body.details());
+        cited.filter(|detail| queue.awaits(detail) == Awaiting::Listed).cloned().collect()
     }
 
     pub fn reads(barred: &[Barred], local: &Local) -> Vec<Read> {
