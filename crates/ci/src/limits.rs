@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
+use std::num::ParseFloatError;
 use std::time::Duration;
 
-use file_ports::Text;
+use grammar::Grammar;
+use grammar::lines::Lines;
+use json_derive::Foreign;
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::{Edges, Limit, Measure, Verdict};
 use timer_ports::Elapsed;
@@ -10,8 +13,8 @@ use toml_ports::Toml;
 use crate::failure::Failure;
 use crate::named::StageName;
 
-#[derive(Debug, serde::Deserialize)]
-struct Limits(BTreeMap<StageName, Stage>);
+#[derive(Foreign, Debug, serde::Deserialize)]
+pub(crate) struct Limits(BTreeMap<StageName, Stage>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,7 +24,7 @@ pub(crate) struct Stage {
     pub block: Option<Seconds>,
 }
 
-#[derive(Newtype, Deserialize, Display, Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[derive(Newtype, Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub(crate) struct Seconds(f64);
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -33,25 +36,35 @@ impl Seconds {
     }
 }
 
-impl Stage {
-    pub(crate) fn read(text: &Text, stage: &StageName) -> Result<Stage, Failure> {
-        let mut stages = Stage::read_all(text)?;
-        stages.remove(stage).ok_or_else(|| Failure::Unlimited(stage.clone()))
-    }
+impl Grammar for Seconds {
+    type Unread = ParseFloatError;
 
+    fn parsed(text: &str) -> Result<Seconds, ParseFloatError> {
+        Lines::from(text).into_iter().next().unwrap_or_default().parse().map(Seconds)
+    }
+}
+
+impl Grammar for Limits {
+    type Unread = Failure;
+
+    fn parsed(text: &str) -> Result<Limits, Failure> {
+        Toml::read::<Limits>(text)?.fitted()
+    }
+}
+
+impl Stage {
     pub(crate) fn judged(&self, spent: Took) -> Result<Verdict, Failure> {
         let block = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Duration::MAX);
         Ok(Limit::warned(Took(self.warn.spanned()?), Took(block)).judged(&spent))
     }
-
-    pub(crate) fn read_all(text: &Text) -> Result<BTreeMap<StageName, Stage>, Failure> {
-        let limits: Limits = Toml::read(text.read())?;
-        limits.fitted()
-    }
 }
 
 impl Limits {
-    fn fitted(self) -> Result<BTreeMap<StageName, Stage>, Failure> {
+    pub(crate) fn stage(&self, name: &StageName) -> Option<&Stage> {
+        self.0.get(name)
+    }
+
+    fn fitted(self) -> Result<Limits, Failure> {
         let tree: Edges<&StageName, &StageName> =
             Edges::total(self.0.iter().map(|(name, stage)| match &stage.within {
                 Some(parent) => Edges::edge(name, parent),
@@ -72,7 +85,7 @@ impl Limits {
             Duration::total(children.map(|(_, block)| *block))
         };
         let over = blocks.iter().find(|(name, block)| within(name) > **block).map(|(name, _)| (*name).clone());
-        over.map_or(Ok(self.0), |name| Err(Failure::Overspent(name)))
+        over.map_or(Ok(self), |name| Err(Failure::Overspent(name)))
     }
 }
 

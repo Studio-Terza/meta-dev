@@ -1,27 +1,43 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::convert::Infallible;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Shown};
 use file_ports::{Location, Text};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
+use grammar::Grammar;
 use grammar::lines::{Fields, Lines};
-use json_derive::Ours;
+use json_derive::{Foreign, Ours};
 use json_ports::Json;
+use machine::{Append, Asking, Both, Ended, File, Parse, Request, State, Step};
+use machine_derive::Asking;
 use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
-use crate::named::{File, Row};
-use crate::transform::{Filing, Outputs, Transform};
+use crate::named::Row;
+use crate::writing::Writing;
 
-#[derive(Clone, Debug)]
+#[derive(Asking, Debug)]
 pub(crate) struct Cone {
-    base: File,
-    head: File,
-    changed: File,
+    #[asks]
+    base: Parse<Before>,
+    #[asks]
+    head: Parse<Metadata>,
+    #[asks]
+    changed: Parse<Numstat>,
     output: File,
 }
+
+#[derive(Foreign, Debug)]
+pub(crate) enum Before {
+    Known(Metadata),
+    Unread(Unread),
+}
+
+#[derive(Foreign, Debug)]
+pub(crate) struct Numstat(pub Vec<Location>);
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Crate(String);
@@ -32,7 +48,7 @@ pub(crate) struct Id(String);
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Unread(String);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Metadata {
     packages: Vec<Member>,
     workspace_members: BTreeSet<Id>,
@@ -87,18 +103,14 @@ struct Walking<Walked: Ord> {
 #[derive(Newtype, Clone, Copy, Debug)]
 struct Depth(usize);
 
-impl Transform for Cone {
-    type Texts = [Text; 3];
+impl State for Cone {
+    type Next = Step<Writing, Result<Answer, Failure>>;
 
-    fn inputs(&self) -> Vec<File> {
-        vec![self.base.clone(), self.head.clone(), self.changed.clone()]
-    }
-
-    fn judged(&self, [base, head, numstat]: [Text; 3]) -> Result<Outputs, Failure> {
-        let reached = Metadata::read(&head)?.reached(&base, &numstat)?;
-        let output = Cone::outputs(&reached)?;
-        let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
-        Ok(Outputs::new(answer).filing(Filing::Appended, self.output.clone(), output))
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Step<Writing, Result<Answer, Failure>> {
+        match self.judged(read) {
+            Ok(writing) => Step::Next(writing),
+            Err(failure) => Step::Ended(Ended(Err(failure))),
+        }
     }
 }
 
@@ -106,7 +118,18 @@ impl Cone {
     const CRATES: &'static str = "crates";
 
     pub(crate) fn new([base, head, changed, output]: [File; 4]) -> Cone {
-        Cone { base, head, changed, output }
+        Cone { base: Parse::from(base), head: Parse::from(head), changed: Parse::from(changed), output }
+    }
+
+    fn judged(
+        self,
+        Both(base, Both(head, changed)): <<Cone as Asking>::Asks as Request>::Answer,
+    ) -> Result<Writing, Failure> {
+        let (before, metadata, numstat) = (base?, head?, changed?);
+        let reached = metadata.reached(before, &numstat);
+        let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
+        let appends = vec![Append(self.output, Cone::outputs(&reached)?)];
+        Ok(Writing { writes: Vec::new(), appends, answer })
     }
 
     fn outputs(reached: &Reached) -> Result<Text, Failure> {
@@ -117,16 +140,44 @@ impl Cone {
     }
 }
 
-impl Metadata {
-    pub(crate) fn read(text: &Text) -> Result<Metadata, Failure> {
-        Json::read(text.read()).map_err(Failure::Metadata)
-    }
+impl Grammar for Metadata {
+    type Unread = Failure;
 
-    pub(crate) fn reached(&self, base: &Text, numstat: &Text) -> Result<Reached, Failure> {
-        let changed = self.risen(self.owned(numstat)?);
-        match Metadata::read(base) {
-            Ok(before) => Ok(Reached::Crates { changed, depended: self.depended(&before) }),
-            Err(unread) => Ok(Reached::Every { unread: Unread::new(unread.to_string()), every: self.members() }),
+    fn parsed(text: &str) -> Result<Metadata, Failure> {
+        Json::read(text).map_err(Failure::Metadata)
+    }
+}
+
+impl Grammar for Before {
+    type Unread = Infallible;
+
+    fn parsed(text: &str) -> Result<Before, Infallible> {
+        Ok(match Metadata::parsed(text) {
+            Ok(known) => Before::Known(known),
+            Err(failure) => Before::Unread(Unread::new(failure.to_string())),
+        })
+    }
+}
+
+impl Grammar for Numstat {
+    type Unread = Failure;
+
+    fn parsed(text: &str) -> Result<Numstat, Failure> {
+        let paths = Lines::from(text).into_iter().map(|line| match Fields::from(line.as_str()).as_ref() {
+            [_, _, path] => Ok(Location::from(path.as_str())),
+            _ => Err(Failure::Numstat(Row::new(line))),
+        });
+        paths.collect::<Result<_, _>>().map(Numstat)
+    }
+}
+
+impl Metadata {
+    pub(crate) fn reached(&self, before: Before, numstat: &Numstat) -> Reached {
+        match before {
+            Before::Known(known) => {
+                Reached::Crates { changed: self.risen(self.owned(numstat)), depended: self.depended(&known) }
+            }
+            Before::Unread(unread) => Reached::Every { unread, every: self.members() },
         }
     }
 
@@ -151,18 +202,12 @@ impl Metadata {
         self.packages.iter().filter(|member| self.workspace_members.contains(&member.id))
     }
 
-    fn owned(&self, numstat: &Text) -> Result<BTreeSet<Crate>, Failure> {
+    fn owned(&self, Numstat(paths): &Numstat) -> BTreeSet<Crate> {
         let homes: Vec<(Location, &Crate)> =
             self.membered().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
-        let paths = Lines::from(numstat.read())
-            .into_iter()
-            .map(|line| match Fields::from(line.as_str()).as_ref() {
-                [_, _, path] => Ok(self.workspace_root.join(path.as_str())),
-                _ => Err(Failure::Numstat(Row::new(line))),
-            })
-            .collect::<Result<Vec<Location>, Failure>>()?;
-        Ok(paths
-            .into_iter()
+        paths
+            .iter()
+            .map(|path| self.workspace_root.join(path))
             .filter_map(|path| {
                 let owner = homes
                     .iter()
@@ -170,7 +215,7 @@ impl Metadata {
                     .max_by_key(|(home, _name)| home.components().count());
                 owner.map(|(_home, name)| (*name).clone())
             })
-            .collect())
+            .collect()
     }
 
     fn risen(&self, changed: BTreeSet<Crate>) -> BTreeSet<Crate> {

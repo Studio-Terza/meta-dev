@@ -1,4 +1,5 @@
 read = { Read = "said plainly" }
+spanned = { Read = "3s" }
 missing = "Missing"
 tailed = { Tailed = { text = "the tail", born = 3, touched = 1 } }
 listed = { Listed = ["/w/a.txt", "/w/b.txt"] }

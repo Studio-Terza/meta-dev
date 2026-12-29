@@ -17,12 +17,6 @@ covers = ["ask for one effect as data", "answer it from a port in production or 
 over = ["disk", "shell", "clock", "console", "sqlite"]
 
 [[abstraction]]
-name = "Transform"
-home = { path = "crates/ci/src/transform.rs", item = "Transform" }
-covers = ["read named input files", "judge their texts with no effect", "write or append the outputs and end with an answer"]
-over = ["ci commands", "design batch commands"]
-
-[[abstraction]]
 name = "Grammar"
 home = { path = "crates/json-ports/src/grammar.rs", item = "Grammar" }
 covers = ["read foreign text into a typed value or refuse it"]

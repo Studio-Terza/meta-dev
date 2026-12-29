@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
+use std::convert::Infallible;
 use std::str::FromStr;
 
-use file_ports::Text;
-use grammar::{Unread, Whole};
-use json_derive::Ours;
+use grammar::{Grammar, Unread, Whole};
+use json_derive::{Foreign, Ours};
 use logos::Logos;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
@@ -30,7 +30,7 @@ pub(crate) struct Binary {
     binary: BinaryName,
 }
 
-#[derive(Debug, Default)]
+#[derive(Foreign, Debug, Default)]
 pub(crate) struct Log {
     pub binary: Option<Binary>,
     pub failing: Option<Test>,
@@ -81,9 +81,11 @@ enum Stepped {
     Named(Package),
 }
 
-impl Log {
-    pub(crate) fn read(text: &Text) -> Log {
-        Walk::stepped(Log::default(), Whole::known(text.read()))
+impl Grammar for Log {
+    type Unread = Infallible;
+
+    fn parsed(text: &str) -> Result<Log, Infallible> {
+        Ok(Walk::stepped(Log::default(), Whole::known(text)))
     }
 }
 

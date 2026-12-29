@@ -3,25 +3,33 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use console_ports::Answer;
-use file_ports::Text;
 use github_ports::{Annotation, Level, Message};
+use grammar::Grammar;
 use grammar::lines::Lines;
+use json_derive::Foreign;
 use json_ports::Json;
+use machine::{Asking, Both, Ended, File, Parse, Request, State};
+use machine_derive::Asking;
 use pipeline::{Measure, Stepping, Verdict, Walk};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Seconds, Stage, Took};
-use crate::named::{File, StageName};
+use crate::limits::{Limits, Seconds, Took};
+use crate::named::StageName;
 use crate::timed::Judged;
-use crate::transform::{Outputs, Transform};
 
-#[derive(Clone, Debug)]
+#[derive(Asking, Debug)]
 pub(crate) struct Budgets {
-    limits: File,
-    metadata: File,
-    timings: File,
+    #[asks]
+    limits: Parse<Limits>,
+    #[asks]
+    metadata: Parse<Metadata>,
+    #[asks]
+    timings: Parse<Timings>,
 }
+
+#[derive(Foreign, Debug)]
+pub(crate) struct Timings(Vec<Unit>);
 
 #[derive(Debug)]
 struct Showing(Answer);
@@ -47,51 +55,56 @@ pub(crate) enum Measured {
     Test,
 }
 
-impl Transform for Budgets {
-    type Texts = [Text; 3];
+impl Timings {
+    const OPENING: &'static str = "const UNIT_DATA = [";
+    const CLOSING: &'static str = "];";
+}
 
-    fn inputs(&self) -> Vec<File> {
-        vec![self.limits.clone(), self.metadata.clone(), self.timings.clone()]
+impl Grammar for Timings {
+    type Unread = Failure;
+
+    fn parsed(text: &str) -> Result<Timings, Failure> {
+        let data: Vec<String> = Lines::from(text)
+            .into_iter()
+            .skip_while(|line| line != Timings::OPENING)
+            .skip(1)
+            .take_while(|line| line != Timings::CLOSING)
+            .collect();
+        Json::read(&format!("[{}]", data.join("\n"))).map(Timings).map_err(Failure::Timings)
     }
+}
 
-    fn judged(&self, texts: [Text; 3]) -> Result<Outputs, Failure> {
-        Budgets::budgeted(texts).map(Outputs::new)
+impl State for Budgets {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, read: <Self::Asks as Request>::Answer) -> Ended<Result<Answer, Failure>> {
+        Ended(Budgets::budgeted(read))
     }
 }
 
 impl Budgets {
-    const OPENING: &'static str = "const UNIT_DATA = [";
-    const CLOSING: &'static str = "];";
-
     pub(crate) fn new([limits, metadata, timings]: [File; 3]) -> Budgets {
-        Budgets { limits, metadata, timings }
+        Budgets { limits: Parse::from(limits), metadata: Parse::from(metadata), timings: Parse::from(timings) }
     }
 
-    fn units(timings: &Text) -> Result<Vec<Unit>, Failure> {
-        let lines = Lines::from(timings.read()).into_iter();
-        let data: Vec<String> = lines
-            .skip_while(|line| line != Budgets::OPENING)
-            .skip(1)
-            .take_while(|line| line != Budgets::CLOSING)
-            .collect();
-        Json::read(&format!("[{}]", data.join("\n"))).map_err(Failure::Timings)
-    }
-
-    fn budgeted([limits, metadata, timings]: [Text; 3]) -> Result<Answer, Failure> {
-        let stages = Stage::read_all(&limits)?;
-        let members = Metadata::read(&metadata)?.members();
-        let timed = Budgets::units(&timings)?
+    fn budgeted(
+        Both(limited, Both(metadata, timings)): <<Budgets as Asking>::Asks as Request>::Answer,
+    ) -> Result<Answer, Failure> {
+        let limits = limited?;
+        let members = metadata?.members();
+        let Timings(units) = timings?;
+        let timed = units
             .into_iter()
             .filter(|unit| members.contains(&unit.name))
             .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
             .collect::<Result<Vec<(Crate, Duration)>, Failure>>()?;
         let spent: BTreeMap<Crate, Duration> =
             BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));
-        Budgets::answered(&stages, Measured::Compile, spent, Vec::new())
+        Budgets::answered(&limits, Measured::Compile, spent, Vec::new())
     }
 
     pub(crate) fn answered(
-        stages: &BTreeMap<StageName, Stage>,
+        limits: &Limits,
         measured: Measured,
         spent: BTreeMap<Crate, Duration>,
         unfinished: Vec<Annotation>,
@@ -99,8 +112,8 @@ impl Budgets {
         let named: Vec<(StageName, Took)> =
             spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
         let judged = named.iter().map(|(stage, took)| {
-            let within = stages.get(&measured.within());
-            match stages.get(stage).or(within) {
+            let within = limits.stage(&measured.within());
+            match limits.stage(stage).or(within) {
                 Some(limit) => {
                     let verdict = limit.judged(*took)?;
                     Ok((verdict, Judged::new(stage, limit, verdict, *took).annotation()))

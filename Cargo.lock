@@ -863,6 +863,7 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "invariants",
+ "json-ports",
  "newtype",
  "newtype-derive",
  "pipeline",
