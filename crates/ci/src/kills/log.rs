@@ -5,7 +5,7 @@ use std::str::FromStr;
 use grammar::{Spelt, Unread, Whole};
 use json_derive::{Foreign, Ours};
 use logos::Logos;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::kills::outcomes::Fate;
@@ -18,13 +18,13 @@ pub(crate) struct Test {
     name: TestName,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Package(String);
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BinaryName(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct TestName(String);
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]

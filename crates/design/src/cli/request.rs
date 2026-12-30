@@ -28,12 +28,11 @@ pub(crate) use findings::Findings;
 pub use ground::{Ground, Homed, Kept, Transcripts};
 pub use local::{Local, Locals, Origin};
 pub(crate) use queue::{
-    BranchName, Cause, Churned, Complaint, Detail, InstallStep, Listed, MessageRef, Named, Queue, QueuePatch, Raising,
-    Scheduled, Target,
+    Cause, Churned, Detail, InstallStep, Listed, MessageRef, Named, Queue, QueuePatch, Raising, Scheduled, Target,
 };
 pub(crate) use spec::{Missed, Spec};
 pub use typed::Typed;
-pub use words::{Encoded, Line, Reason, Sha, ShellLine};
+pub use words::{Encoded, ShellLine};
 
 #[derive(Debug)]
 pub struct Request {

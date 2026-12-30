@@ -16,7 +16,6 @@ invariants::ignored! {
         Unlogged => "a lead log that does not read as a transcript holds no stop, so recall scores no stops and its record shows zero cases",
         Unidentified => "an id -u line that does not read as a number names no harness folder, so the hooks are not installed",
         Outside => "a path outside home has no home-relative form, so it is shown as given",
-        Unsliced => "a wait's slice is clamped to a minute, so it always fits a pause",
         Unsaid => "a progress line that cannot be written is lost, and the wait goes on to its deadline",
         Unplain => "a command that is not plain shell was refused before it ran, so it merged or pushed nothing to follow",
         Unfollowed => "open pull requests that cannot be listed are not updated after a merge; the next reconcile lists them again",
@@ -34,6 +33,5 @@ invariants::ignored! {
         Unblamed => "a merging pull's diff, a blame of one of its hunks or a blamed commit's message that cannot be read measures those lines as no churn; churn blocks nothing, so the merge goes on",
         Unclassed => "a tool, program or verb the ledger does not name falls to its default activity: an unnamed tool coordinates, an unnamed program reads",
         Unnested => "a session the lead spawned no agent in has no subagents folder, so the ledger reads none for it",
-        Unsized => "a token or turn count past the machine's integer range reads as zero in the ledger's targets, a signal and not a gate",
     }
 }

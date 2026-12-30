@@ -1,15 +1,16 @@
 use std::io;
 
 use design_ports::Unlisted;
+use digest_ports::Digested;
 use json_ports::JsonFailure;
 use machine::{Exhausted, Refusal};
-use timer_ports::{Elapsed, Timeout};
+use timer_ports::{Seconds, Timeout};
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
 use file_ports::Location;
 
-use super::count::{Axis, Permille, Sought};
+use super::count::{Axis, Permille};
 use super::request::Unread;
 
 #[derive(Debug, thiserror::Error)]
@@ -87,7 +88,7 @@ pub enum Failure {
     )]
     Stalled(Location),
     #[error(
-        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", Elapsed::from(*.0).seconds()
+        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", Seconds::from(*.0)
     )]
     Capped(Timeout),
     #[error("the session could not be started, or ended without finishing its turn")]
@@ -99,7 +100,7 @@ pub enum Failure {
     #[error(
         "the recall record measured search {recorded}, but the search now digests to {current}; run design recall on the held-out slice and commit its record"
     )]
-    Stale { recorded: Sought, current: Sought },
+    Stale { recorded: Digested, current: Digested },
     #[error(
         "the recall record could not read {0} of its model replies, so it measures nothing; run design recall again"
     )]

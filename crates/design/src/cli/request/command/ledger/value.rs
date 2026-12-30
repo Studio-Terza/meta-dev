@@ -6,8 +6,7 @@ use gh_ports::{HeadName, PullState, Workflow};
 use grammar::shell::{Act, Assignments, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::Newtype;
-use newtype_derive::Newtype;
+use newtype::{Count, Newtype};
 use pipeline::{Measure, Stepping, Walk};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -15,7 +14,6 @@ use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Writt
 use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
 use super::turns::Bound;
-use crate::cli::Count;
 use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::{Lane, Spec};
@@ -164,14 +162,11 @@ pub struct Sighting {
 #[derive(Debug)]
 struct Stepped(Location);
 
-#[derive(Newtype, Debug)]
-struct Resolved(String);
-
 impl Stepping for Stepped {
-    type Item = Resolved;
+    type Item = Location;
 
-    fn stepped(self, step: Resolved) -> Stepped {
-        Stepped(self.0.join(step.0))
+    fn stepped(self, step: Location) -> Stepped {
+        Stepped(self.0.join(step))
     }
 }
 
@@ -283,10 +278,9 @@ impl Worktrees {
         match directory {
             Directory::Started => Some(cwd.clone()),
             Directory::Changed(steps) => {
-                let resolved: Option<Vec<String>> =
+                let resolved: Option<Vec<Location>> =
                     steps.iter().map(|step| step.resolved(&Assignments::default())).collect();
-                let parts = resolved.map(|read| read.into_iter().map(Resolved));
-                parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
+                resolved.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
             }
             Directory::Unknown => None,
         }

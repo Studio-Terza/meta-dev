@@ -1,20 +1,28 @@
 mod stored;
 
 use std::fmt;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, ParseIntError};
 use std::str::FromStr;
 
 use file_ports::Location;
 use grammar::{Spelt, Whole};
 use json_derive::Ours;
 use logos::Logos;
-use newtype_derive::{Deserialize, Display, Newtype, Parsed, Serialize};
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 use store_derive::Column;
 
 pub use stored::PullDetails;
 
-#[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Column, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
+
+impl FromStr for PullNumber {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<PullNumber, ParseIntError> {
+        text.parse().map(PullNumber)
+    }
+}
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Detail {
@@ -22,7 +30,7 @@ pub struct Detail {
     detail: DetailNumber,
 }
 
-#[derive(Newtype, Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
 #[derive(Parsed, Column, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

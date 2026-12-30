@@ -1,11 +1,11 @@
-use std::num::{NonZeroU32, NonZeroU64};
+use std::num::{NonZeroU64, ParseIntError};
 use std::process::ExitCode;
 
 use file_ports::Location;
 use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
 use git_ports::{Branch, Checkout, Tip};
-use newtype::Newtype;
-use reconcile::{Attempt, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step, Tried};
+use newtype::{Count, Newtype};
+use reconcile::{Attempt, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step};
 use test_failure::{Drawn, Failed, Passed};
 use variant_ports::Enumerated;
 
@@ -28,7 +28,7 @@ struct Ran {
     head: Head,
     workflow: Workflow,
     status: Status,
-    tried: Tried,
+    tried: Count,
 }
 
 #[derive(Debug)]
@@ -38,21 +38,21 @@ struct Fixtures {
 }
 
 impl Lane {
-    fn number(self) -> PullNumber {
-        PullNumber::new(match self {
-            Lane::One => NonZeroU32::MIN,
-            Lane::Two => NonZeroU32::MIN.saturating_add(1),
-        })
+    fn number(self) -> Result<PullNumber, ParseIntError> {
+        match self {
+            Lane::One => "1".parse(),
+            Lane::Two => "2".parse(),
+        }
     }
 }
 
 impl Ran {
     fn first(head: Head, workflow: Workflow, status: Status) -> Ran {
-        Ran { lane: Lane::One, head, workflow, status, tried: Tried::new(NonZeroU32::MIN) }
+        Ran { lane: Lane::One, head, workflow, status, tried: Count::ONE }
     }
 
     fn rerun(self) -> Ran {
-        Ran { tried: Tried::new(NonZeroU32::MIN.saturating_add(1)), ..self }
+        Ran { tried: Count::of([(); 2]), ..self }
     }
 
     fn any() -> Drawn<Ran> {
@@ -61,7 +61,7 @@ impl Ran {
             Drawn::chosen(Head::VARIANTS.to_vec()),
             Drawn::chosen(Workflow::VARIANTS.to_vec()),
             Drawn::chosen(Status::VARIANTS.to_vec()),
-            Drawn::chosen([NonZeroU32::MIN, NonZeroU32::MIN.saturating_add(1)].map(Tried::new).to_vec()),
+            Drawn::chosen(vec![Count::ONE, Count::of([(); 2])]),
         ))
         .mapped(|(lane, head, workflow, status, tried)| Ran { lane, head, workflow, status, tried })
     }
@@ -288,8 +288,9 @@ fn a_pull_behind_main_is_updated_at_once_and_its_doomed_head_gets_no_mutants_run
 fn a_checkout_at_its_merged_head_is_released_but_one_at_another_head_or_with_an_open_pull_on_its_branch_is_kept()
 -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::new()?;
-    let landings: Landings = [Lane::One, Lane::Two]
-        .map(|lane| Landed::new(lane.number(), fixtures.tip(lane, Head::New)))
+    let [first, second] = [Lane::One.number()?, Lane::Two.number()?];
+    let landings: Landings = [(first, Lane::One), (second, Lane::Two)]
+        .map(|(number, lane)| Landed::new(number, fixtures.tip(lane, Head::New)))
         .into_iter()
         .collect();
     let reopened = [fixtures.tip(Lane::One, Head::Other)];
@@ -302,6 +303,6 @@ fn a_checkout_at_its_merged_head_is_released_but_one_at_another_head_or_with_an_
             released(Lane::One, Head::New, &reopened),
             released(Lane::Two, Head::New, &reopened),
         ],
-        &[Some(Lane::One.number()), Some(Lane::Two.number()), None, None, Some(Lane::Two.number())],
+        &[Some(first), Some(second), None, None, Some(second)],
     )
 }

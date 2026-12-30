@@ -4,7 +4,7 @@ use claude_ports::Prompt;
 use machine::{Driven, Edge, Fanned, State};
 use machine_derive::{Asking, Next};
 
-pub use boundary::{Answers, Asked, Heading, Picked, Reading, Record, Scored, Shelf, Unread};
+pub use boundary::{Answers, Asked, Picked, Reading, Record, Scored, Shelf, Unread};
 
 #[derive(Next, Debug)]
 pub enum Search<K: Edge<Answers>>

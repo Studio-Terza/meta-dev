@@ -8,7 +8,6 @@ use json_derive::Foreign;
 use json_ports::{Format, Json};
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
-use newtype::Newtype;
 use pipeline::{Measure, Stepping, Walk};
 use timer_ports::Elapsed;
 
@@ -113,9 +112,10 @@ impl Budgets {
         spent: BTreeMap<Crate, Elapsed>,
         unfinished: Vec<Annotation>,
     ) -> Result<Answer, Failure> {
+        let within = StageName::from(measured);
         let budgeted = spent
             .into_iter()
-            .map(|(name, took)| limits.judged(&measured.stage(&name), &measured.within(), took))
+            .map(|(name, took)| limits.judged(&StageName::of(measured, &name), &within, took))
             .collect::<Result<Vec<Judged>, Failure>>()?;
         let over = budgeted.iter().any(|judged| matches!(judged, Judged::Over(_)));
         let code = if over || !unfinished.is_empty() { Code::Failed } else { Code::Passed };
@@ -123,21 +123,5 @@ impl Budgets {
             Judged::Fitting(annotation) | Judged::Over(annotation) => annotation,
         }));
         Ok(Walk::stepped(Showing(Answer::new(code)), shown).0)
-    }
-}
-
-impl Measured {
-    const COMPILING: &'static str = "test-compile";
-    const RUNNING: &'static str = "test-run";
-
-    pub(crate) fn stage(self, name: &Crate) -> StageName {
-        StageName::new(format!("{self} {name}"))
-    }
-
-    fn within(self) -> StageName {
-        StageName::new(String::from(match self {
-            Measured::Compile => Measured::COMPILING,
-            Measured::Test => Measured::RUNNING,
-        }))
     }
 }

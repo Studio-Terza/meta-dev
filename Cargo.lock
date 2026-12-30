@@ -361,6 +361,8 @@ name = "digest-ports"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "json-ports",
+ "serde",
  "sha2",
 ]
 
@@ -621,7 +623,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "newtype",
- "newtype-derive",
  "serde",
  "test-failure",
 ]
@@ -931,6 +932,10 @@ name = "newtype"
 version = "0.1.0"
 dependencies = [
  "invariants",
+ "json-ports",
+ "newtype-derive",
+ "pipeline",
+ "serde",
  "variant-ports",
 ]
 
@@ -1155,9 +1160,7 @@ dependencies = [
  "gh-ports",
  "git-ports",
  "newtype",
- "newtype-derive",
  "proptest",
- "serde",
  "strum",
  "test-failure",
  "variant-ports",
@@ -1456,7 +1459,6 @@ dependencies = [
  "golden-recorder",
  "json-ports",
  "newtype",
- "newtype-derive",
  "proptest",
  "toml-ports",
 ]

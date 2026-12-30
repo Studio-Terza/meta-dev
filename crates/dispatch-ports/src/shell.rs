@@ -8,7 +8,7 @@ use std::thread;
 use file_ports::{Location, Placed};
 use invariants::Ignoring;
 use json_ports::{Decode, Format, Grammar, Listing};
-use newtype_derive::{Deserialize, Display, Newtype};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use port_derive::{Ask, Op};
 use timer_ports::{Deadline, Timeout, Wall};
 
@@ -41,7 +41,7 @@ pub enum Output {
 #[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Printed(String);
 
-#[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Newtype, Display, Deserialize, Serialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Complained(String);
 
 #[derive(Clone, Debug, PartialEq, Eq)]

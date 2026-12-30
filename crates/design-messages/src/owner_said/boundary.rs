@@ -2,11 +2,13 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
+use std::str::FromStr;
 
-use grammar::Whole;
+use grammar::{Unread, Whole};
 use json_derive::{Ours, Shaped};
 use logos::Logos;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype::Count;
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -108,7 +110,7 @@ pub struct Messages(Vec<Uuid>);
 #[serde(transparent)]
 pub struct Through(Option<Instant>);
 
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Number(usize);
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -297,8 +299,8 @@ impl Messages {
     }
 
     #[must_use]
-    pub fn count<Counted: pipeline::Measure + Copy>(&self, each: Counted) -> Counted {
-        Counted::total(self.0.iter().map(|_uuid| each))
+    pub fn count(&self) -> Count {
+        Count::of(&self.0)
     }
 
     #[must_use]
@@ -343,8 +345,16 @@ enum Hexed {
     Short(Citation),
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Parsed, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Citation(String);
+
+impl FromStr for Citation {
+    type Err = Unread;
+
+    fn from_str(text: &str) -> Result<Citation, Unread> {
+        Whole::of(text).map(|Hexed::Short(short)| short).ok_or(Unread)
+    }
+}
 
 impl Citation {
     fn short(uuid: &Uuid) -> Citation {

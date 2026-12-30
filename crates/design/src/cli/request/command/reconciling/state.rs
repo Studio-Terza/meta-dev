@@ -1,19 +1,18 @@
 use console_ports::Shown;
-use dispatch_ports::Ran;
+use dispatch_ports::{Complained, Ran};
 use file_ports::Location;
 use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, PullMerge, PullNumber, RunCancel, RunId};
 use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
 use machine::{Driven, Edge, State, Unlock, Written};
 use machine_derive::Asking;
-use newtype::Newtype;
 use reconcile::Step;
 
 use super::super::emit::{Filing, Patched};
 use super::Open;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{BranchName, Cause, Churned, Complaint, Encoded, InstallStep, Origin, Queue, Raising, Sha};
+use crate::cli::request::{Cause, Churned, Encoded, InstallStep, Origin, Queue, Raising};
 
 #[derive(Debug)]
 pub struct Escalations {
@@ -47,7 +46,7 @@ pub struct Refused;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unmade {
     step: InstallStep,
-    said: Option<Complaint>,
+    said: Option<Complained>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,14 +148,14 @@ pub(super) trait Outcome: Copy + PartialEq {
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
 #[serde(rename_all = "kebab-case")]
 enum Told {
-    Install { head: Sha, carried: Made },
+    Install { head: CommitSha, carried: Made },
     Cancel { run: RunId, carried: Attempted },
     Update { pull: PullNumber, carried: Attempted },
-    Dispatch { pull: PullNumber, branch: BranchName, carried: Attempted },
+    Dispatch { pull: PullNumber, branch: Shown, carried: Attempted },
     Escalate { pull: PullNumber, cause: Cause, carried: Queued },
-    Merge { pull: PullNumber, head: Sha, carried: Merged },
+    Merge { pull: PullNumber, head: CommitSha, carried: Merged },
     Remove { pull: PullNumber, checkout: Location, carried: Made },
-    Unmade { step: InstallStep, said: Option<Complaint> },
+    Unmade { step: InstallStep, said: Option<Complained> },
 }
 
 impl Outcome for Attempted {
@@ -380,15 +379,14 @@ impl Carrying {
     }
 
     fn told(&self) -> Vec<Told> {
-        let sha = |head: &CommitSha| Sha::new(head.to_string());
         let install =
-            self.install.iter().map(|carried| Told::Install { head: sha(&carried.effect), carried: carried.outcome });
+            self.install.iter().map(|carried| Told::Install { head: carried.effect, carried: carried.outcome });
         let cancels = self.cancels.iter().map(|carried| Told::Cancel { run: carried.effect, carried: carried.outcome });
         let updates =
             self.updates.iter().map(|carried| Told::Update { pull: carried.effect, carried: carried.outcome });
         let dispatches = self.dispatches.iter().map(|carried| Told::Dispatch {
             pull: carried.effect.pull,
-            branch: BranchName::new(carried.effect.branch.to_string()),
+            branch: Shown::said(&carried.effect.branch),
             carried: carried.outcome,
         });
         let escalations = self.escalations.iter().map(|carried| Told::Escalate {
@@ -398,7 +396,7 @@ impl Carrying {
         });
         let merges = self.merges.iter().map(|carried| Told::Merge {
             pull: carried.effect.pull,
-            head: sha(&carried.effect.head),
+            head: carried.effect.head,
             carried: carried.outcome,
         });
         let removals = self.removals.iter().map(|carried| Told::Remove {
@@ -508,7 +506,7 @@ impl Reconciled {
 }
 
 impl Unmade {
-    pub fn said(step: InstallStep, said: Option<Complaint>) -> Unmade {
+    pub fn said(step: InstallStep, said: Option<Complained>) -> Unmade {
         Unmade { step, said }
     }
 }

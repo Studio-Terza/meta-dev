@@ -5,8 +5,8 @@ use design_messages::{
     Undated,
 };
 use file_ports::{Bytes, Text};
-use json_ports::{Json, JsonFailure};
-use newtype::Newtype;
+use json_ports::{Format, Json, JsonFailure};
+use newtype::{Count, Newtype};
 use pipeline::Measure;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
 use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadFailure, ReadTo, SessionId, Unbare, Uuid};
@@ -117,14 +117,15 @@ fn messages_name_each_message_once_and_part_a_history_into_theirs_and_the_rest()
         assert_eq!(named, of(&["o3", "o1"])?);
         assert_ne!(named, of(&["o3"])?);
         assert_eq!([of(&["o1"])?, of(&["o2", "o1"])?].into_iter().collect::<Messages>(), of(&["o1", "o2"])?);
-        assert_eq!(named.count(Written::new(1)), Written::new(2));
+        assert_eq!(named.count(), Count::of([(); 2]));
         assert_eq!(named.shared(&of(&["o1", "o2"])?), of(&["o1"])?);
         assert_eq!(shown(named.among(&history)), ["o1", "o3"]);
         assert_eq!(shown(named.beyond(&history)), ["o2"]);
         assert_eq!(Messages::quoted(slice::from_ref(&quote)), of(&["o1"])?);
         assert_eq!(named.quoting(&quote), Some(&named));
         assert_eq!(of(&["o2"])?.quoting(&quote), None);
-        assert_eq!(Messages::numbered(&[3, 0, 9, 1].map(Number::new), &history), of(&["o3", "o1"])?);
+        let numbers = Json::read::<Vec<Number>>("[3, 0, 9, 1]")?;
+        assert_eq!(Messages::numbered(&numbers, &history), of(&["o3", "o1"])?);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

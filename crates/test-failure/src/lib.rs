@@ -8,13 +8,12 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::{Decode, Format};
 pub use newtype::Newtype;
-use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
 use proptest::option;
 use proptest::sample::select;
 use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union};
-use proptest::string::string_regex;
+use proptest::string::{Error as Unpatterned, string_regex};
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 use toml_ports::Toml;
 
@@ -24,11 +23,8 @@ pub struct Drawn<Value>(BoxedStrategy<Value>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trials {
     Seeded,
-    Fresh(Runs),
+    Fresh,
 }
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Runs(u32);
 
 #[derive(PartialEq, Eq)]
 pub struct Failed(Vec<Fault>);
@@ -70,8 +66,13 @@ pub struct Golden {
 #[derive(Debug)]
 pub struct Cases;
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pattern(&'static str);
+impl FromStr for Drawn<Text> {
+    type Err = Unpatterned;
+
+    fn from_str(pattern: &str) -> Result<Drawn<Text>, Unpatterned> {
+        string_regex(pattern).map(|texts| Drawn::of(texts).mapped(Text::new))
+    }
+}
 
 #[derive(Debug)]
 struct Machine;
@@ -109,10 +110,10 @@ macro_rules! round_trips {
         $crate::Passed::parsed::<$spelled>(&$strategy)
     };
     (@ spelled $spelled:ty, $strategy:expr) => {
-        $crate::Passed::spelled::<$spelled>(<$crate::Pattern as $crate::Newtype>::new($strategy))
+        $crate::Passed::spelled::<$spelled>(&$strategy.parse()?)
     };
     (@ read $spelled:ty, $strategy:expr) => {
-        $crate::Passed::read(<$crate::Pattern as $crate::Newtype>::new($strategy), |text: &$crate::Text| {
+        $crate::Passed::read(&$strategy.parse()?, |text: &$crate::Text| {
             <$spelled as ::grammar::Spelt>::spelled(&text.to_string()).map(|read| $crate::Text::new(read.to_string()))
         })
     };
@@ -132,19 +133,12 @@ impl Failed {
 
 impl fmt::Debug for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let shown = self
-            .0
-            .iter()
-            .map(|fault| match fault {
-                Fault::Said(shown) => Ok(format!("{shown}\n")),
-                Fault::Differed(shown) => Ok(format!("golden-differs\n{shown}\n")),
-                Fault::Recorded(record) => {
-                    let line = record.marked().map_err(|_unwritten| fmt::Error)?;
-                    Ok(format!("{line}\n"))
-                }
-            })
-            .collect::<Result<String, fmt::Error>>()?;
-        formatter.write_str(&shown)
+        let written = self.0.iter().map(|fault| match fault {
+            Fault::Said(shown) => writeln!(formatter, "{shown}"),
+            Fault::Differed(shown) => writeln!(formatter, "golden-differs\n{shown}"),
+            Fault::Recorded(record) => writeln!(formatter, "{record}"),
+        });
+        written.collect()
     }
 }
 
@@ -244,20 +238,20 @@ impl Passed {
         })
     }
 
-    pub fn spelled<Spelled>(texts: Pattern) -> Result<ExitCode, Failed>
+    pub fn spelled<Spelled>(texts: &Drawn<Text>) -> Result<ExitCode, Failed>
     where
         Spelled: fmt::Display + FromStr,
         Spelled::Err: fmt::Display,
     {
-        Passed::always(&Drawn::matching(texts)?, |text| {
+        Passed::always(texts, |text| {
             let parsed = text.to_string().parse::<Spelled>();
             let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
             Passed::equal(&reread, &Ok(text))
         })
     }
 
-    pub fn read(texts: Pattern, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
-        Passed::always(&Drawn::matching(texts)?, |text| Passed::equal(&reread(&text), &Some(text)))
+    pub fn read(texts: &Drawn<Text>, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
+        Passed::always(texts, |text| Passed::equal(&reread(&text), &Some(text)))
     }
 
     pub fn always<Value: fmt::Debug + 'static>(
@@ -339,14 +333,22 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
     }
 }
 
+impl Trials {
+    const FRESH: u32 = 64;
+
+    fn runner(self) -> TestRunner {
+        let config = Config::default();
+        TestRunner::new(match self {
+            Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
+            Trials::Fresh => Config { cases: Trials::FRESH, ..config },
+        })
+    }
+}
+
 impl Drawn<Text> {
     const DEEPEST: u32 = 4;
     const LARGEST: u32 = 48;
     const WIDEST: u32 = 4;
-
-    pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
-    }
 }
 
 impl<Value> Clone for Drawn<Value> {
@@ -361,15 +363,5 @@ impl<Value: fmt::Debug> Strategy for Drawn<Value> {
 
     fn new_tree(&self, runner: &mut TestRunner) -> NewTree<Drawn<Value>> {
         self.0.new_tree(runner)
-    }
-}
-
-impl Trials {
-    fn runner(self) -> TestRunner {
-        let config = Config::default();
-        TestRunner::new(match self {
-            Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: runs.0, ..config },
-        })
     }
 }

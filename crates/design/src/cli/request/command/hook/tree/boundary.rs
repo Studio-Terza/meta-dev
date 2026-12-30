@@ -1,26 +1,25 @@
 use design_messages::{Entry, Messages, Number, Said, Through};
 use json_derive::{Ours, Shaped};
 use json_ports::{Encode, Json, JsonFailure};
-use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 
 use claude_ports::{Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::{Refusal, Write};
+use newtype::Count;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Answers, Asked, Heading, Shelf, Unread};
+use super::super::answers::{Answers, Asked, Shelf, Unread};
 use super::super::plot::Plot;
-use crate::cli::Count;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
@@ -209,8 +208,8 @@ impl Tree {
     }
 
     pub fn census(&self) -> Census {
-        let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal).count();
-        Census { ideals: Count::new(ideals), nodes: Count::new(self.nodes.len()) }
+        let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal);
+        Census { ideals: Count::of(ideals), nodes: Count::of(&self.nodes) }
     }
 
     pub fn planted(&self) -> Option<&Tree> {
@@ -326,8 +325,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level, self.label));
-        Shelf::new(heading, self.quotes.clone())
+        Shelf::new(self.level, self.label.clone(), self.quotes.clone())
     }
 
     fn outlined(&self) -> Outlined {

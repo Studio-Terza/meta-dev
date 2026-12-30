@@ -2,7 +2,6 @@ use console_ports::Shown;
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{Edge, Ended, Written};
-use newtype_derive::{Newtype, Serialize};
 
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
@@ -27,9 +26,6 @@ impl Edge<Result<Written, Failure>> for Concluding {
     }
 }
 
-#[derive(Newtype, Serialize, Debug)]
-struct Reason(String);
-
 #[derive(Debug)]
 pub enum Reply {
     Pass(Outcome),
@@ -43,7 +39,7 @@ pub enum Reply {
 enum Envelope {
     Decided {
         decision: Decision,
-        reason: Reason,
+        reason: Shown,
     },
     Specific {
         #[serde(rename = "hookSpecificOutput")]
@@ -66,13 +62,13 @@ enum Specific {
         #[serde(rename = "permissionDecision")]
         decision: Permission,
         #[serde(rename = "permissionDecisionReason")]
-        reason: Reason,
+        reason: Shown,
     },
     Contextual {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "additionalContext")]
-        context: Reason,
+        context: Shown,
     },
 }
 
@@ -87,21 +83,16 @@ impl Reply {
         match self {
             Reply::Pass(outcome) => Ok(Uttered::silent(Ok(outcome))),
             Reply::Block { reason } => {
-                Envelope::Decided { decision: Decision::Block, reason: Reason(reason.to_string()) }
-                    .uttered(Outcome::Blocked)
+                Envelope::Decided { decision: Decision::Block, reason }.uttered(Outcome::Blocked)
             }
             Reply::Deny { reason } => Envelope::Specific {
-                output: Specific::Denied {
-                    event: HookEvent::PreToolUse,
-                    decision: Permission::Deny,
-                    reason: Reason(reason.to_string()),
-                },
+                output: Specific::Denied { event: HookEvent::PreToolUse, decision: Permission::Deny, reason },
             }
             .uttered(Outcome::Blocked),
-            Reply::Context { told, outcome } => Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.to_string()) },
+            Reply::Context { told, outcome } => {
+                Envelope::Specific { output: Specific::Contextual { event: HookEvent::PostToolUse, context: told } }
+                    .uttered(outcome)
             }
-            .uttered(outcome),
         }
     }
 }

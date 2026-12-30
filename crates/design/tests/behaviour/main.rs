@@ -15,7 +15,7 @@ use machine::{Answered, Answerer, Exhausted, Recordings, Refusal, Statement, Tai
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
-use timer_ports::{Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Pause, Seconds, Timeout, Wall};
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
@@ -100,7 +100,7 @@ impl Recorder {
         let elsewhere = Some(Spot(directory).rooted().0).filter(|place| *place != Location::from(AGENT));
         let place = elsewhere.map_or_default(|place| format!(" in {}", place.display()));
         let shown = joined(words.into_iter().map(|word| Spot(word).to_string()).collect());
-        let after = call.deadline(now).left(now).seconds();
+        let after = Seconds::from(call.deadline(now).left(now));
         Text(format!("+{after} {shown}{place}{handed}\n"))
     }
 }
@@ -135,7 +135,7 @@ impl Answerer for Recorder {
 
     fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
         let last = i64::try_from(length).map_err(|_unfit| Exhausted)?;
-        let within = Elapsed::from(bound).seconds();
+        let within = Seconds::from(bound);
         self.noted(format_args!("tail {} last {last} within {within}", Spot(file.clone())));
         self.heard.tailed(file, length, bound)
     }

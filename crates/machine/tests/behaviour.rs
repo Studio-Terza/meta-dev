@@ -5,12 +5,12 @@ use std::process::{Command, ExitCode};
 use std::time::Duration;
 
 use console_ports::{Process, Shown};
-use dispatch_ports::{Call, Ran, SystemShell};
+use dispatch_ports::{Call, Output, Ran, SystemShell};
 use file_ports::{Bytes, Disk, Kind, Location, Root, Size, Text};
 use machine::{
     Absent, Answered, Answerer, Append, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
-    Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawn, Stat, State,
-    Statement, Tail, Tailed, Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
+    Keyed, List, Lock, Make, Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Stat, State, Statement, Tail,
+    Tailed, Tape, Unlock, Unparsed, Unstored, Write, Written,
 };
 use newtype::Newtype;
 use newtype_derive::Newtype;
@@ -232,10 +232,10 @@ impl Batch for Asking {
     }
 }
 
-impl Edge<Word> for Opened {
+impl Edge<Text> for Opened {
     type Next = Shut;
 
-    fn take(self, _: Word) -> Shut {
+    fn take(self, _: Text) -> Shut {
         Shut { turns: Turns(self.turns.0.saturating_add(1)) }
     }
 }
@@ -357,7 +357,8 @@ fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Resul
     let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
     let (console, store) = (run.port(Process), run.port(Unstored));
     let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
-    let spawn = Spawn::new(Program::new("true".to_owned()), Vec::new(), Location::from(env!("CARGO_MANIFEST_DIR")));
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let spawn = Call::new("true", Vec::new(), here, Timeout::LONGEST).printing(Output::Inherited);
     let spawned = spawn.answer(&crew, &mut at.clone())?;
     let unopened = || Refusal::said("cannot open the store: no store is open for this run");
     Passed::all([
@@ -536,8 +537,8 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let spawn = |named: &str| {
-        let words = vec![Word::new(named.to_owned())];
-        Spawn::new(Program::new("cargo".to_owned()), words, Location::from("/w"))
+        let call = Call::new("cargo", vec![named.to_owned()], Location::from("/w"), Timeout::LONGEST);
+        call.printing(Output::Inherited)
     };
     let spawned = Recorder::heard(&spawn("test"), &answers.after)??;
     let lasting = |seconds| Elapsed::from(Duration::from_secs(seconds));
@@ -631,7 +632,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 #[test]
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<ExitCode, Failed> {
     let key = Named::new("a-worker".to_owned());
-    let said = || Word::new("said".to_owned());
+    let said = || Text::new("said".to_owned());
     let unheld = Keyed::<Opened, Named>::moved(Opening::default(), key.clone(), said());
     let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
     let stepped = Keyed::<Opened, Named>::moved(placed, key.clone(), said());

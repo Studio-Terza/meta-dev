@@ -1,10 +1,8 @@
 use std::io::SeekFrom;
 use std::num::TryFromIntError;
 
-pipeline::measured! {
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Size(u64);
-}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Size(u64);
 
 impl Size {
     #[must_use]

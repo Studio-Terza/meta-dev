@@ -15,7 +15,8 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
-use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
+use newtype::Count;
+use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs};
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
@@ -66,7 +67,7 @@ pub struct Gated {
     head: CommitSha,
     #[serde(rename = "workflowName")]
     workflow: Workflow,
-    attempt: Tried,
+    attempt: Count,
     status: Progress,
     conclusion: Conclusion,
 }

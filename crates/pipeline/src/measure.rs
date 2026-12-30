@@ -37,18 +37,6 @@ impl Measure for usize {
     }
 }
 
-impl Measure for i64 {
-    fn joined(self, other: i64) -> i64 {
-        self.saturating_add(other)
-    }
-}
-
-impl Measure for u64 {
-    fn joined(self, other: u64) -> u64 {
-        self.saturating_add(other)
-    }
-}
-
 impl Measure for Duration {
     fn joined(self, other: Duration) -> Duration {
         self.saturating_add(other)

@@ -7,16 +7,12 @@ use test_failure::{Drawn, Failed, Passed};
 
 #[test]
 fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<ExitCode, Failed> {
-    let unsaturated =
-        Drawn::of((0..1_000_i64, 0..1_000_i64, 0..1_000_i64)).mapped(|(first, second, third)| [first, second, third]);
-    let whole = Passed::always(&unsaturated, Laws::held);
     let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Laws::held);
-    let sizes = Passed::always(&Drawn::<[u64; 3]>::any(), Laws::held);
     let spans = Passed::always(&Drawn::<[Duration; 3]>::any(), Laws::held);
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Laws::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Laws::held);
     let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Laws::held);
-    Passed::all([whole, counts, sizes, spans, lists, sets, maps])
+    Passed::all([counts, spans, lists, sets, maps])
 }
 
 #[test]

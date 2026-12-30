@@ -11,10 +11,8 @@ use invariants::Ignoring;
 use logos::Logos;
 use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
 
-use super::super::{Ground, Homed, Line};
+use super::super::{Ground, Homed};
 use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
@@ -31,9 +29,6 @@ pub struct Spots {
     folder: Root,
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct FileName(String);
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Memory {
     front: Front,
@@ -42,8 +37,8 @@ struct Memory {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Front {
-    name: Line,
-    description: Line,
+    name: Shown,
+    description: Shown,
     kind: Kind,
 }
 
@@ -56,12 +51,10 @@ enum Kind {
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Field {
-    #[regex("name: [^\n]+", |name| name.slice().get(6..).map(|line| Line::new(line.to_owned())), allow_greedy = true)]
-    Name(Line),
-    #[regex("description: [^\n]+", |told| {
-        told.slice().get(13..).map(|line| Line::new(line.to_owned()))
-    }, allow_greedy = true)]
-    Description(Line),
+    #[regex("name: [^\n]+", |name| name.slice().get(6..).map(Shown::said), allow_greedy = true)]
+    Name(Shown),
+    #[regex("description: [^\n]+", |told| told.slice().get(13..).map(Shown::said), allow_greedy = true)]
+    Description(Shown),
     #[regex("[ ]+type: feedback", |_kind| Kind::Feedback, priority = 50)]
     #[regex("[ ]+type: [^\n]+", |_kind| Kind::Other, allow_greedy = true)]
     Kind(Kind),
@@ -73,19 +66,17 @@ enum Field {
 enum Mention {
     #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Front::spelled(front.slice()))]
     Front(Front),
-    #[regex("[0-9a-f]{8}", |short| Citation::new(short.slice().to_owned()))]
+    #[regex("[0-9a-f]{8}", |short| Citation::spelled(short.slice()))]
     Short(Citation),
-    #[regex("\"[^\"\n]+\"", |quoted| {
-        quoted.slice().get(1..quoted.slice().len() - 1).map(|line| Line::new(line.to_owned()))
-    })]
-    Quoted(Line),
+    #[regex("\"[^\"\n]+\"", |quoted| quoted.slice().get(1..quoted.slice().len() - 1).map(Shown::said))]
+    Quoted(Shown),
     #[regex("[A-Za-z0-9_]+|(?s:.)", priority = 1)]
     Other,
 }
 
 #[derive(Debug)]
 pub struct Recalled {
-    named: FileName,
+    named: Location,
     memory: Option<Memory>,
     cited: Vec<Said>,
 }
@@ -150,10 +141,10 @@ impl Remember {
                                    brief hooks quote the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    fn remembered(file: &Location) -> Option<FileName> {
+    fn remembered(file: &Location) -> Option<Location> {
         let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
         let named = markdown.and_then(|_markdown| file.name(Naming::Whole));
-        named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+        named.filter(|name| *name != Remember::INDEX).map(Location::from)
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
@@ -203,7 +194,7 @@ pub struct Gathering {
 pub struct Reading {
     #[asks]
     reads: Vec<Read>,
-    names: Vec<FileName>,
+    names: Vec<Location>,
     tree: Tree,
     history: Vec<Said>,
     spots: Spots,
@@ -234,7 +225,7 @@ impl State for Gathering {
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
-                    let kept: Vec<(Location, FileName)> = files
+                    let kept: Vec<(Location, Location)> = files
                         .into_iter()
                         .filter_map(|file| Remember::remembered(&file).map(|named| (file, named)))
                         .collect();
@@ -346,9 +337,10 @@ impl Recalled {
     }
 
     fn pointer(&self) -> Shown {
+        let named = self.named.display();
         Shown::said(match &self.memory {
-            Some(Memory { front, .. }) => format!("- [{}]({}) — {}", front.name, self.named, front.description),
-            None => format!("- [{}]({})", self.named, self.named),
+            Some(Memory { front, .. }) => format!("- [{}]({named}) — {}", front.name, front.description),
+            None => format!("- [{named}]({named})"),
         })
     }
 
@@ -356,10 +348,11 @@ impl Recalled {
         let shorts = |picked: Vec<Said>| {
             picked.iter().map(|said| format!(" {}", said.short())).collect::<Vec<String>>().concat()
         };
+        let named = self.named.display();
         let line = match fate {
-            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(filed.among(&self.cited)))),
-            Fate::Uncited => Some(format!("kept {}: cites no owner message", self.named)),
-            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(filed.beyond(&self.cited)))),
+            Fate::Replaced => Some(format!("filed {named}:{}", shorts(filed.among(&self.cited)))),
+            Fate::Uncited => Some(format!("kept {named}: cites no owner message")),
+            Fate::Unfiled => Some(format!("kept {named}: not filed:{}", shorts(filed.beyond(&self.cited)))),
             Fate::Standing => None,
         };
         line.map(Shown::said)

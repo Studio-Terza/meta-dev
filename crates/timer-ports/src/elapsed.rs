@@ -5,17 +5,29 @@ use chrono::{OutOfRangeError, TimeDelta};
 use json_ports::{Ours, Provenance};
 use serde::{Serialize, Serializer};
 
+use crate::Timeout;
+
 pipeline::measured! {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
     pub struct Elapsed(Duration);
 }
 
-impl Elapsed {
-    #[must_use]
-    pub fn seconds(self) -> u64 {
-        self.0.as_secs()
-    }
+#[derive(newtype_derive::Serialize, newtype_derive::Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Seconds(u64);
 
+impl From<Elapsed> for Seconds {
+    fn from(span: Elapsed) -> Seconds {
+        Seconds(span.0.as_secs())
+    }
+}
+
+impl From<Timeout> for Seconds {
+    fn from(span: Timeout) -> Seconds {
+        Seconds::from(Elapsed::from(span))
+    }
+}
+
+impl Elapsed {
     #[must_use]
     pub fn exact_seconds(self) -> f64 {
         self.0.as_secs_f64()

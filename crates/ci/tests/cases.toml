@@ -52,7 +52,7 @@ out = "::error::lint failed\n::notice::lint: within warn 99999999998 s and block
 arguments = ["timed", "limits.toml", "lint", "absent-program"]
 heard = [{ Read = "[lint]\nwarn = 0\nblock = 0\n" }, { Unstarted = "No such file or directory (os error 2)" }]
 code = 1
-err = "cannot start absent-program: No such file or directory"
+err = "cannot start absent-program in .: No such file or directory"
 
 [[case]]
 arguments = ["timed", "limits.toml", "lint", "true"]
@@ -300,7 +300,7 @@ appended = { "output" = "shards=[0]\n" }
 [case.written]
 "unselected.txt" = ""
 "shards.json" = '''
-[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"],["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
+[{"scopes":[{"package":"j","slice":0,"slices":1},{"package":"k","slice":0,"slices":1}]}]
 '''
 
 # The sweep plans every mutant of the workspace into the shards it is told to hold, packing the crates
@@ -325,7 +325,7 @@ appended = { "output" = "shards=[0,1]\n" }
 [case.written]
 "unselected.txt" = ""
 "shards.json" = '''
-[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","j","--test-package","j"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/1","--package","k","--test-package","k"]]}]
+[{"scopes":[{"package":"j","slice":0,"slices":1}]},{"scopes":[{"package":"k","slice":0,"slices":1}]}]
 '''
 
 # A sweep stops at the first file it cannot write and names it.
@@ -365,7 +365,7 @@ err = "usage: ci timed "
 arguments = ["mutants-shard", "gate", "shards.json", "0", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"scopes":[["--shard","0/1","--package","k","--test-package","k"],["--shard","0/1","--package","j","--test-package","j"]]}]' },
+    { Read = '[{"scopes":[{"package":"k","slice":1,"slices":3},{"package":"j","slice":0,"slices":1}]}]' },
     { Read = "k/src/x.rs:1:1: k\n" },
   ] },
   "Written",
@@ -378,8 +378,8 @@ heard = [
 code = 0
 out = "::notice::mutants: the shard ran: 2 of 2 crates as asked\n"
 ran = [
-  ["cargo", "mutants", "--colors", "never", "--output", "out/0", "--shard", "0/1", "--package", "k", "--test-package", "k", "--iterate"],
-  ["cargo", "mutants", "--colors", "never", "--output", "out/1", "--shard", "0/1", "--package", "j", "--test-package", "j", "--iterate"],
+  ["cargo", "mutants", "--colors", "never", "--no-shuffle", "--sharding", "round-robin", "--shard", "1/3", "--output", "out/0", "--package", "k", "--test-package", "k", "--iterate"],
+  ["cargo", "mutants", "--colors", "never", "--no-shuffle", "--sharding", "round-robin", "--shard", "0/1", "--output", "out/1", "--package", "j", "--test-package", "j", "--iterate"],
 ]
 [case.written]
 "out/0/mutants.out/caught.txt" = "k/src/x.rs:1:1: k\n"
@@ -389,7 +389,7 @@ ran = [
 arguments = ["mutants-shard", "gate", "shards.json", "1", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"scopes":[["--shard","0/1","--package","k"]]},{"scopes":[["--shard","0/1","--package","j"]]}]' },
+    { Read = '[{"scopes":[{"package":"k","slice":0,"slices":1}]},{"scopes":[{"package":"j","slice":0,"slices":1}]}]' },
     { Read = "" },
   ] },
   "Written",
@@ -398,13 +398,13 @@ heard = [
 ]
 code = 1
 out = "::error::mutants: the shard ran: 0 of 1 crates as asked\n"
-ran = [["cargo", "mutants", "--colors", "never", "--output", "out/0", "--shard", "0/1", "--package", "j", "--iterate"]]
+ran = [["cargo", "mutants", "--colors", "never", "--no-shuffle", "--sharding", "round-robin", "--shard", "0/1", "--output", "out/0", "--package", "j", "--test-package", "j", "--iterate"]]
 
 [[case]]
 arguments = ["mutants-shard", "sweep", "shards.json", "0", "unselected.txt", "out"]
 heard = [
   { All = [
-    { Read = '[{"scopes":[["--shard","0/1","--package","k"]]}]' },
+    { Read = '[{"scopes":[{"package":"k","slice":0,"slices":1}]}]' },
     { Read = "" },
   ] },
   "Written",
@@ -413,7 +413,7 @@ heard = [
 ]
 code = 0
 out = "::warning::mutants: the shard ran: 0 of 1 crates as asked\n"
-ran = [["cargo", "mutants", "--colors", "never", "--output", "out/0", "--shard", "0/1", "--package", "k", "--", "--no-fail-fast"]]
+ran = [["cargo", "mutants", "--colors", "never", "--no-shuffle", "--sharding", "round-robin", "--shard", "0/1", "--output", "out/0", "--package", "k", "--test-package", "k", "--", "--no-fail-fast"]]
 
 [[case]]
 arguments = ["mutants-shard", "gate", "shards.json", "7", "unselected.txt", "out"]
@@ -571,7 +571,7 @@ out = """
 appended = { "output" = "shards=[0,1,2]\n" }
 [case.written]
 "shards.json" = '''
-[{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","0/3","--package","m","--test-package","m"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","1/3","--package","m","--test-package","m"]]},{"scopes":[["--no-shuffle","--sharding","round-robin","--shard","2/3","--package","m","--test-package","m"]]}]
+[{"scopes":[{"package":"m","slice":0,"slices":3}]},{"scopes":[{"package":"m","slice":1,"slices":3}]},{"scopes":[{"package":"m","slice":2,"slices":3}]}]
 '''
 
 # A golden difference belongs to the binary that reports it: a test that failed in the binary before

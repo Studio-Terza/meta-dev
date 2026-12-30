@@ -2,13 +2,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::marker::PhantomData;
 
 use cites::Cites;
+use console_ports::Shown;
+use dispatch_ports::Complained;
 use file_ports::{Kind, Location, Root, Text};
 use gh_ports::{HeadName, PullNumber, PullState, Workflow};
 use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Absent, Edge, Enters, Keyed, Patch, Read, Refusal, Stat, Written};
 use machine_derive::{Edge, Keyed, Patch};
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Step;
 use toml_ports::Toml;
@@ -17,7 +19,6 @@ pub(crate) use super::cited::{Detail, DetailNumber, MessageRef, Project};
 use super::ignored::Ignored;
 use super::local::Local;
 use super::spec::{Lane, Missed, Spec};
-use super::words::Line;
 use crate::cli::failure::Failure;
 
 #[derive(Clone, Debug, Default, Keyed, Patch, Ours, PartialEq, Eq)]
@@ -77,16 +78,10 @@ pub(crate) struct Uninstalled {
     merged: PullNumber,
     step: InstallStep,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    said: Option<Complaint>,
+    said: Option<Complained>,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Complaint(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct BranchName(String);
-
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Segment(String);
 
 #[derive(strum::Display, serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,7 +111,7 @@ pub(crate) struct Escalated {
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Target {
     Pull(PullNumber),
-    Branch(BranchName),
+    Branch(HeadName),
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -196,7 +191,7 @@ pub(crate) struct Ruling {
 pub struct Listed {
     number: PullNumber,
     state: PullState,
-    title: Line,
+    title: Shown,
     #[serde(rename = "headRefName")]
     branch: HeadName,
     body: Cites,
@@ -205,24 +200,24 @@ pub struct Listed {
 #[derive(Ours, Debug, serde::Serialize)]
 pub(crate) struct Scheduled {
     next: Detail,
-    title: Option<Line>,
+    title: Option<Shown>,
 }
 
 pub(crate) trait Named {
-    fn spec(&self, cited: &Detail) -> Option<Line>;
+    fn spec(&self, cited: &Detail) -> Option<Shown>;
 
-    fn owner(&self, message: &MessageRef) -> Option<Line>;
+    fn owner(&self, message: &MessageRef) -> Option<Shown>;
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
 #[serde(untagged)]
 pub(crate) enum Open {
-    Spec { spec: Awaited, title: Option<Line> },
-    Pull { pull: PullNumber, title: Option<Line> },
-    Escalation { escalation: Escalated, title: Option<Line> },
-    Worktree { worktree: Kept, title: Option<Line> },
-    Ruling { ruling: Ruling, said: Option<Line> },
-    Uninstalled { uninstalled: Uninstalled, title: Option<Line> },
+    Spec { spec: Awaited, title: Option<Shown> },
+    Pull { pull: PullNumber, title: Option<Shown> },
+    Escalation { escalation: Escalated, title: Option<Shown> },
+    Worktree { worktree: Kept, title: Option<Shown> },
+    Ruling { ruling: Ruling, said: Option<Shown> },
+    Uninstalled { uninstalled: Uninstalled, title: Option<Shown> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -591,8 +586,7 @@ impl From<&Ruling> for Asked {
 
 impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
-        let branch = BranchName(listed.branch.to_string());
-        [Scope::Target(Target::Pull(listed.number)), Scope::Target(Target::Branch(branch))]
+        [Scope::Target(Target::Pull(listed.number)), Scope::Target(Target::Branch(listed.branch.clone()))]
     }
 }
 

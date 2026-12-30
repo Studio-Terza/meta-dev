@@ -22,13 +22,12 @@ impl Failure {
             .filter(|path| path.name(Naming::Extension) == Some("json"))
             .map(|path| Documented::read(&path))
             .collect::<Result<Vec<Documented>, Undocumented>>()?;
-        let who = arguments.get(1).map(Argument::to_string);
         let graph = Graph::of(&docs);
         let getters = graph.getters().iter().map(ToString::to_string).collect::<Vec<String>>();
         let bared = graph.bared().iter().map(ToString::to_string).collect::<Vec<String>>();
         let refused = [getters, bared].concat().concat();
         let judged = if refused.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(refused) };
-        Ok(judged.showing(graph.shown(who.as_deref())))
+        Ok(judged.showing(graph.shown(arguments.get(1))))
     }
 }
 

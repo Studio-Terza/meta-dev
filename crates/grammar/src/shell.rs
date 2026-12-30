@@ -7,8 +7,10 @@ use std::fmt;
 use std::str::FromStr;
 
 use file_ports::Location;
+use json_ports::{Ours, Provenance};
 use logos::Logos;
 use pipeline::{Stepping, Walk};
+use serde::{Serialize, Serializer};
 
 use crate::Spelt;
 use crate::Whole;
@@ -25,7 +27,7 @@ pub enum Act {
     Ran(Ran),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Ran {
     program: String,
     spoken: Vec<String>,
@@ -37,7 +39,7 @@ pub struct Merged {
     repository: Option<Target>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Unreadable {
     span: String,
 }
@@ -158,6 +160,22 @@ enum Expanding {
     Literal,
     Expanded,
 }
+
+macro_rules! written_as_shown {
+    ($($shown:ty),+) => {$(
+        impl Provenance for $shown {
+            type Origin = Ours;
+        }
+
+        impl Serialize for $shown {
+            fn serialize<Leaving: Serializer>(&self, leaving: Leaving) -> Result<Leaving::Ok, Leaving::Error> {
+                leaving.collect_str(self)
+            }
+        }
+    )+};
+}
+
+written_as_shown!(Deletion, Editor, Interpreter, Ran, Target, Unreadable);
 
 impl Act {
     fn beneath(self, outer: &Directory) -> Act {

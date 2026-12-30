@@ -1,16 +1,25 @@
+use std::convert::Infallible;
 use std::str::FromStr;
 
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::{Format, Json, JsonFailure};
 use machine::FileOf;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 
 use crate::kills::log::Log;
 use crate::kills::report::Matrix;
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
+
+impl FromStr for Mutant {
+    type Err = Infallible;
+
+    fn from_str(line: &str) -> Result<Mutant, Infallible> {
+        line.parse().map(Mutant)
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct Ran {

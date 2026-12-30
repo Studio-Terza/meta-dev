@@ -9,7 +9,7 @@ use grammar::Spelt;
 use json_derive::Foreign;
 use json_ports::Format;
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype};
+use newtype_derive::{Deserialize, Display};
 use pipeline::{Limit, Measure, Verdict};
 use timer_ports::{Elapsed, Wall};
 use toml_ports::Toml;
@@ -34,7 +34,7 @@ struct Stage {
     block: Option<Seconds>,
 }
 
-#[derive(Newtype, Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[derive(Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub(crate) struct Seconds(f64);
 
 impl Seconds {

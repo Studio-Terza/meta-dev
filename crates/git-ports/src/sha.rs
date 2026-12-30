@@ -2,10 +2,10 @@ use std::fmt;
 use std::str::FromStr;
 
 use digest_ports::Hex;
-use newtype_derive::Parsed;
+use newtype_derive::{Parsed, Serialize};
 use store_derive::Spelled;
 
-#[derive(Spelled, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Spelled, Parsed, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CommitSha(Hex<20>);
 
 #[derive(Debug, thiserror::Error)]

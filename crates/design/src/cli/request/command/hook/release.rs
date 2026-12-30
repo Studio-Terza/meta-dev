@@ -11,7 +11,7 @@ use super::super::Ground;
 use super::super::reconciling::{Located, Pass, Reconcile, Reconciled};
 use super::reply::Reply;
 use crate::cli::failure::Failure;
-use crate::cli::request::{Encoded, Local, Locals, Reason, Typed};
+use crate::cli::request::{Encoded, Local, Locals, Typed};
 use crate::{HookEvent, Outcome};
 pub use boundary::Used;
 use follow::{Pushes, Pushing, Respelled};
@@ -47,14 +47,14 @@ pub struct Released(PullNumber);
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Unsettled {
     merged: PullNumber,
-    failed: Option<Reason>,
+    failed: Option<Shown>,
 }
 
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
 struct Misread {
     path: Location,
     typed: Typed,
-    read: Reason,
+    read: Shown,
 }
 
 impl Edge<Respelled> for Merging<'_> {
@@ -81,7 +81,7 @@ impl Edge<Result<Reconciled, Failure>> for Released {
                 None => Reply::Pass(Outcome::Released),
             },
             Ok(done) => Unsettled { merged: pull, failed: None }.blocked(&done.shown()),
-            Err(failure) => Unsettled { merged: pull, failed: Some(Reason::of(&failure)) }.blocked(&Shown::said("")),
+            Err(failure) => Unsettled { merged: pull, failed: Some(Shown::said(failure)) }.blocked(&Shown::said("")),
         }))
     }
 }
@@ -125,7 +125,7 @@ impl State for Rereading<'_> {
         Ended::new(Ok(match ground.typed(&path, &locals.local(local)).map(|typed| (typed, typed.reread(reread))) {
             Some((typed, Err(read))) => {
                 let misread =
-                    Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Reason::of(&read) };
+                    Misread { path: ground.rendered(&ground.resolved(&path)), typed, read: Shown::said(read) };
                 Reply::Block { reason: Encoded::lines([&misread]) }
             }
             Some((_, Ok(_))) | None => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)),

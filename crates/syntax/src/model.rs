@@ -315,7 +315,7 @@ views! {
             .parse_args_with(Punctuated::<syn::Meta, Token![,]>::parse_terminated)
             .ignoring(Ignored::Unparsed)
             .map_or_default(|metas| {
-                metas.iter().filter_map(|meta| meta.path().segments.last()).map(|last| Word(last.ident.clone())).collect()
+                metas.iter().filter_map(|meta| meta.path().get_ident()).map(|bare| Word(bare.clone())).collect()
             });
     }
 

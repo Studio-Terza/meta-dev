@@ -1,5 +1,9 @@
 use std::num::{NonZeroU32, TryFromIntError};
 
+use newtype::Count;
+use serde::Deserialize;
+use serde::de::IntoDeserializer;
+
 use crate::{Argument, Cause};
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +73,19 @@ impl Column for u32 {
 
     fn from_raw(raw: i64) -> Result<u32, ColumnFailure> {
         u32::try_from(raw).map_err(ColumnFailure::Unfit)
+    }
+}
+
+impl Column for Count {
+    type Raw = i64;
+
+    fn argument(&self) -> Argument {
+        Argument::Text(self.to_string())
+    }
+
+    fn from_raw(raw: i64) -> Result<Count, ColumnFailure> {
+        let read: Result<Count, serde::de::value::Error> = Count::deserialize(raw.into_deserializer());
+        read.map_err(|negative| ColumnFailure::Refused(Cause::told(&negative)))
     }
 }
 

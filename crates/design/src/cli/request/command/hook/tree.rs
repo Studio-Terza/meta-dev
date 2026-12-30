@@ -13,7 +13,7 @@ use pipeline::Measure;
 use super::answers::{Answers, Asked, Picked, Picking, Reading, Search, Unread};
 use super::plot::Plot;
 use crate::cli::request::ignored::Ignored;
-pub use boundary::{Census, Planted, Ruling, Tree};
+pub use boundary::{Census, Label, Level, Planted, Ruling, Tree};
 use boundary::{NodeId, Picks};
 
 #[derive(Next, Debug)]

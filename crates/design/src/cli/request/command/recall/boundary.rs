@@ -1,7 +1,4 @@
 use digest_ports::Digested;
-use newtype::Newtype;
-
-use crate::cli::Sought;
 
 #[derive(Debug)]
 pub struct Search;
@@ -18,7 +15,7 @@ impl Search {
         include_str!("../../../../../../transcript-ports/src/record/boundary/entry/voice.rs"),
     ];
 
-    pub fn digest() -> Sought {
-        Sought::new(Digested::of(Search::SOURCES.concat().as_bytes()).to_string())
+    pub fn digest() -> Digested {
+        Digested::of(Search::SOURCES.concat().as_bytes())
     }
 }

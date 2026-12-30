@@ -4,7 +4,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::str::FromStr;
 
-use console_ports::{Answer, Argument, Code};
+use console_ports::{Answer, Argument, Code, Shown};
 use file_ports::{Location, Part};
 use github_ports::{Annotation, Level, Message, StepOutput};
 use grammar::{Spelt, Whole};
@@ -14,7 +14,7 @@ use logos::Logos;
 use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
@@ -49,7 +49,7 @@ impl TryFrom<&[Argument]> for Cone {
 #[derive(Foreign, Debug)]
 pub(crate) enum Before {
     Known(Metadata),
-    Unread(Unread),
+    Unread(Shown),
 }
 
 #[derive(Foreign, Debug)]
@@ -63,14 +63,11 @@ enum Cell {
     Path(Location),
 }
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Crate(String);
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Unread(String);
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Metadata {
@@ -105,9 +102,9 @@ struct Node {
     dependencies: BTreeSet<Id>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) enum Reached {
-    Every { unread: Unread, every: BTreeSet<Crate> },
+    Every { unread: Shown, every: BTreeSet<Crate> },
     Crates { changed: BTreeSet<Crate>, depended: Resolved },
 }
 
@@ -127,12 +124,9 @@ pub(crate) enum Touch {
     Untouched,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug)]
-struct Tested(String);
-
 #[derive(Ours, Debug, serde::Serialize)]
 struct Picked {
-    tested: Vec<Tested>,
+    tested: Vec<Location>,
     depended: Vec<Crate>,
 }
 
@@ -198,7 +192,7 @@ impl FromStr for Before {
     fn from_str(text: &str) -> Result<Before, Infallible> {
         Ok(match text.parse() {
             Ok(known) => Before::Known(known),
-            Err(failure) => Before::Unread(Unread::new(failure.to_string())),
+            Err::<_, Failure>(failure) => Before::Unread(Shown::said(failure)),
         })
     }
 }
@@ -210,7 +204,7 @@ impl FromStr for Numstat {
         let Ok(rows) = String::lined(text);
         let paths = rows.iter().map(|row| match Whole::exactly(row) {
             Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(path),
-            Some(_) | None => Err(Failure::Numstat),
+            Some(_) | None => Err(Failure::Numstat(Shown::said(row))),
         });
         paths.collect::<Result<_, _>>().map(Numstat)
     }
@@ -257,8 +251,10 @@ impl Changed<'_> {
         match self.cone {
             Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
             Reached::Crates { .. } => {
-                let tested = self.tested.iter().map(|root| Tested(root.display().to_string())).collect();
-                let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
+                let picked = Picked {
+                    tested: self.tested.iter().cloned().collect(),
+                    depended: self.depended.keys().cloned().collect(),
+                };
                 Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
             }
         }

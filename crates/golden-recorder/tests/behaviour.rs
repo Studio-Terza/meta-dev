@@ -9,8 +9,7 @@ use test_failure::{Failed, Passed};
 #[test]
 fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Failed> {
     let record = Record::new(&Location::from("goldens/g.txt"), &Shown::said("shown\n"));
-    let marked = record.marked()?;
-    let output = format!("running 1 test\nError: {marked}\nnoise\n");
+    let output = format!("running 1 test\nError: {record}\nnoise\n");
     Passed::equal(&output.parse::<Records>()?, &Records::from(vec![record]))
 }
 

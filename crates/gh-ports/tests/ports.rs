@@ -12,7 +12,7 @@ use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
 use machine::Called;
 use newtype::Newtype;
-use timer_ports::Wall;
+use timer_ports::{Seconds, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "89abcdef0123456789abcdef0123456789abcdef";
@@ -58,7 +58,7 @@ impl Gh {
 
     fn spoken(&self, asking: &impl Called) -> Vec<String> {
         let call = asking.call();
-        let left = call.deadline(self.now).left(self.now).seconds().to_string();
+        let left = Seconds::from(call.deadline(self.now).left(self.now)).to_string();
         let command = call.command();
         let said = |word: &OsStr| word.to_string_lossy().into_owned();
         [said(command.get_program()), left].into_iter().chain(command.get_args().map(said)).collect()
@@ -69,7 +69,7 @@ impl Gh {
     }
 
     fn pull() -> Result<PullNumber, Unread> {
-        Ok(PullNumber::new("851".parse()?))
+        Ok("851".parse()?)
     }
 
     fn sha() -> Result<CommitSha, Unread> {

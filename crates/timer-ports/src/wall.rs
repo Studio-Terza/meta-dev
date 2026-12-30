@@ -45,6 +45,8 @@ pub enum Due {
 }
 
 impl Timeout {
+    pub const LONGEST: Timeout = Timeout(u32::MAX);
+
     fn counted(slice: &str, unit: u32) -> Option<Timeout> {
         let digits = slice.get(..slice.len().saturating_sub(1))?;
         u32::spelled(digits)?.checked_mul(unit).map(Timeout)
@@ -58,6 +60,16 @@ impl FromStr for Timeout {
         let seconds =
             Whole::lexed(text).ok_or(Unread)?.into_iter().map(|Span::Seconds(Timeout(seconds))| Some(seconds));
         seconds.reduce(|sum, next| sum?.checked_add(next?)).flatten().map(Timeout).ok_or(Unread)
+    }
+}
+
+impl Pause {
+    const LONGEST: u32 = 60;
+
+    #[must_use]
+    pub fn within(left: Elapsed) -> Pause {
+        let fits = |pause: &Pause| Elapsed::from(Duration::from(*pause)) <= left;
+        (1..=Pause::LONGEST).rev().map(Pause).find(fits).unwrap_or(Pause(1))
     }
 }
 

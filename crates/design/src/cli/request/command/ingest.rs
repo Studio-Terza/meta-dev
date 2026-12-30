@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 
 use console_ports::Shown;
 use design_messages::{Reach, SessionRecords};
@@ -6,8 +7,7 @@ use file_ports::Location;
 use json_derive::Ours;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, List, ReadFrom, Refusal, State};
 use machine_derive::{Asking, Next};
-use newtype::{Enumerated, Newtype};
-use newtype_derive::{Newtype, Serialize};
+use newtype::{Count, Enumerated};
 use pipeline::Measure;
 use store_ports::Written;
 use transcript_ports::{Authorship, ReadTo, SessionCursors, SessionId};
@@ -15,7 +15,6 @@ use transcript_ports::{Authorship, ReadTo, SessionCursors, SessionId};
 use super::super::persistence::Persistence;
 use super::super::{Ground, Transcripts};
 use crate::Outcome;
-use crate::cli::Count;
 use crate::cli::failure::Failure;
 use crate::cli::request::Encoded;
 use crate::cli::request::ignored::Ignored;
@@ -28,12 +27,9 @@ struct Lifted {
     records: SessionRecords,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(String);
-
 #[derive(Ours, serde::Serialize, Debug)]
 struct Counted {
-    counted: Named,
+    counted: Shown,
     count: Count,
 }
 
@@ -76,7 +72,7 @@ pipeline::measured! {
     pub struct Tally {
         ends: Vec<ReadTo>,
         authorship: BTreeMap<Authorship, Count>,
-        unrecognised: BTreeMap<Named, Count>,
+        unrecognised: BTreeMap<Shown, Count>,
         written: Written,
     }
 }
@@ -330,9 +326,9 @@ impl Resumed {
 
 impl Tally {
     fn read(end: &ReadTo, records: &SessionRecords) -> Tally {
-        let counted = Authorship::VARIANTS.iter().map(|author| (*author, Count::new(records.by(*author).count())));
+        let counted = Authorship::VARIANTS.iter().map(|author| (*author, Count::of(records.by(*author))));
         let authorship = counted.filter(|(_author, count)| *count != Count::default()).collect();
-        let kinds = records.unrecognised().map(|line| BTreeMap::from([(Named(line.to_string()), Count::new(1))]));
+        let kinds = records.unrecognised().map(|line| BTreeMap::from([(Shown::said(line), Count::ONE)]));
         let unrecognised = BTreeMap::total(kinds);
         Tally { ends: vec![end.clone()], authorship, unrecognised, written: Written::default() }
     }
@@ -342,23 +338,19 @@ impl Edge<Result<Tally, Failure>> for Told {
     type Next = Ended<Result<Uttered, Failure>>;
 
     fn take(self, tally: Result<Tally, Failure>) -> Ended<Result<Uttered, Failure>> {
-        Ended::new(tally.map(|read| Uttered::new(read.shown(), Ok(self.0))))
+        Ended::new(tally.map(|read| Uttered::new(Shown::said(read), Ok(self.0))))
     }
 }
 
-impl Tally {
-    fn shown(&self) -> Shown {
-        let counted = |name: Named, count: &Count| Counted { counted: name, count: *count };
+impl fmt::Display for Tally {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let counted = |name: Shown, count: &Count| Counted { counted: name, count: *count };
         let ingested = Ingested {
             ends: self.ends.clone(),
-            authorship: self
-                .authorship
-                .iter()
-                .map(|(author, count)| counted(Named(author.to_string()), count))
-                .collect(),
+            authorship: self.authorship.iter().map(|(author, count)| counted(Shown::said(author), count)).collect(),
             unrecognised: self.unrecognised.iter().map(|(kind, count)| counted(kind.clone(), count)).collect(),
             written: self.written,
         };
-        Shown::said(format!("{}\n", Encoded::lines([&ingested])))
+        writeln!(formatter, "{}", Encoded::lines([&ingested]))
     }
 }

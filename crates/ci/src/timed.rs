@@ -1,16 +1,17 @@
 use console_ports::{Answer, Argument, Code};
+use dispatch_ports::{Call, Output};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
 use logos::Logos;
-use machine::{Boxed, Ended, Exit, FileOf, Spawn, Spawned, State, Step, Unparsed};
+use machine::{Boxed, Ended, Exit, FileOf, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use pipeline::Measure;
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, Timeout};
 
 use crate::failure::Failure;
 use crate::limits::{Judged, Limits, Seconds};
-use crate::named::{Program, StageName, Word};
+use crate::named::StageName;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Timed {
@@ -18,8 +19,8 @@ pub(crate) struct Timed {
     limits: FileOf<Limits>,
     stage: StageName,
     since: Option<FileOf<Seconds>>,
-    program: Program,
-    arguments: Vec<Word>,
+    program: Argument,
+    arguments: Vec<Argument>,
 }
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +41,7 @@ pub(crate) enum Finished {
 #[derive(Asking, Debug)]
 pub(crate) struct Spawning {
     #[asks]
-    spawn: Spawn,
+    spawn: Call,
     timed: Timed,
     limits: Limits,
 }
@@ -68,8 +69,8 @@ impl TryFrom<&[Argument]> for Timed {
             limits: limits.into(),
             stage: stage.into(),
             since,
-            program: program.into(),
-            arguments: arguments.iter().map(Word::from).collect(),
+            program: program.clone(),
+            arguments: arguments.to_vec(),
         })
     }
 }
@@ -77,10 +78,10 @@ impl TryFrom<&[Argument]> for Timed {
 impl Timed {
     const CURRENT: &'static str = ".";
 
-    fn spawn(&self) -> Spawn {
-        let program = machine::Program::new(self.program.to_string());
-        let arguments = self.arguments.iter().map(|argument| machine::Word::new(argument.to_string()));
-        Spawn::new(program, arguments.collect(), Location::from(Timed::CURRENT))
+    fn spawn(&self) -> Call {
+        let arguments = self.arguments.iter().map(Argument::to_string).collect();
+        let here = Location::from(Timed::CURRENT);
+        Call::new(self.program.to_string(), arguments, here, Timeout::LONGEST).printing(Output::Inherited)
     }
 
     fn judged(&self, limits: &Limits, exit: Exit, spent: Elapsed) -> Result<Answer, Failure> {
@@ -119,9 +120,9 @@ impl State for Spawning {
     type Next = Finished;
 
     fn next(self, ran: Self::Answer) -> Finished {
-        let Spawning { timed, limits, .. } = self;
+        let Spawning { spawn, timed, limits } = self;
         match (ran, timed.since.clone()) {
-            (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted { program: timed.program, said }))),
+            (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted(Box::new(spawn), said)))),
             (Ok(spawned), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limits, spawned })),
             (Ok(spawned), None) => {
                 let spent = Elapsed::total(spawned.spent(None));

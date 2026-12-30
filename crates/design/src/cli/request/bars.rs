@@ -3,8 +3,6 @@ use file_ports::{Location, Text};
 use gh_ports::{Check, PullNumber};
 use invariants::Ignoring;
 use machine::{Read, Refusal};
-use newtype::Newtype;
-use newtype_derive::{Deserialize, Newtype};
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
@@ -21,12 +19,9 @@ pub struct Viewed {
 #[derive(Debug, serde::Deserialize)]
 struct Changed {
     path: Location,
-    additions: Lines,
-    deletions: Lines,
+    additions: Delta,
+    deletions: Delta,
 }
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug)]
-struct Lines(u32);
 
 #[derive(Debug)]
 pub(crate) struct Barred {
@@ -46,7 +41,7 @@ impl Viewed {
     pub fn net(&self, under: &[Location]) -> Delta {
         let within = |file: &&Changed| under.iter().any(|given| file.path.under(given).is_some());
         let changed = self.files.iter().filter(within);
-        Delta::new(changed.map(|file| i64::from(file.additions.0) - i64::from(file.deletions.0)).sum())
+        Delta::net(changed.clone().map(|file| file.additions), changed.map(|file| file.deletions))
     }
 }
 

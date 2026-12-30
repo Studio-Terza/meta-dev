@@ -5,11 +5,10 @@ use console_ports::Shown;
 use design_messages::Day;
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Newtype;
-use newtype_derive::{Newtype, Serialize};
+use newtype::Count;
 use pipeline::{Measure, Pipeline};
 use port_derive::Op;
-use store_derive::{Column, Columns, Statement};
+use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Instant, MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 
@@ -18,17 +17,9 @@ use super::value::{Goal, Laned, Runs, Value, Worktrees};
 use crate::cli::failure::Failure;
 use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::Spec;
 use crate::cli::uttered::Uttered;
-use crate::cli::{Axis, Count, Permille};
-use invariants::Ignoring;
-
-#[derive(Newtype, Column, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Millis(i64);
-
-#[derive(Newtype, Column, Clone, Copy, Debug)]
-struct Metered(i64);
+use crate::cli::{Axis, Permille};
 
 #[derive(Debug, Columns)]
 pub struct CallSpent {
@@ -36,14 +27,14 @@ pub struct CallSpent {
     session: SessionId,
     at: Instant,
     model: ModelName,
-    fresh: Metered,
-    written: Metered,
-    read: Metered,
-    output: Metered,
+    fresh: Count,
+    written: Count,
+    read: Count,
+    output: Count,
     place: Option<WorkingDirectory>,
     opening: Option<Uuid>,
     trigger: Option<Trigger>,
-    elapsed: Option<Millis>,
+    elapsed: Option<Count>,
 }
 
 #[derive(Debug, Statement)]
@@ -108,17 +99,12 @@ impl Query for DayCalls {
 }
 
 pipeline::measured! {
-    #[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    struct Sum(i64);
-}
-
-pipeline::measured! {
     #[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
     struct Usage {
-        fresh: Sum,
-        written: Sum,
-        read: Sum,
-        output: Sum,
+        fresh: Count,
+        written: Count,
+        read: Count,
+        output: Count,
     }
 }
 
@@ -132,7 +118,7 @@ struct Turn {
     models: Vec<ModelName>,
     calls: Count,
     usage: Usage,
-    wall: Option<Millis>,
+    wall: Option<Count>,
     place: Option<WorkingDirectory>,
 }
 
@@ -141,7 +127,7 @@ struct ValueShare {
     value: Value,
     calls: Count,
     usage: Usage,
-    wall: Sum,
+    wall: Count,
 }
 
 #[derive(Ours, serde::Serialize, Clone, Debug)]
@@ -150,7 +136,7 @@ struct ValueTotal {
     turns: Count,
     calls: Count,
     usage: Usage,
-    wall: Sum,
+    wall: Count,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -271,7 +257,7 @@ struct Targets {
     pulls: Vec<PullCost>,
     opus: Bound<Permille>,
     primary: Bound<Permille>,
-    context_per_agent_turn: Sum,
+    context_per_agent_turn: Count,
 }
 
 #[derive(Ours, serde::Serialize, Debug)]
@@ -311,7 +297,7 @@ struct Billed<'call> {
     call: &'call CallSpent,
     activity: Activity,
     value: Value,
-    wall: Sum,
+    wall: Count,
 }
 
 #[derive(Debug)]
@@ -368,7 +354,7 @@ impl<'call> Pipeline for Accounting<'call> {
         let every: Vec<&Billed<'_>> = billed.iter().flatten().collect();
         let totals = Totals::of(self.calls, &turns, &every, self.specs);
         let Budget { unclassified, targets: aimed } = self.budget;
-        let judged = totals.unclassified.judged(Count::new(turns.len()), Count::new(self.calls.len()), unclassified);
+        let judged = totals.unclassified.judged(Count::of(&turns), Count::of(self.calls), unclassified);
         let targets = Targets::of(&turns, &billed, self.ran, aimed);
         Accounted { turns, totals, targets, judged }
     }
@@ -383,7 +369,7 @@ impl<'call> Pipeline for Accounting<'call> {
 impl<'call> Billed<'call> {
     fn each(turn: &[Charged<'call>], worktrees: &Worktrees, specs: &[Spec]) -> Vec<Billed<'call>> {
         let trigger = turn.first().and_then(|first| first.call.trigger);
-        let elapsed = |charged: &Charged<'_>| charged.call.elapsed.map_or(0, |millis| millis.0);
+        let elapsed = |charged: &Charged<'_>| charged.call.elapsed.unwrap_or_default();
         let own: Vec<Option<Location>> = turn
             .iter()
             .map(|each| {
@@ -402,7 +388,7 @@ impl<'call> Billed<'call> {
                     call: each.call,
                     activity: each.activity.clone(),
                     value: worktrees.valued(place.as_ref(), &each.call.at, trigger, specs),
-                    wall: Sum(elapsed(each).saturating_sub(before).max(0)),
+                    wall: elapsed(each).less(before),
                 }
             })
             .collect()
@@ -426,7 +412,7 @@ impl Turn {
             .into_iter()
             .map(|(activity, each)| ActivityTotal {
                 activity,
-                calls: Count::new(each.len()),
+                calls: Count::of(&each),
                 usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
             })
             .collect();
@@ -434,9 +420,9 @@ impl Turn {
             .into_iter()
             .map(|(value, each)| ValueShare {
                 value,
-                calls: Count::new(each.len()),
+                calls: Count::of(&each),
                 usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
-                wall: Sum::total(each.iter().map(|one| one.wall)),
+                wall: Count::total(each.iter().map(|one| one.wall)),
             })
             .collect();
         Some(Turn {
@@ -446,7 +432,7 @@ impl Turn {
             values,
             activities,
             models,
-            calls: Count::new(billed.len()),
+            calls: Count::of(billed),
             usage: Usage::total(billed.iter().map(|each| Usage::of(each.call))),
             wall: billed.iter().filter_map(|each| each.call.elapsed).max(),
             place: billed.iter().rev().find_map(|each| each.call.place.clone()),
@@ -462,9 +448,9 @@ impl<Measure: Ord + Copy> Bound<Measure> {
 }
 
 impl Bound<Permille> {
-    fn share(part: Sum, whole: Sum, at_most: Permille) -> Bound<Permille> {
-        let count = |sum: Sum| Count::new(usize::try_from(sum.0).ignoring(Ignored::Unsized).unwrap_or_default());
-        Bound::of(Permille::of(count(part), count(whole)), at_most)
+    fn share(part: Usage, whole: Usage, at_most: Permille) -> Bound<Permille> {
+        let tokens = |Usage { fresh, written, read, output }: Usage| Count::total([fresh, written, read, output]);
+        Bound::of(Permille::of(tokens(part), tokens(whole)), at_most)
     }
 }
 
@@ -475,21 +461,25 @@ impl Targets {
         let primary: BTreeSet<&SessionId> =
             turns.iter().filter(|turn| turn.trigger == Some(Trigger::Owner)).map(|turn| &turn.session).collect();
         let every: Vec<&CallSpent> = billed.iter().flatten().map(|each| each.call).collect();
-        let whole = Usage::tokens(every.iter().copied());
-        let opus =
-            Usage::tokens(every.iter().copied().filter(|call| call.model.to_string().contains(Targets::OPUS_NAMED)));
-        let led = Usage::tokens(every.iter().copied().filter(|call| primary.contains(&call.session)));
-        let agent: Vec<Sum> = billed
+        let on_opus = every.iter().filter(|call| call.model.to_string().contains(Targets::OPUS_NAMED));
+        let leading = every.iter().filter(|call| primary.contains(&call.session));
+        let whole = Usage::total(every.iter().map(|call| Usage::of(call)));
+        let opus = Usage::total(on_opus.map(|call| Usage::of(call)));
+        let led = Usage::total(leading.map(|call| Usage::of(call)));
+        let agent: Vec<Count> = billed
             .iter()
             .filter(|turn| {
                 turn.first().is_some_and(|first| {
                     !primary.contains(&first.call.session) && first.call.trigger != Some(Trigger::Spawned)
                 })
             })
-            .filter_map(|turn| turn.iter().map(|each| Usage::context(each.call)).max())
+            .filter_map(|turn| {
+                let contexts =
+                    turn.iter().map(|each| Count::total([each.call.fresh, each.call.written, each.call.read]));
+                contexts.max()
+            })
             .collect();
-        let count = i64::try_from(agent.len()).ignoring(Ignored::Unsized).unwrap_or_default();
-        let per_turn = Sum(Sum::total(agent.iter().copied()).0.checked_div(count).unwrap_or_default());
+        let per_turn = Count::total(agent.iter().copied()).over(Count::of(&agent));
         let turned: BTreeMap<PullNumber, Count> = BTreeMap::total(turns.iter().flat_map(|turn| {
             let pulls: BTreeSet<PullNumber> = turn
                 .values
@@ -499,7 +489,7 @@ impl Targets {
                     Value::Unpulled(_) | Value::Discussion | Value::Overhead | Value::OwnGoal(Goal::Restart) => None,
                 })
                 .collect();
-            pulls.into_iter().map(|pull| BTreeMap::from([(pull, Count::new(1))]))
+            pulls.into_iter().map(|pull| BTreeMap::from([(pull, Count::ONE)]))
         }));
         let pulls = turned
             .into_iter()
@@ -519,19 +509,9 @@ impl Targets {
 }
 
 impl Usage {
-    fn tokens<'call>(chosen: impl Iterator<Item = &'call CallSpent>) -> Sum {
-        let Usage { fresh, written, read, output } = Usage::total(chosen.map(Usage::of));
-        Sum::total([fresh, written, read, output])
-    }
-
-    fn context(call: &CallSpent) -> Sum {
-        let Usage { fresh, written, read, .. } = Usage::of(call);
-        Sum::total([fresh, written, read])
-    }
-
     fn of(call: &CallSpent) -> Usage {
-        let CallSpent { fresh, written, read, output, .. } = call;
-        Usage { fresh: Sum(fresh.0), written: Sum(written.0), read: Sum(read.0), output: Sum(output.0) }
+        let CallSpent { fresh, written, read, output, .. } = *call;
+        Usage { fresh, written, read, output }
     }
 }
 
@@ -539,12 +519,12 @@ impl Totals {
     fn of(calls: &[CallSpent], turns: &[Turn], billed: &[&Billed<'_>], specs: &[Spec]) -> Totals {
         let models = Totals::grouped(calls, |call| &call.model).into_iter().map(|(model, each)| ModelTotal {
             model: model.clone(),
-            calls: Count::new(each.len()),
+            calls: Count::of(&each),
             usage: Usage::total(each.into_iter().map(Usage::of)),
         });
         let triggers = Totals::grouped(turns, |turn| turn.trigger).into_iter().map(|(trigger, each)| TriggerTotal {
             trigger,
-            turns: Count::new(each.len()),
+            turns: Count::of(&each),
             usage: Usage::total(each.into_iter().map(|turn| turn.usage)),
         });
         let shares: Vec<&ActivityTotal> = turns.iter().flat_map(|turn| turn.activities.iter()).collect();
@@ -561,10 +541,10 @@ impl Totals {
             .into_iter()
             .map(|(value, each)| ValueTotal {
                 value,
-                turns: Count::new(each.len()),
+                turns: Count::of(&each),
                 calls: Count::total(each.iter().map(|share| share.calls)),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
-                wall: Sum::total(each.iter().map(|share| share.wall)),
+                wall: Count::total(each.iter().map(|share| share.wall)),
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();
@@ -592,8 +572,8 @@ impl Totals {
                     .filter(|total| matches!(total.activity, Activity::Unclassified(_)))
                     .map(|total| total.calls),
             ),
-            turns_by_trigger: Count::new(
-                turns.iter().filter(|turn| matches!(turn.trigger, Some(Trigger::Unclassified) | None)).count(),
+            turns_by_trigger: Count::of(
+                turns.iter().filter(|turn| matches!(turn.trigger, Some(Trigger::Unclassified) | None)),
             ),
         };
         Totals {

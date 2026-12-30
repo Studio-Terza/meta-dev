@@ -4,7 +4,8 @@ use std::str::FromStr;
 use grammar::Whole;
 use json_derive::Ours;
 use logos::Logos;
-use newtype_derive::{Deserialize, Display, Newtype, Parsed, Serialize};
+use newtype::Count;
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 
 use super::cited::{Detail, MessageRef};
 
@@ -31,7 +32,7 @@ pub(crate) struct Finding {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     commit: Option<Commit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,7 +47,7 @@ struct Spelled {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default)]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default)]
     commit: Option<Commit>,
     #[serde(default)]
@@ -112,7 +113,7 @@ enum Stepped {
 )]
 pub(crate) struct Unpathed;
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct LineNumber(NonZeroU32);
 
 #[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
@@ -121,9 +122,6 @@ pub(crate) struct Commit(String);
 #[derive(Debug, thiserror::Error)]
 #[error("a commit is forty hexadecimal digits")]
 pub(crate) struct Unhashed;
-
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Tally(u32);
 
 impl TryFrom<Spelled> for Finding {
     type Error = Siteless;

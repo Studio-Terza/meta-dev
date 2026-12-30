@@ -11,8 +11,8 @@ mod statement;
 mod stored;
 
 pub use asked::{
-    Append, Called, Exit, Fanned, List, Lock, Make, Program, Read, ReadFrom, Reason, Refusal, Request, Say, Spawn,
-    Spawned, Stat, Tail, Tailed, Unlock, Word, Write, Written,
+    Append, Called, Exit, Fanned, List, Lock, Make, Read, ReadFrom, Refusal, Request, Say, Spawned, Stat, Tail, Tailed,
+    Unlock, Write, Written,
 };
 pub use crew::{Crew, Unstored};
 pub use file_of::{FileOf, Unparsed};

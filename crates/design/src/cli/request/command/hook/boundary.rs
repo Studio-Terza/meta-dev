@@ -14,8 +14,8 @@ use json_derive::Ours;
 use json_ports::{Fields, Json, Switch};
 use machine::{Boxed, Commit, Edge, Ended, Fetch, List, Make, Read, Refusal, Stat, State, Tail, Write, Written};
 use machine_derive::{Asking, Next};
-use newtype::{Enumerated, Newtype};
-use newtype_derive::{Newtype, Serialize};
+use newtype::Enumerated;
+use timer_ports::{Seconds, Timeout};
 use toml_ports::Toml;
 use transcript_ports::{Body, EndedTasks, SessionId};
 
@@ -30,9 +30,7 @@ use super::tree::{Inquiry, Looked, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{
-    Detail, Homed, Kept, Line, Listed, Local, Locals, MessageRef, Named, Queue, Scheduled, Spec,
-};
+use crate::cli::request::{Detail, Homed, Kept, Listed, Local, Locals, MessageRef, Named, Queue, Scheduled, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -64,7 +62,7 @@ enum Tool {
 struct Handler {
     #[serde(rename = "type")]
     kind: Handling,
-    command: Command,
+    command: Shown,
     timeout: Seconds,
 }
 
@@ -73,12 +71,6 @@ struct Handler {
 enum Handling {
     Command,
 }
-
-#[derive(Newtype, Serialize, Debug)]
-struct Command(String);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Seconds(u32);
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Stopping {
@@ -348,7 +340,7 @@ impl Settings {
     fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Location) -> Handler {
         Handler {
             kind: Handling::Command,
-            command: Command(format!(
+            command: Shown::said(format_args!(
                 "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
                 harness.display()
             )),
@@ -357,14 +349,14 @@ impl Settings {
     }
 
     fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
-        Seconds(match event {
+        Seconds::from(Timeout::from(match event {
             HookEvent::Stop => 3600,
             HookEvent::PreToolUse => 30,
             HookEvent::PostToolUse => match matcher {
                 Some(Tool::Edits) => 30,
                 Some(Tool::Bash) | None => 1800,
             },
-        })
+        }))
     }
 }
 
@@ -666,14 +658,14 @@ impl Edge<Result<Written, Failure>> for Finishing {
 }
 
 impl Named for Naming<'_> {
-    fn spec(&self, cited: &Detail) -> Option<Line> {
+    fn spec(&self, cited: &Detail) -> Option<Shown> {
         self.specs.iter().find_map(|spec| spec.title(cited))
     }
 
-    fn owner(&self, message: &MessageRef) -> Option<Line> {
+    fn owner(&self, message: &MessageRef) -> Option<Shown> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
         let Ok(lines) = String::lined(&said.to_string());
-        lines.into_iter().next().map(Line::new)
+        lines.into_iter().next().map(Shown::said)
     }
 }
 

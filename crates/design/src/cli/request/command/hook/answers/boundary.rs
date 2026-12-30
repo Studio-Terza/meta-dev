@@ -4,19 +4,20 @@ use design_messages::{Messages, Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
 use machine::Fanned;
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
+use newtype::Count;
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
 
 use claude_ports::{Model, Prompt, Unreplied};
 use console_ports::Shown;
+use digest_ports::Digested;
 use dispatch_ports::Unanswered;
 
 use super::super::plot::Plot;
+use super::super::tree::{Label, Level};
+use crate::cli::Permille;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::{Count, Permille, Sought};
 use invariants::Ignoring;
 
 #[derive(Clone, Debug)]
@@ -52,12 +53,10 @@ pub struct Answers {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shelf {
-    heading: Heading,
+    level: Level,
+    label: Label,
     quotes: Messages,
 }
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Heading(String);
 
 pipeline::measured! {
     #[derive(Ours, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -84,7 +83,7 @@ pipeline::measured! {
 
 #[derive(Ours, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Record {
-    search: Sought,
+    search: Digested,
     cases: Count,
     injected: Count,
     bearing: Count,
@@ -152,7 +151,7 @@ impl Reading {
 
 impl Unread {
     pub fn heard<Item>(reply: &Result<Vec<Item>, Unanswered<Unreplied>>) -> Unread {
-        let one = Count::new(1);
+        let one = Count::ONE;
         match reply {
             Ok(_listed) => Unread::default(),
             Err(Unanswered::Unrun) => Unread { unrun: one, ..Unread::default() },
@@ -173,14 +172,14 @@ impl fmt::Display for Unread {
 }
 
 impl Scored {
-    pub fn recorded(self, search: Sought) -> Record {
+    pub fn recorded(self, search: Digested) -> Record {
         let Scored { cases, injected, bearing, gold, kept, unread } = self;
         Record { search, cases, injected, bearing, gold, kept, unread }
     }
 }
 
 impl Record {
-    pub fn checked(self, current: Sought) -> Result<Shown, Failure> {
+    pub fn checked(self, current: Digested) -> Result<Shown, Failure> {
         match (self.search == current, self.unread == Unread::default()) {
             (true, true) => Ok(self.measures()),
             (true, false) => Err(Failure::Unread(self.unread)),
@@ -225,13 +224,12 @@ impl Answers {
 
     pub fn scored(&self, gold: &Messages, bearing: &Messages, judging: Unread) -> Scored {
         let shown = Messages::quoted(&self.quotes);
-        let count = |messages: &Messages| messages.count(Count::new(1));
         Scored {
-            cases: Count::new(1),
-            injected: count(&shown),
-            bearing: count(&bearing.shared(&shown)),
-            gold: count(gold),
-            kept: count(&gold.shared(&shown)),
+            cases: Count::ONE,
+            injected: shown.count(),
+            bearing: bearing.shared(&shown).count(),
+            gold: gold.count(),
+            kept: gold.shared(&shown).count(),
             unread: self.unread.joined(judging),
         }
     }
@@ -250,21 +248,27 @@ impl Answers {
     pub fn shown(self) -> Option<Shown> {
         let heading = self.quotes.first().map(|_first| format!("{}\n", Answers::HEADING))?;
         let home = |quote: &Quote| self.shelves.iter().position(|shelf| shelf.quotes.quoting(quote).is_some());
-        let section = |at: Option<usize>, titled: &Heading| {
+        let section = |at: Option<usize>, titled: Shown| {
             let lines = self.quotes.iter().filter(|quote| home(quote) == at);
             let shown = lines.map(|quote| format!("  {}\n", quote.cited())).collect::<Vec<String>>().concat();
             shown.chars().next().map(|_first| format!("{titled}\n{shown}"))
         };
-        let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), &shelf.heading));
-        let unfiled = section(None, &Heading::new(Answers::UNFILED.to_owned()));
+        let shelved = self.shelves.iter().enumerate().filter_map(|(at, shelf)| section(Some(at), Shown::said(shelf)));
+        let unfiled = section(None, Shown::said(Answers::UNFILED));
         let shown = iter::once(heading).chain(shelved).chain(unfiled).collect::<Vec<String>>().concat();
         Some(Shown::said(shown))
     }
 }
 
+impl fmt::Display for Shelf {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: {}", self.level, self.label)
+    }
+}
+
 impl Shelf {
-    pub fn new(heading: Heading, quotes: Messages) -> Shelf {
-        Shelf { heading, quotes }
+    pub fn new(level: Level, label: Label, quotes: Messages) -> Shelf {
+        Shelf { level, label, quotes }
     }
 
     pub fn among(shelves: &[Shelf], history: &[Said], fresh: &[Said]) -> Vec<Said> {

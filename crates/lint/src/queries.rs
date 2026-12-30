@@ -3,11 +3,9 @@ use std::convert::Infallible;
 use std::str::FromStr;
 
 use file_ports::{FileFailure, Location, Text};
-use grammar::Whole;
+use grammar::{Spelt, Whole};
 use json_derive::Foreign;
 use logos::Logos;
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
 use sqlite_ports::Described;
 use syntax::Reads;
 
@@ -15,15 +13,12 @@ use crate::cache::{Cache, Drift};
 
 #[derive(Debug, Default)]
 pub struct Queries {
-    asked: BTreeSet<Sql>,
+    asked: BTreeSet<Text>,
     kept: BTreeMap<Location, Text>,
 }
 
-#[derive(Newtype, Display, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Sql(String);
-
 #[derive(Foreign, Debug)]
-struct Statements(BTreeSet<Sql>);
+struct Statements(BTreeSet<Text>);
 
 #[derive(Logos, Debug)]
 #[logos(skip "[^#]+")]
@@ -36,11 +31,9 @@ enum Written {
 #[derive(Logos, Debug)]
 #[logos(skip r"#\[statement\([ \n]*")]
 enum Literal {
-    #[regex(r#""[^"\\]*""#, |plain| plain.slice().get(1..plain.slice().len() - 1).map(|sql| Sql::new(sql.to_owned())))]
-    #[regex(r##"r#"([^"]|"[^#])*"#"##, |raw| {
-        raw.slice().get(3..raw.slice().len() - 2).map(|sql| Sql::new(sql.to_owned()))
-    })]
-    Quoted(Sql),
+    #[regex(r#""[^"\\]*""#, |plain| plain.slice().get(1..plain.slice().len() - 1).and_then(Text::spelled))]
+    #[regex(r##"r#"([^"]|"[^#])*"#"##, |raw| raw.slice().get(3..raw.slice().len() - 2).and_then(Text::spelled))]
+    Quoted(Text),
 }
 
 impl FromStr for Statements {

@@ -1,8 +1,6 @@
-use std::num::NonZeroU32;
-
 use gh_ports::{PullNumber, RunId, RunStatus as Status, Workflow};
 use git_ports::{Checkout, Standing, Tip};
-use newtype_derive::{Deserialize, Newtype};
+use newtype::Count;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
@@ -17,12 +15,9 @@ pub enum Mergeable {
     Conflicting,
 }
 
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tried(NonZeroU32);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attempt {
-    tried: Tried,
+    tried: Count,
     status: Status,
 }
 
@@ -81,14 +76,14 @@ impl Pull {
 
 impl Attempt {
     #[must_use]
-    pub fn new(tried: Tried, status: Status) -> Attempt {
+    pub fn new(tried: Count, status: Status) -> Attempt {
         Attempt { tried, status }
     }
 
     fn gate(self, workflow: Workflow, before: Option<Attempt>) -> Gate {
         match (self.status, before.map(|earlier| earlier.status)) {
             (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, _) if self.tried.0 == NonZeroU32::MIN => Gate::Green,
+            (Status::Passed, _) if self.tried == Count::ONE => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
             (Status::Failed, Some(Status::Failed)) => Gate::Raised(Cause::Repeated(workflow)),
             (Status::Failed, Some(Status::Active | Status::Passed | Status::Cancelled) | None) => Gate::Failing,

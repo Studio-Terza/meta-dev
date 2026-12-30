@@ -3,11 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use design_messages::Day;
 use file_ports::Location;
 use grammar::Whole;
-use grammar::shell::{Act, Directory, Ran, Reach};
+use grammar::shell::{Act, Directory, Ran, Reach, Unreadable};
 use invariants::Ignoring;
 use json_derive::Ours;
 use logos::Logos;
-use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -66,12 +65,9 @@ pub enum Activity {
 #[serde(rename_all = "snake_case")]
 pub enum Unknown {
     Tool(ToolName),
-    Program(Spoken),
-    Unread(Spoken),
+    Program(Ran),
+    Unread(Unreadable),
 }
-
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Spoken(String);
 
 #[derive(Logos, Clone, Copy, Debug)]
 enum Tool {
@@ -252,14 +248,14 @@ impl Activity {
             | Act::Named(_) => None,
         };
         match Act::read(&said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
-            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.to_string())))],
+            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(unreadable))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }
     }
 
     fn ran(ran: &Ran) -> Option<Activity> {
-        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(ran.to_string())));
+        let unknown = || Activity::Unclassified(Unknown::Program(ran.clone()));
         match ran.program::<Program>() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
@@ -285,7 +281,7 @@ impl Activity {
                 Some(DesignVerb::Drives) => Activity::Coordinate,
                 None => unknown(),
             }),
-            None => Some(Activity::Unclassified(Unknown::Program(Spoken(ran.unspoken().to_string())))),
+            None => Some(Activity::Unclassified(Unknown::Program(ran.unspoken()))),
         }
     }
 }

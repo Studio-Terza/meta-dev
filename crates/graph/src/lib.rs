@@ -5,6 +5,7 @@ mod scope;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use console_ports::{Argument, Shown};
 use petgraph::algo::tarjan_scc;
 use petgraph::graphmap::DiGraphMap;
 use rustdoc_types::{Crate, Enum, Item, ItemEnum, ItemKind, Struct};
@@ -136,7 +137,8 @@ impl<'doc> Graph<'doc> {
     }
 
     #[must_use]
-    pub fn shown(&self, who: Option<&str>) -> String {
+    pub fn shown(&self, who: Option<&Argument>) -> Shown {
+        let sought = who.map(Argument::to_string);
         let joined = self.signatures.iter().flat_map(|by| {
             let pairs = by.from.iter().flat_map(|from| by.output.iter().map(move |output| (*from, *output)));
             pairs.filter(|(from, output)| from != output).map(|(from, output)| (from, output, by.name))
@@ -166,11 +168,11 @@ impl<'doc> Graph<'doc> {
             format!("largest cycle {}\n", cycle.len()),
         ];
         let held = without.iter().take(Graph::SHOWN).map(|(left, name)| format!("  {left} without {name}\n"));
-        let asked = |name: &Named<'_>| matches!(name, Named::Path([.., own]) if Some(own.as_str()) == who);
+        let asked = |name: &Named<'_>| matches!(name, Named::Path([.., own]) if Some(own) == sought.as_ref());
         let leaving = arrows.all_edges().filter(|(a, _, _)| asked(a));
         let left = leaving.map(|(a, b, by)| format!("{a} --{by}--> {b}\n"));
         let worn = self.has.iter().filter(|[a, _]| asked(a)).map(|[a, b]| format!("{a} has {b}\n"));
-        counted.into_iter().chain(held).chain(left).chain(worn).collect()
+        Shown::said(counted.into_iter().chain(held).chain(left).chain(worn).collect::<String>())
     }
 
     fn largest<'arrows>(arrows: &DiGraphMap<Named<'arrows>, &str>) -> Vec<Named<'arrows>> {

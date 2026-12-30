@@ -1,7 +1,6 @@
 use std::marker::PhantomData;
 
 use invariants::Ignoring;
-use newtype::Newtype;
 
 use super::ignored::Ignored;
 use super::op::{Op, OpName, Pass};
@@ -25,13 +24,13 @@ impl<R: Resource> Op for Released<R> {
     const NAME: &'static str = R::RELEASE;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[must_use = "a release receipt proves the resource was released; hand it back to the run"]
 pub struct ReleaseReceipt(OpName);
 
 impl<R: Resource> Pass<'_, Released<R>> {
     pub fn released(self) -> ReleaseReceipt {
-        ReleaseReceipt(OpName::new(R::RELEASE))
+        ReleaseReceipt(OpName::of::<Released<R>>())
     }
 }
 
@@ -57,14 +56,14 @@ impl<'run, R: Release> Held<'run, R> {
     pub fn end(mut self) -> Result<ReleaseReceipt, R::Failure> {
         match std::mem::replace(&mut self.holding, Holding::Released) {
             Holding::Held => self.run.released(&mut self.resource),
-            Holding::Released => Ok(ReleaseReceipt(OpName::new(R::RELEASE))),
+            Holding::Released => Ok(ReleaseReceipt(OpName::of::<Released<R>>())),
         }
     }
 }
 
 impl Run {
     fn released<R: Release>(&self, resource: &mut R) -> Result<ReleaseReceipt, R::Failure> {
-        self.count(OpName::new(R::RELEASE));
+        self.count(OpName::of::<Released<R>>());
         resource.release(Pass::minted())
     }
 }

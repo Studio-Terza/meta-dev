@@ -6,7 +6,7 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Text};
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Newtype};
+use newtype_derive::Deserialize;
 use store_ports::Value;
 use timer_ports::{Elapsed, Pause, Timeout, Wall};
 
@@ -21,13 +21,13 @@ pub struct Answered(Recorded);
 #[derive(Clone, Debug, serde::Deserialize)]
 enum Recorded {
     Succeeded(Recording),
-    SucceededAfter(Seconds),
+    SucceededAfter(Timeout),
     Failed(Recording),
     Refused(Recording),
     Overdue,
     Unrun,
     Unstarted(Recording),
-    Paused(Seconds),
+    Paused(Timeout),
     Said,
     Read(Recording),
     Unreadable(Recording),
@@ -39,25 +39,19 @@ enum Recorded {
     Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
-    Committed(Changed),
+    Committed(store_ports::Written),
 }
 
 #[derive(Debug)]
 pub struct Recordings(RefCell<vec::IntoIter<Answered>>);
 
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Recording(String);
 
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Seconds(u64);
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Minutes(u64);
 
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Changed(usize);
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Whole(i64);
 
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
@@ -173,9 +167,7 @@ impl From<Recorded> for Refusal {
 impl From<Recorded> for Elapsed {
     fn from(recorded: Recorded) -> Elapsed {
         match recorded {
-            Recorded::Paused(seconds) | Recorded::SucceededAfter(seconds) => {
-                Elapsed::from(Duration::from_secs(seconds.0))
-            }
+            Recorded::Paused(took) | Recorded::SucceededAfter(took) => Elapsed::from(took),
             _ => Elapsed::default(),
         }
     }
@@ -259,7 +251,7 @@ impl From<Recorded> for Result<Vec<Vec<Value>>, Refusal> {
 impl From<Recorded> for Result<store_ports::Written, Refusal> {
     fn from(recorded: Recorded) -> Result<store_ports::Written, Refusal> {
         match recorded {
-            Recorded::Committed(rows) => Ok(store_ports::Written::new(rows.0)),
+            Recorded::Committed(rows) => Ok(rows),
             other => Err(Refusal::from(other)),
         }
     }

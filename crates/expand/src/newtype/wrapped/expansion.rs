@@ -2,7 +2,7 @@ use std::{iter, mem};
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, parse_quote};
+use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, Member, parse_quote};
 
 use super::OnlyField;
 use crate::Expansion;
@@ -48,9 +48,9 @@ pub struct Deserializing;
 pub struct Serializing;
 
 impl Storing {
-    fn built(checking: Checking) -> TokenStream {
+    fn built(checking: Checking, member: &Member) -> TokenStream {
         match checking {
-            Checking::Unchecked => quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
+            Checking::Unchecked => quote!(::core::result::Result::map(read, |inner| Self { #member: inner })),
             Checking::Checked => quote! {
                 ::core::result::Result::and_then(read, |inner| {
                     ::core::result::Result::map_err(<Self as ::core::str::FromStr>::from_str(&inner), |refused| {
@@ -63,10 +63,10 @@ impl Storing {
 }
 
 impl Strategy {
-    fn mapped(checking: Checking) -> TokenStream {
+    fn mapped(checking: Checking, member: &Member) -> TokenStream {
         match checking {
             Checking::Unchecked => quote! {
-                ::proptest::strategy::Strategy::prop_map(inner, <Self as ::newtype::Newtype>::new)
+                ::proptest::strategy::Strategy::prop_map(inner, |inner| Self { #member: inner })
             },
             Checking::Checked => quote! {
                 ::proptest::strategy::Strategy::prop_filter_map(
@@ -106,7 +106,7 @@ impl Expansion for Storing {
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
         let OnlyField { member, inner } = &wrapped.field;
-        let built = Storing::built(wrapped.settings.checking());
+        let built = Storing::built(wrapped.settings.checking(), member);
         Ok(quote! {
             impl #implemented ::store_ports::Column for #name #arguments #bounds {
                 type Raw = <#inner as ::store_ports::Column>::Raw;
@@ -133,7 +133,7 @@ impl Expansion for Strategy {
         let predicates = &mut wrapped.generics.make_where_clause().predicates;
         *predicates = mem::take(predicates).into_iter().chain(required).collect();
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let mapped = Strategy::mapped(wrapped.settings.checking());
+        let mapped = Strategy::mapped(wrapped.settings.checking(), &wrapped.field.member);
         let parameters = wrapped.settings.parameters(inner);
         let source = wrapped.settings.source(inner);
         Ok(quote! {
@@ -172,7 +172,7 @@ impl Expansion for Formatting {
 impl Expansion for Deserializing {
     fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let Wrapped { ident, generics, field, .. } = Wrapped::try_from(input)?;
-        let inner = &field.inner;
+        let OnlyField { member, inner } = &field;
         let (_, arguments, _) = generics.split_for_impl();
         let named = quote!(#ident #arguments);
         let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
@@ -188,7 +188,7 @@ impl Expansion for Deserializing {
                     arriving: Arriving,
                 ) -> ::core::result::Result<Self, Arriving::Error> {
                     let read = <#inner as ::serde::Deserialize<'newtype>>::deserialize(arriving);
-                    ::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)
+                    ::core::result::Result::map(read, |inner| Self { #member: inner })
                 }
             }
         })

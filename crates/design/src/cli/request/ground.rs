@@ -6,7 +6,6 @@ use gh_ports::{PullNumber, Repository};
 use grammar::shell::{self, Assignments, Merged, Target};
 use id_ports::UserId;
 use machine::{List, Refusal, Stat};
-use newtype::Newtype;
 use pipeline::{Stepping, Walk};
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug, SessionId};
@@ -194,7 +193,7 @@ impl Ground {
     }
 
     pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        merged.numbered(&Assignments::from(&self.variables)).map(PullNumber::new)
+        merged.numbered(&Assignments::from(&self.variables))
     }
 
     pub fn owned(&self, merged: &Merged) -> Option<Repository> {

@@ -3,13 +3,12 @@ use file_ports::{Location, Naming, Size, Text};
 use grammar::Spelt;
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
-use newtype::Newtype;
+use newtype::Count;
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
-use crate::cli::Count;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -221,8 +220,8 @@ impl FromIterator<Task> for Tasks {
 impl From<Task> for Tasks {
     fn from(task: Task) -> Tasks {
         match (task.status, task.runner) {
-            (Status::Live, Runner::Shell) => Tasks { shells: Count::new(1), ..Tasks::default() },
-            (Status::Live, Runner::Agent) => Tasks { agents: Count::new(1), ..Tasks::default() },
+            (Status::Live, Runner::Shell) => Tasks { shells: Count::ONE, ..Tasks::default() },
+            (Status::Live, Runner::Agent) => Tasks { agents: Count::ONE, ..Tasks::default() },
             (Status::Hung, _) => Tasks { hung: BTreeSet::from([task.name]), ..Tasks::default() },
             (Status::Done, _) => Tasks::default(),
         }
