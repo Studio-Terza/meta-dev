@@ -1,15 +1,11 @@
 use std::process::ExitCode;
 
-use command::{Scratch, Typed};
+use command::{Ruled, Typed};
 use console_ports::Shown;
-use file_ports::Location;
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json};
-use machine::Edge;
 use newtype_derive::{Deserialize, Newtype};
 use test_failure::{Failed, Passed};
-
-const SCRATCH: &str = "/t/harness";
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 struct Stories {
@@ -40,8 +36,7 @@ impl Text {
         let Text(command) = self;
         let asked = Json::Compact.written(&Asked { tool_input: Input { command: Shown::said(command) } })?;
         let typed: Typed = Json::read(&asked.to_string())?;
-        let ruled = typed.take(&Scratch::new(Location::from(SCRATCH)));
-        Ok(Text(format!("$ {command}\n{}", ruled.shown()?)))
+        Ok(Text(format!("$ {command}\n{}", Ruled::from(typed).shown()?)))
     }
 }
 

@@ -1,5 +1,4 @@
 # Commands an agent types, by what the hook has to tell apart; tests/stories.txt holds what it says to each.
-# The scratch folder of these stories is /t/harness.
 
 [[story]]
 name = "shell that is not plain is refused, naming where it stopped, and plain shell is allowed"
@@ -80,28 +79,39 @@ commands = [
 ]
 
 [[story]]
-name = "a write by the shell is allowed under the scratch folder and refused anywhere else"
+name = "a write by the shell is allowed under the temp folder by either of its names and refused anywhere else"
 commands = [
-    "echo a > /t/harness/work/s/scratchpad/out.txt",
-    "S=/t/harness/s; cargo test 2>&1 | tee -a $S/log.txt",
-    "cd /w && cargo test 2>/dev/null >>/t/harness/log.txt",
-    "mv /t/harness/a /t/harness/b",
-    "cat <<'EOF' > /t/harness/notes.md\n> not a redirect\nEOF",
+    "echo a > /private/tmp/work/s/scratchpad/out.txt",
+    "echo a > /tmp/x",
+    "S=/tmp/s; cargo test 2>&1 | tee -a $S/log.txt",
+    "cd /w && cargo test 2>/dev/null >>/private/tmp/log.txt",
+    "mv /tmp/a /private/tmp/b",
+    "cat <<'EOF' > /tmp/notes.md\n> not a redirect\nEOF",
     "git mv a.rs b.rs",
+    "echo a > /tmp/s/../x",
     "echo a > src/x.rs",
     "echo a > /w/src/x.rs",
-    "echo a > /t/other/x",
-    "echo a > /t/harness/../x",
-    "echo a > /t/harnessed",
-    "cd /t/harness && echo a > x",
+    "echo a > /private/x",
+    "echo a > tmp/x",
+    "echo a > /tmpx",
+    "cd /tmp && echo a > x",
     "echo a > $UNSET/x",
-    "echo a > $(echo /t/harness/x)",
+    "echo a > $(echo /tmp/x)",
     "echo $(echo a > x)",
-    "echo a | tee /t/harness/one two",
-    "mv /w/a.rs /t/harness/a.rs",
+    "echo a | tee /tmp/one two",
+    "mv /w/a.rs /tmp/a.rs",
     "ls | xargs tee log.txt",
     "> 7",
     "echo a | tee 7",
+]
+
+[[story]]
+name = "a path that climbs out of the temp folder is not under it"
+commands = [
+    "echo a > /tmp/../w/x.rs",
+    "echo a > /private/tmp/s/../../../w/x.rs",
+    "echo a | tee /tmp/s/../../w/x.rs",
+    "mv /tmp/a /tmp/../w/a",
 ]
 
 [[story]]

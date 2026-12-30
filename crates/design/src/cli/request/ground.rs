@@ -1,5 +1,4 @@
 use claude_ports::{Opened, Session};
-use command::Scratch;
 use console_ports::{Known, Variables};
 use design_ports::{Agent, AgentLoad, AgentUnload};
 use file_ports::{Location, Naming, Root, Text};
@@ -145,10 +144,6 @@ impl Ground {
 
     pub fn harnessed(&self) -> Option<Location> {
         self.harness.as_ref().map(|root| self.rendered(&Location::from(root)))
-    }
-
-    pub fn scratch(&self) -> Option<Scratch> {
-        self.harness.as_ref().map(|root| Scratch::new(Location::from(root)))
     }
 
     pub fn folders(&self, session: &SessionId) -> Vec<List> {

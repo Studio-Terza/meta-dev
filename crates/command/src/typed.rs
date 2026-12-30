@@ -1,10 +1,8 @@
 use grammar::shell::{Source, Unreadable};
-use machine::Edge;
 
 use crate::commands::Commands;
 use crate::refusal::Refusal;
 use crate::ruled::Ruled;
-use crate::scratch::Scratch;
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Typed {
@@ -17,12 +15,10 @@ struct Input {
     command: Source,
 }
 
-impl Edge<&Scratch> for Typed {
-    type Next = Ruled;
-
-    fn take(self, scratch: &Scratch) -> Ruled {
-        match Commands::try_from(self) {
-            Ok(commands) => commands.take(scratch),
+impl From<Typed> for Ruled {
+    fn from(typed: Typed) -> Ruled {
+        match Commands::try_from(typed) {
+            Ok(commands) => Ruled::from(commands),
             Err(unreadable) => Ruled::Refused(Refusal::Unreadable(unreadable)),
         }
     }

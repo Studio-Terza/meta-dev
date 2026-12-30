@@ -104,43 +104,55 @@ $ nohup claude -p x
 $ design session --for 90m --brief /w/brief.md --fresh s "do the work"
 $ grep -rn claude /w/settings.json
 
-## a write by the shell is allowed under the scratch folder and refused anywhere else
-$ echo a > /t/harness/work/s/scratchpad/out.txt
-$ S=/t/harness/s; cargo test 2>&1 | tee -a $S/log.txt
-$ cd /w && cargo test 2>/dev/null >>/t/harness/log.txt
-$ mv /t/harness/a /t/harness/b
-$ cat <<'EOF' > /t/harness/notes.md
+## a write by the shell is allowed under the temp folder by either of its names and refused anywhere else
+$ echo a > /private/tmp/work/s/scratchpad/out.txt
+$ echo a > /tmp/x
+$ S=/tmp/s; cargo test 2>&1 | tee -a $S/log.txt
+$ cd /w && cargo test 2>/dev/null >>/private/tmp/log.txt
+$ mv /tmp/a /private/tmp/b
+$ cat <<'EOF' > /tmp/notes.md
 > not a redirect
 EOF
 $ git mv a.rs b.rs
+$ echo a > /tmp/s/../x
 $ echo a > src/x.rs
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"src/x.rs\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"src/x.rs\"}"}}
 $ echo a > /w/src/x.rs
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"/w/src/x.rs\",\"scratch\":\"/t/harness\"}}"}}
-$ echo a > /t/other/x
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"/t/other/x\",\"scratch\":\"/t/harness\"}}"}}
-$ echo a > /t/harness/../x
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"/t/harness/../x\",\"scratch\":\"/t/harness\"}}"}}
-$ echo a > /t/harnessed
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"/t/harnessed\",\"scratch\":\"/t/harness\"}}"}}
-$ cd /t/harness && echo a > x
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"x\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/w/src/x.rs\"}"}}
+$ echo a > /private/x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/private/x\"}"}}
+$ echo a > tmp/x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"tmp/x\"}"}}
+$ echo a > /tmpx
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmpx\"}"}}
+$ cd /tmp && echo a > x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"x\"}"}}
 $ echo a > $UNSET/x
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"$UNSET/x\",\"scratch\":\"/t/harness\"}}"}}
-$ echo a > $(echo /t/harness/x)
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"$(echo /t/harness/x)\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"$UNSET/x\"}"}}
+$ echo a > $(echo /tmp/x)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"$(echo /tmp/x)\"}"}}
 $ echo $(echo a > x)
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"x\",\"scratch\":\"/t/harness\"}}"}}
-$ echo a | tee /t/harness/one two
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"two\",\"scratch\":\"/t/harness\"}}"}}
-$ mv /w/a.rs /t/harness/a.rs
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"/w/a.rs\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"x\"}"}}
+$ echo a | tee /tmp/one two
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"two\"}"}}
+$ mv /w/a.rs /tmp/a.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/w/a.rs\"}"}}
 $ ls | xargs tee log.txt
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"log.txt\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"log.txt\"}"}}
 $ > 7
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"7\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"7\"}"}}
 $ echo a | tee 7
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"7\",\"scratch\":\"/t/harness\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"7\"}"}}
+
+## a path that climbs out of the temp folder is not under it
+$ echo a > /tmp/../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/../w/x.rs\"}"}}
+$ echo a > /private/tmp/s/../../../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/private/tmp/s/../../../w/x.rs\"}"}}
+$ echo a | tee /tmp/s/../../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/s/../../w/x.rs\"}"}}
+$ mv /tmp/a /tmp/../w/a
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/../w/a\"}"}}
 
 ## an edit in place is refused, and a stream that is only printed is allowed
 $ sed -i 's/a/b/' x

@@ -184,7 +184,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
- "machine",
  "newtype",
  "newtype-derive",
  "serde",

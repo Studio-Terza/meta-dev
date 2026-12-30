@@ -2288,11 +2288,11 @@ Err("the workspace settings do not read as JSON, so they are left as they are: e
 read work/.meta/local.toml
 read work/.claude/settings.local.json
 
-## a command before it runs is refused or allowed by its text and the harness folder alone, and one that is not typed is an input that cannot be read
+## a command before it runs is refused or allowed by its text alone, and one that is not typed is an input that cannot be read
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > src/x.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"src/x.rs\",\"scratch\":\"/h/tmp\"}}"}}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"src/x.rs\"}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /h/tmp/s/x.rs"},"tool_name":"Bash"}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /tmp/x.rs"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{},"tool_name":"Bash"}
 Err("cannot read the hook input: missing field `command` at line 1 column 83") ExitCode(unix_exit_status(1)) "cannot read the hook input: missing field `command` at line 1 column 83\n"

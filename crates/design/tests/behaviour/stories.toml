@@ -2344,7 +2344,7 @@ not json
 ]
 
 [[story]]
-name = 'a command before it runs is refused or allowed by its text and the harness folder alone, and one that is not typed is an input that cannot be read'
+name = 'a command before it runs is refused or allowed by its text alone, and one that is not typed is an input that cannot be read'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
@@ -2352,7 +2352,7 @@ input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","to
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /h/tmp/s/x.rs"},"tool_name":"Bash"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /tmp/x.rs"},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']

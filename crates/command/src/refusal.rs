@@ -1,6 +1,8 @@
 use file_ports::Location;
 use grammar::shell::{Unreadable, Word};
 
+use crate::spelled::Sink;
+
 #[derive(json_derive::Ours, serde::Serialize, strum::Display, Debug)]
 #[serde(rename_all = "kebab-case")]
 pub enum Refusal {
@@ -27,10 +29,21 @@ pub enum Refusal {
                          tools.")]
     Edited(Word),
     #[strum(serialize = "Refused: a shell write or move at the path below, which is not spelled as an absolute path \
-                         under the scratch folder below. Write output there by its full path, change files with the \
-                         Edit or Write tools, and move a tracked file with `git mv`.")]
-    Wrote { path: Word, scratch: Location },
+                         under the temp folder, /private/tmp or its other name /tmp. Write output there by its full \
+                         path, change files with the Edit or Write tools, and move a tracked file with `git mv`.")]
+    Wrote(Word),
     #[strum(serialize = "Refused: agents do not merge. Mark the pull request ready with `gh pr ready <number>`, and \
                          the reconciler merges it once its checks are green on the first attempt.")]
     Merged,
+}
+
+impl Refusal {
+    const TEMP: [&'static str; 2] = ["/private/tmp", "/tmp"];
+
+    pub(crate) fn writing(path: &Word) -> Option<Refusal> {
+        let place = path.place().map(|typed| typed.normalized());
+        let under = |temp: &&str| place.as_ref().is_some_and(|at| at.under(&Location::from(*temp)).is_some());
+        let harmless = path.read::<Sink>().is_some() || Refusal::TEMP.iter().any(under);
+        (!harmless).then(|| Refusal::Wrote(path.clone()))
+    }
 }

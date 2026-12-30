@@ -1,9 +1,7 @@
 use grammar::shell::Word;
-use machine::Edge;
 
 use crate::refusal::Refusal;
 use crate::ruled::Ruled;
-use crate::scratch::Scratch;
 use crate::spelled::{Asking, Finding, Program, Setting, Streaming};
 
 #[derive(Debug)]
@@ -28,11 +26,9 @@ impl FromIterator<Vec<Word>> for Commands {
     }
 }
 
-impl Edge<&Scratch> for Commands {
-    type Next = Ruled;
-
-    fn take(self, scratch: &Scratch) -> Ruled {
-        self.0.iter().find_map(|run| run.refused(scratch)).map_or(Ruled::Allowed, Ruled::Refused)
+impl From<Commands> for Ruled {
+    fn from(commands: Commands) -> Ruled {
+        commands.0.iter().find_map(Run::refused).map_or(Ruled::Allowed, Ruled::Refused)
     }
 }
 
@@ -65,7 +61,7 @@ impl Run {
         self.words.first().filter(|word| word.written().is_none())?.read()
     }
 
-    fn refused(&self, scratch: &Scratch) -> Option<Refusal> {
+    fn refused(&self) -> Option<Refusal> {
         let (head, arguments) = self.words.split_first()?;
         let ruled = match self.program() {
             Some(Program::Deletes) => {
@@ -84,7 +80,7 @@ impl Run {
             }
             Some(Program::Writes) => {
                 let named = |word: &&Word| word.read() != Some(Setting::Flag);
-                arguments.iter().filter(named).find_map(|word| scratch.outside(word))
+                arguments.iter().filter(named).find_map(Refusal::writing)
             }
             Some(Program::Asks) => {
                 let merges = arguments
@@ -95,6 +91,6 @@ impl Run {
             }
             Some(Program::Feeds | Program::Wraps) | None => None,
         };
-        ruled.or_else(|| self.words.iter().filter_map(Word::written).find_map(|word| scratch.outside(word)))
+        ruled.or_else(|| self.words.iter().filter_map(Word::written).find_map(Refusal::writing))
     }
 }

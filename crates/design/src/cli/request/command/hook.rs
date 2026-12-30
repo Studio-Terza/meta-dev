@@ -35,14 +35,13 @@ impl Hooked {
         match self {
             Hooked::Install => Command::ended(Installing.take(ground).driven(tape)),
             Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
-            Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(&input?, ground),
+            Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(&input?),
             Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
         }
     }
 
-    fn ruled(input: &Heard, ground: &Ground) -> Result<Uttered, Failure> {
-        let typed: Typed = input.decoded::<Json, Typed>().map_err(Failure::Unheard)?;
-        let ruled = typed.take(&ground.scratch().ok_or(Failure::Usage)?);
+    fn ruled(input: &Heard) -> Result<Uttered, Failure> {
+        let ruled = Ruled::from(input.decoded::<Json, Typed>().map_err(Failure::Unheard)?);
         let outcome = match ruled {
             Ruled::Allowed => Outcome::Hooked(HookEvent::PreToolUse),
             Ruled::Refused(_) => Outcome::Blocked,
