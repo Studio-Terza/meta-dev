@@ -1,10 +1,10 @@
 use std::num::NonZeroU32;
+use std::str::FromStr;
 
 use grammar::Whole;
 use json_derive::Ours;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Parsed, Serialize};
 
 use super::cited::{Detail, MessageRef};
 
@@ -95,8 +95,7 @@ struct Spanned {
 #[error("a site's line range ends at or after it begins")]
 pub(crate) struct Unspanned;
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct WorkPath(String);
 
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,8 +115,7 @@ pub(crate) struct Unpathed;
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct LineNumber(NonZeroU32);
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Commit(String);
 
 #[derive(Debug, thiserror::Error)]
@@ -147,11 +145,12 @@ impl TryFrom<Spanned> for Site {
     }
 }
 
-impl Checked for WorkPath {
-    type Error = Unpathed;
+impl FromStr for WorkPath {
+    type Err = Unpathed;
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
-        Whole::exactly(text).map(|[Stepped::Steps]| text).ok_or(Unpathed)
+    fn from_str(text: &str) -> Result<WorkPath, Unpathed> {
+        let pathed = Whole::lexed(text).and_then(Whole::only);
+        pathed.map(|Stepped::Steps| WorkPath(text.to_owned())).ok_or(Unpathed)
     }
 }
 
@@ -159,11 +158,11 @@ impl Commit {
     const DIGITS: usize = 40;
 }
 
-impl Checked for Commit {
-    type Error = Unhashed;
+impl FromStr for Commit {
+    type Err = Unhashed;
 
-    fn checked(text: &String) -> Result<&String, Unhashed> {
+    fn from_str(text: &str) -> Result<Commit, Unhashed> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() == Commit::DIGITS).then_some(text).ok_or(Unhashed)
+        (hexadecimal && text.len() == Commit::DIGITS).then(|| Commit(text.to_owned())).ok_or(Unhashed)
     }
 }

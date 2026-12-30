@@ -70,14 +70,13 @@ pub struct PullList<Listed: Decode> {
 #[request(
     program = Gh::PROGRAM,
     words(
-        "api", "graphql", "-F", repository.owned(), "-F", repository.named(),
+        "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
         "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
     ),
     timeout = Gh::QUICK,
     answer = json(Found),
 )]
 pub struct MainHead {
-    repository: Repository,
     directory: Location,
 }
 
@@ -294,8 +293,8 @@ impl<Listed: Decode> PullList<Listed> {
 
 impl MainHead {
     #[must_use]
-    pub fn new(repository: Repository, directory: Location) -> MainHead {
-        MainHead { repository, directory }
+    pub fn new(directory: Location) -> MainHead {
+        MainHead { directory }
     }
 }
 

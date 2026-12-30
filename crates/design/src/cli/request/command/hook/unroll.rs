@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
+use logos::Logos;
 use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 
@@ -51,9 +52,10 @@ struct Input {
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, Logos, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 enum Spawner {
+    #[token("claude")]
     Claude,
 }
 

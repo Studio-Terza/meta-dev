@@ -112,7 +112,7 @@ impl Answers {
     }
 
     fn at() -> Result<Wall, Failed> {
-        Wall::read(START).ok_or("the start is not a time".into())
+        Ok(START.parse()?)
     }
 
     fn written() -> Commit {

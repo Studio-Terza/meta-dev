@@ -2,15 +2,26 @@
 
 use std::process::ExitCode;
 
-use grammar::Whole;
+use grammar::Spelt;
 use grammar::lines::Lines;
-use grammar::shell::{Act, Directory, Reach, Unreadable};
+use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Unreadable};
+use logos::Logos;
 use test_failure::{Failed, Passed};
 
 #[derive(Debug, serde::Deserialize)]
 struct Texts {
     lines: Vec<String>,
     shell: Vec<String>,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Spoken {
+    #[token("gh")]
+    Gh,
+    #[token("pr")]
+    Pull,
+    #[token("pr view")]
+    View,
 }
 
 #[derive(Debug)]
@@ -61,29 +72,33 @@ impl Lexed<'_> {
 
 #[test]
 fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
-    assert_eq!(Whole::spelled::<u8>("7"), Some(7));
-    assert_eq!(Whole::spelled::<u8>("300"), None);
+    assert_eq!(u8::spelled("7"), Some(7));
+    assert_eq!(u8::spelled("300"), None);
 }
 
 #[test]
 fn a_program_that_ran_reads_as_the_program_and_the_verb_it_was_spoken_with() -> Result<ExitCode, Failed> {
-    let acts = Act::read("echo 7 8", Reach::Plain)?;
+    let acts = Act::read("gh pr view; gh pr 7; pr view", Reach::Plain)?;
     let ran = acts.iter().filter_map(|act| {
         let Act::Ran(ran) = act else { return None };
-        Some((ran.program::<String>(), ran.verb::<String>(), ran.verb::<u8>(), ran.to_string()))
+        Some((ran.program::<Spoken>(), ran.verb::<Spoken>(), ran.to_string()))
     });
-    let spoken = (Some("echo".to_owned()), Some("7 8".to_owned()), Some(7), "echo 7".to_owned());
-    Passed::equal(&ran.collect::<Vec<_>>(), &vec![spoken])
+    let spoken = vec![
+        (Some(Spoken::Gh), Some(Spoken::View), "gh pr".to_owned()),
+        (Some(Spoken::Gh), Some(Spoken::Pull), "gh pr".to_owned()),
+        (Some(Spoken::Pull), None, "pr view".to_owned()),
+    ];
+    Passed::equal(&ran.collect::<Vec<_>>(), &spoken)
 }
 
 #[test]
 fn a_merge_names_its_pull_and_repository_once_its_variables_are_known() {
     let named = |text: &str| -> Option<Vec<String>> {
         let Ok(acts) = Act::read(text, Reach::Plain) else { return None };
-        let known = |name: &str| (name == "R").then(|| "o/r".to_owned());
+        let known = Assignments::from_iter([Assigned::new("R".to_owned(), "o/r".to_owned())]);
         let shown = |act: &Act| {
             let Act::Merged(merged) = act else { return None };
-            Some(format!("{:?} {:?}", merged.numbered::<u8>(known), merged.housed::<String>(known)))
+            Some(format!("{:?} {:?}", merged.numbered::<u8>(&known), merged.housed::<String>(&known)))
         };
         Some(acts.iter().filter_map(shown).collect())
     };
@@ -97,9 +112,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)
         .shown(|text| {
-            let (lines, kept) = (Lines::of(text), Lines::kept(text));
-            let fields: Vec<Vec<String>> = lines.iter().map(|line| Lines::fields(line)).collect();
-            format!("{lines:?} {kept:?} {fields:?}")
+            let Ok(lines) = text.parse::<Lines<String>>();
+            format!("{:?}", lines.into_iter().collect::<Vec<String>>())
         })
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Compound))))

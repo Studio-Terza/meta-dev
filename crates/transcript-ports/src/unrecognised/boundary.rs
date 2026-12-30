@@ -1,5 +1,4 @@
 use invariants::{invariant, invariants};
-use newtype::Guarded;
 
 use super::Unrecognised;
 use crate::Kind;
@@ -13,7 +12,7 @@ invariants! {
 impl Unrecognised {
     pub(crate) fn unreadable() -> Unrecognised {
         Unrecognised {
-            kind: invariant!(holding Kind::try_new(Self::UNREADABLE.to_owned()), Invariant::UnreadableIsAKind),
+            kind: invariant!(holding Self::UNREADABLE.parse::<Kind>(), Invariant::UnreadableIsAKind),
             uuid: None,
             parent: None,
         }

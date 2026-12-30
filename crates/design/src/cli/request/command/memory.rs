@@ -6,9 +6,8 @@ use claude_ports::Prompt;
 use console_ports::Shown;
 use design_messages::{Citation, Messages, OwnerHistory, Said};
 use file_ports::{Location, Naming, Root, Text};
-use grammar::{Grammar, Unread, Whole};
+use grammar::{Spelt, Unread, Whole};
 use invariants::Ignoring;
-use json_derive::Foreign;
 use logos::Logos;
 use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
@@ -35,7 +34,7 @@ pub struct Spots {
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub struct FileName(String);
 
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Memory {
     front: Front,
     mentions: Vec<Mention>,
@@ -72,7 +71,7 @@ enum Field {
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 enum Mention {
-    #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Whole::spelled(front.slice()))]
+    #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Front::spelled(front.slice()))]
     Front(Front),
     #[regex("[0-9a-f]{8}", |short| Citation::new(short.slice().to_owned()))]
     Short(Citation),
@@ -115,15 +114,14 @@ enum Fate {
     Standing,
 }
 
-impl Grammar for Memory {
-    type Unread = Unread;
+impl FromStr for Memory {
+    type Err = Unread;
 
-    fn parsed(text: &str) -> Result<Memory, Unread> {
-        match Whole::tokens(text).as_deref() {
-            Some([Mention::Front(front), mentions @ ..]) => {
-                Ok(Memory { front: front.clone(), mentions: mentions.to_vec() })
-            }
-            Some(_) | None => Err(Unread),
+    fn from_str(text: &str) -> Result<Memory, Unread> {
+        let read: Vec<Mention> = Whole::lexed(text).ok_or(Unread)?.into_iter().collect();
+        match read.as_slice() {
+            [Mention::Front(front), mentions @ ..] => Ok(Memory { front: front.clone(), mentions: mentions.to_vec() }),
+            _fronted => Err(Unread),
         }
     }
 }
@@ -132,7 +130,7 @@ impl FromStr for Front {
     type Err = Unread;
 
     fn from_str(text: &str) -> Result<Front, Unread> {
-        let fields: Vec<Field> = Whole::known(text).filter(|field| *field != Field::Other).collect();
+        let fields: Vec<Field> = Whole::known(text).into_iter().filter(|field| *field != Field::Other).collect();
         match fields.as_slice() {
             [Field::Name(name), Field::Description(description), Field::Kind(kind)] => {
                 Ok(Front { name: name.clone(), description: description.clone(), kind: *kind })
@@ -265,7 +263,7 @@ impl State for Reading {
                     .into_iter()
                     .zip(read)
                     .map(|(named, text)| {
-                        let memory = Memory::read(&text.to_string());
+                        let memory = Memory::spelled(&text.to_string());
                         let cited = memory
                             .as_ref()
                             .filter(|kept| kept.front.kind == Kind::Feedback)

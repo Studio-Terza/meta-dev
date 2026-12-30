@@ -113,7 +113,7 @@ macro_rules! round_trips {
     };
     (@ read $spelled:ty, $strategy:expr) => {
         $crate::Passed::read(<$crate::Pattern as $crate::Newtype>::new($strategy), |text: &$crate::Text| {
-            <$spelled as ::grammar::Grammar>::read(&text.to_string()).map(|read| $crate::Text::new(read.to_string()))
+            <$spelled as ::grammar::Spelt>::spelled(&text.to_string()).map(|read| $crate::Text::new(read.to_string()))
         })
     };
 }

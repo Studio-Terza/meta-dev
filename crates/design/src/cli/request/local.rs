@@ -124,7 +124,7 @@ impl Origin {
     }
 
     pub fn main(&self) -> MainHead {
-        MainHead::new(self.repository.clone(), self.checkout.clone())
+        MainHead::new(self.checkout.clone())
     }
 
     pub fn open<Listed: Decode>(&self) -> OpenPulls<Listed> {

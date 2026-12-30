@@ -124,7 +124,7 @@ impl Hooks for Shapes {
 impl TypeShape {
     const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
     const DERIVE: &'static str = "derive";
-    const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
+    const WRAPPERS: [&'static str; 3] = ["Newtype", "Parsed", "Spelled"];
     fn take(&mut self, line: Line, shapes: Shapes) {
         self.found.joining(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);

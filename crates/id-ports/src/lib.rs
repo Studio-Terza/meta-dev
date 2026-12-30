@@ -1,9 +1,9 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::num::ParseIntError;
+use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use machine_derive::Request;
@@ -34,11 +34,12 @@ pub enum Unidentified {
     Unnumbered(#[from] ParseIntError),
 }
 
-impl Grammar for Uid {
-    type Unread = Unidentified;
+impl FromStr for Uid {
+    type Err = Unidentified;
 
-    fn parsed(printed: &str) -> Result<Uid, Unidentified> {
-        let first = Lines::of(printed).into_iter().next().ok_or(Unidentified::Empty)?;
+    fn from_str(printed: &str) -> Result<Uid, Unidentified> {
+        let Ok(lines) = printed.parse::<Lines<String>>();
+        let first = lines.into_iter().next().ok_or(Unidentified::Empty)?;
         Ok(Uid::new(first.parse()?))
     }
 }

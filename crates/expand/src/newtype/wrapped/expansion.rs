@@ -2,7 +2,7 @@ use std::{iter, mem};
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, WherePredicate, parse_quote};
+use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, parse_quote};
 
 use super::OnlyField;
 use crate::Expansion;
@@ -45,26 +45,7 @@ pub struct Formatting;
 pub struct Deserializing;
 
 #[derive(Debug)]
-pub struct CheckedDeserializing;
-
-#[derive(Debug)]
 pub struct Serializing;
-
-impl Constructors {
-    fn chosen(checking: Checking, opened: TokenStream, guarded: TokenStream) -> TokenStream {
-        match checking {
-            Checking::Unchecked => opened,
-            Checking::Checked => guarded,
-        }
-    }
-
-    fn kind(checking: Checking) -> TokenStream {
-        match checking {
-            Checking::Unchecked => quote!(::newtype::kind::Unchecked),
-            Checking::Checked => quote!(::newtype::kind::Checked),
-        }
-    }
-}
 
 impl Storing {
     fn built(checking: Checking) -> TokenStream {
@@ -72,7 +53,7 @@ impl Storing {
             Checking::Unchecked => quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
             Checking::Checked => quote! {
                 ::core::result::Result::and_then(read, |inner| {
-                    ::core::result::Result::map_err(<Self as ::newtype::Guarded>::try_new(inner), |refused| {
+                    ::core::result::Result::map_err(<Self as ::core::str::FromStr>::from_str(&inner), |refused| {
                         ::store_ports::ColumnFailure::Refused(::store_ports::Cause::told(&refused))
                     })
                 })
@@ -92,44 +73,11 @@ impl Strategy {
                     inner,
                     "the check refuses this value",
                     |value| ::newtype::Ignoring::ignoring(
-                        <Self as ::newtype::Guarded>::try_new(value),
+                        <Self as ::core::str::FromStr>::from_str(&value),
                         ::newtype::Ignored::Refused,
                     ),
                 )
             },
-        }
-    }
-}
-
-impl Deserializing {
-    fn reading(
-        wrapped: Wrapped,
-        required: impl IntoIterator<Item = WherePredicate>,
-        built: &TokenStream,
-    ) -> TokenStream {
-        let Wrapped { ident, generics, field, .. } = wrapped;
-        let inner = &field.inner;
-        let (_, arguments, _) = generics.split_for_impl();
-        let named = quote!(#ident #arguments);
-        let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
-        let params = iter::once(borrowed).chain(generics.params).collect();
-        let mut borrowing = Generics { params, ..generics };
-        let predicates = &mut borrowing.make_where_clause().predicates;
-        *predicates = mem::take(predicates)
-            .into_iter()
-            .chain([parse_quote!(#inner: ::serde::Deserialize<'newtype>)])
-            .chain(required)
-            .collect();
-        let (implemented, _, bounds) = borrowing.split_for_impl();
-        quote! {
-            impl #implemented ::serde::Deserialize<'newtype> for #named #bounds {
-                fn deserialize<Arriving: ::serde::Deserializer<'newtype>>(
-                    arriving: Arriving,
-                ) -> ::core::result::Result<Self, Arriving::Error> {
-                    let read = <#inner as ::serde::Deserialize<'newtype>>::deserialize(arriving);
-                    #built
-                }
-            }
         }
     }
 }
@@ -140,32 +88,13 @@ impl Expansion for Constructors {
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
         let OnlyField { member, inner } = &wrapped.field;
-        let opened = quote! {
+        Ok(quote! {
             impl #implemented ::newtype::Newtype for #name #arguments #bounds {
+                type Inner = #inner;
+
                 fn new(inner: Self::Inner) -> Self {
                     Self { #member: inner }
                 }
-            }
-        };
-        let guarded = quote! {
-            impl #implemented ::newtype::Guarded for #name #arguments #bounds {
-                fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {
-                    <Self as ::newtype::Checked>::checked(&inner)?;
-                    ::core::result::Result::Ok(Self { #member: inner })
-                }
-            }
-        };
-        let entry = Constructors::chosen(wrapped.settings.checking(), opened, guarded);
-        let kind = Constructors::kind(wrapped.settings.checking());
-        Ok(quote! {
-            #entry
-
-            impl #implemented ::newtype::kind::Validity for #name #arguments #bounds {
-                type Kind = #kind;
-            }
-
-            impl #implemented ::newtype::Wrapping for #name #arguments #bounds {
-                type Inner = #inner;
             }
         })
     }
@@ -242,28 +171,27 @@ impl Expansion for Formatting {
 
 impl Expansion for Deserializing {
     fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        Ok(Deserializing::reading(
-            Wrapped::try_from(input)?,
-            [],
-            &quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
-        ))
-    }
-}
-
-impl Expansion for CheckedDeserializing {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        Ok(Deserializing::reading(
-            Wrapped::try_from(input)?,
-            [parse_quote!(Self: ::newtype::Guarded)],
-            &quote! {
-                ::core::result::Result::and_then(read, |inner| {
-                    ::core::result::Result::map_err(
-                        <Self as ::newtype::Guarded>::try_new(inner),
-                        <Arriving::Error as ::serde::de::Error>::custom,
-                    )
-                })
-            },
-        ))
+        let Wrapped { ident, generics, field, .. } = Wrapped::try_from(input)?;
+        let inner = &field.inner;
+        let (_, arguments, _) = generics.split_for_impl();
+        let named = quote!(#ident #arguments);
+        let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
+        let params = iter::once(borrowed).chain(generics.params).collect();
+        let mut borrowing = Generics { params, ..generics };
+        let predicates = &mut borrowing.make_where_clause().predicates;
+        *predicates =
+            mem::take(predicates).into_iter().chain([parse_quote!(#inner: ::serde::Deserialize<'newtype>)]).collect();
+        let (implemented, _, bounds) = borrowing.split_for_impl();
+        Ok(quote! {
+            impl #implemented ::serde::Deserialize<'newtype> for #named #bounds {
+                fn deserialize<Arriving: ::serde::Deserializer<'newtype>>(
+                    arriving: Arriving,
+                ) -> ::core::result::Result<Self, Arriving::Error> {
+                    let read = <#inner as ::serde::Deserialize<'newtype>>::deserialize(arriving);
+                    ::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)
+                }
+            }
+        })
     }
 }
 

@@ -10,7 +10,7 @@ use gh_ports::PullNumber;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Commit, Refusal};
-use newtype::{Guarded, Newtype};
+use newtype::Newtype;
 use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
@@ -156,7 +156,7 @@ impl Place {
     }
 
     fn position(store: &Port<'_, Sqlite<Disk>>) -> Result<Size, Failed> {
-        let from = ReadTo::from(SessionId::try_new("s".to_owned())?);
+        let from = ReadTo::from("s".parse::<SessionId>()?);
         Ok(from.resumed(&store.ask(store_ports::Read::new(SessionCursors))?).position())
     }
 }
@@ -300,7 +300,7 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
         Passed::equal(
             &(
                 matches!(Authorship::from_raw(misspelled), Err(ColumnFailure::Misspelled(_))),
-                matches!(Cursor::from_raw(negative), Err(ColumnFailure::Refused(_))),
+                matches!(Cursor::from_raw(negative), Err(ColumnFailure::Unfit(_))),
             ),
             &(true, true),
         )
@@ -349,7 +349,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
     let _filed: Vec<Written> = forks
         .into_iter()
         .map(|(session, lines)| -> Result<Written, Failed> {
-            let from = ReadTo::from(SessionId::try_new(session.to_owned())?);
+            let from = ReadTo::from(session.parse::<SessionId>()?);
             let read = from.complete(&Bytes::from(lines))?;
             let to = read.reached(&from).ok_or("a transcript with lines is read past its start")?;
             Ok(store.ask(Write::new(SessionRecords::new(read, to, Reach::Workspace)))?)
@@ -386,7 +386,7 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 fn a_committed_batch_lands_in_the_store_and_a_query_reads_it_back() -> Result<ExitCode, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
-    let task = Body::try_new("worker".to_owned())?;
+    let task = "worker".parse::<Body>()?;
     let overran: Overran = [task.clone()].into_iter().collect();
     let written = store.ask(Write::new(Commit::of(overran))).map_err(Refusal::said);
     let read = store.ask(store_ports::Read::new(Overruns))?;

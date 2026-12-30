@@ -1,6 +1,7 @@
 use console_ports::{Answer, Argument, Code};
 use file_ports::{Location, Root};
 use github_ports::{Annotation, Level, Message};
+use logos::Logos;
 use machine::{Ended, Exit, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
@@ -9,10 +10,11 @@ use crate::failure::Failure;
 use crate::mutants::{Count, Scope, Shards, Unselected};
 use crate::named::Filed;
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bearing {
+    #[token("gate")]
     Gate,
+    #[token("sweep")]
     Sweep,
 }
 
@@ -74,7 +76,7 @@ impl TryFrom<&[Argument]> for Shard {
         Ok(Shard {
             shards: shards.into(),
             carried: carried.into(),
-            bearing: bearing.spelled().ok_or(Failure::Usage)?,
+            bearing: bearing.word().ok_or(Failure::Usage)?,
             held: count.spelled().map(Count::new).ok_or(Failure::Usage)?,
             output: Root::from(Location::from(output)),
         })

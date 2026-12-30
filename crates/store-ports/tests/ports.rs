@@ -1,8 +1,9 @@
 use std::mem;
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
-use newtype::{Checked, Guarded, Newtype};
+use newtype::Newtype;
 use newtype_derive::Newtype;
 use store_derive::{Column, Spelled};
 use store_ports::{
@@ -25,7 +26,7 @@ struct Tally(i64);
 #[derive(Newtype, Column, Clone, Copy, Debug, PartialEq, Eq)]
 struct Slots(std::num::NonZeroU32);
 
-#[derive(Newtype, Column, Clone, Debug, PartialEq, Eq)]
+#[derive(Column, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 struct Area(String);
 
@@ -97,12 +98,12 @@ struct Asked {
 #[derive(Debug)]
 struct Binding;
 
-impl Checked for Area {
-    type Error = Unareaed;
+impl FromStr for Area {
+    type Err = Unareaed;
 
-    fn checked(inner: &String) -> Result<&String, Unareaed> {
-        let lettered = inner.chars().all(char::is_alphabetic);
-        (lettered && !inner.is_empty()).then_some(inner).ok_or(Unareaed)
+    fn from_str(text: &str) -> Result<Area, Unareaed> {
+        let lettered = text.chars().all(char::is_alphabetic);
+        (lettered && !text.is_empty()).then(|| Area(text.to_owned())).ok_or(Unareaed)
     }
 }
 
@@ -169,7 +170,7 @@ impl Held {
             name: Name::new(String::from("the gate of a pull")),
             tally: Tally::new(7),
             slots: Slots::from_raw(3)?,
-            area: Area::try_new(String::from("architecture"))?,
+            area: "architecture".parse()?,
             gate: Gate::Structural,
             spare: Some(Name::new(String::from("a spare name"))),
         })

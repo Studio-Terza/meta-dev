@@ -1,19 +1,18 @@
-use newtype::Checked;
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use std::str::FromStr;
+
+use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::blank::Blank;
 
-#[derive(
-    Newtype, Arbitrary, Column, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord,
-)]
+#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Instant(String);
 
-impl Checked for Instant {
-    type Error = Blank;
+impl FromStr for Instant {
+    type Err = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn from_str(text: &str) -> Result<Instant, Blank> {
+        text.chars().next().map(|_first| Instant(text.to_owned())).ok_or(Blank)
     }
 }

@@ -33,11 +33,8 @@ impl FromIterator<Entered> for Parsed {
 
 impl Line {
     pub(crate) fn parsed(complete: &str) -> Parsed {
-        Lines::of(complete)
-            .into_iter()
-            .filter(|line| line.chars().next().is_some())
-            .map(|line| Line::read(&line))
-            .collect()
+        let Ok(lines) = complete.parse::<Lines<String>>();
+        lines.into_iter().filter(|line| line.chars().next().is_some()).map(|line| Line::read(&line)).collect()
     }
 
     fn read(line: &str) -> Entered {
@@ -53,7 +50,8 @@ impl Line {
 
 impl From<&str> for Turn {
     fn from(tail: &str) -> Turn {
-        let closing = Lines::of(tail)
+        let Ok(lines) = tail.parse::<Lines<String>>();
+        let closing = lines
             .into_iter()
             .rev()
             .map(|line| Entry::read(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))

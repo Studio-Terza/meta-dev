@@ -5,11 +5,10 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::Whole;
+use grammar::{Spelt, Whole};
 use json_derive::Ours;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Parsed, Serialize};
 use store_derive::Column;
 
 pub use stored::PullDetails;
@@ -26,7 +25,7 @@ pub struct Detail {
 #[derive(Newtype, Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
-#[derive(Newtype, Column, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Parsed, Column, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Project(String);
 
@@ -38,7 +37,7 @@ pub struct Unprojected;
 enum Part {
     #[regex("[a-z0-9-]+", |part| Project(part.slice().to_owned()))]
     Project(Project),
-    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(Whole::spelled).map(DetailNumber))]
+    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(NonZeroU32::spelled).map(DetailNumber))]
     Number(DetailNumber),
 }
 
@@ -60,7 +59,7 @@ impl FromStr for Detail {
     type Err = Unprojected;
 
     fn from_str(text: &str) -> Result<Detail, Unprojected> {
-        match Whole::exactly(text) {
+        match Whole::lexed(text).and_then(Whole::exactly) {
             Some([Part::Project(project), Part::Number(detail)]) => Ok(Detail { project, detail }),
             Some([Part::Project(_) | Part::Number(_), _]) | None => Err(Unprojected),
         }
@@ -73,13 +72,13 @@ impl fmt::Display for Detail {
     }
 }
 
-impl Checked for Project {
-    type Error = Unprojected;
+impl FromStr for Project {
+    type Err = Unprojected;
 
-    fn checked(text: &String) -> Result<&String, Unprojected> {
-        match Whole::exactly(text) {
-            Some([Part::Project(_)]) => Ok(text),
-            Some([Part::Number(_)]) | None => Err(Unprojected),
+    fn from_str(text: &str) -> Result<Project, Unprojected> {
+        match Whole::lexed(text).and_then(Whole::only) {
+            Some(Part::Project(project)) => Ok(project),
+            Some(Part::Number(_)) | None => Err(Unprojected),
         }
     }
 }

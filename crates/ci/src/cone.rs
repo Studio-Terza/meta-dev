@@ -2,17 +2,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::ffi::OsStr;
 use std::fmt;
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code};
 use file_ports::{Location, Part};
-use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::Grammar;
+use github_ports::{Annotation, Level, Message, StepOutput};
+use grammar::Whole;
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
+use logos::Logos;
 use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
-use newtype::{Guarded, Newtype};
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
@@ -54,6 +56,17 @@ pub(crate) enum Before {
 
 #[derive(Foreign, Debug)]
 pub(crate) struct Numstat(Vec<Location>);
+
+#[derive(Debug)]
+struct Churned(Location);
+
+#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+enum Cell {
+    #[regex("[^\t]*\t")]
+    Count,
+    #[regex("[^\t]+", |path| Location::from(path.slice()))]
+    Path(Location),
+}
 
 #[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Crate(String);
@@ -167,16 +180,16 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
-        let value = OutputValue::try_new(reached.to_string()).map_err(Failure::Unassigned)?;
-        let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
+        let value = reached.to_string().parse().map_err(Failure::Unassigned)?;
+        let name = Cone::CRATES.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
 }
 
-impl Grammar for Metadata {
-    type Unread = Failure;
+impl FromStr for Metadata {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Metadata, Failure> {
+    fn from_str(text: &str) -> Result<Metadata, Failure> {
         let read: Metadata = Json::read(text).map_err(Failure::Metadata)?;
         let Metadata { packages, workspace_members, .. } = read;
         let members = packages.into_iter().filter(|member| workspace_members.contains(&member.id)).collect();
@@ -184,26 +197,34 @@ impl Grammar for Metadata {
     }
 }
 
-impl Grammar for Before {
-    type Unread = Infallible;
+impl FromStr for Before {
+    type Err = Infallible;
 
-    fn parsed(text: &str) -> Result<Before, Infallible> {
-        Ok(match Metadata::parsed(text) {
+    fn from_str(text: &str) -> Result<Before, Infallible> {
+        Ok(match text.parse() {
             Ok(known) => Before::Known(known),
             Err(failure) => Before::Unread(Unread::new(failure.to_string())),
         })
     }
 }
 
-impl Grammar for Numstat {
-    type Unread = Failure;
+impl FromStr for Churned {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Numstat, Failure> {
-        let paths = Lines::of(text).into_iter().map(|line| match Lines::fields(&line).as_slice() {
-            [_, _, path] => Ok(Location::from(path.as_str())),
-            _ => Err(Failure::Numstat(Row::new(line))),
-        });
-        paths.collect::<Result<_, _>>().map(Numstat)
+    fn from_str(line: &str) -> Result<Churned, Failure> {
+        match Whole::lexed(line).and_then(Whole::exactly) {
+            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(Churned(path)),
+            Some(_) | None => Err(Failure::Numstat(Row::new(line.to_owned()))),
+        }
+    }
+}
+
+impl FromStr for Numstat {
+    type Err = Failure;
+
+    fn from_str(text: &str) -> Result<Numstat, Failure> {
+        let rows = text.parse::<Lines<Churned>>()?;
+        Ok(Numstat(rows.into_iter().map(|Churned(path)| path).collect()))
     }
 }
 

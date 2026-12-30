@@ -672,7 +672,8 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        Lines::of(&said.to_string()).into_iter().next().map(Line::new)
+        let Ok(lines) = said.to_string().parse::<Lines<String>>();
+        lines.into_iter().next().map(Line::new)
     }
 }
 

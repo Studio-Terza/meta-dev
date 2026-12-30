@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument};
 use file_ports::Location;
-use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
-use json_ports::{Json, Switch};
+use json_ports::{Json, JsonFailure, Switch};
 use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
@@ -31,7 +31,7 @@ pub(crate) struct Suites {
 }
 
 #[derive(Foreign, Debug)]
-pub(crate) struct Artifacts(Vec<Emitted>);
+pub(crate) struct Artifacts(Lines<Emitted>);
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
@@ -82,12 +82,19 @@ pub(crate) struct Spawning {
     running: Running,
 }
 
-impl Grammar for Artifacts {
-    type Unread = Failure;
+impl FromStr for Emitted {
+    type Err = JsonFailure;
 
-    fn parsed(text: &str) -> Result<Artifacts, Failure> {
-        let messages = Lines::of(text).into_iter().map(|line| Json::read(&line));
-        messages.collect::<Result<_, _>>().map(Artifacts).map_err(Failure::Artifacts)
+    fn from_str(line: &str) -> Result<Emitted, JsonFailure> {
+        Json::read(line)
+    }
+}
+
+impl FromStr for Artifacts {
+    type Err = Failure;
+
+    fn from_str(text: &str) -> Result<Artifacts, Failure> {
+        text.parse().map(Artifacts).map_err(Failure::Artifacts)
     }
 }
 

@@ -1,6 +1,7 @@
 use console_ports::{Answer, Argument, Code};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
+use logos::Logos;
 use machine::{Boxed, Ended, Exit, FileOf, Spawn, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
@@ -19,6 +20,12 @@ pub(crate) struct Timed {
     since: Option<FileOf<Seconds>>,
     program: Program,
     arguments: Vec<Word>,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Flag {
+    #[token("--since")]
+    Since,
 }
 
 #[derive(Debug)]
@@ -53,7 +60,7 @@ impl TryFrom<&[Argument]> for Timed {
     fn try_from(given: &[Argument]) -> Result<Timed, Failure> {
         let [limits, stage, rest @ ..] = given else { return Err(Failure::Usage) };
         let (since, run) = match rest {
-            [flag, mark, run @ ..] if !run.is_empty() && flag == Timed::SINCE => (Some(mark.into()), run),
+            [flag, mark, run @ ..] if !run.is_empty() && flag.word() == Some(Flag::Since) => (Some(mark.into()), run),
             run => (None, run),
         };
         let (program, arguments) = run.split_first().ok_or(Failure::Usage)?;
@@ -68,7 +75,6 @@ impl TryFrom<&[Argument]> for Timed {
 }
 
 impl Timed {
-    const SINCE: &'static str = "--since";
     const CURRENT: &'static str = ".";
 
     fn spawn(&self) -> Spawn {

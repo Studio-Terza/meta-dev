@@ -166,6 +166,7 @@ dependencies = [
  "machine",
  "machine-derive",
  "newtype",
+ "newtype-derive",
  "serde",
  "strum",
  "thiserror",
@@ -181,12 +182,14 @@ dependencies = [
  "grammar",
  "invariants",
  "json-ports",
+ "logos",
  "newtype",
  "newtype-derive",
  "port-core",
  "port-derive",
  "proptest",
  "serde",
+ "strum",
  "timer-ports",
 ]
 
@@ -783,7 +786,6 @@ dependencies = [
 name = "json-ports"
 version = "0.1.0"
 dependencies = [
- "invariants",
  "serde",
  "serde_json",
  "thiserror",
@@ -1337,6 +1339,7 @@ dependencies = [
  "file-ports",
  "newtype",
  "newtype-derive",
+ "serde",
  "store-ports",
  "strum",
  "thiserror",

@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::iter;
 use std::num::ParseFloatError;
+use std::str::FromStr;
 use std::time::Duration;
 
 use github_ports::{Annotation, Level, Message};
-use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use newtype::Newtype;
@@ -46,18 +46,19 @@ impl Seconds {
     }
 }
 
-impl Grammar for Seconds {
-    type Unread = ParseFloatError;
+impl FromStr for Seconds {
+    type Err = ParseFloatError;
 
-    fn parsed(text: &str) -> Result<Seconds, ParseFloatError> {
-        Lines::of(text).into_iter().next().unwrap_or_default().parse().map(Seconds)
+    fn from_str(text: &str) -> Result<Seconds, ParseFloatError> {
+        let Ok(lines) = text.parse::<Lines<String>>();
+        lines.into_iter().next().unwrap_or_default().parse().map(Seconds)
     }
 }
 
-impl Grammar for Limits {
-    type Unread = Failure;
+impl FromStr for Limits {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Limits, Failure> {
+    fn from_str(text: &str) -> Result<Limits, Failure> {
         Toml::read::<Limits>(text)?.fitted()
     }
 }

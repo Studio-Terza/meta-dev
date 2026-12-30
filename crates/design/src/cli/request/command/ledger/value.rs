@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cites::{Cites, PullNumber};
 use file_ports::Location;
 use gh_ports::{HeadName, PullState, Workflow};
-use grammar::shell::{Act, Directory, Reach};
+use grammar::shell::{Act, Assignments, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
 use newtype::Newtype;
@@ -283,7 +283,8 @@ impl Worktrees {
         match directory {
             Directory::Started => Some(cwd.clone()),
             Directory::Changed(steps) => {
-                let resolved: Option<Vec<String>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
+                let resolved: Option<Vec<String>> =
+                    steps.iter().map(|step| step.resolved(&Assignments::default())).collect();
                 let parts = resolved.map(|read| read.into_iter().map(Resolved));
                 parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
             }

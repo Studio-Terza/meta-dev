@@ -1,30 +1,16 @@
+use std::str::FromStr;
+
 use grammar::Whole;
 use json_derive::Shaped;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0:?} is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'")]
 pub struct Unbare(String);
 
-#[derive(
-    Newtype,
-    Arbitrary,
-    Column,
-    Display,
-    CheckedDeserialize,
-    Shaped,
-    Serialize,
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Parsed, Arbitrary, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked, strategy = "[A-Za-z0-9_][A-Za-z0-9_-]{0,36}")]
 pub struct Uuid(String);
 
@@ -34,10 +20,11 @@ enum Bare {
     Word,
 }
 
-impl Checked for Uuid {
-    type Error = Unbare;
+impl FromStr for Uuid {
+    type Err = Unbare;
 
-    fn checked(text: &String) -> Result<&String, Unbare> {
-        Whole::exactly(text).map(|[Bare::Word]| text).ok_or_else(|| Unbare(text.clone()))
+    fn from_str(text: &str) -> Result<Uuid, Unbare> {
+        let only = Whole::lexed(text).and_then(Whole::only);
+        only.map(|Bare::Word| Uuid(text.to_owned())).ok_or_else(|| Unbare(text.to_owned()))
     }
 }

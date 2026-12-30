@@ -70,7 +70,7 @@ impl Ran {
 impl Fixtures {
     fn new() -> Result<Fixtures, Failed> {
         let sha = |spelled: String| -> Result<CommitSha, Failed> { Ok(spelled.parse::<CommitSha>()?) };
-        let branch = |named: &str| Branch::try_from(named.to_owned());
+        let branch = str::parse::<Branch>;
         Ok(Fixtures {
             heads: [sha(format!("d{:039x}", 1_u8))?, sha(format!("d{:039x}", 2_u8))?, sha(format!("d{:039x}", 3_u8))?],
             branches: [branch("graph/one")?, branch("graph/two")?],

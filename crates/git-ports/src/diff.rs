@@ -1,9 +1,10 @@
 use std::convert::Infallible;
 use std::fmt;
 use std::num::NonZeroU32;
+use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::{Grammar, Whole};
+use grammar::{Spelt, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 use pipeline::{Stepping, Walk};
@@ -47,7 +48,7 @@ enum Line {
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip(" [^\n]*", allow_greedy = true))]
 enum Ranged {
-    #[regex("[0-9]+", |count| Whole::spelled(count.slice()))]
+    #[regex("[0-9]+", |count| NonZeroU32::spelled(count.slice()))]
     Count(NonZeroU32),
     #[token(",")]
     Comma,
@@ -55,7 +56,7 @@ enum Ranged {
 
 impl Range {
     fn based(range: &str) -> Option<Range> {
-        match Whole::tokens(range)?.as_slice() {
+        match Whole::lexed(range)?.into_iter().collect::<Vec<Ranged>>().as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
             [Ranged::Count(from)] => Some(Range { from: *from, lines: NonZeroU32::MIN }),
             _unranged => None,
@@ -63,10 +64,10 @@ impl Range {
     }
 }
 
-impl Grammar for Diff {
-    type Unread = Infallible;
+impl FromStr for Diff {
+    type Err = Infallible;
 
-    fn parsed(printed: &str) -> Result<Diff, Infallible> {
+    fn from_str(printed: &str) -> Result<Diff, Infallible> {
         Ok(Diff(Walk::stepped(Reading::default(), Whole::known(printed)).hunks))
     }
 }

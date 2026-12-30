@@ -2,10 +2,12 @@
 
 use std::fmt;
 use std::marker::PhantomData;
+use std::str::FromStr;
+use std::vec;
 
 use file_ports::Location;
 use json_derive::{Foreign, Shaped};
-use json_ports::{Decode, Json, JsonFailure, Listing, Shaped};
+use json_ports::{Decode, Json, JsonFailure, Shaped};
 use machine_derive::Request;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
@@ -175,19 +177,24 @@ impl fmt::Display for Opened {
     }
 }
 
-impl<Item: Decode> Listing for Listed<Item> {
-    type Item = Item;
+impl<Item: Decode> FromStr for Listed<Item> {
+    type Err = Unreplied;
 
-    type Unread = Unreplied;
-
-    fn listed(printed: &str) -> Result<Vec<Item>, Unreplied> {
+    fn from_str(printed: &str) -> Result<Listed<Item>, Unreplied> {
         let envelope: Envelope<Item> = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype) {
             (Flagged::Error, _subtype) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success) => {
-                envelope.structured_output.map(|output| output.listed).ok_or(Unreplied::Unlisted)
-            }
+            (Flagged::Result, Subtype::Success) => envelope.structured_output.ok_or(Unreplied::Unlisted),
             (Flagged::Result, Subtype::Other) => Err(Unreplied::Unsucceeded),
         }
+    }
+}
+
+impl<Item> IntoIterator for Listed<Item> {
+    type Item = Item;
+    type IntoIter = vec::IntoIter<Item>;
+
+    fn into_iter(self) -> vec::IntoIter<Item> {
+        self.listed.into_iter()
     }
 }

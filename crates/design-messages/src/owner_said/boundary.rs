@@ -349,14 +349,15 @@ pub struct Citation(String);
 impl Citation {
     fn short(uuid: &Uuid) -> Citation {
         let whole = uuid.to_string();
-        Whole::exactly(&whole).map_or_else(|| Citation(whole.clone()), |[Hexed::Short(short)]| short)
+        let hexed = Whole::lexed(&whole).and_then(Whole::only);
+        hexed.map_or(Citation(whole), |Hexed::Short(short)| short)
     }
 
     fn day(at: &Instant) -> Citation {
         let whole = at.to_string();
-        Citation(match Whole::exactly(&whole) {
-            Some([Dated::Timed(day)]) => day.to_string(),
-            Some([Dated::Day]) | None => whole,
+        Citation(match Whole::lexed(&whole).and_then(Whole::only) {
+            Some(Dated::Timed(day)) => day.to_string(),
+            Some(Dated::Day) | None => whole,
         })
     }
 }

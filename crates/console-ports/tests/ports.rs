@@ -1,8 +1,10 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use console_ports::{Answer, Argument, Code, Environment, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Code, Environment, Known, Process, Shown, Variable, Variables};
 use file_ports::Location;
+use grammar::shell::{Act, Assignments, Reach};
+use logos::Logos;
 use newtype::Newtype;
 use port_core::Run;
 use timer_ports::Timeout;
@@ -23,11 +25,16 @@ fn an_argument_names_the_path_it_spells() {
 #[test]
 fn an_argument_reads_as_the_value_it_spells_and_is_the_word_it_was_spoken_as() {
     let [span, count] = ["3s", "7"].map(|spoken| Argument::new(OsString::from(spoken)));
-    assert_eq!([span.read(), count.read()], [Some(Timeout::new(3)), None]);
+    assert_eq!([span.spelled(), count.spelled()], [Some(Timeout::new(3)), None]);
     assert_eq!([span.spelled::<u8>(), count.spelled::<u8>()], [None, Some(7)]);
-    assert_eq!(span, *"3s");
-    assert_ne!(span, *"7");
+    assert_eq!([span.word(), count.word()], [Some(Word::Three), None]);
     assert_eq!(span.to_string(), "3s");
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Word {
+    #[token("3s")]
+    Three,
 }
 
 #[test]
@@ -55,17 +62,19 @@ fn the_process_says_a_line_on_standard_output_as_it_goes() {
 #[test]
 fn the_process_reads_its_variables() {
     let variables = Process.variables();
-    assert_eq!(variables.spelled("PATH"), std::env::var("PATH").into_iter().next());
-    assert_eq!(variables.located("PATH"), std::env::var_os("PATH").map(Location::new));
-    assert_eq!(variables.spelled("CONSOLE_PORTS_SURELY_UNSET"), None);
+    let named = [Known::Home, Known::Pwd, Known::Path].map(|known| variables.located(known));
+    assert_eq!(named, ["HOME", "PWD", "PATH"].map(|name| std::env::var_os(name).map(Location::new)));
 }
 
 #[test]
-fn fake_variables_answer_from_their_pairs() {
-    let variables: Variables = [Variable::new(OsString::from("CI"), OsString::from("true"))].into_iter().collect();
-    assert_eq!(variables.located("CI"), Some(Location::from("true")));
-    assert_eq!(variables.located("HOME"), None);
-    assert_eq!(variables.spelled("CI"), Some(String::from("true")));
-    assert_eq!(variables.spelled("HOME"), None);
-    assert_eq!(variables.variables().spelled("CI"), Some(String::from("true")));
+fn fake_variables_answer_from_their_pairs_and_a_command_reads_them_as_its_assignments() {
+    let variables: Variables = [Variable::new(OsString::from("PWD"), OsString::from("7"))].into_iter().collect();
+    assert_eq!([Known::Pwd, Known::Home].map(|known| variables.located(known)), [Some(Location::from("7")), None]);
+    let numbered = |text: &str| -> Vec<Option<u8>> {
+        let acts = Act::read(text, Reach::Plain).into_iter().flatten();
+        let merged = acts.filter_map(|act| if let Act::Merged(merged) = act { Some(merged) } else { None });
+        merged.map(|pull| pull.numbered(&Assignments::from(&variables.variables()))).collect()
+    };
+    assert_eq!(numbered("gh pr merge $PWD"), [Some(7)]);
+    assert_eq!(numbered("gh pr merge $HOME"), [None]);
 }

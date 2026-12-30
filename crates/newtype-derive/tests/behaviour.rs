@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use json_ports::{Decode, Encode, Json, JsonFailure};
-use newtype::{Checked, Guarded, Newtype};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize};
+use newtype::Newtype;
+use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Parsed, Serialize};
 use proptest::arbitrary::Arbitrary as Generated;
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
@@ -23,15 +23,11 @@ struct Label {
 #[derive(Newtype, Arbitrary, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Wrapper<Wrapped>(Wrapped);
 
-#[derive(Newtype, Arbitrary, Serialize, CheckedDeserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Parsed, Arbitrary, Serialize, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 struct Said(String);
 
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
-#[newtype(checked, strategy = 0u128..1000)]
-struct Small(u128);
-
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Parsed, Arbitrary, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked, strategy = "[0-9a-f]{40}")]
 struct Digest(String);
 
@@ -112,27 +108,19 @@ struct Samples;
 #[derive(Debug)]
 struct Spelling;
 
-impl Checked for Said {
-    type Error = Refusal;
+impl FromStr for Said {
+    type Err = Refusal;
 
-    fn checked(text: &String) -> Result<&String, Refusal> {
-        text.chars().next().map(|_first| text).ok_or(Refusal)
+    fn from_str(text: &str) -> Result<Said, Refusal> {
+        text.chars().next().map(|_first| Said(text.to_owned())).ok_or(Refusal)
     }
 }
 
-impl Checked for Small {
-    type Error = Refusal;
+impl FromStr for Digest {
+    type Err = Refusal;
 
-    fn checked(number: &u128) -> Result<&u128, Refusal> {
-        Some(number).filter(|candidate| **candidate < 1000).ok_or(Refusal)
-    }
-}
-
-impl Checked for Digest {
-    type Error = Refusal;
-
-    fn checked(text: &String) -> Result<&String, Refusal> {
-        Some(text).filter(|candidate| candidate.len() == 40).ok_or(Refusal)
+    fn from_str(text: &str) -> Result<Digest, Refusal> {
+        Some(text).filter(|candidate| candidate.len() == 40).map(|kept| Digest(kept.to_owned())).ok_or(Refusal)
     }
 }
 
@@ -221,8 +209,6 @@ fn a_derived_newtype_wraps_the_value_it_is_given() {
     assert_eq!(Rounds::new(3), Rounds(3));
     assert_eq!(Label::new(String::from("said")), Label { text: String::from("said") });
     assert_eq!(Wrapper::new(7u16), Wrapper(7));
-    assert_eq!(Said::try_new(String::from("a")), Ok(Said(String::from("a"))));
-    assert_eq!(Said::try_new(String::new()), Err(Refusal));
 }
 
 #[test]
@@ -236,8 +222,8 @@ fn a_derived_serialize_and_deserialize_read_a_newtype_back_as_the_value_it_wraps
 }
 
 #[test]
-fn a_derived_checked_deserialize_reads_only_the_values_the_check_admits() {
-    let said = Said::try_new(String::from("a"));
+fn a_derived_parsed_type_deserializes_only_the_texts_its_own_parse_admits() {
+    let said = "a".parse::<Said>();
     let quoted = Written::new(String::from(r#""a""#));
     assert!(said.as_ref().map(Spelling::written).is_ok_and(|written| written.is_ok_and(|shown| shown == quoted)));
     assert!(Spelling::read::<Said>(Spelt::new(r#""a""#)).is_ok_and(|read| Ok(read) == said));
@@ -270,12 +256,10 @@ fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
-    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(|word| Said::checked(&word.0).is_ok()));
-    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| number.0 < 1000));
+    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(|word| word.0.parse::<Said>().is_ok()));
     let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.0.len() == 40));
     let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.0.is_multiple_of(2)));
     assert_eq!(said, Ok(true));
-    assert_eq!(small, Ok(true));
     assert_eq!(digest, Ok(true));
     assert_eq!(even, Ok(true));
 }

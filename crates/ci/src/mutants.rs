@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::fmt;
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code};
 use file_ports::Location;
-use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::Grammar;
+use github_ports::{Annotation, Level, Message, StepOutput};
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
 use machine::{Ended, FileOf, Refusal, Request, Spawn, State, Step};
 use machine_derive::Asking;
-use newtype::{Guarded, Newtype};
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
@@ -224,19 +224,20 @@ impl Mutants {
     }
 }
 
-impl Grammar for Mutants {
-    type Unread = JsonFailure;
+impl FromStr for Mutants {
+    type Err = JsonFailure;
 
-    fn parsed(text: &str) -> Result<Mutants, JsonFailure> {
+    fn from_str(text: &str) -> Result<Mutants, JsonFailure> {
         Json::first(text).unwrap_or_else(|| Ok(Vec::new())).map(Mutants)
     }
 }
 
-impl Grammar for Unselected {
-    type Unread = Infallible;
+impl FromStr for Unselected {
+    type Err = Infallible;
 
-    fn parsed(text: &str) -> Result<Unselected, Infallible> {
-        Ok(Unselected(Lines::of(text).into_iter().map(Mutant::new).collect()))
+    fn from_str(text: &str) -> Result<Unselected, Infallible> {
+        let lines = text.parse::<Lines<String>>()?;
+        Ok(Unselected(lines.into_iter().map(Mutant::new).collect()))
     }
 }
 
@@ -246,10 +247,10 @@ impl fmt::Display for Unselected {
     }
 }
 
-impl Grammar for Shards {
-    type Unread = Failure;
+impl FromStr for Shards {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Shards, Failure> {
+    fn from_str(text: &str) -> Result<Shards, Failure> {
         Json::read(text).map_err(Failure::Shards)
     }
 }
@@ -309,8 +310,8 @@ impl Shards {
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
         let indices: Vec<Count> = (0..self.0.len()).map(Count::new).collect();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
-        let value = OutputValue::try_new(listed).map_err(Failure::Unassigned)?;
-        let name = OutputName::try_new(String::from(Shards::OUTPUT)).map_err(Failure::Unassigned)?;
+        let value = listed.parse().map_err(Failure::Unassigned)?;
+        let name = Shards::OUTPUT.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
 }

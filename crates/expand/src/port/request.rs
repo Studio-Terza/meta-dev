@@ -174,7 +174,7 @@ impl Answering {
                 answer: quote! {
                     ::core::result::Result<
                         #read,
-                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar>::Unread>,
+                        ::dispatch_ports::Unanswered<<#read as ::core::str::FromStr>::Err>,
                     >
                 },
                 read: quote!(#printed.parsed::<#read>().map_err(::dispatch_ports::Unanswered::Unheard)),
@@ -182,8 +182,8 @@ impl Answering {
             Answering::Listed(read) => Answered {
                 answer: quote! {
                     ::core::result::Result<
-                        ::std::vec::Vec<<#read as ::json_ports::Listing>::Item>,
-                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Listing>::Unread>,
+                        ::std::vec::Vec<<#read as ::core::iter::IntoIterator>::Item>,
+                        ::dispatch_ports::Unanswered<<#read as ::core::str::FromStr>::Err>,
                     >
                 },
                 read: quote!(#printed.listed::<#read>().map_err(::dispatch_ports::Unanswered::Unheard)),

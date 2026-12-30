@@ -1,5 +1,5 @@
 invariants::ignored! {
     pub(super) enum Ignored {
-        BeyondRange => "an offset advanced past i64::MAX advances nothing",
+        BeyondRange => "an offset advanced past u32::MAX advances nothing",
     }
 }

@@ -21,7 +21,6 @@ constructors = [
     "struct Rounds(usize);",
     "struct Label { text: String }",
     "struct Wrapper<Wrapped>(Wrapped);",
-    "#[newtype(checked)] struct Said(String);",
     "struct Tupled(u8, u8);",
     "enum Kinds { One }",
 ]
@@ -40,7 +39,6 @@ generating = [
 ]
 formatting = ["struct Shown(u32);", "struct Tagged<Tag>(Tag);", "enum Kinds { One }"]
 deserializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
-checked_deserializing = ["#[newtype(checked)] struct Said(String);", "struct Unchecked(String);"]
 serializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
 storing = ["struct Rounds(usize);", "#[newtype(checked)] struct Said(String);", "enum Kinds { One }"]
 parsed = ["struct Port(u16);","struct Unwrapped { port: u16 }"]

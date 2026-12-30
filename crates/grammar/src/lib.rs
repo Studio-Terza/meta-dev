@@ -5,48 +5,60 @@ pub mod shell;
 mod unlexed;
 
 use std::str::FromStr;
+use std::vec;
 
 use invariants::Ignoring;
-pub use json_ports::{Grammar, Listing, Unread};
+pub use json_ports::{Grammar, Unread};
 use logos::Logos;
 
 use unlexed::Unlexed;
 
-#[derive(Debug)]
-pub struct Whole;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Whole<Token>(Vec<Token>);
 
-impl Whole {
+pub trait Spelt: FromStr {
     #[must_use]
-    pub(crate) fn opening<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Token> {
-        Token::lexer(text).next()?.ignoring(Unlexed::NotThisGrammar)
+    fn spelled(slice: &str) -> Option<Self> {
+        slice.parse::<Self>().ignoring(Unlexed::Refused)
+    }
+}
+
+impl<Named: FromStr> Spelt for Named {}
+
+impl<Token> Whole<Token> {
+    #[must_use]
+    pub fn lexed<'text>(text: &'text str) -> Option<Whole<Token>>
+    where
+        Token: Logos<'text, Source = str, Extras = ()>,
+    {
+        let tokens = Token::lexer(text).collect::<Result<Vec<Token>, Token::Error>>();
+        tokens.ignoring(Unlexed::NotThisGrammar).map(Whole)
     }
 
     #[must_use]
-    pub(crate) fn after<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<&'text str> {
-        let mut lexer = Token::lexer(text);
-        lexer.next()?.ignoring(Unlexed::NotThisGrammar).and_then(|_opening| text.get(lexer.span().end..))
+    pub fn known<'text>(text: &'text str) -> Whole<Token>
+    where
+        Token: Logos<'text, Source = str, Extras = ()>,
+    {
+        Whole(Token::lexer(text).filter_map(|lexed| lexed.ignoring(Unlexed::NotThisGrammar)).collect())
     }
 
     #[must_use]
-    pub fn tokens<'text, Token: Logos<'text, Source = str, Extras = ()>>(text: &'text str) -> Option<Vec<Token>> {
-        Token::lexer(text).collect::<Result<Vec<Token>, Token::Error>>().ignoring(Unlexed::NotThisGrammar)
+    pub fn exactly<const COUNT: usize>(self) -> Option<[Token; COUNT]> {
+        <[Token; COUNT]>::try_from(self.0).ignoring(Unlexed::OtherShape)
     }
 
     #[must_use]
-    pub fn exactly<'text, Token: Logos<'text, Source = str, Extras = ()>, const COUNT: usize>(
-        text: &'text str,
-    ) -> Option<[Token; COUNT]> {
-        <[Token; COUNT]>::try_from(Whole::tokens(text)?).ignoring(Unlexed::OtherShape)
+    pub fn only(self) -> Option<Token> {
+        self.exactly().map(|[token]| token)
     }
+}
 
-    pub fn known<'text, Token: Logos<'text, Source = str, Extras = ()>>(
-        text: &'text str,
-    ) -> impl Iterator<Item = Token> {
-        Token::lexer(text).filter_map(|lexed| lexed.ignoring(Unlexed::NotThisGrammar))
-    }
+impl<Token> IntoIterator for Whole<Token> {
+    type Item = Token;
+    type IntoIter = vec::IntoIter<Token>;
 
-    #[must_use]
-    pub fn spelled<Spelled: FromStr>(slice: &str) -> Option<Spelled> {
-        slice.parse::<Spelled>().ignoring(Unlexed::Refused)
+    fn into_iter(self) -> vec::IntoIter<Token> {
+        self.0.into_iter()
     }
 }

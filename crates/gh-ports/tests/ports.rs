@@ -11,7 +11,7 @@ use gh_ports::{
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
 use machine::Called;
-use newtype::{Guarded, Newtype};
+use newtype::Newtype;
 use timer_ports::Wall;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -48,7 +48,7 @@ impl Gh {
         Ok(Gh {
             repository: "Studio-Terza/meta-dev".parse()?,
             directory: Location::from("/w"),
-            now: Wall::read(NOW).ok_or(Unread::Absent("hour the requests are made"))?,
+            now: NOW.parse().map_err(|_untimed| Unread::Absent("hour the requests are made"))?,
         })
     }
 
@@ -99,8 +99,7 @@ struct Ended {
 
 #[test]
 fn a_check_name_is_one_or_more_letters_none_of_them_a_control_character() {
-    let named =
-        |text: &str| CheckName::try_new(text.to_owned()).map(|read| read.to_string()).map_err(|why| why.to_string());
+    let named = |text: &str| text.parse::<CheckName>().map(|read| read.to_string()).map_err(|why| why.to_string());
     let unnamed = Err(String::from("a check name is blank or holds a control character"));
     assert_eq!(named("mutants"), Ok(String::from("mutants")));
     assert_eq!(named("the whole workspace builds"), Ok(String::from("the whole workspace builds")));
@@ -266,7 +265,7 @@ fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_joins_what_each_mes
 fn the_head_of_main_is_the_oid_the_graph_named_or_nothing() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
-        let asking = MainHead::new(gh.repository.clone(), gh.directory.clone());
+        let asking = MainHead::new(gh.directory.clone());
         let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{HEAD}"}}}}}}}}}}"#);
         let absent = r#"{"data":{"repository":{"ref":null}}}"#;
         let head: Found = gh.heard(&asking, &found)?;
@@ -286,8 +285,7 @@ fn a_check_passes_under_its_own_name_when_it_is_green_or_was_skipped() {
         let printed = r#"[{"name":"ci","bucket":"pass"},{"name":"mutants","bucket":"fail"},{"name":"lint","bucket":"pending"},{"name":"fuzz","bucket":"skipping"},{"name":"seed","bucket":"cancel"}]"#;
         let checks: Vec<Check> = gh.heard(&asking, printed)?;
         let named = ["ci", "mutants", "lint", "fuzz", "seed", "absent"];
-        let every =
-            named.into_iter().map(|name| CheckName::try_new(name.to_owned())).collect::<Result<Vec<_>, Unnamed>>()?;
+        let every = named.into_iter().map(str::parse::<CheckName>).collect::<Result<Vec<_>, Unnamed>>()?;
         let passed: Vec<String> = every
             .iter()
             .filter(|name| checks.iter().any(|check| check.passed(name).is_some()))

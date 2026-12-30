@@ -5,8 +5,8 @@ use newtype_derive::{Arbitrary, Newtype};
 pub struct Heard(String);
 
 impl Heard {
-    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Unread> {
-        Held::parsed(&self.0)
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Err> {
+        self.0.parse()
     }
 
     pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {

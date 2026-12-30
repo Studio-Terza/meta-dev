@@ -13,16 +13,16 @@ mod session;
 mod wait;
 
 use console_ports::{Argument, Environment, Heard};
+use logos::Logos;
 use machine::{Answerer, Driven, Edge, Played, Tape};
-use newtype::{Enumerated, Guarded};
 use timer_ports::{Timeout, Wall};
 
 use super::Ground;
 use super::persistence::Persistence;
+use crate::Outcome;
 use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use crate::{HookEvent, Outcome};
 pub use config::Config;
 use design_messages::Day;
 pub use emit::{Filing, Seizing};
@@ -32,14 +32,12 @@ pub use harness::{Harness, Outputs};
 use hook::Hooked;
 pub use hook::answers::Unread;
 use ingest::{Ingest, Told};
-use invariants::Ignoring;
 use ledger::Spending;
 pub use ledger::{Ledger, Spent};
 use memory::Remember;
 use planting::Rooting;
 use recall::Recall;
 
-use super::ignored::Ignored;
 use claude_ports::Opened;
 use reconciling::Reconciling;
 pub use reconciling::Site;
@@ -63,64 +61,63 @@ pub enum Command {
     Version,
 }
 
-#[derive(strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
-    #[strum(serialize = "ingest")]
+    #[token("ingest")]
     Ingest,
-    #[strum(serialize = "ledger")]
+    #[token("ledger")]
     Ledger,
-    #[strum(serialize = "--day")]
+    #[token("--day")]
     Day,
-    #[strum(serialize = "recall")]
+    #[token("recall")]
     Recall,
-    #[strum(serialize = "--check")]
+    #[token("--check")]
     Check,
-    #[strum(serialize = "--measured")]
+    #[token("--measured")]
     Measured,
-    #[strum(serialize = "tree")]
+    #[token("tree")]
     Tree,
-    #[strum(serialize = "memory")]
+    #[token("memory")]
     Memory,
-    #[strum(serialize = "hook")]
+    #[token("hook")]
     Hook,
-    #[strum(serialize = "findings")]
+    #[token("findings")]
     Findings,
-    #[strum(serialize = "wait")]
+    #[token("wait")]
     Wait,
-    #[strum(serialize = "session")]
+    #[token("session")]
     Session,
-    #[strum(serialize = "--brief")]
+    #[token("--brief")]
     Brief,
-    #[strum(serialize = "--fresh")]
+    #[token("--fresh")]
     Fresh,
-    #[strum(serialize = "--resume")]
+    #[token("--resume")]
     Resume,
-    #[strum(serialize = "reconcile")]
+    #[token("reconcile")]
     Reconcile,
-    #[strum(serialize = "version")]
+    #[token("version")]
     Version,
-    #[strum(serialize = "--dry-run")]
+    #[token("--dry-run")]
     DryRun,
-    #[strum(serialize = "--install")]
+    #[token("--install")]
     Install,
-    #[strum(serialize = "--until")]
+    #[token("--until")]
     Until,
-    #[strum(serialize = "--for")]
+    #[token("--for")]
     For,
-    #[strum(serialize = "--log")]
+    #[token("--log")]
     Log,
 }
 
 impl Command {
     pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
-        let heard: Vec<Option<Word>> = words.iter().map(Word::heard).collect();
+        let heard: Vec<Option<Word>> = words.iter().map(Argument::word).collect();
         match (heard.as_slice(), words) {
             ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
             ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
             ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
-                let dated = day.spelled().and_then(|text: String| Day::try_new(text).ignoring(Ignored::Undated));
-                dated.map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
+                day.spelled::<Day>().map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
@@ -135,10 +132,10 @@ impl Command {
                 at.spelled::<Wall>().map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                span.read::<Timeout>().map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
+                span.spelled::<Timeout>().map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
             }
             ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
-                let watched = span.read::<Timeout>().map(|bound| Growing::new(bound, Location::from(log)));
+                let watched = span.spelled::<Timeout>().map(|bound| Growing::new(bound, Location::from(log)));
                 watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
             }
             (
@@ -147,8 +144,7 @@ impl Command {
             ) => {
                 let appended = Location::from(brief);
                 let opened = Word::opened(*opening, session);
-                let text = said.spelled().and_then(|spoken: String| Body::try_new(spoken).ignoring(Ignored::Unspoken));
-                let spoken = span.read::<Timeout>().zip(opened).zip(text);
+                let spoken = span.spelled::<Timeout>().zip(opened).zip(said.spelled::<Body>());
                 let spawning = spoken.map(|((cap, how), told)| Spawning::new(cap, appended, how, told));
                 spawning.map(Command::Session).ok_or(Failure::Usage)
             }
@@ -209,12 +205,8 @@ impl Command {
 }
 
 impl Word {
-    fn heard(spoken: &Argument) -> Option<Word> {
-        Word::VARIANTS.iter().find(|known| *spoken == *<&str>::from(**known)).copied()
-    }
-
     fn opened(opening: Word, session: &Argument) -> Option<Opened> {
-        let named = session.spelled().and_then(|text: String| SessionId::try_new(text).ignoring(Ignored::Unspoken))?;
+        let named = session.spelled::<SessionId>()?;
         match opening {
             Word::Fresh => Some(Opened::Fresh(named)),
             Word::Resume => Some(Opened::Resumed(named)),
@@ -244,10 +236,6 @@ impl Word {
 
 impl Hooked {
     fn named(event: &Argument) -> Result<Hooked, Failure> {
-        HookEvent::VARIANTS
-            .iter()
-            .find(|known| *event == *<&str>::from(**known))
-            .map(|known| Hooked::On(*known))
-            .ok_or(Failure::Usage)
+        event.word().map(Hooked::On).ok_or(Failure::Usage)
     }
 }

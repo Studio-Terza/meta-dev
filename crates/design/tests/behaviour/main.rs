@@ -258,7 +258,7 @@ impl Story {
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
-    let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
+    let home = Home { at: START.parse()? };
     let shown = Story::all()?.iter().map(|story| Ok(story.shown(&home)?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
 }

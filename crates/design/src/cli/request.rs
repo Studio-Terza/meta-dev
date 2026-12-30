@@ -14,7 +14,7 @@ mod words;
 
 use console_ports::{Argument, Environment, Heard, Variables};
 use file_ports::Location;
-use grammar::Grammar;
+use logos::Logos;
 use machine::{Answerer, Tape};
 
 use super::built::Built;
@@ -48,10 +48,11 @@ struct Words {
     flagged: Option<Location>,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "kebab-case", prefix = "--")]
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
+    #[token("--workspace")]
     Workspace,
+    #[token("--harness")]
     Harness,
 }
 
@@ -64,7 +65,7 @@ impl Request {
     }
 
     pub fn ground(&self, variables: Variables) -> Result<Ground, Failure> {
-        let config = Config::parsed(Config::WRITTEN).map_err(Failure::Unconfigured)?;
+        let config = Config::WRITTEN.parse().map_err(Failure::Unconfigured)?;
         Ground::new(variables, config, self.workspace.as_ref(), self.harness.as_ref())
     }
 
@@ -85,7 +86,7 @@ impl Request {
 
 impl Words {
     fn heard(given: &[Argument], flag: Flag) -> Result<Words, Failure> {
-        let found = given.iter().position(|word| *word == *<&str>::from(flag));
+        let found = given.iter().position(|word| word.word() == Some(flag));
         found.map_or(Ok(Words { spoken: given.to_vec(), flagged: None }), |at| {
             let (before, after) = given.split_at(at);
             match after {

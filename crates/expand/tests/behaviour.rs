@@ -4,9 +4,7 @@ use expand::Expansion;
 use expand::asking::Asking;
 use expand::edge::Edge;
 use expand::machine::Keyed;
-use expand::newtype::{
-    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Storing,
-};
+use expand::newtype::{Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Storing};
 use expand::patch::Patch;
 use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
@@ -41,7 +39,6 @@ struct Derived {
     generating: Vec<String>,
     formatting: Vec<String>,
     deserializing: Vec<String>,
-    checked_deserializing: Vec<String>,
     serializing: Vec<String>,
     storing: Vec<String>,
     parsed: Vec<String>,
@@ -99,12 +96,6 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.generating.iter().map(|item| expanded("generating", item, Generating::derived)))
         .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Formatting::derived)))
         .chain(derived.deserializing.iter().map(|item| expanded("deserializing", item, Deserializing::derived)))
-        .chain(
-            derived
-                .checked_deserializing
-                .iter()
-                .map(|item| expanded("checked-deserializing", item, CheckedDeserializing::derived)),
-        )
         .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Serializing::derived)))
         .chain(derived.storing.iter().map(|item| expanded("storing", item, Storing::derived)))
         .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Parsed::derived)))

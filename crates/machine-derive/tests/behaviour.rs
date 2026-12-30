@@ -134,7 +134,7 @@ impl Said {
     const START: &'static str = "2026-12-12T00:00:00Z";
 
     fn at() -> Option<Wall> {
-        Wall::read(Said::START)
+        Said::START.parse::<Wall>().into_iter().next()
     }
 
     fn reading() -> Reading {

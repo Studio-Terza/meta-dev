@@ -1,5 +1,6 @@
+use std::str::FromStr;
+
 use file_ports::Location;
-use grammar::Grammar;
 use json_derive::Foreign;
 use json_ports::{Json, JsonFailure};
 use machine::FileOf;
@@ -59,10 +60,10 @@ enum Summary {
     Timeout,
 }
 
-impl Grammar for Outcomes {
-    type Unread = JsonFailure;
+impl FromStr for Outcomes {
+    type Err = JsonFailure;
 
-    fn parsed(text: &str) -> Result<Outcomes, JsonFailure> {
+    fn from_str(text: &str) -> Result<Outcomes, JsonFailure> {
         Json::read(text)
     }
 }

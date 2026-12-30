@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
+use std::str::FromStr;
 
 use file_ports::{FileFailure, Location, Text};
-use grammar::{Grammar, Whole};
+use grammar::Whole;
 use json_derive::Foreign;
 use logos::Logos;
 use newtype::Newtype;
@@ -27,9 +28,9 @@ struct Statements(BTreeSet<Sql>);
 #[derive(Logos, Debug)]
 #[logos(skip "[^#]+")]
 enum Written {
-    #[regex(r##"#\[statement\([ \n]*"[^"\\]*""##, |plain| Whole::exactly(plain.slice()))]
-    #[regex(r###"#\[statement\([ \n]*r#"([^"]|"[^#])*"#"###, |raw| Whole::exactly(raw.slice()))]
-    Statement([Literal; 1]),
+    #[regex(r##"#\[statement\([ \n]*"[^"\\]*""##, |plain| Whole::lexed(plain.slice()).and_then(Whole::only))]
+    #[regex(r###"#\[statement\([ \n]*r#"([^"]|"[^#])*"#"###, |raw| Whole::lexed(raw.slice()).and_then(Whole::only))]
+    Statement(Literal),
 }
 
 #[derive(Logos, Debug)]
@@ -42,11 +43,11 @@ enum Literal {
     Quoted(Sql),
 }
 
-impl Grammar for Statements {
-    type Unread = Infallible;
+impl FromStr for Statements {
+    type Err = Infallible;
 
-    fn parsed(source: &str) -> Result<Statements, Infallible> {
-        let written = Whole::known(source).map(|Written::Statement([Literal::Quoted(sql)])| sql);
+    fn from_str(source: &str) -> Result<Statements, Infallible> {
+        let written = Whole::known(source).into_iter().map(|Written::Statement(Literal::Quoted(sql))| sql);
         Ok(Statements(written.collect()))
     }
 }

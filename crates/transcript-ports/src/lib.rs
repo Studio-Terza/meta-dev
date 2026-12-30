@@ -26,7 +26,7 @@ pub use agent_id::AgentId;
 pub use authorship::Authorship;
 pub use blank::Blank;
 pub use body::{Body, Malformed};
-pub use cursor::{Cursor, Negative};
+pub use cursor::Cursor;
 pub use ended::EndedTasks;
 pub use fed::{Fed, Stop};
 pub use instant::Instant;
@@ -40,8 +40,7 @@ pub use record::Record;
 pub use session_id::SessionId;
 pub use skipped::Skipped;
 pub use step::{
-    Call, MessageId, ModelName, Opening, Overdrawn, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage,
-    WorkingDirectory,
+    Call, MessageId, ModelName, Opening, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory,
 };
 pub use task_id::{TaskFile, TaskId};
 pub use turn::Turn;

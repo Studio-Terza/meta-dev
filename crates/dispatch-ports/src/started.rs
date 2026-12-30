@@ -1,8 +1,8 @@
 use std::fmt;
 use std::num::{NonZeroU32, ParseIntError};
+use std::str::FromStr;
 
 use json_derive::Foreign;
-use json_ports::Grammar;
 use newtype::Newtype;
 use newtype_derive::{Display, Newtype, Serialize};
 
@@ -20,10 +20,10 @@ impl fmt::Display for Started {
     }
 }
 
-impl Grammar for Started {
-    type Unread = ParseIntError;
+impl FromStr for Started {
+    type Err = ParseIntError;
 
-    fn parsed(printed: &str) -> Result<Started, ParseIntError> {
+    fn from_str(printed: &str) -> Result<Started, ParseIntError> {
         printed.parse().map(|pid| Started { pid: Pid::new(pid) })
     }
 }

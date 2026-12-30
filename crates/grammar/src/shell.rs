@@ -7,9 +7,11 @@ use std::fmt;
 use std::str::FromStr;
 
 use file_ports::Location;
+use logos::Logos;
 use pipeline::{Stepping, Walk};
 
-use crate::Whole;
+use crate::Spelt;
+use spelled::Spelled;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -60,15 +62,29 @@ pub enum Editor {
     Sed,
 }
 
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Interpreter {
+    #[regex(r"([^/\x00]*/)*python")]
     Python,
+    #[regex(r"([^/\x00]*/)*python3")]
     Python3,
+    #[regex(r"([^/\x00]*/)*node")]
     Node,
+    #[regex(r"([^/\x00]*/)*ruby")]
     Ruby,
+    #[regex(r"([^/\x00]*/)*perl")]
     Perl,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Assigned {
+    name: String,
+    parts: Vec<Part>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Assignments(Vec<Assigned>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
@@ -157,13 +173,13 @@ impl Act {
 
 impl Ran {
     #[must_use]
-    pub fn program<Program: FromStr>(&self) -> Option<Program> {
-        Whole::spelled(&self.program)
+    pub fn program<Program: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Program> {
+        Program::of(&self.program)
     }
 
     #[must_use]
-    pub fn verb<Verb: FromStr>(&self) -> Option<Verb> {
-        Whole::spelled(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Whole::spelled(verb)))
+    pub fn verb<Verb: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Verb> {
+        Verb::of(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Verb::of(verb)))
     }
 
     #[must_use]
@@ -181,13 +197,26 @@ impl fmt::Display for Ran {
 
 impl Merged {
     #[must_use]
-    pub fn numbered<Number: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Number> {
-        Whole::spelled(&self.pull.as_ref()?.resolved::<String>(variable)?)
+    pub fn numbered<Number: FromStr>(&self, known: &Assignments) -> Option<Number> {
+        Number::spelled(&self.pull.as_ref()?.resolved::<String>(known)?)
     }
 
     #[must_use]
-    pub fn housed<Repository: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Repository> {
-        Whole::spelled(&self.repository.as_ref()?.resolved::<String>(variable)?)
+    pub fn housed<Repository: FromStr>(&self, known: &Assignments) -> Option<Repository> {
+        Repository::spelled(&self.repository.as_ref()?.resolved::<String>(known)?)
+    }
+}
+
+impl Assigned {
+    #[must_use]
+    pub fn new(name: String, value: String) -> Assigned {
+        Assigned { name, parts: vec![Part::Text(value)] }
+    }
+}
+
+impl FromIterator<Assigned> for Assignments {
+    fn from_iter<Given: IntoIterator<Item = Assigned>>(given: Given) -> Assignments {
+        Assignments(given.into_iter().collect())
     }
 }
 
@@ -199,13 +228,25 @@ impl fmt::Display for Unreadable {
 
 impl Target {
     #[must_use]
-    pub fn resolved<Held: From<String>>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Held> {
-        let known = self.parts.iter().map(|part| match part {
-            Part::Text(text) => Some(text.clone()),
-            Part::Variable(name) => variable(name),
-            Part::Opaque => None,
+    pub fn resolved<Held: From<String>>(&self, known: &Assignments) -> Option<Held> {
+        let parts = Target::substituted(&self.parts, &known.0);
+        let texts = parts.into_iter().map(|part| match part {
+            Part::Text(text) => Some(text),
+            Part::Variable(_) | Part::Opaque => None,
         });
-        known.collect::<Option<String>>().map(Held::from)
+        texts.collect::<Option<String>>().map(Held::from)
+    }
+
+    fn substituted(parts: &[Part], assigned: &[Assigned]) -> Vec<Part> {
+        let substitute = |part: &Part| match part {
+            Part::Variable(name) => assigned
+                .iter()
+                .rev()
+                .find(|earlier| earlier.name == *name)
+                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
+            Part::Text(_) | Part::Opaque => vec![part.clone()],
+        };
+        parts.iter().flat_map(substitute).collect()
     }
 }
 

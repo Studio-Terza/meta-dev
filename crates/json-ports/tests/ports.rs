@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use json_ports::{
-    Fields, Foreign, Grammar, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch, Unread,
-};
+use json_ports::{Fields, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {
@@ -16,23 +14,8 @@ struct Loose {
     line: Option<Line>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct Numbered(u32);
-
 impl Provenance for Line {
     type Origin = Ours;
-}
-
-impl Provenance for Numbered {
-    type Origin = Foreign;
-}
-
-impl Grammar for Numbered {
-    type Unread = Unread;
-
-    fn parsed(text: &str) -> Result<Numbered, Unread> {
-        text.parse().map(Numbered).map_err(|_unnumbered| Unread)
-    }
 }
 
 impl Line {
@@ -117,13 +100,6 @@ fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not()
     assert_eq!(read(&format!(r#"{{"line":{}}}"#, Line::WRITTEN)), Ok(Loose { line: Some(Line::said()) }));
     assert_eq!(read(r#"{"line":[1, 2]}"#), Ok(Loose { line: None }));
     assert_eq!(read("{}"), Ok(Loose { line: None }));
-}
-
-#[test]
-fn a_grammar_reads_the_text_it_knows_and_nothing_from_text_it_does_not() {
-    assert_eq!(Numbered::read("7"), Some(Numbered(7)));
-    assert_eq!(Numbered::read("seven"), None);
-    assert_eq!(Numbered::parsed("seven"), Err(Unread));
 }
 
 #[test]

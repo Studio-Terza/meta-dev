@@ -1,7 +1,9 @@
+use std::str::FromStr;
+
 use console_ports::Shown;
 use file_ports::{Bytes, FileFailure, Files, Location};
 use json_derive::{Foreign, Ours};
-use json_ports::{Grammar, Json, JsonFailure};
+use json_ports::{Json, JsonFailure};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 #[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
@@ -42,10 +44,10 @@ impl Record {
     }
 }
 
-impl Grammar for Records {
-    type Unread = JsonFailure;
+impl FromStr for Records {
+    type Err = JsonFailure;
 
-    fn parsed(text: &str) -> Result<Records, JsonFailure> {
+    fn from_str(text: &str) -> Result<Records, JsonFailure> {
         let marked = text.match_indices(Record::MARK).filter_map(|(at, mark)| text.get(at + mark.len()..));
         Ok(Records(marked.filter_map(Json::first::<Record>).collect::<Result<_, _>>()?))
     }

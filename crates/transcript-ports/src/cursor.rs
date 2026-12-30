@@ -1,4 +1,4 @@
 mod boundary;
 mod ignored;
 
-pub use boundary::{Cursor, Negative};
+pub use boundary::Cursor;

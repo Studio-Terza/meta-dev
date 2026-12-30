@@ -7,7 +7,7 @@ use std::thread;
 
 use file_ports::{Location, Placed};
 use invariants::Ignoring;
-use json_ports::{Decode, Format, Grammar, Listing};
+use json_ports::{Decode, Format, Grammar};
 use newtype_derive::{Deserialize, Display, Newtype};
 use port_derive::{Ask, Op};
 use timer_ports::{Deadline, Timeout, Wall};
@@ -127,12 +127,12 @@ impl Fan {
 }
 
 impl Printed {
-    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Unread> {
-        Held::parsed(&self.0)
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Err> {
+        self.0.parse()
     }
 
-    pub fn listed<Held: Listing>(&self) -> Result<Vec<Held::Item>, Held::Unread> {
-        Held::listed(&self.0)
+    pub fn listed<Held: Grammar + IntoIterator>(&self) -> Result<Vec<Held::Item>, Held::Err> {
+        self.parsed::<Held>().map(|held| held.into_iter().collect())
     }
 
     pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {

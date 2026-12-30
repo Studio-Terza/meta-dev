@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use grammar::Grammar;
+use grammar::Spelt;
 use json_ports::Json;
 use newtype::Newtype;
 use pipeline::Measure;
@@ -32,7 +32,7 @@ test_failure::round_trips! {
 
 #[test]
 fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
-    let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(Wall::read);
+    let read = ["2026-12-01T18:00:00Z", "2026-12-01T19:30:00.5+01:30", "18:00", ""].map(Wall::spelled);
     assert_eq!(
         read.map(|wall| wall.map(|at| at.to_string())),
         [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00.500Z".to_owned()), None, None]
@@ -47,9 +47,9 @@ fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
 fn a_timeout_reads_as_counts_of_hours_minutes_and_seconds_that_add() {
     let texts = ["90s", "45m", "2h", "1h30m", "0s", "4294967295s"];
     let seconds = [90, 2_700, 7_200, 5_400, 0, u32::MAX];
-    assert_eq!(texts.map(Timeout::read), seconds.map(|read| Some(Timeout::new(read))));
+    assert_eq!(texts.map(Timeout::spelled), seconds.map(|read| Some(Timeout::new(read))));
     let unread = ["5", "m", "1d", "", "4294967296s", "4294967295h", "4294967295s1s", "1h 5m"];
-    assert_eq!(unread.map(Timeout::read), [None; 8]);
+    assert_eq!(unread.map(Timeout::spelled), [None; 8]);
 }
 
 #[test]

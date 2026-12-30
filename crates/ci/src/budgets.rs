@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
-use grammar::Grammar;
 use grammar::lines::Lines;
 use json_derive::Foreign;
 use json_ports::Json;
@@ -68,11 +68,12 @@ impl Timings {
     const CLOSING: &'static str = "];";
 }
 
-impl Grammar for Timings {
-    type Unread = Failure;
+impl FromStr for Timings {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Timings, Failure> {
-        let data: Vec<String> = Lines::of(text)
+    fn from_str(text: &str) -> Result<Timings, Failure> {
+        let Ok(lines) = text.parse::<Lines<String>>();
+        let data: Vec<String> = lines
             .into_iter()
             .skip_while(|line| line != Timings::OPENING)
             .skip(1)

@@ -60,6 +60,18 @@ impl Column for String {
     }
 }
 
+impl Column for u32 {
+    type Raw = i64;
+
+    fn argument(&self) -> Argument {
+        Argument::Integer(i64::from(*self))
+    }
+
+    fn from_raw(raw: i64) -> Result<u32, ColumnFailure> {
+        u32::try_from(raw).map_err(ColumnFailure::Unfit)
+    }
+}
+
 impl Column for NonZeroU32 {
     type Raw = i64;
 

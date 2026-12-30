@@ -13,8 +13,8 @@ impl Text {
         Text(text)
     }
 
-    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Unread> {
-        Held::parsed(&self.0)
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Err> {
+        self.0.parse()
     }
 
     pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {

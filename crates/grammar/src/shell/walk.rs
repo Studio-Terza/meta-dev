@@ -5,11 +5,11 @@ use pipeline::{Frontier, Measure, Stepping, Walked};
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{
-    Argued, Branching, Flag, Flagged, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
+    Argued, Branching, Dashed, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelled, Spelling,
 };
 use super::{
-    Act, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged, Part, Ran, Reach,
-    Simple, Target, Unreadable, Word,
+    Act, Assigned, Assignments, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged,
+    Part, Ran, Reach, Simple, Target, Unreadable, Word,
 };
 use crate::Whole;
 
@@ -17,12 +17,6 @@ use crate::Whole;
 enum Depth {
     Top,
     Nested,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Assigned {
-    name: String,
-    parts: Vec<Part>,
 }
 
 #[derive(Debug)]
@@ -158,13 +152,17 @@ impl Ran {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
         let (head, rest) = run.split_first()?;
-        let named =
-            Target::of(head, assigned).resolved::<String>(|_unassigned| None).unwrap_or_else(|| head.text.clone());
-        let program = Pathed::base(&named).unwrap_or(&named).to_owned();
+        let known = Target::of(head, assigned).resolved::<String>(&Assignments::default());
+        let named = known.unwrap_or_else(|| head.text.clone());
+        let pieces = Whole::<Pathed<'_>>::lexed(&named).map(Vec::from_iter);
+        let program = match pieces.as_deref() {
+            Some([Pathed::Directory, .., Pathed::Base(base)]) => (*base).to_owned(),
+            Some([..]) | None => named.clone(),
+        };
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
         let spoken = Found::unflagged::<Speaking>(&arguments)
             .iter()
-            .filter(|word| Flag::of(&word.text).is_none())
+            .filter(|word| Dashed::of(&word.text).is_none())
             .take(2)
             .map(|word| word.text.clone())
             .collect();
@@ -174,22 +172,14 @@ impl Ran {
 
 impl Target {
     fn of(word: &Word, assigned: &[Assigned]) -> Target {
-        let substituted = |part: &Part| match part {
-            Part::Variable(name) => assigned
-                .iter()
-                .rev()
-                .find(|earlier| earlier.name == *name)
-                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
-            Part::Text(_) | Part::Opaque => vec![part.clone()],
-        };
-        Target { text: word.text.clone(), parts: word.parts.iter().flat_map(substituted).collect() }
+        Target { text: word.text.clone(), parts: Target::substituted(&word.parts, assigned) }
     }
 
     fn joined(self) -> Option<Target> {
-        let text = Whole::after::<Joined>(&self.text)?;
+        let Joined::Repository(text) = Joined::of(&self.text)?;
         let (first, later) = self.parts.split_first()?;
-        let kept = match first {
-            Part::Text(written) => Whole::after::<Joined>(written),
+        let Joined::Repository(kept) = match first {
+            Part::Text(written) => Joined::of(written),
             Part::Variable(_) | Part::Opaque => None,
         }?;
         let parts = iter::once(Part::Text(kept.to_owned())).chain(later.iter().cloned()).collect();
@@ -251,8 +241,7 @@ impl Assigned {
             Part::Text(text) => Some(text),
             Part::Variable(_) | Part::Opaque => None,
         }?;
-        let Assigning::Name(name) = Whole::opening(text)?;
-        let written = Whole::after::<Assigning<'_>>(text)?;
+        let [Assigning::Name(name), Assigning::Value(written)] = Whole::lexed(text)?.exactly()? else { return None };
         let head = Some(written).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
         let value = Word { parts: head.into_iter().chain(rest.iter().cloned()).collect(), ..Word::default() };
         Some(Assigned { name: name.to_owned(), parts: Target::of(&value, earlier).parts })
@@ -435,6 +424,6 @@ impl Found {
     fn paths<'words, 'word>(
         arguments: &'words [&'word Word],
     ) -> impl Iterator<Item = &'word Word> + use<'words, 'word> {
-        arguments.iter().copied().filter(|word| Flag::of(&word.text).is_none())
+        arguments.iter().copied().filter(|word| Dashed::of(&word.text).is_none())
     }
 }

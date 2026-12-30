@@ -6,7 +6,7 @@ use std::convert::Infallible;
 use std::fmt;
 use std::str::FromStr;
 
-use grammar::{Grammar, Whole};
+use grammar::{Spelt, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::Parsed;
@@ -33,7 +33,7 @@ enum Delivery {
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
-    #[regex("[Ss]pec: [^\n]+", |line| Whole::known::<Word>(line.slice()).collect::<Cites>(), priority = 10, allow_greedy = true)]
+    #[regex("[Ss]pec: [^\n]+", |line| Whole::<Word>::known(line.slice()).into_iter().collect::<Cites>(), priority = 10, allow_greedy = true)]
     Spec(Cites),
     #[regex("[^\n]+", allow_greedy = true)]
     Other,
@@ -42,7 +42,7 @@ enum Line {
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "[, ]+")]
 enum Word {
-    #[regex("[a-z0-9-]+#D[0-9]+", |word| Whole::spelled(word.slice()))]
+    #[regex("[a-z0-9-]+#D[0-9]+", |word| Detail::spelled(word.slice()))]
     Detail(Detail),
     #[token("(part)")]
     Part,
@@ -58,19 +58,11 @@ impl Cites {
     }
 }
 
-impl Grammar for Cites {
-    type Unread = Infallible;
-
-    fn parsed(text: &str) -> Result<Cites, Infallible> {
-        text.parse()
-    }
-}
-
 impl FromStr for Cites {
     type Err = Infallible;
 
     fn from_str(text: &str) -> Result<Cites, Infallible> {
-        let lines = Whole::known(text).filter_map(|line| match line {
+        let lines = Whole::known(text).into_iter().filter_map(|line| match line {
             Line::Spec(cites) => Some(cites),
             Line::Other => None,
         });

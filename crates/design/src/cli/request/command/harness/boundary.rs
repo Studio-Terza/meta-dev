@@ -1,8 +1,9 @@
 use design_messages::Overran;
 use file_ports::{Location, Naming, Size, Text};
+use grammar::Spelt;
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
-use newtype::{Guarded, Newtype};
+use newtype::Newtype;
 use pipeline::Measure;
 use std::collections::BTreeSet;
 use timer_ports::{Due, Timeout};
@@ -147,8 +148,7 @@ impl Runner {
 impl Output {
     fn listed(path: Location) -> Option<Output> {
         let runner = Runner::spawned(&path)?;
-        let name =
-            path.name(Naming::Stem).and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
+        let name = path.name(Naming::Stem).and_then(Body::spelled)?;
         Some(Output { runner, path, name })
     }
 }
@@ -192,7 +192,7 @@ impl Task {
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        name.read::<TaskFile>()?.stopped(&self.0).map(|_stopped| Ended)
+        TaskFile::spelled(&name.to_string())?.stopped(&self.0).map(|_stopped| Ended)
     }
 }
 

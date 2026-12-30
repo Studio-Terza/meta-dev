@@ -11,6 +11,7 @@ use dispatch_ports::Call;
 use file_ports::{Bytes, FileFailure, Files, Location, Text};
 use git_ports::Homed;
 use invariants::Ignoring;
+use logos::Logos;
 use port_core::{Port, Serve};
 use syntax::{Half, Holding, Judged, Shown};
 
@@ -24,6 +25,20 @@ pub use syntax::Verdict;
 enum Recording {
     Checked,
     Recorded,
+}
+
+#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+enum Word {
+    #[token("lint")]
+    Lint,
+    #[token("--timings")]
+    Timings,
+    #[token("--record-queries")]
+    Record,
+    #[token("--smells")]
+    Smells,
+    #[token("--smells=test")]
+    Sealed,
 }
 
 #[derive(Debug)]
@@ -66,36 +81,32 @@ impl Gathered {
 }
 
 impl Lint {
-    const LINT: &'static str = "lint";
-    const TIMINGS: &'static str = "--timings";
-    const RECORD: &'static str = "--record-queries";
-    const SMELLS: &'static str = "--smells";
-    const SEALED: &'static str = "--smells=test";
     const CURRENT: &'static str = ".";
 
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if *first == *Lint::LINT => Some(Lint::from_args(rest)),
+            [first, rest @ ..] if first.word() == Some(Word::Lint) => Some(Lint::from_args(rest)),
             [..] => None,
         }
     }
 
     #[must_use]
     pub fn from_args(given: &[Argument]) -> Lint {
-        let flags = [
-            (Lint::TIMINGS, Shown::Timings),
-            (Lint::SMELLS, Shown::Smells(Half::Tune)),
-            (Lint::SEALED, Shown::Smells(Half::Test)),
-        ];
-        let flag = |argument: &Argument| flags.iter().find(|(word, _)| *argument == **word).map(|(_, shown)| *shown);
-        let recorded = |argument: &Argument| (*argument == *Lint::RECORD).then_some(Recording::Recorded);
-        let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
-        let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
+        let words: Vec<Option<Word>> = given.iter().map(Argument::word).collect();
+        let asked = words.iter().find_map(|word| match word {
+            Some(Word::Timings) => Some(Shown::Timings),
+            Some(Word::Smells) => Some(Shown::Smells(Half::Tune)),
+            Some(Word::Sealed) => Some(Shown::Smells(Half::Test)),
+            Some(Word::Lint | Word::Record) | None => None,
+        });
+        let shown = asked.unwrap_or(Shown::Gate);
+        let recording = if words.contains(&Some(Word::Record)) { Recording::Recorded } else { Recording::Checked };
         let named: Vec<Location> = given
             .iter()
-            .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
-            .map(Location::from)
+            .zip(words)
+            .filter(|(_argument, word)| matches!(word, Some(Word::Lint) | None))
+            .map(|(argument, _word)| Location::from(argument))
             .collect();
         let roots = match named.first() {
             Some(_) => named,

@@ -1,16 +1,16 @@
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Display, Newtype};
+use std::str::FromStr;
+
+use newtype_derive::{Display, Parsed};
 
 use crate::blank::Blank;
 
-#[derive(Newtype, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Display, Clone, Debug, PartialEq, Eq)]
 pub struct AgentId(String);
 
-impl Checked for AgentId {
-    type Error = Blank;
+impl FromStr for AgentId {
+    type Err = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn from_str(text: &str) -> Result<AgentId, Blank> {
+        text.chars().next().map(|_first| AgentId(text.to_owned())).ok_or(Blank)
     }
 }

@@ -1,5 +1,5 @@
 use expand::Expansion;
-use expand::newtype::{CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing};
+use expand::newtype::{Constructors, Deserializing, Formatting, Generating, Parsed, Serializing};
 use proc_macro::TokenStream;
 
 #[proc_macro_derive(Newtype, attributes(newtype))]
@@ -20,11 +20,6 @@ pub fn derive_display(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Deserialize, attributes(newtype))]
 pub fn derive_deserialize(input: TokenStream) -> TokenStream {
     Deserializing::derived(input.into()).into()
-}
-
-#[proc_macro_derive(CheckedDeserialize, attributes(newtype))]
-pub fn derive_checked_deserialize(input: TokenStream) -> TokenStream {
-    CheckedDeserializing::derived(input.into()).into()
 }
 
 #[proc_macro_derive(Serialize, attributes(newtype))]

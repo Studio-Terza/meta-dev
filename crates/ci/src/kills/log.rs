@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::str::FromStr;
 
-use grammar::{Grammar, Unread, Whole};
+use grammar::{Spelt, Unread, Whole};
 use json_derive::{Foreign, Ours};
 use logos::Logos;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -44,13 +44,13 @@ pub(crate) struct Log {
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Logged {
-    #[regex(r" *Running `[^` \n]+`", |line| Whole::spelled(line.slice()))]
+    #[regex(r" *Running `[^` \n]+`", |line| Binary::spelled(line.slice()))]
     Running(Binary),
-    #[regex(r"test [^ \n]+ \.\.\. (ok|ignored,?( [^\n]*)?)", |line| Whole::spelled(line.slice()), allow_greedy = true)]
+    #[regex(r"test [^ \n]+ \.\.\. (ok|ignored,?( [^\n]*)?)", |line| TestName::spelled(line.slice()), allow_greedy = true)]
     Ran(TestName),
-    #[regex(r"test [^ \n]+ \.\.\. FAILED", |line| Whole::spelled(line.slice()))]
+    #[regex(r"test [^ \n]+ \.\.\. FAILED", |line| TestName::spelled(line.slice()))]
     Failed(TestName),
-    #[regex(r"---- [^ \n]+ stdout ----", |line| Whole::spelled(line.slice()))]
+    #[regex(r"---- [^ \n]+ stdout ----", |line| TestName::spelled(line.slice()))]
     Failing(TestName),
     #[regex("(Error: )?golden-differs")]
     Differed,
@@ -84,10 +84,10 @@ enum Stepped {
     Named(Package),
 }
 
-impl Grammar for Log {
-    type Unread = Infallible;
+impl FromStr for Log {
+    type Err = Infallible;
 
-    fn parsed(text: &str) -> Result<Log, Infallible> {
+    fn from_str(text: &str) -> Result<Log, Infallible> {
         Ok(Walk::stepped(Log::default(), Whole::known(text)))
     }
 }
@@ -127,7 +127,7 @@ impl FromStr for TestName {
     type Err = Unread;
 
     fn from_str(line: &str) -> Result<TestName, Unread> {
-        Whole::known(line).nth(1).map(|Worded::Word(name)| name).ok_or(Unread)
+        Whole::known(line).into_iter().nth(1).map(|Worded::Word(name)| name).ok_or(Unread)
     }
 }
 
@@ -135,11 +135,12 @@ impl FromStr for Binary {
     type Err = Unread;
 
     fn from_str(line: &str) -> Result<Binary, Unread> {
-        match Whole::tokens(line).as_deref() {
-            Some([.., Stepped::Build, Stepped::Named(package), Stepped::Hash, Stepped::Out, Stepped::File(binary)]) => {
+        let steps: Vec<Stepped> = Whole::lexed(line).ok_or(Unread)?.into_iter().collect();
+        match steps.as_slice() {
+            [.., Stepped::Build, Stepped::Named(package), Stepped::Hash, Stepped::Out, Stepped::File(binary)] => {
                 Ok(Binary { package: package.clone(), binary: binary.clone() })
             }
-            Some(_) | None => Err(Unread),
+            _unread => Err(Unread),
         }
     }
 }

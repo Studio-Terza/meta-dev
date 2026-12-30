@@ -182,7 +182,7 @@ impl Reconciling {
     }
 
     fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
-        let branch = Branch::try_from(named.to_string()).ignoring(Ignored::Unbranched)?;
+        let branch = named.to_string().parse::<Branch>().ignoring(Ignored::Unbranched)?;
         Some(Tip::new(branch, head))
     }
 }

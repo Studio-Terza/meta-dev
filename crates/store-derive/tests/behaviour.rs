@@ -1,5 +1,7 @@
-use newtype::{Checked, Guarded, Newtype};
-use newtype_derive::Newtype;
+use std::str::FromStr;
+
+use newtype::Newtype;
+use newtype_derive::{Newtype, Parsed};
 use store_derive::{Column, Columns, Statement};
 use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement};
 
@@ -7,7 +9,7 @@ use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement}
 #[error("a task is named by at least one letter")]
 struct Unnamed;
 
-#[derive(Newtype, Column, Clone, Debug, PartialEq, Eq)]
+#[derive(Parsed, Column, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 struct Task(String);
 
@@ -50,11 +52,11 @@ enum Turn {
 #[derive(Debug)]
 struct Spelled;
 
-impl Checked for Task {
-    type Error = Unnamed;
+impl FromStr for Task {
+    type Err = Unnamed;
 
-    fn checked(name: &String) -> Result<&String, Unnamed> {
-        name.chars().next().map(|_first| name).ok_or(Unnamed)
+    fn from_str(name: &str) -> Result<Task, Unnamed> {
+        name.chars().next().map(|_first| Task(name.to_owned())).ok_or(Unnamed)
     }
 }
 
@@ -75,7 +77,7 @@ impl Spelled {
 
 #[test]
 fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
-    let named = Task::try_new(String::from("a worker"));
+    let named = "a worker".parse::<Task>();
     let prepared = named.map(|task| Spelled::of(&Spelled::row(task).prepared()));
     assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains("OR IGNORE INTO overruns (task)")));
     assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains(r#"Text("a worker")"#)));

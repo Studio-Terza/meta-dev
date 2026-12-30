@@ -1,8 +1,7 @@
 mod stored;
 
 use json_derive::Ours;
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use store_derive::{Column, Spelled};
 
 use crate::{Body, Instant, SessionId, Uuid};
@@ -23,14 +22,9 @@ pub struct ToolName(String);
 pub struct WorkingDirectory(String);
 
 #[derive(
-    Newtype, Column, Serialize, CheckedDeserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
+    Newtype, Column, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
-#[newtype(checked)]
-pub struct Tokens(i64);
-
-#[derive(Debug, thiserror::Error)]
-#[error("a count of tokens is never negative, not {0}")]
-pub struct Overdrawn(i64);
+pub struct Tokens(u32);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ours)]
 pub struct Usage {
@@ -126,14 +120,6 @@ impl Call {
 impl Opening {
     pub(crate) fn new(uuid: Uuid, session: SessionId, at: Instant, trigger: Trigger) -> Opening {
         Opening { uuid, session, at, trigger }
-    }
-}
-
-impl Checked for Tokens {
-    type Error = Overdrawn;
-
-    fn checked(inner: &i64) -> Result<&i64, Overdrawn> {
-        u64::try_from(*inner).map(|_unsigned| inner).map_err(|_signed| Overdrawn(*inner))
     }
 }
 

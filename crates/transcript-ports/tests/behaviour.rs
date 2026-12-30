@@ -5,24 +5,17 @@ use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Size};
-use grammar::Grammar;
+use grammar::Spelt;
 use grammar::lines::Lines;
-use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Answered, Commit, Fetch, Recordings, Request};
-use newtype::Guarded;
+use newtype::Newtype;
 use store_ports::{Prepared, Query};
 use timer_ports::Wall;
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
     TaskFile, TaskId, Turn, Uuid,
 };
-
-ignored! {
-    enum Ignored {
-        Refused => "a text the check or parse refuses is the None the case expects",
-    }
-}
 
 const FIXTURE: &str = include_str!("lines.jsonl");
 const STEPS: &str = include_str!("steps.jsonl");
@@ -46,7 +39,7 @@ struct Stored;
 
 impl Stored {
     fn read<Asking: Query + Clone>(query: Asking, answers: &str) -> Result<Asking::Rows, Failed> {
-        let mut at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
+        let mut at = Wall::spelled("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
         let recorded = Recordings::new(Json::read::<Vec<Answered>>(answers)?);
         Ok(Fetch::new(query).answer(&recorded, &mut at)??)
     }
@@ -54,8 +47,9 @@ impl Stored {
 
 impl Shown {
     fn by_line(text: &str) -> Result<String, Failed> {
-        let shown = Lines::kept(text).into_iter().map(|line| {
-            let read = Read::complete(&Bytes::new(line.into_bytes()), Cursor::default())?;
+        let Ok(lines) = text.parse::<Lines<String>>();
+        let shown = lines.into_iter().map(|line| {
+            let read = Read::complete(&Bytes::from(&format!("{line}\n")), Cursor::default())?;
             Ok(format!("{read:?}\n"))
         });
         shown.collect()
@@ -105,20 +99,18 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 }
 
 #[test]
-fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
-    let made = |count: i64| Cursor::try_new(count).map(Cursor::position).map_err(|why| why.to_string());
-    let ahead = Cursor::try_new(7)?.advanced(Size::new(5));
-    Passed::all([
-        Passed::equal(&made(7), &Ok(Size::new(7))),
-        Passed::equal(&made(0), &Ok(Size::new(0))),
-        Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
-        Passed::equal(&ahead.map(Cursor::position), &Some(Size::new(12))),
-    ])
+fn an_offset_into_a_file_advances_by_what_was_read_and_stops_short_of_its_range() -> Result<ExitCode, Failed> {
+    let ahead = |consumed: u64| Cursor::new(7).advanced(Size::new(consumed)).map(Cursor::position);
+    let last = u64::from(u32::MAX);
+    Passed::equal(
+        &[5, 0, last - 7, last].map(ahead),
+        &[Some(12), Some(7), Some(last), None].map(|at| at.map(Size::new)),
+    )
 }
 
 #[test]
 fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
-    let named = |text: &str| TaskId::try_new(text.to_owned()).map(|task| task.to_string());
+    let named = |text: &str| text.parse::<TaskId>().map(|task| task.to_string());
     Passed::all([
         Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
         Passed::equal(
@@ -131,7 +123,7 @@ fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
 
 #[test]
 fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
-    let task = |notice: &str| TaskId::read(notice).map(|read| read.to_string());
+    let task = |notice: &str| Body::spelled(notice)?.noticed().map(|read| read.to_string());
     let notice = "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>";
     Passed::all([
         Passed::equal(&task(notice), &Some(String::from("bhyzfnpyp"))),
@@ -143,8 +135,8 @@ fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
 #[test]
 fn a_task_file_s_stem_names_the_ids_its_task_may_be_stopped_by() -> Result<ExitCode, Failed> {
     let stops = |stem: &str, task: &str| -> Result<bool, Failed> {
-        let tasks = BTreeSet::from([TaskId::try_new(task.to_owned())?]);
-        Ok(TaskFile::read(stem).and_then(|file| file.stopped(&tasks)).is_some())
+        let tasks = BTreeSet::from([task.parse::<TaskId>()?]);
+        Ok(TaskFile::spelled(stem).and_then(|file| file.stopped(&tasks)).is_some())
     };
     Passed::all([
         Passed::equal(&stops("bjjcy92fd", "bjjcy92fd")?, &true),
@@ -157,13 +149,13 @@ fn a_task_file_s_stem_names_the_ids_its_task_may_be_stopped_by() -> Result<ExitC
         Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "ab0-sample-83f6552a698d193e")?, &true),
         Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "b0-sample")?, &true),
         Passed::equal(&stops("agent-abusy", "agent-abusy")?, &true),
-        Passed::equal(&["a/b", ""].map(TaskFile::read), &[None, None]),
+        Passed::equal(&["a/b", ""].map(TaskFile::spelled), &[None, None]),
     ])
 }
 
 #[test]
 fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_sentence() -> Result<ExitCode, Failed> {
-    let body = |text: &str| Body::try_new(text.to_owned());
+    let body = str::parse::<Body>;
     let answered = |lead: &str| -> Result<Option<String>, Failed> {
         Ok(body("yes\nmerge it")?.answered(Some(&body(lead)?)).map(|sentence| sentence.to_string()))
     };
@@ -185,7 +177,7 @@ fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_s
 
 #[test]
 fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
-    let bare = |text: &str| Uuid::try_new(text.to_owned()).is_ok();
+    let bare = |text: &str| text.parse::<Uuid>().is_ok();
     Passed::all([
         Passed::equal(&["abc", "_a-9"].map(bare), &[true; 2]),
         Passed::equal(&["msg:1", "a b", "-a", "", "abc\n"].map(bare), &[false; 5]),
@@ -194,8 +186,8 @@ fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let lines: Vec<String> = Lines::kept(FIXTURE).into_iter().take(4).collect();
-    let text = lines.concat();
+    let Ok(lines) = FIXTURE.parse::<Lines<String>>();
+    let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
     let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
     let said = |read: &Read| -> Vec<String> {
         [Authorship::Owner, Authorship::Lead]
@@ -204,7 +196,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
             .map(ToString::to_string)
             .collect()
     };
-    let start = ReadTo::from(SessionId::try_new("s1".to_owned())?);
+    let start = ReadTo::from("s1".parse::<SessionId>()?);
     Passed::all((0..=text.len()).map(|cut| {
         let first = start.complete(&bytes(text.as_bytes().get(..cut)))?;
         let reached = first.reached(&start).unwrap_or_else(|| start.clone());
@@ -220,7 +212,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
 
 #[test]
 fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<ExitCode, Failed> {
-    let session = |named: &str| SessionId::try_new(named.to_owned());
+    let session = str::parse::<SessionId>;
     let read = Stored::read(SessionCursors, r#"[{"Rows":[["s1",494]]}]"#)?;
     let none = Stored::read(SessionCursors, r#"[{"Rows":[]}]"#)?;
     Passed::all([
@@ -242,7 +234,7 @@ fn the_tasks_the_store_holds_are_the_ones_that_ended() -> Result<ExitCode, Faile
 
 #[test]
 fn a_read_is_filed_as_its_messages_its_steps_and_where_it_ended() -> Result<ExitCode, Failed> {
-    let start = ReadTo::from(SessionId::try_new("s9".to_owned())?);
+    let start = ReadTo::from("s9".parse::<SessionId>()?);
     let read = start.complete(&Bytes::from(STEPS))?;
     let shown = |rows: Vec<Prepared<()>>| -> String {
         rows.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect::<Vec<String>>().join("\n")
@@ -276,11 +268,11 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
     let text = [unsaid, first, lead(5, "second"), fed(6, "o2 said so")].concat();
     let stops = Read::complete(&Bytes::from(&text), Cursor::default())?.stops();
     let blocked = stops.iter().cloned().filter_map(|stop| stop.fed_with("blocked")).count();
-    let owner = Uuid::try_new("o1".to_owned())?;
+    let owner = "o1".parse::<Uuid>()?;
     let naming: Vec<bool> = stops.iter().map(|stop| stop.naming(&owner).is_some()).collect();
     let times = ["2026-01-01T00:02:00Z", "2026-01-01T00:03:00Z", "2026-01-01T00:04:00Z"];
     let later = times.map(|time| -> Result<bool, Failed> {
-        let at = Instant::try_new(time.to_owned())?;
+        let at = time.parse::<Instant>()?;
         Ok(stops.first().and_then(|stop| stop.later_than(&at)).is_some())
     });
     Passed::all([
@@ -320,9 +312,9 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
         Passed::all([
             Passed::equal(&shown(unknown), &named(&kind)),
             Passed::equal(&shown(blocked), &named(&block)),
-            Passed::equal(&Instant::try_new(instant.to_string()).ignoring(Ignored::Refused), &Some(instant)),
-            Passed::equal(&Kind::try_new(known.to_string()).ignoring(Ignored::Refused), &Some(known)),
-            Passed::equal(&SessionId::try_new(session.to_string()).ignoring(Ignored::Refused), &Some(session)),
+            Passed::equal(&Instant::spelled(&instant.to_string()), &Some(instant)),
+            Passed::equal(&Kind::spelled(&known.to_string()), &Some(known)),
+            Passed::equal(&SessionId::spelled(&session.to_string()), &Some(session)),
         ])
     })
 }
@@ -331,12 +323,12 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
 fn values_are_built_only_from_the_texts_they_admit() {
     let built = |text: &str| {
         [
-            Instant::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            Kind::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            SessionId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            Body::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
-            text.parse::<Authorship>().ignoring(Ignored::Refused).map(|made| made.to_string()),
-            AgentId::try_new(text.to_owned()).ignoring(Ignored::Refused).map(|made| made.to_string()),
+            Instant::spelled(text).map(|made| made.to_string()),
+            Kind::spelled(text).map(|made| made.to_string()),
+            SessionId::spelled(text).map(|made| made.to_string()),
+            Body::spelled(text).map(|made| made.to_string()),
+            Authorship::spelled(text).map(|made| made.to_string()),
+            AgentId::spelled(text).map(|made| made.to_string()),
         ]
     };
     let all = |text: &str, admitted: [u8; 6]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
