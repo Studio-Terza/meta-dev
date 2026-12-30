@@ -121,6 +121,13 @@ fn a_program_that_ran_reads_as_the_program_and_the_verb_it_was_spoken_with() -> 
 }
 
 #[test]
+fn a_word_reads_as_the_token_its_text_names_once_its_variables_are_known() -> Result<ExitCode, Failed> {
+    let commands = Source::from("G=gh; $G 'pr' $N").commands()?;
+    let read: Vec<Option<Spoken>> = commands.iter().flatten().map(Word::read).collect();
+    Passed::equal(&read, &vec![Some(Spoken::Gh), Some(Spoken::Pull), None])
+}
+
+#[test]
 fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)

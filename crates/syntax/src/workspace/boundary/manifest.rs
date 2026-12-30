@@ -63,6 +63,7 @@ impl Manifest {
             reached.first_key_value()?;
             Some(known.iter().map(|(directory, manifest)| (*directory, *manifest)).chain(reached).collect())
         });
-        widened.last().unwrap_or_default().into_values().collect()
+        let rounds = widened.zip(0..=packaged.len()).map(|(known, _round)| known);
+        rounds.last().unwrap_or_default().into_values().collect()
     }
 }
