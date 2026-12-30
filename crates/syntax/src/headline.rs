@@ -57,6 +57,8 @@ pub(crate) enum Headline {
     PublicApiTests,
     #[strum(to_string = "every lib and bin target opts out of test, doctest and bench")]
     TargetOptouts,
+    #[strum(to_string = "a feature depends only on ports and the shape, never on another crate of the workspace")]
+    FeatureEdges,
 }
 
 impl Serialize for Headline {

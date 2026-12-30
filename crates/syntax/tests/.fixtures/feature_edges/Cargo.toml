@@ -1,0 +1,5 @@
+[workspace]
+members = ["landing", "ledger", "parts", "plain", "store"]
+
+[workspace.dependencies]
+plain = { path = "plain" }

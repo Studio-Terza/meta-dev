@@ -1,0 +1,12 @@
+[package]
+name = "parts"
+
+[package.metadata.shape]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+plain = { path = "../plain" }
