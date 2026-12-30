@@ -336,12 +336,30 @@ impl Worn for [u8] {
 
 pub struct Applied;
 pub struct Handed;
+pub struct Fed;
+pub struct Poured;
 pub trait Turned {
     type Turn: Same<Self::Turn>;
     fn turn(&self) -> Self::Turn;
 }
+pub trait Rolled {
+    type Roll: Iterator<Item = Self::Roll>;
+    fn roll(&self) -> Self::Roll;
+}
 impl Listed {
     pub fn served<Port: Acted<Applied>>(_: Port, _: Handed) -> Listed {
+        loop {}
+    }
+    pub fn lent(_: impl Acted<Applied>) -> Listed {
+        loop {}
+    }
+    pub fn fed<Each: IntoIterator<Item = Fed>>(_: Each) -> Listed {
+        loop {}
+    }
+    pub fn poured(_: impl IntoIterator<Item = Poured>) -> Listed {
+        loop {}
+    }
+    pub fn rolled<Each: Iterator<Item = Each>>(_: Each) -> Listed {
         loop {}
     }
 }

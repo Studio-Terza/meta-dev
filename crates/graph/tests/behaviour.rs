@@ -2,12 +2,13 @@ use std::process::{Command, ExitCode};
 
 use test_failure::Failed;
 
-const ASKED: [&[&str]; 13] = [
+const ASKED: [&[&str]; 15] = [
     &[],
     &["tests"],
     &["tests/.sample"],
     &["tests/.sample", "Acted"],
     &["tests/.sample", "Applied"],
+    &["tests/.sample", "Fed"],
     &["tests/.sample", "Handed"],
     &["tests/.sample", "Hub"],
     &["tests/.sample", "Kin"],
@@ -15,6 +16,7 @@ const ASKED: [&[&str]; 13] = [
     &["tests/.sample", "Listed"],
     &["tests/.sample", "Make"],
     &["tests/.sample", "Pair"],
+    &["tests/.sample", "Poured"],
     &["tests/.sample", "Sub"],
 ];
 
