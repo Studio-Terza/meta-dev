@@ -19,6 +19,7 @@ file-ports = { path = "../file-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 store-ports = { path = "../store-ports" }
+strum.workspace = true
 thiserror.workspace = true
 
 [lints]

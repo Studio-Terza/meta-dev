@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use console_ports::{Process, Shown};
 use dispatch_ports::{Call, Ran, SystemShell};
-use file_ports::{Bytes, Kind, Location, Root, Size, Text};
+use file_ports::{Bytes, Disk, Kind, Location, Root, Size, Text};
 use machine::{
     Absent, Answered, Answerer, Append, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
     Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawn, Stat, State,
@@ -16,21 +16,25 @@ use newtype::Newtype;
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
-use store_ports::{Argument, Prepared, Value};
+use port_derive::Op;
+use store_ports::{Argument, Batch, Execute, Prepared, StoreFailure, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
+const READS: &str = "SELECT task FROM overruns";
 const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
 #[derive(Debug, serde::Deserialize)]
 struct Answers {
     read: Vec<Answered>,
     missing: Vec<Answered>,
+    refused: Vec<Answered>,
     tailed: Vec<Answered>,
     listed: Vec<Answered>,
     kinded: Vec<Answered>,
+    kinds: Vec<Answered>,
     written: Vec<Answered>,
     after: Vec<Answered>,
     mixed: Vec<Answered>,
@@ -67,6 +71,9 @@ struct Recorder {
     answers: Recordings,
     asked: RefCell<Vec<Asked>>,
 }
+
+#[derive(Debug, Op)]
+struct Asking;
 
 #[derive(Debug)]
 struct Single(Read);
@@ -214,6 +221,17 @@ impl Answerer for Recorder {
     }
 }
 
+impl Batch for Asking {
+    type Failure = StoreFailure;
+
+    type Done = store_ports::Written;
+
+    fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
+        let rows = statements.fetched(READS, Vec::new())?;
+        Ok(store_ports::Written::new(rows.len()))
+    }
+}
+
 impl Edge<Word> for Opened {
     type Next = Shut;
 
@@ -326,6 +344,66 @@ fn a_crew_answers_each_thing_a_state_asks_from_the_port_it_is_asked_of() -> Resu
 }
 
 #[test]
+fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Result<ExitCode, Failed> {
+    let at = Answers::at()?;
+    let commit = Answers::written();
+    let Some(Asked::Committed(statements)) = Recorder::asking(&commit, &Answers::of()?.committed)?.into_iter().next()
+    else {
+        return Err("a commit asks the store to write its statements".into());
+    };
+    let [statement] = statements.try_into().map_err(|_statements| "a batch asks for one statement")?;
+    let absent = Location::from("/w/a.txt");
+    let run = Run::root();
+    let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
+    let (console, store) = (run.port(Process), run.port(Unstored));
+    let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+    let spawn = Spawn::new(Program::new("true".to_owned()), Vec::new(), Location::from(env!("CARGO_MANIFEST_DIR")));
+    let spawned = spawn.answer(&crew, &mut at.clone())?;
+    let unopened = || Refusal::said("cannot open the store: no store is open for this run");
+    Passed::all([
+        Passed::equal(&spawned.map(|one| one.exit()), &Ok(Exit::Passed)),
+        Passed::equal(
+            &ReadFrom::new(absent.clone(), Size::new(0)).answer(&crew, &mut at.clone())?,
+            &Err(Refusal::Missing),
+        ),
+        Passed::equal(&List::new(Root::from(absent)).answer(&crew, &mut at.clone())?, &Err(Refusal::Missing)),
+        Passed::equal(&Fetch::new(statement).answer(&crew, &mut at.clone())?, &Err(unopened())),
+        Passed::equal(&commit.answer(&crew, &mut at.clone())?, &Err(unopened())),
+    ])
+}
+
+#[test]
+fn a_crew_unlocks_only_the_file_it_is_asked_to() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let [one, two] = ["one.lock", "two.lock"].map(|name| Lock::new(Location::from(scratch.path()).join(name)));
+    let run = Run::root();
+    let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
+    let (console, store) = (run.port(Process), run.port(Unstored));
+    let crew = Crew::new(&clock, &shell, &console, &Disk, &store);
+    let mut at = Answers::at()?;
+    let locked = [one.answer(&crew, &mut at)?, two.answer(&crew, &mut at)?];
+    let unlocked = one.unlock().answer(&crew, &mut at)?;
+    let again = [one.answer(&crew, &mut at)?, two.answer(&crew, &mut at)?];
+    Passed::all([
+        Passed::equal(&locked, &[Ok(Written), Ok(Written)]),
+        Passed::equal(&unlocked, &Ok(Written)),
+        Passed::equal(&again, &[Ok(Written), Err(Refusal::Taken)]),
+    ])
+}
+
+#[test]
+fn a_recorded_refusal_says_why_and_an_answer_to_something_else_is_no_answer() -> Result<ExitCode, Failed> {
+    let refused = Answers::of()?.refused;
+    let [read, _other] = Answers::reads();
+    let reads: Vec<Read> = refused.iter().map(|_answer| read.clone()).collect();
+    let torn = || Err(Refusal::said("torn"));
+    Passed::equal(
+        &Recorder::heard(&reads, &refused)?,
+        &vec![torn(), torn(), torn(), Err(Refusal::Taken), Err(Refusal::Unrecorded)],
+    )
+}
+
+#[test]
 fn a_tape_s_clock_moves_on_by_the_time_each_answer_took() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
@@ -391,6 +469,10 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
         Passed::equal(&Recorder::heard(&from, &answers.read)?, &Ok(Bytes::new(b"said plainly".to_vec()))),
         Passed::equal(&Recorder::heard(&stat, &answers.kinded)?, &Kind::Directory),
         Passed::equal(&Recorder::heard(&stat, &answers.missing)?, &Kind::Missing),
+        Passed::equal(
+            &Recorder::heard(&vec![stat.clone(), stat.clone(), stat.clone(), stat], &answers.kinds)?,
+            &vec![Kind::File, Kind::Directory, Kind::Link, Kind::Missing],
+        ),
         Passed::equal(
             &Recorder::heard(&list, &answers.listed)?,
             &Ok(vec![Location::from("/w/a.txt"), Location::from("/w/b.txt")]),
@@ -515,6 +597,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&Commit::from(statements.clone()), &commit),
         Passed::equal(&Commit::of(Commit::from(statements)), &commit),
         Passed::equal(&commit.counted(), &store_ports::Written::new(1)),
+        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(1)),
         Passed::equal(&Recorder::heard(&fetch, &answers.rows)?, &Ok(rows)),
         Passed::equal(&Recorder::heard(&fetch, &answers.emptied)?, &Ok(Vec::new())),
         Passed::equal(&Recorder::heard(&fetch, &answers.missing)?, &Err(Refusal::Missing)),

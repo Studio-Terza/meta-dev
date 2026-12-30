@@ -157,7 +157,7 @@ impl Tree {
     #[must_use]
     pub fn golden(&self, relative: &Location) -> Golden {
         let held = self.files.get(relative).map_or_default(Shown::said);
-        Golden { held, path: self.base.join(relative) }
+        Golden { held, path: self.base.join(relative.clone()) }
     }
 }
 

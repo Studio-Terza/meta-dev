@@ -56,6 +56,10 @@ pub trait Sub: Super {
 pub trait Worn {
     fn worn(&self) -> Choice;
 }
+pub trait Kin<Value: Limited> {
+    fn kin(&self) -> Value;
+    fn near(_: &Self) -> Choice;
+}
 pub trait Make {
     type Spare: Ignored;
     type Made: Promised;

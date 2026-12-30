@@ -156,7 +156,7 @@ impl Site {
     const CURRENT: &'static str = ".";
 
     pub(crate) fn of(holding: &Holding, working: &Location, given: &Location) -> Result<Site, Failure> {
-        let joined = working.join(given).normalized();
+        let joined = working.join(given.clone()).normalized();
         let below = || {
             let first = holding.texts.range(joined.clone()..).map(|(path, _)| path).next();
             let present = first.filter(|path| path.under(&joined).is_some());

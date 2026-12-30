@@ -187,6 +187,7 @@ dependencies = [
  "port-derive",
  "proptest",
  "serde",
+ "timer-ports",
 ]
 
 [[package]]
@@ -889,6 +890,7 @@ dependencies = [
  "port-derive",
  "serde",
  "store-ports",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -1331,6 +1333,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "store-ports",
+ "strum",
  "thiserror",
 ]
 

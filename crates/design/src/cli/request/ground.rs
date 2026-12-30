@@ -94,7 +94,7 @@ impl Ground {
         };
         let home = named(Variable::Home).map(Root::from).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, named(Variable::Pwd)) {
-            (Some(given), here) => Ok(here.unwrap_or_default().join(given)),
+            (Some(given), here) => Ok(here.unwrap_or_default().join(given.clone())),
             (None, Some(here)) => Ok(here),
             (None, None) => Err(Failure::Unwhere),
         }?;

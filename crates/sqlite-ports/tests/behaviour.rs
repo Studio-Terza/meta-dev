@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Drawn, Failed, Passed};
 
 use design_messages::{Overran, Overruns, Reach, SessionRecords, StreamSchema};
+use digest_ports::Digested;
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming, Size};
 use gh_ports::PullNumber;
 use invariants::{Ignoring, ignored};
@@ -373,7 +374,12 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
     ];
     let described = Described::all(schema, &queries)?;
     let shown = Json::Pretty.written(&described)?;
-    test_failure::golden!("tests/described.json").checked(shown)
+    let cached: Vec<Location> = described.iter().map(Described::cached).collect();
+    let named = queries.map(|query| Location::from(format!("query-{}.json", Digested::of(query.as_bytes()))));
+    Passed::all([
+        Passed::equal(&cached, &Vec::from(named)),
+        test_failure::golden!("tests/described.json").checked(shown),
+    ])
 }
 
 #[test]

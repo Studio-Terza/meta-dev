@@ -75,7 +75,7 @@ impl Outcomes {
     }
 
     pub(crate) fn logs(&self, directory: &Location) -> Vec<FileOf<Log>> {
-        self.outcomes.iter().map(|outcome| FileOf::from(directory.join(&outcome.log_path))).collect()
+        self.outcomes.iter().map(|outcome| FileOf::from(directory.join(outcome.log_path.clone()))).collect()
     }
 
     pub(crate) fn ran(self, logs: Vec<Log>) -> Vec<Ran> {

@@ -205,12 +205,6 @@ impl<Piece: Into<Location>> FromIterator<Piece> for Location {
     }
 }
 
-impl From<&Location> for Location {
-    fn from(path: &Location) -> Location {
-        path.clone()
-    }
-}
-
 impl From<&str> for Location {
     fn from(path: &str) -> Location {
         Location(PathBuf::from(path))

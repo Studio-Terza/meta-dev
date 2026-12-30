@@ -292,7 +292,7 @@ impl Judging<'_> {
         let given = self.ground.expanded(written)?;
         let base = given.absolute().cloned();
         let below = base.or_else(|| self.ground.directed(&Location::from(&self.cwd), directory))?;
-        Some(below.join(&given).normalized())
+        Some(below.join(given).normalized())
     }
 
     fn placed(&self, path: &Location, repository: &Root) -> Placed {

@@ -117,6 +117,7 @@ fn messages_name_each_message_once_and_part_a_history_into_theirs_and_the_rest()
         assert_eq!(named, of(&["o3", "o1"])?);
         assert_ne!(named, of(&["o3"])?);
         assert_eq!([of(&["o1"])?, of(&["o2", "o1"])?].into_iter().collect::<Messages>(), of(&["o1", "o2"])?);
+        assert_eq!(named.count(Written::new(1)), Written::new(2));
         assert_eq!(named.shared(&of(&["o1", "o2"])?), of(&["o1"])?);
         assert_eq!(shown(named.among(&history)), ["o1", "o3"]);
         assert_eq!(shown(named.beyond(&history)), ["o2"]);

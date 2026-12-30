@@ -139,7 +139,7 @@ impl Source {
     }
 
     pub(crate) fn landing(&self, reached: &Location) -> Place {
-        let landed = self.real.parent().unwrap_or_default().join(reached).normalized();
+        let landed = self.real.parent().unwrap_or_default().join(reached.clone()).normalized();
         Situated::of(&self.package, &landed, self.situated.kind).place()
     }
 

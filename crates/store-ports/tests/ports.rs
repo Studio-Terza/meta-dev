@@ -286,6 +286,12 @@ fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason()
 }
 
 #[test]
+fn a_column_that_may_be_null_reads_the_number_it_holds_or_nothing() {
+    let read = |stored: Value| Values::from(vec![stored]).taken::<Option<i64>>().map_err(|unread| unread.to_string());
+    assert_eq!([Value::Integer(7), Value::Null].map(read), [Ok(Some(7)), Ok(None)]);
+}
+
+#[test]
 fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;

@@ -1,7 +1,7 @@
 use newtype::{Checked, Guarded, Newtype};
 use newtype_derive::Newtype;
 use store_derive::{Column, Columns, Statement};
-use store_ports::{ColumnFailure, Columns, Prepared, Statement};
+use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
@@ -41,6 +41,11 @@ FROM
     Row = OverrunRow
 )]
 struct OverrunTasks;
+
+#[derive(store_derive::Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+enum Turn {
+    Mine,
+}
 
 #[derive(Debug)]
 struct Spelled;
@@ -82,6 +87,13 @@ fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() 
     let shown = Spelled::of(&read);
     assert!(shown.0.contains("SELECT"));
     assert!(shown.0.contains("arguments: []"));
+}
+
+#[test]
+fn a_spelled_column_is_stored_as_its_spelling_and_read_back_from_it() {
+    assert_eq!(Turn::Mine.argument(), Argument::Text(String::from("Mine")));
+    assert!(Turn::from_raw(String::from("Mine")).is_ok_and(|read| read == Turn::Mine));
+    assert!(Turn::from_raw(String::from("Nobody's")).is_err());
 }
 
 #[test]

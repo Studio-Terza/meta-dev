@@ -1,8 +1,12 @@
+use std::convert::Infallible;
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
+use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
+use json_derive::Foreign;
+use json_ports::Listing;
 use newtype::Newtype;
+use newtype_derive::Newtype;
 use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
@@ -28,6 +32,22 @@ enum Shown {
     #[default]
     Captured,
     Inherited,
+}
+
+#[derive(Foreign, Debug, PartialEq, Eq)]
+struct Letters;
+
+#[derive(Newtype, Debug, PartialEq, Eq)]
+struct Lettered(String);
+
+impl Listing for Letters {
+    type Item = Lettered;
+
+    type Unread = Infallible;
+
+    fn listed(printed: &str) -> Result<Vec<Lettered>, Infallible> {
+        Ok(printed.chars().map(|letter| Lettered::new(letter.to_string())).collect())
+    }
 }
 
 impl Spoken {
@@ -89,6 +109,21 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     };
     assert_eq!(run.finish().to_string(), format!("{} 1, {} 1", Call::NAME, Fan::NAME));
     test_failure::golden!("tests/ran.txt").checked(shown)
+}
+
+#[test]
+fn a_call_shows_its_words_its_directory_and_what_it_is_fed() {
+    let words = ["-n", "a line"].map(str::to_owned);
+    let call = Call::new("echo", Vec::from(words), Location::from("/w"), Timeout::new(3));
+    assert_eq!(call.to_string(), "echo -n a line in /w");
+    assert_eq!(call.fed("a prompt".to_owned()).to_string(), "echo -n a line in /w fed:\na prompt");
+}
+
+#[test]
+fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
+    let printed = Printed::new("ab".to_owned());
+    let letters = ["a", "b"].map(|letter| Lettered::new(letter.to_owned()));
+    assert_eq!(printed.listed::<Letters>(), Ok(Vec::from(letters)));
 }
 
 #[test]

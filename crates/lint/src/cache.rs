@@ -75,7 +75,7 @@ impl Cache {
     const SCHEMA: &'static str = "crates/design-messages/src/schema.sql";
 
     pub fn new(working: &Location, root: &Location) -> Cache {
-        Cache { working: Root::from(working.clone()), root: Root::from(working.join(root).normalized()) }
+        Cache { working: Root::from(working.clone()), root: Root::from(working.join(root.clone()).normalized()) }
     }
 
     pub fn named(&self, files: &impl Files) -> Vec<Location> {

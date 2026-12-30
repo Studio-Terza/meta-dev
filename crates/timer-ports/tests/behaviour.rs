@@ -17,6 +17,13 @@ fn walls_measure_never_negative_spans_that_add() {
     assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
 }
 
+#[test]
+fn a_span_counts_itself_in_seconds_whole_or_exact_and_in_microseconds() {
+    let span = Elapsed::from(Duration::from_millis(2500));
+    assert_eq!((span.seconds(), span.micros()), (2, 2_500_000));
+    assert_eq!(Duration::try_from_secs_f64(span.exact_seconds()), Ok(Duration::from_millis(2500)));
+}
+
 test_failure::round_trips! {
     parsed Wall => test_failure::Drawn::any();
 }

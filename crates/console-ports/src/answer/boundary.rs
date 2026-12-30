@@ -1,4 +1,4 @@
-use std::fmt::{self, Display};
+use std::fmt::Display;
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -8,7 +8,7 @@ use port_derive::{Ask, Op};
 
 use super::ignored::Ignored;
 
-#[derive(Serialize, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, newtype_derive::Display, Op, Ask, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[ask(Answer = std::io::Result<crate::Said>)]
 pub struct Shown(String);
 
@@ -67,11 +67,5 @@ impl Shown {
     #[must_use]
     pub fn said(text: impl Display) -> Shown {
         Shown(text.to_string())
-    }
-}
-
-impl Display for Shown {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
     }
 }

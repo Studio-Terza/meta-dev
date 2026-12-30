@@ -32,5 +32,8 @@ port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 serde.workspace = true
 
+[dev-dependencies]
+timer-ports = { path = "../timer-ports" }
+
 [lints]
 workspace = true

@@ -58,8 +58,7 @@ impl<'doc> Scope<'doc> {
     }
 
     pub(crate) fn owners(&self, said: &'doc Type) -> BTreeSet<Named<'doc>> {
-        let reached = || Scope { reading: Reading::Reached, ..self.clone() }.names(said, 0);
-        self.bearer(said).map_or_else(reached, |own| BTreeSet::from([own]))
+        self.bearer(said).map_or_else(|| self.names(said, 0), |own| BTreeSet::from([own]))
     }
 
     fn bearer(&self, said: &Type) -> Option<Named<'doc>> {

@@ -11,6 +11,13 @@ fn a_digest_of_bytes_is_the_published_sha_256_of_those_bytes() {
 }
 
 #[test]
+fn a_digest_is_numbered_by_the_first_four_bytes_of_its_hex() {
+    let numbered = |bytes: &[u8]| Hex::encoded(Digested::of(bytes).number().to_be_bytes());
+    assert_eq!(Some(numbered(b"").as_str()), NOTHING.get(..8));
+    assert_eq!(Some(numbered(b"abc").as_str()), LETTERS.get(..8));
+}
+
+#[test]
 fn every_digest_reads_back_from_its_hex_and_a_misspelled_hex_reads_as_nothing() {
     let shown = Digested::of(b"a transcript line").to_string();
     let again = |hex: &str| Hex::decoded::<32>(hex).map(Hex::encoded);

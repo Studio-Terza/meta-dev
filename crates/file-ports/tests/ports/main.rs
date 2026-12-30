@@ -174,6 +174,33 @@ fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Ex
 }
 
 #[test]
+fn a_part_of_a_path_is_shown_as_the_path_spells_it() {
+    let shown = |path: &str| Location::from(path).components().map(|part| part.to_string()).collect::<Vec<String>>();
+    assert_eq!(shown("/w/../ci"), ["/", "w", "..", "ci"]);
+    assert_eq!(shown("./ci"), [".", "ci"]);
+}
+
+#[test]
+fn a_size_is_a_signed_number_when_one_can_hold_it() {
+    assert_eq!(i64::try_from(Size::new(7)), Ok(7));
+    assert!(i64::try_from(Size::new(u64::MAX)).is_err());
+}
+
+#[test]
+fn bytes_are_measured_cut_and_read_as_text_only_when_they_are_text() {
+    let torn = Bytes::new(vec![0x82, 0xac, b'o', b'n', b'e', b'\n', b't', b'w']);
+    let whole = torn.clone().from_a_whole_letter();
+    assert_eq!(whole, Bytes::from("one\ntw"));
+    assert_eq!(whole.whole_lines(), Bytes::from("one\n"));
+    assert_eq!(Bytes::from("two").whole_lines(), Bytes::default());
+    assert_eq!([torn.size(), whole.size()], [8, 6].map(Size::new));
+    assert_eq!(whole.to_string(), "one\ntw");
+    assert_eq!(torn.to_string(), "\u{FFFD}\u{FFFD}one\ntw");
+    assert_eq!(whole.text(), Ok(Text::new("one\ntw".to_owned())));
+    assert!(torn.text().is_err());
+}
+
+#[test]
 fn a_failure_says_the_kind_and_the_words_of_its_error() {
     let missing = FileFailure::from(io::Error::from(io::ErrorKind::NotFound));
     let denied = FileFailure::from(io::Error::from(io::ErrorKind::PermissionDenied));
@@ -248,6 +275,8 @@ fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<Ex
     let path = Location::from(scratch.path()).join("held.lock");
     Disk.write(&path, Bytes::from("kept"))?;
     let first = Disk.lock(&path)?;
+    assert_eq!(first, path);
+    assert_ne!(first, Location::from("held.lock"));
     let second = matches!(Disk.lock(&path), Err(LockFailure::Taken));
     let unlocked = first.unlock()?;
     let third = Disk.lock(&path)?;

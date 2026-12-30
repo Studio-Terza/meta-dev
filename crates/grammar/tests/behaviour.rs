@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use grammar::Whole;
 use grammar::lines::Lines;
 use grammar::shell::{Act, Directory, Reach, Unreadable};
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 
 #[derive(Debug, serde::Deserialize)]
 struct Texts {
@@ -63,6 +63,17 @@ impl Lexed<'_> {
 fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
     assert_eq!(Whole::spelled::<u8>("7"), Some(7));
     assert_eq!(Whole::spelled::<u8>("300"), None);
+}
+
+#[test]
+fn a_program_that_ran_reads_as_the_program_and_the_verb_it_was_spoken_with() -> Result<ExitCode, Failed> {
+    let acts = Act::read("echo 7 8", Reach::Plain)?;
+    let ran = acts.iter().filter_map(|act| {
+        let Act::Ran(ran) = act else { return None };
+        Some((ran.program::<String>(), ran.verb::<String>(), ran.verb::<u8>(), ran.to_string()))
+    });
+    let spoken = (Some("echo".to_owned()), Some("7 8".to_owned()), Some(7), "echo 7".to_owned());
+    Passed::equal(&ran.collect::<Vec<_>>(), &vec![spoken])
 }
 
 #[test]

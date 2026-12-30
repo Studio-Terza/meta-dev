@@ -293,7 +293,7 @@ impl Metadata {
             self.packages.iter().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
         paths
             .iter()
-            .map(|path| self.workspace_root.join(path))
+            .map(|path| self.workspace_root.join(path.clone()))
             .filter_map(|path| {
                 let owner = homes
                     .iter()

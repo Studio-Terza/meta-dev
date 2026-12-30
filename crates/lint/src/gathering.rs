@@ -22,7 +22,7 @@ pub struct Gathering<'files, Held> {
 
 impl<Held: Files> Gathering<'_, Held> {
     pub fn read(files: &Held, working: &Location, roots: &[Location]) -> Holding {
-        let given = roots.iter().map(|root| working.join(root));
+        let given = roots.iter().map(|root| working.join(root.clone()));
         Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding
     }
 
