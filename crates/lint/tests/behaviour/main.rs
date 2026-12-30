@@ -10,7 +10,7 @@ use dispatch_ports::{Call, Ran, SystemShell};
 use failure_derive::Embedded;
 use file_ports::{Bytes, Location};
 use json_ports::{Json, JsonFailure};
-use lint::{Holding, Lint, Verdict};
+use lint::{Gathered, Lint, Verdict};
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype};
 use port_core::Run;
@@ -139,14 +139,14 @@ fn a_lint_run_reads_files_held_as_bytes_as_it_reads_them_held_as_text() -> Resul
     let bytes: BTreeMap<Location, Bytes> =
         Linted::files().into_iter().map(|(path, text)| (path, Bytes::from(&text))).collect();
     let root = Location::from(LINTED).join("queries");
-    let linted = |holding: &Holding| {
+    let linted = |gathered: &Gathered| {
         let mut err = Vec::new();
-        let verdict = Lint::from_args(&[]).verdict(holding, &root, &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args(&[]).verdict(gathered, &root, &mut Vec::new(), &mut err);
         (verdict, err)
     };
-    let (verdict, err) = linted(&Holding::from(bytes));
+    let (verdict, err) = linted(&Gathered::from(bytes));
     Passed::all([
-        Passed::equal(&(verdict, err.clone()), &linted(&Holding::from(Linted::files()))),
+        Passed::equal(&(verdict, err.clone()), &linted(&Gathered::from(Linted::files()))),
         Passed::equal(&(verdict, err.is_empty()), &(Verdict::Violations, false)),
     ])
 }
@@ -165,7 +165,7 @@ fn every_lint_run_reads_the_files_its_arguments_name_and_ends_in_its_verdict() -
     let mut err = Vec::new();
     let clean = Location::from(LINTED).join("clean");
     let timings = [Argument::new(OsString::from("--timings"))];
-    let held = Holding::from(Linted::files());
+    let held = Gathered::from(Linted::files());
     let unwritten = Lint::from_args(&timings).verdict(&held, &clean, &mut Unwritable, &mut err);
     let staged = |told: &str| Json::every(told).collect::<Result<Vec<Timed>, JsonFailure>>();
     let [whole, refused] = [staged(&timed.0)?, staged(&failed.0)?];
@@ -192,7 +192,7 @@ impl Linted {
             .map(|word| Argument::new(OsString::from(word)))
             .collect();
         let lint = Lint::asked(&asked).ok_or("a lint run is asked for by name")?;
-        let held = Holding::from(Linted::files());
+        let held = Gathered::from(Linted::files());
         let verdict = lint.verdict(&held, &Location::from(LINTED), &mut out, &mut err);
         Ok(Judged { verdict, out: Text(String::from_utf8(out)?), err: Text(String::from_utf8(err)?) })
     }

@@ -3,13 +3,10 @@ use std::io::{self, Write};
 use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
-use sqlite_ports::Described;
-use store_ports::StoreFailure;
 
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::finding::Findings;
-use crate::lints::QueryFacts;
 use crate::pool::Pool;
 use crate::reading::Reader;
 use crate::smells::{Half, Smelled, Smells};
@@ -23,7 +20,6 @@ pipeline::measured! {
     pub struct Judged {
         failures: Vec<Failure>,
         findings: Findings,
-        queries: QueryFacts,
         smelled: Vec<Smelled>,
         spent: Spent,
     }
@@ -41,12 +37,6 @@ pub enum Shown {
     Gate,
     Timings,
     Smells(Half),
-}
-
-impl From<QueryFacts> for Judged {
-    fn from(queries: QueryFacts) -> Judged {
-        Judged { queries, ..Judged::default() }
-    }
 }
 
 impl Judged {
@@ -110,13 +100,8 @@ impl Judged {
         }
     }
 
-    #[must_use]
-    pub fn described(&self, holding: &Holding, schema: &Location) -> Option<Result<Vec<Described>, StoreFailure>> {
-        self.queries.described(holding, schema)
-    }
-
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {
-        let Judged { failures, findings, smelled, spent, .. } = self;
+        let Judged { failures, findings, smelled, spent } = self;
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;

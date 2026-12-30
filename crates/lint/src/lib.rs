@@ -1,21 +1,24 @@
 mod cache;
 mod gathering;
 mod ignored;
+mod queries;
 
-use std::io::Write;
+use std::collections::BTreeMap;
+use std::io::{self, Write};
 
 use console_ports::Argument;
 use dispatch_ports::Call;
-use file_ports::{Files, Location};
+use file_ports::{Bytes, FileFailure, Files, Location, Text};
 use git_ports::Homed;
 use invariants::Ignoring;
 use port_core::{Port, Serve};
-use syntax::{Half, Judged, Shown};
+use syntax::{Half, Holding, Judged, Shown};
 
 use cache::{Cache, Drift};
 use gathering::Gathering;
 use ignored::Ignored;
-pub use syntax::{Holding, Verdict};
+use queries::Queries;
+pub use syntax::Verdict;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Recording {
@@ -29,11 +32,37 @@ struct Judging {
     drifts: Vec<Drift>,
 }
 
+#[derive(Debug, Default)]
+pub struct Gathered {
+    holding: Holding,
+    queries: Queries,
+}
+
 #[derive(Debug)]
 pub struct Lint {
     roots: Vec<Location>,
     shown: Shown,
     recording: Recording,
+}
+
+impl From<BTreeMap<Location, Text>> for Gathered {
+    fn from(texts: BTreeMap<Location, Text>) -> Gathered {
+        Gathered::default().added(texts.into_iter().map(|(path, text)| (path, Ok(text))).collect())
+    }
+}
+
+impl From<BTreeMap<Location, Bytes>> for Gathered {
+    fn from(held: BTreeMap<Location, Bytes>) -> Gathered {
+        let undecoded = |_undecoded| FileFailure::from(io::Error::from(io::ErrorKind::InvalidData));
+        Gathered::default()
+            .added(held.into_iter().map(|(path, bytes)| (path, bytes.text().map_err(undecoded))).collect())
+    }
+}
+
+impl Gathered {
+    fn added(self, read: BTreeMap<Location, Result<Text, FileFailure>>) -> Gathered {
+        Gathered { queries: self.queries.added(&read), holding: self.holding.added(read) }
+    }
 }
 
 impl Lint {
@@ -99,27 +128,26 @@ impl Lint {
         self.ruled(judged, &left, out, err)
     }
 
-    #[must_use]
-    pub fn gathered(&self, files: &impl Files, working: &Location) -> Holding {
+    fn gathered(&self, files: &impl Files, working: &Location) -> Gathered {
         let cached: Vec<Location> = self.roots.iter().flat_map(|root| Cache::new(working, root).named(files)).collect();
         Gathering::read(files, working, &self.roots).added(Gathering::named(files, &cached))
     }
 
     pub fn verdict(
         &self,
-        holding: &Holding,
+        gathered: &Gathered,
         working: &Location,
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> Verdict {
-        let Judging { judged, drifts } = self.compared(holding, working);
+        let Judging { judged, drifts } = self.compared(gathered, working);
         self.ruled(judged, &drifts, out, err)
     }
 
-    fn compared(&self, holding: &Holding, working: &Location) -> Judging {
-        let judged = Judged::read(holding, working, &self.roots, self.shown);
+    fn compared(&self, gathered: &Gathered, working: &Location) -> Judging {
+        let judged = Judged::read(&gathered.holding, working, &self.roots, self.shown);
         let caches = self.roots.iter().map(|root| Cache::new(working, root));
-        let drifts = caches.flat_map(|cache| cache.compared(holding, &judged)).collect();
+        let drifts = caches.flat_map(|cache| gathered.queries.compared(&cache)).collect();
         Judging { judged, drifts }
     }
 
