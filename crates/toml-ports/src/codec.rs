@@ -1,4 +1,4 @@
-use file_ports::Line;
+use file_ports::{Line, Text};
 use json_ports::{Decode, Encode, Format};
 use toml::Spanned;
 
@@ -22,8 +22,8 @@ impl Format for Toml {
 }
 
 impl Toml {
-    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, TomlFailure> {
-        Ok(toml::to_string(value)?)
+    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<Text, TomlFailure> {
+        Ok(Text::new(toml::to_string(value)?))
     }
 
     #[must_use]

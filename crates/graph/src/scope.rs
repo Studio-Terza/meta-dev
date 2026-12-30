@@ -29,6 +29,9 @@ enum Own<'doc> {
     Written(&'doc Type),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Standin<'doc>(&'doc str);
+
 #[derive(Clone, Debug)]
 pub(crate) struct Scope<'doc> {
     docs: &'doc [Documented],
@@ -39,7 +42,7 @@ pub(crate) struct Scope<'doc> {
     generics: Vec<&'doc Generics>,
     own: Own<'doc>,
     worn: Option<&'doc Path>,
-    open: Vec<&'doc str>,
+    open: Vec<Standin<'doc>>,
 }
 
 impl<'doc> Scope<'doc> {
@@ -109,7 +112,7 @@ impl<'doc> Scope<'doc> {
             Type::DynTrait(object) => object.traits.iter().flat_map(|each| self.pathed(&each.trait_)).collect(),
             Type::Generic(name) if name == Scope::OWN => self.me(),
             Type::Generic(name) => match self.reading {
-                Reading::Taken | Reading::Given => self.bounded(name),
+                Reading::Taken | Reading::Given => self.bounded(Standin(name)),
                 Reading::Whole => BTreeSet::from([Named::Path(slice::from_ref(name))]),
                 Reading::Spelled => BTreeSet::new(),
             },
@@ -130,7 +133,7 @@ impl<'doc> Scope<'doc> {
                 Reading::Taken => self.standing(bounds),
                 Reading::Given | Reading::Whole | Reading::Spelled => self.bounds(bounds),
             },
-            Type::QualifiedPath { name, self_type, .. } => self.associated(name, self_type),
+            Type::QualifiedPath { name, self_type, .. } => self.associated(Standin(name), self_type),
             Type::Primitive(name) => BTreeSet::from([Named::Path(slice::from_ref(name))]),
             Type::Infer => BTreeSet::new(),
         }
@@ -152,7 +155,7 @@ impl<'doc> Scope<'doc> {
         Scope::traits(bounds).flat_map(read).collect()
     }
 
-    fn opened(&self, name: &'doc str) -> Option<Scope<'doc>> {
+    fn opened(&self, name: Standin<'doc>) -> Option<Scope<'doc>> {
         let open = self.open.iter().copied().chain([name]).collect();
         (!self.open.contains(&name)).then(|| Scope { open, ..self.clone() })
     }
@@ -164,23 +167,25 @@ impl<'doc> Scope<'doc> {
         })
     }
 
-    fn bounded(&self, name: &'doc str) -> BTreeSet<Named<'doc>> {
-        let params = self.generics.iter().flat_map(|held| &held.params).filter(|param| param.name == name);
+    fn bounded(&self, name: Standin<'doc>) -> BTreeSet<Named<'doc>> {
+        let params = self.generics.iter().flat_map(|held| &held.params).filter(|param| Standin(&param.name) == name);
         let inline = params.filter_map(|param| match &param.kind {
             GenericParamDefKind::Type { bounds, .. } => Some(bounds),
             GenericParamDefKind::Lifetime { .. } | GenericParamDefKind::Const { .. } => None,
         });
         let wheres = self.generics.iter().flat_map(|held| &held.where_predicates).filter_map(|held| match held {
-            WherePredicate::BoundPredicate { type_: Type::Generic(bound), bounds, .. } if bound == name => Some(bounds),
+            WherePredicate::BoundPredicate { type_: Type::Generic(bound), bounds, .. } if Standin(bound) == name => {
+                Some(bounds)
+            }
             _ => None,
         });
         let within = self.opened(name);
         inline.chain(wheres).filter_map(|bounds| Some(within.as_ref()?.standing(bounds))).flatten().collect()
     }
 
-    fn associated(&self, name: &'doc str, of: &'doc Type) -> BTreeSet<Named<'doc>> {
+    fn associated(&self, name: Standin<'doc>, of: &'doc Type) -> BTreeSet<Named<'doc>> {
         let mine = matches!(of, Type::Generic(own) if own == Scope::OWN);
-        let named = self.own().filter(|item| mine && item.name.as_deref() == Some(name));
+        let named = self.own().filter(|item| mine && item.name.as_deref().map(Standin) == Some(name));
         let filled = named.filter_map(|item| match &item.inner {
             ItemEnum::AssocType { type_, bounds, .. } => Some((type_, bounds)),
             _ => None,
@@ -232,11 +237,7 @@ impl<'doc> Scope<'doc> {
 
     pub(crate) fn signatures(&self, owners: &BTreeSet<Named<'doc>>) -> Vec<Signature<'doc>> {
         let functions = self.own().filter_map(|item| match &item.inner {
-            ItemEnum::Function(function) => {
-                let spanned = item.span.as_ref();
-                let at = spanned.map(|span| format!("{}:{}", span.filename.display(), span.begin.0));
-                Some(self.signature(item.name.as_deref()?, at.unwrap_or_default(), function, owners))
-            }
+            ItemEnum::Function(function) => self.signature(item, function, owners),
             _ => None,
         });
         functions.collect()
@@ -263,11 +264,13 @@ impl<'doc> Scope<'doc> {
 
     fn signature(
         &self,
-        name: &'doc str,
-        at: String,
+        item: &'doc Item,
         function: &'doc Function,
         owners: &BTreeSet<Named<'doc>>,
-    ) -> Signature<'doc> {
+    ) -> Option<Signature<'doc>> {
+        let name = item.name.as_deref()?;
+        let spanned = item.span.as_ref().map(|span| format!("{}:{}", span.filename.display(), span.begin.0));
+        let at = spanned.unwrap_or_default();
         let generics = self.generics.iter().copied().chain([&function.generics]).collect();
         let here = Scope { generics, ..self.clone() };
         let output = here.every(&function.sig.output);
@@ -279,7 +282,7 @@ impl<'doc> Scope<'doc> {
         let raws = here.raws(function, owners);
         let whole = Scope { reading: Reading::Whole, ..here };
         let (taken, given) = (whole.every(inputs()), whole.every(&function.sig.output));
-        Signature { name, owners: owners.clone(), from, output, taken, given, raws, at }
+        Some(Signature { name, owners: owners.clone(), from, output, taken, given, raws, at })
     }
 
     fn raws(&self, function: &'doc Function, owners: &BTreeSet<Named<'doc>>) -> Raws<'doc> {

@@ -61,7 +61,7 @@ impl Reading {
 
 #[test]
 fn a_value_reads_back_from_the_toml_it_is_written_as() {
-    let written = Toml::written(&Notice::told()).map_err(|unwritten| unwritten.to_string());
+    let written = Toml::written(&Notice::told()).map(|text| text.to_string()).map_err(|failed| failed.to_string());
     let read = |text: &str| Toml::read::<Notice>(text).map_err(|unread| unread.to_string());
     assert_eq!(written.as_deref(), Ok(Notice::WRITTEN));
     assert_eq!(read(Notice::WRITTEN), Ok(Notice::told()));
