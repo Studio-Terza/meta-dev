@@ -53,8 +53,8 @@ fn a_session_opens_afresh_or_resumes_under_the_id_it_is_given() {
         Some(command.get_args().take(3).map(|word| word.to_string_lossy().into_owned()).collect())
     };
     let words = |said: [&str; 3]| Some(said.map(String::from).to_vec());
-    assert_eq!(opening(Opened::Fresh), words(["-p", "--session-id", "s1"]));
-    assert_eq!(opening(Opened::Resumed), words(["-p", "--resume", "s1"]));
+    assert_eq!(opening(Opened::fresh), words(["-p", "--session-id", "s1"]));
+    assert_eq!(opening(Opened::resumed), words(["-p", "--resume", "s1"]));
 }
 
 #[test]

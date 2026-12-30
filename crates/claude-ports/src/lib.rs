@@ -54,7 +54,7 @@ pub struct Long<Item: Decode + Shaped> {
 #[request(
     program = "claude",
     words(
-        "-p", <&str>::from(opened), opened, "--model", model,
+        "-p", opened.opening, opened.session, "--model", model,
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
         "--append-system-prompt-file", brief.display(),
@@ -74,12 +74,18 @@ pub struct Session {
     directory: Location,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
-pub enum Opened {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opened {
+    opening: Opening,
+    session: SessionId,
+}
+
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+enum Opening {
     #[strum(serialize = "--session-id")]
-    Fresh(SessionId),
+    Fresh,
     #[strum(serialize = "--resume")]
-    Resumed(SessionId),
+    Resumed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
@@ -169,11 +175,15 @@ impl Session {
     }
 }
 
-impl fmt::Display for Opened {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Opened::Fresh(session) | Opened::Resumed(session) => write!(formatter, "{session}"),
-        }
+impl Opened {
+    #[must_use]
+    pub fn fresh(session: SessionId) -> Opened {
+        Opened { opening: Opening::Fresh, session }
+    }
+
+    #[must_use]
+    pub fn resumed(session: SessionId) -> Opened {
+        Opened { opening: Opening::Resumed, session }
     }
 }
 

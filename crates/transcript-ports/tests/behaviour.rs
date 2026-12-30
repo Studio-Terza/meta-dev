@@ -10,7 +10,7 @@ use grammar::lines::Lines;
 use json_ports::Json;
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
-use store_ports::{Prepared, Query};
+use store_ports::{Column, Prepared, Query, Written};
 use timer_ports::Wall;
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
@@ -236,7 +236,7 @@ fn the_tasks_the_store_holds_are_the_ones_that_ended() -> Result<ExitCode, Faile
 fn a_read_is_filed_as_its_messages_its_steps_and_where_it_ended() -> Result<ExitCode, Failed> {
     let start = ReadTo::from("s9".parse::<SessionId>()?);
     let read = start.complete(&Bytes::from(STEPS))?;
-    let shown = |rows: Vec<Prepared<()>>| -> String {
+    let shown = |rows: Vec<Prepared<Written>>| -> String {
         rows.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect::<Vec<String>>().join("\n")
     };
     let said = shown(read.said());
@@ -327,7 +327,7 @@ fn values_are_built_only_from_the_texts_they_admit() {
             Kind::spelled(text).map(|made| made.to_string()),
             SessionId::spelled(text).map(|made| made.to_string()),
             Body::spelled(text).map(|made| made.to_string()),
-            Authorship::spelled(text).map(|made| made.to_string()),
+            Authorship::from_raw(text.to_owned()).into_iter().next().map(|made| made.to_string()),
             AgentId::spelled(text).map(|made| made.to_string()),
         ]
     };

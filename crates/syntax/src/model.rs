@@ -619,9 +619,9 @@ impl Token {
 }
 
 impl Lexeme {
-    pub(crate) fn text(&self) -> Option<String> {
+    pub(crate) fn text(&self) -> Option<Text> {
         match syn::Lit::new(self.0.clone()) {
-            syn::Lit::Str(text) => Some(text.value()),
+            syn::Lit::Str(text) => Some(Text::of(&text)),
             _ => None,
         }
     }
@@ -870,7 +870,7 @@ impl Macro<'_> {
         read(parsed.iter().map(Expr).collect())
     }
 
-    pub(crate) fn text(self) -> Option<String> {
-        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| literal.value())
+    pub(crate) fn text(self) -> Option<Text> {
+        self.0.parse_body::<LitStr>().ignoring(Ignored::Unparsed).map(|literal| Text::of(&literal))
     }
 }

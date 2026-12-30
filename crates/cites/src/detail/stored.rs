@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use pipeline::Measure;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure};
+use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure, Written};
 
 use super::{Detail, DetailNumber, Project};
 use crate::{Cites, PullNumber};
@@ -59,7 +59,7 @@ impl Query for PullDetails {
 
 impl Cites {
     #[must_use]
-    pub fn filed(&self, pull: PullNumber) -> Vec<Prepared<()>> {
+    pub fn filed(&self, pull: PullNumber) -> Vec<Prepared<Written>> {
         let rows =
             self.0.iter().map(|cite| CitedRow { pull, project: &cite.detail.project, detail: cite.detail.detail });
         rows.map(|row| row.prepared()).collect()

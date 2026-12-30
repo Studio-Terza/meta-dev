@@ -229,15 +229,14 @@ impl fmt::Display for Unreadable {
 impl Target {
     #[must_use]
     pub fn resolved<Held: From<String>>(&self, known: &Assignments) -> Option<Held> {
-        let parts = Target::substituted(&self.parts, &known.0);
-        let texts = parts.into_iter().map(|part| match part {
+        let texts = self.clone().known(&known.0).parts.into_iter().map(|part| match part {
             Part::Text(text) => Some(text),
             Part::Variable(_) | Part::Opaque => None,
         });
         texts.collect::<Option<String>>().map(Held::from)
     }
 
-    fn substituted(parts: &[Part], assigned: &[Assigned]) -> Vec<Part> {
+    fn known(self, assigned: &[Assigned]) -> Target {
         let substitute = |part: &Part| match part {
             Part::Variable(name) => assigned
                 .iter()
@@ -246,7 +245,7 @@ impl Target {
                 .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
             Part::Text(_) | Part::Opaque => vec![part.clone()],
         };
-        parts.iter().flat_map(substitute).collect()
+        Target { text: self.text, parts: self.parts.iter().flat_map(substitute).collect() }
     }
 }
 

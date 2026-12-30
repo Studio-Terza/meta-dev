@@ -59,7 +59,7 @@ enum Spawner {
     Claude,
 }
 
-#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::Display, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Denial {
     #[strum(serialize = "Refused: this is not a plain command, so the harness cannot read it and would stall waiting \
@@ -304,6 +304,6 @@ impl Judging<'_> {
 
 impl Denial {
     fn shown(&self) -> Shown {
-        Encoded::told(&Shown::said(<&'static str>::from(self)), [self])
+        Encoded::told(&Shown::said(self.to_string()), [self])
     }
 }

@@ -13,7 +13,7 @@ shaped struct Listed<Item> { listed: Vec<Item>, under: Option<NodeId> }
 shaped struct NodeId(u32);
   impl :: json_ports :: Shaped for NodeId { fn schema () -> :: json_ports :: Schema { < u32 as :: json_ports :: Shaped > :: schema () } }
 shaped enum Level { Ideal, High }
-  impl :: json_ports :: Shaped for Level { fn schema () -> :: json_ports :: Schema { :: json_ports :: Schema :: Word { words : :: std :: vec ! [:: std :: string :: String :: from (Level :: Ideal . as_ref ()) , :: std :: string :: String :: from (Level :: High . as_ref ())] , } } }
+  impl :: json_ports :: Shaped for Level { fn schema () -> :: json_ports :: Schema { :: json_ports :: Schema :: Word { words : :: std :: vec ! [:: std :: string :: ToString :: to_string (& Level :: Ideal) , :: std :: string :: ToString :: to_string (& Level :: High)] , } } }
 shaped struct Paired(u8, u8);
   :: core :: compile_error ! { "a schema is made from named fields, one wrapped value or bare variants" }
 shaped struct Bare;
@@ -203,7 +203,7 @@ parsed struct Port(u16);
 parsed struct Unwrapped { port: u16 }
   impl < 'arriving > :: serde :: Deserialize < 'arriving > for Unwrapped { fn deserialize < Arriving : :: serde :: Deserializer < 'arriving >> (arriving : Arriving ,) -> :: core :: result :: Result < Unwrapped , Arriving :: Error > { let text = < :: std :: string :: String as :: serde :: Deserialize > :: deserialize (arriving) ? ; < Unwrapped as :: core :: str :: FromStr > :: from_str (& text) . map_err (:: serde :: de :: Error :: custom) } }
 spelled enum Kind { Dot, Line, Box }
-  impl :: store_ports :: Column for Kind { type Raw = :: std :: string :: String ; fn argument (& self) -> :: store_ports :: Argument { :: store_ports :: Argument :: Text (:: std :: string :: ToString :: to_string (self)) } fn from_raw (raw : :: std :: string :: String) -> :: core :: result :: Result < Self , :: store_ports :: ColumnFailure > { :: core :: result :: Result :: map_err (:: core :: str :: FromStr :: from_str (& raw) , | unknown | { :: store_ports :: ColumnFailure :: Misspelled (:: store_ports :: Cause :: told (& unknown)) }) } }
+  impl :: store_ports :: Column for Kind { type Raw = :: std :: string :: String ; fn argument (& self) -> :: store_ports :: Argument { :: store_ports :: Argument :: Text (:: std :: string :: ToString :: to_string (self)) } fn from_raw (raw : :: std :: string :: String) -> :: core :: result :: Result < Self , :: store_ports :: ColumnFailure > { let mut variants = < Self as :: newtype :: Enumerated > :: VARIANTS . iter () . copied () ; let read = variants . find (| variant | :: std :: string :: ToString :: to_string (variant) == raw) ; :: core :: option :: Option :: ok_or_else (read , || :: store_ports :: ColumnFailure :: Misspelled (:: store_ports :: Cause :: told (& raw))) } }
 spelled struct Unspelt(u8);
   impl :: store_ports :: Column for Unspelt { type Raw = :: std :: string :: String ; fn argument (& self) -> :: store_ports :: Argument { :: store_ports :: Argument :: Text (:: std :: string :: ToString :: to_string (self)) } fn from_raw (raw : :: std :: string :: String) -> :: core :: result :: Result < Self , :: store_ports :: ColumnFailure > { :: core :: result :: Result :: map_err (:: core :: str :: FromStr :: from_str (& raw) , | unknown | { :: store_ports :: ColumnFailure :: Misspelled (:: store_ports :: Cause :: told (& unknown)) }) } }
 columns struct Row { name: Body, at: Instant }
@@ -227,7 +227,7 @@ embedded #[embedded("goldens")] struct Tree;
 embedded struct Unmarked;
   :: core :: compile_error ! { "an embedded tree names its folder: #[embedded(\"folder\")]" }
 cached #[statement("SELECT said")] struct One { said: Body }
-  impl :: store_ports :: Statement for One { type Row = () ; fn prepared (& self) -> :: store_ports :: Prepared < () > { :: store_ports :: Prepared :: written ("SELECT said" , :: std :: vec ! [< Body as :: store_ports :: Column > :: argument (& self . said)]) } }
+  impl :: store_ports :: Statement for One { type Row = :: store_ports :: Written ; fn prepared (& self) -> :: store_ports :: Prepared < :: store_ports :: Written > { :: store_ports :: Prepared :: written ("SELECT said" , :: std :: vec ! [< Body as :: store_ports :: Column > :: argument (& self . said)]) } }
 cached #[statement("SELECT said", Row = Read)] struct Named { said: Body }
   impl :: store_ports :: Statement for Named { type Row = Read ; fn prepared (& self) -> :: store_ports :: Prepared < Read > { :: store_ports :: Prepared :: read ("SELECT said" , :: std :: vec ! [< Body as :: store_ports :: Column > :: argument (& self . said)] , | values : & mut :: store_ports :: Values | { type __Raw = < Read as :: store_ports :: Columns > :: Raw ; let raw = __Raw { said : :: core :: convert :: Into :: into (values . taken :: < :: std :: string :: String > () ?) , } ; < Read as :: store_ports :: Columns > :: from_raw (raw) }) } }
 cached #[statement("SELECT said")] struct Two { said: Body, at: Instant }

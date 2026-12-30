@@ -59,7 +59,7 @@ impl ProcessStarters<'_> {
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
         argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
         let tested = Some(source).filter(|held| held.place() == Place::Tests)?;
-        tested.building(&argument.text()?)
+        tested.building(&argument.text()?.to_string())
     }
 
     fn wire(&mut self, node: Expr<'_>) {

@@ -16,8 +16,8 @@ use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::{Columns, Statement};
 use store_ports::{
-    Argument, Batch, Bind, Busy, Column, ColumnFailure, Execute, Fetches, FromValue, Lock, Opens, Query, Schema,
-    Statement, StoreFailure, Value, Values, Write, Written,
+    Argument, Batch, Busy, Column, ColumnFailure, Execute, Fetches, FromValue, Lock, Opens, Query, Schema, Statement,
+    StoreFailure, Value, Values, Write, Written,
 };
 use tempfile::TempDir;
 use timer_ports::Wall;
@@ -252,24 +252,13 @@ struct Stored;
 
 impl Stored {
     fn back<Held: Column<Raw: FromValue>>(held: &Held) -> Option<Held> {
-        let raw = Values::from(vec![held.argument().bound::<Stored>()]).taken::<Held::Raw>();
+        let value = match held.argument() {
+            Argument::Null => Value::Null,
+            Argument::Integer(integer) => Value::Integer(integer),
+            Argument::Text(text) => Value::Text(text),
+        };
+        let raw = Values::from(vec![value]).taken::<Held::Raw>();
         raw.and_then(Held::from_raw).ignoring(Ignored::Unread)
-    }
-}
-
-impl Bind for Stored {
-    type Bound = Value;
-
-    fn null() -> Value {
-        Value::Null
-    }
-
-    fn integer(integer: i64) -> Value {
-        Value::Integer(integer)
-    }
-
-    fn text(text: String) -> Value {
-        Value::Text(text)
     }
 }
 

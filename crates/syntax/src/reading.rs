@@ -12,6 +12,7 @@ use syn::Item;
 use crate::failure::Failure;
 use crate::gate::Gate;
 use crate::judged::Judged;
+use crate::model::Attributes;
 use crate::source::ModulePath;
 use crate::spent::{Spent, Stage};
 use crate::tree::{Presence, Site, Tree};
@@ -119,7 +120,7 @@ impl<'items> Nest<'items> {
             .map(|module| Declared {
                 name: module.ident.to_string(),
                 inline: self.within.clone(),
-                path: Tree::path_attribute(&module.attrs),
+                path: Attributes::from(module.attrs.as_slice()).text(Tree::PATH_ATTRIBUTE).map(|text| text.to_string()),
                 gate: self.gate.and(Gate::of(&module.attrs)),
             })
             .collect()

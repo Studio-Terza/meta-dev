@@ -59,7 +59,7 @@ pub struct Call {
 #[derive(
     Spelled,
     strum::Display,
-    strum::EnumString,
+    strum::VariantArray,
     Clone,
     Copy,
     Debug,

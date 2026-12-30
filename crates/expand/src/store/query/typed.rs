@@ -1,13 +1,14 @@
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Token, Type};
 
 use crate::store::cache::Described;
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Debug)]
 pub struct ColumnName {
     ident: Ident,
     nullability: Nullability,
@@ -40,8 +41,8 @@ struct Unmapped(Ident);
 impl Typed {
     pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
-        let spelled = described.spelled().map(syn::parse_str::<Type>).transpose()?;
-        let base = overridden.clone().or(spelled).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
+        let base =
+            overridden.clone().or(described.ty()).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
         let presence = nullability.presence(described);
         Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
     }
@@ -72,11 +73,9 @@ impl Parse for ColumnName {
     }
 }
 
-impl TryFrom<String> for ColumnName {
-    type Error = syn::Error;
-
-    fn try_from(name: String) -> syn::Result<ColumnName> {
-        syn::parse_str(&name)
+impl<'arriving> Deserialize<'arriving> for ColumnName {
+    fn deserialize<Arriving: Deserializer<'arriving>>(arriving: Arriving) -> Result<ColumnName, Arriving::Error> {
+        syn::parse_str(&String::deserialize(arriving)?).map_err(Arriving::Error::custom)
     }
 }
 

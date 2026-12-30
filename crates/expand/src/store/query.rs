@@ -52,12 +52,11 @@ impl Statement {
     pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> syn::Result<TokenStream> {
         let Statement { input, row, source, bounds } = self;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = found.map_err(failed)?;
-        entry.bound(bounds.len()).map_err(failed)?;
+        let entry: Entry<ColumnName> = found.and_then(|entry| entry.bound(&bounds)).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
         let values = quote!(::std::vec![#(#encoded),*]);
-        let returned = row.as_ref().map_or_else(|| quote!(()), ToTokens::to_token_stream);
+        let returned = row.as_ref().map_or_else(|| quote!(::store_ports::Written), ToTokens::to_token_stream);
         let prepared = row.map_or_else(
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),
             |columns| {

@@ -56,7 +56,7 @@ struct Unit {
     duration: Seconds,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::Display, Clone, Copy, Debug)]
 #[strum(serialize_all = "lowercase")]
 pub(crate) enum Measured {
     Compile,
@@ -131,8 +131,7 @@ impl Measured {
     const RUNNING: &'static str = "test-run";
 
     pub(crate) fn stage(self, name: &Crate) -> StageName {
-        let measured: &'static str = self.into();
-        StageName::new(format!("{measured} {name}"))
+        StageName::new(format!("{self} {name}"))
     }
 
     fn within(self) -> StageName {

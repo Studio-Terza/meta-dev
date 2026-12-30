@@ -5,12 +5,11 @@ use std::sync::Arc;
 use file_ports::{FileFailure, Location, Naming, Root, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
-use syn::{Attribute, File};
+use syn::File;
 use toml_ports::Toml;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
-use crate::model::Attributes;
 use crate::source::{ModulePath, Source};
 use crate::workspace::{CrateKind, Listed, Package, Target, Workspace};
 
@@ -23,7 +22,7 @@ pub struct Holding {
 #[derive(Clone, Copy, Debug)]
 pub struct Reads;
 
-#[derive(strum::AsRefStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rooted {
     #[strum(serialize = "smells.toml")]
     Smells,
@@ -136,7 +135,7 @@ impl Site {
         holding: &Holding,
         rooted: Rooted,
     ) -> Result<Document, Failure> {
-        let path = self.placed(&Location::from(rooted.as_ref()));
+        let path = self.placed(&Location::from(rooted.to_string()));
         let parsed = match holding.texts.get(&path.normalized()) {
             Some(Ok(text)) => text.decoded::<Toml, Document>(),
             Some(Err(_)) | None => Ok(Document::default()),
@@ -150,7 +149,7 @@ impl Site {
 }
 
 impl Tree {
-    const PATH_ATTRIBUTE: &'static str = "path";
+    pub(crate) const PATH_ATTRIBUTE: &'static str = "path";
 
     pub(crate) fn of(holding: &Holding, site: &Site) -> Result<Tree, Failure> {
         let canonical = Location::from(&site.canonical);
@@ -224,9 +223,5 @@ impl Tree {
             None => Listed::above(path, text).map(Ok),
         });
         Workspace::of(self, site, listed.collect::<Result<Vec<Listed>, Failure>>()?)
-    }
-
-    pub(crate) fn path_attribute(attributes: &[Attribute]) -> Option<String> {
-        Attributes::from(attributes).text(Tree::PATH_ATTRIBUTE).map(|text| text.to_string())
     }
 }

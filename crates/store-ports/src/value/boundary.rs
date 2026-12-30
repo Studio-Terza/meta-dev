@@ -20,16 +20,6 @@ pub enum Argument {
     Text(String),
 }
 
-pub trait Bind {
-    type Bound;
-
-    fn null() -> Self::Bound;
-
-    fn integer(integer: i64) -> Self::Bound;
-
-    fn text(text: String) -> Self::Bound;
-}
-
 pub trait FromValue: Sized {
     fn null() -> Result<Self, ColumnFailure> {
         Err(ColumnFailure::Absent)
@@ -41,17 +31,6 @@ pub trait FromValue: Sized {
 
     fn text(_text: String) -> Result<Self, ColumnFailure> {
         Err(ColumnFailure::Mistyped)
-    }
-}
-
-impl Argument {
-    #[must_use]
-    pub fn bound<Binding: Bind>(self) -> Binding::Bound {
-        match self {
-            Argument::Null => Binding::null(),
-            Argument::Integer(integer) => Binding::integer(integer),
-            Argument::Text(text) => Binding::text(text),
-        }
     }
 }
 

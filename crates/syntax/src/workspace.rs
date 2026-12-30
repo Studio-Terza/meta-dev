@@ -34,17 +34,21 @@ struct Feature {
     line: Line,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
-#[strum(serialize_all = "snake_case")]
+#[derive(strum::VariantArray, strum::Display, Clone, Copy, Debug)]
 enum Section {
+    #[strum(serialize = "[lib]")]
     Lib,
+    #[strum(serialize = "[[bin]]")]
     Bin,
+    #[strum(serialize = "[[test]]")]
     Test,
+    #[strum(serialize = "[[example]]")]
     Example,
+    #[strum(serialize = "[[bench]]")]
     Bench,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::VariantArray, strum::Display, Clone, Copy, Debug)]
 enum Fixed {
     #[strum(serialize = "build.rs")]
     Build,
@@ -54,7 +58,7 @@ enum Fixed {
     Binary,
 }
 
-#[derive(strum::VariantArray, strum::IntoStaticStr, strum::EnumString, Clone, Copy, Debug)]
+#[derive(strum::VariantArray, strum::Display, Clone, Copy, Debug)]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum Folder {
     #[strum(serialize = "src/bin")]
@@ -126,7 +130,7 @@ impl Package {
         if top == Package::SOURCE {
             Some(CrateKind::Library)
         } else {
-            top.parse::<Folder>().ignoring(Ignored::Unfiled).map(CrateKind::from)
+            Folder::VARIANTS.iter().find(|folder| folder.to_string() == top).copied().map(CrateKind::from)
         }
     }
 
@@ -193,10 +197,10 @@ impl Workspace {
         let directory = &package.directory;
         let fixed = Fixed::VARIANTS
             .iter()
-            .map(|file| Target { path: directory.join(file.spelled()), kind: CrateKind::from(*file) });
+            .map(|file| Target { path: directory.join(file.to_string()), kind: CrateKind::from(*file) });
         let targets = Folder::VARIANTS
             .iter()
-            .flat_map(|folder| tree.targets(&directory.join(folder.spelled()), CrateKind::from(*folder)));
+            .flat_map(|folder| tree.targets(&directory.join(folder.to_string()), CrateKind::from(*folder)));
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
         all.filter(|target| tree.file(&target.path) == Presence::Held)
             .map(|target| CrateRoot { target, package: Arc::clone(package) })
@@ -207,12 +211,12 @@ impl Workspace {
 impl Section {
     fn built(self, tree: &Tree, directory: &Location) -> Vec<Target> {
         let file = |fixed: Fixed| {
-            let target = Target { path: directory.join(fixed.spelled()), kind: CrateKind::from(fixed) };
+            let target = Target { path: directory.join(fixed.to_string()), kind: CrateKind::from(fixed) };
             Some(target).filter(|held| tree.file(&held.path) == Presence::Held)
         };
         match self {
             Section::Bin => {
-                let nested = tree.targets(&directory.join(Folder::Bins.spelled()), CrateKind::Binary);
+                let nested = tree.targets(&directory.join(Folder::Bins.to_string()), CrateKind::Binary);
                 file(Fixed::Binary).into_iter().chain(nested).collect()
             }
             Section::Lib | Section::Test | Section::Example | Section::Bench => {
@@ -221,34 +225,11 @@ impl Section {
         }
     }
 
-    fn key(self) -> &'static str {
-        self.into()
-    }
-
     fn opted(self) -> Option<Section> {
         match self {
             Section::Lib | Section::Bin => Some(self),
             Section::Test | Section::Example | Section::Bench => None,
         }
-    }
-
-    fn shown(self) -> String {
-        match self {
-            Section::Lib => format!("[{}]", self.key()),
-            Section::Bin | Section::Test | Section::Example | Section::Bench => format!("[[{}]]", self.key()),
-        }
-    }
-}
-
-impl Fixed {
-    fn spelled(self) -> &'static str {
-        self.into()
-    }
-}
-
-impl Folder {
-    fn spelled(self) -> &'static str {
-        self.into()
     }
 }
 

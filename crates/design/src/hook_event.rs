@@ -4,7 +4,6 @@ use logos::Logos;
 #[derive(
     Logos,
     strum::Display,
-    strum::IntoStaticStr,
     strum::VariantArray,
     serde::Serialize,
     Ours,

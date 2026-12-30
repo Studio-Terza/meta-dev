@@ -35,7 +35,7 @@ pub struct Label(String);
     Ord,
     serde::Serialize,
     serde::Deserialize,
-    strum::AsRefStr,
+    strum::Display,
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
@@ -112,7 +112,7 @@ pub struct Planted {
     unread: Unread,
 }
 
-#[derive(Clone, Copy, Debug, strum::IntoStaticStr)]
+#[derive(Clone, Copy, Debug, strum::Display)]
 enum Task {
     #[strum(
         serialize = "Below is a JSON list of every message the owner has written to their AI agents, in time order, \
@@ -157,8 +157,7 @@ enum Task {
 impl Task {
     fn said(self, listed: &impl Encode) -> Shown {
         let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
-        let asked: &'static str = self.into();
-        Shown::said(format!("{asked}\n\n{json}"))
+        Shown::said(format!("{self}\n\n{json}"))
     }
 }
 
@@ -233,7 +232,7 @@ impl Tree {
                 let under: Messages = beneath.into_iter().map(|each| each.quotes.clone()).collect();
                 let newest = under.among(history).into_iter().max();
                 let cited = newest.map_or_else(String::new, |said| format!(" ({})", said.dated()));
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
+                format!("- {}: {}{cited}\n", node.level, node.label)
             })
             .collect();
         Shown::said(lines.concat())
@@ -327,7 +326,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
+        let heading = Heading::new(format!("{}: {}", self.level, self.label));
         Shelf::new(heading, self.quotes.clone())
     }
 

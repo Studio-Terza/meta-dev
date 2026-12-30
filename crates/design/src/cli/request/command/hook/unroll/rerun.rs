@@ -49,7 +49,7 @@ enum Unread {
     Checks,
 }
 
-#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::Display, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum MergeDenial {
     #[strum(serialize = "Refused: the green on the head of the pull request below came on a rerun after the gate \
@@ -235,7 +235,7 @@ impl Gate {
     }
 
     fn denied(denial: &MergeDenial) -> Gate {
-        let told = Shown::said(<&'static str>::from(denial));
+        let told = Shown::said(denial.to_string());
         Gate::Ended(Ended::new(Ok(Reply::Deny { reason: Encoded::told(&told, [denial]) })))
     }
 }

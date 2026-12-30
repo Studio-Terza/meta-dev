@@ -38,7 +38,7 @@ impl NoTestOnlyApi<'_> {
     fn keyed(named: &Token, valued: &Token) -> Option<Found> {
         match (named, valued) {
             (Token::Word(key), Token::Literal(value)) if *key == NoTestOnlyApi::FEATURE => {
-                value.text().and_then(|name| NoTestOnlyApi::feature(key.line(), &name))
+                value.text().and_then(|name| NoTestOnlyApi::feature(key.line(), &name.to_string()))
             }
             _ => None,
         }

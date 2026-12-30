@@ -208,8 +208,8 @@ impl Word {
     fn opened(opening: Word, session: &Argument) -> Option<Opened> {
         let named = session.spelled::<SessionId>()?;
         match opening {
-            Word::Fresh => Some(Opened::Fresh(named)),
-            Word::Resume => Some(Opened::Resumed(named)),
+            Word::Fresh => Some(Opened::fresh(named)),
+            Word::Resume => Some(Opened::resumed(named)),
             Word::Ingest
             | Word::Ledger
             | Word::Day

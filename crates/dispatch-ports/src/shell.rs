@@ -51,6 +51,12 @@ pub enum Ran {
     Overdue,
 }
 
+impl From<Printed> for Complained {
+    fn from(printed: Printed) -> Complained {
+        Complained(printed.0)
+    }
+}
+
 impl Call {
     const CURRENT: &'static str = "PWD";
 

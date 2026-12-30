@@ -17,7 +17,7 @@ use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
 use port_derive::Op;
-use store_ports::{Argument, Batch, Execute, Prepared, StoreFailure, Value};
+use store_ports::{Argument, Batch, Execute, Prepared, Sql, StoreFailure, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
 
@@ -227,7 +227,7 @@ impl Batch for Asking {
     type Done = store_ports::Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
-        let rows = statements.fetched(READS, Vec::new())?;
+        let rows = statements.fetched(Sql::new(READS), Vec::new())?;
         Ok(store_ports::Written::new(rows.len()))
     }
 }

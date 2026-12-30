@@ -47,7 +47,7 @@ enum Using {
     Calling(Call),
 }
 
-#[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
+#[derive(Debug, serde::Deserialize, strum::Display)]
 #[serde(tag = "name")]
 enum Stop {
     TaskStop {
@@ -157,7 +157,7 @@ impl From<Using> for Used {
     fn from(using: Using) -> Used {
         match using {
             Using::Stopping(stop) => {
-                let name = ToolName::new(<&str>::from(&stop).to_owned());
+                let name = ToolName::new(stop.to_string());
                 let Stop::TaskStop { id, input } = stop;
                 Used { stopped: Some(input.task_id), tool: id.map(|known| Tool::new(known, name, None)) }
             }

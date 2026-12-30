@@ -1,10 +1,9 @@
-use newtype::Newtype;
-use store_ports::{Argument, Cause, Fetches, Query, StoreFailure, Value};
+use store_ports::{Argument, Cause, Fetches, Query, Sql, StoreFailure, Value};
 use timer_ports::Wall;
 
 use crate::asked::{Refusal, Request};
 use crate::state::{Answerer, Exhausted};
-use crate::statement::{Sql, Statement};
+use crate::statement::Statement;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fetch<Q>(Q);
@@ -43,8 +42,8 @@ impl<Q: Query + Clone> Request for Fetch<Q> {
 }
 
 impl<A: Answerer> Fetches for Fetching<'_, A> {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        let stopped = match self.answers.fetched(&Statement::new(Sql::new(sql), arguments)) {
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        let stopped = match self.answers.fetched(&Statement::new(sql, arguments)) {
             Ok(Ok(rows)) => return Ok(rows),
             Ok(Err(refusal)) => Stopped::Refused(refusal),
             Err(exhausted) => Stopped::Short(exhausted),

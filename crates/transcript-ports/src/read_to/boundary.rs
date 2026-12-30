@@ -2,7 +2,7 @@ use file_ports::{Bytes, Size};
 use json_derive::Ours;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure};
+use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure, Written};
 
 use crate::{Cursor, Read, ReadFailure, SessionId};
 
@@ -81,7 +81,7 @@ impl ReadTo {
     }
 
     #[must_use]
-    pub fn filed(&self, read: &Read) -> Vec<Prepared<()>> {
+    pub fn filed(&self, read: &Read) -> Vec<Prepared<Written>> {
         read.stepped(&self.session).into_iter().chain([self.prepared()]).collect()
     }
 }

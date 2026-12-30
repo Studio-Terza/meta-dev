@@ -8,7 +8,7 @@ use file_ports::{Bytes, Text};
 use json_ports::{Json, JsonFailure};
 use newtype::Newtype;
 use pipeline::Measure;
-use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
+use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
 use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadFailure, ReadTo, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
@@ -43,14 +43,14 @@ struct Stored {
 }
 
 impl Execute for Stored {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.filed.joining(vec![Text::new(format!("{sql} arguments: {arguments:?}"))]);
         Ok(Written::new(1))
     }
 }
 
 impl Fetches for Stored {
-    fn fetched(&mut self, _sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, _sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         self.asked = arguments;
         Ok(self.rows.clone())
     }

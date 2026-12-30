@@ -1,3 +1,3 @@
 mod boundary;
 
-pub use boundary::{Argument, Bind, FromValue, Value};
+pub use boundary::{Argument, FromValue, Value};

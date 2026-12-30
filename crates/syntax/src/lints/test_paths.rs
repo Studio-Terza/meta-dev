@@ -35,7 +35,7 @@ impl TestPaths<'_> {
         });
         match peeled.last().map(Expr::kind) {
             Some(ExprKind::Lit(literal)) => {
-                let found = literal.text().and_then(|text| self.leaving(&text));
+                let found = literal.text().and_then(|text| TestPaths::leaving(self.source, &text));
                 self.found.joining(Vec::from_iter(found));
             }
             Some(ExprKind::Path(path)) => {
@@ -69,15 +69,15 @@ impl TestPaths<'_> {
         Found::at(text.line(), format_args!("test path {written:?} leaves its crate"), TestPaths::FIX)
     }
 
-    fn leaving(&self, text: &Text) -> Option<Found> {
+    fn leaving(source: &Source, text: &Text) -> Option<Found> {
         let path = Location::from(text.to_string());
-        let housed = path.absolute().is_none().then(|| self.source.housing(&path)).flatten();
+        let housed = path.absolute().is_none().then(|| source.housing(&path)).flatten();
         housed.is_none().then(|| TestPaths::told(text))
     }
 
-    fn including(&self, text: &Text) -> Option<Found> {
+    fn including(source: &Source, inline: Option<&Location>, text: &Text) -> Option<Found> {
         let path = Location::from(text.to_string());
-        let housed = path.absolute().is_none().then(|| self.source.including(self.inline.last(), &path)).flatten();
+        let housed = path.absolute().is_none().then(|| source.including(inline, &path)).flatten();
         housed.is_none().then(|| TestPaths::told(text))
     }
 }
@@ -93,7 +93,8 @@ impl Hooks for TestPaths<'_> {
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.source.place() == Place::Tests);
-        self.found.joining(Vec::from_iter(tested.and_then(|text| self.including(&text))));
+        let included = tested.and_then(|text| TestPaths::including(self.source, self.inline.last(), &text));
+        self.found.joining(Vec::from_iter(included));
         Descent::Over
     }
 
@@ -138,7 +139,7 @@ impl<'file> Telling<'file> for TestPaths<'file> {
     fn fact(mut self, source: &'file Source) -> Findings {
         let consts = &self.consts;
         let named = self.named.iter().filter_map(|name| consts.get(name));
-        let leaving: Vec<Found> = named.filter_map(|text| self.leaving(text)).collect();
+        let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(self.source, text)).collect();
         self.found.joining(leaving);
         source.findings(TestPaths::HEADLINE, self.found)
     }

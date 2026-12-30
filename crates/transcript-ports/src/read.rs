@@ -1,6 +1,6 @@
 mod boundary;
 
-use store_ports::{Prepared, Statement};
+use store_ports::{Prepared, Statement, Written};
 
 use crate::ended::EndedRow;
 use crate::{Authorship, Cursor, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
@@ -42,7 +42,7 @@ impl Read {
     }
 
     #[must_use]
-    pub fn said(&self) -> Vec<Prepared<()>> {
+    pub fn said(&self) -> Vec<Prepared<Written>> {
         let messages = self.lines.iter().filter_map(|line| match line {
             Line::Said(record) => Some(record.prepared()),
             Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
@@ -54,7 +54,7 @@ impl Read {
         messages.chain(ended).collect()
     }
 
-    pub(crate) fn stepped(&self, session: &SessionId) -> Vec<Prepared<()>> {
+    pub(crate) fn stepped(&self, session: &SessionId) -> Vec<Prepared<Written>> {
         Step::stored(&self.steps, session)
     }
 }

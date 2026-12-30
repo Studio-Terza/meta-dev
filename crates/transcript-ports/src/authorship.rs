@@ -1,8 +1,6 @@
 use store_derive::Spelled;
 
-#[derive(
-    Spelled, strum::Display, strum::EnumString, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,
-)]
+#[derive(Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[strum(serialize_all = "snake_case")]
 pub enum Authorship {
     Owner,

@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 use std::vec;
 
+use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use port_core::Op;
 use port_derive::{Op, Protocol};
@@ -16,7 +17,7 @@ pub trait Batch: Op {
 }
 
 pub trait Fetches: Debug {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure>;
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure>;
 
     fn rows<Row: Columns>(&mut self, query: Prepared<Row>) -> Result<Vec<Row>, StoreFailure> {
         let decode = query.decode;
@@ -28,7 +29,7 @@ pub trait Fetches: Debug {
 }
 
 pub trait Execute: Fetches {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
 
     fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<B::Done, B::Failure>
     where
@@ -40,10 +41,13 @@ pub trait Execute: Fetches {
     }
 }
 
+#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sql(&'static str);
+
 #[derive(Debug, Op, Protocol)]
 #[protocol(name = "sql")]
 pub struct Prepared<Row> {
-    sql: &'static str,
+    sql: Sql,
     arguments: Vec<Argument>,
     decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
 }
@@ -51,10 +55,10 @@ pub struct Prepared<Row> {
 #[derive(Debug)]
 pub struct Values(vec::IntoIter<Value>);
 
-impl Prepared<()> {
+impl Prepared<Written> {
     #[must_use]
-    pub fn written(sql: &'static str, arguments: Vec<Argument>) -> Prepared<()> {
-        Prepared { sql, arguments, decode: |_values| Ok(()) }
+    pub fn written(sql: &'static str, arguments: Vec<Argument>) -> Prepared<Written> {
+        Prepared { sql: Sql(sql), arguments, decode: |_values| Err(ColumnFailure::Absent) }
     }
 }
 
@@ -65,11 +69,11 @@ impl<Row: Columns> Prepared<Row> {
         arguments: Vec<Argument>,
         decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
     ) -> Prepared<Row> {
-        Prepared { sql, arguments, decode }
+        Prepared { sql: Sql(sql), arguments, decode }
     }
 }
 
-impl Batch for Prepared<()> {
+impl Batch for Prepared<Written> {
     type Failure = StoreFailure;
 
     type Done = Written;

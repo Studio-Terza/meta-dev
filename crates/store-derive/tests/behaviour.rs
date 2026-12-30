@@ -44,7 +44,7 @@ FROM
 )]
 struct OverrunTasks;
 
-#[derive(store_derive::Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(store_derive::Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
     Mine,
 }

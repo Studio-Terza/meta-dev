@@ -51,22 +51,29 @@ struct Derived {
 
 #[test]
 fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
-    let entry: Entry<String> = serde_json::from_str(TWO_PARAMETERS)?;
-    let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
-    let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
-    assert_eq!(refused, [unbound(1), Ok(2), unbound(3)]);
+    let entry = || serde_json::from_str::<Entry<String>>(TWO_PARAMETERS);
+    let told = |given: &[u8]| {
+        let taken = entry().map(|found| found.bound(given));
+        taken.map(|bound| match bound {
+            Ok(_entry) => String::from("bound"),
+            Err(refusal) => refusal.to_string(),
+        })
+    };
+    let unbound = |given: usize| format!("the query takes 2 parameters but {given} are bound");
+    assert_eq!([told(&[1])?, told(&[1, 2])?, told(&[1, 2, 3])?], [unbound(1), String::from("bound"), unbound(3)]);
     let described: Entry<String> = serde_json::from_str(COLUMNS)?;
     let columns: Vec<String> = described
         .columns()
         .iter()
         .map(|column| {
             let possible = column.possible().map(AsRef::as_ref);
-            format!("{} {:?} {possible:?}", column.as_ref(), column.spelled())
+            let ty = column.ty().map(|ty| quote::quote!(#ty).to_string());
+            format!("{} {ty:?} {possible:?}", column.as_ref())
         })
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Some(\"a\")", "b Some(\"i64\") None", "c None Some(\"c\")"],
+        &["a Some(\":: std :: string :: String\") Some(\"a\")", "b Some(\"i64\") None", "c None Some(\"c\")"],
     )
 }
 

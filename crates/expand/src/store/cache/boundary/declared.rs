@@ -1,3 +1,5 @@
+use syn::{Type, parse_quote};
+
 #[derive(Debug, serde::Deserialize)]
 pub struct Column<Name> {
     name: Name,
@@ -38,8 +40,14 @@ impl<Name> Column<Name> {
 
 impl<Name> Described<Name> {
     #[must_use]
-    pub fn spelled(&self) -> Option<&'static str> {
-        self.column.type_info.spelled()
+    pub fn ty(&self) -> Option<Type> {
+        match self.column.type_info {
+            Storage::Integer | Storage::Int4 | Storage::Int64 => Some(parse_quote!(i64)),
+            Storage::Real | Storage::Float => Some(parse_quote!(f64)),
+            Storage::Text => Some(parse_quote!(::std::string::String)),
+            Storage::Blob => Some(parse_quote!(::std::vec::Vec<u8>)),
+            Storage::Unmapped => None,
+        }
     }
 
     #[must_use]
@@ -54,18 +62,6 @@ impl<Name> Described<Name> {
 impl<Name> AsRef<Name> for Described<Name> {
     fn as_ref(&self) -> &Name {
         &self.column.name
-    }
-}
-
-impl Storage {
-    fn spelled(self) -> Option<&'static str> {
-        match self {
-            Storage::Integer | Storage::Int4 | Storage::Int64 => Some("i64"),
-            Storage::Real | Storage::Float => Some("f64"),
-            Storage::Text => Some("::std::string::String"),
-            Storage::Blob => Some("::std::vec::Vec<u8>"),
-            Storage::Unmapped => None,
-        }
     }
 }
 

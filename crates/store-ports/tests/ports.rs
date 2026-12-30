@@ -7,15 +7,12 @@ use newtype::Newtype;
 use newtype_derive::Newtype;
 use store_derive::{Column, Spelled};
 use store_ports::{
-    Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, StoreFailure,
+    Argument, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure,
     StoreLock, Value, Values, Write, Written,
 };
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
 const INSERT: &str = "INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Sql(String);
 
 #[derive(Newtype, Column, Clone, Debug, PartialEq, Eq)]
 struct Name(String);
@@ -30,7 +27,7 @@ struct Slots(std::num::NonZeroU32);
 #[newtype(checked)]
 struct Area(String);
 
-#[derive(Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Gate {
     Signal,
     Structural,
@@ -107,31 +104,20 @@ impl FromStr for Area {
     }
 }
 
-impl Bind for Binding {
-    type Bound = Value;
-
-    fn null() -> Value {
-        Value::Null
-    }
-
-    fn integer(integer: i64) -> Value {
-        Value::Integer(integer)
-    }
-
-    fn text(text: String) -> Value {
-        Value::Text(text)
-    }
-}
-
 impl Binding {
     fn values(arguments: Vec<Argument>) -> Vec<Value> {
-        arguments.into_iter().map(Argument::bound::<Binding>).collect()
+        let bound = arguments.into_iter().map(|argument| match argument {
+            Argument::Null => Value::Null,
+            Argument::Integer(integer) => Value::Integer(integer),
+            Argument::Text(text) => Value::Text(text),
+        });
+        bound.collect()
     }
 }
 
 impl Asked {
-    fn said(sql: &str, arguments: Vec<Argument>) -> Asked {
-        Asked { sql: Sql::new(sql.to_owned()), arguments }
+    fn said(sql: &'static str, arguments: Vec<Argument>) -> Asked {
+        Asked { sql: Sql::new(sql), arguments }
     }
 }
 
@@ -144,21 +130,21 @@ impl Store {
         &self.asked
     }
 
-    fn heard(&mut self, sql: &'static str, arguments: Vec<Argument>) {
-        let said = Asked::said(sql, arguments);
+    fn heard(&mut self, sql: Sql, arguments: Vec<Argument>) {
+        let said = Asked { sql, arguments };
         self.asked = mem::take(&mut self.asked).into_iter().chain([said]).collect();
     }
 }
 
 impl Fetches for Store {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         self.heard(sql, arguments);
         Ok(self.rows.clone())
     }
 }
 
 impl Execute for Store {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.heard(sql, arguments);
         Ok(Written::new(1))
     }
@@ -279,7 +265,7 @@ fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason()
         );
         assert_eq!(
             read(swapped(4, &Value::Text(String::from("Unheard")))),
-            unread("a stored spelling names nothing of its column's type: Matching variant not found")
+            unread("a stored spelling names nothing of its column's type: Unheard")
         );
         Ok(())
     };

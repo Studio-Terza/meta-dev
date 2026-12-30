@@ -1,7 +1,7 @@
 use newtype::Newtype;
 use rusqlite::types::{Value as Stored, ValueRef};
 use rusqlite::{Connection, Row, params_from_iter};
-use store_ports::{Argument, Bind, ColumnFailure, Execute, Fetches, StoreFailure, Value, Written};
+use store_ports::{Argument, ColumnFailure, Execute, Fetches, Sql, StoreFailure, Value, Written};
 
 use super::super::failed::Unexecuted;
 
@@ -28,7 +28,12 @@ impl<'run> Connected<'run> {
 
 impl Bound {
     fn arguments(arguments: Vec<Argument>) -> Vec<Stored> {
-        arguments.into_iter().map(Argument::bound::<Bound>).collect()
+        let bound = arguments.into_iter().map(|argument| match argument {
+            Argument::Null => Stored::Null,
+            Argument::Integer(integer) => Stored::Integer(integer),
+            Argument::Text(text) => Stored::Text(text),
+        });
+        bound.collect()
     }
 
     fn read(stored: ValueRef<'_>) -> Result<Value, StoreFailure> {
@@ -44,25 +49,9 @@ impl Bound {
     }
 }
 
-impl Bind for Bound {
-    type Bound = Stored;
-
-    fn null() -> Stored {
-        Stored::Null
-    }
-
-    fn integer(integer: i64) -> Stored {
-        Stored::Integer(integer)
-    }
-
-    fn text(text: String) -> Stored {
-        Stored::Text(text)
-    }
-}
-
 impl Fetches for Connected<'_> {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        let mut statement = self.connection.prepare_cached(&sql.to_string()).map_err(Unexecuted::from)?;
         let rows = statement
             .query_map(params_from_iter(Bound::arguments(arguments)), Connected::row)
             .map_err(Unexecuted::from)?;
@@ -71,8 +60,8 @@ impl Fetches for Connected<'_> {
 }
 
 impl Execute for Connected<'_> {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        let mut statement = self.connection.prepare_cached(sql).map_err(Unexecuted::from)?;
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+        let mut statement = self.connection.prepare_cached(&sql.to_string()).map_err(Unexecuted::from)?;
         let changed = statement.execute(params_from_iter(Bound::arguments(arguments))).map_err(Unexecuted::from)?;
         Ok(Written::new(changed))
     }

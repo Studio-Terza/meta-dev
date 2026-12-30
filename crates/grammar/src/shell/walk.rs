@@ -172,7 +172,7 @@ impl Ran {
 
 impl Target {
     fn of(word: &Word, assigned: &[Assigned]) -> Target {
-        Target { text: word.text.clone(), parts: Target::substituted(&word.parts, assigned) }
+        Target { text: word.text.clone(), parts: word.parts.clone() }.known(assigned)
     }
 
     fn joined(self) -> Option<Target> {

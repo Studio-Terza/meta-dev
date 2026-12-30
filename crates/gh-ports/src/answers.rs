@@ -16,7 +16,7 @@ pub enum Mergeability {
     Unknown,
 }
 
-#[derive(serde::Deserialize, Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 #[strum(serialize_all = "lowercase")]
 pub enum PullState {

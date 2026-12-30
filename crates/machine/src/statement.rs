@@ -1,8 +1,7 @@
 use newtype::Newtype;
-use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_derive::Op;
-use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
+use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
 use timer_ports::Wall;
 
 use crate::asked::{Refusal, Request};
@@ -13,9 +12,6 @@ pub struct Statement {
     sql: Sql,
     arguments: Vec<Argument>,
 }
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Sql(&'static str);
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Commit(Vec<Statement>);
@@ -59,7 +55,7 @@ impl Query for Statement {
     type Rows = Vec<Vec<Value>>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        statements.fetched(self.sql.0, self.arguments)
+        statements.fetched(self.sql, self.arguments)
     }
 }
 
@@ -69,21 +65,21 @@ impl Batch for Commit {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        let done = self.0.into_iter().map(|statement| statements.executed(statement.sql.0, statement.arguments));
+        let done = self.0.into_iter().map(|statement| statements.executed(statement.sql, statement.arguments));
         Ok(<Written as pipeline::Measure>::total(done.collect::<Result<Vec<Written>, StoreFailure>>()?))
     }
 }
 
 impl Fetches for Capture {
-    fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.joining(vec![Statement::new(Sql(sql), arguments)]);
+    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        self.0.joining(vec![Statement::new(sql, arguments)]);
         Ok(Vec::new())
     }
 }
 
 impl Execute for Capture {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        self.0.joining(vec![Statement::new(Sql(sql), arguments)]);
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+        self.0.joining(vec![Statement::new(sql, arguments)]);
         Ok(Written::new(0))
     }
 }
