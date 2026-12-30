@@ -6,13 +6,15 @@ use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
+use grammar::shell::{Act, Directory, Reach};
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
+use newtype::Newtype;
 use store_ports::{Column, Prepared, Query, Value, Values, Written};
 use timer_ports::Wall;
 use transcript_ports::{
     AgentId, Authorship, Body, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
-    TaskFile, TaskId, Turn, Uuid,
+    TaskFile, TaskId, ToolName, Turn, Uuid, WorkingDirectory,
 };
 
 const FIXTURE: &str = include_str!("lines.jsonl");
@@ -122,6 +124,34 @@ fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
         Passed::equal(&task(notice), &Some(String::from("bhyzfnpyp"))),
         Passed::equal(&task("<task-id>first</task-id><task-id>second</task-id>"), &Some(String::from("first"))),
         Passed::equal(&["<task-id></task-id>", "<task-id>open", "no notice here", ""].map(task), &[const { None }; 4]),
+    ])
+}
+
+#[test]
+fn a_command_is_read_for_what_it_runs_where_it_ends_and_how_it_opens() -> Result<ExitCode, Failed> {
+    let said = "cd /w\ngit switch -c graph/next".parse::<Body>()?;
+    let empty = "".parse::<Body>()?;
+    let text = said.to_string();
+    Passed::all([
+        Passed::equal(&said.acts(Reach::Compound), &Act::read(&text, Reach::Compound)),
+        Passed::equal(&said.acts(Reach::Compound).is_ok_and(|acts| acts.is_empty()), &false),
+        Passed::equal(&said.directory(Reach::Compound), &Directory::after(&text, Reach::Compound)),
+        Passed::equal(&said.directory(Reach::Compound).is_ok_and(|ended| ended != Directory::Started), &true),
+        Passed::equal(&said.opening(), &Some(Text::new(String::from("cd /w")))),
+        Passed::equal(&empty.opening(), &None),
+        Passed::equal(&Location::from(&"/w/a.rs".parse::<Body>()?), &Location::from("/w/a.rs")),
+    ])
+}
+
+#[test]
+fn a_tool_s_name_reads_as_the_grammar_it_is_asked_for_and_a_working_directory_is_a_place() -> Result<ExitCode, Failed> {
+    let name = ToolName::new(String::from("Bash"));
+    let place = WorkingDirectory::new(String::from("/w"));
+    Passed::all([
+        Passed::equal(&name.read(), &Some(Text::new(String::from("Bash")))),
+        Passed::equal(&name.read::<TaskFile>().is_some(), &true),
+        Passed::equal(&ToolName::new(String::new()).read::<TaskFile>(), &None),
+        Passed::equal(&Location::from(&place), &Location::from("/w")),
     ])
 }
 

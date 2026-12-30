@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use github_ports::{Annotation, OutputName, OutputValue, StepOutput};
+use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use port_core::Protocol;
 use test_failure::{Drawn, Failed, Passed};
 
@@ -26,10 +26,18 @@ fn a_step_output_value_keeps_its_one_line_and_refuses_a_second() -> Result<ExitC
         let rendered = StepOutput::new(name.clone(), line.parse()?).to_string();
         let bare = StepOutput::new(name, "".parse()?).to_string();
         Passed::all([
+            Passed::equal(&OutputValue::showing(&line)?, &line.parse()?),
+            Passed::equal(&OutputValue::showing(&broken).is_err(), &true),
             Passed::equal(&(rendered.contains(&line), rendered.len() - bare.len()), &(true, line.len())),
             Passed::equal(&broken.parse::<OutputValue>().is_err(), &true),
         ])
     })
+}
+
+#[test]
+fn an_annotation_s_message_says_what_it_is_shown() {
+    let annotation = Annotation::new(Level::Notice, Message::said(&format_args!("{} of {}", "1", "2")));
+    assert_eq!(annotation.to_string(), "::notice::1 of 2\n");
 }
 
 #[test]

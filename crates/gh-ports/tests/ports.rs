@@ -138,6 +138,8 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         let files = format!(r#"{{"headRefOid":"{HEAD}","body":"spec: architecture#D10","files":[]}}"#);
         let viewed = gh.heard(&viewing, &files)?;
         assert_eq!(head.branch, Some(HeadName::new(String::from("architecture/own-tests"))));
+        assert_eq!(head.branch.map(|named| named.branch()).transpose()?, Some(Gh::branch()?));
+        assert!(HeadName::new(String::from("main")).branch().is_err());
         assert_eq!(head.head, Some(Gh::sha()?));
         assert_eq!(viewed.head, Some(Gh::sha()?));
         assert_eq!(viewed.body, Some(PullBody::new(String::from("spec: architecture#D10"))));

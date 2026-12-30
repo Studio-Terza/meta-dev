@@ -16,6 +16,24 @@ fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<ExitCod
 }
 
 #[test]
+fn a_count_shared_out_leaves_no_thing_over_and_no_share_more_than_it_needs() -> Result<ExitCode, Failed> {
+    let cases = Drawn::of((0..60_u8, 1..12_u8));
+    Passed::always(&cases, |(things, shares)| {
+        let [held, among] = [things, shares].map(|number| Count::of(0..number));
+        let below: Vec<Count> = held.below().collect();
+        let each = held.over(among);
+        Passed::all([
+            Passed::equal(&below, &(0..things).map(|number| Count::of(0..number)).collect::<Vec<Count>>()),
+            Passed::equal(&(Count::total(vec![each; usize::from(shares)]) >= held), &true),
+            Passed::equal(&each.below().all(|less| Count::total(vec![less; usize::from(shares)]) < held), &true),
+            Passed::equal(&held.over(Count::default()), &held),
+            Passed::equal(&held.to_string(), &things.to_string()),
+            Passed::equal(&things.to_string().parse::<Count>()?, &held),
+        ])
+    })
+}
+
+#[test]
 fn a_limit_passes_each_level_and_judges_only_what_lies_beyond_it() -> Result<ExitCode, Failed> {
     Passed::always(&Drawn::of((0..100_u8, 1..100_u8)), |(warn, gap)| {
         let limit = Limit::warned(warn, warn + gap);

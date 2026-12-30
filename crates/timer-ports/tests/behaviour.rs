@@ -1,11 +1,13 @@
 use std::time::Duration;
 
 use grammar::Spelt;
-use json_ports::Json;
+use json_ports::{Format, Json, JsonFailure};
 use newtype::Newtype;
 use pipeline::Measure;
 use port_core::Run;
-use timer_ports::{Deadline, Due, Elapsed, ExactSeconds, Now, Pause, Seconds, SystemClock, Timeout, Wall};
+use timer_ports::{
+    Deadline, Due, Elapsed, ExactSeconds, Milliseconds, Now, Pause, Seconds, SystemClock, Timeout, Wall,
+};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -28,6 +30,17 @@ fn a_span_counts_itself_in_seconds_whole_or_exact_and_is_written_in_microseconds
     assert!(Json::Compact.written(&span).is_ok_and(|text| text.to_string() == "2500000"));
     assert_eq!(ExactSeconds::from(span).to_string(), "2.5");
     assert_eq!(Elapsed::try_from(ExactSeconds::from(span)), Ok(span));
+}
+
+#[test]
+fn milliseconds_read_back_as_they_are_written_and_never_fall_below_none() {
+    let less = |from: &str, taken: &str| -> Result<String, JsonFailure> {
+        let left = Json::read::<Milliseconds>(from)?.less(Json::read(taken)?);
+        Json::Compact.written(&left).map(|text| text.to_string())
+    };
+    let left = [("2500", "0"), ("2500", "40"), ("40", "2500")].map(|(from, taken)| less(from, taken));
+    assert_eq!(left.map(|read| read.map_err(|unread| unread.to_string())), ["2500", "2460", "0"].map(|n| Ok(n.into())));
+    assert!(less("-1", "0").is_err());
 }
 
 #[test]

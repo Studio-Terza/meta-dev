@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
+use dispatch_ports::{Call, Complained, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::Listing;
@@ -118,8 +118,9 @@ fn a_call_shows_its_words_its_directory_and_what_it_is_fed() {
 #[test]
 fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
     let printed = Printed::new("ab".to_owned());
-    let letters = ["a", "b"].map(|letter| Lettered::new(letter.to_owned()));
-    assert_eq!(printed.listed::<Lettered>(), Ok(Vec::from(letters)));
+    let letters = || Ok(Vec::from(["a", "b"].map(|letter| Lettered::new(letter.to_owned()))));
+    assert_eq!(printed.listed::<Lettered>(), letters());
+    assert_eq!(Complained::from(printed).listed::<Lettered>(), letters());
 }
 
 #[test]

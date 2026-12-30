@@ -20,11 +20,6 @@ impl Count {
     }
 
     #[must_use]
-    pub fn less(self, other: Count) -> Count {
-        Count(self.0.saturating_sub(other.0))
-    }
-
-    #[must_use]
     pub fn over(self, shares: Count) -> Count {
         Count(self.0.div_ceil(shares.0.max(1)))
     }

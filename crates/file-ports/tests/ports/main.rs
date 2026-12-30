@@ -165,6 +165,7 @@ fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Ex
         Passed::equal(&named(Naming::Stem), &Some(String::from("mutants"))),
         Passed::equal(&named(Naming::Extension), &Some(String::from("rs"))),
         Passed::equal(&path.called(Naming::Stem), &Some(Text::new(String::from("mutants")))),
+        Passed::equal(&path.called(Naming::Path), &Some(Text::new(String::from("/w/crates/ci/src/mutants.rs")))),
         Passed::equal(&[hidden.hidden(), seen.hidden()], &[Some(&hidden), None]),
         Passed::equal(&renamed(Renaming::Extension("json")), &String::from("/w/crates/ci/src/mutants.json")),
         Passed::equal(&renamed(Renaming::AddedExtension("bak")), &String::from("/w/crates/ci/src/mutants.rs.bak")),
@@ -197,6 +198,7 @@ fn bytes_are_measured_cut_and_read_as_text_only_when_they_are_text() {
     assert_eq!(whole.to_string(), "one\ntw");
     assert_eq!(torn.to_string(), "\u{FFFD}\u{FFFD}one\ntw");
     assert_eq!(whole.text(), Ok(Text::new("one\ntw".to_owned())));
+    assert_eq!(torn.legible(), Text::new("\u{FFFD}\u{FFFD}one\ntw".to_owned()));
     assert!(torn.text().is_err());
 }
 
