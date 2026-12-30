@@ -117,7 +117,7 @@ enum Program {
 enum Served {
     #[regex("mcp__[A-Za-z0-9]+([_-][A-Za-z0-9]+)*__")]
     Server,
-    #[regex("[A-Za-z0-9]+", |verb| Whole::lexed(verb.slice()).and_then(Whole::only))]
+    #[regex("[A-Za-z0-9]+", |verb| Whole::of(verb.slice()))]
     Verb(ServedVerb),
     #[regex("[_-][A-Za-z0-9_-]*")]
     Object,
@@ -205,7 +205,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        match Whole::lexed(&tool.name.to_string()).and_then(Whole::only) {
+        match Whole::of(&tool.name.to_string()) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -216,7 +216,7 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        let read: Vec<Served> = Whole::lexed(&name.to_string()).into_iter().flatten().collect();
+        let read: Vec<Served> = Whole::lexed(&name.to_string()).unwrap_or_default();
         match read.as_slice() {
             [Served::Server, Served::Verb(ServedVerb::Looks), ..] => Activity::Read,
             [Served::Server, Served::Verb(ServedVerb::Changes), ..] => Activity::Coordinate,
@@ -226,7 +226,7 @@ impl Activity {
 
     fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
         let target = tool.target.as_ref()?.to_string();
-        match Whole::lexed(&tool.name.to_string()).and_then(Whole::only)? {
+        match Whole::of(&tool.name.to_string())? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
                 let ended = Directory::after(&target, Reach::Compound).ignoring(Ignored::Unclassed)?;

@@ -5,7 +5,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use github_ports::{Annotation, Level, Message};
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use json_ports::Format;
 use newtype::Newtype;
@@ -51,7 +51,7 @@ impl FromStr for Seconds {
     type Err = ParseFloatError;
 
     fn from_str(text: &str) -> Result<Seconds, ParseFloatError> {
-        let Ok(lines) = text.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(text);
         lines.into_iter().next().unwrap_or_default().parse().map(Seconds)
     }
 }

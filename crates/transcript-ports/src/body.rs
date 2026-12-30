@@ -56,7 +56,7 @@ impl Body {
 
     #[must_use]
     pub fn answered(&self, lead: Option<&Body>) -> Option<Body> {
-        let words = Whole::<Spaced>::known(&self.0).into_iter().filter(|spaced| *spaced == Spaced::Word).count();
+        let words = Spaced::known(&self.0).into_iter().filter(|spaced| *spaced == Spaced::Word).count();
         let said = lead.filter(|_lead| words < Body::SHORT)?;
         let sentences = Whole::known(&said.0).into_iter().filter_map(|sentence| match sentence {
             Sentence::Asked(asked) => Some((true, asked)),

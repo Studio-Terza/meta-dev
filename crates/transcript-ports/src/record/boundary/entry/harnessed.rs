@@ -18,6 +18,6 @@ impl FromStr for Harnessed {
     type Err = Unread;
 
     fn from_str(text: &str) -> Result<Harnessed, Unread> {
-        Whole::lexed(text).and_then(Whole::only).ok_or(Unread)
+        Whole::of(text).ok_or(Unread)
     }
 }

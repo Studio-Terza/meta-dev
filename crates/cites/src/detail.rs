@@ -59,7 +59,7 @@ impl FromStr for Detail {
     type Err = Unprojected;
 
     fn from_str(text: &str) -> Result<Detail, Unprojected> {
-        match Whole::lexed(text).and_then(Whole::exactly) {
+        match Whole::exactly(text) {
             Some([Part::Project(project), Part::Number(detail)]) => Ok(Detail { project, detail }),
             Some([Part::Project(_) | Part::Number(_), _]) | None => Err(Unprojected),
         }
@@ -76,7 +76,7 @@ impl FromStr for Project {
     type Err = Unprojected;
 
     fn from_str(text: &str) -> Result<Project, Unprojected> {
-        match Whole::lexed(text).and_then(Whole::only) {
+        match Whole::of(text) {
             Some(Part::Project(project)) => Ok(project),
             Some(Part::Number(_)) | None => Err(Unprojected),
         }

@@ -39,7 +39,7 @@ impl FromStr for Repository {
     type Err = Unowned;
 
     fn from_str(text: &str) -> Result<Repository, Unowned> {
-        let pieces: Vec<Piece> = Whole::lexed(text).ok_or(Unowned)?.into_iter().collect();
+        let pieces: Vec<Piece> = Whole::lexed(text).ok_or(Unowned)?;
         match pieces.as_slice() {
             [Piece::Owner(owner), Piece::Name(name)] | [Piece::Host, Piece::Owner(owner), Piece::Name(name)] => {
                 Ok(Repository { owner: owner.clone(), name: name.clone() })

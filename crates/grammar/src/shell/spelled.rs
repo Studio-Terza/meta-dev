@@ -2,14 +2,6 @@ use logos::Logos;
 
 use crate::Whole;
 
-pub(super) trait Spelled<'text>: Logos<'text, Source = str, Extras = ()> {
-    fn of(text: &'text str) -> Option<Self> {
-        Whole::lexed(text)?.only()
-    }
-}
-
-impl<'text, Token: Logos<'text, Source = str, Extras = ()>> Spelled<'text> for Token {}
-
 #[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spelling {
     #[token("for")]

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use dispatch_ports::{Call, DispatchFailure, Ran};
 use file_ports::Location;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use newtype::Newtype;
 use timer_ports::Timeout;
 
@@ -30,11 +30,11 @@ impl Homed {
     pub fn found(searched: Result<Ran, DispatchFailure>) -> BTreeSet<Homed> {
         match searched {
             Ok(Ran::Succeeded(printed)) => {
-                let Ok(named) = printed.to_string().parse::<Lines<String>>();
+                let Ok(named) = String::lined(&printed.to_string());
                 named.into_iter().map(Homed::Named).collect()
             }
             Ok(Ran::Failed(_printed, complained)) => {
-                let Ok(said) = complained.to_string().parse::<Lines<String>>();
+                let Ok(said) = String::lined(&complained.to_string());
                 said.into_iter().map(Homed::Unsearched).collect()
             }
             Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Homed::OVERDUE.to_owned())]),

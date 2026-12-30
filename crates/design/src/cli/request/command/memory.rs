@@ -118,7 +118,7 @@ impl FromStr for Memory {
     type Err = Unread;
 
     fn from_str(text: &str) -> Result<Memory, Unread> {
-        let read: Vec<Mention> = Whole::lexed(text).ok_or(Unread)?.into_iter().collect();
+        let read: Vec<Mention> = Whole::lexed(text).ok_or(Unread)?;
         match read.as_slice() {
             [Mention::Front(front), mentions @ ..] => Ok(Memory { front: front.clone(), mentions: mentions.to_vec() }),
             _fronted => Err(Unread),

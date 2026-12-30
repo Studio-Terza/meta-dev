@@ -1,6 +1,6 @@
 mod entry;
 
-use grammar::lines::Lines;
+use grammar::Spelt;
 use invariants::Ignoring;
 
 use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
@@ -33,7 +33,7 @@ impl FromIterator<Entered> for Parsed {
 
 impl Line {
     pub(crate) fn parsed(complete: &str) -> Parsed {
-        let Ok(lines) = complete.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(complete);
         lines.into_iter().filter(|line| line.chars().next().is_some()).map(|line| Line::read(&line)).collect()
     }
 
@@ -50,7 +50,7 @@ impl Line {
 
 impl From<&str> for Turn {
     fn from(tail: &str) -> Turn {
-        let Ok(lines) = tail.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(tail);
         let closing = lines
             .into_iter()
             .rev()

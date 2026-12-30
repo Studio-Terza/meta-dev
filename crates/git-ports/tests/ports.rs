@@ -1,10 +1,9 @@
 use dispatch_ports::{Complained, DispatchFailure, Printed, Ran};
 use file_ports::Location;
 use git_ports::{
-    Branch, Checkout, Checkouts, CommitSha, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed,
-    WorktreeRemove,
+    Branch, Checkout, CommitSha, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
 };
-use grammar::Spelt;
+use grammar::{Listing, Spelt};
 use machine::Called;
 use newtype::Newtype;
 use timer_ports::Wall;
@@ -90,7 +89,7 @@ fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
         let listed = format!(
             "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
         );
-        let read = |text: &str| text.parse::<Checkouts>().map(|held| held.into_iter().collect::<Vec<Checkout>>());
+        let read = |text: &str| Checkout::listed(text);
         let at = |path: &str, branch: &str, head: &str| -> Result<Checkout, Unread> {
             Ok(Checkout::new(Location::from(path), Tip::new(branch.parse()?, head.parse()?)))
         };

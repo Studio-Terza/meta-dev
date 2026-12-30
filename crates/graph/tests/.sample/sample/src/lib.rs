@@ -443,4 +443,10 @@ impl Parsed {
     pub fn never(&self) -> ! {
         loop {}
     }
+    pub fn listed(_: &str) -> alloc::vec::Vec<Unparsed> {
+        loop {}
+    }
+    pub fn handed<Any>(_: &str) -> alloc::vec::Vec<Any> {
+        loop {}
+    }
 }

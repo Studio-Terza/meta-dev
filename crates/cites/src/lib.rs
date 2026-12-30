@@ -33,7 +33,7 @@ enum Delivery {
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
-    #[regex("[Ss]pec: [^\n]+", |line| Whole::<Word>::known(line.slice()).into_iter().collect::<Cites>(), priority = 10, allow_greedy = true)]
+    #[regex("[Ss]pec: [^\n]+", |line| Word::known(line.slice()).into_iter().collect::<Cites>(), priority = 10, allow_greedy = true)]
     Spec(Cites),
     #[regex("[^\n]+", allow_greedy = true)]
     Other,

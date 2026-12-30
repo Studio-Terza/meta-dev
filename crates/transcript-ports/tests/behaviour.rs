@@ -6,7 +6,6 @@ use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Size};
 use grammar::Spelt;
-use grammar::lines::Lines;
 use json_ports::{Format, Json};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
@@ -49,7 +48,7 @@ impl Stored {
 
 impl Shown {
     fn by_line(text: &str) -> Result<String, Failed> {
-        let Ok(lines) = text.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(text);
         let shown = lines.into_iter().map(|line| {
             let read = Read::complete(&Bytes::from(&format!("{line}\n")), Cursor::default())?;
             Ok(format!("{read:?}\n"))
@@ -188,7 +187,7 @@ fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let Ok(lines) = FIXTURE.parse::<Lines<String>>();
+    let Ok(lines) = String::lined(FIXTURE);
     let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
     let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
     let said = |read: &Read| -> Vec<String> {

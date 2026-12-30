@@ -7,7 +7,7 @@ use design_ports::{AgentLoad, AgentUnload};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use gh_ports::PullList;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use id_ports::UserId;
 use invariants::Ignoring;
 use json_derive::Ours;
@@ -672,7 +672,7 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        let Ok(lines) = said.to_string().parse::<Lines<String>>();
+        let Ok(lines) = String::lined(&said.to_string());
         lines.into_iter().next().map(Line::new)
     }
 }

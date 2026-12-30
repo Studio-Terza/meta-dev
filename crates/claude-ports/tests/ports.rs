@@ -1,6 +1,7 @@
 use claude_ports::{Listed, Opened, Session};
 use dispatch_ports::Started;
 use file_ports::Location;
+use json_ports::Listing;
 use machine::Called;
 use newtype::Newtype;
 use newtype_derive::Newtype;
@@ -14,8 +15,7 @@ struct Said(String);
 
 impl Said {
     fn heard(printed: &str) -> Result<Vec<String>, Said> {
-        let listed = printed.parse::<Listed<String>>().map_err(|why| Said(why.to_string()))?;
-        Ok(listed.into_iter().collect())
+        Listed::<String>::listed(printed).map_err(|why| Said(why.to_string()))
     }
 }
 

@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use json_ports::{Format, Json};
 use machine::{Ended, FileOf, Request, State};
@@ -72,7 +72,7 @@ impl FromStr for Timings {
     type Err = Failure;
 
     fn from_str(text: &str) -> Result<Timings, Failure> {
-        let Ok(lines) = text.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(text);
         let data: Vec<String> = lines
             .into_iter()
             .skip_while(|line| line != Timings::OPENING)

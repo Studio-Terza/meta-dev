@@ -11,9 +11,6 @@ pub(crate) struct Program(String);
 pub(crate) struct Word(String);
 
 #[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Row(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Filed(String);
 
 impl From<&Argument> for Word {

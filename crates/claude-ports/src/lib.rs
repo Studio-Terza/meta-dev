@@ -2,12 +2,10 @@
 
 use std::fmt;
 use std::marker::PhantomData;
-use std::str::FromStr;
-use std::vec;
 
 use file_ports::Location;
-use json_derive::{Foreign, Shaped};
-use json_ports::{Decode, Format, Json, JsonFailure, Shaped};
+use json_derive::Shaped;
+use json_ports::{Decode, Format, Json, JsonFailure, Listing, Shaped};
 use machine_derive::Request;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
@@ -96,7 +94,7 @@ pub enum Model {
     Opus,
 }
 
-#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Shaped, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Listed<Item> {
     listed: Vec<Item>,
 }
@@ -187,24 +185,18 @@ impl Opened {
     }
 }
 
-impl<Item: Decode> FromStr for Listed<Item> {
-    type Err = Unreplied;
+impl<Item: Decode> Listing for Listed<Item> {
+    type Item = Item;
+    type Unread = Unreplied;
 
-    fn from_str(printed: &str) -> Result<Listed<Item>, Unreplied> {
+    fn listed(printed: &str) -> Result<Vec<Item>, Unreplied> {
         let envelope: Envelope<Item> = Json::read(printed)?;
         match (envelope.is_error, envelope.subtype) {
             (Flagged::Error, _subtype) => Err(Unreplied::Errored),
-            (Flagged::Result, Subtype::Success) => envelope.structured_output.ok_or(Unreplied::Unlisted),
+            (Flagged::Result, Subtype::Success) => {
+                envelope.structured_output.map(|output| output.listed).ok_or(Unreplied::Unlisted)
+            }
             (Flagged::Result, Subtype::Other) => Err(Unreplied::Unsucceeded),
         }
-    }
-}
-
-impl<Item> IntoIterator for Listed<Item> {
-    type Item = Item;
-    type IntoIter = vec::IntoIter<Item>;
-
-    fn into_iter(self) -> vec::IntoIter<Item> {
-        self.listed.into_iter()
     }
 }

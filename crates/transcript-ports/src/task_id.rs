@@ -65,7 +65,7 @@ impl FromStr for TaskFile {
     type Err = Unread;
 
     fn from_str(stem: &str) -> Result<TaskFile, Unread> {
-        Whole::lexed(stem).and_then(Whole::only).map(|Stem::File(file)| file).ok_or(Unread)
+        Whole::of(stem).map(|Stem::File(file)| file).ok_or(Unread)
     }
 }
 

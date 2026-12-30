@@ -13,9 +13,8 @@ use cites::Cites;
 use file_ports::Location;
 use machine_derive::Request;
 
-pub use blamed::Blamed;
 pub use branch::{Branch, Unbranched};
-pub use checkout::{Checkout, Checkouts};
+pub use checkout::Checkout;
 pub use diff::{Diff, Range};
 pub use homes::Homed;
 pub use repository::{Repository, Unowned};
@@ -59,7 +58,7 @@ pub enum WorktreeRemove {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = listed(Checkouts))]
+#[request(program = Git::PROGRAM, words("worktree", "list", "--porcelain"), timeout = Git::QUICK, answer = listed(Checkout))]
 pub struct WorktreeList {
     directory: Location,
 }
@@ -88,7 +87,7 @@ pub struct OriginRemote {
     program = Git::PROGRAM,
     words("blame", "-l", "-s", "-L", range, base, "--", path.display()),
     timeout = Git::QUICK,
-    answer = listed(Blamed),
+    answer = listed(CommitSha),
 )]
 pub struct Blame {
     range: Range,

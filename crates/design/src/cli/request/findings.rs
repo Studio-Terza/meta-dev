@@ -149,7 +149,7 @@ impl FromStr for WorkPath {
     type Err = Unpathed;
 
     fn from_str(text: &str) -> Result<WorkPath, Unpathed> {
-        let pathed = Whole::lexed(text).and_then(Whole::only);
+        let pathed = Whole::of(text);
         pathed.map(|Stepped::Steps| WorkPath(text.to_owned())).ok_or(Unpathed)
     }
 }

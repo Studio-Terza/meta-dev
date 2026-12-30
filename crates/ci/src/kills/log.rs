@@ -135,7 +135,7 @@ impl FromStr for Binary {
     type Err = Unread;
 
     fn from_str(line: &str) -> Result<Binary, Unread> {
-        let steps: Vec<Stepped> = Whole::lexed(line).ok_or(Unread)?.into_iter().collect();
+        let steps: Vec<Stepped> = Whole::lexed(line).ok_or(Unread)?;
         match steps.as_slice() {
             [.., Stepped::Build, Stepped::Named(package), Stepped::Hash, Stepped::Out, Stepped::File(binary)] => {
                 Ok(Binary { package: package.clone(), binary: binary.clone() })

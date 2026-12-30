@@ -29,7 +29,7 @@ impl FromStr for Day {
     type Err = Undated;
 
     fn from_str(text: &str) -> Result<Day, Undated> {
-        match Whole::lexed(text).and_then(Whole::only) {
+        match Whole::of(text) {
             Some(Dated::Day) => Ok(Day(text.to_owned())),
             Some(Dated::Timed(_)) | None => Err(Undated),
         }

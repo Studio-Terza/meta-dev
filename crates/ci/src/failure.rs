@@ -10,7 +10,7 @@ use toml_ports::TomlFailure;
 
 use crate::limits::Seconds;
 use crate::mutants::Count;
-use crate::named::{Filed, Program, Row, StageName};
+use crate::named::{Filed, Program, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -58,8 +58,8 @@ pub(crate) enum Failure {
     Unspelled(#[from] fmt::Error),
     #[error("cannot write a step output: {0}")]
     Unassigned(Unassignable),
-    #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
-    Numstat(Row),
+    #[error("a numstat row is not added, deleted and path separated by tabs")]
+    Numstat,
     #[error(transparent)]
     Unanswered(#[from] Exhausted),
 }

@@ -5,7 +5,7 @@ use pipeline::{Frontier, Measure, Stepping, Walked};
 use super::lexeme::Assigning;
 use super::reading::Reading;
 use super::spelled::{
-    Argued, Branching, Dashed, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelled, Spelling,
+    Argued, Branching, Dashed, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
 };
 use super::{
     Act, Assigned, Assignments, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged,
@@ -154,7 +154,7 @@ impl Ran {
         let (head, rest) = run.split_first()?;
         let known = Target::of(head, assigned).resolved::<String>(&Assignments::default());
         let named = known.unwrap_or_else(|| head.text.clone());
-        let pieces = Whole::<Pathed<'_>>::lexed(&named).map(Vec::from_iter);
+        let pieces = Pathed::lexed(&named);
         let program = match pieces.as_deref() {
             Some([Pathed::Directory, .., Pathed::Base(base)]) => (*base).to_owned(),
             Some([..]) | None => named.clone(),
@@ -241,7 +241,7 @@ impl Assigned {
             Part::Text(text) => Some(text),
             Part::Variable(_) | Part::Opaque => None,
         }?;
-        let [Assigning::Name(name), Assigning::Value(written)] = Whole::lexed(text)?.exactly()? else { return None };
+        let [Assigning::Name(name), Assigning::Value(written)] = Whole::exactly(text)? else { return None };
         let head = Some(written).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
         let value = Word { parts: head.into_iter().chain(rest.iter().cloned()).collect(), ..Word::default() };
         Some(Assigned { name: name.to_owned(), parts: Target::of(&value, earlier).parts })

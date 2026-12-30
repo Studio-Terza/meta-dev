@@ -1,11 +1,9 @@
 use std::convert::Infallible;
 use std::process::ExitCode;
-use std::str::FromStr;
-use std::vec;
 
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
-use json_derive::Foreign;
+use json_ports::Listing;
 use newtype::Newtype;
 use newtype_derive::Newtype;
 use port_core::{Op, Run};
@@ -35,26 +33,15 @@ enum Shown {
     Inherited,
 }
 
-#[derive(Foreign, Debug, PartialEq, Eq)]
-struct Letters(Vec<Lettered>);
-
 #[derive(Newtype, Debug, PartialEq, Eq)]
 struct Lettered(String);
 
-impl FromStr for Letters {
-    type Err = Infallible;
-
-    fn from_str(printed: &str) -> Result<Letters, Infallible> {
-        Ok(Letters(printed.chars().map(|letter| Lettered::new(letter.to_string())).collect()))
-    }
-}
-
-impl IntoIterator for Letters {
+impl Listing for Lettered {
     type Item = Lettered;
-    type IntoIter = vec::IntoIter<Lettered>;
+    type Unread = Infallible;
 
-    fn into_iter(self) -> vec::IntoIter<Lettered> {
-        self.0.into_iter()
+    fn listed(printed: &str) -> Result<Vec<Lettered>, Infallible> {
+        Ok(printed.chars().map(|letter| Lettered::new(letter.to_string())).collect())
     }
 }
 
@@ -131,7 +118,7 @@ fn a_call_shows_its_words_its_directory_and_what_it_is_fed() {
 fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
     let printed = Printed::new("ab".to_owned());
     let letters = ["a", "b"].map(|letter| Lettered::new(letter.to_owned()));
-    assert_eq!(printed.listed::<Letters>(), Ok(Vec::from(letters)));
+    assert_eq!(printed.listed::<Lettered>(), Ok(Vec::from(letters)));
 }
 
 #[test]

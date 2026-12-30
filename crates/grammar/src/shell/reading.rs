@@ -4,8 +4,9 @@ use logos::{Lexer, Logos, SpannedIter};
 use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
-use super::spelled::{Listing, Spelled, Spelling};
+use super::spelled::{Listing, Spelling};
 use super::{Commands, Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
+use crate::Whole;
 
 enum Lexing<'text> {
     Bare(Lexer<'text, Lexeme<'text>>),

@@ -7,8 +7,7 @@ use std::str::FromStr;
 use console_ports::{Answer, Argument, Code};
 use file_ports::{Location, Part};
 use github_ports::{Annotation, Level, Message, StepOutput};
-use grammar::Whole;
-use grammar::lines::Lines;
+use grammar::{Spelt, Whole};
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json};
 use logos::Logos;
@@ -19,7 +18,6 @@ use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
-use crate::named::Row;
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -56,9 +54,6 @@ pub(crate) enum Before {
 
 #[derive(Foreign, Debug)]
 pub(crate) struct Numstat(Vec<Location>);
-
-#[derive(Debug)]
-struct Churned(Location);
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]
 enum Cell {
@@ -208,23 +203,16 @@ impl FromStr for Before {
     }
 }
 
-impl FromStr for Churned {
-    type Err = Failure;
-
-    fn from_str(line: &str) -> Result<Churned, Failure> {
-        match Whole::lexed(line).and_then(Whole::exactly) {
-            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(Churned(path)),
-            Some(_) | None => Err(Failure::Numstat(Row::new(line.to_owned()))),
-        }
-    }
-}
-
 impl FromStr for Numstat {
     type Err = Failure;
 
     fn from_str(text: &str) -> Result<Numstat, Failure> {
-        let rows = text.parse::<Lines<Churned>>()?;
-        Ok(Numstat(rows.into_iter().map(|Churned(path)| path).collect()))
+        let Ok(rows) = String::lined(text);
+        let paths = rows.iter().map(|row| match Whole::exactly(row) {
+            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(path),
+            Some(_) | None => Err(Failure::Numstat),
+        });
+        paths.collect::<Result<_, _>>().map(Numstat)
     }
 }
 

@@ -22,7 +22,7 @@ impl Argument {
 
     #[must_use]
     pub fn word<Word: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Word> {
-        self.0.to_str().and_then(Whole::lexed).and_then(Whole::only)
+        self.0.to_str().and_then(Whole::of)
     }
 }
 

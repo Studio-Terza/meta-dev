@@ -6,7 +6,7 @@ use std::str::FromStr;
 use console_ports::{Answer, Argument, Code};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message, StepOutput};
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json, JsonFailure};
 use machine::{Ended, FileOf, Refusal, Request, Spawn, State, Step};
@@ -236,7 +236,7 @@ impl FromStr for Unselected {
     type Err = Infallible;
 
     fn from_str(text: &str) -> Result<Unselected, Infallible> {
-        let lines = text.parse::<Lines<String>>()?;
+        let lines = String::lined(text)?;
         Ok(Unselected(lines.into_iter().map(Mutant::new).collect()))
     }
 }

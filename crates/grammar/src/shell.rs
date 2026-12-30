@@ -11,7 +11,7 @@ use logos::Logos;
 use pipeline::{Stepping, Walk};
 
 use crate::Spelt;
-use spelled::Spelled;
+use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {

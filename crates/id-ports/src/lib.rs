@@ -4,7 +4,7 @@ use std::num::ParseIntError;
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use machine_derive::Request;
 use newtype::Newtype;
@@ -38,7 +38,7 @@ impl FromStr for Uid {
     type Err = Unidentified;
 
     fn from_str(printed: &str) -> Result<Uid, Unidentified> {
-        let Ok(lines) = printed.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(printed);
         let first = lines.into_iter().next().ok_or(Unidentified::Empty)?;
         Ok(Uid::new(first.parse()?))
     }

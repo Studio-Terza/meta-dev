@@ -28,8 +28,8 @@ struct Statements(BTreeSet<Sql>);
 #[derive(Logos, Debug)]
 #[logos(skip "[^#]+")]
 enum Written {
-    #[regex(r##"#\[statement\([ \n]*"[^"\\]*""##, |plain| Whole::lexed(plain.slice()).and_then(Whole::only))]
-    #[regex(r###"#\[statement\([ \n]*r#"([^"]|"[^#])*"#"###, |raw| Whole::lexed(raw.slice()).and_then(Whole::only))]
+    #[regex(r##"#\[statement\([ \n]*"[^"\\]*""##, |plain| Whole::of(plain.slice()))]
+    #[regex(r###"#\[statement\([ \n]*r#"([^"]|"[^#])*"#"###, |raw| Whole::of(raw.slice()))]
     Statement(Literal),
 }
 

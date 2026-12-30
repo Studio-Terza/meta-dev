@@ -24,7 +24,7 @@ impl FromStr for Branch {
     type Err = Unbranched;
 
     fn from_str(text: &str) -> Result<Branch, Unbranched> {
-        Whole::lexed(text).and_then(Whole::only).map(|Named::Branch(branch)| branch).ok_or(Unbranched)
+        Whole::of(text).map(|Named::Branch(branch)| branch).ok_or(Unbranched)
     }
 }
 

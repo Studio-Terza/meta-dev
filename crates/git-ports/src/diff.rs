@@ -56,7 +56,7 @@ enum Ranged {
 
 impl Range {
     fn based(range: &str) -> Option<Range> {
-        match Whole::lexed(range)?.into_iter().collect::<Vec<Ranged>>().as_slice() {
+        match Ranged::lexed(range)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
             [Ranged::Count(from)] => Some(Range { from: *from, lines: NonZeroU32::MIN }),
             _unranged => None,

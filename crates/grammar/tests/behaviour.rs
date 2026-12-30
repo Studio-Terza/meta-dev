@@ -3,7 +3,6 @@
 use std::process::ExitCode;
 
 use grammar::Spelt;
-use grammar::lines::Lines;
 use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Unreadable};
 use logos::Logos;
 use test_failure::{Failed, Passed};
@@ -112,8 +111,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)
         .shown(|text| {
-            let Ok(lines) = text.parse::<Lines<String>>();
-            format!("{:?}", lines.into_iter().collect::<Vec<String>>())
+            let Ok(lines) = String::lined(text);
+            format!("{lines:?}")
         })
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Compound))))

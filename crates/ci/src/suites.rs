@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use console_ports::{Answer, Argument};
 use file_ports::Location;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use json_ports::{Format, Json, JsonFailure, Switch};
 use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
@@ -31,7 +31,7 @@ pub(crate) struct Suites {
 }
 
 #[derive(Foreign, Debug)]
-pub(crate) struct Artifacts(Lines<Emitted>);
+pub(crate) struct Artifacts(Vec<Emitted>);
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
@@ -94,7 +94,7 @@ impl FromStr for Artifacts {
     type Err = Failure;
 
     fn from_str(text: &str) -> Result<Artifacts, Failure> {
-        text.parse().map(Artifacts).map_err(Failure::Artifacts)
+        Emitted::lined(text).map(Artifacts).map_err(Failure::Artifacts)
     }
 }
 

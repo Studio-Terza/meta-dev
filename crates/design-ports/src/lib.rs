@@ -8,7 +8,7 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use machine_derive::Request;
 
@@ -59,7 +59,7 @@ impl FromStr for Versioned {
     type Err = Unversioned;
 
     fn from_str(printed: &str) -> Result<Versioned, Unversioned> {
-        let Ok(lines) = printed.parse::<Lines<String>>();
+        let Ok(lines) = String::lined(printed);
         let first = lines.into_iter().next().ok_or(Unversioned::Empty)?;
         Ok(Versioned(first.parse()?))
     }

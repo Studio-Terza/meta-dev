@@ -24,7 +24,7 @@ impl FromStr for Uuid {
     type Err = Unbare;
 
     fn from_str(text: &str) -> Result<Uuid, Unbare> {
-        let only = Whole::lexed(text).and_then(Whole::only);
+        let only = Whole::of(text);
         only.map(|Bare::Word| Uuid(text.to_owned())).ok_or_else(|| Unbare(text.to_owned()))
     }
 }
