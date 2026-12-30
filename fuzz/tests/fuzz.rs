@@ -6,7 +6,7 @@ use std::time::Duration;
 use console_ports::Argument;
 use file_ports::{Bytes, Location};
 use invariants::{Ignoring, ignored};
-use lint::{Holding, Lint, Verdict};
+use lint::{Gathered, Lint, Verdict};
 use newtype::Newtype;
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
@@ -206,18 +206,18 @@ impl Input {
         ])
     }
 
-    fn placed(&self) -> Holding {
+    fn placed(&self) -> Gathered {
         let place = Location::from(PLACE);
-        Holding::from(BTreeMap::from([
+        Gathered::from(BTreeMap::from([
             (place.join(MANIFEST_FILE), self.manifest.clone()),
             (place.join(self.file.0), self.source.clone()),
         ]))
     }
 
-    fn run(holding: &Holding, root: &Location) -> Run {
+    fn run(gathered: &Gathered, root: &Location) -> Run {
         let mut err = Vec::new();
         let named = [Argument::new(OsString::from(ROOT))];
-        let verdict = Lint::from_args(&named).verdict(holding, root, &mut Vec::new(), &mut err);
+        let verdict = Lint::from_args(&named).verdict(gathered, root, &mut Vec::new(), &mut err);
         Run { verdict, err: Bytes::new(err) }
     }
 

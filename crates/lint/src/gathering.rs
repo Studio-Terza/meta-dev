@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use file_ports::{FileFailure, Files, Kind, Location, Text};
 use invariants::Ignoring;
 use pipeline::{Stepping, Walk};
-use syntax::{Holding, Reads, Rooted};
+use syntax::{Reads, Rooted};
 use variant_ports::Enumerated;
 
+use crate::Gathered;
 use crate::ignored::Ignored;
 
 #[derive(Debug, Default)]
@@ -16,14 +17,14 @@ struct Level {
 
 #[derive(Debug)]
 pub struct Gathering<'files, Held> {
-    holding: Holding,
+    gathered: Gathered,
     files: &'files Held,
 }
 
 impl<Held: Files> Gathering<'_, Held> {
-    pub fn read(files: &Held, working: &Location, roots: &[Location]) -> Holding {
+    pub fn read(files: &Held, working: &Location, roots: &[Location]) -> Gathered {
         let given = roots.iter().map(|root| working.join(root.clone()));
-        Walk::stepped(Gathering { holding: Holding::default(), files }, given).holding
+        Walk::stepped(Gathering { gathered: Gathered::default(), files }, given).gathered
     }
 
     pub fn named(files: &Held, paths: &[Location]) -> BTreeMap<Location, Result<Text, FileFailure>> {
@@ -76,7 +77,7 @@ impl<'files, Held: Files> Stepping for Gathering<'files, Held> {
     type Item = Location;
 
     fn stepped(self, joined: Location) -> Gathering<'files, Held> {
-        let Gathering { holding, files } = self;
+        let Gathering { gathered, files } = self;
         let found = files.canonical(&joined);
         let walked: Vec<Location> = match found.as_ref() {
             Ok(canonical) => {
@@ -86,7 +87,7 @@ impl<'files, Held: Files> Stepping for Gathering<'files, Held> {
             }
             Err(_unfound) => Vec::new(),
         };
-        let read = Gathering::named(files, &walked);
-        Gathering { holding: holding.added(read).rooted(&joined, found), files }
+        let Gathered { holding, queries } = gathered.added(Gathering::named(files, &walked));
+        Gathering { gathered: Gathered { holding: holding.rooted(&joined, found), queries }, files }
     }
 }

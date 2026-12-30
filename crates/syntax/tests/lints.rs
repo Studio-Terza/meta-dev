@@ -5,13 +5,12 @@ use std::process::ExitCode;
 
 use console_ports::Argument;
 use failure_derive::Embedded;
-use file_ports::{Bytes, Location, Naming, Text};
+use file_ports::{Location, Naming};
 use json_ports::Json;
-use lint::Lint;
+use lint::{Gathered, Lint};
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
-use sqlite_ports::Described;
-use syntax::{Holding, Judged, Kept, Shown, Verdict};
+use syntax::{Holding, Judged, Shown, Verdict};
 use test_failure::{Embedded, Failed, Passed};
 
 const FIXTURES: &str = ".fixtures";
@@ -23,18 +22,11 @@ const EXCLUDED: &str = "members/libs/skipped";
 const SKIPPED: &str = "members_skipped";
 const FREE: &str = "no_free_fns";
 const WALKED: &str = ".tree";
-const LIBRARY: &str = "src/lib.rs";
 const GONE: &str = "src/gone.rs";
-const SAID: &str = "pub struct Held;\n";
 const NOWHERE: &str = "nowhere";
 const FOUND: &str = "find";
 const RAN: &str = "run";
 const STAGES: [&str; 7] = ["claim", "find", "gather", "parse", "reduce", "run", "visit"];
-const COUNTED: &str = "SELECT count(*) AS counted FROM people";
-const NAMED: &str = "SELECT name FROM people WHERE id = ?1";
-const TAKEN: &str = "SELECT taken FROM readings";
-const SCHEMA: &str = "schema.sql";
-const TABLES: &str = "CREATE TABLE people (id INTEGER, name TEXT); CREATE TABLE readings (taken INTEGER);";
 const HERE: &str = ".";
 
 #[derive(Embedded)]
@@ -72,59 +64,41 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     let fixtures = Fixtures::files();
     let goldens = Goldens::tree();
     let folders: BTreeSet<Location> = fixtures.keys().map(|path| path.components().take(2).collect()).collect();
-    let holding = Holding::from(fixtures);
+    let gathered = Gathered::from(fixtures);
     Passed::all(folders.iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).unwrap_or_default();
         goldens
             .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
-            .checked(Linted::of(&holding, fixture, SMELLS)?.shown())
+            .checked(Linted::of(&gathered, fixture, SMELLS)?.shown())
     }))
 }
 
 #[test]
 fn the_sealed_half_of_the_smells_prints_only_when_asked_by_name() -> Result<ExitCode, Failed> {
     let goldens = Goldens::tree();
-    let holding = Holding::from(Fixtures::files());
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
+    let gathered = Gathered::from(Fixtures::files());
+    let linted = Linted::of(&gathered, &Location::from(FIXTURES).join(SMELLED), SEALED)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SMELLED}_sealed.txt"))).checked(linted.shown())
 }
 
 #[test]
 fn a_root_the_workspace_above_it_excludes_holds_no_crate_to_read() -> Result<ExitCode, Failed> {
     let goldens = Goldens::tree();
-    let holding = Holding::from(Fixtures::files());
-    let linted = Linted::of(&holding, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
+    let gathered = Gathered::from(Fixtures::files());
+    let linted = Linted::of(&gathered, &Location::from(FIXTURES).join(EXCLUDED), SMELLS)?;
     goldens.golden(&Location::from(format!("{GOLDENS}/{SKIPPED}.txt"))).checked(linted.shown())
 }
 
 #[test]
-fn the_reader_holds_the_text_of_every_file_it_is_handed_and_passes_over_what_was_missing() -> Result<ExitCode, Failed> {
-    let held = Location::from(WALKED).join(LIBRARY);
-    let absent = Location::from(WALKED).join(GONE);
-    let missing = io::Error::from(io::ErrorKind::NotFound);
-    let read = BTreeMap::from([(held.clone(), Ok(Text::new(SAID.to_owned()))), (absent.clone(), Err(missing.into()))]);
-    let holding = Holding::from(BTreeMap::<Location, Text>::new()).added(read);
-    let said = Text::new(SAID.to_owned());
+fn a_source_that_was_missing_is_passed_over_and_one_that_cannot_be_read_refuses_the_run() -> Result<ExitCode, Failed> {
+    let root = Location::from(WALKED);
+    let verdict = |kind: io::ErrorKind| {
+        let read = BTreeMap::from([(root.join(GONE), Err(io::Error::from(kind).into()))]);
+        Walked::verdict(&Walked::held().added(read), &root)
+    };
     Passed::all([
-        Passed::equal(&holding.kept(&held, &said), &Kept::Same),
-        Passed::equal(&holding.kept(&held, &Text::default()), &Kept::Other),
-        Passed::equal(&holding.kept(&absent, &said), &Kept::Unread),
-    ])
-}
-
-#[test]
-fn a_file_held_as_bytes_is_text_when_it_decodes_and_unread_when_it_does_not() -> Result<ExitCode, Failed> {
-    let text = Location::from(WALKED).join(LIBRARY);
-    let undecoded = Location::from(WALKED).join(GONE);
-    let held = BTreeMap::from([
-        (text.clone(), Bytes::from(SAID)),
-        (undecoded.clone(), Bytes::new(Walked::UNDECODED.to_vec())),
-    ]);
-    let holding = Holding::from(held);
-    let said = Text::new(SAID.to_owned());
-    Passed::all([
-        Passed::equal(&holding.kept(&text, &said), &Kept::Same),
-        Passed::equal(&holding.kept(&undecoded, &said), &Kept::Unread),
+        Passed::equal(&verdict(io::ErrorKind::NotFound)?, &Verdict::Clean),
+        Passed::equal(&verdict(io::ErrorKind::InvalidData)?, &Verdict::Refused),
     ])
 }
 
@@ -150,17 +124,6 @@ fn a_finding_is_shown_under_the_root_the_run_was_given() -> Result<ExitCode, Fai
 }
 
 #[test]
-fn a_directory_names_the_files_held_right_inside_it() -> Result<ExitCode, Failed> {
-    let names = |directory: &str| -> Vec<String> {
-        Walked::held().names(&Location::from(directory)).iter().map(ToString::to_string).collect()
-    };
-    Passed::all([
-        Passed::equal(&names(WALKED), &vec!["Cargo.toml".to_owned()]),
-        Passed::equal(&names(NOWHERE), &Vec::new()),
-    ])
-}
-
-#[test]
 fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_it_spent() -> Result<ExitCode, Failed> {
     let held = Walked::held();
     let here = Location::from(HERE);
@@ -172,25 +135,7 @@ fn a_timed_run_names_every_stage_it_walked_and_a_refused_root_still_names_what_i
     ])
 }
 
-#[test]
-fn a_run_describes_every_store_query_the_sources_it_read_ask_for_by_a_schema_it_holds() -> Result<ExitCode, Failed> {
-    let schema = Location::from(WALKED).join(SCHEMA);
-    let built = BTreeMap::from([(schema.clone(), Ok(Text::new(TABLES.to_owned())))]);
-    let held = Walked::held().added(built);
-    let roots = [Location::from(WALKED)];
-    let judged = Judged::read(&held, &Location::from(HERE), &roots, Shown::Gate);
-    let described = judged.described(&held, &schema).ok_or("the schema is held")??;
-    let asked = Described::all(TABLES, &[COUNTED, NAMED, TAKEN])?;
-    let unheld = judged.described(&held, &Location::from(NOWHERE));
-    Passed::all([
-        Passed::equal(&Json::Compact.written(&described)?, &Json::Compact.written(&asked)?),
-        Passed::equal(&unheld.is_none(), &true),
-    ])
-}
-
 impl Walked {
-    const UNDECODED: [u8; 2] = [0xf0, 0x9f];
-
     fn held() -> Holding {
         Holding::from(Held::files())
     }
@@ -222,11 +167,11 @@ impl Timed {
 }
 
 impl Linted {
-    fn of(holding: &Holding, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
+    fn of(gathered: &Gathered, fixture: &Location, flag: &str) -> Result<Linted, Failed> {
         let mut out = Vec::new();
         let mut err = Vec::new();
         let arguments = [Argument::new(OsString::from(flag))];
-        let verdict = Lint::from_args(&arguments).verdict(holding, fixture, &mut out, &mut err);
+        let verdict = Lint::from_args(&arguments).verdict(gathered, fixture, &mut out, &mut err);
         Ok(Linted { verdict, out: String::from_utf8(out)?, err: String::from_utf8(err)? })
     }
 }

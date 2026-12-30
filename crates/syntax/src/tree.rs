@@ -1,13 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 
-use file_ports::{Bytes, FileFailure, Location, Naming, Root, Text};
+use file_ports::{FileFailure, Location, Naming, Root, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
-use newtype_derive::{Display, Newtype};
-use sqlite_ports::Described;
-use store_ports::StoreFailure;
 use syn::{Attribute, File};
 use toml_ports::Toml;
 
@@ -22,16 +19,6 @@ pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kept {
-    Same,
-    Other,
-    Unread,
-}
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct FileName(String);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Reads;
@@ -97,15 +84,6 @@ impl From<BTreeMap<Location, Text>> for Holding {
     }
 }
 
-impl From<BTreeMap<Location, Bytes>> for Holding {
-    fn from(held: BTreeMap<Location, Bytes>) -> Holding {
-        let decoded = held
-            .into_iter()
-            .map(|(path, bytes)| (path.normalized(), bytes.text().map_err(|_undecoded| io::ErrorKind::InvalidData)));
-        Holding { texts: decoded.collect(), ..Holding::default() }
-    }
-}
-
 impl Holding {
     #[must_use]
     pub fn added(self, read: BTreeMap<Location, Result<Text, FileFailure>>) -> Holding {
@@ -122,33 +100,6 @@ impl Holding {
         let found = canonical.map_err(|failure| failure.kind());
         let roots = self.roots.into_iter().chain([(given.normalized(), found)]).collect();
         Holding { roots, ..self }
-    }
-
-    #[must_use]
-    pub fn kept(&self, path: &Location, text: &Text) -> Kept {
-        match self.texts.get(&path.normalized()) {
-            Some(Ok(held)) if held == text => Kept::Same,
-            Some(Ok(_other)) => Kept::Other,
-            Some(Err(_)) | None => Kept::Unread,
-        }
-    }
-
-    #[must_use]
-    pub fn names(&self, directory: &Location) -> Vec<FileName> {
-        let inside = self.texts.range(directory.clone()..).map(|(path, _)| path);
-        let below = inside.take_while(|path| path.under(directory).is_some());
-        let beside = below.filter(|path| path.parent().as_ref() == Some(directory));
-        beside.filter_map(|path| path.name(Naming::Whole).map(|name| FileName(name.to_owned()))).collect()
-    }
-
-    pub(crate) fn described(
-        &self,
-        schema: &Location,
-        queries: &BTreeSet<String>,
-    ) -> Option<Result<Vec<Described>, StoreFailure>> {
-        let Some(Ok(text)) = self.texts.get(&schema.normalized()) else { return None };
-        let asked: Vec<&str> = queries.iter().map(String::as_str).collect();
-        Some(Described::all(&text.to_string(), &asked))
     }
 }
 

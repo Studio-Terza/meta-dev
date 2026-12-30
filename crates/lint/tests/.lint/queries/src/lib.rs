@@ -11,5 +11,8 @@ pub struct NamedPerson {
 pub struct Readings;
 
 #[derive(store_derive::Statement)]
-#[statement("SELECT count(*) AS counted FROM people", Row = Counted)]
+#[statement(
+    r#"SELECT count(*) AS counted FROM people"#,
+    Row = Counted
+)]
 pub struct People;

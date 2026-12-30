@@ -13,7 +13,7 @@ use crate::lint::{Fact, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, PrivateFields, ProcessStarters, PublicApiTests,
-    QueryFacts, StoreQueries, TargetOptouts, TestPaths, TypeShape, VecOutParams,
+    TargetOptouts, TestPaths, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -133,25 +133,21 @@ macro_rules! lineup {
     (
         $life:lifetime
         [$($lint:ident: $kind:ty => $fact:ty),* $(,)?]
-        [$($report:ident: $told:ty => $gathered:ty),* $(,)?]
     ) => {
         #[derive(Debug)]
         pub(crate) struct Lineup<$life> {
             $($lint: Pausable<$kind>,)*
-            $($report: Pausable<$told>,)*
         }
 
         #[derive(Clone, Copy, Debug)]
         struct Chosen {
             $($lint: Option<Expanded>,)*
-            $($report: Option<Expanded>,)*
         }
 
         pipeline::measured! {
             #[derive(Debug)]
             pub(crate) struct Facts {
                 $($lint: $fact,)*
-                $($report: $gathered,)*
             }
         }
 
@@ -159,15 +155,13 @@ macro_rules! lineup {
             fn admitted(source: &$life Source) -> Lineup<$life> {
                 Lineup {
                     $($lint: Pausable::admitted(<$kind as Lint<$life>>::new(source)),)*
-                    $($report: Pausable::admitted(<$told as Lint<$life>>::new(source)),)*
                 }
             }
 
             pub(crate) fn facts(self, source: &$life Source, spent: &mut Spent) -> Facts {
-                let Lineup { $($lint,)* $($report,)* } = self;
+                let Lineup { $($lint,)* } = self;
                 spent.timed(Stage::Claim, || Facts {
                     $($lint: $lint.lint.fact(source),)*
-                    $($report: $report.lint.fact(source),)*
                 })
             }
 
@@ -176,41 +170,37 @@ macro_rules! lineup {
             }
 
             fn descending(&self) -> Descent {
-                let wanted = [$(self.$lint.descending(),)* $(self.$report.descending(),)*];
+                let wanted = [$(self.$lint.descending(),)*];
                 wanted.into_iter().find(|descent| *descent == Descent::Into).unwrap_or(Descent::Over)
             }
 
             fn chose(&mut self, invocation: &Macro) -> Chosen {
                 Chosen {
                     $($lint: self.$lint.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
-                    $($report: self.$report.chose(|lint| Hooks::macro_called(lint, invocation.into())),)*
                 }
             }
 
             fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
                 $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
-                $(self.$report.held(depth, chosen.$report.and_then(|choice| phase.admitted(choice)));)*
             }
 
             fn released(&mut self, depth: usize) {
                 $(self.$lint.woke(depth);)*
-                $(self.$report.woke(depth);)*
             }
         }
 
         impl Facts {
             pub(crate) fn judged<$life>(self, packages: &$life [Arc<Package>]) -> Judged {
-                let Facts { $($lint,)* $($report,)* } = self;
+                let Facts { $($lint,)* } = self;
                 let held = [$(Fact::findings($lint, packages),)*];
                 let audited = packages.iter().map(|package| package.audited());
-                let findings = Findings::total(held.into_iter().chain(audited));
-                Judged::total([Judged::found(findings), $(Judged::from($report),)*])
+                Judged::found(Findings::total(held.into_iter().chain(audited)))
             }
         }
 
         impl Chosen {
             fn wanting(self, phase: Phase) -> Option<Phase> {
-                let chosen = [$(self.$lint,)* $(self.$report,)*];
+                let chosen = [$(self.$lint,)*];
                 chosen.into_iter().flatten().find_map(|choice| phase.admitted(choice)).map(|_choice| phase)
             }
         }
@@ -221,11 +211,10 @@ macro_rules! walker {
     (
         $life:lifetime;
         lints $lints:tt
-        reports $reports:tt
         hooks $hooks:tt
         nodes [$($visit:ident($node:ty) $read:ident $hook:ident $left:ident),* $(,)?]
     ) => {
-        lineup!($life $lints $reports);
+        lineup!($life $lints);
 
         impl Walker<'_> {
             fn phased(&mut self, chosen: Chosen, phase: Phase, walk: impl FnOnce(&mut Self)) {
@@ -242,13 +231,11 @@ macro_rules! walker {
                 fn $visit(&mut self, node: &'ast $node) {
                     self.deeper(|walker, depth| {
                         dispatched!(entered walker.lineup, $lints, $read $hook, depth, node);
-                        dispatched!(entered walker.lineup, $reports, $read $hook, depth, node);
                         match walker.lineup.descending() {
                             Descent::Into => visit::$visit(walker, node),
                             Descent::Over => {}
                         }
                         dispatched!(left walker.lineup, $lints, $read $left, depth, node);
-                        dispatched!(left walker.lineup, $reports, $read $left, depth, node);
                     });
                 }
             )*
@@ -297,8 +284,5 @@ nodes!(walker {
         test_budget: TestBudget => Budget,
         public_api_tests: PublicApiTests<'file> => Findings,
         bare_outcomes: BareOutcomes => Findings,
-    ]
-    reports [
-        store_queries: StoreQueries => QueryFacts,
     ]
 });

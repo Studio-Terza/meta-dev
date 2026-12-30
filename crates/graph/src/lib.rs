@@ -151,7 +151,7 @@ impl<'doc> Stated<'doc> {
         match &item.inner {
             ItemEnum::Trait(declared) => {
                 let me: BTreeSet<_> = scope.path(item.id).into_iter().collect();
-                let above = scope.bounds(&declared.bounds, 0);
+                let above = scope.bounds(&declared.bounds);
                 let has = me.iter().flat_map(|own| above.iter().map(move |each| [*own, *each])).collect();
                 let signatures = scope.named(item.id, &declared.generics).within(&declared.items).signatures(&me);
                 Stated { signatures, has, holds: Vec::new() }
