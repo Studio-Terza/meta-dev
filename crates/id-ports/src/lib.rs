@@ -1,14 +1,12 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::num::ParseIntError;
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::Spelt;
 use json_derive::Foreign;
+use json_ports::{Json, JsonFailure};
 use machine_derive::Request;
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
+use newtype_derive::{Deserialize, Display, Newtype};
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "id", words("-u"), timeout = 60, answer = heard(Uid))]
@@ -23,7 +21,7 @@ impl UserId {
     }
 }
 
-#[derive(Newtype, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Uid(u32);
 
 #[derive(Debug, thiserror::Error)]
@@ -31,15 +29,13 @@ pub enum Unidentified {
     #[error("id -u printed nothing")]
     Empty,
     #[error("id -u printed no number")]
-    Unnumbered(#[from] ParseIntError),
+    Unnumbered(#[from] JsonFailure),
 }
 
 impl FromStr for Uid {
     type Err = Unidentified;
 
     fn from_str(printed: &str) -> Result<Uid, Unidentified> {
-        let Ok(lines) = String::lined(printed);
-        let first = lines.into_iter().next().ok_or(Unidentified::Empty)?;
-        Ok(Uid::new(first.parse()?))
+        Ok(Json::first(printed).ok_or(Unidentified::Empty)??)
     }
 }

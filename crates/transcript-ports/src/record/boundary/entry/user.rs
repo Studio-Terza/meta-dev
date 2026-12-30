@@ -1,4 +1,4 @@
-use json_ports::{Format, Json, JsonFailure, Lenient};
+use json_ports::{Json, JsonFailure, Lenient, Text};
 
 use super::classified::Classified;
 use super::harnessed::Harnessed;
@@ -23,7 +23,7 @@ pub enum Wording {
     Blocks(Vec<Block<Heard>>),
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Spoke {
     origin: Option<Block<Source>>,
     #[serde(default, rename = "turnOrigin", deserialize_with = "Lenient::known")]
@@ -75,10 +75,10 @@ pub(crate) struct User {
 }
 
 impl User {
-    pub fn read(line: &str) -> Result<User, JsonFailure> {
-        let spoke: Spoke = Json::read(line)?;
+    pub fn read(line: &Text) -> Result<User, JsonFailure> {
+        let spoke = line.decoded::<Json, Spoke>()?;
         Ok(User {
-            stamp: Json::read(line)?,
+            stamp: line.decoded::<Json, _>()?,
             origin: spoke.origin,
             turn: spoke.turn,
             meta: spoke.meta.unwrap_or_default(),

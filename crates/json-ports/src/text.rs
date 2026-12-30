@@ -2,7 +2,8 @@ use std::convert::Infallible;
 use std::fmt;
 use std::str::FromStr;
 
-use json_ports::{Decode, Format, Grammar};
+use crate::provenance::{Foreign, Provenance};
+use crate::{Decode, Format, Grammar};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
@@ -20,6 +21,10 @@ impl Text {
     pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {
         Spelled::read(&self.0)
     }
+}
+
+impl Provenance for Text {
+    type Origin = Foreign;
 }
 
 impl fmt::Display for Text {

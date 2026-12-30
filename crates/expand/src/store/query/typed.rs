@@ -1,3 +1,4 @@
+use json_ports::{Foreign, Provenance};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
 use serde::de::Error as _;
@@ -73,6 +74,10 @@ impl Parse for ColumnName {
         let overridden = input.parse::<Option<Token![:]>>()?.map(|_colon| input.parse::<Type>()).transpose()?;
         Ok(ColumnName { ident, nullability, overridden })
     }
+}
+
+impl Provenance for ColumnName {
+    type Origin = Foreign;
 }
 
 impl<'arriving> Deserialize<'arriving> for ColumnName {

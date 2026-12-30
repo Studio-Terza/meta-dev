@@ -47,7 +47,7 @@ struct Recorder {
     asked: RefCell<Vec<Text>>,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Stories {
     story: Vec<Story>,
 }

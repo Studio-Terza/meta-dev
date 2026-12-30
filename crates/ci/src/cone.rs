@@ -53,9 +53,14 @@ pub(crate) enum Before {
 }
 
 #[derive(Foreign, Debug)]
-pub(crate) struct Numstat(Vec<Location>);
+pub(crate) struct Numstat(Vec<Row>);
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, Debug)]
+struct Row {
+    path: Location,
+}
+
+#[derive(Logos, Foreign, Clone, Debug, PartialEq, Eq)]
 enum Cell {
     #[regex("[^\t]*\t")]
     Count,
@@ -201,12 +206,18 @@ impl FromStr for Numstat {
     type Err = Failure;
 
     fn from_str(text: &str) -> Result<Numstat, Failure> {
-        let Ok(rows) = String::lined(text);
-        let paths = rows.iter().map(|row| match Whole::exactly(row) {
-            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(path),
-            Some(_) | None => Err(Failure::Numstat(Shown::said(row))),
-        });
-        paths.collect::<Result<_, _>>().map(Numstat)
+        Row::lined(text).map(Numstat)
+    }
+}
+
+impl FromStr for Row {
+    type Err = Failure;
+
+    fn from_str(text: &str) -> Result<Row, Failure> {
+        match Whole::exactly(text) {
+            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(Row { path }),
+            Some(_) | None => Err(Failure::Numstat(Shown::said(text))),
+        }
     }
 }
 
@@ -215,7 +226,7 @@ impl<'cone> Changed<'cone> {
 
     pub(crate) fn of(numstat: &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
         let tests = Part::Named(OsStr::new(Changed::TESTS));
-        let inside = numstat.0.iter().filter(|path| path.components().any(|part| part == tests));
+        let inside = numstat.0.iter().map(|row| &row.path).filter(|path| path.components().any(|part| part == tests));
         let tested = inside.map(|path| path.components().take_while(|part| *part != tests).collect()).collect();
         let depended = match cone {
             Reached::Every { .. } => BTreeMap::new(),
@@ -255,7 +266,8 @@ impl Changed<'_> {
                     tested: self.tested.iter().cloned().collect(),
                     depended: self.depended.keys().cloned().collect(),
                 };
-                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
+                let shown = Json::Compact.written(&picked).map_err(Failure::Unserialized)?;
+                Ok(Message::new(shown.to_string()))
             }
         }
     }
@@ -293,12 +305,11 @@ impl Metadata {
         self.packages.iter().find(|member| member.manifest_path == *manifest).map(|member| member.name.clone())
     }
 
-    fn owned(&self, Numstat(paths): &Numstat) -> BTreeSet<Crate> {
+    fn owned(&self, Numstat(rows): &Numstat) -> BTreeSet<Crate> {
         let homes: Vec<(Location, &Crate)> =
             self.packages.iter().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
-        paths
-            .iter()
-            .map(|path| self.workspace_root.join(path.clone()))
+        rows.iter()
+            .map(|row| self.workspace_root.join(row.path.clone()))
             .filter_map(|path| {
                 let owner = homes
                     .iter()
@@ -381,7 +392,7 @@ impl Reached {
                         .map(|(name, ids)| (name.clone(), ids.iter().cloned().collect()))
                         .collect(),
                 };
-                Message::new(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?)
+                Message::new(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?.to_string())
             }
         };
         Ok(Annotation::new(Level::Notice, said))

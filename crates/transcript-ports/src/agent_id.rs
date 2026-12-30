@@ -4,7 +4,7 @@ use newtype_derive::{Display, Parsed};
 
 use crate::blank::Blank;
 
-#[derive(Parsed, Display, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Parsed, Display, Clone, Debug, PartialEq, Eq)]
 pub struct AgentId(String);
 
 impl FromStr for AgentId {

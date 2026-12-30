@@ -4,7 +4,6 @@ mod spelled;
 mod walk;
 
 use std::fmt;
-use std::str::FromStr;
 
 use file_ports::Location;
 use json_ports::{Ours, Provenance};
@@ -191,13 +190,18 @@ impl Act {
 
 impl Ran {
     #[must_use]
-    pub fn program<Program: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Program> {
+    pub fn program<Program: for<'text> Whole<'text>>(&self) -> Option<Program> {
         Program::of(&self.program)
     }
 
     #[must_use]
-    pub fn verb<Verb: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Verb> {
+    pub fn verb<Verb: for<'text> Whole<'text>>(&self) -> Option<Verb> {
         Verb::of(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Verb::of(verb)))
+    }
+
+    #[must_use]
+    pub fn shown(&self) -> Ran {
+        Ran { program: self.program.clone(), spoken: self.spoken.iter().take(1).cloned().collect() }
     }
 
     #[must_use]
@@ -215,13 +219,13 @@ impl fmt::Display for Ran {
 
 impl Merged {
     #[must_use]
-    pub fn numbered<Number: FromStr>(&self, known: &Assignments) -> Option<Number> {
-        Number::spelled(&self.pull.as_ref()?.resolved::<String>(known)?)
+    pub fn numbered<Number: Spelt>(&self, known: &Assignments) -> Option<Number> {
+        Number::spelled(&self.pull.as_ref()?.settled(&known.0)?.text)
     }
 
     #[must_use]
-    pub fn housed<Repository: FromStr>(&self, known: &Assignments) -> Option<Repository> {
-        Repository::spelled(&self.repository.as_ref()?.resolved::<String>(known)?)
+    pub fn housed<Repository: Spelt>(&self, known: &Assignments) -> Option<Repository> {
+        Repository::spelled(&self.repository.as_ref()?.settled(&known.0)?.text)
     }
 }
 
@@ -246,12 +250,17 @@ impl fmt::Display for Unreadable {
 
 impl Target {
     #[must_use]
-    pub fn resolved<Held: From<String>>(&self, known: &Assignments) -> Option<Held> {
-        let texts = self.clone().known(&known.0).parts.into_iter().map(|part| match part {
-            Part::Text(text) => Some(text),
+    pub fn resolved(&self, known: &Assignments) -> Option<Location> {
+        self.settled(&known.0).map(|settled| Location::from(settled.text))
+    }
+
+    fn settled(&self, assigned: &[Assigned]) -> Option<Target> {
+        let parts = self.clone().known(assigned).parts;
+        let texts = parts.iter().map(|part| match part {
+            Part::Text(text) => Some(text.as_str()),
             Part::Variable(_) | Part::Opaque => None,
         });
-        texts.collect::<Option<String>>().map(Held::from)
+        texts.collect::<Option<String>>().map(|text| Target { text, parts })
     }
 
     fn known(self, assigned: &[Assigned]) -> Target {

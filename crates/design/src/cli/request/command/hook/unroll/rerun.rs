@@ -66,7 +66,7 @@ enum MergeDenial {
     Barred { pull: PullNumber, missed: Vec<Missed> },
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Head {
     #[serde(rename = "headRefOid")]
     commit: CommitSha,

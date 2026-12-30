@@ -47,7 +47,7 @@ pipeline::measured! {
 #[derive(Foreign, Clone, Debug, Default)]
 pub(crate) struct Unselected(Vec<Mutant>);
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Foreign, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(crate) struct Listed {
     name: Mutant,
     file: Location,
@@ -243,7 +243,7 @@ impl Census {
     }
 
     pub(crate) fn said(&self) -> Result<Message, Failure> {
-        Json::Compact.written(self).map(Message::new).map_err(Failure::Unserialized)
+        Ok(Message::new(Json::Compact.written(self).map_err(Failure::Unserialized)?.to_string()))
     }
 }
 
@@ -283,7 +283,7 @@ impl Shards {
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
         let indices: Vec<Count> = self.tally().below().collect();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
-        let value = listed.parse().map_err(Failure::Unassigned)?;
+        let value = listed.to_string().parse().map_err(Failure::Unassigned)?;
         let name = Shards::OUTPUT.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }

@@ -8,7 +8,7 @@ use crate::cited::{Behaviour, Cited, Named};
 use crate::failure::Failure;
 use crate::tree::{Site, Tree};
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Audit {
     #[serde(default)]

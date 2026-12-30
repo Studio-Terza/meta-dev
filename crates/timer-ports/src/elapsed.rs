@@ -1,13 +1,11 @@
-use std::num::ParseFloatError;
 use std::str::FromStr;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, TryFromFloatSecsError};
 
 use chrono::{DateTime, OutOfRangeError, TimeDelta};
-use grammar::Spelt;
 use invariants::Ignoring;
 use json_derive::Foreign;
-use json_ports::{Ours, Provenance};
+use json_ports::{Format, Json, JsonFailure, Ours, Provenance};
 use serde::{Serialize, Serializer};
 
 use crate::ignored::Ignored;
@@ -46,11 +44,10 @@ impl ExactSeconds {
 }
 
 impl FromStr for ExactSeconds {
-    type Err = ParseFloatError;
+    type Err = JsonFailure;
 
-    fn from_str(text: &str) -> Result<ExactSeconds, ParseFloatError> {
-        let Ok(lines) = String::lined(text);
-        lines.into_iter().next().unwrap_or_default().parse().map(ExactSeconds)
+    fn from_str(text: &str) -> Result<ExactSeconds, JsonFailure> {
+        Json::read(text)
     }
 }
 

@@ -99,7 +99,7 @@ pub(crate) struct Unspanned;
 #[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct WorkPath(String);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(subpattern step = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*")]
 enum Stepped {
     #[regex("(?&step)(/(?&step))*")]

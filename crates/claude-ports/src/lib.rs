@@ -111,7 +111,7 @@ pub enum Unreplied {
     Unlisted,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Envelope<Item> {
     subtype: Subtype,
     #[serde(default)]

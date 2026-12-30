@@ -18,7 +18,7 @@ pub enum Malformed {
 #[newtype(checked)]
 pub struct Body(String);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Spaced {
     #[regex(r"[^\p{White_Space}]+", allow_greedy = true)]
     Word,
@@ -26,7 +26,7 @@ enum Spaced {
     Blank,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(subpattern open = r"([^\p{White_Space}]*[^\p{White_Space}.!?][\p{White_Space}&&[^\n]]+)*")]
 enum Sentence<'text> {
     #[regex(r"(?&open)[^\p{White_Space}]*\?", |sentence| sentence.slice(), allow_greedy = true)]

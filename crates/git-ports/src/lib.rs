@@ -21,6 +21,12 @@ pub use repository::{Repository, Unowned};
 pub use sha::{CommitSha, Unhexed};
 pub use tip::{Standing, Tip};
 
+invariants::ignored! {
+    pub(crate) enum Ignored {
+        Unranged => "a hunk that counts from line zero, or past u32::MAX, has no lines to blame",
+    }
+}
+
 #[derive(Debug)]
 struct Git;
 

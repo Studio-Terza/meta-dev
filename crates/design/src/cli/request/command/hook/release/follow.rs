@@ -12,7 +12,7 @@ use crate::{HookEvent, Outcome};
 #[derive(Debug, Default)]
 pub struct Respelled(Vec<PullNumber>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Described {
     number: PullNumber,
     #[serde(rename = "headRefOid")]

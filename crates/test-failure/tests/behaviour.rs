@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 use std::process::ExitCode;
 
+use json_ports::Fields;
 use proptest::strategy::Strategy;
 use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Text, Tree, Trials};
 
@@ -114,7 +115,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
     let home = HOME.ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
     let checked = Golden::embedded(&shown, Location::from("cases.toml")).checked(&shown);
-    let read = Cases::parsed::<BTreeMap<String, String>>(&shown, &Location::from("cases.toml"));
+    let read = Cases::parsed::<Fields>(&shown, &Location::from("cases.toml"));
     Passed::equal(&(checked.is_err(), read.is_err()), &(true, true))
 }
 

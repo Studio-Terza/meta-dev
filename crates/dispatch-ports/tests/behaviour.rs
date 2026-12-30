@@ -3,6 +3,7 @@ use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
+use json_derive::Foreign;
 use json_ports::Listing;
 use newtype::Newtype;
 use newtype_derive::Newtype;
@@ -10,7 +11,7 @@ use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 struct Fixture {
     call: Vec<Spoken>,
 }
@@ -33,7 +34,7 @@ enum Shown {
     Inherited,
 }
 
-#[derive(Newtype, Debug, PartialEq, Eq)]
+#[derive(Newtype, Foreign, Debug, PartialEq, Eq)]
 struct Lettered(String);
 
 impl Listing for Lettered {

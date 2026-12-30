@@ -17,7 +17,7 @@ pub struct TaskId(String);
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct TaskFile(Vec<TaskId>);
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Noticed {
     #[regex("<task-id>[^<]+</task-id>", |task| TaskId::within("<task-id>", task.slice(), "</task-id>"))]
     Task(TaskId),
@@ -26,7 +26,7 @@ enum Noticed {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Stem {
     #[regex("agent-a[0-9a-f]{16}", |stem| TaskId::within("agent-", stem.slice(), "").map(|id| TaskFile(vec![id])))]
     #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", |stem| {

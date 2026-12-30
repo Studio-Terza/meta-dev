@@ -72,7 +72,7 @@ enum Handling {
     Command,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Stopping {
     #[serde(rename = "stop_hook_active")]
     continuation: Continuation,
@@ -664,8 +664,8 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Shown> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        let Ok(lines) = String::lined(&said.to_string());
-        lines.into_iter().next().map(Shown::said)
+        let Ok(first) = Text::first(&said.to_string())?;
+        Some(Shown::said(first))
     }
 }
 

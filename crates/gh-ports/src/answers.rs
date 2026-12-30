@@ -81,7 +81,7 @@ impl PullBody {
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Found {
     data: Data,
 }
@@ -107,7 +107,7 @@ struct Oid {
     oid: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Compared {
     commits: Vec<Committed>,
 }
@@ -122,7 +122,7 @@ struct Message {
     message: Cites,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Check {
     name: CheckName,
     bucket: Bucket,
@@ -138,7 +138,7 @@ enum Bucket {
     Pending,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Attempted {
     jobs: Vec<Job>,
 }

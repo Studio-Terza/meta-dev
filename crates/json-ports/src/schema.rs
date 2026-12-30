@@ -46,7 +46,7 @@ impl Provenance for Schema {
 
 impl fmt::Display for Schema {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&Json::Compact.written(self).map_err(|_unwritten| fmt::Error)?)
+        write!(formatter, "{}", Json::Compact.written(self).map_err(|_unwritten| fmt::Error)?)
     }
 }
 

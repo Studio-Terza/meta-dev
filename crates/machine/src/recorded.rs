@@ -14,7 +14,7 @@ use crate::asked::{Refusal, Tailed, Written};
 use crate::state::{Answerer, Exhausted};
 use crate::statement::Statement;
 
-#[derive(Clone, Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Clone, Debug, serde::Deserialize)]
 #[serde(transparent)]
 pub struct Answered(Recorded);
 

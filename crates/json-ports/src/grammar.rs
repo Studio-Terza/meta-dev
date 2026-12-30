@@ -7,7 +7,7 @@ pub trait Grammar: FromStr + Provenance<Origin = Foreign> {}
 impl<Held: FromStr + Provenance<Origin = Foreign>> Grammar for Held {}
 
 pub trait Listing {
-    type Item;
+    type Item: Provenance;
     type Unread;
 
     fn listed(text: &str) -> Result<Vec<Self::Item>, Self::Unread>;

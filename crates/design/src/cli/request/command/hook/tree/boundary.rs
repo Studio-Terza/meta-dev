@@ -1,5 +1,5 @@
 use design_messages::{Entry, Messages, Number, Said, Through};
-use json_derive::{Ours, Shaped};
+use json_derive::{Foreign, Ours, Shaped};
 use json_ports::{Encode, Json, JsonFailure};
 use newtype_derive::{Deserialize, Display, Serialize};
 
@@ -64,7 +64,7 @@ pub struct Tree {
 #[derive(Debug, Default)]
 pub struct Picks(Vec<Shelf>);
 
-#[derive(Shaped, serde::Deserialize, Clone, Debug)]
+#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug)]
 pub struct Ruling {
     id: NodeId,
     level: Level,

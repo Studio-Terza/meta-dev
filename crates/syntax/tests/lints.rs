@@ -47,7 +47,7 @@ struct Walked;
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Timed {
     stage: Named,
 }

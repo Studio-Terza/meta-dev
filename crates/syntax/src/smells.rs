@@ -9,7 +9,7 @@ use crate::finding::Findings;
 use crate::headline::Headline;
 use crate::tree::{Presence, Site, Tree};
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Smells {
     #[serde(default)]

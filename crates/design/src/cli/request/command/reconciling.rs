@@ -36,7 +36,7 @@ pub use state::{Reconciled, Unmade};
 #[derive(Debug)]
 pub struct Reconciling(Persistence);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Open {
     number: PullNumber,
     #[serde(rename = "headRefOid")]
@@ -48,7 +48,7 @@ pub struct Open {
     body: Cites,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Closed {
     number: PullNumber,
     #[serde(rename = "headRefName")]
@@ -57,7 +57,7 @@ pub struct Closed {
     head: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Gated {
     #[serde(rename = "databaseId")]
     id: RunId,

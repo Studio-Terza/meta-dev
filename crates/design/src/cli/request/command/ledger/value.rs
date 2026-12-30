@@ -99,7 +99,7 @@ struct PulledRow<'pulled> {
     state: PullState,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Pulled {
     number: PullNumber,
     state: PullState,
@@ -111,7 +111,7 @@ pub struct Pulled {
 #[derive(Debug, Op)]
 pub struct Worked(Vec<Pulled>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Gated {
     #[serde(rename = "workflowName")]
     workflow: Workflow,

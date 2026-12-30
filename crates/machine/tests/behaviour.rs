@@ -26,7 +26,7 @@ const TASK: &str = "worker";
 const READS: &str = "SELECT task FROM overruns";
 const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Answers {
     read: Vec<Answered>,
     missing: Vec<Answered>,

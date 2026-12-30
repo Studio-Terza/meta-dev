@@ -6,12 +6,13 @@ mod unlexed;
 use std::str::FromStr;
 
 use invariants::Ignoring;
+use json_ports::Provenance;
 pub use json_ports::{Grammar, Listing, Unread};
 use logos::Logos;
 
 use unlexed::Unlexed;
 
-pub trait Whole<'text>: Logos<'text, Source = str, Extras = ()> {
+pub trait Whole<'text>: Logos<'text, Source = str, Extras = ()> + Provenance {
     #[must_use]
     fn lexed(text: &'text str) -> Option<Vec<Self>> {
         Self::lexer(text).collect::<Result<Vec<Self>, Self::Error>>().ignoring(Unlexed::NotThisGrammar)
@@ -33,9 +34,9 @@ pub trait Whole<'text>: Logos<'text, Source = str, Extras = ()> {
     }
 }
 
-impl<'text, Token: Logos<'text, Source = str, Extras = ()>> Whole<'text> for Token {}
+impl<'text, Token: Logos<'text, Source = str, Extras = ()> + Provenance> Whole<'text> for Token {}
 
-pub trait Spelt: FromStr {
+pub trait Spelt: FromStr + Provenance {
     #[must_use]
     fn spelled(slice: &str) -> Option<Self> {
         slice.parse::<Self>().ignoring(Unlexed::Refused)
@@ -44,11 +45,16 @@ pub trait Spelt: FromStr {
     fn lined(text: &str) -> Result<Vec<Self>, Self::Err> {
         Whole::known(text).into_iter().map(|Piece::Line(line)| line.parse()).collect()
     }
+
+    #[must_use]
+    fn first(text: &str) -> Option<Result<Self, Self::Err>> {
+        Whole::known(text).into_iter().next().map(|Piece::Line(line)| line.parse())
+    }
 }
 
-impl<Named: FromStr> Spelt for Named {}
+impl<Named: FromStr + Provenance> Spelt for Named {}
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Piece<'text> {
     #[regex("[^\n]*\n", |line| line.slice().get(..line.slice().len() - 1), allow_greedy = true)]
     #[regex("[^\n]+", |line| line.slice(), allow_greedy = true)]

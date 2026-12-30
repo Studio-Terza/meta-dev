@@ -187,7 +187,7 @@ pub(crate) struct Ruling {
     ruled: Option<MessageRef>,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Listed {
     number: PullNumber,
     state: PullState,

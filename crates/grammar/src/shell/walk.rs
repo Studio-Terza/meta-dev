@@ -8,8 +8,8 @@ use super::spelled::{
     Argued, Branching, Dashed, Gitting, Joined, Merging, Pathed, SedFlag, Skip, Skipping, Speaking, Spelling,
 };
 use super::{
-    Act, Assigned, Assignments, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged,
-    Part, Ran, Reach, Simple, Target, Unreadable, Word,
+    Act, Assigned, Changed, Commands, Deletion, Directory, Edit, Editor, Expanding, Interpreter, Merged, Part, Ran,
+    Reach, Simple, Target, Unreadable, Word,
 };
 use crate::Whole;
 
@@ -152,8 +152,8 @@ impl Ran {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
         let (head, rest) = run.split_first()?;
-        let known = Target::of(head, assigned).resolved::<String>(&Assignments::default());
-        let named = known.unwrap_or_else(|| head.text.clone());
+        let known = Target::of(head, assigned).settled(&[]);
+        let named = known.map_or_else(|| head.text.clone(), |settled| settled.text);
         let pieces = Pathed::lexed(&named);
         let program = match pieces.as_deref() {
             Some([Pathed::Directory, .., Pathed::Base(base)]) => (*base).to_owned(),

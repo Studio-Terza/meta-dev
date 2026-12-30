@@ -6,7 +6,7 @@ use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Size};
 use grammar::Spelt;
-use json_ports::{Format, Json};
+use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
 use store_ports::{Column, Prepared, Query, Value, Values, Written};
@@ -19,7 +19,7 @@ use transcript_ports::{
 const FIXTURE: &str = include_str!("lines.jsonl");
 const STEPS: &str = include_str!("steps.jsonl");
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Slugs {
     workspaces: Vec<Location>,
 }
@@ -48,7 +48,7 @@ impl Stored {
 
 impl Shown {
     fn by_line(text: &str) -> Result<String, Failed> {
-        let Ok(lines) = String::lined(text);
+        let Ok(lines) = Text::lined(text);
         let shown = lines.into_iter().map(|line| {
             let read = Read::complete(&Bytes::from(&format!("{line}\n")), Cursor::default())?;
             Ok(format!("{read:?}\n"))
@@ -187,7 +187,7 @@ fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let Ok(lines) = String::lined(FIXTURE);
+    let Ok(lines) = Text::lined(FIXTURE);
     let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
     let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
     let said = |read: &Read| -> Vec<String> {

@@ -17,7 +17,7 @@ struct Notice {
     lines: Vec<Said>,
 }
 
-#[derive(serde::Deserialize, Debug)]
+#[derive(json_derive::Foreign, serde::Deserialize, Debug)]
 struct Spoken {
     name: Spanned<Said>,
     held: Held,

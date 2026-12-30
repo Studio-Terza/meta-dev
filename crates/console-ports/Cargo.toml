@@ -25,8 +25,7 @@ file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
 invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
-logos.workspace = true
-newtype = { path = "../newtype" }
+newtype= { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 proptest.workspace = true
 port-core = { path = "../port-core" }
@@ -35,6 +34,8 @@ serde.workspace = true
 strum.workspace = true
 
 [dev-dependencies]
+json-derive = { path = "../json-derive" }
+logos.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [lints]

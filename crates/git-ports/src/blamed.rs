@@ -6,7 +6,7 @@ use logos::Logos;
 
 use crate::CommitSha;
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("[0-9a-f]{40}[^\n]*", |line| line.slice().get(..40).and_then(CommitSha::spelled), priority = 100, allow_greedy = true)]

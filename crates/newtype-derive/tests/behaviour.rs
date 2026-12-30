@@ -50,7 +50,7 @@ struct Shown(u32);
 #[derive(Newtype, Display, Clone, Copy, Debug)]
 struct Tagged<Tag>(Tag);
 
-#[derive(Parsed, Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Parsed, Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Port(u16);
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,7 +196,7 @@ impl Samples {
 
 impl Spelling {
     fn written<Value: Encode>(value: &Value) -> Result<Written, JsonFailure> {
-        Json::Compact.written(value).map(Written::new)
+        Json::Compact.written(value).map(|text| Written(text.to_string()))
     }
 
     fn read<Value: Decode>(text: Spelt) -> Result<Value, JsonFailure> {

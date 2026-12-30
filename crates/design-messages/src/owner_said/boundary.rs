@@ -339,13 +339,13 @@ impl Entry {
     }
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Hexed {
     #[regex("[0-9a-f]{8}(-[0-9a-f]+)*", |uuid| uuid.slice().get(..8).map(|short| Citation(short.to_owned())))]
     Short(Citation),
 }
 
-#[derive(Parsed, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(json_derive::Foreign, Parsed, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Citation(String);
 
 impl FromStr for Citation {

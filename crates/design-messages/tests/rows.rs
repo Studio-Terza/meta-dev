@@ -168,7 +168,7 @@ fn a_message_is_referred_to_by_the_start_of_its_uuid_and_listed_by_its_number() 
         let referred = |prefix: &str| history.iter().filter(|said| said.referred(&prefix).is_some()).count();
         let listed = Json::Compact.written(&Entry::numbered(history.get(..2).unwrap_or_default()))?;
         assert_eq!(["o2", "o", "p", "o2-and-more"].map(referred), [1, 3, 0, 0]);
-        assert_eq!(listed, r#"[{"n":1,"body":"do it"},{"n":2,"body":"and sweep"}]"#);
+        assert_eq!(listed.to_string(), r#"[{"n":1,"body":"do it"},{"n":2,"body":"and sweep"}]"#);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

@@ -23,7 +23,7 @@ pub(crate) struct Timed {
     arguments: Vec<Argument>,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
     #[token("--since")]
     Since,

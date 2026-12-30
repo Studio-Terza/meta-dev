@@ -30,7 +30,7 @@ enum Delivery {
     Partial,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("[Ss]pec: [^\n]+", |line| Word::known(line.slice()).into_iter().collect::<Cites>(), priority = 10, allow_greedy = true)]
@@ -39,7 +39,7 @@ enum Line {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "[, ]+")]
 enum Word {
     #[regex("[a-z0-9-]+#D[0-9]+", |word| Detail::spelled(word.slice()))]

@@ -4,12 +4,13 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::{Spelt, Whole};
+use grammar::Whole;
+use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
 use pipeline::{Stepping, Walk};
 
-use crate::{Blame, CommitSha};
+use crate::{Blame, CommitSha, Ignored};
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Diff(Vec<Hunk>);
@@ -32,7 +33,7 @@ pub struct Range {
     lines: NonZeroU32,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("--- a/[^\n]+", |line| line.slice().get(6..).map(Location::from), allow_greedy = true)]
@@ -45,10 +46,10 @@ enum Line {
     Other,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip(" [^\n]*", allow_greedy = true))]
 enum Ranged {
-    #[regex("[0-9]+", |count| NonZeroU32::spelled(count.slice()))]
+    #[regex("[0-9]+", |count| count.slice().parse::<NonZeroU32>().ignoring(Ignored::Unranged))]
     Count(NonZeroU32),
     #[token(",")]
     Comma,

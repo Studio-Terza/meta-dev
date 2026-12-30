@@ -1,19 +1,34 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use std::num::ParseIntError;
 use std::process::ExitCode;
+use std::str::FromStr;
 
 use grammar::Spelt;
 use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Unreadable};
+use json_derive::Foreign;
+use json_ports::Text;
 use logos::Logos;
 use test_failure::{Failed, Passed};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 struct Texts {
     lines: Vec<String>,
     shell: Vec<String>,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+struct Numbered(u8);
+
+impl FromStr for Numbered {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<Numbered, ParseIntError> {
+        text.parse().map(Numbered)
+    }
+}
+
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Spoken {
     #[token("gh")]
     Gh,
@@ -71,8 +86,8 @@ impl Lexed<'_> {
 
 #[test]
 fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
-    assert_eq!(u8::spelled("7"), Some(7));
-    assert_eq!(u8::spelled("300"), None);
+    assert_eq!(Numbered::spelled("7"), Some(Numbered(7)));
+    assert_eq!(Numbered::spelled("300"), None);
 }
 
 #[test]
@@ -97,12 +112,12 @@ fn a_merge_names_its_pull_and_repository_once_its_variables_are_known() {
         let known = Assignments::from_iter([Assigned::new("R".to_owned(), "o/r".to_owned())]);
         let shown = |act: &Act| {
             let Act::Merged(merged) = act else { return None };
-            Some(format!("{:?} {:?}", merged.numbered::<u8>(&known), merged.housed::<String>(&known)))
+            Some(format!("{:?} {:?}", merged.numbered::<Numbered>(&known), merged.housed::<Text>(&known)))
         };
         Some(acts.iter().filter_map(shown).collect())
     };
-    assert_eq!(named("gh pr merge 12 -R $R"), Some(vec!["Some(12) Some(\"o/r\")".to_owned()]));
-    assert_eq!(named("gh pr merge $N --repo=a/b"), Some(vec!["None Some(\"a/b\")".to_owned()]));
+    assert_eq!(named("gh pr merge 12 -R $R"), Some(vec!["Some(Numbered(12)) Some(Text(\"o/r\"))".to_owned()]));
+    assert_eq!(named("gh pr merge $N --repo=a/b"), Some(vec!["None Some(Text(\"a/b\"))".to_owned()]));
     assert_eq!(named("gh pr merge --auto"), Some(vec!["None None".to_owned()]));
 }
 
@@ -111,8 +126,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)
         .shown(|text| {
-            let Ok(lines) = String::lined(text);
-            format!("{lines:?}")
+            let Ok(lines) = Text::lined(text);
+            format!("{:?}", lines.iter().map(ToString::to_string).collect::<Vec<String>>())
         })
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Compound))))

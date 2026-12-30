@@ -42,7 +42,7 @@ pub(crate) struct Log {
     differed: BTreeSet<Test>,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Logged {
     #[regex(r" *Running `[^` \n]+`", |line| Binary::spelled(line.slice()))]
     Running(Binary),
@@ -59,14 +59,14 @@ pub(crate) enum Logged {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip " ")]
 enum Worded {
     #[regex("[^ ]+", |word| TestName(word.slice().to_owned()))]
     Word(TestName),
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "[/`]")]
 enum Stepped {
     #[token("build")]

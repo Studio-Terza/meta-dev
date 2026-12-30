@@ -5,7 +5,7 @@ use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
 use grammar::Spelt;
 use json_derive::Foreign;
-use json_ports::{Format, Json};
+use json_ports::{Format, Json, Text};
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use pipeline::{Measure, Stepping, Walk};
@@ -49,7 +49,7 @@ impl Stepping for Showing {
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 struct Unit {
     name: Crate,
     duration: ExactSeconds,
@@ -71,13 +71,10 @@ impl FromStr for Timings {
     type Err = Failure;
 
     fn from_str(text: &str) -> Result<Timings, Failure> {
-        let Ok(lines) = String::lined(text);
-        let data: Vec<String> = lines
-            .into_iter()
-            .skip_while(|line| line != Timings::OPENING)
-            .skip(1)
-            .take_while(|line| line != Timings::CLOSING)
-            .collect();
+        let Ok(lines) = Text::lined(text);
+        let [opening, closing] = [Timings::OPENING, Timings::CLOSING].map(|line| Text::new(line.to_owned()));
+        let inside = lines.iter().skip_while(|line| **line != opening).skip(1).take_while(|line| **line != closing);
+        let data: Vec<String> = inside.map(ToString::to_string).collect();
         Json::read(&format!("[{}]", data.join("\n"))).map(Timings).map_err(Failure::Timings)
     }
 }

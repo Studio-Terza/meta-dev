@@ -17,6 +17,7 @@ bench = false
 cites = { path = "../cites" }
 digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
+invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 file-ports = { path = "../file-ports" }

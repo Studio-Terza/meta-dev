@@ -10,7 +10,7 @@ use newtype::{Count, Newtype};
 use crate::failure::Failure;
 use crate::mutants::{Scope, Shards, Unselected};
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bearing {
     #[token("gate")]
     Gate,

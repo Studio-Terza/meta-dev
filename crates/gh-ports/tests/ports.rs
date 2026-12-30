@@ -77,7 +77,7 @@ impl Gh {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, PartialEq, Eq, serde::Deserialize)]
 struct Answer {
     #[serde(rename = "headRefName")]
     branch: Option<HeadName>,
@@ -89,7 +89,7 @@ struct Answer {
     body: Option<PullBody>,
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, PartialEq, Eq, serde::Deserialize)]
 struct Ended {
     #[serde(rename = "workflowName")]
     workflow: Workflow,

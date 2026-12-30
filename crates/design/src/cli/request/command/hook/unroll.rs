@@ -21,7 +21,7 @@ use crate::cli::request::{Encoded, Locals, ShellLine};
 use crate::{HookEvent, Outcome};
 use rerun::{Heading, Merge};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(try_from = "Arrived")]
 pub struct Running {
     cwd: Location,
@@ -41,7 +41,7 @@ enum Named {
     Bash,
 }
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 struct Input {
     #[serde(default)]
     command: Option<ShellLine>,

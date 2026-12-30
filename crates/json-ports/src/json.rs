@@ -1,4 +1,4 @@
-use crate::{Decode, Encode, Format};
+use crate::{Decode, Encode, Format, Text};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Json {
@@ -35,10 +35,10 @@ impl Json {
         serde_json::Deserializer::from_str(text).into_iter().map(|read| read.map_err(JsonFailure::from))
     }
 
-    pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<String, JsonFailure> {
-        Ok(match self {
+    pub fn written<Written: Encode + ?Sized>(self, value: &Written) -> Result<Text, JsonFailure> {
+        Ok(Text::new(match self {
             Json::Compact => serde_json::to_string(value)?,
             Json::Pretty => serde_json::to_string_pretty(value)?,
-        })
+        }))
     }
 }

@@ -47,7 +47,7 @@ struct Words {
     flagged: Option<Location>,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Flag {
     #[token("--workspace")]
     Workspace,

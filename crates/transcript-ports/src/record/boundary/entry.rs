@@ -9,7 +9,7 @@ mod user;
 mod voice;
 
 use invariants::Ignoring;
-use json_ports::{Format, Json, JsonFailure};
+use json_ports::{Json, JsonFailure, Text};
 
 use crate::step::Step;
 use crate::{Ignored, Line, Unrecognised};
@@ -28,7 +28,7 @@ pub(crate) enum Known {
     Passing(Passing),
 }
 
-#[derive(serde::Deserialize, Clone, Copy, Debug)]
+#[derive(json_derive::Foreign, serde::Deserialize, Clone, Copy, Debug)]
 struct Kinded {
     #[serde(rename = "type")]
     tag: Tag,
@@ -89,8 +89,8 @@ impl Entry {
 }
 
 impl Known {
-    fn read(line: &str) -> Option<Known> {
-        let Kinded { tag } = Json::read(line).ignoring(Ignored::NotKnown)?;
+    fn read(line: &Text) -> Option<Known> {
+        let Kinded { tag } = line.decoded::<Json, _>().ignoring(Ignored::NotKnown)?;
         let read = match tag {
             Tag::User => User::read(line).map(Known::User),
             Tag::Assistant => Assistant::read(line).map(Known::Assistant),
@@ -116,15 +116,16 @@ impl Known {
             | Tag::Started
             | Tag::Summary
             | Tag::System
-            | Tag::ToolsUsed => Json::read(line).map(Known::Passing),
+            | Tag::ToolsUsed => line.decoded::<Json, _>().map(Known::Passing),
         };
         read.ignoring(Ignored::NotKnown)
     }
 }
 
 impl Entry {
-    pub fn read(line: &str) -> Result<Entry, JsonFailure> {
-        Known::read(line).map_or_else(|| Json::read(line).map(Entry::Unknown), |known| Ok(Entry::Known(known)))
+    pub fn read(line: &Text) -> Result<Entry, JsonFailure> {
+        let unknown = || line.decoded::<Json, _>().map(Entry::Unknown);
+        Known::read(line).map_or_else(unknown, |known| Ok(Entry::Known(known)))
     }
 }
 

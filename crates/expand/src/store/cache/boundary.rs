@@ -5,7 +5,7 @@ use declared::Column;
 pub use declared::{Described, Nullable, Storage};
 use digest_ports::Digested;
 use file_ports::{FileFailure, Files, Location};
-use json_ports::{Decode, Json};
+use json_ports::{Decode, Foreign, Json, Provenance};
 pub use unexpanded::Unexpanded;
 
 #[derive(Debug, serde::Deserialize)]
@@ -37,7 +37,13 @@ impl<Name: Decode> Entry<Name> {
         text.decoded::<Json, Entry<Name>>()
             .map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })
     }
+}
 
+impl<Name: Provenance> Provenance for Entry<Name> {
+    type Origin = Foreign;
+}
+
+impl<Name> Entry<Name> {
     pub fn bound<Bound>(self, given: &[Bound]) -> Result<Entry<Name>, Unexpanded> {
         let Parameters::Right(wanted) = self.describe.parameters;
         (wanted == given.len()).then_some(self).ok_or(Unexpanded::Unbound { wanted, given: given.len() })

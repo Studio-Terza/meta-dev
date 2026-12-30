@@ -32,7 +32,7 @@ struct Named(String);
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Spent(u128);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Timed {
     stage: Named,
     micros: Spent,

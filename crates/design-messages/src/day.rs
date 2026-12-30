@@ -8,7 +8,7 @@ use store_derive::Column;
 #[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Day(String);
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(subpattern day = "[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")]
 pub(crate) enum Dated {
     #[regex("(?&day)")]

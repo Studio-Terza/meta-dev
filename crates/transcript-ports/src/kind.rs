@@ -4,7 +4,7 @@ use newtype_derive::{Arbitrary, Display, Parsed};
 
 use crate::blank::Blank;
 
-#[derive(Parsed, Arbitrary, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(json_derive::Foreign, Parsed, Arbitrary, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct Kind(String);
 

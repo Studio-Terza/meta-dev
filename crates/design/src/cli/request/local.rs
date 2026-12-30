@@ -17,7 +17,7 @@ use super::command::{Filing, Seizing};
 use super::ignored::Ignored;
 use super::typed::Typed;
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 pub struct Configured {
     checkout: Option<Location>,
     repository: Option<Repository>,

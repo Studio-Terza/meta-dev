@@ -181,6 +181,7 @@ dependencies = [
  "file-ports",
  "grammar",
  "invariants",
+ "json-derive",
  "json-ports",
  "logos",
  "newtype",
@@ -585,6 +586,7 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "grammar",
+ "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -631,6 +633,7 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
+ "json-derive",
  "json-ports",
  "logos",
  "pipeline",
@@ -647,6 +650,7 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "file-ports",
+ "json-derive",
  "json-ports",
  "petgraph",
  "rustdoc-types",
@@ -729,6 +733,7 @@ dependencies = [
  "machine-derive",
  "newtype",
  "newtype-derive",
+ "serde",
  "thiserror",
  "timer-ports",
 ]
@@ -888,6 +893,7 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "invariants",
+ "json-derive",
  "json-ports",
  "newtype",
  "newtype-derive",

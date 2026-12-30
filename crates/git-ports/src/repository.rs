@@ -22,7 +22,7 @@ struct Named(String);
 #[error("a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too")]
 pub struct Unowned;
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Piece {
     #[token("https://github.com/")]

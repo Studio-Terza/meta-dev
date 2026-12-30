@@ -13,7 +13,7 @@ pub struct Branch(String);
 #[error("not a branch name of the form area/topic")]
 pub struct Unbranched;
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Named {
     #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |name| Branch(name.slice().to_owned()))]

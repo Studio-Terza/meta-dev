@@ -27,7 +27,7 @@ enum Recording {
     Recorded,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
     #[token("lint")]
     Lint,

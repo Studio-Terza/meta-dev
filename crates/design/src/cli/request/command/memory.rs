@@ -29,13 +29,13 @@ pub struct Spots {
     folder: Root,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 struct Memory {
     front: Front,
     mentions: Vec<Mention>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 struct Front {
     name: Shown,
     description: Shown,
@@ -48,7 +48,7 @@ enum Kind {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Field {
     #[regex("name: [^\n]+", |name| name.slice().get(6..).map(Shown::said), allow_greedy = true)]
@@ -62,7 +62,7 @@ enum Field {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Mention {
     #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Front::spelled(front.slice()))]
     Front(Front),

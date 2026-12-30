@@ -33,6 +33,14 @@ pub struct Detail {
 #[derive(Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
+impl FromStr for DetailNumber {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<DetailNumber, ParseIntError> {
+        text.parse().map(DetailNumber)
+    }
+}
+
 #[derive(Parsed, Column, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Project(String);
 
@@ -40,11 +48,11 @@ pub struct Project(String);
 #[error("a project is named in lowercase letters, digits and hyphens")]
 pub struct Unprojected;
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Part {
     #[regex("[a-z0-9-]+", |part| Project(part.slice().to_owned()))]
     Project(Project),
-    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(NonZeroU32::spelled).map(DetailNumber))]
+    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(DetailNumber::spelled))]
     Number(DetailNumber),
 }
 

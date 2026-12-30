@@ -16,16 +16,16 @@ fn walls_measure_never_negative_spans_that_add() {
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
     assert_eq!(spans, [3000, 0, 3040].map(|millis| Elapsed::from(Duration::from_millis(millis))));
     let began = ["2.5\n", "-1", "soon"].map(|text| text.parse::<ExactSeconds>().map(ExactSeconds::began));
-    let [half, negative, unread] = began;
-    assert_eq!([half, negative], [Ok(Some(Wall::new(5 * SECOND / 2))), Ok(None)]);
-    assert!(unread.is_err());
+    let shown = began.map(|read| read.map_err(|unread| unread.to_string()));
+    let unread = "expected value at line 1 column 1".to_owned();
+    assert_eq!(shown, [Ok(Some(Wall::new(5 * SECOND / 2))), Ok(None), Err(unread)]);
 }
 
 #[test]
 fn a_span_counts_itself_in_seconds_whole_or_exact_and_is_written_in_microseconds() {
     let span = Elapsed::from(Duration::from_millis(2500));
     assert_eq!(Seconds::from(span).to_string(), "2");
-    assert_eq!(Json::Compact.written(&span).map_err(|error| error.to_string()).as_deref(), Ok("2500000"));
+    assert!(Json::Compact.written(&span).is_ok_and(|text| text.to_string() == "2500000"));
     assert_eq!(ExactSeconds::from(span).to_string(), "2.5");
     assert_eq!(Elapsed::try_from(ExactSeconds::from(span)), Ok(span));
 }

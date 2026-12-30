@@ -2,7 +2,7 @@ use logos::Logos;
 
 use crate::Whole;
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spelling {
     #[token("for")]
     #[token("select")]
@@ -57,7 +57,7 @@ pub(super) enum Spelling {
     Cd,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Listing {
     #[token("for")]
     #[token("select")]
@@ -65,19 +65,19 @@ pub(super) enum Listing {
     Listed,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SedFlag {
     #[regex(r"-[A-Za-z]*i[^\x00]*|--in-place[^\x00]*", allow_greedy = true)]
     InPlace,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Dashed {
     #[regex(r"-[^\x00]*", allow_greedy = true)]
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Argued {
     #[token("-exec")]
     #[token("-execdir")]
@@ -109,7 +109,7 @@ pub(super) enum Argued {
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Merging {
     #[token("pr")]
     Pr,
@@ -132,13 +132,13 @@ pub(super) enum Merging {
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Joined<'text> {
     #[regex(r"(?s)--repo=.*", |lexer| lexer.slice().get("--repo=".len()..), allow_greedy = true)]
     Repository(&'text str),
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Gitting {
     #[token("push")]
     Push,
@@ -153,7 +153,7 @@ pub(super) enum Gitting {
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Speaking {
     #[token("-C")]
     #[token("-c")]
@@ -168,7 +168,7 @@ pub(super) enum Speaking {
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Branching {
     #[token("worktree")]
     Worktree,
@@ -188,7 +188,7 @@ pub(super) enum Branching {
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Pathed<'text> {
     #[regex(r"[^/\x00]*/")]
     Directory,

@@ -1,4 +1,4 @@
-use json_ports::{Format, Json, JsonFailure, Lenient};
+use json_ports::{Json, JsonFailure, Lenient, Text};
 use newtype::Newtype;
 
 use super::classified::Classified;
@@ -78,7 +78,7 @@ struct Stopping {
     task_id: TaskId,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Answered {
     #[serde(rename = "isApiErrorMessage")]
     delivery: Option<Delivery>,
@@ -125,9 +125,10 @@ struct Answer {
 }
 
 impl Assistant {
-    pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
-        let Answered { delivery, cwd, message } = Json::read(line)?;
-        Ok(Assistant { stamp: Json::read(line)?, delivery: delivery.unwrap_or_default(), place: cwd, message })
+    pub fn read(line: &Text) -> Result<Assistant, JsonFailure> {
+        let Answered { delivery, cwd, message } = line.decoded::<Json, _>()?;
+        let stamp = line.decoded::<Json, _>()?;
+        Ok(Assistant { stamp, delivery: delivery.unwrap_or_default(), place: cwd, message })
     }
 
     pub fn steps(&self) -> Vec<Step> {

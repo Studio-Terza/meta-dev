@@ -4,25 +4,25 @@ use file_ports::Location;
 use json_ports::Listing;
 use machine::Called;
 use newtype::Newtype;
-use newtype_derive::Newtype;
+use newtype_derive::{Deserialize, Newtype, Serialize};
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
 const LISTED: &str = r#"{"subtype":"success","structured_output":{"listed":["o1","o2"]}}"#;
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Said(String);
 
 impl Said {
-    fn heard(printed: &str) -> Result<Vec<String>, Said> {
-        Listed::<String>::listed(printed).map_err(|why| Said(why.to_string()))
+    fn heard(printed: &str) -> Result<Vec<Said>, Said> {
+        Listed::<Said>::listed(printed).map_err(|why| Said(why.to_string()))
     }
 }
 
 #[test]
 fn a_list_is_the_structured_output_of_a_run_that_succeeded_and_was_not_an_error() {
     let read = |printed: &str| Said::heard(printed);
-    assert_eq!(read(LISTED), Ok(vec![String::from("o1"), String::from("o2")]));
+    assert_eq!(read(LISTED), Ok(["o1", "o2"].map(|said| Said::new(String::from(said))).to_vec()));
     let empty = r#"{"subtype":"success","is_error":false,"structured_output":{"listed":[]}}"#;
     assert_eq!(read(empty), Ok(Vec::new()));
 }

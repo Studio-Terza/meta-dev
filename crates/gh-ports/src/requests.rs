@@ -263,7 +263,7 @@ pub struct RunAttempt {
     directory: Location,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Run {
     #[serde(rename = "databaseId")]
     id: NonZeroU64,

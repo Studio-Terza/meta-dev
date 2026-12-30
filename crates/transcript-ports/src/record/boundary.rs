@@ -2,6 +2,7 @@ mod entry;
 
 use grammar::Spelt;
 use invariants::Ignoring;
+use json_ports::Text;
 
 use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
@@ -33,11 +34,11 @@ impl FromIterator<Entered> for Parsed {
 
 impl Line {
     pub(crate) fn parsed(complete: &str) -> Parsed {
-        let Ok(lines) = String::lined(complete);
-        lines.into_iter().filter(|line| line.chars().next().is_some()).map(|line| Line::read(&line)).collect()
+        let Ok(lines) = Text::lined(complete);
+        lines.iter().filter(|line| **line != Text::default()).map(Line::read).collect()
     }
 
-    fn read(line: &str) -> Entered {
+    fn read(line: &Text) -> Entered {
         Entry::read(line).ignoring(Ignored::Unparsed).map_or_else(
             || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), steps: Vec::new() },
             |entry| {
@@ -50,11 +51,11 @@ impl Line {
 
 impl From<&str> for Turn {
     fn from(tail: &str) -> Turn {
-        let Ok(lines) = String::lined(tail);
+        let Ok(lines) = Text::lined(tail);
         let closing = lines
-            .into_iter()
+            .iter()
             .rev()
-            .map(|line| Entry::read(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))
+            .map(|line| Entry::read(line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))
             .find(|closing| *closing != Closing::Trails);
         match closing {
             Some(Closing::Ends) => Turn::Ended,

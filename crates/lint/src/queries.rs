@@ -20,7 +20,7 @@ pub struct Queries {
 #[derive(Foreign, Debug)]
 struct Statements(BTreeSet<Text>);
 
-#[derive(Logos, Debug)]
+#[derive(Logos, Foreign, Debug)]
 #[logos(skip "[^#]+")]
 enum Written {
     #[regex(r##"#\[statement\([ \n]*"[^"\\]*""##, |plain| Whole::of(plain.slice()))]
@@ -28,7 +28,7 @@ enum Written {
     Statement(Literal),
 }
 
-#[derive(Logos, Debug)]
+#[derive(Logos, Foreign, Debug)]
 #[logos(skip r"#\[statement\([ \n]*")]
 enum Literal {
     #[regex(r#""[^"\\]*""#, |plain| plain.slice().get(1..plain.slice().len() - 1).and_then(Text::spelled))]

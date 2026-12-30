@@ -213,7 +213,7 @@ fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_h
 fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
     let key = Named::new(String::from("a worker"));
     let opening = Opening::default().placed(key, Shut { turns: Turns::new(4) });
-    let written = Json::Compact.written(&opening).map_err(|unwritten| unwritten.to_string());
+    let written = Json::Compact.written(&opening).map(|text| text.to_string()).map_err(|refused| refused.to_string());
     let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
     assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
     assert_eq!(read, Ok(Ok(opening)));

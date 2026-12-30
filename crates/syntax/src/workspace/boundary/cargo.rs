@@ -25,7 +25,7 @@ struct Members {
     dependencies: Requirements,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Cargo {
     package: Option<Packaged>,

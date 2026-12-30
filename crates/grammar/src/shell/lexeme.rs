@@ -1,6 +1,6 @@
 use logos::Logos;
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lexeme<'text> {
     #[regex(r"[ \t]+")]
     #[token("\\\n")]
@@ -65,7 +65,7 @@ pub(super) enum Lexeme<'text> {
     Unplain,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Inside<'text> {
     #[token("\"")]
     End,
@@ -89,7 +89,7 @@ pub(super) enum Inside<'text> {
     Unplain,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Here {
     #[regex(r"\\(.|\n)")]
     #[regex(r"[^\\$`]+")]
@@ -108,7 +108,7 @@ pub(super) enum Here {
     Unplain,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Counted {
     #[regex(r"[^)]+")]
     #[token(")")]
@@ -117,7 +117,7 @@ pub(super) enum Counted {
     Closed,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Line<'text> {
     #[regex(r"\t+")]
     Tabs,
@@ -127,7 +127,7 @@ pub(super) enum Line<'text> {
     End,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Assigning<'text> {
     #[regex(r"[A-Za-z_][A-Za-z0-9_]*", |lexer| lexer.slice())]
     Name(&'text str),

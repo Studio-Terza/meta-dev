@@ -1,4 +1,4 @@
-use json_ports::{Format, Json, JsonFailure, Lenient};
+use json_ports::{Json, JsonFailure, Lenient, Text};
 
 use super::classified::Classified;
 use super::closing::Closing;
@@ -8,7 +8,7 @@ use super::user::Wording;
 use super::voice::{Listener, Source};
 use crate::{Line, Skipped};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Attaching<Read> {
     attachment: Read,
 }
@@ -76,10 +76,10 @@ pub(crate) struct Attached {
 }
 
 impl Attached {
-    pub fn read(line: &str) -> Result<Attached, JsonFailure> {
-        let Attaching { attachment } = Json::read(line)?;
-        let hooked: Attaching<Hooked> = Json::read(line)?;
-        Ok(Attached { stamp: Json::read(line)?, attachment, event: hooked.attachment.event })
+    pub fn read(line: &Text) -> Result<Attached, JsonFailure> {
+        let Attaching { attachment } = line.decoded::<Json, _>()?;
+        let hooked = line.decoded::<Json, Attaching<Hooked>>()?;
+        Ok(Attached { stamp: line.decoded::<Json, _>()?, attachment, event: hooked.attachment.event })
     }
 
     pub fn closing(&self) -> Closing {

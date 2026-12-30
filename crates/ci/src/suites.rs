@@ -33,7 +33,7 @@ pub(crate) struct Suites {
 #[derive(Foreign, Debug)]
 pub(crate) struct Artifacts(Vec<Emitted>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
 enum Emitted {
     CompilerArtifact(Artifact),

@@ -10,7 +10,7 @@ use super::local::Local;
 use super::queue::Detail;
 use super::spec::{Delta, Missed, Spec};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Viewed {
     body: Cites,
     files: Vec<Changed>,

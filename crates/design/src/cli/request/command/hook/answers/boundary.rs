@@ -1,7 +1,7 @@
 use std::{fmt, iter};
 
 use design_messages::{Messages, Quote, Said};
-use json_derive::{Ours, Shaped};
+use json_derive::{Foreign, Ours, Shaped};
 use json_ports::Json;
 use machine::Fanned;
 use newtype::Count;
@@ -38,7 +38,7 @@ pub struct Reading {
     plot: Plot,
 }
 
-#[derive(Shaped, serde::Deserialize, Clone, Debug)]
+#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug)]
 pub struct Picked {
     uuid: Uuid,
     quote: Body,

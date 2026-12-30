@@ -7,13 +7,13 @@ use logos::Logos;
 
 use crate::{Branch, BranchDelete, CommitSha, Standing, Tip, WorktreeRemove};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Checkout {
     path: Location,
     tip: Tip,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Listed {
     #[regex("worktree [^\n]+\nHEAD [0-9a-f]{40}\nbranch [^\n]+", |entry| Checkout::entered(entry.slice()), allow_greedy = true)]
@@ -22,7 +22,7 @@ enum Listed {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("worktree [^\n]+", |line| line.slice().get(9..).map(Location::from), allow_greedy = true)]

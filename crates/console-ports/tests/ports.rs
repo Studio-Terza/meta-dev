@@ -1,9 +1,12 @@
 use std::ffi::OsString;
+use std::num::ParseIntError;
 use std::process::ExitCode;
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code, Environment, Known, Process, Shown, Variable, Variables};
 use file_ports::Location;
 use grammar::shell::{Act, Assignments, Reach};
+use json_derive::Foreign;
 use logos::Logos;
 use newtype::Newtype;
 use port_core::Run;
@@ -26,15 +29,26 @@ fn an_argument_names_the_path_it_spells() {
 fn an_argument_reads_as_the_value_it_spells_and_is_the_word_it_was_spoken_as() {
     let [span, count] = ["3s", "7"].map(|spoken| Argument::new(OsString::from(spoken)));
     assert_eq!([span.spelled(), count.spelled()], [Some(Timeout::new(3)), None]);
-    assert_eq!([span.spelled::<u8>(), count.spelled::<u8>()], [None, Some(7)]);
+    assert_eq!([span.spelled(), count.spelled()], [None, Some(Numbered(7))]);
     assert_eq!([span.word(), count.word()], [Some(Word::Three), None]);
     assert_eq!(span.to_string(), "3s");
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
     #[token("3s")]
     Three,
+}
+
+#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+struct Numbered(u8);
+
+impl FromStr for Numbered {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<Numbered, ParseIntError> {
+        text.parse().map(Numbered)
+    }
 }
 
 #[test]
@@ -70,11 +84,11 @@ fn the_process_reads_its_variables() {
 fn fake_variables_answer_from_their_pairs_and_a_command_reads_them_as_its_assignments() {
     let variables: Variables = [Variable::new(OsString::from("PWD"), OsString::from("7"))].into_iter().collect();
     assert_eq!([Known::Pwd, Known::Home].map(|known| variables.located(known)), [Some(Location::from("7")), None]);
-    let numbered = |text: &str| -> Vec<Option<u8>> {
+    let numbered = |text: &str| -> Vec<Option<Numbered>> {
         let acts = Act::read(text, Reach::Plain).into_iter().flatten();
         let merged = acts.filter_map(|act| if let Act::Merged(merged) = act { Some(merged) } else { None });
         merged.map(|pull| pull.numbered(&Assignments::from(&variables.variables()))).collect()
     };
-    assert_eq!(numbered("gh pr merge $PWD"), [Some(7)]);
+    assert_eq!(numbered("gh pr merge $PWD"), [Some(Numbered(7))]);
     assert_eq!(numbered("gh pr merge $HOME"), [None]);
 }

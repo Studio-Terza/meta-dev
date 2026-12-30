@@ -69,7 +69,7 @@ pub enum Unknown {
     Unread(Unreadable),
 }
 
-#[derive(Logos, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum Tool {
     #[regex("Read|Grep|Glob|WebFetch|WebSearch|ToolSearch|ListAgents|TaskList|TaskGet")]
     Looked,
@@ -84,7 +84,7 @@ enum Tool {
     Shell,
 }
 
-#[derive(Logos, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum Program {
     #[token("design")]
     Design,
@@ -109,7 +109,7 @@ enum Program {
     Writes,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Served {
     #[regex("mcp__[A-Za-z0-9]+([_-][A-Za-z0-9]+)*__")]
     Server,
@@ -119,7 +119,7 @@ enum Served {
     Object,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum ServedVerb {
     #[regex("get|list|search|query|read|find|fetch|traceql|extract|export|whoami")]
     Looks,
@@ -127,7 +127,7 @@ enum ServedVerb {
     Changes,
 }
 
-#[derive(Logos, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum GitVerb {
     #[regex("log|show|diff|status|blame|rev-parse|ls-files|ls-remote|grep|branch|merge-base|cat-file|ls-tree")]
     #[regex("rev-list|reflog|merge-tree|check-ignore|archive|config|remote|describe|for-each-ref|shortlog|show-ref")]
@@ -138,7 +138,7 @@ enum GitVerb {
     Changes,
 }
 
-#[derive(Logos, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum GhVerb {
     #[token("run watch")]
     Watches,
@@ -150,7 +150,7 @@ enum GhVerb {
     Changes,
 }
 
-#[derive(Logos, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum DesignVerb {
     #[regex("lint|scoped")]
     Lint,
@@ -255,7 +255,7 @@ impl Activity {
     }
 
     fn ran(ran: &Ran) -> Option<Activity> {
-        let unknown = || Activity::Unclassified(Unknown::Program(ran.clone()));
+        let unknown = || Activity::Unclassified(Unknown::Program(ran.shown()));
         match ran.program::<Program>() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),

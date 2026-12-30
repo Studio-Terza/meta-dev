@@ -59,8 +59,6 @@ impl FromStr for Versioned {
     type Err = Unversioned;
 
     fn from_str(printed: &str) -> Result<Versioned, Unversioned> {
-        let Ok(lines) = String::lined(printed);
-        let first = lines.into_iter().next().ok_or(Unversioned::Empty)?;
-        Ok(Versioned(first.parse()?))
+        Ok(Versioned(CommitSha::first(printed).ok_or(Unversioned::Empty)??))
     }
 }

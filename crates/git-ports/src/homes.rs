@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use dispatch_ports::{Call, DispatchFailure, Ran};
-use file_ports::Location;
+use file_ports::{Location, Text};
 use grammar::Spelt;
 use newtype::Newtype;
 use timer_ports::Timeout;
@@ -11,9 +11,9 @@ use crate::Git;
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, thiserror::Error)]
 pub enum Homed {
     #[error("{0} is under a home directory; what git tracks is published, so name another root")]
-    Named(String),
+    Named(Text),
     #[error("cannot search what git tracks for home directories: {0}")]
-    Unsearched(String),
+    Unsearched(Text),
 }
 
 impl Homed {
@@ -30,15 +30,15 @@ impl Homed {
     pub fn found(searched: Result<Ran, DispatchFailure>) -> BTreeSet<Homed> {
         match searched {
             Ok(Ran::Succeeded(printed)) => {
-                let Ok(named) = String::lined(&printed.to_string());
+                let Ok(named) = Text::lined(&printed.to_string());
                 named.into_iter().map(Homed::Named).collect()
             }
             Ok(Ran::Failed(_printed, complained)) => {
-                let Ok(said) = String::lined(&complained.to_string());
+                let Ok(said) = Text::lined(&complained.to_string());
                 said.into_iter().map(Homed::Unsearched).collect()
             }
-            Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Homed::OVERDUE.to_owned())]),
-            Err(failure) => BTreeSet::from([Homed::Unsearched(failure.to_string())]),
+            Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Text::new(Homed::OVERDUE.to_owned()))]),
+            Err(failure) => BTreeSet::from([Homed::Unsearched(Text::new(failure.to_string()))]),
         }
     }
 }

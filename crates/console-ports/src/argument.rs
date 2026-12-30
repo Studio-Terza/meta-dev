@@ -1,10 +1,8 @@
 use std::ffi::OsString;
 use std::fmt;
-use std::str::FromStr;
 
 use file_ports::Location;
 use grammar::{Spelt, Whole};
-use logos::Logos;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Argument(OsString);
@@ -16,12 +14,12 @@ impl Argument {
     }
 
     #[must_use]
-    pub fn spelled<Held: FromStr>(&self) -> Option<Held> {
+    pub fn spelled<Held: Spelt>(&self) -> Option<Held> {
         self.0.to_str().and_then(Held::spelled)
     }
 
     #[must_use]
-    pub fn word<Word: for<'text> Logos<'text, Source = str, Extras = ()>>(&self) -> Option<Word> {
+    pub fn word<Word: for<'text> Whole<'text>>(&self) -> Option<Word> {
         self.0.to_str().and_then(Whole::of)
     }
 }

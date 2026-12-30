@@ -3,7 +3,7 @@ use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use grammar::{Spelt, Unread, Whole};
+use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
@@ -13,13 +13,13 @@ use port_derive::{Ask, Op};
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Arbitrary, Parsed, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Wall(i64);
 
 #[derive(Newtype, Arbitrary, Deserialize, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Span {
     #[regex("[0-9]+s", |span| Timeout::counted(span.slice(), 1))]
     #[regex("[0-9]+m", |span| Timeout::counted(span.slice(), 60))]
@@ -49,7 +49,7 @@ impl Timeout {
 
     fn counted(slice: &str, unit: u32) -> Option<Timeout> {
         let digits = slice.get(..slice.len().saturating_sub(1))?;
-        u32::spelled(digits)?.checked_mul(unit).map(Timeout)
+        digits.parse::<u32>().ignoring(Ignored::Unbounded)?.checked_mul(unit).map(Timeout)
     }
 }
 

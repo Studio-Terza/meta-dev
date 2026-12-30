@@ -14,7 +14,7 @@ pub struct Unbare(String);
 #[newtype(checked, strategy = "[A-Za-z0-9_][A-Za-z0-9_-]{0,36}")]
 pub struct Uuid(String);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Bare {
     #[regex("[A-Za-z0-9_][A-Za-z0-9_-]*")]
     Word,

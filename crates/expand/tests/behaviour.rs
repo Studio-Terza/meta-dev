@@ -20,6 +20,10 @@ const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "T
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
 const ONE_PARAMETER: &str = r#"{"describe": {"columns": [{"name": "said", "type_info": "Text"}], "parameters": {"Right": 1}, "nullable": [false]}}"#;
 
+impl json_ports::Provenance for Derived {
+    type Origin = json_ports::Foreign;
+}
+
 #[derive(Debug, serde::Deserialize)]
 struct Derived {
     ours: Vec<String>,
