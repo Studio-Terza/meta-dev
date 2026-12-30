@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
@@ -8,12 +7,11 @@ use console_ports::{Process, Shown};
 use dispatch_ports::{Call, Output, Ran, SystemShell};
 use file_ports::{Bytes, Disk, Kind, Location, Root, Size, Text};
 use machine::{
-    Absent, Answered, Answerer, Append, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
-    Keyed, List, Lock, Make, Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Stat, State, Statement, Tail,
-    Tailed, Tape, Unlock, Unparsed, Unstored, Write, Written,
+    Answered, Answerer, Append, Commit, Crew, Driven, Ended, Exhausted, Exit, Fanned, Fetch, FileOf, List, Lock, Make,
+    Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Stat, State, Statement, Tail, Tailed, Tape, Unlock,
+    Unparsed, Unstored, Write, Written,
 };
 use newtype::{Count, Newtype};
-use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
 use port_derive::Op;
@@ -83,28 +81,6 @@ struct Reading(Vec<Read>);
 
 #[derive(Debug)]
 struct Resting(Pause);
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(String);
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Opening {
-    held: BTreeMap<Named, Opened>,
-    shut: BTreeMap<Named, Shut>,
-}
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Turns(u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Opened {
-    turns: Turns,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Shut {
-    turns: Turns,
-}
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
@@ -229,54 +205,6 @@ impl Batch for Asking {
     fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
         let rows = statements.fetched(Sql::new(READS), Vec::new())?;
         Ok(store_ports::Written::new(Count::of(rows)))
-    }
-}
-
-impl Edge<Text> for Opened {
-    type Next = Shut;
-
-    fn take(self, _: Text) -> Shut {
-        Shut { turns: Turns(self.turns.0.saturating_add(1)) }
-    }
-}
-
-impl Keyed<Opened, Named> for Opening {
-    fn placed(self, key: Named, state: Opened) -> Opening {
-        Opening { held: self.held.into_iter().chain([(key, state)]).collect(), ..self }
-    }
-
-    fn moved<I>(self, key: Named, input: I) -> Opening
-    where
-        Opened: Edge<I>,
-        Opening: Keyed<<Opened as Edge<I>>::Next, Named>,
-    {
-        match self.held.get(&key).copied() {
-            Some(state) => {
-                let held = self.held.into_iter().filter(|(other, _state)| *other != key).collect();
-                Keyed::placed(Opening { held, ..self }, key, state.take(input))
-            }
-            None => self,
-        }
-    }
-}
-
-impl Keyed<Shut, Named> for Opening {
-    fn placed(self, key: Named, state: Shut) -> Opening {
-        Opening { shut: self.shut.into_iter().chain([(key, state)]).collect(), ..self }
-    }
-
-    fn moved<I>(self, key: Named, input: I) -> Opening
-    where
-        Shut: Edge<I>,
-        Opening: Keyed<<Shut as Edge<I>>::Next, Named>,
-    {
-        match self.shut.get(&key).copied() {
-            Some(state) => {
-                let shut = self.shut.into_iter().filter(|(other, _state)| *other != key).collect();
-                Keyed::placed(Opening { shut, ..self }, key, state.take(input))
-            }
-            None => self,
-        }
     }
 }
 
@@ -626,23 +554,5 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
         Passed::equal(&two, &Played::Out(vec![said("first"), said("second")])),
         Passed::equal(&unanswered, &Played::Short(Exhausted)),
         Passed::equal(&recorder.asked.into_inner(), &vec![first.clone(), first.clone(), second, first]),
-    ])
-}
-
-#[test]
-fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<ExitCode, Failed> {
-    let key = Named::new("a-worker".to_owned());
-    let said = || Text::new("said".to_owned());
-    let unheld = Keyed::<Opened, Named>::moved(Opening::default(), key.clone(), said());
-    let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
-    let stepped = Keyed::<Opened, Named>::moved(placed, key.clone(), said());
-    let shut = Shut { turns: Turns::new(3) };
-    let held = Opening { shut: BTreeMap::from([(key.clone(), shut)]), ..Opening::default() };
-    Passed::all([
-        Passed::equal(&unheld, &Opening::default()),
-        Passed::equal(&stepped, &held),
-        Passed::equal(&held.clone().placed(key.clone(), Absent), &held),
-        Passed::equal(&Absent.opened(shut), &shut),
-        Passed::equal(&Absent::closed(shut, key), &Absent),
     ])
 }

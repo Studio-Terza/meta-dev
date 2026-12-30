@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use grammar::Spelt;
-use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Source, Unreadable, Word};
+use grammar::shell::{self, Act, Directory, Source, Unreadable, Word};
 use json_derive::Foreign;
 use json_ports::Text;
 use logos::Logos;
@@ -43,31 +43,8 @@ enum Spoken {
 struct Said;
 
 impl Said {
-    fn plain(text: &str) -> Result<String, Unreadable> {
-        let acts = Act::read(text, Reach::Plain)?;
-        let ended = Directory::after(text, Reach::Plain)?;
-        let said = |shown: fn(&Act) -> Option<String>| acts.iter().filter_map(shown).collect::<Vec<String>>();
-        let spoken = said(|act| {
-            let Act::Ran(ran) = act else { return None };
-            Some(format!("{ran:?}"))
-        });
-        let pushed = said(|act| {
-            let Act::Pushed { directory } = act else { return None };
-            Some(format!("{directory:?}"))
-        });
-        let branched = said(|act| {
-            let Act::Branched { directory, branch } = act else { return None };
-            Some(format!("{branch} {directory:?}"))
-        });
-        Ok(format!("{spoken:?} {pushed:?} {branched:?} {ended:?}"))
-    }
-
     fn commands(text: &str) -> Result<Vec<Vec<String>>, Unreadable> {
-        let worded = |word: &Word| {
-            let place = word.place().map(|at| at.display().to_string());
-            let written = word.written().map_or("spoken", |_word| "written");
-            format!("{word} {written} {place:?} {:?}", word.literal().map(ToString::to_string))
-        };
+        let worded = |word: &Word| format!("{word} {:?}", word.literal().map(ToString::to_string));
         let commands = Source::from(text).commands()?;
         Ok(commands.iter().map(|words| words.iter().map(worded).collect()).collect())
     }
@@ -97,17 +74,16 @@ fn the_first_line_of_a_text_is_read_without_reading_the_lines_after_it() {
 
 #[test]
 fn a_step_leads_to_a_place_only_once_every_variable_in_it_is_known() -> Result<ExitCode, Failed> {
-    let known = Assignments::from_iter([Assigned::new("R".to_owned(), "/w".to_owned())]);
-    let Directory::Changed(steps) = Directory::after("cd $R/ci; cd $N", Reach::Plain)? else {
+    let Directory::Changed(steps) = Directory::after("R=/w; cd $R/ci; cd $N")? else {
         return Err("two steps lead to a directory".into());
     };
-    let places: Vec<Option<Location>> = steps.iter().map(|step| step.resolved(&known)).collect();
+    let places: Vec<Option<Location>> = steps.iter().map(shell::Target::resolved).collect();
     Passed::equal(&places, &vec![Some(Location::from("/w/ci")), None])
 }
 
 #[test]
 fn a_program_that_ran_reads_as_the_program_and_the_verb_it_was_spoken_with() -> Result<ExitCode, Failed> {
-    let acts = Act::read("gh pr view; gh pr 7; pr view", Reach::Plain)?;
+    let acts = Act::read("gh pr view; gh pr 7; pr view")?;
     let ran = acts.iter().filter_map(|act| {
         let Act::Ran(ran) = act else { return None };
         Some((ran.program::<Spoken>(), ran.verb::<Spoken>(), ran.to_string()))
@@ -135,12 +111,8 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
             let Ok(lines) = Text::lined(text);
             format!("{:?}", lines.iter().map(ToString::to_string).collect::<Vec<String>>())
         })
-        .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Plain))))
-        .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Compound))))
-        .chain(
-            Lexed("plain parts", &texts.shell)
-                .shown(|text| format!("{:?}", Said::plain(text).map_err(|unreadable| unreadable.to_string()))),
-        )
+        .chain(Lexed("acts", &texts.shell).shown(|text| format!("{:?}", Act::read(text))))
+        .chain(Lexed("directory", &texts.shell).shown(|text| format!("{:?}", Directory::after(text))))
         .chain(
             Lexed("commands", &texts.shell)
                 .shown(|text| format!("{:?}", Said::commands(text).map_err(|unreadable| unreadable.to_string()))),

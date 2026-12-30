@@ -1,42 +1,17 @@
 use dispatch_ports::{Complained, DispatchFailure, Printed, Ran};
 use file_ports::Location;
-use git_ports::{
-    Branch, Checkout, CommitSha, CurrentBranch, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed,
-    WorktreeRemove,
-};
-use grammar::{Listing, Spelt};
+use git_ports::{Fetch, Homed, Repository, Worktree, WorktreeList};
+use grammar::Spelt;
 use machine::Called;
 use newtype::Newtype;
 use timer_ports::Wall;
 
-const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
-const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
-const BASE: &str = OTHER;
-const NEITHER: &str = "1111111111111111111111111111111111111111";
 const NOW: &str = "2026-12-12T00:00:00Z";
-const DIFF: &str = "diff --git a/crates/one.rs b/crates/one.rs
-index 1111111..2222222 100644
---- a/crates/one.rs
-+++ b/crates/one.rs
-@@ -12,7 +12,9 @@ fn thing() {
--was
-+is
-@@ -40 +42 @@
--was
-+is
-diff --git a/crates/new.rs b/crates/new.rs
-new file mode 100644
---- /dev/null
-+++ b/crates/new.rs
-@@ -1,2 +1,3 @@
-+fresh
-diff --git a/crates/two.rs b/crates/two.rs
---- a/crates/two.rs
-+++ b/crates/two.rs
-@@ -3 +3 @@
--was
-+is
-";
+const CHECKOUT: &str = "/w/main";
+const LISTED: &str = r#"{"path":"/w/main","branch":"main","upstream":""}
+{"path":"/w/wt-merged","branch":"area/merged","upstream":"[gone]"}
+{"path":"/w/wt-ahead","branch":"area/ahead","upstream":"[ahead 1, behind 2]"}
+"#;
 
 #[test]
 fn a_search_for_home_directories_tells_each_line_git_printed_once_and_never_reads_a_failure_as_none_found() {
@@ -84,169 +59,70 @@ fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
     assert_eq!(["no-slash", "o/r/extra", "o.x/r", "/r", "o/", "", "o/r\n"].map(spelled), [(); 7].map(|()| unowned()));
 }
 
-#[test]
-fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
-    let checked = || -> Result<(), Unread> {
-        let listed = format!(
-            "worktree /w/wt-tests\nHEAD {HEAD}\nbranch refs/heads/architecture/own-tests\n\nworktree /w/wt-spill\nHEAD {OTHER}\ndetached\n\nworktree /w/main\nHEAD {OTHER}\nbranch refs/heads/main\n\nworktree /w/wt-next\nHEAD {OTHER}\nbranch refs/heads/area/next\n"
-        );
-        let read = |text: &str| Checkout::listed(text);
-        let at = |path: &str, branch: &str, head: &str| -> Result<Checkout, Unread> {
-            Ok(Checkout::new(Location::from(path), Tip::new(branch.parse()?, head.parse()?)))
-        };
-        let named = vec![at("/w/wt-tests", "architecture/own-tests", HEAD)?, at("/w/wt-next", "area/next", OTHER)?];
-        assert_eq!(named.iter().map(ToString::to_string).collect::<Vec<String>>(), ["/w/wt-tests", "/w/wt-next"]);
-        assert_eq!(read(&listed), Ok(named));
-        assert_eq!(read("worktree /w\nHEAD not-a-sha\nbranch refs/heads/area/a\n"), Ok(Vec::new()));
-        assert_eq!(read(""), Ok(Vec::new()));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_checkout_is_removed_from_its_own_path_and_its_branch_from_the_repository_it_came_from() {
-    let checked = || -> Result<(), Unread> {
-        let checkout = Checkout::new(Location::from("/w/wt-next"), Tip::new("area/next".parse()?, HEAD.parse()?));
-        assert_eq!(checkout.removal(), WorktreeRemove::Here { directory: Location::from("/w/wt-next") });
-        let deletion = checkout.deletion(Location::from("/w"));
-        assert_eq!(Git::spoken(&deletion), ["git", "branch", "-D", "area/next"].map(String::from));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_tip_is_the_same_as_its_branch_at_one_head_moved_at_another_and_elsewhere_on_another_branch() {
-    let checked = || -> Result<(), Unread> {
-        let tip = |branch: &str, head: &str| -> Result<Tip, Unread> { Ok(Tip::new(branch.parse()?, head.parse()?)) };
-        let held = tip("area/next", HEAD)?;
-        let others = [tip("area/next", HEAD)?, tip("area/next", OTHER)?, tip("area/last", HEAD)?];
-        assert_eq!(others.map(|other| held.against(&other)), [Standing::Same, Standing::Moved, Standing::Elsewhere]);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_diff_is_blamed_for_the_base_lines_each_of_its_hunks_changes() {
-    let blamed = |diff: &str| -> Result<Vec<Vec<String>>, Unread> {
-        let (base, directory) = (BASE.parse()?, Location::from("/w"));
-        let blames = Diff::spelled(diff).into_iter().flat_map(|read| read.blames(base, &directory));
-        Ok(blames.map(|blame| Git::spoken(&blame)).collect())
-    };
-    let checked = || -> Result<(), Unread> {
-        let spoken = |range: &str, path: &str| {
-            ["git", "blame", "-l", "-s", "-L", range, BASE, "--", path].map(String::from).to_vec()
-        };
-        assert_eq!(
-            blamed(DIFF)?,
-            [spoken("12,+7", "crates/one.rs"), spoken("40,+1", "crates/one.rs"), spoken("3,+1", "crates/two.rs")]
-        );
-        assert_eq!(blamed("@@ -1,2 +1,2 @@\n")?, Vec::<Vec<String>>::new());
-        assert_eq!(blamed("--- a/crates/one.rs\n@@ -x,y +1,2 @@\n")?, Vec::<Vec<String>>::new());
-        assert_eq!(blamed("")?, Vec::<Vec<String>>::new());
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read() {
-    let spelled = |branch: Result<Branch, Unbranched>| {
-        branch.map(|read| read.to_string()).map_err(|unbranched| unbranched.to_string())
-    };
-    let topic = || Ok(String::from("architecture/own-tests"));
-    let unbranched = || Err(String::from("not a branch name of the form area/topic"));
-    assert_eq!(spelled("architecture/own-tests".parse::<Branch>()), topic());
-    let refused = ["main", "main\n", "", "a branch with spaces", "architecture/own-tests\n"];
-    assert_eq!(refused.map(|text| spelled(text.parse::<Branch>())), [(); 5].map(|()| unbranched()));
-}
-
-#[test]
-fn the_branch_a_checkout_is_on_is_the_line_git_prints_for_it() {
-    let checked = || -> Result<(), Unread> {
-        let git = Git::of()?;
-        let asking = CurrentBranch::new(Location::from("/w"));
-        let heard = |printed: &str| git.heard(&asking, printed).map_err(|unheard| unheard.to_string());
-        assert_eq!(heard("architecture/own-tests\n"), Ok(vec!["architecture/own-tests".parse()?]));
-        assert!(heard("main\n").is_err());
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[derive(Debug, thiserror::Error)]
-enum Unread {
-    #[error(transparent)]
-    Hex(#[from] Unhexed),
-    #[error(transparent)]
-    Name(#[from] Unbranched),
-    #[error("the fixtures name no {0}")]
-    Absent(&'static str),
-}
-
 #[derive(Debug)]
-struct Git {
-    now: Wall,
-}
+struct Git;
 
 impl Git {
-    fn of() -> Result<Git, Unread> {
-        Ok(Git { now: Wall::spelled(NOW).ok_or(Unread::Absent("hour the requests are made"))? })
+    fn heard<Asking: Called>(_asking: &Asking, printed: &str) -> Option<Asking::Answer> {
+        let now = Wall::spelled(NOW)?;
+        Some(Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), now, now))
     }
 
-    fn heard<Asking: Called>(&self, _asking: &Asking, printed: &str) -> Asking::Answer {
-        Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), self.now, self.now)
-    }
-
-    fn spoken(asking: &impl Called) -> Vec<String> {
+    fn spoken(asking: &impl Called) -> String {
         let command = asking.call().command();
         let words = [command.get_program()].into_iter().chain(command.get_args());
-        words.map(|word| word.to_string_lossy().into_owned()).collect()
+        words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>().join(" ")
+    }
+
+    fn worktrees() -> Vec<Worktree> {
+        let listed = Git::heard(&WorktreeList::new(Location::from(CHECKOUT)), LISTED);
+        listed.into_iter().flatten().flatten().collect()
     }
 }
 
 #[test]
-fn a_commit_sha_is_forty_hexadecimal_digits_and_shows_them_back() {
-    let read = |text: &str| text.parse::<CommitSha>().map(|sha| sha.to_string()).map_err(|why| why.to_string());
-    let unhexed = Err(String::from("not a full commit sha of forty hexadecimal digits"));
-    assert_eq!(read(HEAD), Ok(String::from(HEAD)));
-    assert_eq!(read(BASE), Ok(String::from(BASE)));
-    assert_eq!(read("0123456789abcdef"), unhexed);
-    assert_eq!(read("the head of the branch"), unhexed);
+fn a_worktree_is_a_branch_checked_out_somewhere_beside_the_main_checkout() {
+    let beside = Git::worktrees().into_iter().filter_map(|worktree| worktree.beside(&Location::from(CHECKOUT)));
+    assert_eq!(
+        beside.map(|worktree| worktree.to_string()).collect::<Vec<String>>(),
+        ["/w/wt-merged on area/merged", "/w/wt-ahead on area/ahead"]
+    );
+    let unread = Git::heard(&WorktreeList::new(Location::from(CHECKOUT)), "not json");
+    assert!(unread.is_some_and(|listed| listed.is_err()));
 }
 
 #[test]
-fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_line() {
-    let checked = || -> Result<(), Unread> {
-        let git = Git::of()?;
-        let diff = Diff::spelled("--- a/crates/one.rs\n@@ -12,3 +12,4 @@\n").ok_or(Unread::Absent("diff"))?;
-        let directory = Location::from("/w");
-        let blame = diff.blames(BASE.parse()?, &directory).next().ok_or(Unread::Absent("hunk"))?;
-        let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
-        assert_eq!(Git::spoken(&blame), spoken.map(String::from));
-        let printed =
-            format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\nnothing\n^^{NEITHER} 15) x\n");
-        assert_eq!(
-            git.heard(&blame, &printed).map_err(|unheard| unheard.to_string()),
-            Ok(vec![HEAD.parse()?, BASE.parse()?])
-        );
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_branch_is_gone_only_when_git_says_its_upstream_is() {
+    let gone = Git::worktrees().into_iter().filter_map(Worktree::gone);
+    assert_eq!(gone.map(|worktree| worktree.to_string()).collect::<Vec<String>>(), ["/w/wt-merged on area/merged"]);
 }
 
 #[test]
-fn a_log_asks_for_one_commit_s_message_and_hears_the_details_it_cites() {
-    let checked = || -> Result<(), Unread> {
-        let git = Git::of()?;
-        let log = Log::new(HEAD.parse()?, Location::from("/w"));
-        assert_eq!(Git::spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
-        let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
-        let heard = git.heard(&log, printed).map(|cites| cites.to_string());
-        assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from("spec: architecture#D7 (part)")));
-        Ok(())
+fn a_worktree_s_day_is_quiet_when_the_search_of_its_files_and_its_branch_s_log_finds_nothing() {
+    let checkout = Location::from(CHECKOUT);
+    let days: Vec<_> = Git::worktrees().iter().skip(1).take(1).map(|worktree| worktree.day(&checkout)).collect();
+    assert_eq!(
+        days.iter().map(Git::spoken).collect::<Vec<String>>(),
+        ["find /w/wt-merged /w/main/.git/logs/refs/heads/area/merged -mmin -1440 -print -quit"]
+    );
+    let heard = |printed: &str| -> Vec<Result<String, String>> {
+        let read = days.iter().filter_map(|day| Git::heard(day, printed));
+        read.map(|day| day.map(|quiet| format!("{quiet:?}")).map_err(|why| why.to_string())).collect()
     };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+    assert_eq!(heard(""), [Ok(String::from("Quiet"))]);
+    assert_eq!(heard("/w/wt-merged/a.rs\n").iter().filter(|day| day.is_err()).count(), 1);
+}
+
+#[test]
+fn a_worktree_goes_whatever_is_in_it_and_its_branch_after_it() {
+    let checkout = Location::from(CHECKOUT);
+    let spoken = Git::worktrees()
+        .into_iter()
+        .filter_map(Worktree::gone)
+        .flat_map(|worktree| [Git::spoken(&worktree.removal(&checkout)), Git::spoken(&worktree.deletion(&checkout))]);
+    assert_eq!(
+        spoken.collect::<Vec<String>>(),
+        ["git worktree remove --force /w/wt-merged", "git branch -D area/merged"]
+    );
+    assert_eq!(Git::spoken(&Fetch::new(checkout)), "git fetch --prune origin");
 }

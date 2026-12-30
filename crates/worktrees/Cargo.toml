@@ -1,9 +1,11 @@
 [package]
-name = "reconcile"
+name = "worktrees"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[package.metadata.feature]
 
 [lib]
 test = false
@@ -11,17 +13,20 @@ doctest = false
 bench = false
 
 [dependencies]
-gh-ports = { path = "../gh-ports" }
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
 git-ports = { path = "../git-ports" }
-strum.workspace = true
+machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
-file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
-proptest.workspace = true
+newtype-derive = { path = "../newtype-derive" }
+serde.workspace = true
 test-failure = { path = "../test-failure" }
-variant-ports = { path = "../variant-ports" }
 
 [lints]
 workspace = true

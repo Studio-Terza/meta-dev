@@ -53,8 +53,6 @@ pub(super) enum Dashed {
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Gitting {
-    #[token("push")]
-    Push,
     #[token("-C")]
     Directed,
     #[token("-c")]

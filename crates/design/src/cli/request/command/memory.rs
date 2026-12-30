@@ -12,7 +12,7 @@ use logos::Logos;
 use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
 
-use super::super::{Ground, Homed};
+use super::super::Ground;
 use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
@@ -166,7 +166,7 @@ impl Edge<&Ground> for Remember {
     type Next = Gathering;
 
     fn take(self, ground: &Ground) -> Gathering {
-        let (plot, folder) = (Plot::live(ground), Root::from(ground.homed(Homed::Memory)));
+        let (plot, folder) = (Plot::live(ground), Root::from(ground.memory()));
         Gathering {
             owners: Fetch::new(OwnerHistory),
             planted: plot.read(),

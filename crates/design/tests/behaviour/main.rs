@@ -9,7 +9,7 @@ use std::{fmt, io};
 use test_failure::{Failed, Passed};
 
 use console_ports::{Argument, Shown, Variable, Variables};
-use design::{Built, Cli};
+use design::Cli;
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Kind, Location, Size};
 use machine::{Answered, Answerer, Exhausted, Recordings, Refusal, Statement, Tailed, Written};
@@ -66,8 +66,6 @@ struct Step {
     input: Text,
     #[serde(default)]
     heard: Vec<Turn>,
-    #[serde(default)]
-    built: Option<Text>,
 }
 
 #[derive(Debug)]
@@ -215,9 +213,8 @@ impl Home {
             .into_iter()
             .chain(step.words.iter().map(|word| word.0.clone()))
             .map(|word| Argument::new(OsString::from(word)));
-        let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
         let recorder = Recorder::of(&step.heard);
-        let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &recorder);
+        let uttered = Cli::new(&environment).recorded(spoken, self.at, &recorder);
         let calls: String = recorder.asked.into_inner().into_iter().map(|line| line.0).collect();
         let said = uttered.to_string();
         let mut complained = Vec::new();
@@ -267,9 +264,9 @@ fn a_workspace_whose_path_is_not_text_is_refused_before_anything_is_asked() -> R
     let environment: Variables =
         [Variable::new(OsString::from("HOME"), OsString::from(HOME))].into_iter().collect::<Variables>();
     let unread = OsString::from_vec(vec![b'/', 0xff]);
-    let spoken = [OsString::from("--workspace"), unread, OsString::from("reconcile")].map(Argument::new);
+    let spoken = [OsString::from("--workspace"), unread, OsString::from("memory")].map(Argument::new);
     let recorder = Recorder::of(&[]);
-    let uttered = Cli::new(&environment, Built::from(None)).recorded(spoken.into_iter(), START.parse()?, &recorder);
+    let uttered = Cli::new(&environment).recorded(spoken.into_iter(), START.parse()?, &recorder);
     let mut complained = Vec::new();
     let code = uttered.answered().written(&mut io::sink(), &mut complained);
     Passed::all([

@@ -13,7 +13,7 @@ use port_derive::{Ask, Op};
 use timer_ports::{Deadline, Timeout, Wall};
 
 use crate::ignored::Ignored;
-use crate::system_shell::Launched;
+use crate::system_shell::Running;
 use crate::{DispatchFailure, SystemShell};
 
 #[derive(Op, Ask, Clone, Debug, PartialEq, Eq)]
@@ -35,7 +35,6 @@ pub struct Fan(Vec<Call>);
 pub enum Output {
     Captured,
     Inherited,
-    Detached,
 }
 
 #[derive(Newtype, Display, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -94,11 +93,10 @@ impl Call {
         Deadline::after(start, self.timeout)
     }
 
-    pub(crate) fn streams(&self) -> Option<[Stdio; 2]> {
+    pub(crate) fn streams(&self) -> [Stdio; 2] {
         match self.output {
-            Output::Captured => Some([Stdio::piped(), Stdio::piped()]),
-            Output::Inherited => Some([Stdio::inherit(), Stdio::inherit()]),
-            Output::Detached => None,
+            Output::Captured => [Stdio::piped(), Stdio::piped()],
+            Output::Inherited => [Stdio::inherit(), Stdio::inherit()],
         }
     }
 }
@@ -127,8 +125,8 @@ impl Fan {
         Fan(calls)
     }
 
-    pub(crate) fn launched(&self) -> Vec<Result<Launched, DispatchFailure>> {
-        self.0.iter().map(SystemShell::launched).collect()
+    pub(crate) fn started(&self) -> Vec<Result<Running, DispatchFailure>> {
+        self.0.iter().map(SystemShell::started).collect()
     }
 }
 

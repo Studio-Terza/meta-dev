@@ -1,4 +1,3 @@
-mod built;
 mod count;
 mod failure;
 pub(crate) mod outcome;
@@ -16,7 +15,6 @@ use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Pause, Wall};
 
-pub use built::Built;
 pub use count::{Axis, Permille};
 pub use failure::Failure;
 use request::{Ground, Kept, Request};
@@ -34,7 +32,6 @@ pub struct Agents<C, G, T, F, O> {
 #[derive(Debug)]
 pub struct Cli<'environment, E: Environment> {
     environment: &'environment E,
-    built: Built,
 }
 
 #[derive(Debug)]
@@ -42,7 +39,6 @@ struct Invoked {
     request: Request,
     ground: Ground,
     heard: Option<Heard>,
-    built: Built,
 }
 
 impl<C, G, T, F, O> Agents<C, G, T, F, O>
@@ -59,8 +55,8 @@ where
 }
 
 impl<'environment, E: Environment> Cli<'environment, E> {
-    pub fn new(environment: &'environment E, built: Built) -> Cli<'environment, E> {
-        Cli { environment, built }
+    pub fn new(environment: &'environment E) -> Cli<'environment, E> {
+        Cli { environment }
     }
 
     pub fn rooted<C, G, T, F, O>(
@@ -103,14 +99,14 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         let request = Request::parsed(arguments)?;
         let ground = request.ground(self.environment.variables())?;
         let heard = request.heard(self.environment)?;
-        Ok(Invoked { request, ground, heard, built: self.built })
+        Ok(Invoked { request, ground, heard })
     }
 }
 
 impl Invoked {
     fn played<A: Answerer>(&self, tape: Tape<'_, A>) -> Result<Uttered, Failure> {
-        let Invoked { request, ground, heard, built } = self;
-        request.written(heard.as_ref(), ground, *built, tape)
+        let Invoked { request, ground, heard } = self;
+        request.written(heard.as_ref(), ground, tape)
     }
 
     fn uttered(played: Result<Uttered, Failure>) -> Uttered {

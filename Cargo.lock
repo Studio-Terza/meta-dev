@@ -54,19 +54,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
-name = "cargo-ports"
-version = "0.1.0"
-dependencies = [
- "dispatch-ports",
- "file-ports",
- "gh-ports",
- "machine",
- "machine-derive",
- "newtype",
- "timer-ports",
-]
-
-[[package]]
 name = "cc"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -179,7 +166,6 @@ name = "command"
 version = "0.1.0"
 dependencies = [
  "console-ports",
- "file-ports",
  "grammar",
  "json-derive",
  "json-ports",
@@ -286,7 +272,6 @@ checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 name = "design"
 version = "0.1.0"
 dependencies = [
- "cargo-ports",
  "cites",
  "claude-ports",
  "command",
@@ -297,7 +282,6 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "gh-ports",
- "git-ports",
  "grammar",
  "id-ports",
  "invariants",
@@ -312,7 +296,6 @@ dependencies = [
  "port-core",
  "port-derive",
  "proptest",
- "reconcile",
  "serde",
  "store-derive",
  "store-ports",
@@ -322,6 +305,7 @@ dependencies = [
  "timer-ports",
  "toml-ports",
  "transcript-ports",
+ "worktrees",
 ]
 
 [[package]]
@@ -352,15 +336,12 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
- "gh-ports",
- "grammar",
- "json-derive",
- "json-ports",
+ "git-ports",
  "machine",
  "machine-derive",
- "newtype",
  "plist",
  "serde",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]
@@ -591,6 +572,7 @@ dependencies = [
  "store-derive",
  "store-ports",
  "strum",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]
@@ -599,12 +581,9 @@ dependencies = [
 name = "git-ports"
 version = "0.1.0"
 dependencies = [
- "cites",
- "digest-ports",
  "dispatch-ports",
  "file-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -612,7 +591,6 @@ dependencies = [
  "machine-derive",
  "newtype",
  "newtype-derive",
- "pipeline",
  "serde",
  "thiserror",
  "timer-ports",
@@ -1169,21 +1147,6 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
-]
-
-[[package]]
-name = "reconcile"
-version = "0.1.0"
-dependencies = [
- "file-ports",
- "gh-ports",
- "git-ports",
- "json-ports",
- "newtype",
- "proptest",
- "strum",
- "test-failure",
- "variant-ports",
 ]
 
 [[package]]
@@ -1794,6 +1757,24 @@ name = "winnow"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
+
+[[package]]
+name = "worktrees"
+version = "0.1.0"
+dependencies = [
+ "dispatch-ports",
+ "file-ports",
+ "git-ports",
+ "json-derive",
+ "json-ports",
+ "machine",
+ "machine-derive",
+ "newtype",
+ "newtype-derive",
+ "serde",
+ "test-failure",
+ "timer-ports",
+]
 
 [[package]]
 name = "zmij"

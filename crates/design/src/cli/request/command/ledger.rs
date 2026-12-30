@@ -14,7 +14,6 @@ use super::super::persistence::Persistence;
 use super::super::{Ground, Local, Locals, Origin, Spec, Transcripts};
 use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
-use crate::cli::request::bars::Barred;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use activity::{DayTools, Tooled};
@@ -238,7 +237,7 @@ impl State for Valuing<'_> {
     type Next = Ended<Result<Uttered, Failure>>;
 
     fn next(self, read: Self::Answer) -> Ended<Result<Uttered, Failure>> {
-        Ended::new(Ok(self.ground.ledger(&self.spent, &Barred::specs(read)).uttered()))
+        Ended::new(Ok(self.ground.ledger(&self.spent, &Spec::read(read)).uttered()))
     }
 }
 

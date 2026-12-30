@@ -5,7 +5,6 @@ use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code, Environment, Known, Process, Shown, Variable, Variables};
 use file_ports::Location;
-use grammar::shell::{Assignments, Directory, Reach};
 use json_derive::Foreign;
 use logos::Logos;
 use newtype::Newtype;
@@ -81,13 +80,7 @@ fn the_process_reads_its_variables() {
 }
 
 #[test]
-fn fake_variables_answer_from_their_pairs_and_a_command_reads_them_as_its_assignments() {
+fn fake_variables_answer_from_their_pairs() {
     let variables: Variables = [Variable::new(OsString::from("PWD"), OsString::from("7"))].into_iter().collect();
     assert_eq!([Known::Pwd, Known::Home].map(|known| variables.located(known)), [Some(Location::from("7")), None]);
-    let reached = |text: &str| -> Option<Location> {
-        let Ok(Directory::Changed(steps)) = Directory::after(text, Reach::Plain) else { return None };
-        steps.first()?.resolved(&Assignments::from(&variables.variables()))
-    };
-    assert_eq!(reached("cd $PWD"), Some(Location::from("7")));
-    assert_eq!(reached("cd $HOME"), None);
 }

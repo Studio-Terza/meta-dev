@@ -8,11 +8,10 @@ mod ledger;
 mod memory;
 mod planting;
 mod recall;
-mod reconciling;
 mod session;
 mod wait;
 
-use console_ports::{Argument, Environment, Heard};
+use console_ports::{Argument, Environment, Heard, Shown};
 use logos::Logos;
 use machine::{Answerer, Driven, Edge, Played, Tape};
 use timer_ports::{Timeout, Wall};
@@ -20,12 +19,11 @@ use timer_ports::{Timeout, Wall};
 use super::Ground;
 use super::persistence::Persistence;
 use crate::Outcome;
-use crate::cli::built::Built;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 pub use config::Config;
 use design_messages::Day;
-pub use emit::{Filing, Seizing};
+pub use emit::Seizing;
 use file_ports::Location;
 use finding::Found;
 pub use harness::{Harness, Outputs};
@@ -39,12 +37,11 @@ use planting::Rooting;
 use recall::Recall;
 
 use claude_ports::Opened;
-use reconciling::Reconciling;
-pub use reconciling::Site;
 use session::Spawning;
 use transcript_ports::{Body, SessionId};
 pub use wait::Watcher;
 use wait::{Growing, Waiting};
+use worktrees::Clearing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -57,8 +54,7 @@ pub enum Command {
     Findings(Location),
     Wait(Waiting),
     Session(Spawning),
-    Reconcile(Persistence),
-    Version,
+    Worktrees(Location),
 }
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,10 +89,8 @@ enum Word {
     Fresh,
     #[token("--resume")]
     Resume,
-    #[token("reconcile")]
-    Reconcile,
-    #[token("version")]
-    Version,
+    #[token("worktrees")]
+    Worktrees,
     #[token("--dry-run")]
     DryRun,
     #[token("--install")]
@@ -125,9 +119,7 @@ impl Command {
             ([Some(Word::Tree), Some(Word::Measured)], _) => Ok(Command::Plant(Rooting::Measured)),
             ([Some(Word::Memory)], _) => Ok(Command::Remember),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
-            ([Some(Word::Reconcile)], _) => Ok(Command::Reconcile(Persistence::File)),
-            ([Some(Word::Reconcile), Some(Word::DryRun)], _) => Ok(Command::Reconcile(Persistence::DryRun)),
-            ([Some(Word::Version)], _) => Ok(Command::Version),
+            ([Some(Word::Worktrees), None], [_, checkout]) => Ok(Command::Worktrees(Location::from(checkout))),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
                 at.spelled::<Wall>().map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
             }
@@ -166,8 +158,7 @@ impl Command {
             | Command::Findings(_)
             | Command::Wait(_)
             | Command::Session(_)
-            | Command::Reconcile(_)
-            | Command::Version => Ok(None),
+            | Command::Worktrees(_) => Ok(None),
         }
     }
 
@@ -175,7 +166,6 @@ impl Command {
         self,
         heard: Option<&Heard>,
         ground: &Ground,
-        built: Built,
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
         let played = match self {
@@ -190,8 +180,10 @@ impl Command {
             Command::Findings(given) => Found::new(given).take(ground).driven(tape),
             Command::Wait(waiting) => waiting.take(ground).driven(tape),
             Command::Session(spawning) => spawning.take(ground).driven(tape),
-            Command::Reconcile(persistence) => Reconciling::new(persistence).take(ground).driven(tape),
-            Command::Version => Played::Out(built.uttered()),
+            Command::Worktrees(checkout) => match Clearing::new(ground.resolved(&checkout)).driven(tape) {
+                Played::Out(cleared) => Played::Out(Ok(Uttered::new(Shown::said(cleared), Ok(Outcome::Cleared)))),
+                Played::Short(exhausted) => Played::Short(exhausted),
+            },
         };
         Command::ended(played)
     }
@@ -223,8 +215,7 @@ impl Word {
             | Word::Wait
             | Word::Session
             | Word::Brief
-            | Word::Reconcile
-            | Word::Version
+            | Word::Worktrees
             | Word::DryRun
             | Word::Install
             | Word::Until

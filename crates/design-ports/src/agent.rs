@@ -1,23 +1,16 @@
 use std::string::FromUtf8Error;
 
 use file_ports::{Location, Text};
+use git_ports::Repository;
 use machine_derive::Request;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "PascalCase")]
 pub struct Agent {
     label: &'static str,
-    program_arguments: Vec<Word>,
+    program_arguments: Vec<String>,
     start_interval: u32,
-    working_directory: Location,
     environment_variables: Searched,
-}
-
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
-#[serde(untagged)]
-enum Word {
-    Fixed(&'static str),
-    Placed(Location),
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -35,7 +28,7 @@ pub enum Unlisted {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = "launchctl", words("unload", agent.display()), timeout = 30, answer = ran)]
+#[request(program = "launchctl", words("unload", "-w", agent.display()), timeout = 30, answer = ran)]
 pub struct AgentUnload {
     agent: Location,
     directory: Location,
@@ -63,25 +56,48 @@ impl AgentLoad {
 }
 
 impl Agent {
-    pub const LABEL: &'static str = "design.reconcile";
     const INTERVAL: u32 = 60;
+    const RETIRED: &'static str = "design.reconcile";
 
     #[must_use]
-    pub fn reconciling(workspace: Location, path: Location) -> Agent {
-        let words = [Word::Fixed("/usr/bin/env"), Word::Fixed("design"), Word::Fixed("--workspace")];
-        let arguments = words.into_iter().chain([Word::Placed(workspace.clone()), Word::Fixed("reconcile")]);
-        Agent {
-            label: Agent::LABEL,
-            program_arguments: arguments.collect(),
-            start_interval: Agent::INTERVAL,
-            working_directory: workspace,
-            environment_variables: Searched { path },
-        }
+    pub fn installing(repository: &Repository, path: Location) -> Agent {
+        let from = format!("https://github.com/{repository}");
+        let words = ["cargo", "install", "--locked", "--git", &from, "--branch", "main", "lint"];
+        Agent::running("design.install", &words, path)
+    }
+
+    #[must_use]
+    pub fn clearing(workspace: &Location, checkout: &Location, path: Location) -> Agent {
+        let [placed, cleared] = [workspace, checkout].map(|place| place.display().to_string());
+        Agent::running("design.worktrees", &["design", "--workspace", &placed, "worktrees", &cleared], path)
     }
 
     pub fn listed(&self) -> Result<Text, Unlisted> {
         let mut written = Vec::new();
         plist::to_writer_xml(&mut written, self)?;
         Ok(Text::new(String::from_utf8(written)?))
+    }
+
+    #[must_use]
+    pub fn file(&self, folder: &Location) -> Location {
+        Agent::named(self.label, folder)
+    }
+
+    #[must_use]
+    pub fn retired(folder: &Location) -> Location {
+        Agent::named(Agent::RETIRED, folder)
+    }
+
+    fn named(label: &str, folder: &Location) -> Location {
+        folder.join(format!("{label}.plist"))
+    }
+
+    fn running(label: &'static str, words: &[&str], path: Location) -> Agent {
+        Agent {
+            label,
+            program_arguments: ["/usr/bin/env"].iter().chain(words).map(|word| (*word).to_owned()).collect(),
+            start_interval: Agent::INTERVAL,
+            environment_variables: Searched { path },
+        }
     }
 }

@@ -13,12 +13,10 @@ pub(super) enum Lexeme<'text> {
     Separator,
     #[token("\n")]
     Newline,
-    #[regex(r"[0-9]*<")]
-    Input,
-    #[regex(r"[0-9]*(>|>>|>\||<>)")]
+    #[regex(r"[0-9]*(<|>|>>|>\||<>)")]
     #[token("&>")]
     #[token("&>>")]
-    Output,
+    File,
     #[regex(r"[0-9]*[<>]&([0-9]+-?|-)")]
     Duplicate,
     #[regex(r"[0-9]*<<")]

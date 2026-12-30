@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cites::{Cites, PullNumber};
 use file_ports::Location;
 use gh_ports::{HeadName, PullState, Workflow};
-use grammar::shell::{Act, Assignments, Directory, Reach};
+use grammar::shell::{Act, Directory, Target};
 use invariants::Ignoring;
 use json_derive::Ours;
 use newtype::{Count, Newtype};
@@ -278,8 +278,7 @@ impl Worktrees {
         match directory {
             Directory::Started => Some(cwd.clone()),
             Directory::Changed(steps) => {
-                let resolved: Option<Vec<Location>> =
-                    steps.iter().map(|step| step.resolved(&Assignments::default())).collect();
+                let resolved: Option<Vec<Location>> = steps.iter().map(Target::resolved).collect();
                 resolved.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
             }
             Directory::Unknown => None,
@@ -300,7 +299,7 @@ impl Runs {
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
         let cwd = Location::from(&row.place);
-        let acts = row.target.acts(Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
+        let acts = row.target.acts().ignoring(Ignored::Unclassed).unwrap_or_default();
         acts.into_iter()
             .filter_map(|act| {
                 let Act::Branched { directory, branch } = act else { return None };

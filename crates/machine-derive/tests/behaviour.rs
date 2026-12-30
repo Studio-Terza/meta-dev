@@ -6,10 +6,9 @@ use file_ports::{Location, Text};
 use json_derive::Ours;
 use json_ports::{Format, Json};
 use machine::{
-    Absent, Answered, Called, Driven, Edge, Ended, Enters, Exhausted, Keyed, Patch, Played, Read, Recordings, Refusal,
-    State, Tape,
+    Answered, Called, Driven, Ended, Enters, Exhausted, Keyed, Played, Read, Recordings, Refusal, State, Tape,
 };
-use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
+use machine_derive::{Asking, Keyed, Next, Request};
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use timer_ports::Wall;
@@ -27,25 +26,17 @@ struct Echoed {
     directory: Location,
 }
 
-#[derive(Edge, Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[edge(on = Turned, to = Shut, by = Opened::shut)]
+#[derive(Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 struct Opened {
     turns: Turns,
 }
 
-#[derive(Edge, Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[edge(on = Cleared, to = Absent, by = Absent::closed)]
+#[derive(Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 struct Shut {
     turns: Turns,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Turned;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Cleared;
-
-#[derive(Keyed, Patch, Ours, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Keyed, Ours, Clone, Debug, Default, PartialEq, Eq)]
 #[keyed(list = "held")]
 struct Opening {
     #[keyed(tag = "opened")]
@@ -83,12 +74,6 @@ struct Paired {
 
 #[derive(Debug)]
 struct Said;
-
-impl Opened {
-    fn shut(self, _turned: Turned) -> Shut {
-        Shut { turns: Turns(self.turns.0.saturating_add(1)) }
-    }
-}
 
 impl Enters<Opening> for Opened {
     fn entered(self, opening: Opening) -> Opening {
@@ -186,27 +171,11 @@ fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_aske
 }
 
 #[test]
-fn a_derived_edge_takes_its_input_to_the_state_the_edge_names() {
-    let opened = Opened { turns: Turns::new(2) };
-    let shut = opened.take(Turned);
-    assert_eq!(shut, Shut { turns: Turns::new(3) });
-    assert_eq!(shut.take(Cleared), Absent);
-}
-
-#[test]
-fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_holds() {
+fn a_derived_keyed_collection_holds_each_state_under_its_key() {
     let key = Named::new(String::from("a worker"));
     let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
-    let opened =
-        Opening { opened: BTreeMap::from([(key.clone(), Opened { turns: Turns::new(2) })]), ..Opening::default() };
-    let stepped = Keyed::<Opened, Named>::moved(placed.clone(), key.clone(), Turned);
-    let shut = Opening { shut: BTreeMap::from([(key.clone(), Shut { turns: Turns::new(3) })]), ..Opening::default() };
-    let again = Keyed::<Opened, Named>::moved(shut.clone(), key.clone(), Turned);
-    let closed = Keyed::<Shut, Named>::moved(shut.clone(), key, Cleared);
+    let opened = Opening { opened: BTreeMap::from([(key, Opened { turns: Turns::new(2) })]), ..Opening::default() };
     assert_eq!(placed, opened);
-    assert_eq!(stepped, shut);
-    assert_eq!(again, shut);
-    assert_eq!(closed, Opening::default());
 }
 
 #[test]
@@ -217,15 +186,4 @@ fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
     let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
     assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
     assert_eq!(read, Ok(Ok(opening)));
-}
-
-#[test]
-fn a_derived_patch_says_what_changed_and_acts_that_change_on_the_collection() {
-    let key = Named::new(String::from("a worker"));
-    let after = Opening::default().placed(key, Opened { turns: Turns::new(1) });
-    let before = Opening::default();
-    let patch = Patch::between(&before, &after);
-    let unchanged = Patch::between(&after, &after);
-    assert_eq!(before.acted(patch), after);
-    assert_eq!(after.clone().acted(unchanged), after);
 }

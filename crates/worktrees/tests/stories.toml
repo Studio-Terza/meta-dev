@@ -1,0 +1,75 @@
+# One clearing each, by what git and the search of a day say; tests/stories.txt holds what goes.
+
+[[story]]
+name = "a worktree whose branch is gone from GitHub goes, whatever changed in it today"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = '{"path":"/w/wt-merged","branch":"area/merged","upstream":"[gone]"}' },
+  { Succeeded = '/w/wt-merged/a.rs' },
+  { Succeeded = '' },
+  { Succeeded = '' },
+]
+
+[[story]]
+name = "one never pushed that a worker changed today and one ahead that was committed to today stay"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = '''
+{"path":"/w/wt-new","branch":"area/new","upstream":""}
+{"path":"/w/wt-ahead","branch":"area/ahead","upstream":"[ahead 1]"}
+''' },
+  { Succeeded = '/w/wt-new/a.rs' },
+  { Succeeded = '/w/main/.git/logs/refs/heads/area/ahead' },
+]
+
+[[story]]
+name = "one with a quiet day goes, though it was never pushed"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = '{"path":"/w/wt-idle","branch":"area/idle","upstream":""}' },
+  { Succeeded = '' },
+  { Succeeded = '' },
+  { Succeeded = '' },
+]
+
+[[story]]
+name = "the main checkout is never looked at, whatever branch it is on"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = '{"path":"/w/main","branch":"area/checked-out","upstream":"[gone]"}' },
+]
+
+[[story]]
+name = "a search that fails or runs past its time keeps the worktree"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = '''
+{"path":"/w/wt-missing","branch":"area/missing","upstream":""}
+{"path":"/w/wt-slow","branch":"area/slow","upstream":""}
+''' },
+  { Failed = 'find: No such file or directory' },
+  'Overdue',
+]
+
+[[story]]
+name = "a listing that does not read keeps every worktree"
+heard = [
+  { Succeeded = '' },
+  { Succeeded = 'not a listing' },
+]
+
+[[story]]
+name = "when GitHub does not answer git's last word stands, and a removal git refuses is not told as done"
+heard = [
+  { Failed = 'fatal: unable to access' },
+  { Succeeded = '''
+{"path":"/w/wt-one","branch":"area/one","upstream":"[gone]"}
+{"path":"/w/wt-two","branch":"area/two","upstream":"[gone]"}
+''' },
+  { Succeeded = '' },
+  { Succeeded = '' },
+  { Failed = 'fatal: cannot remove a locked working tree' },
+  { Succeeded = '' },
+  { Failed = 'error: cannot delete branch used by worktree' },
+  { Succeeded = '' },
+]

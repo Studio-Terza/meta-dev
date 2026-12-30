@@ -25,7 +25,6 @@ enum Lifetime {
     #[default]
     Awaited,
     Inherited,
-    Detached,
 }
 
 struct Spoken<'input> {
@@ -62,7 +61,6 @@ impl Request {
     const PROGRAM: &'static str = "program";
     const WORDS: &'static str = "words";
     const FED: &'static str = "fed";
-    const DETACHED: &'static str = "detached";
     const INHERITED: &'static str = "inherited";
     const TIMEOUT: &'static str = "timeout";
     const ANSWER: &'static str = "answer";
@@ -76,13 +74,11 @@ impl Request {
     const UNANSWERED: &'static str =
         "a request names its answer: #[request(answer = ran | json(Type) | heard(Type) | listed(Type))]";
     const UNWORDED: &'static str = "a request spells its words: #[request(words(...))], on the type or on each variant";
-    const UNTIMED: &'static str = "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on \
-                                   each variant, unless it is detached";
-    const OVERFED: &'static str = "a detached request starts with nothing on standard input: drop fed or detached";
+    const UNTIMED: &'static str =
+        "a request names its timeout in seconds: #[request(timeout = ...)], on the type or on each variant";
     const UNPLACED: &'static str = "a request runs in its `directory` field";
     const UNNAMED: &'static str = "a request's fields are named";
-    const UNKNOWN: &'static str =
-        "a request setting is program, words, fed, detached, inherited, timeout, answer or failed";
+    const UNKNOWN: &'static str = "a request setting is program, words, fed, inherited, timeout, answer or failed";
 
     fn requested(attributes: &[Attribute]) -> syn::Result<Requested> {
         let asked = attributes
@@ -104,13 +100,7 @@ impl Request {
     fn spoken(spoken: &Spoken<'_>, fields: &Fields, shape: &TokenStream) -> syn::Result<TokenStream> {
         let Spoken { program, words, fed, lifetime, timeout: timed } = spoken;
         words.first().ok_or_else(|| Error::new_spanned(program, Request::UNWORDED))?;
-        let timeout = match (timed, lifetime) {
-            (Some(seconds), _) => quote!(#seconds),
-            (None, Lifetime::Detached) => quote!(0),
-            (None, Lifetime::Awaited | Lifetime::Inherited) => {
-                return Err(Error::new_spanned(program, Request::UNTIMED));
-            }
-        };
+        let timeout = timed.ok_or_else(|| Error::new_spanned(program, Request::UNTIMED))?;
         let named = Request::named(fields)?;
         named
             .iter()
@@ -125,9 +115,7 @@ impl Request {
                 quote!(#handing #shown)
             }
             (None, Lifetime::Inherited) => shown,
-            (None, Lifetime::Detached) => quote!(.printing(::dispatch_ports::Output::Detached)),
             (None, Lifetime::Awaited) => TokenStream::new(),
-            (Some(said), Lifetime::Detached) => return Err(Error::new_spanned(said, Request::OVERFED)),
         };
         Ok(quote! {
             #shape { #(#named,)* .. } => {
@@ -195,7 +183,6 @@ impl Answering {
 impl Lifetime {
     fn joined(self, other: Lifetime) -> Lifetime {
         match (self, other) {
-            (Lifetime::Detached, _) | (_, Lifetime::Detached) => Lifetime::Detached,
             (Lifetime::Inherited, _) | (_, Lifetime::Inherited) => Lifetime::Inherited,
             (Lifetime::Awaited, Lifetime::Awaited) => Lifetime::Awaited,
         }
@@ -237,8 +224,6 @@ impl Parse for Asking {
         } else if spelled == Request::FED {
             input.parse::<Token![=]>()?;
             Ok(Requested { fed: Some(input.parse()?), ..Requested::default() })
-        } else if spelled == Request::DETACHED {
-            Ok(Requested { lifetime: Lifetime::Detached, ..Requested::default() })
         } else if spelled == Request::INHERITED {
             Ok(Requested { lifetime: Lifetime::Inherited, ..Requested::default() })
         } else if spelled == Request::TIMEOUT {

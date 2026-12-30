@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use design_messages::Day;
 use file_ports::Location;
-use grammar::shell::{Act, Directory, Ran, Reach, Unreadable};
+use grammar::shell::{Act, Directory, Ran, Unreadable};
 use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Ours;
@@ -245,7 +245,7 @@ impl Activity {
         match tool.name.read()? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = target.directory(Reach::Compound).ignoring(Ignored::Unclassed)?;
+                let ended = target.directory().ignoring(Ignored::Unclassed)?;
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -256,10 +256,10 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let acted = command.map_or(Ok(Vec::new()), |said| said.acts(Reach::Compound));
+        let acted = command.map_or(Ok(Vec::new()), Body::acts);
         let classed = |act: &Act| match act {
             Act::Ran(ran) => Activity::ran(ran),
-            Act::Pushed { .. } | Act::Branched { .. } => None,
+            Act::Branched { .. } => None,
         };
         match acted.map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
             Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(unreadable))],

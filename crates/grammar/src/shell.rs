@@ -14,7 +14,6 @@ use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
-    Pushed { directory: Directory },
     Branched { directory: Directory, branch: String },
     Ran(Ran),
 }
@@ -31,13 +30,10 @@ pub struct Unreadable {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Assigned {
+struct Assigned {
     name: String,
     parts: Vec<Part>,
 }
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Assignments(Vec<Assigned>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -59,7 +55,6 @@ pub struct Source(String);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Word {
     text: String,
-    role: Role,
     quoting: Quoting,
     expanding: Expanding,
     parts: Vec<Part>,
@@ -81,7 +76,6 @@ enum Changed {
 #[derive(Clone, Debug, Default)]
 struct Simple {
     words: Vec<Word>,
-    written: Vec<Word>,
     scripts: Vec<Commands>,
 }
 
@@ -89,17 +83,10 @@ struct Simple {
 struct Commands(Vec<Simple>);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Reach {
+enum Reach {
     #[default]
     Plain,
     Compound,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Role {
-    #[default]
-    Spoken,
-    Written,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -136,7 +123,6 @@ impl Act {
     fn beneath(self, outer: &Directory) -> Act {
         let within = |inner| outer.clone().within(inner);
         match self {
-            Act::Pushed { directory } => Act::Pushed { directory: within(directory) },
             Act::Branched { directory, branch } => Act::Branched { directory: within(directory), branch },
             Act::Ran(_) => self,
         }
@@ -172,19 +158,6 @@ impl fmt::Display for Ran {
     }
 }
 
-impl Assigned {
-    #[must_use]
-    pub fn new(name: String, value: String) -> Assigned {
-        Assigned { name, parts: vec![Part::Text(value)] }
-    }
-}
-
-impl FromIterator<Assigned> for Assignments {
-    fn from_iter<Given: IntoIterator<Item = Assigned>>(given: Given) -> Assignments {
-        Assignments(given.into_iter().collect())
-    }
-}
-
 impl fmt::Display for Unreadable {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.span)
@@ -200,22 +173,12 @@ impl From<&str> for Source {
 impl Word {
     #[must_use]
     pub fn read<Token: for<'text> Whole<'text>>(&self) -> Option<Token> {
-        Token::of(&Target::of(self, &[]).settled(&[]).map_or_else(|| self.text.clone(), |settled| settled.text))
-    }
-
-    #[must_use]
-    pub fn place(&self) -> Option<Location> {
-        Target::of(self, &[]).resolved(&Assignments::default())
+        Token::of(&Target::of(self, &[]).settled().unwrap_or_else(|| self.text.clone()))
     }
 
     #[must_use]
     pub fn literal(&self) -> Option<&Word> {
         (self.expanding == Expanding::Literal).then_some(self)
-    }
-
-    #[must_use]
-    pub fn written(&self) -> Option<&Word> {
-        (self.role == Role::Written).then_some(self)
     }
 }
 
@@ -227,17 +190,16 @@ impl fmt::Display for Word {
 
 impl Target {
     #[must_use]
-    pub fn resolved(&self, known: &Assignments) -> Option<Location> {
-        self.settled(&known.0).map(|settled| Location::from(settled.text))
+    pub fn resolved(&self) -> Option<Location> {
+        self.settled().map(Location::from)
     }
 
-    fn settled(&self, assigned: &[Assigned]) -> Option<Target> {
-        let parts = self.clone().known(assigned).parts;
-        let texts = parts.iter().map(|part| match part {
+    fn settled(&self) -> Option<String> {
+        let texts = self.parts.iter().map(|part| match part {
             Part::Text(text) => Some(text.as_str()),
             Part::Variable(_) | Part::Opaque => None,
         });
-        texts.collect::<Option<String>>().map(|text| Target { text, parts })
+        texts.collect()
     }
 
     fn known(self, assigned: &[Assigned]) -> Target {

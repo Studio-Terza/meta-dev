@@ -1,0 +1,17 @@
+## a worktree whose branch is gone from GitHub goes, whatever changed in it today
+deleted /w/wt-merged on area/merged
+
+## one never pushed that a worker changed today and one ahead that was committed to today stay
+
+## one with a quiet day goes, though it was never pushed
+deleted /w/wt-idle on area/idle
+
+## the main checkout is never looked at, whatever branch it is on
+
+## a search that fails or runs past its time keeps the worktree
+
+## a listing that does not read keeps every worktree
+
+## when GitHub does not answer git's last word stands, and a removal git refuses is not told as done
+deleted /w/wt-two on area/two
+

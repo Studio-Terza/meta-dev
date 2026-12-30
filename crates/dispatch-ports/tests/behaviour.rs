@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, Complained, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
+use dispatch_ports::{Call, Complained, DispatchFailure, Fan, Output, Printed, Ran, SystemShell};
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::Listing;
@@ -121,25 +121,6 @@ fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
     let letters = || Ok(Vec::from(["a", "b"].map(|letter| Lettered::new(letter.to_owned()))));
     assert_eq!(printed.listed::<Lettered>(), letters());
     assert_eq!(Complained::from(printed).listed::<Lettered>(), letters());
-}
-
-#[test]
-fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_its_deadline() -> Result<ExitCode, Failed>
-{
-    let run = Run::root();
-    let shell = run.port(SystemShell);
-    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
-    let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
-    let sleeping = Call::new("sleep", words(&["5"]), here.clone(), Timeout::new(0)).printing(Output::Detached);
-    let Ran::Succeeded(printed) = shell.ask(sleeping)? else {
-        return Err("a detached call answers that it started".into());
-    };
-    let pid = printed.parsed::<Started>()?.to_string();
-    let checked =
-        |program: &str, said: &[&str]| shell.ask(Call::new(program, words(said), here.clone(), Timeout::new(3)));
-    let alive = checked("kill", &["-0", &pid])?;
-    let stopped = checked("kill", &[&pid])?;
-    Passed::equal(&[alive, stopped].map(|ran| matches!(ran, Ran::Succeeded(_))), &[true; 2])
 }
 
 #[test]

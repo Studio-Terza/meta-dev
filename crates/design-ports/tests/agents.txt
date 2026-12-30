@@ -1,0 +1,54 @@
+agents/design.install.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>design.install</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/env</string>
+		<string>cargo</string>
+		<string>install</string>
+		<string>--locked</string>
+		<string>--git</string>
+		<string>https://github.com/o/r</string>
+		<string>--branch</string>
+		<string>main</string>
+		<string>lint</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>60</integer>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>bin:other</string>
+	</dict>
+</dict>
+</plist>
+agents/design.worktrees.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>design.worktrees</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/env</string>
+		<string>design</string>
+		<string>--workspace</string>
+		<string>work</string>
+		<string>worktrees</string>
+		<string>main</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>60</integer>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>bin:other</string>
+	</dict>
+</dict>
+</plist>
+agents/design.reconcile.plist

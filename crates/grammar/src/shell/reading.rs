@@ -5,7 +5,7 @@ use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
 use super::spelled::{Listing, Spelling};
-use super::{Commands, Expanding, Part, Quoting, Reach, Role, Simple, Unreadable, Word};
+use super::{Commands, Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
 use crate::Whole;
 
 enum Lexing<'text> {
@@ -97,8 +97,7 @@ struct Words {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Redirect {
-    Input,
-    Output,
+    File,
     Heredoc(Strip),
 }
 
@@ -276,8 +275,7 @@ impl Words {
                 }
                 Err(unreadable) => Moved::Closed(Err(unreadable)),
             },
-            Lexeme::Input => self.worded().redirected(Redirect::Input, lexer, closer),
-            Lexeme::Output => self.worded().redirected(Redirect::Output, lexer, closer),
+            Lexeme::File => self.worded().redirected(Redirect::File, lexer, closer),
             Lexeme::Heredoc => self.worded().redirected(Redirect::Heredoc(Strip::Kept), lexer, closer),
             Lexeme::Stripped => self.worded().redirected(Redirect::Heredoc(Strip::Tabs), lexer, closer),
             Lexeme::Quote => self.part("", Quoting::Quoted, Expanding::Literal, None).inwardly(lexer.morph(), closer),
@@ -335,7 +333,7 @@ impl Words {
                 Reach::Plain => Words::refused(slice),
             },
             Lexeme::HereString => match self.reach {
-                Reach::Compound => self.worded().redirected(Redirect::Input, lexer, closer),
+                Reach::Compound => self.worded().redirected(Redirect::File, lexer, closer),
                 Reach::Plain => Words::refused(slice),
             },
             Lexeme::Unplain => Words::refused(slice),
@@ -429,11 +427,7 @@ impl Words {
         let Words { read, simple, word, redirect, pending, reach } = self;
         match (word, redirect) {
             (None, _) => Words { read, simple, word: None, redirect, pending, reach },
-            (Some(_input), Some(Redirect::Input)) => Words { read, simple, word: None, redirect: None, pending, reach },
-            (Some(target), Some(Redirect::Output)) => {
-                let written = simple.written.into_iter().chain([Word { role: Role::Written, ..target }]).collect();
-                Words { read, simple: Simple { written, ..simple }, word: None, redirect: None, pending, reach }
-            }
+            (Some(_file), Some(Redirect::File)) => Words { read, simple, word: None, redirect: None, pending, reach },
             (Some(delimiter), Some(Redirect::Heredoc(strip))) => {
                 let awaited =
                     Pending { delimiter: delimiter.text, strip, quoting: delimiter.quoting, owner: read.len() };
@@ -605,7 +599,6 @@ impl Word {
             quoting: self.quoting.max(quoting),
             expanding: self.expanding.max(expanding),
             parts: self.parts.into_iter().chain(part).collect(),
-            ..self
         }
     }
 }
