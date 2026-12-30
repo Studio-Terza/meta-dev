@@ -9,7 +9,7 @@ pub use answers::{
     Workflow,
 };
 pub use git_ports::{CommitSha, Diff, Repository, Unhexed, Unowned};
-pub use names::{CheckName, PullNumber, RunId, Unnamed};
+pub use names::{CheckName, PullNumber, RunId, Tried, Unnamed};
 pub use requests::{
     BodyEdit, BranchUpdate, CheckedOutPull, ChecksList, ClosedPulls, Compare, MainHead, MutantsDispatch, OpenPulls,
     PullDiff, PullFiles, PullHead, PullList, PullMerge, RecentRuns, Run, RunAttempt, RunCancel, RunList,

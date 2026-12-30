@@ -132,6 +132,12 @@ impl Fan {
     }
 }
 
+impl Complained {
+    pub fn listed<Held: Listing>(&self) -> Result<Vec<Held::Item>, Held::Unread> {
+        Held::listed(&self.0)
+    }
+}
+
 impl Printed {
     pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Err> {
         self.0.parse()

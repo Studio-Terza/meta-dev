@@ -1,7 +1,8 @@
 use dispatch_ports::{Complained, DispatchFailure, Printed, Ran};
 use file_ports::Location;
 use git_ports::{
-    Branch, Checkout, CommitSha, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
+    Branch, Checkout, CommitSha, CurrentBranch, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed,
+    WorktreeRemove,
 };
 use grammar::{Listing, Spelt};
 use machine::Called;
@@ -79,8 +80,8 @@ fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
     };
     assert_eq!(spelled("Studio-Terza/basho"), Ok(String::from("Studio-Terza/basho")));
     assert_eq!(spelled("owner/name.github.io"), Ok(String::from("owner/name.github.io")));
-    assert_eq!(spelled("o/n.rs\n"), spelled("https://github.com/o/n.rs"));
-    assert_eq!(["no-slash", "o/r/extra", "o.x/r", "/r", "o/", ""].map(spelled), [(); 6].map(|()| unowned()));
+    assert_eq!(spelled("o/n.rs"), spelled("https://github.com/o/n.rs"));
+    assert_eq!(["no-slash", "o/r/extra", "o.x/r", "/r", "o/", "", "o/r\n"].map(spelled), [(); 7].map(|()| unowned()));
 }
 
 #[test]
@@ -158,9 +159,21 @@ fn a_branch_is_an_area_and_a_topic_however_it_is_read_and_it_shows_what_it_read(
     let topic = || Ok(String::from("architecture/own-tests"));
     let unbranched = || Err(String::from("not a branch name of the form area/topic"));
     assert_eq!(spelled("architecture/own-tests".parse::<Branch>()), topic());
-    assert_eq!(spelled("architecture/own-tests\n".parse::<Branch>()), topic());
-    let refused = ["main", "main\n", "", "a branch with spaces", "architecture/own-tests\nanother/branch\n"];
+    let refused = ["main", "main\n", "", "a branch with spaces", "architecture/own-tests\n"];
     assert_eq!(refused.map(|text| spelled(text.parse::<Branch>())), [(); 5].map(|()| unbranched()));
+}
+
+#[test]
+fn the_branch_a_checkout_is_on_is_the_line_git_prints_for_it() {
+    let checked = || -> Result<(), Unread> {
+        let git = Git::of()?;
+        let asking = CurrentBranch::new(Location::from("/w"));
+        let heard = |printed: &str| git.heard(&asking, printed).map_err(|unheard| unheard.to_string());
+        assert_eq!(heard("architecture/own-tests\n"), Ok(vec!["architecture/own-tests".parse()?]));
+        assert!(heard("main\n").is_err());
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[derive(Debug, thiserror::Error)]

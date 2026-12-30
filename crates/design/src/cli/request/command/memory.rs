@@ -254,7 +254,7 @@ impl State for Reading {
                     .into_iter()
                     .zip(read)
                     .map(|(named, text)| {
-                        let memory = Memory::spelled(&text.to_string());
+                        let memory = text.parsed::<Memory>().ignoring(Ignored::Unfronted);
                         let cited = memory
                             .as_ref()
                             .filter(|kept| kept.front.kind == Kind::Feedback)

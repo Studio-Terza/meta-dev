@@ -978,6 +978,18 @@ err = "a numstat row is not added, deleted and path separated by tabs: a/src/x.r
 
 [[case]]
 arguments = ["cone", "base.json", "head.json", "changed", "output"]
+heard = [
+  { All = [
+    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = '{"workspace_root":"/w","workspace_members":["a"],"resolve":{"nodes":[]},"packages":[{"id":"a","name":"a","manifest_path":"/w/a/Cargo.toml","targets":[{"test":true}],"dependencies":[]}]}' },
+    { Read = "\t\ta/src/x.rs\n" },
+  ] },
+]
+code = 1
+err = "a numstat row is not added, deleted and path separated by tabs: \t\ta/src/x.rs\n"
+
+[[case]]
+arguments = ["cone", "base.json", "head.json", "changed", "output"]
 heard = [{ All = [{ Read = "" }, { Read = "{" }, { Read = "" }] }]
 code = 1
 err = "cannot read the cargo metadata: "

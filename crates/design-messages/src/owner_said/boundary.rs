@@ -6,6 +6,7 @@ use std::str::FromStr;
 
 use grammar::{Unread, Whole};
 use json_derive::{Ours, Shaped};
+use json_ports::Text;
 use logos::Logos;
 use newtype::Count;
 use newtype_derive::{Deserialize, Display, Parsed, Serialize};
@@ -201,6 +202,11 @@ impl Said {
     pub fn referred(&self, prefix: &impl fmt::Display) -> Option<&Said> {
         let named = prefix.to_string();
         (self.uuid.to_string().get(..named.len()) == Some(named.as_str())).then_some(self)
+    }
+
+    #[must_use]
+    pub fn opening(&self) -> Option<Text> {
+        self.body.opening()
     }
 
     #[must_use]

@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
+use std::convert::Infallible;
 
 use dispatch_ports::{Call, DispatchFailure, Ran};
 use file_ports::{Location, Text};
-use grammar::Spelt;
+use grammar::{Listing, Spelt};
 use newtype::Newtype;
 use timer_ports::Timeout;
 
@@ -14,6 +15,15 @@ pub enum Homed {
     Named(Text),
     #[error("cannot search what git tracks for home directories: {0}")]
     Unsearched(Text),
+}
+
+impl Listing for Homed {
+    type Item = Text;
+    type Unread = Infallible;
+
+    fn listed(printed: &str) -> Result<Vec<Text>, Infallible> {
+        Text::lined(printed)
+    }
 }
 
 impl Homed {
@@ -30,11 +40,11 @@ impl Homed {
     pub fn found(searched: Result<Ran, DispatchFailure>) -> BTreeSet<Homed> {
         match searched {
             Ok(Ran::Succeeded(printed)) => {
-                let Ok(named) = Text::lined(&printed.to_string());
+                let Ok(named) = printed.listed::<Homed>();
                 named.into_iter().map(Homed::Named).collect()
             }
             Ok(Ran::Failed(_printed, complained)) => {
-                let Ok(said) = Text::lined(&complained.to_string());
+                let Ok(said) = complained.listed::<Homed>();
                 said.into_iter().map(Homed::Unsearched).collect()
             }
             Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Text::new(Homed::OVERDUE.to_owned()))]),

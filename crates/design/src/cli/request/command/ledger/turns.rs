@@ -336,7 +336,7 @@ impl Ledger {
 
 impl Charged<'_> {
     fn cwd(call: &CallSpent) -> Option<Location> {
-        call.place.as_ref().map(|place| Location::from(place.to_string()))
+        call.place.as_ref().map(Location::from)
     }
 }
 

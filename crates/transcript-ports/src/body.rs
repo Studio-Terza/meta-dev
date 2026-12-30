@@ -1,10 +1,15 @@
 use std::str::FromStr;
 
+use file_ports::Location;
+use grammar::shell::{Act, Directory, Reach, Unreadable};
 use grammar::{Grammar, Spelt, Whole};
 use json_derive::Shaped;
+use json_ports::Text;
 use logos::Logos;
 use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
+
+use crate::TaskId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Malformed {
@@ -47,6 +52,12 @@ impl FromStr for Body {
     }
 }
 
+impl From<&Body> for Location {
+    fn from(path: &Body) -> Location {
+        Location::from(path.0.as_str())
+    }
+}
+
 impl Body {
     const SHORT: usize = 8;
 
@@ -71,6 +82,25 @@ impl Body {
     #[must_use]
     pub fn read<Held: Grammar>(&self) -> Option<Held> {
         Held::spelled(&self.0)
+    }
+
+    #[must_use]
+    pub fn noticed(&self) -> Option<TaskId> {
+        TaskId::noticed(&self.0)
+    }
+
+    #[must_use]
+    pub fn opening(&self) -> Option<Text> {
+        let Ok(line) = Text::first(&self.0)?;
+        Some(line)
+    }
+
+    pub fn acts(&self, reach: Reach) -> Result<Vec<Act>, Unreadable> {
+        Act::read(&self.0, reach)
+    }
+
+    pub fn directory(&self, reach: Reach) -> Result<Directory, Unreadable> {
+        Directory::after(&self.0, reach)
     }
 
     #[must_use]

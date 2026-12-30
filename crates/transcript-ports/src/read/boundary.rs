@@ -1,12 +1,13 @@
 use file_ports::{Bytes, Size};
 
 use super::Read;
-use crate::Line;
+use crate::record::Parsed;
 
 impl Read {
     #[must_use]
     pub fn complete(bytes: &Bytes, from: Size) -> Read {
         let consumed = bytes.whole_lines();
-        Line::parsed(&consumed.to_string()).read(from.past(consumed.size()))
+        let Ok(parsed) = consumed.legible().parsed::<Parsed>();
+        parsed.read(from.past(consumed.size()))
     }
 }

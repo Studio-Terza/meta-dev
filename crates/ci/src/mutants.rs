@@ -6,7 +6,7 @@ use std::str::FromStr;
 use console_ports::{Answer, Argument, Code};
 use dispatch_ports::{Call, Output};
 use file_ports::Location;
-use github_ports::{Annotation, Level, Message, StepOutput};
+use github_ports::{Annotation, Level, Message, OutputValue, StepOutput};
 use grammar::Spelt;
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json, JsonFailure};
@@ -243,7 +243,7 @@ impl Census {
     }
 
     pub(crate) fn said(&self) -> Result<Message, Failure> {
-        Ok(Message::new(Json::Compact.written(self).map_err(Failure::Unserialized)?.to_string()))
+        Ok(Message::said(&Json::Compact.written(self).map_err(Failure::Unserialized)?))
     }
 }
 
@@ -283,7 +283,7 @@ impl Shards {
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
         let indices: Vec<Count> = self.tally().below().collect();
         let listed = Json::Compact.written(&indices).map_err(Failure::Unserialized)?;
-        let value = listed.to_string().parse().map_err(Failure::Unassigned)?;
+        let value = OutputValue::showing(&listed).map_err(Failure::Unassigned)?;
         let name = Shards::OUTPUT.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }

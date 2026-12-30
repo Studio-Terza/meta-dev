@@ -1,5 +1,5 @@
 use std::marker::PhantomData;
-use std::num::{NonZeroU32, NonZeroU64};
+use std::num::NonZeroU64;
 
 use file_ports::Location;
 use git_ports::{Branch, CommitSha, Diff, Repository};
@@ -7,7 +7,7 @@ use json_ports::Decode;
 use machine_derive::Request;
 
 use crate::answers::{Attempted, Check, Compared, Found, PullBody};
-use crate::names::{PullNumber, RunId};
+use crate::names::{PullNumber, RunId, Tried};
 
 #[derive(Debug)]
 struct Gh;
@@ -17,8 +17,8 @@ impl Gh {
     const BASE: &'static str = "main";
     const MUTANTS: &'static str = "mutants.yml";
     const REPO: &'static str = "--repo";
-    const REMOTE: &'static str = "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name)\
-                                  {ref(qualifiedName:$ref){target{oid}}}}";
+    const REMOTE: &'static str = "query($url:URI!,$ref:String!){repository:resource(url:$url)\
+                                  {... on Repository{ref(qualifiedName:$ref){target{oid}}}}}";
     const QUICK: u32 = 60;
 }
 
@@ -70,13 +70,14 @@ pub struct PullList<Listed: Decode> {
 #[request(
     program = Gh::PROGRAM,
     words(
-        "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
+        "api", "graphql", "-f", format!("url=https://github.com/{repository}"),
         "-f", format!("ref=refs/heads/{}", Gh::BASE), "-f", format!("query={}", Gh::REMOTE),
     ),
     timeout = Gh::QUICK,
     answer = json(Found),
 )]
 pub struct MainHead {
+    repository: Repository,
     directory: Location,
 }
 
@@ -258,7 +259,7 @@ pub struct MutantsDispatch {
 )]
 pub struct RunAttempt {
     run: NonZeroU64,
-    number: u32,
+    number: Tried,
     repository: Repository,
     directory: Location,
 }
@@ -267,7 +268,7 @@ pub struct RunAttempt {
 pub struct Run {
     #[serde(rename = "databaseId")]
     id: NonZeroU64,
-    attempt: NonZeroU32,
+    attempt: Tried,
 }
 
 impl<Viewed: Decode> PullHead<Viewed> {
@@ -293,8 +294,8 @@ impl<Listed: Decode> PullList<Listed> {
 
 impl MainHead {
     #[must_use]
-    pub fn new(directory: Location) -> MainHead {
-        MainHead { directory }
+    pub fn new(repository: Repository, directory: Location) -> MainHead {
+        MainHead { repository, directory }
     }
 }
 
@@ -388,7 +389,7 @@ impl Run {
         repository: &'run Repository,
         directory: &'run Location,
     ) -> impl Iterator<Item = RunAttempt> + use<'run> {
-        (1..self.attempt.get()).map(|number| RunAttempt {
+        self.attempt.earlier().map(|number| RunAttempt {
             run: self.id,
             number,
             repository: repository.clone(),

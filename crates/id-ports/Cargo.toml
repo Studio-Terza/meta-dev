@@ -23,8 +23,6 @@ newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
-serde.workspace = true
-thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [lints]

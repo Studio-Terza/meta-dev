@@ -1,6 +1,6 @@
 use design_messages::Overran;
 use file_ports::{Location, Naming, Size, Text};
-use grammar::{Spelt, Unread};
+use grammar::Unread;
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
 use newtype::Count;
@@ -131,10 +131,15 @@ impl Runner {
     }
 
     fn ending(self, said: &Text) -> Option<Ended> {
-        let text = said.to_string();
         match self {
-            Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
-            Runner::Agent => (Turn::from(text.as_str()) == Turn::Ended).then_some(Ended),
+            Runner::Shell => {
+                let text = said.to_string();
+                Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended)
+            }
+            Runner::Agent => {
+                let Ok(turn) = said.parsed::<Turn>();
+                (turn == Turn::Ended).then_some(Ended)
+            }
         }
     }
 
@@ -197,7 +202,7 @@ impl Task {
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        TaskFile::spelled(&name.to_string())?.stopped(&self.0).map(|_stopped| Ended)
+        name.read::<TaskFile>()?.stopped(&self.0).map(|_stopped| Ended)
     }
 }
 

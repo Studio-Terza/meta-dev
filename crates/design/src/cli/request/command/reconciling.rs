@@ -8,14 +8,13 @@ use file_ports::Location;
 use gh_ports::{
     BranchUpdate, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion, Found, HeadName, MainHead,
     Mergeability, MutantsDispatch, OpenPulls, Progress, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns,
-    RunCancel, RunId, RunStatus, Workflow,
+    RunCancel, RunId, RunStatus, Tried, Workflow,
 };
 use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, Tip, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
-use newtype::Count;
 use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs};
 
 use super::super::Ground;
@@ -67,7 +66,7 @@ pub struct Gated {
     head: CommitSha,
     #[serde(rename = "workflowName")]
     workflow: Workflow,
-    attempt: Count,
+    attempt: Tried,
     status: Progress,
     conclusion: Conclusion,
 }
@@ -183,8 +182,7 @@ impl Reconciling {
     }
 
     fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
-        let branch = named.to_string().parse::<Branch>().ignoring(Ignored::Unbranched)?;
-        Some(Tip::new(branch, head))
+        Some(Tip::new(named.branch().ignoring(Ignored::Unbranched)?, head))
     }
 }
 

@@ -7,7 +7,6 @@ use logos::Logos;
 use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
-use crate::Body;
 use crate::blank::Blank;
 
 #[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -49,12 +48,9 @@ impl TaskId {
     fn within(before: &str, slice: &str, after: &str) -> Option<TaskId> {
         slice.get(before.len()..slice.len().saturating_sub(after.len())).map(|id| TaskId(id.to_owned()))
     }
-}
 
-impl Body {
-    #[must_use]
-    pub fn noticed(&self) -> Option<TaskId> {
-        Whole::known(&self.to_string()).into_iter().find_map(|noticed| match noticed {
+    pub(crate) fn noticed(notice: &str) -> Option<TaskId> {
+        Whole::known(notice).into_iter().find_map(|noticed| match noticed {
             Noticed::Task(task) => Some(task),
             Noticed::Other => None,
         })

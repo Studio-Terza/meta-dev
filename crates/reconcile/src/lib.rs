@@ -1,6 +1,5 @@
-use gh_ports::{PullNumber, RunId, RunStatus as Status, Workflow};
+use gh_ports::{PullNumber, RunId, RunStatus as Status, Tried, Workflow};
 use git_ports::{Checkout, Standing, Tip};
-use newtype::Count;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
@@ -17,7 +16,7 @@ pub enum Mergeable {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attempt {
-    tried: Count,
+    tried: Tried,
     status: Status,
 }
 
@@ -76,14 +75,14 @@ impl Pull {
 
 impl Attempt {
     #[must_use]
-    pub fn new(tried: Count, status: Status) -> Attempt {
+    pub fn new(tried: Tried, status: Status) -> Attempt {
         Attempt { tried, status }
     }
 
     fn gate(self, workflow: Workflow, before: Option<Attempt>) -> Gate {
         match (self.status, before.map(|earlier| earlier.status)) {
             (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, _) if self.tried == Count::ONE => Gate::Green,
+            (Status::Passed, _) if self.tried == Tried::FIRST => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
             (Status::Failed, Some(Status::Failed)) => Gate::Raised(Cause::Repeated(workflow)),
             (Status::Failed, Some(Status::Active | Status::Passed | Status::Cancelled) | None) => Gate::Failing,

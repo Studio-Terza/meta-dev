@@ -77,7 +77,7 @@ pub struct BranchDelete {
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = Git::PROGRAM, words("branch", "--show-current"), timeout = Git::QUICK, answer = heard(Branch))]
+#[request(program = Git::PROGRAM, words("branch", "--show-current"), timeout = Git::QUICK, answer = listed(Branch))]
 pub struct CurrentBranch {
     directory: Location,
 }

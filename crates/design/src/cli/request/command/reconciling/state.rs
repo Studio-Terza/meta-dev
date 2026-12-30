@@ -1,6 +1,5 @@
 use console_ports::Shown;
 use dispatch_ports::{Complained, Ran};
-use file_ports::Location;
 use gh_ports::{BranchUpdate, CommitSha, MutantsDispatch, PullMerge, PullNumber, RunCancel, RunId};
 use git_ports::{Branch, BranchDelete, Checkout, WorktreeRemove};
 use invariants::Ignoring;
@@ -154,7 +153,7 @@ enum Told {
     Dispatch { pull: PullNumber, branch: Shown, carried: Attempted },
     Escalate { pull: PullNumber, cause: Cause, carried: Queued },
     Merge { pull: PullNumber, head: CommitSha, carried: Merged },
-    Remove { pull: PullNumber, checkout: Location, carried: Made },
+    Remove { pull: PullNumber, checkout: Shown, carried: Made },
     Unmade { step: InstallStep, said: Option<Complained> },
 }
 
@@ -401,7 +400,7 @@ impl Carrying {
         });
         let removals = self.removals.iter().map(|carried| Told::Remove {
             pull: carried.effect.pull,
-            checkout: Location::from(carried.effect.checkout.to_string()),
+            checkout: Shown::said(&carried.effect.checkout),
             carried: carried.outcome,
         });
         install

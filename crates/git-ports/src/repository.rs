@@ -23,7 +23,6 @@ struct Named(String);
 pub struct Unowned;
 
 #[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
-#[logos(skip "\n")]
 enum Piece {
     #[token("https://github.com/")]
     #[token("git@github.com:")]
@@ -33,6 +32,8 @@ enum Piece {
     #[regex("[A-Za-z0-9._-]+", |piece| Named(piece.slice().to_owned()))]
     #[regex("[A-Za-z0-9._-]+\\.git", |piece| piece.slice().get(..piece.slice().len() - 4).map(|name| Named(name.to_owned())), priority = 100)]
     Name(Named),
+    #[token("\n")]
+    Printed,
 }
 
 impl FromStr for Repository {
@@ -41,7 +42,9 @@ impl FromStr for Repository {
     fn from_str(text: &str) -> Result<Repository, Unowned> {
         let pieces: Vec<Piece> = Whole::lexed(text).ok_or(Unowned)?;
         match pieces.as_slice() {
-            [Piece::Owner(owner), Piece::Name(name)] | [Piece::Host, Piece::Owner(owner), Piece::Name(name)] => {
+            [Piece::Owner(owner), Piece::Name(name)]
+            | [Piece::Host, Piece::Owner(owner), Piece::Name(name)]
+            | [Piece::Host, Piece::Owner(owner), Piece::Name(name), Piece::Printed] => {
                 Ok(Repository { owner: owner.clone(), name: name.clone() })
             }
             _unowned => Err(Unowned),

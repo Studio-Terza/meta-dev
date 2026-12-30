@@ -45,7 +45,13 @@ impl FromStr for OutputValue {
     type Err = Unassignable;
 
     fn from_str(text: &str) -> Result<OutputValue, Unassignable> {
-        (!text.contains('\n')).then(|| OutputValue(text.to_owned())).ok_or(Unassignable::Value)
+        OutputValue::showing(&text)
+    }
+}
+
+impl OutputValue {
+    pub fn showing(value: &impl fmt::Display) -> Result<OutputValue, Unassignable> {
+        Some(value.to_string()).filter(|shown| !shown.contains('\n')).map(OutputValue).ok_or(Unassignable::Value)
     }
 }
 

@@ -1,4 +1,4 @@
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::str::FromStr;
 
 use newtype_derive::{Deserialize, Display, Newtype, Parsed, Serialize};
@@ -7,6 +7,17 @@ pub use cites::PullNumber;
 
 #[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RunId(NonZeroU64);
+
+#[derive(Display, Deserialize, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tried(NonZeroU32);
+
+impl Tried {
+    pub const FIRST: Tried = Tried(NonZeroU32::MIN);
+
+    pub(crate) fn earlier(self) -> impl Iterator<Item = Tried> {
+        (NonZeroU32::MIN..self.0).map(Tried)
+    }
+}
 
 #[derive(Parsed, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CheckName(String);

@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
 use design_messages::Day;
 use file_ports::Location;
-use grammar::Whole;
 use grammar::shell::{Act, Directory, Ran, Reach, Unreadable};
+use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Ours;
 use logos::Logos;
@@ -162,6 +163,26 @@ enum DesignVerb {
     Drives,
 }
 
+impl FromStr for Tool {
+    type Err = Unread;
+
+    fn from_str(name: &str) -> Result<Tool, Unread> {
+        Whole::of(name).ok_or(Unread)
+    }
+}
+
+impl FromStr for ServedVerb {
+    type Err = Unread;
+
+    fn from_str(name: &str) -> Result<ServedVerb, Unread> {
+        let read: Vec<Served> = Whole::lexed(name).ok_or(Unread)?;
+        match read.as_slice() {
+            [Served::Server, Served::Verb(verb), ..] => Ok(*verb),
+            _unserved => Err(Unread),
+        }
+    }
+}
+
 impl From<Option<Day>> for DayTools {
     fn from(day: Option<Day>) -> DayTools {
         DayTools(day)
@@ -201,7 +222,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        match Whole::of(&tool.name.to_string()) {
+        match tool.name.read() {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -212,20 +233,19 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        let read: Vec<Served> = Whole::lexed(&name.to_string()).unwrap_or_default();
-        match read.as_slice() {
-            [Served::Server, Served::Verb(ServedVerb::Looks), ..] => Activity::Read,
-            [Served::Server, Served::Verb(ServedVerb::Changes), ..] => Activity::Coordinate,
-            _unserved => Activity::Unclassified(Unknown::Tool(name.clone())),
+        match name.read() {
+            Some(ServedVerb::Looks) => Activity::Read,
+            Some(ServedVerb::Changes) => Activity::Coordinate,
+            None => Activity::Unclassified(Unknown::Tool(name.clone())),
         }
     }
 
     fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
-        let target = tool.target.as_ref()?.to_string();
-        match Whole::of(&tool.name.to_string())? {
+        let target = tool.target.as_ref()?;
+        match tool.name.read()? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Directory::after(&target, Reach::Compound).ignoring(Ignored::Unclassed)?;
+                let ended = target.directory(Reach::Compound).ignoring(Ignored::Unclassed)?;
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -236,7 +256,7 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let said = command.map_or_default(Body::to_string);
+        let acted = command.map_or(Ok(Vec::new()), |said| said.acts(Reach::Compound));
         let classed = |act: &Act| match act {
             Act::Ran(ran) => Activity::ran(ran),
             Act::Unruled(_)
@@ -247,7 +267,7 @@ impl Activity {
             | Act::Branched { .. }
             | Act::Named(_) => None,
         };
-        match Act::read(&said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
+        match acted.map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
             Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(unreadable))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),

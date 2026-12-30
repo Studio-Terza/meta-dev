@@ -24,6 +24,8 @@ pub enum Failure {
     Homeless,
     #[error("the environment does not name \"PWD\"")]
     Unwhere,
+    #[error("the workspace path is not text")]
+    Unreadable,
     #[error("cannot reach the transcripts or the design store: {0}")]
     Refused(#[source] Refusal),
     #[error("cannot hear the hook input: {0}")]

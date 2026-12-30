@@ -26,6 +26,11 @@ impl Bytes {
     }
 
     #[must_use]
+    pub fn legible(&self) -> Text {
+        Text::new(self.to_string())
+    }
+
+    #[must_use]
     pub fn from_a_whole_letter(self) -> Bytes {
         let follows = |byte: &u8| matches!(byte, Bytes::FOLLOWER..=Bytes::FOLLOWED);
         Bytes(self.0.into_iter().skip_while(follows).collect())

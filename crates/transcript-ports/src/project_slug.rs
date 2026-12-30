@@ -1,23 +1,23 @@
+use std::convert::Infallible;
 use std::fmt;
+use std::str::FromStr;
 
-use file_ports::Location;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct ProjectSlug(String);
 
 impl ProjectSlug {
     const JOINER: char = '-';
 }
 
-impl From<&Location> for ProjectSlug {
-    fn from(workspace: &Location) -> ProjectSlug {
+impl FromStr for ProjectSlug {
+    type Err = Infallible;
+
+    fn from_str(workspace: &str) -> Result<ProjectSlug, Infallible> {
         let slugged = workspace
-            .display()
-            .to_string()
             .chars()
             .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { ProjectSlug::JOINER })
             .collect();
-        ProjectSlug(slugged)
+        Ok(ProjectSlug(slugged))
     }
 }
 

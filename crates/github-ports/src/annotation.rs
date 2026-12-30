@@ -44,6 +44,11 @@ impl Annotation {
 }
 
 impl Message {
+    #[must_use]
+    pub fn said(shown: &impl fmt::Display) -> Message {
+        Message(shown.to_string())
+    }
+
     fn unescaped(letters: &[char]) -> Option<Message> {
         let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
             Unescaping::Going(rest, read) => Some(match rest {

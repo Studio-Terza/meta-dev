@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
-use file_ports::{Bytes, Location, Size};
+use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
@@ -27,9 +27,11 @@ struct Slugs {
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
     let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
     let named = slugs.workspaces.iter();
-    let shown: Vec<String> = named
-        .map(|workspace| format!("{:?}: {}\n", workspace.display().to_string(), ProjectSlug::from(workspace)))
-        .collect();
+    let slugged = |workspace: &Location| {
+        let slug = workspace.called::<ProjectSlug>(Naming::Path)?;
+        Some(format!("{:?}: {slug}\n", workspace.display().to_string()))
+    };
+    let shown: Vec<String> = named.filter_map(slugged).collect();
     test_failure::golden!("tests/slugs.txt").checked(shown.concat())
 }
 
@@ -77,13 +79,14 @@ fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_
     );
     let trailing = format!("{{\"type\":\"attachment\",{head},\"attachment\":{{\"type\":\"prompt_snapshot\"}}}}\n");
     let asked = format!("{{\"type\":\"user\",{head},\"message\":{{\"content\":\"and again\"}}}}\n");
+    let read = Turn::spelled;
     Passed::all([
-        Passed::equal(&Turn::from(ended.as_str()), &Turn::Ended),
-        Passed::equal(&Turn::from(format!("{ended}{trailing}{trailing}").as_str()), &Turn::Ended),
-        Passed::equal(&Turn::from(going.as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(format!("{ended}{asked}").as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(trailing.as_str()), &Turn::Open),
-        Passed::equal(&Turn::from(""), &Turn::Open),
+        Passed::equal(&read(&ended), &Some(Turn::Ended)),
+        Passed::equal(&read(&format!("{ended}{trailing}{trailing}")), &Some(Turn::Ended)),
+        Passed::equal(&read(&going), &Some(Turn::Open)),
+        Passed::equal(&read(&format!("{ended}{asked}")), &Some(Turn::Open)),
+        Passed::equal(&read(&trailing), &Some(Turn::Open)),
+        Passed::equal(&read(""), &Some(Turn::Open)),
     ])
 }
 

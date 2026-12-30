@@ -7,7 +7,6 @@ use design_ports::{AgentLoad, AgentUnload};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use gh_ports::PullList;
-use grammar::Spelt;
 use id_ports::UserId;
 use invariants::Ignoring;
 use json_derive::Ours;
@@ -463,9 +462,10 @@ impl<'ground> State for Identifying<'ground> {
 
     fn next(self, answered: Self::Answer) -> Identified<'ground> {
         let Identifying { ground, .. } = self;
-        let user = answered.ignoring(Ignored::Unidentified).ok_or(Failure::Unidentified);
-        let harness =
-            user.map(|named| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
+        let user = answered.ignoring(Ignored::Unidentified).and_then(|printed| printed.into_iter().next());
+        let harness = user
+            .ok_or(Failure::Unidentified)
+            .map(|named| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
         match harness {
             Ok(path) => Identified::Locating(Locating { local: ground.locals(), ground, harness: path }),
             Err(failure) => Identified::Ended(Ended::new(Err(failure))),
@@ -664,8 +664,7 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Shown> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        let Ok(first) = Text::first(&said.to_string())?;
-        Some(Shown::said(first))
+        said.opening().map(Shown::said)
     }
 }
 

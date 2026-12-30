@@ -265,7 +265,9 @@ fn a_comparison_is_behind_only_when_it_holds_a_commit_and_it_joins_what_each_mes
 fn the_head_of_main_is_the_oid_the_graph_named_or_nothing() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
-        let asking = MainHead::new(gh.directory.clone());
+        let asking = MainHead::new(gh.repository.clone(), gh.directory.clone());
+        let named = String::from("url=https://github.com/Studio-Terza/meta-dev");
+        assert!(gh.spoken(&asking).contains(&named));
         let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{HEAD}"}}}}}}}}}}"#);
         let absent = r#"{"data":{"repository":{"ref":null}}}"#;
         let head: Found = gh.heard(&asking, &found)?;
@@ -335,6 +337,7 @@ fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is
         );
         assert_eq!(gated(attempted)?, Some(String::from("mutants")));
         assert_eq!(gated(clean)?, None);
+        assert!(gh.heard(&asking, r#"[{"databaseId":4242,"attempt":0}]"#).is_err());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

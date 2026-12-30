@@ -86,8 +86,9 @@ impl Ground {
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalized();
+        let slug = root.called::<ProjectSlug>(Naming::Path).ok_or(Failure::Unreadable)?;
         Ok(Ground {
-            transcripts: home.below(&Ground::projects().join(ProjectSlug::from(&root).to_string())),
+            transcripts: home.below(&Ground::projects().join(slug.to_string())),
             workspace: Root::from(root),
             harness: harness.map(|given| home.below(given)),
             home,

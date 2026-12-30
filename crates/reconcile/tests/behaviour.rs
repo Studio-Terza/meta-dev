@@ -2,9 +2,10 @@ use std::num::{NonZeroU64, ParseIntError};
 use std::process::ExitCode;
 
 use file_ports::Location;
-use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Workflow};
+use gh_ports::{CommitSha, PullNumber, Repository, RunId, RunStatus as Status, Tried, Workflow};
 use git_ports::{Branch, Checkout, Tip};
-use newtype::{Count, Newtype};
+use json_ports::{Format, Json};
+use newtype::Newtype;
 use reconcile::{Attempt, Cause, Landed, Landings, Mergeable, Pull, Run, Runs, Step};
 use test_failure::{Drawn, Failed, Passed};
 use variant_ports::Enumerated;
@@ -28,7 +29,7 @@ struct Ran {
     head: Head,
     workflow: Workflow,
     status: Status,
-    tried: Count,
+    tried: Tried,
 }
 
 #[derive(Debug)]
@@ -48,11 +49,15 @@ impl Lane {
 
 impl Ran {
     fn first(head: Head, workflow: Workflow, status: Status) -> Ran {
-        Ran { lane: Lane::One, head, workflow, status, tried: Count::ONE }
+        Ran { lane: Lane::One, head, workflow, status, tried: Tried::FIRST }
+    }
+
+    fn second() -> Tried {
+        Json::read("2").into_iter().next().unwrap_or(Tried::FIRST)
     }
 
     fn rerun(self) -> Ran {
-        Ran { tried: Count::of([(); 2]), ..self }
+        Ran { tried: Ran::second(), ..self }
     }
 
     fn any() -> Drawn<Ran> {
@@ -61,7 +66,7 @@ impl Ran {
             Drawn::chosen(Head::VARIANTS.to_vec()),
             Drawn::chosen(Workflow::VARIANTS.to_vec()),
             Drawn::chosen(Status::VARIANTS.to_vec()),
-            Drawn::chosen(vec![Count::ONE, Count::of([(); 2])]),
+            Drawn::chosen(vec![Tried::FIRST, Ran::second()]),
         ))
         .mapped(|(lane, head, workflow, status, tried)| Ran { lane, head, workflow, status, tried })
     }

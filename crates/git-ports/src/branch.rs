@@ -1,7 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use grammar::Whole;
+use grammar::{Listing, Spelt, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::Parsed;
@@ -14,7 +14,6 @@ pub struct Branch(String);
 pub struct Unbranched;
 
 #[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
-#[logos(skip "\n")]
 enum Named {
     #[regex("[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+", |name| Branch(name.slice().to_owned()))]
     Branch(Branch),
@@ -25,6 +24,15 @@ impl FromStr for Branch {
 
     fn from_str(text: &str) -> Result<Branch, Unbranched> {
         Whole::of(text).map(|Named::Branch(branch)| branch).ok_or(Unbranched)
+    }
+}
+
+impl Listing for Branch {
+    type Item = Branch;
+    type Unread = Unbranched;
+
+    fn listed(printed: &str) -> Result<Vec<Branch>, Unbranched> {
+        Branch::lined(printed)
     }
 }
 

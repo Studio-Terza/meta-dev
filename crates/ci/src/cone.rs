@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code, Shown};
 use file_ports::{Location, Part};
-use github_ports::{Annotation, Level, Message, StepOutput};
+use github_ports::{Annotation, Level, Message, OutputValue, StepOutput};
 use grammar::{Spelt, Whole};
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json};
@@ -62,7 +62,7 @@ struct Row {
 
 #[derive(Logos, Foreign, Clone, Debug, PartialEq, Eq)]
 enum Cell {
-    #[regex("[^\t]*\t")]
+    #[regex("[^\t]+\t")]
     Count,
     #[regex("[^\t]+", |path| Location::from(path.slice()))]
     Path(Location),
@@ -174,7 +174,7 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
-        let value = reached.to_string().parse().map_err(Failure::Unassigned)?;
+        let value = OutputValue::showing(reached).map_err(Failure::Unassigned)?;
         let name = Cone::CRATES.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
@@ -266,8 +266,7 @@ impl Changed<'_> {
                     tested: self.tested.iter().cloned().collect(),
                     depended: self.depended.keys().cloned().collect(),
                 };
-                let shown = Json::Compact.written(&picked).map_err(Failure::Unserialized)?;
-                Ok(Message::new(shown.to_string()))
+                Ok(Message::said(&Json::Compact.written(&picked).map_err(Failure::Unserialized)?))
             }
         }
     }
@@ -392,7 +391,7 @@ impl Reached {
                         .map(|(name, ids)| (name.clone(), ids.iter().cloned().collect()))
                         .collect(),
                 };
-                Message::new(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?.to_string())
+                Message::said(&Json::Compact.written(&reaching).map_err(Failure::Unserialized)?)
             }
         };
         Ok(Annotation::new(Level::Notice, said))

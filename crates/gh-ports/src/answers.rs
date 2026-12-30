@@ -1,7 +1,7 @@
 use std::fmt;
 
 use cites::Cites;
-use git_ports::CommitSha;
+use git_ports::{Branch, CommitSha, Unbranched};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use store_derive::{Column, Spelled};
 
@@ -71,6 +71,12 @@ pub struct PullBody(String);
 
 #[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct HeadName(String);
+
+impl HeadName {
+    pub fn branch(&self) -> Result<Branch, Unbranched> {
+        self.0.parse()
+    }
+}
 
 impl PullBody {
     const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";

@@ -2,10 +2,11 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
 use std::process::ExitCode;
 use std::time::Duration;
 use std::{fmt, io};
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 
 use console_ports::{Argument, Shown, Variable, Variables};
 use design::{Built, Cli};
@@ -196,7 +197,7 @@ impl Turn {
 
 impl Home {
     fn heard(&self, step: &Step) -> Result<Text, Failed> {
-        let slug = ProjectSlug::from(&Location::from(HOME).join(WORKSPACE));
+        let Ok(slug) = format!("{HOME}/{WORKSPACE}").parse::<ProjectSlug>();
         let named = [
             ("HOME", OsString::from(HOME)),
             ("PWD", OsString::from(HOME)),
@@ -259,4 +260,21 @@ fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let home = Home { at: START.parse()? };
     let shown = Story::all()?.iter().map(|story| Ok(story.shown(&home)?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
+}
+
+#[test]
+fn a_workspace_whose_path_is_not_text_is_refused_before_anything_is_asked() -> Result<ExitCode, Failed> {
+    let environment: Variables =
+        [Variable::new(OsString::from("HOME"), OsString::from(HOME))].into_iter().collect::<Variables>();
+    let unread = OsString::from_vec(vec![b'/', 0xff]);
+    let spoken = [OsString::from("--workspace"), unread, OsString::from("reconcile")].map(Argument::new);
+    let recorder = Recorder::of(&[]);
+    let uttered = Cli::new(&environment, Built::from(None)).recorded(spoken.into_iter(), START.parse()?, &recorder);
+    let mut complained = Vec::new();
+    let code = uttered.answered().written(&mut io::sink(), &mut complained);
+    Passed::all([
+        Passed::equal(&code, &ExitCode::FAILURE),
+        Passed::equal(&String::from_utf8(complained)?, &String::from("the workspace path is not text\n")),
+        Passed::equal(&recorder.asked.into_inner(), &Vec::new()),
+    ])
 }

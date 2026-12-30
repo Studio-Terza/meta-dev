@@ -46,6 +46,7 @@ pub enum Naming {
     Whole,
     Stem,
     Extension,
+    Path,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +83,7 @@ impl Location {
             Naming::Whole => self.0.file_name(),
             Naming::Stem => self.0.file_stem(),
             Naming::Extension => self.0.extension(),
+            Naming::Path => Some(self.0.as_os_str()),
         };
         named.map(Location::new)
     }

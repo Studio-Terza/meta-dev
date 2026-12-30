@@ -14,6 +14,9 @@ pub struct Hex<const COUNT: usize>([u8; COUNT]);
 #[serde(transparent)]
 pub struct Digested(Hex<32>);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp(i32);
+
 impl Provenance for Digested {
     type Origin = Ours;
 }
@@ -23,11 +26,30 @@ impl Digested {
     pub fn of(bytes: &[u8]) -> Digested {
         Digested(Hex(Sha256::digest(bytes).into()))
     }
+}
+
+impl Stamp {
+    #[must_use]
+    pub fn of(schema: &str) -> Stamp {
+        let [first, second, third, fourth, ..] = Digested::of(schema.as_bytes()).0.0;
+        Stamp(i32::from_be_bytes([first, second, third, fourth]))
+    }
 
     #[must_use]
-    pub fn number(self) -> i32 {
-        let [first, second, third, fourth, ..] = self.0.0;
-        i32::from_be_bytes([first, second, third, fourth])
+    pub fn stored(number: i32) -> Stamp {
+        Stamp(number)
+    }
+}
+
+impl fmt::Display for Stamp {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, formatter)
+    }
+}
+
+impl fmt::LowerHex for Stamp {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::LowerHex::fmt(&self.0, formatter)
     }
 }
 

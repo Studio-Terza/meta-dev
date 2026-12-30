@@ -299,9 +299,8 @@ impl Runs {
 
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
-        let cwd = Location::from(row.place.to_string());
-        let read = Act::read(&row.target.to_string(), Reach::Compound);
-        let acts = read.ignoring(Ignored::Unclassed).unwrap_or_default();
+        let cwd = Location::from(&row.place);
+        let acts = row.target.acts(Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
         acts.into_iter()
             .filter_map(|act| {
                 let Act::Branched { directory, branch } = act else { return None };

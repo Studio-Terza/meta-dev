@@ -1,5 +1,7 @@
 mod stored;
 
+use file_ports::Location;
+use grammar::{Grammar, Spelt};
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use store_derive::{Column, Spelled};
@@ -101,6 +103,19 @@ pub struct Opening {
 pub enum Step {
     Opened(Opening),
     Called(Call),
+}
+
+impl ToolName {
+    #[must_use]
+    pub fn read<Held: Grammar>(&self) -> Option<Held> {
+        Held::spelled(&self.0)
+    }
+}
+
+impl From<&WorkingDirectory> for Location {
+    fn from(place: &WorkingDirectory) -> Location {
+        Location::from(place.0.as_str())
+    }
 }
 
 impl Call {

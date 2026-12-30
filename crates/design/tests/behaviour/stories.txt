@@ -142,7 +142,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -157,7 +157,7 @@ $ reconcile --dry-run <
 Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -179,7 +179,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -200,7 +200,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -222,7 +222,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -232,7 +232,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -244,7 +244,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -262,7 +262,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -276,7 +276,7 @@ Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -304,7 +304,7 @@ Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -319,7 +319,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -372,7 +372,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1533,7 +1533,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1577,6 +1577,26 @@ missed = [{ net-lines = { detail = { project = "bars", detail = 2 }, measured = 
 unlock placed/queue.toml
 unlock work/.meta/reconcile.lock
 
+## a wet reconcile merges no green pull whose files gh numbers below zero, since its bars cannot be measured
+$ reconcile < 
+{"merge":{"pull":2,"head":"2222222222222222222222222222222222222222","carried":"barred"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
+read work/.meta/local.toml
+read placed/queue.toml
+lock work/.meta/reconcile.lock
++60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
++10 design version in work
++60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
++60 git worktree list --porcelain in work/main
++60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
++60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
++60 gh pr view 2 --repo Studio-Terza/meta-dev --json headRefOid,body,files in work/main
++60 gh pr checks 2 --repo Studio-Terza/meta-dev --json name,bucket,link in work/main
++60 gh pr diff 2 --repo Studio-Terza/meta-dev in work/main
++120 git fetch origin main in work/main
+unlock work/.meta/reconcile.lock
+
 ## a wet reconcile measures churn before each merge, replaying architecture D6 on 2026-12-08: a pull is churn when a line it changes was last changed by a commit citing the same open detail, the queue records each churn pull on that detail, and the second escalates an architecture discussion that holds no merge
 $ reconcile < 
 {"merge":{"pull":831,"head":"3131313131313131313131313131313131313131","carried":"done"}}
@@ -1585,7 +1605,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1607,7 +1627,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1640,7 +1660,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1825,7 +1845,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1840,7 +1860,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1852,7 +1872,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1864,7 +1884,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1876,7 +1896,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -1982,7 +2002,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2000,7 +2020,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2014,7 +2034,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2029,7 +2049,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2046,7 +2066,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2280,7 +2300,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2300,7 +2320,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2316,7 +2336,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2417,7 +2437,7 @@ Ok(Released) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2629,7 +2649,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2640,7 +2660,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
@@ -2852,7 +2872,7 @@ fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pul
 
 ## recall runs the production search on every twentieth held-out stop from the second, strictly after the cutoff, over the owner words said strictly before each stop and the tree already planted in the workspace, and records the gold its shards kept and the passages it injected, against the brute-force injection
 $ recall < 
-search = "cfa0e61d48111b51099f63d5039540bc69dc798e3abb9e0568269457978c0c72"
+search = "7744912d0280ebc96023434a9949c8ed497a4d67c6d9f7fe57782d7183681099"
 cases = 1
 injected = 1
 bearing = 1
@@ -3086,10 +3106,10 @@ $ recall --check <
 Err("the recall record does not read as its typed TOML: TOML parse error at line 1, column 10\n  |\n1 | search = \"00\"\n  |          ^^^^\nInvalid string length\n") ExitCode(unix_exit_status(1)) "the recall record does not read as its typed TOML: TOML parse error at line 1, column 10\n  |\n1 | search = \"00\"\n  |          ^^^^\nInvalid string length\n\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to cfa0e61d48111b51099f63d5039540bc69dc798e3abb9e0568269457978c0c72; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to cfa0e61d48111b51099f63d5039540bc69dc798e3abb9e0568269457978c0c72; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to 7744912d0280ebc96023434a9949c8ed497a4d67c6d9f7fe57782d7183681099; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to 7744912d0280ebc96023434a9949c8ed497a4d67c6d9f7fe57782d7183681099; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 $ recall --check < 
-Err("the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to cfa0e61d48111b51099f63d5039540bc69dc798e3abb9e0568269457978c0c72; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to cfa0e61d48111b51099f63d5039540bc69dc798e3abb9e0568269457978c0c72; run design recall on the held-out slice and commit its record\n"
+Err("the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to 7744912d0280ebc96023434a9949c8ed497a4d67c6d9f7fe57782d7183681099; run design recall on the held-out slice and commit its record") ExitCode(unix_exit_status(1)) "the recall record measured search 39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196, but the search now digests to 7744912d0280ebc96023434a9949c8ed497a4d67c6d9f7fe57782d7183681099; run design recall on the held-out slice and commit its record\n"
 read work/crates/design/recall.toml
 
 ## a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged
@@ -3100,7 +3120,7 @@ read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -F owner={owner} -F name={repo} -f ref=refs/heads/main -f query=query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{oid}}}} in work/main
++60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
 +10 design version in work
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main

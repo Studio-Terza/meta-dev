@@ -32,5 +32,6 @@ invariants::ignored! {
         Unblamed => "a merging pull's diff, a blame of one of its hunks or a blamed commit's message that cannot be read measures those lines as no churn; churn blocks nothing, so the merge goes on",
         Unclassed => "a tool, program or verb the ledger does not name falls to its default activity: an unnamed tool coordinates, an unnamed program reads",
         Unnested => "a session the lead spawned no agent in has no subagents folder, so the ledger reads none for it",
+        Unfronted => "a memory file whose front matter does not read is listed by its file name alone and cites no message",
     }
 }

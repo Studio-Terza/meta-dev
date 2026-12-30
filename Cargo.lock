@@ -733,8 +733,6 @@ dependencies = [
  "machine-derive",
  "newtype",
  "newtype-derive",
- "serde",
- "thiserror",
  "timer-ports",
 ]
 
@@ -1162,6 +1160,7 @@ dependencies = [
  "file-ports",
  "gh-ports",
  "git-ports",
+ "json-ports",
  "newtype",
  "proptest",
  "strum",

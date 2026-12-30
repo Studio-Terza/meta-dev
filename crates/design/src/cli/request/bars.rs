@@ -8,7 +8,7 @@ use toml_ports::Toml;
 use super::ignored::Ignored;
 use super::local::Local;
 use super::queue::Detail;
-use super::spec::{Delta, Missed, Spec};
+use super::spec::{Delta, Lines, Missed, Spec};
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Viewed {
@@ -19,8 +19,8 @@ pub struct Viewed {
 #[derive(Debug, serde::Deserialize)]
 struct Changed {
     path: Location,
-    additions: Delta,
-    deletions: Delta,
+    additions: Lines,
+    deletions: Lines,
 }
 
 #[derive(Debug)]

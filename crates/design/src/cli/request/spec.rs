@@ -108,9 +108,13 @@ pub(crate) enum Bar {
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Delta(i64);
 
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub(crate) struct Lines(u32);
+
 impl Delta {
-    pub fn net(added: impl Iterator<Item = Delta>, deleted: impl Iterator<Item = Delta>) -> Delta {
-        Delta(added.map(|lines| lines.0).sum::<i64>().saturating_sub(deleted.map(|lines| lines.0).sum()))
+    pub fn net(added: impl Iterator<Item = Lines>, deleted: impl Iterator<Item = Lines>) -> Delta {
+        let gained: i64 = added.map(|lines| i64::from(lines.0)).sum();
+        Delta(gained - deleted.map(|lines| i64::from(lines.0)).sum::<i64>())
     }
 }
 
