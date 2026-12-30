@@ -1,3 +1,4 @@
+use file_ports::Line;
 use json_ports::{Decode, Encode, Format};
 use toml::Spanned;
 
@@ -30,7 +31,7 @@ impl Toml {
     }
 
     #[must_use]
-    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> usize {
-        text.get(..placed.span().start).map_or(0, |before| before.matches('\n').count()) + 1
+    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> Line {
+        text.get(..placed.span().start).map_or(Line::FIRST, Line::after)
     }
 }

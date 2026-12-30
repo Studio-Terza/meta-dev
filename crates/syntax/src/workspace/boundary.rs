@@ -3,7 +3,7 @@ mod manifest;
 
 use std::sync::Arc;
 
-use file_ports::{Location, Text};
+use file_ports::{Line, Location, Text};
 use invariants::Ignoring;
 use toml_ports::Toml;
 
@@ -24,7 +24,7 @@ pub(crate) struct Listed {
 struct Entry {
     given: Option<Location>,
     located: Vec<Location>,
-    open: Option<usize>,
+    open: Option<Line>,
 }
 
 impl Listed {
@@ -70,7 +70,7 @@ impl Section {
         let missing = built.into_iter().filter(|root| !declared.contains(&&root.path)).map(|root| {
             let inside = root.path.strip_prefix(read.directory).ignoring(Ignored::Outside);
             let file = inside.as_ref().unwrap_or(&root.path).display().to_string();
-            Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
+            Feature { name: format!("{file} is built with no {shown} section"), line: Line::FIRST }
         });
         let open = entries
             .iter()

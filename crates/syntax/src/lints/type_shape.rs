@@ -1,6 +1,8 @@
+use file_ports::Line;
 use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{
@@ -34,7 +36,7 @@ enum Leaves {
     Wrapped,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "kebab-case")]
 enum Position {
     Field,
@@ -100,7 +102,7 @@ impl Hooks for Shapes {
     const READS: &'static [Node] = &[Node::Tuple, Node::TypePath];
 
     fn tuple(&mut self, tuple: Tuple<'_>) -> Descent {
-        self.found.joining(Vec::from_iter((tuple.width() > 0).then_some(Shape::TUPLE)));
+        self.found.joining(Vec::from_iter(tuple.first().map(|_held| Shape::TUPLE)));
         Descent::Into
     }
 
@@ -123,14 +125,11 @@ impl TypeShape {
     const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
     const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 2] = ["Newtype", "Spelled"];
-    fn take(&mut self, line: usize, shapes: Shapes) {
+    fn take(&mut self, line: Line, shapes: Shapes) {
         self.found.joining(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
         let checked = shapes.primitives.into_iter().filter(|position| *position != Position::TraitSignature);
         let refused = checked.filter(|_position| self.claim.is_none());
-        let leaves = refused.map(|position| {
-            let named: &'static str = position.into();
-            Found::at(line, format_args!("primitive leaf in {named}"), Shapes::FIX)
-        });
+        let leaves = refused.map(|position| Found::at(line, format_args!("primitive leaf in {position}"), Shapes::FIX));
         self.found.joining(leaves.collect());
     }
 
@@ -212,7 +211,7 @@ impl Hooks for TypeShape {
 }
 
 impl<'file> Lint<'file> for TypeShape {
-    const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
+    const HEADLINE: Headline = Headline::TypeShape;
 
     fn new(source: &'file Source) -> TypeShape {
         TypeShape { found: Vec::new(), implementing: Vec::new(), claim: source.claimed() }

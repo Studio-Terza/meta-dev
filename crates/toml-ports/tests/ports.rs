@@ -1,3 +1,4 @@
+use file_ports::Line;
 use json_derive::Ours;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
@@ -29,9 +30,9 @@ struct Held {
 #[derive(Debug, PartialEq, Eq)]
 struct Reading {
     name: Said,
-    named: usize,
+    named: Line,
     word: Said,
-    worded: usize,
+    worded: Line,
 }
 
 impl Notice {
@@ -73,9 +74,9 @@ fn a_placed_value_keeps_what_it_read_and_the_line_of_the_text_it_was_read_from()
     let placed = read.as_ref().map(Reading::of).map_err(ToString::to_string);
     let said = Reading {
         name: Said::new(String::from("a line")),
-        named: 1,
+        named: Line::from(1),
         word: Said::new(String::from("spoken")),
-        worded: 4,
+        worded: Line::from(4),
     };
     assert_eq!(placed, Ok(said));
 }

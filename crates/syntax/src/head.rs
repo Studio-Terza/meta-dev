@@ -1,3 +1,5 @@
+use file_ports::Line;
+
 use crate::finding::Found;
 use crate::gate::Gate;
 use crate::model::{Attribute, Attributes, Token, Visibility};
@@ -67,7 +69,7 @@ impl Hidden {
         hidden.map(|_| Hidden::DocHidden)
     }
 
-    fn found(self, line: usize) -> Found {
+    fn found(self, line: Line) -> Found {
         match self {
             Hidden::GatedOnTest => {
                 Found::at(line, "visible item gated on test", "remove the gate and test through the real public API")

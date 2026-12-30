@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
+use file_ports::Line;
 use pipeline::Measure;
 
 use crate::finding::Found;
@@ -8,7 +9,7 @@ use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::style;
 use crate::model::{
     Assign, Binary, Block, Constant, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro, Mutability,
-    Name, PatternKind,
+    Name, PatternKind, Word,
 };
 
 #[derive(Debug, Default)]
@@ -19,8 +20,8 @@ pub(crate) struct ExpressionFlow {
 
 #[derive(Debug, Default)]
 struct Locals {
-    declared: BTreeMap<String, usize>,
-    touched: BTreeSet<String>,
+    declared: BTreeMap<Word, Line>,
+    touched: BTreeSet<Word>,
 }
 
 impl ExpressionFlow {
@@ -29,7 +30,7 @@ impl ExpressionFlow {
     const FOR_FIX: &'static str = "drive the iterator with combinators";
     const ASSIGN_FIX: &'static str = "build the value in one expression or give its type an updater method";
 
-    fn touched(&mut self, name: Option<String>) {
+    fn touched(&mut self, name: Option<Word>) {
         let scope = self.scopes.last_mut();
         scope.zip(name).map_or_default(|(locals, ident)| {
             locals.touched.joining(BTreeSet::from([ident]));
@@ -47,13 +48,13 @@ impl ExpressionFlow {
         }
     }
 
-    fn written_to(invocation: Macro<'_>) -> Option<String> {
+    fn written_to(invocation: Macro<'_>) -> Option<Word> {
         let writing = ExpressionFlow::WRITING_MACROS
             .iter()
             .find(|name| invocation.path().single().is_some_and(|single| single == *name));
         writing.and_then(|_| {
             invocation.arguments(|arguments| {
-                arguments.first().copied().and_then(ExpressionFlow::assigned_local).map(Name::text)
+                arguments.first().copied().and_then(ExpressionFlow::assigned_local).map(Name::word)
             })
         })
     }
@@ -164,7 +165,7 @@ impl Hooks for ExpressionFlow {
         let open = self.scopes.pop();
         let grown = open.map(|locals| match declared {
             Some(name) => {
-                let named = locals.declared.into_iter().chain([(name.text(), line)]).collect();
+                let named = locals.declared.into_iter().chain([(name.word(), line)]).collect();
                 Locals { declared: named, ..locals }
             }
             None => locals,
@@ -182,9 +183,9 @@ impl Hooks for ExpressionFlow {
                 .and_then(|borrowed| ExpressionFlow::assigned_local(borrowed.expr())),
             _ => None,
         };
-        self.touched(touched.map(Name::text));
+        self.touched(touched.map(Name::word));
         Descent::Into
     }
 }
 
-style!(ExpressionFlow, "control flow is an expression; every branch yields the value the function returns");
+style!(ExpressionFlow);

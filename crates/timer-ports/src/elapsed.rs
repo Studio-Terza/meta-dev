@@ -2,6 +2,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 use chrono::{OutOfRangeError, TimeDelta};
+use json_ports::{Ours, Provenance};
+use serde::{Serialize, Serializer};
 
 pipeline::measured! {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -19,13 +21,18 @@ impl Elapsed {
         self.0.as_secs_f64()
     }
 
-    #[must_use]
-    pub fn micros(self) -> u128 {
-        self.0.as_micros()
-    }
-
     pub fn awaited<Sent>(self, sending: &Receiver<Sent>) -> Result<Sent, RecvTimeoutError> {
         sending.recv_timeout(self.0)
+    }
+}
+
+impl Provenance for Elapsed {
+    type Origin = Ours;
+}
+
+impl Serialize for Elapsed {
+    fn serialize<Written: Serializer>(&self, written: Written) -> Result<Written::Ok, Written::Error> {
+        written.serialize_u128(self.0.as_micros())
     }
 }
 

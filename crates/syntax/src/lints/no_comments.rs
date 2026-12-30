@@ -1,14 +1,15 @@
 use crate::finding::Findings;
+use crate::headline::Headline;
 use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::File;
-use crate::source::Source;
+use crate::source::{Lexed, Source};
 
 #[derive(Debug)]
 pub(crate) struct NoComments;
 
 impl NoComments {
-    const FIX: &'static str = "delete it and say the same in the names of the code";
+    pub(crate) const FIX: &'static str = "delete it and say the same in the names of the code";
 }
 
 impl Hooks for NoComments {
@@ -20,7 +21,7 @@ impl Hooks for NoComments {
 }
 
 impl<'file> Lint<'file> for NoComments {
-    const HEADLINE: &'static str = "comments are not allowed in this repository";
+    const HEADLINE: Headline = Headline::NoComments;
 
     fn new(_: &'file Source) -> NoComments {
         NoComments
@@ -31,6 +32,6 @@ impl<'file> Telling<'file> for NoComments {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        source.findings(NoComments::HEADLINE, source.lexed().filter_map(|token| token.comment(NoComments::FIX)))
+        source.findings(NoComments::HEADLINE, source.lexed().filter_map(Lexed::comment))
     }
 }

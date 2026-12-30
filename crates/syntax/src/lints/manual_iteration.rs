@@ -124,4 +124,4 @@ impl Counting {
     }
 }
 
-style!(ManualIteration, "iterators are driven by combinators, not by hand");
+style!(ManualIteration);

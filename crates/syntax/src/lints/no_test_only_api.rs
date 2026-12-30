@@ -1,8 +1,10 @@
+use file_ports::Line;
 use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
 use crate::head::{Head, Hidden};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Field, Impl, Item, Macro, Module, Name, Stream, Token};
@@ -20,14 +22,6 @@ impl NoTestOnlyApi<'_> {
     const CONDITIONS: [&'static str; 2] = ["cfg", "cfg_attr"];
     const FEATURE: &'static str = "feature";
     const FEATURE_FIX: &'static str = "remove the feature and test through the API every build has";
-
-    fn testing(feature: &str) -> Option<String> {
-        let letters: Vec<char> = feature.chars().collect();
-        letters.chunk_by(|left, right| left.is_alphanumeric() == right.is_alphanumeric()).find_map(|word| {
-            let spelled: String = word.iter().collect();
-            NoTestOnlyApi::TEST_WORDS.contains(&spelled.as_str()).then_some(spelled)
-        })
-    }
 
     fn features(tokens: Option<Stream>) -> Vec<Found> {
         let levels = tokens.map_or_default(|stream| stream.levels());
@@ -50,9 +44,12 @@ impl NoTestOnlyApi<'_> {
         }
     }
 
-    pub(crate) fn feature(line: usize, name: &str) -> Option<Found> {
-        let word = NoTestOnlyApi::testing(name);
-        word.map(|_word| Found::at(line, format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX))
+    pub(crate) fn feature(line: Line, name: &str) -> Option<Found> {
+        let letters: Vec<char> = name.chars().collect();
+        let mut words = letters.chunk_by(|left, right| left.is_alphanumeric() == right.is_alphanumeric());
+        let testing = |word: &[char]| NoTestOnlyApi::TEST_WORDS.contains(&word.iter().collect::<String>().as_str());
+        let tested = words.any(testing);
+        tested.then(|| Found::at(line, format_args!("test feature {name}"), NoTestOnlyApi::FEATURE_FIX))
     }
 
     fn shown(&self) -> Option<Place> {
@@ -111,7 +108,7 @@ impl Hooks for NoTestOnlyApi<'_> {
 }
 
 impl<'file> Lint<'file> for NoTestOnlyApi<'file> {
-    const HEADLINE: &'static str = "shipped code has no test-only API";
+    const HEADLINE: Headline = Headline::NoTestOnlyApi;
 
     fn new(source: &'file Source) -> NoTestOnlyApi<'file> {
         NoTestOnlyApi { source, found: Vec::new(), gates: Vec::new() }

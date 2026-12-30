@@ -20,8 +20,8 @@ impl Hooks for NamedLifetimes {
 
     fn lifetime(&mut self, parameter: Lifetime<'_>) -> Descent {
         let name = parameter.name();
-        let short = name.text().chars().count() < NamedLifetimes::SHORTEST;
-        let found = short.then(|| Found::at(name.line(), format_args!("'{}", name.text()), NamedLifetimes::FIX));
+        let short = name.to_string().chars().count() < NamedLifetimes::SHORTEST;
+        let found = short.then(|| Found::at(name.line(), format_args!("'{name}"), NamedLifetimes::FIX));
         self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
@@ -31,4 +31,4 @@ impl Hooks for NamedLifetimes {
     }
 }
 
-style!(NamedLifetimes, "lifetimes are named with a word, never a letter");
+style!(NamedLifetimes);

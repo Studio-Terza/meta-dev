@@ -13,7 +13,7 @@ use crate::lint::{Fact, Lint, Telling};
 use crate::lints::{
     BareOutcomes, BareValues, DerivedTables, DerivesOnly, ExpressionFlow, HandMeasures, HiddenTypes, ManualIteration,
     NamedLifetimes, NoComments, NoDyn, NoFreeFns, NoTestOnlyApi, PrivateFields, ProcessStarters, PublicApiTests,
-    TargetOptouts, TestPaths, TypeShape, VecOutParams,
+    TestPaths, TypeShape, VecOutParams,
 };
 use crate::model::Invoked;
 use crate::source::Source;
@@ -23,8 +23,11 @@ use crate::workspace::Package;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Awake,
-    PausedAt(usize),
+    PausedAt(Depth),
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Depth(usize);
 
 #[derive(Debug)]
 pub(crate) struct Pausable<Lint> {
@@ -35,7 +38,13 @@ pub(crate) struct Pausable<Lint> {
 #[derive(Debug)]
 pub(crate) struct Walker<'file> {
     lineup: Lineup<'file>,
-    depth: usize,
+    depth: Depth,
+}
+
+impl Depth {
+    fn deeper(self) -> Depth {
+        Depth(self.0 + 1)
+    }
 }
 
 impl<Walked: Hooks> Pausable<Walked> {
@@ -50,7 +59,7 @@ impl<Walked: Hooks> Pausable<Walked> {
         }
     }
 
-    fn entered(&mut self, depth: usize, hook: impl FnOnce(&mut Walked) -> Descent) {
+    fn entered(&mut self, depth: Depth, hook: impl FnOnce(&mut Walked) -> Descent) {
         let over = match self.state {
             State::Awake => Some(hook(&mut self.lint)).filter(|descent| *descent == Descent::Over),
             State::PausedAt(_at) => None,
@@ -58,14 +67,14 @@ impl<Walked: Hooks> Pausable<Walked> {
         self.state = over.map_or(self.state, |_| State::PausedAt(depth));
     }
 
-    fn left(&mut self, depth: usize, hook: impl FnOnce(&mut Walked)) {
+    fn left(&mut self, depth: Depth, hook: impl FnOnce(&mut Walked)) {
         match self.state {
             State::Awake => hook(&mut self.lint),
             State::PausedAt(_at) => self.woke(depth),
         }
     }
 
-    fn woke(&mut self, depth: usize) {
+    fn woke(&mut self, depth: Depth) {
         let paused = match self.state {
             State::Awake => None,
             State::PausedAt(at) => Some(at),
@@ -81,7 +90,7 @@ impl<Walked: Hooks> Pausable<Walked> {
         }
     }
 
-    fn held(&mut self, depth: usize, wanted: Option<Expanded>) {
+    fn held(&mut self, depth: Depth, wanted: Option<Expanded>) {
         self.state = match (wanted, self.state) {
             (None, State::Awake) => State::PausedAt(depth),
             (Some(_), _) | (None, State::PausedAt(_)) => self.state,
@@ -91,18 +100,14 @@ impl<Walked: Hooks> Pausable<Walked> {
 
 impl<'file> Walker<'file> {
     pub(crate) fn walked(source: &'file Source, file: &syn::File) -> Lineup<'file> {
-        let mut walker = Walker { lineup: Lineup::admitted(source), depth: 0 };
+        let mut walker = Walker { lineup: Lineup::admitted(source), depth: Depth::default() };
         walker.visit_file(file);
         walker.lineup
     }
 
-    pub(crate) fn headlines() -> Vec<&'static str> {
-        Lineup::headlines().into_iter().chain([TargetOptouts::HEADLINE]).collect()
-    }
-
-    fn deeper(&mut self, walk: impl FnOnce(&mut Self, usize)) {
+    fn deeper(&mut self, walk: impl FnOnce(&mut Self, Depth)) {
         let outer = self.depth;
-        self.depth = outer + 1;
+        self.depth = outer.deeper();
         walk(self, self.depth);
         self.depth = outer;
     }
@@ -165,10 +170,6 @@ macro_rules! lineup {
                 })
             }
 
-            fn headlines() -> Vec<&'static str> {
-                vec![$(<$kind as Lint<$life>>::HEADLINE,)*]
-            }
-
             fn descending(&self) -> Descent {
                 let wanted = [$(self.$lint.descending(),)*];
                 wanted.into_iter().find(|descent| *descent == Descent::Into).unwrap_or(Descent::Over)
@@ -180,11 +181,11 @@ macro_rules! lineup {
                 }
             }
 
-            fn held(&mut self, depth: usize, chosen: Chosen, phase: Phase) {
+            fn held(&mut self, depth: Depth, chosen: Chosen, phase: Phase) {
                 $(self.$lint.held(depth, chosen.$lint.and_then(|choice| phase.admitted(choice)));)*
             }
 
-            fn released(&mut self, depth: usize) {
+            fn released(&mut self, depth: Depth) {
                 $(self.$lint.woke(depth);)*
             }
         }
@@ -280,7 +281,7 @@ nodes!(walker {
         hidden_types: HiddenTypes => Findings,
         no_test_only_api: NoTestOnlyApi<'file> => Findings,
         hand_measures: HandMeasures<'file> => Findings,
-        test_paths: TestPaths => Findings,
+        test_paths: TestPaths<'file> => Findings,
         test_budget: TestBudget => Budget,
         public_api_tests: PublicApiTests<'file> => Findings,
         bare_outcomes: BareOutcomes => Findings,

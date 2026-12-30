@@ -3,6 +3,7 @@ use std::iter;
 use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Function, Held, Impl, Segment, Signature, Type, TypePath};
@@ -54,15 +55,13 @@ impl Shape {
 
     fn read(last: Segment<'_>) -> Read<'_> {
         let first = last.types().next();
-        let unit = first.filter(|argument| argument.tuple().is_some_and(|tuple| tuple.width() == 0));
+        let unit = first.filter(|argument| argument.tuple().is_some_and(|tuple| tuple.first().is_none()));
         let wrapping = Some(last.name()).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
         Read { unit, nested: wrapping.and(first).and_then(Type::last) }
     }
 }
 
 impl BareOutcomes {
-    pub(crate) const HEADLINE: &'static str =
-        "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>";
     pub(crate) const WITNESS: &'static str =
         "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
     const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
@@ -70,10 +69,8 @@ impl BareOutcomes {
     fn shaped(signature: Signature<'_>) -> Option<Found> {
         let name = signature.name();
         match Shape::of(signature.output()) {
-            Shape::Flag => Some(Found::at(name.line(), format_args!("fn {} -> bool", name.text()), BareOutcomes::FIX)),
-            Shape::Unit => {
-                Some(Found::at(name.line(), format_args!("fn {} -> Result<(), _>", name.text()), BareOutcomes::FIX))
-            }
+            Shape::Flag => Some(Found::at(name.line(), format_args!("fn {name} -> bool"), BareOutcomes::FIX)),
+            Shape::Unit => Some(Found::at(name.line(), format_args!("fn {name} -> Result<(), _>"), BareOutcomes::FIX)),
             Shape::Valued => None,
         }
     }
@@ -106,7 +103,7 @@ impl Hooks for BareOutcomes {
 }
 
 impl<'file> Lint<'file> for BareOutcomes {
-    const HEADLINE: &'static str = BareOutcomes::HEADLINE;
+    const HEADLINE: Headline = Headline::BareOutcomes;
 
     fn new(_: &'file Source) -> BareOutcomes {
         BareOutcomes::default()

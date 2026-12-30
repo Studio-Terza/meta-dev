@@ -1,6 +1,7 @@
 use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::lints::BareOutcomes;
@@ -69,11 +70,11 @@ impl Bare {
     fn found(self, name: Name<'_>) -> Found {
         match self {
             Bare::Forged => {
-                let said = format_args!("ExitCode::{} written in a test", name.text());
+                let said = format_args!("ExitCode::{name} written in a test");
                 Found::at(name.line(), said, BareValues::FORGED)
             }
             Bare::Witness => {
-                let said = format_args!("{}(()) builds an Option<()>", name.text());
+                let said = format_args!("{name}(()) builds an Option<()>");
                 Found::at(name.line(), said, BareOutcomes::WITNESS)
             }
         }
@@ -136,7 +137,7 @@ impl Hooks for BareValues<'_> {
 }
 
 impl<'file> Lint<'file> for BareValues<'file> {
-    const HEADLINE: &'static str = BareOutcomes::HEADLINE;
+    const HEADLINE: Headline = Headline::BareOutcomes;
 
     fn new(source: &'file Source) -> BareValues<'file> {
         BareValues { source, found: Vec::new() }

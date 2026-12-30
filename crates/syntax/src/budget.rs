@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
-use pipeline::{Limit, Verdict};
+use file_ports::Line;
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
+use crate::lines::Lines;
 use crate::lint::{Fact, Lint, Telling};
 use crate::model::{Macro, Module};
 use crate::source::{Place, Source};
@@ -13,36 +16,28 @@ use crate::workspace::Package;
 pipeline::measured! {
     #[derive(Clone, Copy, Debug)]
     pub(crate) struct Budget {
-        lines: usize,
-        test_lines: usize,
+        lines: Lines,
+        test_lines: Lines,
     }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct TestBudget {
-    test_lines: usize,
+    test_lines: Lines,
 }
 
 impl Budget {
-    const PERCENT_OF_LINES: usize = 18;
-    const WHOLE: usize = 100;
     const FIX: &'static str = "cut test lines or test through fewer, table-driven cases";
-    const LINE: usize = 1;
-
-    fn exceeded(self) -> Option<Budget> {
-        let limit = Limit::at(self.lines * Budget::PERCENT_OF_LINES);
-        (limit.judged(&(self.test_lines * Budget::WHOLE)) == Verdict::Over).then_some(self)
-    }
 }
 
 impl Fact for Budget {
     fn findings(self, packages: &[Arc<Package>]) -> Findings {
-        let placed = packages.first().zip(self.exceeded());
-        placed.map_or_default(|(package, exceeded)| {
-            let Budget { lines, test_lines } = exceeded;
+        let Budget { lines, test_lines } = self;
+        let placed = packages.first().zip(test_lines.crowding(lines));
+        placed.map_or_default(|(package, crowding)| {
             let said =
-                format_args!("{test_lines} of {lines} lines are tests, at most {}% may be", Budget::PERCENT_OF_LINES);
-            package.found(TestBudget::HEADLINE, [Found::at(Budget::LINE, said, Budget::FIX)])
+                format_args!("{crowding} of {lines} lines are tests, at most {}% may be", Lines::PERCENT_OF_TESTS);
+            package.found(TestBudget::HEADLINE, [Found::at(Line::FIRST, said, Budget::FIX)])
         })
     }
 }
@@ -53,7 +48,7 @@ impl Hooks for TestBudget {
     fn module(&mut self, module: Module<'_>) -> Descent {
         let skipped = module.attributes().gate().only(Gate::Skipped);
         skipped.map_or(Descent::Into, |_skipped| {
-            self.test_lines += module.lines();
+            self.test_lines.joining(module.lines());
             Descent::Over
         })
     }
@@ -64,7 +59,7 @@ impl Hooks for TestBudget {
 }
 
 impl<'file> Lint<'file> for TestBudget {
-    const HEADLINE: &'static str = "test budget";
+    const HEADLINE: Headline = Headline::TestBudget;
 
     fn new(_: &'file Source) -> TestBudget {
         TestBudget::default()

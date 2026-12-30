@@ -2,7 +2,7 @@ mod boundary;
 
 use std::sync::Arc;
 
-use file_ports::{Location, Naming, Part};
+use file_ports::{Line, Location, Naming, Part};
 use invariants::Ignoring;
 use pipeline::Measure;
 use variant_ports::Enumerated;
@@ -10,9 +10,9 @@ use variant_ports::Enumerated;
 pub(crate) use boundary::Listed;
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::ignored::Ignored;
 use crate::judged::Judged;
-use crate::lint::Lint;
 use crate::lints::{NoTestOnlyApi, TargetOptouts};
 use crate::reading::{Module, Reader};
 use crate::source::Ported;
@@ -31,7 +31,7 @@ pub(crate) enum CrateKind {
 #[derive(Debug)]
 struct Feature {
     name: String,
-    line: usize,
+    line: Line,
 }
 
 #[derive(strum::VariantArray, strum::IntoStaticStr, Clone, Copy, Debug)]
@@ -130,19 +130,32 @@ impl Package {
         }
     }
 
-    pub(crate) fn depth(&self, real: &Location) -> usize {
-        let inside = real.strip_prefix(&self.directory).ignoring(Ignored::Outside);
-        inside.map_or(0, |path| path.components().count().saturating_sub(1))
+    pub(crate) fn housing(&self, path: &Location) -> Option<&Package> {
+        self.reaching(&self.directory.join(path.clone()))
     }
 
-    pub(crate) fn found(&self, headline: &'static str, found: impl IntoIterator<Item = Found>) -> Findings {
+    pub(crate) fn reaching(&self, path: &Location) -> Option<&Package> {
+        let inside = path.strip_prefix(&self.directory).ignoring(Ignored::Outside)?;
+        let mut depths = inside.components().scan(Some(0_usize), |depth, step| {
+            *depth = depth.and_then(|at| match step {
+                Part::Up => at.checked_sub(1),
+                Part::Named(_) => at.checked_add(1),
+                Part::Current => Some(at),
+                Part::Root => None,
+            });
+            Some(*depth)
+        });
+        depths.all(|depth| depth.is_some()).then_some(self)
+    }
+
+    pub(crate) fn found(&self, headline: Headline, found: impl IntoIterator<Item = Found>) -> Findings {
         Findings::found(headline, &self.manifest, found)
     }
 
     pub(crate) fn audited(&self) -> Findings {
         let tested = self.features.iter().filter_map(|feature| NoTestOnlyApi::feature(feature.line, &feature.name));
         let open = self.unopted.iter().map(|target| Found::at(target.line, &target.name, TargetOptouts::FIX));
-        self.found(NoTestOnlyApi::HEADLINE, tested).joined(self.found(TargetOptouts::HEADLINE, open))
+        self.found(Headline::NoTestOnlyApi, tested).joined(self.found(Headline::TargetOptouts, open))
     }
 }
 

@@ -6,6 +6,7 @@ use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::Named;
 use crate::finding::Findings;
+use crate::headline::Headline;
 use crate::tree::{Presence, Site, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -30,9 +31,6 @@ struct Said(String);
 
 #[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Pull(NonZeroU32);
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Headline(&'static str);
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, strum::Display, serde::Serialize, serde::Deserialize, Ours,
@@ -72,8 +70,7 @@ impl Smells {
                 (None, Presence::Gone, _) => Standing::Gone,
                 (None, Presence::Held, Some(items)) if items.any().is_none() => Standing::Unplaced,
                 (None, Presence::Held, items) => {
-                    let flagging = findings.flagging(&shown, items.as_ref());
-                    Standing::Flagged(flagging.into_iter().map(Headline).collect())
+                    Standing::Flagged(findings.flagging(&shown, items.as_ref()).into_iter().collect())
                 }
             };
             Smelled { half, smell, shown, standing }

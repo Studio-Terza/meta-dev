@@ -34,4 +34,4 @@ impl Hooks for PrivateFields {
     }
 }
 
-style!(PrivateFields, "every field is private: only the type that holds a field reads it or fills it in");
+style!(PrivateFields);

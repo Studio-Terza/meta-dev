@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use grammar::Grammar;
+use json_ports::Json;
 use newtype::Newtype;
 use pipeline::Measure;
 use port_core::Run;
@@ -18,9 +19,10 @@ fn walls_measure_never_negative_spans_that_add() {
 }
 
 #[test]
-fn a_span_counts_itself_in_seconds_whole_or_exact_and_in_microseconds() {
+fn a_span_counts_itself_in_seconds_whole_or_exact_and_is_written_in_microseconds() {
     let span = Elapsed::from(Duration::from_millis(2500));
-    assert_eq!((span.seconds(), span.micros()), (2, 2_500_000));
+    assert_eq!(span.seconds(), 2);
+    assert_eq!(Json::Compact.written(&span).map_err(|error| error.to_string()).as_deref(), Ok("2500000"));
     assert_eq!(Duration::try_from_secs_f64(span.exact_seconds()), Ok(Duration::from_millis(2500)));
 }
 

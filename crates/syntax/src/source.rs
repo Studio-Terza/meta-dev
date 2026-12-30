@@ -1,12 +1,15 @@
 use std::sync::Arc;
 
-use file_ports::{Location, Naming};
+use file_ports::{Line, Location, Naming};
 use invariants::Ignoring;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
+use crate::headline::Headline;
 use crate::ignored::Ignored;
+use crate::lines::Lines;
+use crate::lints::NoComments;
 use crate::workspace::{CrateKind, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,14 +47,14 @@ pub(crate) struct Source {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Lexed {
-    line: usize,
+    line: Line,
     kind: TokenKind,
 }
 
 impl Lexed {
-    pub(crate) fn comment(self, fix: &'static str) -> Option<Found> {
+    pub(crate) fn comment(self) -> Option<Found> {
         let commented = matches!(self.kind, TokenKind::LineComment { .. } | TokenKind::BlockComment { .. });
-        commented.then(|| Found::at(self.line, "comment", fix))
+        commented.then(|| Found::at(self.line, "comment", NoComments::FIX))
     }
 }
 
@@ -94,7 +97,7 @@ impl Source {
         Source { real, shown, text, package, situated, module }
     }
 
-    pub(crate) fn findings(&self, headline: &'static str, found: impl IntoIterator<Item = Found>) -> Findings {
+    pub(crate) fn findings(&self, headline: Headline, found: impl IntoIterator<Item = Found>) -> Findings {
         Findings::found(headline, &self.shown, found)
     }
 
@@ -106,15 +109,15 @@ impl Source {
         syn::parse_file(&self.text)
     }
 
-    pub(crate) fn lines(&self) -> usize {
-        self.text.bytes().filter(|byte| *byte == b'\n').count()
+    pub(crate) fn lines(&self) -> Lines {
+        Lines::of(&self.text)
     }
 
     pub(crate) fn lexed(&self) -> impl Iterator<Item = Lexed> {
         let shebang = strip_shebang(&self.text).unwrap_or(0);
         let tokens = tokenize(self.text.get(shebang..).unwrap_or_default(), FrontmatterAllowed::Yes);
         tokens.scan((shebang, 1), |(offset, line), token| {
-            let lexed = Lexed { line: *line, kind: token.kind };
+            let lexed = Lexed { line: Line::from(*line), kind: token.kind };
             let end = *offset + usize::try_from(token.len).ignoring(Ignored::BeyondRange)?;
             *line += self.text.get(*offset..end).map_or(0, |spelled| spelled.matches('\n').count());
             *offset = end;
@@ -143,16 +146,18 @@ impl Source {
         Situated::of(&self.package, &landed, self.situated.kind).place()
     }
 
-    pub(crate) fn depth(&self) -> usize {
-        self.package.depth(&self.real)
+    pub(crate) fn housing(&self, path: &Location) -> Option<&Source> {
+        self.package.housing(path).map(|_package| self)
     }
 
-    pub(crate) fn nested(&self) -> usize {
+    pub(crate) fn including(&self, inline: Option<&Location>, path: &Location) -> Option<&Source> {
+        let folder = self.real.parent().unwrap_or_default();
         let module_file = self.real.name(Naming::Whole).filter(|name| *name == Source::MODULE_FILE);
-        match (module_file, self.module.names.first()) {
-            (Some(_), _) | (None, None) => 0,
-            (None, Some(_)) => 1,
-        }
+        let named = self.module.names.first().filter(|_name| module_file.is_none());
+        let modules =
+            named.and_then(|_name| self.real.name(Naming::Stem)).map_or(folder.clone(), |stem| folder.join(stem));
+        let from = inline.map_or(folder, |names| modules.join(names.clone()));
+        self.package.reaching(&from.join(path.clone())).map(|_package| self)
     }
 
     pub(crate) fn ported(&self) -> Option<Ported> {

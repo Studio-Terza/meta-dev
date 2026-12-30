@@ -22,8 +22,7 @@ impl Hooks for DerivesOnly {
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();
         let marked = DerivesOnly::UNDERIVED.into_iter().find(|kind| function.attributes().named(kind).next().is_some());
-        let found =
-            marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {}", name.text()), DerivesOnly::FIX));
+        let found = marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {name}"), DerivesOnly::FIX));
         self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
@@ -33,4 +32,4 @@ impl Hooks for DerivesOnly {
     }
 }
 
-style!(DerivesOnly, "every proc macro of ours is a trait derive, so the graph reads it as an impl edge");
+style!(DerivesOnly);
