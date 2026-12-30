@@ -261,7 +261,7 @@ where
         let Reading { sessions, rest, held, ingest, .. } = self;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { from, reach, .. }, bytes)| {
-                let complete = from.complete(&bytes.map_err(Failure::Refused)?)?;
+                let complete = from.complete(&bytes.map_err(Failure::Refused)?);
                 let reached = complete.reached(&from);
                 Ok(reached.map(|end| Lifted { end: end.clone(), records: SessionRecords::new(complete, end, reach) }))
             });
@@ -320,7 +320,7 @@ impl Resumed {
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom::new(self.file.clone(), self.from.position())
+        self.from.reading(self.file.clone())
     }
 }
 

@@ -343,8 +343,7 @@ impl<'doc> Scope<'doc> {
         };
         let bounded = Scope::traits(stated.iter().copied()).flat_map(|path| spelled.pathed(path));
         let given = vouched.every(function.sig.output.iter().map(|said| self.fulfilled(said)));
-        let owned = owners.iter().any(|owner| owner.raw().is_none());
-        let received = owned && function.sig.inputs.first().is_some_and(|(first, _)| first == Scope::RECEIVER);
+        let received = function.sig.inputs.first().is_some_and(|(first, _)| first == Scope::RECEIVER);
         Raws {
             charter: self.documented.charter,
             worn: self.worn.and_then(|path| self.path(path.id)),

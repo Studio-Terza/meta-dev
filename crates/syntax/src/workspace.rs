@@ -99,7 +99,7 @@ impl Target {
         let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
         let parts: Vec<Part<'_>> = inside.components().collect();
         let rooted = match parts.as_slice() {
-            [Part::Named(_file)] => inside.name(Naming::Extension) == Some(Workspace::SOURCE_EXTENSION),
+            [Part::Named(_file)] => inside.name(Naming::Extension) == Some(Location::from(Workspace::SOURCE_EXTENSION)),
             [_, Part::Named(main)] => *main == Workspace::MAIN,
             _ => false,
         };

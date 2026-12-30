@@ -1,12 +1,12 @@
-use file_ports::Bytes;
+use file_ports::{Bytes, Size};
 
 use super::Read;
-use crate::{Cursor, Line, ReadFailure};
+use crate::Line;
 
 impl Read {
-    pub fn complete(bytes: &Bytes, cursor: Cursor) -> Result<Read, ReadFailure> {
+    #[must_use]
+    pub fn complete(bytes: &Bytes, from: Size) -> Read {
         let consumed = bytes.whole_lines();
-        let parsed = Line::parsed(&consumed.to_string());
-        Ok(parsed.read(cursor.advanced(consumed.size()).ok_or(ReadFailure::Uncounted(cursor))?))
+        Line::parsed(&consumed.to_string()).read(from.past(consumed.size()))
     }
 }

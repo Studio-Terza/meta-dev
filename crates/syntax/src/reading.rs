@@ -256,8 +256,8 @@ impl<'run> Reader<'run> {
                 path: candidates.first().map_or_default(|first| self.site.shown(first)),
                 source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
             })?;
-        let nesting =
-            if chosen.name(Naming::Whole) == Some(Reader::MODULE_FILE) { Nesting::Beside } else { Nesting::Below };
+        let folder = Some(Location::from(Reader::MODULE_FILE));
+        let nesting = if chosen.name(Naming::Whole) == folder { Nesting::Beside } else { Nesting::Below };
         Ok(Module {
             real: Arc::new(chosen),
             path: parent.path.child(declared.inline.iter().cloned().chain([declared.name.clone()]), declared.gate),

@@ -142,9 +142,9 @@ impl Remember {
     const FILES: &'static str = "\nMemory files:\n";
 
     fn remembered(file: &Location) -> Option<Location> {
-        let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| file.name(Naming::Whole));
-        named.filter(|name| *name != Remember::INDEX).map(Location::from)
+        let markdown = Location::from(Remember::MARKDOWN);
+        file.name(Naming::Extension).filter(|extension| *extension == markdown)?;
+        file.name(Naming::Whole).filter(|name| *name != Location::from(Remember::INDEX))
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {

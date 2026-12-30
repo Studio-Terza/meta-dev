@@ -150,7 +150,7 @@ impl Fetches for Store {
 impl Execute for Store {
     fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.heard(sql, arguments);
-        Ok(Written::new(1))
+        Ok(Written::new(Count::ONE))
     }
 }
 
@@ -338,7 +338,7 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
             [held.arguments()?, Vec::new()].map(|row| Write::new(Prepared::written(INSERT, row.into_iter().map(Ok))));
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
         let asked = [Asked::said(INSERT, held.arguments()?), Asked::said(INSERT, Vec::new())];
-        assert_eq!(written, Ok(Written::new(2)));
+        assert_eq!(written, Written::changed(2).map_err(|refused| refused.to_string()));
         assert_eq!(store.asked(), asked.as_slice());
         Ok(())
     };

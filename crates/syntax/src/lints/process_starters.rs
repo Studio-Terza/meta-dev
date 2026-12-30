@@ -109,8 +109,10 @@ impl Spelled {
 
 impl Bound {
     fn of_leaf(leaf: &UseLeaf<'_>) -> Option<Bound> {
-        let command = leaf.binding(ProcessStarters::PROCESS, ProcessStarters::COMMAND).map(Bound::Command);
-        command.or_else(|| leaf.binding(ProcessStarters::STD, ProcessStarters::PROCESS).map(Bound::Process))
+        let [std, process, command] =
+            [ProcessStarters::STD, ProcessStarters::PROCESS, ProcessStarters::COMMAND].map(Word::from);
+        let bound = leaf.binding(process.clone(), command).map(Bound::Command);
+        bound.or_else(|| leaf.binding(std, process).map(Bound::Process))
     }
 }
 

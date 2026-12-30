@@ -1,12 +1,15 @@
+use std::fmt;
 use std::num::ParseIntError;
 use std::str::FromStr;
 
-use newtype_derive::{Deserialize, Display, Serialize};
+use json_ports::{Ours, Provenance};
+use serde::{Deserialize, Serialize};
 
-pipeline::measured! {
-    #[derive(Serialize, Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Count(usize);
-}
+use crate::Measure;
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(transparent)]
+pub struct Count(usize);
 
 impl Count {
     pub const ONE: Count = Count(1);
@@ -28,6 +31,22 @@ impl Count {
 
     pub fn below(self) -> impl Iterator<Item = Count> {
         (0..self.0).map(Count)
+    }
+}
+
+impl Provenance for Count {
+    type Origin = Ours;
+}
+
+impl Measure for Count {
+    fn joined(self, other: Count) -> Count {
+        Count(self.0.saturating_add(other.0))
+    }
+}
+
+impl fmt::Display for Count {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
     }
 }
 

@@ -6,7 +6,7 @@ use chrono::{DateTime, OutOfRangeError, TimeDelta};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::{Format, Json, JsonFailure, Ours, Provenance};
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::ignored::Ignored;
 use crate::{Timeout, Wall};
@@ -14,6 +14,34 @@ use crate::{Timeout, Wall};
 pipeline::measured! {
     #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
     pub struct Elapsed(Duration);
+}
+
+pipeline::measured! {
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub struct Milliseconds(Duration);
+}
+
+impl Milliseconds {
+    #[must_use]
+    pub fn less(self, other: Milliseconds) -> Milliseconds {
+        Milliseconds(self.0.saturating_sub(other.0))
+    }
+}
+
+impl Provenance for Milliseconds {
+    type Origin = Ours;
+}
+
+impl Serialize for Milliseconds {
+    fn serialize<Written: Serializer>(&self, written: Written) -> Result<Written::Ok, Written::Error> {
+        self.0.as_millis().serialize(written)
+    }
+}
+
+impl<'de> Deserialize<'de> for Milliseconds {
+    fn deserialize<Reader: Deserializer<'de>>(reader: Reader) -> Result<Milliseconds, Reader::Error> {
+        u64::deserialize(reader).map(Duration::from_millis).map(Milliseconds)
+    }
 }
 
 #[derive(newtype_derive::Serialize, newtype_derive::Display, Clone, Copy, Debug, PartialEq, Eq)]

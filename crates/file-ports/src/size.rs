@@ -1,7 +1,11 @@
+use std::fmt;
 use std::io::SeekFrom;
-use std::num::TryFromIntError;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+use json_ports::{Ours, Provenance};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(transparent)]
 pub struct Size(u64);
 
 impl Size {
@@ -10,16 +14,23 @@ impl Size {
         Size(size)
     }
 
+    #[must_use]
+    pub fn past(self, other: Size) -> Size {
+        Size(self.0.saturating_add(other.0))
+    }
+
     pub(crate) fn less(self, other: Size) -> Size {
         Size(self.0.saturating_sub(other.0))
     }
 }
 
-impl TryFrom<Size> for i64 {
-    type Error = TryFromIntError;
+impl Provenance for Size {
+    type Origin = Ours;
+}
 
-    fn try_from(size: Size) -> Result<i64, TryFromIntError> {
-        i64::try_from(size.0)
+impl fmt::Display for Size {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
     }
 }
 

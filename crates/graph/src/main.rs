@@ -19,7 +19,7 @@ impl Failure {
         let directory = Location::from(arguments.first().ok_or(Failure::Unasked)?);
         let printed = Disk.entries(&directory)?.into_iter();
         let docs = printed
-            .filter(|path| path.name(Naming::Extension) == Some("json"))
+            .filter(|path| path.name(Naming::Extension) == Some(Location::from("json")))
             .map(|path| Documented::read(&path))
             .collect::<Result<Vec<Documented>, Undocumented>>()?;
         let graph = Graph::of(&docs);

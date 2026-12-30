@@ -152,7 +152,7 @@ impl Source {
 
     pub(crate) fn including(&self, inline: Option<&Location>, path: &Location) -> Option<&Source> {
         let folder = self.real.parent().unwrap_or_default();
-        let module_file = self.real.name(Naming::Whole).filter(|name| *name == Source::MODULE_FILE);
+        let module_file = self.real.name(Naming::Whole).filter(|name| *name == Location::from(Source::MODULE_FILE));
         let named = self.module.names.first().filter(|_name| module_file.is_none());
         let modules =
             named.and_then(|_name| self.real.name(Naming::Stem)).map_or(folder.clone(), |stem| folder.join(stem));

@@ -31,12 +31,6 @@ pub trait Measure: Default {
     }
 }
 
-impl Measure for usize {
-    fn joined(self, other: usize) -> usize {
-        self.saturating_add(other)
-    }
-}
-
 impl Measure for Duration {
     fn joined(self, other: Duration) -> Duration {
         self.saturating_add(other)

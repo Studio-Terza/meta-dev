@@ -1,10 +1,11 @@
 mod entry;
 
+use file_ports::Size;
 use grammar::Spelt;
 use invariants::Ignoring;
 use json_ports::Text;
 
-use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
+use crate::{Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
 
 pub(crate) struct Parsed {
@@ -13,7 +14,7 @@ pub(crate) struct Parsed {
 }
 
 impl Parsed {
-    pub(crate) fn read(self, cursor: Cursor) -> Read {
+    pub(crate) fn read(self, cursor: Size) -> Read {
         Read::new(self.lines, self.steps, cursor)
     }
 }

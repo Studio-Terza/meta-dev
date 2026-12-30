@@ -5,7 +5,7 @@ use std::vec;
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
 use file_ports::{Bytes, Kind, Location, Size, Text};
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
 use store_ports::Value;
 use timer_ports::{Elapsed, Pause, Timeout, Wall};
@@ -39,7 +39,7 @@ enum Recorded {
     Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
-    Committed(store_ports::Written),
+    Committed(Count),
 }
 
 #[derive(Debug)]
@@ -251,7 +251,7 @@ impl From<Recorded> for Result<Vec<Vec<Value>>, Refusal> {
 impl From<Recorded> for Result<store_ports::Written, Refusal> {
     fn from(recorded: Recorded) -> Result<store_ports::Written, Refusal> {
         match recorded {
-            Recorded::Committed(rows) => Ok(rows),
+            Recorded::Committed(rows) => Ok(store_ports::Written::new(rows)),
             other => Err(Refusal::from(other)),
         }
     }

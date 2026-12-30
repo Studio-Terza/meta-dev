@@ -1,4 +1,4 @@
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 use pipeline::Measure;
 use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
@@ -33,7 +33,7 @@ impl Commit {
     }
 
     pub fn counted(&self) -> Written {
-        Written::new(self.0.len())
+        Written::new(Count::of(&self.0))
     }
 }
 
@@ -80,6 +80,6 @@ impl Fetches for Capture {
 impl Execute for Capture {
     fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.0.joining(vec![Statement::new(sql, arguments)]);
-        Ok(Written::new(0))
+        Ok(Written::default())
     }
 }

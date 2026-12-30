@@ -12,7 +12,7 @@ use machine::{
     Keyed, List, Lock, Make, Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Stat, State, Statement, Tail,
     Tailed, Tape, Unlock, Unparsed, Unstored, Write, Written,
 };
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
@@ -228,7 +228,7 @@ impl Batch for Asking {
 
     fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
         let rows = statements.fetched(Sql::new(READS), Vec::new())?;
-        Ok(store_ports::Written::new(rows.len()))
+        Ok(store_ports::Written::new(Count::of(rows)))
     }
 }
 
@@ -597,13 +597,13 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&Recorder::asking(&fetch, &answers.rows)?, &vec![Asked::Fetched(statement)]),
         Passed::equal(&Commit::from(statements.clone()), &commit),
         Passed::equal(&Commit::of(Commit::from(statements)), &commit),
-        Passed::equal(&commit.counted(), &store_ports::Written::new(1)),
-        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(1)),
+        Passed::equal(&commit.counted(), &store_ports::Written::new(Count::ONE)),
+        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(Count::ONE)),
         Passed::equal(&Recorder::heard(&fetch, &answers.rows)?, &Ok(rows)),
         Passed::equal(&Recorder::heard(&fetch, &answers.emptied)?, &Ok(Vec::new())),
         Passed::equal(&Recorder::heard(&fetch, &answers.missing)?, &Err(Refusal::Missing)),
         Passed::equal(&fetch.answer(&Recordings::new(Vec::new()), &mut Answers::at()?), &Err(Exhausted)),
-        Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::new(2))),
+        Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::changed(2)?)),
         Passed::equal(&Commit::from(Vec::new()).counted(), &store_ports::Written::default()),
     ])
 }

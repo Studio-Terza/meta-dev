@@ -10,6 +10,7 @@ use pipeline::{Measure, Pipeline};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
+use timer_ports::Milliseconds;
 use transcript_ports::{Instant, MessageId, ModelName, SessionId, Trigger, Uuid, WorkingDirectory};
 
 use super::activity::{Activity, Tooled};
@@ -34,7 +35,7 @@ pub struct CallSpent {
     place: Option<WorkingDirectory>,
     opening: Option<Uuid>,
     trigger: Option<Trigger>,
-    elapsed: Option<Count>,
+    elapsed: Option<Milliseconds>,
 }
 
 #[derive(Debug, Statement)]
@@ -118,7 +119,7 @@ struct Turn {
     models: Vec<ModelName>,
     calls: Count,
     usage: Usage,
-    wall: Option<Count>,
+    wall: Option<Milliseconds>,
     place: Option<WorkingDirectory>,
 }
 
@@ -127,7 +128,7 @@ struct ValueShare {
     value: Value,
     calls: Count,
     usage: Usage,
-    wall: Count,
+    wall: Milliseconds,
 }
 
 #[derive(Ours, serde::Serialize, Clone, Debug)]
@@ -136,7 +137,7 @@ struct ValueTotal {
     turns: Count,
     calls: Count,
     usage: Usage,
-    wall: Count,
+    wall: Milliseconds,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -297,7 +298,7 @@ struct Billed<'call> {
     call: &'call CallSpent,
     activity: Activity,
     value: Value,
-    wall: Count,
+    wall: Milliseconds,
 }
 
 #[derive(Debug)]
@@ -422,7 +423,7 @@ impl Turn {
                 value,
                 calls: Count::of(&each),
                 usage: Usage::total(each.iter().map(|one| Usage::of(one.call))),
-                wall: Count::total(each.iter().map(|one| one.wall)),
+                wall: Milliseconds::total(each.iter().map(|one| one.wall)),
             })
             .collect();
         Some(Turn {
@@ -544,7 +545,7 @@ impl Totals {
                 turns: Count::of(&each),
                 calls: Count::total(each.iter().map(|share| share.calls)),
                 usage: Usage::total(each.iter().map(|share| share.usage)),
-                wall: Count::total(each.iter().map(|share| share.wall)),
+                wall: Milliseconds::total(each.iter().map(|share| share.wall)),
             })
             .collect();
         let headline = values.iter().filter(|total| total.value.closed(specs).is_some()).cloned().collect();

@@ -1,7 +1,6 @@
 use std::str::FromStr;
 
 use file_ports::{Location, Naming};
-use grammar::Spelt;
 use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
@@ -16,8 +15,8 @@ impl SessionId {
 
     #[must_use]
     pub fn transcript(path: &Location) -> Option<SessionId> {
-        path.name(Naming::Extension).filter(|extension| *extension == SessionId::TRANSCRIPT)?;
-        path.name(Naming::Stem).and_then(SessionId::spelled)
+        path.name(Naming::Extension).filter(|extension| *extension == Location::from(SessionId::TRANSCRIPT))?;
+        path.called(Naming::Stem)
     }
 }
 

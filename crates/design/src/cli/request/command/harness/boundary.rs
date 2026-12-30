@@ -1,11 +1,12 @@
 use design_messages::Overran;
 use file_ports::{Location, Naming, Size, Text};
-use grammar::Spelt;
+use grammar::{Spelt, Unread};
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
 use newtype::Count;
 use pipeline::Measure;
 use std::collections::BTreeSet;
+use std::str::FromStr;
 use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
@@ -18,7 +19,7 @@ pub enum Halt {
     Overrun,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Runner {
     Shell,
     Agent,
@@ -92,9 +93,9 @@ impl Written {
 
     fn read(path: &Location) -> Option<Written> {
         let extension = path.name(Naming::Extension)?;
-        (extension == Self::OUTPUT)
+        (extension == Location::from(Self::OUTPUT))
             .then_some(Written::Output)
-            .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
+            .or_else(|| (extension == Location::from(Self::TRANSCRIPT)).then_some(Written::Transcript))
     }
 
     fn kept_by(self, runner: Runner) -> Option<Runner> {
@@ -105,16 +106,21 @@ impl Written {
     }
 }
 
-impl Runner {
-    const SHELL: u8 = b'b';
-    const AGENT: u8 = b'a';
+impl FromStr for Runner {
+    type Err = Unread;
 
+    fn from_str(named: &str) -> Result<Runner, Unread> {
+        match named.as_bytes().first() {
+            Some(b'b') => Ok(Runner::Shell),
+            Some(b'a') => Ok(Runner::Agent),
+            Some(_) | None => Err(Unread),
+        }
+    }
+}
+
+impl Runner {
     fn spawned(path: &Location) -> Option<Runner> {
-        let named = path.name(Naming::Whole).and_then(|name| name.as_bytes().first()).copied();
-        let runner = named.and_then(|first| {
-            (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
-        })?;
-        Written::read(path)?.kept_by(runner)
+        Written::read(path)?.kept_by(path.called(Naming::Whole)?)
     }
 
     fn tail(self) -> Size {
@@ -147,7 +153,7 @@ impl Runner {
 impl Output {
     fn listed(path: Location) -> Option<Output> {
         let runner = Runner::spawned(&path)?;
-        let name = path.name(Naming::Stem).and_then(Body::spelled)?;
+        let name = path.called(Naming::Stem)?;
         Some(Output { runner, path, name })
     }
 }

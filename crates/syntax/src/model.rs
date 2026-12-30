@@ -565,6 +565,12 @@ impl Word {
     }
 }
 
+impl From<&str> for Word {
+    fn from(name: &str) -> Word {
+        Word(Ident::new(name, Span::call_site()))
+    }
+}
+
 impl fmt::Display for Word {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
@@ -818,15 +824,14 @@ impl<'tree> UseLeaf<'tree> {
         levels.flatten().filter_map(Under::leaf).collect()
     }
 
-    pub(crate) fn binding(&self, module: &str, name: &str) -> Option<Word> {
-        let own = Word(Ident::new(name, Span::call_site()));
+    pub(crate) fn binding(&self, module: Word, name: Word) -> Option<Word> {
         let globbed = match self.reach {
-            Imported::Everything => Some(own.clone()),
+            Imported::Everything => Some(name.clone()),
             Imported::Named => None,
         };
-        let sought = [name, module];
+        let sought = [name.clone(), module];
         let ending = globbed.into_iter().chain(self.path.iter().rev().copied().map(Name::word)).take(sought.len());
-        ending.eq(sought).then(|| self.renamed.map_or(own, Name::word))
+        ending.eq(sought).then(|| self.renamed.map_or(name, Name::word))
     }
 }
 

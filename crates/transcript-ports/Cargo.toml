@@ -20,6 +20,7 @@ invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
+machine = { path = "../machine" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
@@ -33,7 +34,6 @@ strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-machine = { path = "../machine" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 

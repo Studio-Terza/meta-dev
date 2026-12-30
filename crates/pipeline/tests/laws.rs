@@ -2,16 +2,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use pipeline::{Limit, Measure, Stepping, Verdict, Walk};
+use pipeline::{Count, Limit, Measure, Stepping, Verdict, Walk};
 use test_failure::{Drawn, Failed, Passed};
 
 #[test]
 fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<ExitCode, Failed> {
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Laws::held);
+    let counts = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), |things| Laws::held(things.map(Count::of)));
     let spans = Passed::always(&Drawn::<[Duration; 3]>::any(), Laws::held);
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Laws::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Laws::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Laws::held);
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Vec<u8>>; 3]>::any(), Laws::held);
     Passed::all([counts, spans, lists, sets, maps])
 }
 
@@ -26,10 +26,10 @@ fn a_limit_passes_each_level_and_judges_only_what_lies_beyond_it() -> Result<Exi
 
 #[test]
 fn a_measure_totals_a_sequence_as_joining_it_from_the_left_does() -> Result<ExitCode, Failed> {
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Totals::held);
+    let counts = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), |things| Totals::held(things.map(Count::of)));
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Totals::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Totals::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Totals::held);
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Vec<u8>>; 3]>::any(), Totals::held);
     let chosen = Passed::always(&Drawn::<[Option<u8>; 3]>::any(), Totals::held);
     Passed::all([counts, lists, sets, maps, chosen])
 }

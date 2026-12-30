@@ -1,7 +1,9 @@
 use std::fmt;
 
+use file_ports::Size;
 use newtype::Count;
 use serde::{de, ser};
+use timer_ports::Milliseconds;
 
 use crate::{Argument, Cause, Integral};
 
@@ -57,6 +59,30 @@ impl Column for Count {
     }
 
     fn from_raw(raw: Integral) -> Result<Count, ColumnFailure> {
+        raw.read()
+    }
+}
+
+impl Column for Size {
+    type Raw = Integral;
+
+    fn argument(&self) -> Result<Argument, ColumnFailure> {
+        Argument::written(self)
+    }
+
+    fn from_raw(raw: Integral) -> Result<Size, ColumnFailure> {
+        raw.read()
+    }
+}
+
+impl Column for Milliseconds {
+    type Raw = Integral;
+
+    fn argument(&self) -> Result<Argument, ColumnFailure> {
+        Argument::written(self)
+    }
+
+    fn from_raw(raw: Integral) -> Result<Milliseconds, ColumnFailure> {
         raw.read()
     }
 }

@@ -1,19 +1,20 @@
 mod boundary;
 
+use file_ports::Size;
 use store_ports::{Prepared, Statement, Written};
 
 use crate::ended::EndedRow;
-use crate::{Authorship, Cursor, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
+use crate::{Authorship, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     lines: Vec<Line>,
     steps: Vec<Step>,
-    cursor: Cursor,
+    cursor: Size,
 }
 
 impl Read {
-    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Cursor) -> Read {
+    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Size) -> Read {
         Read { lines, steps, cursor }
     }
 

@@ -9,7 +9,7 @@ use json_ports::{Format, Json, JsonFailure};
 use newtype::{Count, Newtype};
 use pipeline::Measure;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
-use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadFailure, ReadTo, SessionId, Unbare, Uuid};
+use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadTo, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
@@ -25,8 +25,6 @@ enum Unheld {
     Body(#[from] Malformed),
     #[error(transparent)]
     Dated(#[from] Undated),
-    #[error(transparent)]
-    Transcript(#[from] ReadFailure),
     #[error(transparent)]
     Unstored(#[from] StoreFailure),
     #[error(transparent)]
@@ -45,7 +43,7 @@ struct Stored {
 impl Execute for Stored {
     fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.filed.joining(vec![Text::new(format!("{sql} arguments: {arguments:?}"))]);
-        Ok(Written::new(1))
+        Ok(Written::new(Count::ONE))
     }
 }
 
@@ -84,7 +82,7 @@ impl Stored {
 
     fn records(reach: Reach) -> Result<SessionRecords, Unheld> {
         let from = ReadTo::from(Stored::session()?);
-        let read = from.complete(&Bytes::from(TRANSCRIPT))?;
+        let read = from.complete(&Bytes::from(TRANSCRIPT));
         let to = read.reached(&from).ok_or(Unheld::Absent)?;
         Ok(SessionRecords::new(read, to, reach))
     }
@@ -146,7 +144,7 @@ fn a_message_is_placed_by_when_it_was_said() {
         );
         let fed = r#""message":{"content":"Stop hook feedback:\no3 2026-12-11 and more"}"#;
         let text = format!("{lead}\n{{\"type\":\"user\",\"uuid\":\"f1\",{head},{fed}}}\n");
-        let stops = ReadTo::from(Stored::session()?).complete(&Bytes::from(&text))?.stops();
+        let stops = ReadTo::from(Stored::session()?).complete(&Bytes::from(&text)).stops();
         let stop = stops.first().ok_or(Unheld::Absent)?;
         let third: Messages = ["o3".parse::<Uuid>()?].into_iter().collect();
         assert!(history.is_sorted());

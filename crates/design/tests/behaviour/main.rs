@@ -128,15 +128,13 @@ impl Answerer for Recorder {
     }
 
     fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
-        let past = i64::try_from(from).map_err(|_unfit| Exhausted)?;
-        self.noted(format_args!("read {} from {past}", Spot(file.clone())));
+        self.noted(format_args!("read {} from {from}", Spot(file.clone())));
         self.heard.read_from(file, from)
     }
 
     fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
-        let last = i64::try_from(length).map_err(|_unfit| Exhausted)?;
         let within = Seconds::from(bound);
-        self.noted(format_args!("tail {} last {last} within {within}", Spot(file.clone())));
+        self.noted(format_args!("tail {} last {length} within {within}", Spot(file.clone())));
         self.heard.tailed(file, length, bound)
     }
 

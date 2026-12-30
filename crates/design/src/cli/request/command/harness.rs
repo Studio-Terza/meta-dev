@@ -16,9 +16,10 @@ impl Harness {
         let stem = transcript.name(Naming::Stem);
         let parent = transcript.parent();
         let slug = parent.as_ref().and_then(|folder| folder.name(Naming::Whole));
-        let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
-            harness.below(&Location::from(project).join(session).join(Self::TASKS))
-        });
+        let tasks = root
+            .zip(slug)
+            .zip(stem)
+            .map(|((harness, project), session)| harness.below(&project.join(session).join(Self::TASKS)));
         let subagents = Root::from(transcript.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
         tasks.into_iter().chain([subagents]).map(List::new).collect()
     }

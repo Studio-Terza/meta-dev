@@ -68,7 +68,7 @@ fn every_lint_fixture_prints_its_golden_findings() -> Result<ExitCode, Failed> {
     Passed::all(folders.iter().map(|fixture| {
         let name = fixture.name(Naming::Whole).unwrap_or_default();
         goldens
-            .golden(&Location::from(format!("{GOLDENS}/{name}.txt")))
+            .golden(&Location::from(format!("{GOLDENS}/{}.txt", name.display())))
             .checked(Linted::of(&gathered, fixture, SMELLS)?.shown())
     }))
 }

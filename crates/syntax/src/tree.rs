@@ -50,7 +50,6 @@ pub(crate) enum Presence {
 impl Reads {
     pub const MANIFEST: &'static str = "Cargo.toml";
     const BUILD_OUTPUT: &'static str = "target";
-    const HIDDEN: u8 = b'.';
     const SOURCE_EXTENSION: &'static str = "rs";
 
     #[must_use]
@@ -60,16 +59,15 @@ impl Reads {
 
     #[must_use]
     pub fn entered<'path>(directory: &'path Location, manifest: Option<&Location>) -> Option<&'path Location> {
-        let name = directory.name(Naming::Whole).unwrap_or_default();
-        let hidden = name.as_bytes().first() == Some(&Reads::HIDDEN);
-        let built = manifest.is_some() && name == Reads::BUILD_OUTPUT;
-        (!hidden && !built).then_some(directory)
+        let output = Some(Location::from(Reads::BUILD_OUTPUT));
+        let built = manifest.filter(|_manifest| directory.name(Naming::Whole) == output);
+        directory.hidden().or(built).is_none().then_some(directory)
     }
 
     #[must_use]
     pub fn source(path: &Location) -> Option<&Location> {
-        let named = path.name(Naming::Whole) == Some(Reads::MANIFEST)
-            || path.name(Naming::Extension) == Some(Reads::SOURCE_EXTENSION);
+        let named = path.name(Naming::Whole) == Some(Location::from(Reads::MANIFEST))
+            || path.name(Naming::Extension) == Some(Location::from(Reads::SOURCE_EXTENSION));
         named.then_some(path)
     }
 }
@@ -215,7 +213,8 @@ impl Tree {
 
     pub(crate) fn workspace(&self, site: &Site) -> Result<Workspace, Failure> {
         let canonical = Location::from(&site.canonical);
-        let manifests = self.texts.iter().filter(|(path, _)| path.name(Naming::Whole) == Some(Reads::MANIFEST));
+        let manifest = Some(Location::from(Reads::MANIFEST));
+        let manifests = self.texts.iter().filter(|(path, _)| path.name(Naming::Whole) == manifest);
         let listed = manifests.filter_map(|(path, text)| match path.under(&canonical) {
             Some(_inside) => Some(Listed::read(self, site, path, text)),
             None => Listed::above(path, text).map(Ok),

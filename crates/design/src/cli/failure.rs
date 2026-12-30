@@ -6,7 +6,6 @@ use json_ports::JsonFailure;
 use machine::{Exhausted, Refusal};
 use timer_ports::{Seconds, Timeout};
 use toml_ports::TomlFailure;
-use transcript_ports::ReadFailure;
 
 use file_ports::Location;
 
@@ -27,8 +26,6 @@ pub enum Failure {
     Unwhere,
     #[error("cannot reach the transcripts or the design store: {0}")]
     Refused(#[source] Refusal),
-    #[error("cannot read the transcripts: {0}")]
-    Read(#[from] ReadFailure),
     #[error("cannot hear the hook input: {0}")]
     Deaf(#[source] io::Error),
     #[error("cannot read the hook input: {0}")]

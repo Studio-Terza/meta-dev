@@ -86,7 +86,7 @@ impl Local {
         if self.queue().as_ref() == Some(file) {
             Some(Typed::Queue)
         } else {
-            let spec = beside && file.name(Naming::Extension) == Some(Local::SPEC);
+            let spec = beside && file.name(Naming::Extension) == Some(Location::from(Local::SPEC));
             spec.then_some(Typed::Spec)
         }
     }
