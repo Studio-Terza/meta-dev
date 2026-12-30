@@ -10,6 +10,6 @@ impl Heard {
     }
 
     pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {
-        Spelled::decoded(&self.0)
+        Spelled::read(&self.0)
     }
 }

@@ -5,7 +5,7 @@ use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
 use grammar::lines::Lines;
 use json_derive::Foreign;
-use json_ports::Json;
+use json_ports::{Format, Json};
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use newtype::Newtype;

@@ -55,10 +55,6 @@ impl Measure for Duration {
     }
 }
 
-impl Measure for () {
-    fn joined(self, (): ()) {}
-}
-
 impl<Held> Measure for Option<Held> {
     fn joined(self, other: Option<Held>) -> Option<Held> {
         other.or(self)

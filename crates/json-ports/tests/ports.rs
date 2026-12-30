@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use json_ports::{Fields, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
+use json_ports::{Fields, Format, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {

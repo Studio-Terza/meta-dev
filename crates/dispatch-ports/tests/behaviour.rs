@@ -168,7 +168,7 @@ fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() ->
     let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
     let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
     let looked = shell.ask(Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
-    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.to_string_lossy()]), here, Timeout::new(3)))?;
+    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.display().to_string()]), here, Timeout::new(3)))?;
     let found = [looked, swept].map(|ran| matches!(ran, Ran::Succeeded(_)));
     Passed::equal(&(overdue, found), &(Ran::Overdue, [false, true]))
 }

@@ -1,5 +1,6 @@
 use file_ports::Line;
 use json_derive::Ours;
+use json_ports::Format;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use toml_ports::{Spanned, Toml};

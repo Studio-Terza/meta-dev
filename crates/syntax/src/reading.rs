@@ -120,7 +120,7 @@ impl<'items> Nest<'items> {
             .map(|module| Declared {
                 name: module.ident.to_string(),
                 inline: self.within.clone(),
-                path: Attributes::from(module.attrs.as_slice()).text(Tree::PATH_ATTRIBUTE).map(|text| text.to_string()),
+                path: Attributes::from(module.attrs.as_slice()).located().map(|text| text.to_string()),
                 gate: self.gate.and(Gate::of(&module.attrs)),
             })
             .collect()

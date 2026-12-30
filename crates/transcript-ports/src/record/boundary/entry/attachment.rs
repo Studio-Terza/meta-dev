@@ -1,4 +1,4 @@
-use json_ports::{Json, JsonFailure, Lenient};
+use json_ports::{Format, Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
 use super::closing::Closing;

@@ -10,7 +10,7 @@ use github_ports::{Annotation, Level, Message, StepOutput};
 use grammar::Whole;
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
-use json_ports::Json;
+use json_ports::{Format, Json};
 use logos::Logos;
 use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;

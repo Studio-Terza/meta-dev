@@ -7,7 +7,7 @@ use std::vec;
 
 use file_ports::Location;
 use json_derive::{Foreign, Shaped};
-use json_ports::{Decode, Json, JsonFailure, Shaped};
+use json_ports::{Decode, Format, Json, JsonFailure, Shaped};
 use machine_derive::Request;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;

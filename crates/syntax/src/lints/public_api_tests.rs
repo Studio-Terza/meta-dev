@@ -20,7 +20,6 @@ pub(crate) struct PublicApiTests<'file> {
 impl PublicApiTests<'_> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
-    const PATH_ATTRIBUTE: &'static str = "path";
 
     fn in_source(&mut self, line: Line) {
         self.found.joining(vec![Found::at(line, PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)]);
@@ -57,7 +56,7 @@ impl PublicApiTests<'_> {
     fn reached(&mut self, module: Module<'_>, within: &Location) {
         let reaching = module
             .attributes()
-            .text(PublicApiTests::PATH_ATTRIBUTE)
+            .located()
             .filter(|path| self.source.landing(&within.join(path.to_string())) == Place::Shipped);
         let found = reaching.map(|_| {
             Found::at(

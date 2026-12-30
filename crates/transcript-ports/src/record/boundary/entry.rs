@@ -9,7 +9,7 @@ mod user;
 mod voice;
 
 use invariants::Ignoring;
-use json_ports::{Json, JsonFailure};
+use json_ports::{Format, Json, JsonFailure};
 
 use crate::step::Step;
 use crate::{Ignored, Line, Unrecognised};

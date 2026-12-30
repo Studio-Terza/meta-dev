@@ -20,16 +20,12 @@ impl JsonFailure {
 impl Format for Json {
     type Failure = JsonFailure;
 
-    fn decoded<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
-        Json::read(text)
+    fn read<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
+        Ok(serde_json::from_str(text)?)
     }
 }
 
 impl Json {
-    pub fn read<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
-        Ok(serde_json::from_str(text)?)
-    }
-
     #[must_use]
     pub fn first<Read: Decode>(text: &str) -> Option<Result<Read, JsonFailure>> {
         Json::every(text).next()

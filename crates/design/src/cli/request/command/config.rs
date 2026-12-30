@@ -2,6 +2,7 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use json_derive::Foreign;
+use json_ports::Format;
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 

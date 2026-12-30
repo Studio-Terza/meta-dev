@@ -198,7 +198,7 @@ impl Turn {
 
 impl Home {
     fn heard(&self, step: &Step) -> Result<Text, Failed> {
-        let slug = ProjectSlug::of(&format!("{HOME}/{WORKSPACE}"));
+        let slug = ProjectSlug::from(&Location::from(HOME).join(WORKSPACE));
         let named = [
             ("HOME", OsString::from(HOME)),
             ("PWD", OsString::from(HOME)),

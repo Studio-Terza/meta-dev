@@ -16,9 +16,11 @@ impl VecOutParams {
     const FIX: &'static str = "give the collection a type that owns its rules";
 
     fn vec_out(parameter: Type<'_>) -> Option<Segment<'_>> {
-        let unwrapped =
-            iter::successors(Some(parameter), |layer| layer.named("Option").and_then(|option| option.types().next()));
-        unwrapped.last()?.mutable().and_then(|target| target.named("Vec"))
+        let unwrapped = iter::successors(Some(parameter), |layer| {
+            layer.last().filter(|segment| segment.name() == "Option").and_then(|option| option.types().next())
+        });
+        let target = unwrapped.last()?.mutable().and_then(Type::last);
+        target.filter(|segment| segment.name() == "Vec")
     }
 }
 

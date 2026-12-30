@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::str::FromStr;
 
-use json_ports::{Decode, Encode, Json, JsonFailure};
+use json_ports::{Decode, Encode, Format, Json, JsonFailure};
 use newtype::Newtype;
 use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Parsed, Serialize};
 use proptest::arbitrary::Arbitrary as Generated;

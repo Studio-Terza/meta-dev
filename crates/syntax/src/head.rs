@@ -60,10 +60,11 @@ impl<'node> Head<'node> {
 impl Hidden {
     pub(crate) fn of(attributes: Attributes<'_>) -> Option<Hidden> {
         let gated = attributes.gate().only(Gate::Skipped).map(|_skipped| Hidden::GatedOnTest);
-        gated.or_else(|| attributes.named("doc").find_map(Hidden::hiding))
+        gated.or_else(|| attributes.iter().find_map(Hidden::hiding))
     }
 
     fn hiding(attribute: Attribute<'_>) -> Option<Hidden> {
+        attribute.path().single().filter(|name| *name == "doc")?;
         let hidden =
             attribute.listed()?.trees().into_iter().find(|tree| matches!(tree, Token::Word(word) if word == "hidden"));
         hidden.map(|_| Hidden::DocHidden)

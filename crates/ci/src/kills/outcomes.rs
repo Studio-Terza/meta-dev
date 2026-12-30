@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use json_derive::Foreign;
-use json_ports::{Json, JsonFailure};
+use json_ports::{Format, Json, JsonFailure};
 use machine::FileOf;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 

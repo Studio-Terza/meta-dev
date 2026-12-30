@@ -21,7 +21,9 @@ impl Hooks for DerivesOnly {
 
     fn function(&mut self, function: Function<'_>) -> Descent {
         let name = function.signature().name();
-        let marked = DerivesOnly::UNDERIVED.into_iter().find(|kind| function.attributes().named(kind).next().is_some());
+        let marked = DerivesOnly::UNDERIVED.into_iter().find(|kind| {
+            function.attributes().iter().filter_map(|held| held.path().single()).any(|held| held == *kind)
+        });
         let found = marked.map(|kind| Found::at(name.line(), format_args!("#[{kind}] fn {name}"), DerivesOnly::FIX));
         self.found.joining(Vec::from_iter(found));
         Descent::Into

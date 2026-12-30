@@ -4,7 +4,7 @@ use std::ffi::OsStr;
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Location, Text};
 use json_derive::Ours;
-use json_ports::Json;
+use json_ports::{Format, Json};
 use machine::{
     Absent, Answered, Called, Driven, Edge, Ended, Enters, Exhausted, Keyed, Patch, Played, Read, Recordings, Refusal,
     State, Tape,

@@ -7,6 +7,7 @@ use std::time::Duration;
 use github_ports::{Annotation, Level, Message};
 use grammar::lines::Lines;
 use json_derive::Foreign;
+use json_ports::Format;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::{Limit, Measure, Verdict};

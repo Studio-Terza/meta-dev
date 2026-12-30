@@ -8,7 +8,7 @@ use file_ports::Location;
 use github_ports::{Annotation, Level, Message, StepOutput};
 use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
-use json_ports::{Json, JsonFailure};
+use json_ports::{Format, Json, JsonFailure};
 use machine::{Ended, FileOf, Refusal, Request, Spawn, State, Step};
 use machine_derive::Asking;
 use newtype::Newtype;

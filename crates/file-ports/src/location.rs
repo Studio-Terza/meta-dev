@@ -1,7 +1,6 @@
 mod disk;
 mod root;
 
-use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{self, Component, Path, PathBuf};
@@ -123,16 +122,6 @@ impl Location {
     #[must_use]
     pub fn display(&self) -> path::Display<'_> {
         self.0.display()
-    }
-
-    #[must_use]
-    pub fn to_str(&self) -> Option<&str> {
-        self.0.to_str()
-    }
-
-    #[must_use]
-    pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        self.0.to_string_lossy()
     }
 }
 

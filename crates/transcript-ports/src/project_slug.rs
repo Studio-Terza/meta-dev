@@ -1,14 +1,19 @@
 use std::fmt;
 
+use file_ports::Location;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectSlug(String);
 
 impl ProjectSlug {
     const JOINER: char = '-';
+}
 
-    #[must_use]
-    pub fn of(workspace: &str) -> ProjectSlug {
+impl From<&Location> for ProjectSlug {
+    fn from(workspace: &Location) -> ProjectSlug {
         let slugged = workspace
+            .display()
+            .to_string()
             .chars()
             .map(|letter| if letter.is_ascii_alphanumeric() { letter } else { ProjectSlug::JOINER })
             .collect();

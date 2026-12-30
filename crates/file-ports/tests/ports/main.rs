@@ -112,8 +112,6 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
     Passed::all([
         Passed::equal(&path.parent().map(|above| above.display().to_string()), &Some(String::from("/w/crates/ci/src"))),
         Passed::equal(&Location::from("/").parent(), &None),
-        Passed::equal(&path.to_str(), &Some("/w/crates/ci/src/mutants.rs")),
-        Passed::equal(path.to_string_lossy().as_ref(), "/w/crates/ci/src/mutants.rs"),
         Passed::equal(
             &parts,
             &vec![

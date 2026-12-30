@@ -109,8 +109,9 @@ impl Hooks for Shapes {
     fn type_path(&mut self, path: TypePath<'_>) -> Descent {
         let last = path.path().last();
         let result = last.filter(|segment| segment.name() == "Result");
-        let error = result.and_then(|segment| segment.types().nth(1)).and_then(|error| error.named("String"));
-        self.found.joining(Vec::from_iter(error.map(|_string| Shape::STRING_ERROR)));
+        let error = result.and_then(|segment| segment.types().nth(1)).and_then(Type::last);
+        let textual = error.filter(|segment| segment.name() == "String");
+        self.found.joining(Vec::from_iter(textual.map(|_string| Shape::STRING_ERROR)));
         let leaf = last.filter(|segment| Shapes::LEAVES.iter().any(|leaf| segment.name() == leaf));
         let position = match self.leaves {
             Leaves::Refused(position) => Some(position),
@@ -123,7 +124,6 @@ impl Hooks for Shapes {
 
 impl TypeShape {
     const BOOL_FIX: &'static str = "a stored flag is a stored mode, make it an enum or a type parameter";
-    const DERIVE: &'static str = "derive";
     const WRAPPERS: [&'static str; 3] = ["Newtype", "Parsed", "Spelled"];
     fn take(&mut self, line: Line, shapes: Shapes) {
         self.found.joining(shapes.found.into_iter().map(|shape| Found::at(line, shape.problem, shape.fix)).collect());
@@ -146,7 +146,8 @@ impl TypeShape {
             Leaves::Refused(_) => listed.clone(),
         };
         let flags = flagged.into_iter().filter_map(|field| {
-            field.ty().named("bool").map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
+            let flag = field.ty().last().filter(|segment| segment.name() == "bool");
+            flag.map(|_flag| Found::at(field.line(), "bool field", TypeShape::BOOL_FIX))
         });
         self.found.joining(flags.collect());
         self.rooted(listed.into_iter().map(Field::ty), leaves)
@@ -157,7 +158,7 @@ impl TypeShape {
     }
 
     fn wrapping(attributes: Attributes<'_>) -> Leaves {
-        let derived = attributes.derives(TypeShape::DERIVE);
+        let derived = attributes.derives();
         let newtype = derived.iter().find(|derive| TypeShape::WRAPPERS.iter().any(|named| *derive == named));
         newtype.map_or(Leaves::Refused(Position::Field), |_newtype| Leaves::Wrapped)
     }

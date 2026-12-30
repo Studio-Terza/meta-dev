@@ -755,12 +755,6 @@ impl<'node> From<&'node syn::File> for File<'node> {
     }
 }
 
-impl<'node> Type<'node> {
-    pub(crate) fn named(self, name: &str) -> Option<Segment<'node>> {
-        self.last().filter(|segment| segment.name() == name)
-    }
-}
-
 impl Walkable for Type<'_> {
     fn walked_by<Visitor: for<'ast> Visit<'ast>>(self, visitor: &mut Visitor) {
         visitor.visit_type(self.0);
@@ -836,28 +830,29 @@ impl<'tree> UseLeaf<'tree> {
     }
 }
 
-impl<'node> Attributes<'node> {
-    pub(crate) fn named(self, name: &str) -> impl Iterator<Item = Attribute<'node>> {
-        self.iter().filter(move |attribute| attribute.0.path().is_ident(name))
+impl Attributes<'_> {
+    const DERIVE: &'static str = "derive";
+
+    pub(crate) fn derives(self) -> Vec<Word> {
+        let derives = self.iter().filter(|attribute| attribute.0.path().is_ident(Self::DERIVE));
+        derives.flat_map(Attribute::names).collect()
     }
 
-    pub(crate) fn derives(self, name: &str) -> Vec<Word> {
-        self.named(name).flat_map(Attribute::names).collect()
-    }
-
-    pub(crate) fn text(self, name: &str) -> Option<Text> {
-        self.iter().find_map(|attribute| attribute.text(name))
+    pub(crate) fn located(self) -> Option<Text> {
+        self.iter().find_map(Attribute::located)
     }
 }
 
 impl Attribute<'_> {
-    pub(crate) fn text(self, name: &str) -> Option<Text> {
+    const PATH: &'static str = "path";
+
+    pub(crate) fn located(self) -> Option<Text> {
         match &self.0.meta {
             syn::Meta::NameValue(syn::MetaNameValue {
                 path,
                 value: syn::Expr::Lit(syn::ExprLit { lit: syn::Lit::Str(text), .. }),
                 ..
-            }) if path.is_ident(name) => Some(Text::of(text)),
+            }) if path.is_ident(Self::PATH) => Some(Text::of(text)),
             syn::Meta::NameValue(_) | syn::Meta::Path(_) | syn::Meta::List(_) => None,
         }
     }

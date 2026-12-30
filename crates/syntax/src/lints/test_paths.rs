@@ -23,7 +23,6 @@ pub(crate) struct TestPaths<'file> {
 impl TestPaths<'_> {
     const FIX: &'static str =
         "a test reads only its own crate: move a check of the repository to the CI job that owns it, or read a fixture";
-    const PATH_ATTRIBUTE: &'static str = "path";
     const JOIN: &'static str = "join";
     const FILES: &'static str = "fs";
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
@@ -92,7 +91,7 @@ impl Hooks for TestPaths<'_> {
     }
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
-        let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.source.place() == Place::Tests);
+        let tested = attribute.located().filter(|_| self.source.place() == Place::Tests);
         let included = tested.and_then(|text| TestPaths::including(self.source, self.inline.last(), &text));
         self.found.joining(Vec::from_iter(included));
         Descent::Over

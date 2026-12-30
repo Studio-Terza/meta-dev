@@ -16,16 +16,12 @@ pub enum TomlFailure {
 impl Format for Toml {
     type Failure = TomlFailure;
 
-    fn decoded<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
-        Toml::read(text)
+    fn read<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
+        Ok(toml::from_str(text)?)
     }
 }
 
 impl Toml {
-    pub fn read<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
-        Ok(toml::from_str(text)?)
-    }
-
     pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, TomlFailure> {
         Ok(toml::to_string(value)?)
     }

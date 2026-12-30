@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use cites::{Cites, Detail, DetailNumber, Project, PullDetails, PullNumber};
 use file_ports::Location;
 use grammar::Spelt;
-use json_ports::Json;
+use json_ports::{Format, Json};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
 use test_failure::{Drawn, Failed, Passed};

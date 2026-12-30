@@ -5,7 +5,7 @@ use console_ports::{Answer, Argument};
 use file_ports::Location;
 use grammar::lines::Lines;
 use json_derive::Foreign;
-use json_ports::{Json, JsonFailure, Switch};
+use json_ports::{Format, Json, JsonFailure, Switch};
 use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;

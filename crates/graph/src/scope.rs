@@ -207,12 +207,8 @@ impl<'doc> Scope<'doc> {
 
     fn home(&self, id: Id) -> Home {
         let first = self.doc.paths.get(&id).and_then(|named| named.path.first());
-        let ours = first.filter(|own| self.docs.iter().any(|each| Scope::root(&each.doc) == Some(own)));
-        ours.map_or(Home::Foreign, |_own| Home::Ours)
-    }
-
-    fn root(doc: &Crate) -> Option<&String> {
-        doc.index.get(&doc.root)?.name.as_ref()
+        let roots = || self.docs.iter().filter_map(|each| each.doc.index.get(&each.doc.root)?.name.as_ref());
+        first.filter(|own| roots().any(|root| root == *own)).map_or(Home::Foreign, |_own| Home::Ours)
     }
 
     fn arguments(&self, given: Option<&'doc GenericArgs>) -> BTreeSet<Named<'doc>> {

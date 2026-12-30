@@ -6,7 +6,7 @@ use std::str::FromStr;
 use console_ports::Shown;
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
-use json_ports::Decode;
+use json_ports::{Decode, Format};
 pub use newtype::Newtype;
 use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
@@ -180,9 +180,9 @@ impl Machine {
 
     fn started<'root>(root: &'root Location, shown: &Shown) -> Option<&'root Location> {
         let text = shown.to_string();
-        let spelled = root.to_string_lossy();
+        let spelled = root.display().to_string();
         let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
-        let found = text.match_indices(spelled.as_ref()).find(|(at, _)| {
+        let found = text.match_indices(&spelled).find(|(at, _)| {
             let before = text.get(..*at).and_then(|head| head.chars().next_back());
             let after = text.get(at + spelled.len()..).and_then(|tail| tail.chars().next());
             !before.is_some_and(named) && !after.is_some_and(named)

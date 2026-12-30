@@ -7,7 +7,7 @@ use test_failure::{Drawn, Failed, Passed};
 use file_ports::{Bytes, Location, Size};
 use grammar::Spelt;
 use grammar::lines::Lines;
-use json_ports::Json;
+use json_ports::{Format, Json};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
 use store_ports::{Column, Prepared, Query, Written};
@@ -22,14 +22,16 @@ const STEPS: &str = include_str!("steps.jsonl");
 
 #[derive(Debug, serde::Deserialize)]
 struct Slugs {
-    workspaces: Vec<String>,
+    workspaces: Vec<Location>,
 }
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
     let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
-    let shown: Vec<String> =
-        slugs.workspaces.iter().map(|workspace| format!("{workspace:?}: {}\n", ProjectSlug::of(workspace))).collect();
+    let named = slugs.workspaces.iter();
+    let shown: Vec<String> = named
+        .map(|workspace| format!("{:?}: {}\n", workspace.display().to_string(), ProjectSlug::from(workspace)))
+        .collect();
     test_failure::golden!("tests/slugs.txt").checked(shown.concat())
 }
 

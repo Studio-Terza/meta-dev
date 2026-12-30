@@ -149,8 +149,6 @@ impl Site {
 }
 
 impl Tree {
-    pub(crate) const PATH_ATTRIBUTE: &'static str = "path";
-
     pub(crate) fn of(holding: &Holding, site: &Site) -> Result<Tree, Failure> {
         let canonical = Location::from(&site.canonical);
         let manifests = Reads::above(&canonical).into_iter();
