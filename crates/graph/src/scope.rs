@@ -33,7 +33,6 @@ pub(crate) struct Scope<'doc> {
 
 impl<'doc> Scope<'doc> {
     const DEEP: usize = 40;
-    const BOUND: usize = 8;
     const OWN: &'static str = "Self";
     const RECEIVER: &'static str = "self";
 
@@ -90,7 +89,7 @@ impl<'doc> Scope<'doc> {
             Type::DynTrait(object) => object.traits.iter().flat_map(|each| self.pathed(&each.trait_, deeper)).collect(),
             Type::Generic(name) if name == Scope::OWN => self.me(deeper),
             Type::Generic(name) => match self.reading {
-                Reading::Reached => self.bounded(name, depth + Scope::BOUND),
+                Reading::Reached => self.bounded(name),
                 Reading::Whole => BTreeSet::from([Named(slice::from_ref(name))]),
             },
             Type::FunctionPointer(pointer) => match self.reading {
@@ -117,14 +116,17 @@ impl<'doc> Scope<'doc> {
     }
 
     pub(crate) fn bounds(&self, bounds: &'doc [GenericBound], depth: usize) -> BTreeSet<Named<'doc>> {
-        let traits = bounds.iter().filter_map(|bound| match bound {
-            GenericBound::TraitBound { trait_, .. } => Some(trait_),
-            GenericBound::Outlives(_) | GenericBound::Use(_) => None,
-        });
-        traits.flat_map(|path| self.pathed(path, depth)).collect()
+        Scope::traits(bounds).flat_map(|path| self.pathed(path, depth)).collect()
     }
 
-    fn bounded(&self, name: &str, depth: usize) -> BTreeSet<Named<'doc>> {
+    fn traits(bounds: &'doc [GenericBound]) -> impl Iterator<Item = &'doc Path> {
+        bounds.iter().filter_map(|bound| match bound {
+            GenericBound::TraitBound { trait_, .. } => Some(trait_),
+            GenericBound::Outlives(_) | GenericBound::Use(_) => None,
+        })
+    }
+
+    fn bounded(&self, name: &str) -> BTreeSet<Named<'doc>> {
         let params = self.generics.iter().flat_map(|held| &held.params).filter(|param| param.name == name);
         let inline = params.filter_map(|param| match &param.kind {
             GenericParamDefKind::Type { bounds, .. } => Some(bounds),
@@ -134,7 +136,7 @@ impl<'doc> Scope<'doc> {
             WherePredicate::BoundPredicate { type_: Type::Generic(bound), bounds, .. } if bound == name => Some(bounds),
             _ => None,
         });
-        inline.chain(wheres).flat_map(|bounds| self.bounds(bounds, depth)).collect()
+        inline.chain(wheres).flat_map(|bounds| Scope::traits(bounds)).filter_map(|path| self.path(path.id)).collect()
     }
 
     fn associated(&self, name: &str, of: &'doc Type, depth: usize) -> BTreeSet<Named<'doc>> {

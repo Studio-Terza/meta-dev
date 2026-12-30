@@ -333,3 +333,11 @@ impl Worn for [u8] {
         loop {}
     }
 }
+
+pub struct Applied;
+pub struct Handed;
+impl Listed {
+    pub fn served<Port: Acted<Applied>>(_: Port, _: Handed) -> Listed {
+        loop {}
+    }
+}
