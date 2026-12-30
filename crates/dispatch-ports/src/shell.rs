@@ -1,11 +1,18 @@
+use std::fmt;
+use std::io::Write;
 use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::{ChildStdin, Command, Stdio};
+use std::thread;
 
-use file_ports::Location;
+use file_ports::{Location, Placed};
+use invariants::Ignoring;
+use json_ports::{Decode, Format, Grammar, Listing};
 use newtype_derive::{Deserialize, Display, Newtype};
 use port_derive::{Ask, Op};
 use timer_ports::{Deadline, Timeout, Wall};
 
+use crate::ignored::Ignored;
 use crate::system_shell::Launched;
 use crate::{DispatchFailure, SystemShell};
 
@@ -63,19 +70,17 @@ impl Call {
     }
 
     #[must_use]
-    pub fn input(&self) -> Option<&str> {
-        self.fed.as_deref()
+    pub fn command(&self) -> Command {
+        self.directory.place(self)
     }
 
-    #[must_use]
-    pub fn command(&self) -> Command {
-        let mut command = Command::new(&self.program);
-        command
-            .args(&self.arguments)
-            .current_dir(&self.directory)
-            .env(Call::CURRENT, self.directory.as_os_str())
-            .process_group(0);
-        command
+    pub(crate) fn input(&self) -> Stdio {
+        if self.fed.is_some() { Stdio::piped() } else { Stdio::null() }
+    }
+
+    pub(crate) fn feed(&self, mut stdin: ChildStdin) {
+        let input = self.fed.clone().unwrap_or_default();
+        thread::spawn(move || stdin.write_all(input.as_bytes()).ignoring(Ignored::Unfed));
     }
 
     #[must_use]
@@ -92,6 +97,24 @@ impl Call {
     }
 }
 
+impl Placed for &Call {
+    type Found = Command;
+
+    fn placed(self, at: &Path) -> Command {
+        let mut command = Command::new(&self.program);
+        command.args(&self.arguments).current_dir(at).env(Call::CURRENT, at).process_group(0);
+        command
+    }
+}
+
+impl fmt::Display for Call {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let words = [self.program.clone()].into_iter().chain(self.arguments.iter().map(ToString::to_string));
+        let fed = self.fed.as_ref().map_or_default(|fed| format!(" fed:\n{fed}"));
+        write!(formatter, "{} in {}{fed}", words.collect::<Vec<String>>().join(" "), self.directory.display())
+    }
+}
+
 impl Fan {
     #[must_use]
     pub fn new(calls: Vec<Call>) -> Fan {
@@ -104,15 +127,15 @@ impl Fan {
 }
 
 impl Printed {
-    #[must_use]
-    pub fn read(&self) -> &str {
-        &self.0
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Unread> {
+        Held::parsed(&self.0)
     }
-}
 
-impl Complained {
-    #[must_use]
-    pub fn read(&self) -> &str {
-        &self.0
+    pub fn listed<Held: Listing>(&self) -> Result<Vec<Held::Item>, Held::Unread> {
+        Held::listed(&self.0)
+    }
+
+    pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {
+        Spelled::decoded(&self.0)
     }
 }

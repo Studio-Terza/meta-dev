@@ -150,7 +150,7 @@ impl State for Checking {
     fn next(self, record: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let read = record
             .map_err(Failure::Unfiled)
-            .and_then(|text| Toml::read::<Record>(text.read()).map_err(Failure::Unrecorded));
+            .and_then(|text| text.decoded::<Toml, Record>().map_err(Failure::Unrecorded));
         let checked = read.and_then(|measured| measured.checked(Search::digest()));
         Ended::new(checked.map(|measures| Uttered::new(measures, Ok(Outcome::Recalled))))
     }

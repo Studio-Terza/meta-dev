@@ -8,7 +8,6 @@ use grammar::{Grammar, Unread, Whole};
 use invariants::Ignoring;
 use json_derive::{Foreign, Ours};
 use logos::Logos;
-use newtype::Wrapping;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use port_derive::Op;
@@ -484,7 +483,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        match Tool::from_str(tool.name.inner()).ignoring(Ignored::Unclassed) {
+        match Tool::from_str(&tool.name.to_string()).ignoring(Ignored::Unclassed) {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -495,7 +494,7 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        match ServedVerb::read(name.inner()) {
+        match ServedVerb::read(&name.to_string()) {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
             None => Activity::Unclassified(Unknown::Tool(name.clone())),
@@ -503,11 +502,11 @@ impl Activity {
     }
 
     fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
-        let target = tool.target.as_ref()?.read();
-        match Tool::from_str(tool.name.inner()).ignoring(Ignored::Unclassed)? {
+        let target = tool.target.as_ref()?.to_string();
+        match Tool::from_str(&tool.name.to_string()).ignoring(Ignored::Unclassed)? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Directory::after(target, Reach::Compound).ignoring(Ignored::Unclassed)?;
+                let ended = Directory::after(&target, Reach::Compound).ignoring(Ignored::Unclassed)?;
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -518,7 +517,7 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let said = command.map_or("", Body::read);
+        let said = command.map_or_default(Body::to_string);
         let classed = |act: &Act| match act {
             Act::Ran(ran) => Activity::ran(ran),
             Act::Unruled(_)
@@ -529,50 +528,41 @@ impl Activity {
             | Act::Branched { .. }
             | Act::Named(_) => None,
         };
-        match Act::read(said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
-            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.span().to_owned())))],
+        match Act::read(&said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
+            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.to_string())))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }
     }
 
     fn ran(ran: &Ran) -> Option<Activity> {
-        let program = || Activity::Unclassified(Unknown::Program(Spoken(ran.program().to_owned())));
-        let said =
-            ran.spoken().first().map_or_else(|| ran.program().to_owned(), |verb| format!("{} {verb}", ran.program()));
-        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(said.clone())));
-        match Program::from_str(ran.program()).ignoring(Ignored::Unclassed) {
+        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(ran.to_string())));
+        match ran.program::<Program>() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
             Some(Program::Neutral) => None,
             Some(Program::Directs) => Some(Activity::Coordinate),
             Some(Program::Reads) => Some(Activity::Read),
             Some(Program::Writes) => Some(Activity::Write),
-            Some(Program::Git) => Some(match Activity::spoken::<GitVerb>(ran) {
+            Some(Program::Git) => Some(match ran.verb::<GitVerb>() {
                 Some(GitVerb::Looks) => Activity::Read,
                 Some(GitVerb::Changes) => Activity::Coordinate,
                 None => unknown(),
             }),
-            Some(Program::Gh) => Some(match Activity::spoken::<GhVerb>(ran) {
+            Some(Program::Gh) => Some(match ran.verb::<GhVerb>() {
                 Some(GhVerb::Watches) => Activity::Wait,
                 Some(GhVerb::Looks) => Activity::Read,
                 Some(GhVerb::Changes) => Activity::Coordinate,
                 None => unknown(),
             }),
-            Some(Program::Design) => Some(match Activity::spoken::<DesignVerb>(ran) {
+            Some(Program::Design) => Some(match ran.verb::<DesignVerb>() {
                 Some(DesignVerb::Lint) => Activity::Verify,
                 Some(DesignVerb::Wait) => Activity::Wait,
                 Some(DesignVerb::Ledger) => Activity::Read,
                 Some(DesignVerb::Drives) => Activity::Coordinate,
                 None => unknown(),
             }),
-            None => Some(program()),
+            None => Some(Activity::Unclassified(Unknown::Program(Spoken(ran.unspoken().to_string())))),
         }
-    }
-
-    fn spoken<Verb: FromStr>(ran: &Ran) -> Option<Verb> {
-        let spoken = ran.spoken();
-        let both = Verb::from_str(&spoken.join(" ")).ignoring(Ignored::Unclassed);
-        both.or_else(|| spoken.first().and_then(|verb| Verb::from_str(verb).ignoring(Ignored::Unclassed)))
     }
 }

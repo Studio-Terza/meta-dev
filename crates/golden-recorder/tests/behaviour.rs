@@ -4,14 +4,15 @@ use std::process::{Command, ExitCode, Stdio};
 use console_ports::Shown;
 use file_ports::Location;
 use golden_recorder::{Record, Records};
+use json_ports::Grammar;
 use test_failure::{Failed, Passed};
 
 #[test]
 fn a_recorded_golden_is_written_where_its_record_says() -> Result<ExitCode, Failed> {
     let record = Record::new(&Location::from("goldens/g.txt"), &Shown::said("shown\n"));
     let marked = record.marked()?;
-    let output = Shown::said(format_args!("running 1 test\nError: {}\nnoise\n", marked.read()));
-    Passed::equal(&Records::heard(&output)?, &Records::from(vec![record]))
+    let output = format!("running 1 test\nError: {marked}\nnoise\n");
+    Passed::equal(&Records::parsed(&output)?, &Records::from(vec![record]))
 }
 
 #[test]

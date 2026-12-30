@@ -123,6 +123,7 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
+ "store-ports",
  "strum",
  "test-failure",
  "thiserror",
@@ -177,6 +178,7 @@ name = "console-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
+ "grammar",
  "invariants",
  "json-ports",
  "newtype",
@@ -308,7 +310,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
- "machine",
  "newtype",
  "newtype-derive",
  "pipeline",
@@ -319,7 +320,6 @@ dependencies = [
  "store-ports",
  "strum",
  "thiserror",
- "timer-ports",
  "transcript-ports",
 ]
 
@@ -563,6 +563,8 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "serde",
+ "store-derive",
+ "store-ports",
  "strum",
  "thiserror",
  "timer-ports",
@@ -586,6 +588,8 @@ dependencies = [
  "newtype-derive",
  "pipeline",
  "serde",
+ "store-derive",
+ "store-ports",
  "thiserror",
  "timer-ports",
 ]
@@ -900,6 +904,7 @@ dependencies = [
  "machine",
  "newtype",
  "newtype-derive",
+ "pipeline",
  "serde",
  "timer-ports",
 ]
@@ -1333,12 +1338,15 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
+ "json-ports",
  "newtype",
  "newtype-derive",
  "pipeline",
  "port-core",
  "port-derive",
  "proptest",
+ "serde",
+ "store-derive",
  "strum",
  "thiserror",
 ]
@@ -1404,6 +1412,8 @@ dependencies = [
  "ra-ap-rustc_lexer",
  "rayon",
  "serde",
+ "sqlite-ports",
+ "store-ports",
  "strum",
  "syn 2.0.119",
  "test-failure",

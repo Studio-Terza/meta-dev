@@ -1,9 +1,10 @@
-use std::collections::BTreeSet;
 use std::io::{self, Write};
 
 use file_ports::Location;
 use json_ports::Json;
 use pipeline::Measure;
+use sqlite_ports::Described;
+use store_ports::StoreFailure;
 
 use crate::audit::Audit;
 use crate::failure::Failure;
@@ -110,8 +111,8 @@ impl Judged {
     }
 
     #[must_use]
-    pub fn queries(&self) -> &BTreeSet<String> {
-        self.queries.queries()
+    pub fn described(&self, holding: &Holding, schema: &Location) -> Option<Result<Vec<Described>, StoreFailure>> {
+        self.queries.described(holding, schema)
     }
 
     pub fn written(self, shown: Shown, out: &mut impl Write, err: &mut impl Write) -> io::Result<Verdict> {

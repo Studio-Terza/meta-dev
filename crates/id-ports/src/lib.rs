@@ -38,7 +38,7 @@ impl Grammar for Uid {
     type Unread = Unidentified;
 
     fn parsed(printed: &str) -> Result<Uid, Unidentified> {
-        let first = Lines::from(printed).into_iter().next().ok_or(Unidentified::Empty)?;
+        let first = Lines::of(printed).into_iter().next().ok_or(Unidentified::Empty)?;
         Ok(Uid::new(first.parse()?))
     }
 }

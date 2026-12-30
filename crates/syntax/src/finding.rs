@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 use std::fmt;
 use std::io::{self, Write};
-use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use file_ports::Location;
 
 use pipeline::Measure;
 
+use crate::placed::Spans;
 use crate::told::Told;
 
 #[derive(Debug)]
@@ -44,8 +44,8 @@ impl Findings {
         Findings(found.into_iter().map(|each| Finding { headline, path: Arc::clone(path), found: each }).collect())
     }
 
-    pub(crate) fn flagging(&self, place: &Location, spans: Option<&[RangeInclusive<usize>]>) -> BTreeSet<&'static str> {
-        let within = |line: usize| spans.is_none_or(|item| item.iter().any(|span| span.contains(&line)));
+    pub(crate) fn flagging(&self, place: &Location, spans: Option<&Spans>) -> BTreeSet<&'static str> {
+        let within = |line: usize| spans.is_none_or(|item| item.over(line).is_some());
         let flagging =
             self.0.iter().filter(|finding| finding.path.under(place).is_some() && within(finding.found.line));
         flagging.map(|finding| finding.headline).collect()

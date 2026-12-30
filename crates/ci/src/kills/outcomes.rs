@@ -3,12 +3,12 @@ use grammar::Grammar;
 use json_derive::Foreign;
 use json_ports::{Json, JsonFailure};
 use machine::FileOf;
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use crate::kills::log::Log;
 use crate::kills::report::Matrix;
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
 
 #[derive(Debug)]

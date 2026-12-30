@@ -39,9 +39,9 @@ impl State for Reading {
     fn next(self, read: Self::Answer) -> Ended<Result<Uttered, Failure>> {
         let typed = read
             .map_err(Failure::Unfound)
-            .and_then(|text| Toml::read::<Findings>(text.read()).map_err(Failure::Unfindable));
+            .and_then(|text| text.decoded::<Toml, Findings>().map_err(Failure::Unfindable));
         Ended::new(typed.map(|findings| {
-            let shown = Shown::said(format!("{}\n", Encoded::lines([&findings]).read()));
+            let shown = Shown::said(format!("{}\n", Encoded::lines([&findings])));
             Uttered::new(shown, Ok(Outcome::Found))
         }))
     }

@@ -1,5 +1,3 @@
-use grammar::Grammar;
-use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
@@ -8,7 +6,7 @@ use super::said::{Block, Said, Spoken};
 use super::stamp::{Rooted, Stamp};
 use super::voice::{Listener, Source};
 use crate::step::{Step, Trigger};
-use crate::{Body, Ignored, Line};
+use crate::{Body, Line};
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -28,8 +26,8 @@ pub enum Wording {
 #[derive(Debug, serde::Deserialize)]
 struct Spoke {
     origin: Option<Block<Source>>,
-    #[serde(rename = "turnOrigin")]
-    turn: Option<Lenient<TurnOrigin>>,
+    #[serde(default, rename = "turnOrigin", deserialize_with = "Lenient::known")]
+    turn: Option<TurnOrigin>,
     #[serde(rename = "isMeta")]
     meta: Option<Meta>,
     #[serde(rename = "isCompactSummary")]
@@ -82,7 +80,7 @@ impl User {
         Ok(User {
             stamp: Json::read(line)?,
             origin: spoke.origin,
-            turn: spoke.turn.and_then(|read| read.ignoring(Ignored::NotKnown)),
+            turn: spoke.turn,
             meta: spoke.meta.unwrap_or_default(),
             compacted: spoke.compacted.unwrap_or_default(),
             content: spoke.message.content,
@@ -90,9 +88,9 @@ impl User {
     }
 
     pub fn step(&self) -> Option<Step> {
-        let opening = self.content.opening()?;
+        let harnessed = self.content.unanswered()?.harnessed();
         let rooted = self.stamp.rooted() == Rooted::First;
-        let trigger = match (self.compacted.0, Harnessed::read(opening), self.turn) {
+        let trigger = match (self.compacted.0, harnessed, self.turn) {
             (Some(Injected), _, _) => Trigger::Compacted,
             (None, Some(Harnessed::Continuation), _) => Trigger::Restarted,
             (None, Some(Harnessed::HookFeedback), _) => Trigger::HookBlock,
@@ -133,18 +131,24 @@ impl From<bool> for Compacted {
 }
 
 impl Wording {
-    fn opening(&self) -> Option<&str> {
-        match self {
-            Wording::Typed(text) => Some(text.read()),
-            Wording::Blocks(blocks) => {
-                let answered = blocks.iter().any(|block| matches!(block, Block::Known(Heard::ToolResult)));
-                let first = blocks.iter().find_map(|block| match block {
-                    Block::Known(Heard::Text { text }) => Some(text.read()),
-                    Block::Known(Heard::ToolResult | Heard::Image) | Block::Unknown(_) => None,
-                });
-                (!answered).then(|| first.unwrap_or_default())
-            }
-        }
+    fn unanswered(&self) -> Option<&Wording> {
+        let blocks = match self {
+            Wording::Typed(_) => &Vec::new(),
+            Wording::Blocks(blocks) => blocks,
+        };
+        let answered = blocks.iter().any(|block| matches!(block, Block::Known(Heard::ToolResult)));
+        (!answered).then_some(self)
+    }
+
+    fn harnessed(&self) -> Option<Harnessed> {
+        let first = match self {
+            Wording::Typed(text) => Some(text),
+            Wording::Blocks(blocks) => blocks.iter().find_map(|block| match block {
+                Block::Known(Heard::Text { text }) => Some(text),
+                Block::Known(Heard::ToolResult | Heard::Image) | Block::Unknown(_) => None,
+            }),
+        };
+        first.and_then(Body::read)
     }
 }
 

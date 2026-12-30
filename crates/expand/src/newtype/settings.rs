@@ -1,10 +1,12 @@
 mod setting;
 
+use proc_macro2::TokenStream;
+use quote::quote;
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Expr, Stmt, Token, Type, WherePredicate, parse_quote};
+use syn::{Attribute, Expr, Ident, Stmt, Token, Type, WherePredicate, parse_quote};
 
-use setting::Setting;
-pub use setting::{Checking, Expressed};
+pub use setting::Checking;
+use setting::{Expressed, Setting};
 
 #[derive(Debug)]
 pub struct Settings {
@@ -23,8 +25,19 @@ impl Settings {
         Ok(Settings { declared: lists.into_iter().flatten().collect() })
     }
 
-    pub fn expressed(&self, wanted: Expressed) -> Option<&Expr> {
-        self.declared.iter().find_map(|setting| setting.expressed(wanted))
+    fn expressed(&self, wanted: Expressed) -> Option<&Expr> {
+        self.declared.iter().find_map(|setting| match setting {
+            Setting::Expressed(named, expression) => (*named == wanted).then_some(expression.as_ref()),
+            Setting::Checked => None,
+        })
+    }
+
+    pub fn generated(&self) -> Option<TokenStream> {
+        self.expressed(Expressed::Generate).map(|generate| quote!(#generate()))
+    }
+
+    pub fn constructed(&self, names: &[Ident]) -> Option<TokenStream> {
+        self.expressed(Expressed::From).map(|from| quote!(#from(#(#names),*)))
     }
 
     pub fn required(&self, inner: &Type) -> Vec<WherePredicate> {

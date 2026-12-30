@@ -44,26 +44,26 @@ impl Lint {
     #[must_use]
     pub fn asked(arguments: &[Argument]) -> Option<Lint> {
         match arguments {
-            [first, rest @ ..] if first.as_os_str() == Lint::LINT => Some(Lint::from_args(rest)),
+            [first, rest @ ..] if *first == *Lint::LINT => Some(Lint::from_args(rest)),
             [..] => None,
         }
     }
 
     #[must_use]
     pub fn from_args(given: &[Argument]) -> Lint {
-        let flag = |argument: &Argument| match argument.as_os_str().to_str() {
-            Some(Lint::TIMINGS) => Some(Shown::Timings),
-            Some(Lint::SMELLS) => Some(Shown::Smells(Half::Tune)),
-            Some(Lint::SEALED) => Some(Shown::Smells(Half::Test)),
-            Some(_) | None => None,
-        };
-        let recorded = |argument: &Argument| (argument.as_os_str() == Lint::RECORD).then_some(Recording::Recorded);
+        let flags = [
+            (Lint::TIMINGS, Shown::Timings),
+            (Lint::SMELLS, Shown::Smells(Half::Tune)),
+            (Lint::SEALED, Shown::Smells(Half::Test)),
+        ];
+        let flag = |argument: &Argument| flags.iter().find(|(word, _)| *argument == **word).map(|(_, shown)| *shown);
+        let recorded = |argument: &Argument| (*argument == *Lint::RECORD).then_some(Recording::Recorded);
         let shown = given.iter().find_map(flag).unwrap_or(Shown::Gate);
         let recording = given.iter().find_map(recorded).unwrap_or(Recording::Checked);
         let named: Vec<Location> = given
             .iter()
             .filter(|argument| flag(argument).is_none() && recorded(argument).is_none())
-            .map(|argument| Location::new(argument.as_os_str()))
+            .map(Location::from)
             .collect();
         let roots = match named.first() {
             Some(_) => named,

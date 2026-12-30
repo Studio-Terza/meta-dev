@@ -1,9 +1,7 @@
 use std::io;
 use std::time::SystemTime;
 
-use crate::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text,
-};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -23,11 +21,11 @@ impl Files for Absent {
         Err(Self::missing())
     }
 
-    fn read_from(&self, _path: &Location, _position: u64) -> Result<Bytes, FileFailure> {
+    fn read_from(&self, _path: &Location, _position: Size) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
-    fn tail(&self, _path: &Location, _length: u64) -> Result<Bytes, FileFailure> {
+    fn tail(&self, _path: &Location, _length: Size) -> Result<Bytes, FileFailure> {
         Err(Self::missing())
     }
 
@@ -60,10 +58,6 @@ impl Files for Absent {
     }
 
     fn size(&self, _path: &Location) -> Result<Size, FileFailure> {
-        Err(Self::missing())
-    }
-
-    fn stamps(&self, _path: &Location) -> Result<Stamps, FileFailure> {
         Err(Self::missing())
     }
 

@@ -4,15 +4,14 @@ use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
-use crate::source::{Place, Ported, Source};
+use crate::source::{Place, Source};
 
 #[derive(Debug)]
-pub(crate) struct ProcessStarters {
-    ported: Option<Ported>,
+pub(crate) struct ProcessStarters<'file> {
+    source: &'file Source,
     modules: Vec<Module>,
     open: Vec<usize>,
-    own: Vec<String>,
-    wired: Vec<usize>,
+    wired: Vec<Spelled>,
 }
 
 pipeline::measured! {
@@ -43,30 +42,34 @@ struct Run {
     found: Vec<Spelled>,
 }
 
-impl ProcessStarters {
+impl ProcessStarters<'_> {
     const PROCESS: &'static str = "process";
     const COMMAND: &'static str = "Command";
     const NEW: &'static str = "new";
     const STD: &'static str = "std";
 
     const ENVIRONMENT: &'static str = "env";
-    const BINARY: &'static str = "CARGO_BIN_EXE_";
+    const FIX: &'static str =
+        "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command";
 
-    fn scanning(ported: Option<Ported>, own: Vec<String>) -> ProcessStarters {
-        ProcessStarters { ported, modules: vec![Module::default()], open: vec![0], own, wired: Vec::new() }
-    }
-
-    fn own_binary(&self, call: Call<'_>) -> Option<usize> {
-        let ExprKind::Path(function) = call.func().kind() else { return None };
-        let spelled = Spelled { line: function.line(), segments: function.spelled() };
-        let imports: Vec<Bound> = self.modules.iter().flat_map(|module| module.imports.clone()).collect();
-        let line = spelled.started(&imports)?;
+    fn building<'held>(source: &'held Source, call: Call<'_>) -> Option<&'held Source> {
         let arguments: Vec<ExprKind<'_>> = call.args().map(Expr::kind).collect();
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
         argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
-        let variable = argument.text()?;
-        let own = self.own.iter().any(|binary| variable == format!("{}{binary}", ProcessStarters::BINARY));
-        own.then_some(line)
+        let tested = Some(source).filter(|held| held.place() == Place::Tests)?;
+        tested.building(&argument.text()?)
+    }
+
+    fn wire(&mut self, node: Expr<'_>) {
+        let ExprKind::Call(call) = node.kind() else { return };
+        let called = match call.func().kind() {
+            ExprKind::Path(function) => Some(Spelled { line: function.line(), segments: function.spelled() }),
+            _ => None,
+        };
+        let imports: Vec<Bound> = self.modules.iter().flat_map(|module| module.imports.clone()).collect();
+        let starting = called.filter(|spelled| spelled.started(&imports).is_some());
+        let own = starting.filter(|_spelled| ProcessStarters::building(self.source, call).is_some());
+        self.wired.joining(Vec::from_iter(own));
     }
 
     fn noted(&mut self, noted: Module) {
@@ -75,28 +78,29 @@ impl ProcessStarters {
         current.map_or_default(|module| module.joining(noted));
     }
 
-    fn starts(&self) -> Vec<usize> {
-        let unported = self.modules.iter().filter(|_module| self.ported.is_none());
+    fn starts(&self) -> Vec<Found> {
+        let unported = self.modules.iter().filter(|_module| self.source.ported().is_none());
         unported
             .flat_map(|module| module.spelled.iter().filter_map(|spelled| spelled.started(&module.imports)))
-            .filter(|line| !self.wired.contains(line))
+            .filter(|spelled| self.wired.iter().all(|wired| wired.line != spelled.line))
+            .map(|spelled| Found::at(spelled.line, "starts a std::process::Command", ProcessStarters::FIX))
             .collect()
     }
 }
 
 impl Spelled {
-    fn started(&self, imports: &[Bound]) -> Option<usize> {
+    fn started(&self, imports: &[Bound]) -> Option<&Spelled> {
         let (_new, rest) = self.segments.split_last().filter(|(last, _)| *last == ProcessStarters::NEW)?;
         let (owner, ahead) = rest.split_last()?;
         let command = Bound::Command(owner.clone());
-        let imported = imports.iter().find(|bound| **bound == command).map(|_bound| self.line);
+        let imported = imports.iter().find(|bound| **bound == command).map(|_bound| self);
         let qualified = ahead
             .last()
             .filter(|_| owner == ProcessStarters::COMMAND)
             .filter(|module| {
                 *module == ProcessStarters::PROCESS || imports.contains(&Bound::Process((*module).clone()))
             })
-            .map(|_module| self.line);
+            .map(|_module| self);
         imported.or(qualified)
     }
 }
@@ -149,7 +153,7 @@ impl Stepping for Run {
     }
 }
 
-impl Hooks for ProcessStarters {
+impl Hooks for ProcessStarters<'_> {
     const READS: &'static [Node] = &[Node::Module, Node::Use, Node::Path, Node::Expr];
 
     fn module(&mut self, _: crate::model::Module<'_>) -> Descent {
@@ -175,11 +179,7 @@ impl Hooks for ProcessStarters {
     }
 
     fn expr(&mut self, node: Expr<'_>) -> Descent {
-        let wired = match node.kind() {
-            ExprKind::Call(call) => self.own_binary(call),
-            _ => None,
-        };
-        self.wired.joining(Vec::from_iter(wired));
+        self.wire(node);
         Descent::Into
     }
 
@@ -189,29 +189,18 @@ impl Hooks for ProcessStarters {
     }
 }
 
-impl<'file> Lint<'file> for ProcessStarters {
+impl<'file> Lint<'file> for ProcessStarters<'file> {
     const HEADLINE: &'static str = "only ports start processes";
 
-    fn new(source: &'file Source) -> ProcessStarters {
-        let own = match source.place() {
-            Place::Tests => source.binaries().to_vec(),
-            Place::Shipped | Place::Elsewhere => Vec::new(),
-        };
-        ProcessStarters::scanning(source.ported(), own)
+    fn new(source: &'file Source) -> ProcessStarters<'file> {
+        ProcessStarters { source, modules: vec![Module::default()], open: vec![0], wired: Vec::new() }
     }
 }
 
-impl<'file> Telling<'file> for ProcessStarters {
+impl<'file> Telling<'file> for ProcessStarters<'file> {
     type Fact = Findings;
 
     fn fact(self, source: &'file Source) -> Findings {
-        let found = self.starts().into_iter().map(|line| {
-            Found::at(
-                line,
-                "starts a std::process::Command",
-                "move it behind a port: a crate whose [package.metadata.port.owns] claims std::process::Command",
-            )
-        });
-        source.findings(ProcessStarters::HEADLINE, found)
+        source.findings(ProcessStarters::HEADLINE, self.starts())
     }
 }

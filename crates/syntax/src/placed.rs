@@ -1,8 +1,6 @@
 use std::ops::RangeInclusive;
 
 use file_ports::Location;
-use invariants::Ignoring;
-use newtype::Wrapping;
 use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
@@ -10,7 +8,6 @@ use syn::visit::{self, Visit};
 use syn::{ImplItem, Item, TraitItem, Type};
 
 use crate::cited::Named;
-use crate::ignored::Ignored;
 use crate::tokens::Tokens;
 use crate::tree::Tree;
 
@@ -26,22 +23,25 @@ struct Placing<'name> {
 impl Named {
     pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Spans {
         let mut placing = Placing { name: self, spans: Vec::new() };
-        let parsed = tree.text(real).and_then(|text| syn::parse_file(text).ignoring(Ignored::Unparsed));
-        parsed.map_or_default(|file| placing.visit_file(&file));
+        tree.parsed(real).map_or_default(|file| placing.visit_file(&file));
         Spans(placing.spans)
     }
 }
 
 impl Spans {
-    pub(crate) fn lines(&self) -> &[RangeInclusive<usize>] {
-        &self.0
+    pub(crate) fn any(&self) -> Option<&Spans> {
+        self.0.first().map(|_span| self)
+    }
+
+    pub(crate) fn over(&self, line: usize) -> Option<&Spans> {
+        self.0.iter().find(|span| span.contains(&line)).map(|_span| self)
     }
 }
 
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
         let span = whole.span();
-        let matched = ident.filter(|named| *named == self.name.inner().as_str());
+        let matched = ident.filter(|named| *self.name == **named);
         self.spans.joining(Vec::from_iter(matched.map(|_| span.start().line..=span.end().line)));
     }
 
@@ -68,7 +68,7 @@ impl<'ast> Visit<'ast> for Placing<'_> {
             Item::Union(named) => Some(&named.ident),
             Item::Impl(block) => {
                 let traited = block.trait_.as_ref().and_then(|(_, path, _)| path.segments.last());
-                let ty = Placing::last(&block.self_ty).filter(|ident| *ident == self.name.inner().as_str());
+                let ty = Placing::last(&block.self_ty).filter(|ident| *self.name == **ident);
                 ty.or(traited.map(|segment| &segment.ident))
             }
             _ => None,

@@ -28,6 +28,8 @@ proc-macro2.workspace = true
 rayon = "1.12.0"
 rustc_lexer.workspace = true
 serde.workspace = true
+sqlite-ports = { path = "../sqlite-ports" }
+store-ports = { path = "../store-ports" }
 strum.workspace = true
 syn.workspace = true
 thiserror.workspace = true

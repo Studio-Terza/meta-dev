@@ -10,7 +10,7 @@ use invariants::Ignoring;
 use super::bars::Barred;
 use super::ignored::Ignored;
 use super::local::Origin;
-use super::queue::{Churned, Detail, Queue};
+use super::queue::{Awaiting, Churned, Detail, Queue};
 
 #[derive(Debug)]
 pub(crate) struct Measuring {
@@ -69,7 +69,10 @@ impl Measuring {
         main: Option<CommitSha>,
         origin: &Origin,
     ) -> Measuring {
-        let open = |pull: PullNumber| Some(Barred::awaited(barred, pull, queue)).filter(|held| !held.is_empty());
+        let open = |pull: PullNumber| {
+            let awaited = Barred::cited(barred, pull).filter(|detail| queue.awaits(detail) == Awaiting::Listed);
+            Some(awaited.cloned().collect()).filter(|held: &Vec<Detail>| !held.is_empty())
+        };
         let measured: Vec<Measured> = diffed
             .into_iter()
             .filter_map(|Diffed { pull, diff }| {

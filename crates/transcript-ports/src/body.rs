@@ -1,8 +1,9 @@
-use grammar::Whole;
+use grammar::{Grammar, Whole};
 use json_derive::Shaped;
 use logos::Logos;
 use newtype::{Checked, Guarded};
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use store_derive::Column;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Malformed {
@@ -13,7 +14,19 @@ pub enum Malformed {
 }
 
 #[derive(
-    Newtype, Arbitrary, Display, CheckedDeserialize, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord,
+    Newtype,
+    Arbitrary,
+    Column,
+    Display,
+    CheckedDeserialize,
+    Shaped,
+    Serialize,
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
 )]
 #[newtype(checked)]
 pub struct Body(String);
@@ -68,7 +81,12 @@ impl Body {
 
 impl Body {
     #[must_use]
-    pub fn read(&self) -> &str {
-        &self.0
+    pub fn read<Held: Grammar>(&self) -> Option<Held> {
+        Held::read(&self.0)
+    }
+
+    #[must_use]
+    pub fn mentioning(&self, words: &str) -> Option<&Body> {
+        self.0.contains(words).then_some(self)
     }
 }

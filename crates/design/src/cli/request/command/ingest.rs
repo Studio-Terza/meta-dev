@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 
 use console_ports::Shown;
 use design_messages::{Reach, SessionRecords};
-use file_ports::{Location, Size};
+use file_ports::Location;
 use json_derive::Ours;
 use machine::{Boxed, Commit, Driven, Edge, Ended, Fetch, List, ReadFrom, Refusal, State};
 use machine_derive::{Asking, Next};
-use newtype::{Enumerated, Newtype, Wrapping};
+use newtype::{Enumerated, Newtype};
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use store_ports::Written;
@@ -42,7 +42,7 @@ struct Ingested {
     ends: Vec<ReadTo>,
     authorship: Vec<Counted>,
     unrecognised: Vec<Counted>,
-    written: Count,
+    written: Written,
 }
 
 #[derive(Debug)]
@@ -265,7 +265,7 @@ where
         let Reading { sessions, rest, held, ingest, .. } = self;
         let lifted = sessions.and_then(|resumed| {
             let each = resumed.into_iter().zip(read).map(|(Resumed { from, reach, .. }, bytes)| {
-                let complete = from.complete(bytes.map_err(Failure::Refused)?.read())?;
+                let complete = from.complete(&bytes.map_err(Failure::Refused)?)?;
                 let reached = complete.reached(&from);
                 Ok(reached.map(|end| Lifted { end: end.clone(), records: SessionRecords::new(complete, end, reach) }))
             });
@@ -324,7 +324,7 @@ impl Resumed {
     }
 
     fn read(&self) -> ReadFrom {
-        ReadFrom::new(self.file.clone(), Size::new(self.from.position()))
+        ReadFrom::new(self.file.clone(), self.from.position())
     }
 }
 
@@ -357,8 +357,8 @@ impl Tally {
                 .map(|(author, count)| counted(Named(author.to_string()), count))
                 .collect(),
             unrecognised: self.unrecognised.iter().map(|(kind, count)| counted(kind.clone(), count)).collect(),
-            written: Count::new(*self.written.inner()),
+            written: self.written,
         };
-        Shown::said(format!("{}\n", Encoded::lines([&ingested]).read()))
+        Shown::said(format!("{}\n", Encoded::lines([&ingested])))
     }
 }

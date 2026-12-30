@@ -1,6 +1,5 @@
 mod entry;
 
-use crate::lossy_text::LossyText;
 use grammar::lines::Lines;
 use invariants::Ignoring;
 
@@ -33,8 +32,8 @@ impl FromIterator<Entered> for Parsed {
 }
 
 impl Line {
-    pub(crate) fn parsed(complete: &[u8]) -> Parsed {
-        Lines::from(LossyText::from(complete).as_ref())
+    pub(crate) fn parsed(complete: &str) -> Parsed {
+        Lines::of(complete)
             .into_iter()
             .filter(|line| line.chars().next().is_some())
             .map(|line| Line::read(&line))
@@ -54,7 +53,7 @@ impl Line {
 
 impl From<&str> for Turn {
     fn from(tail: &str) -> Turn {
-        let closing = Lines::from(tail)
+        let closing = Lines::of(tail)
             .into_iter()
             .rev()
             .map(|line| Entry::read(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))

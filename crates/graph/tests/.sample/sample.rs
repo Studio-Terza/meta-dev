@@ -1,7 +1,14 @@
 #![no_std]
 
+extern crate alloc;
+extern crate std;
+
+use alloc::boxed::Box;
+use alloc::string::String;
 use core::cmp::Ordering;
 use core::time::Duration;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 
 pub struct Hub;
 pub struct Plain;
@@ -234,6 +241,41 @@ impl Far {
         loop {}
     }
     pub fn compared(&self, _: &Stamped) -> bool {
+        loop {}
+    }
+}
+pub struct Lender {
+    text: String,
+    file: PathBuf,
+}
+pub struct Written(OsString);
+pub struct Folded {
+    inside: Option<Box<Folded>>,
+}
+impl Lender {
+    pub fn text(&self) -> &str {
+        loop {}
+    }
+    pub fn file(&self) -> &Path {
+        loop {}
+    }
+    pub fn spelled(&self) -> &OsStr {
+        loop {}
+    }
+    pub fn letter(&self) -> char {
+        loop {}
+    }
+}
+impl Written {
+    pub fn word(&self) -> &OsStr {
+        loop {}
+    }
+    pub fn text(&self) -> Option<&str> {
+        loop {}
+    }
+}
+impl Folded {
+    pub fn inside(&self) -> Option<&Folded> {
         loop {}
     }
 }

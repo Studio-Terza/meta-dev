@@ -1,6 +1,4 @@
-use std::process::ExitCode;
-
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Code};
 use file_ports::{Location, Root};
 use github_ports::{Annotation, Level, Message};
 use machine::{Ended, Exit, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
@@ -8,8 +6,8 @@ use machine_derive::{Asking, Next};
 use newtype::Newtype;
 
 use crate::failure::Failure;
-use crate::mutants::{Scope, Shards, Unselected};
-use crate::named::{Count, Filed, Word};
+use crate::mutants::{Count, Scope, Shards, Unselected};
+use crate::named::Filed;
 
 #[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
@@ -76,8 +74,8 @@ impl TryFrom<&[Argument]> for Shard {
         Ok(Shard {
             shards: shards.into(),
             carried: carried.into(),
-            bearing: Word::spelled(bearing).ok_or(Failure::Usage)?,
-            held: Word::spelled(count).map(Count::new).ok_or(Failure::Usage)?,
+            bearing: bearing.spelled().ok_or(Failure::Usage)?,
+            held: count.spelled().map(Count::new).ok_or(Failure::Usage)?,
             output: Root::from(Location::from(output)),
         })
     }
@@ -129,8 +127,8 @@ impl Shard {
             (Bearing::Gate, false) => Level::Error,
         };
         let code = match (self.bearing, whole) {
-            (Bearing::Gate, false) => ExitCode::FAILURE,
-            (Bearing::Gate | Bearing::Sweep, _) => ExitCode::SUCCESS,
+            (Bearing::Gate, false) => Code::Failed,
+            (Bearing::Gate | Bearing::Sweep, _) => Code::Passed,
         };
         Answer::new(code).showing(Annotation::new(level, Message::new(said)))
     }

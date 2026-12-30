@@ -1,8 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use syn::{Data, Error, Fields, GenericArgument, PathArguments, Type};
+use syn::{Data, DeriveInput, Error, Fields, GenericArgument, PathArguments, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Patch;
@@ -34,9 +34,8 @@ struct Slot<'field> {
     state: &'field Type,
 }
 
-impl Expansion for Input<Patch> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Patch {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let patch = format_ident!("{name}Patch");
         let visibility = &input.vis;

@@ -3,6 +3,7 @@ use json_derive::Shaped;
 use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use store_derive::Column;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0:?} is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'")]
@@ -11,6 +12,7 @@ pub struct Unbare(String);
 #[derive(
     Newtype,
     Arbitrary,
+    Column,
     Display,
     CheckedDeserialize,
     Shaped,

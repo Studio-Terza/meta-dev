@@ -6,7 +6,7 @@ use syn::{
     Token, Type,
 };
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Keyed;
@@ -66,9 +66,8 @@ impl Keyed {
     }
 }
 
-impl Expansion for Input<Keyed> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Keyed {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let list = Keyed::named(&input.attrs, Keyed::LIST)?
             .ok_or_else(|| Error::new_spanned(name, "a Keyed collection names its list: #[keyed(list = \"...\")]"))?;
@@ -102,18 +101,9 @@ impl Expansion for Input<Keyed> {
             maps.iter().map(|Map { variant, tag, state, .. }| quote!(#[serde(rename = #tag)] #variant(#state)));
         let listed =
             maps.iter().map(|Map { field, variant, .. }| quote!(self.#field.values().cloned().map(Entry::#variant)));
-        let filed = maps.iter().map(|Map { field, variant, key, .. }| {
-            let others = maps.iter().map(|map| &map.variant).filter(|other| *other != variant);
-            quote! {
-                #field: listed.entries.iter().filter_map(|entry| match entry {
-                    Entry::#variant(held) => ::core::option::Option::Some((
-                        <#key as ::core::convert::From<&_>>::from(held),
-                        ::core::clone::Clone::clone(held),
-                    )),
-                    #(Entry::#others(_) => ::core::option::Option::None,)*
-                }).collect(),
-            }
-        });
+        let entered = maps
+            .iter()
+            .map(|Map { variant, .. }| quote!(Entry::#variant(state) => ::machine::Enters::entered(state, held)));
         Ok(quote! {
             #(#held)*
 
@@ -139,7 +129,21 @@ impl Expansion for Input<Keyed> {
                 impl<'arriving> ::serde::Deserialize<'arriving> for #name {
                     fn deserialize<Reading: ::serde::Deserializer<'arriving>>(reading: Reading) -> ::core::result::Result<#name, Reading::Error> {
                         let listed = <Listed as ::serde::Deserialize>::deserialize(reading)?;
-                        ::core::result::Result::Ok(#name { #(#filed)* })
+                        let empty = Filled(<#name as ::core::default::Default>::default());
+                        ::core::result::Result::Ok(::pipeline::Walk::stepped(empty, listed.entries).0)
+                    }
+                }
+
+                struct Filled(#name);
+
+                impl ::pipeline::Stepping for Filled {
+                    type Item = Entry;
+
+                    fn stepped(self, entry: Entry) -> Filled {
+                        let Filled(held) = self;
+                        Filled(match entry {
+                            #(#entered,)*
+                        })
                     }
                 }
             };

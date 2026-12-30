@@ -1,23 +1,22 @@
 use std::collections::BTreeSet;
-use std::num::NonZeroU32;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Drawn, Failed, Passed};
 
 use design_messages::{Overran, Overruns, Reach, SessionRecords, StreamSchema};
-use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming};
-use gh_ports::{CheckName, PullNumber};
+use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming, Size};
+use gh_ports::PullNumber;
 use invariants::{Ignoring, ignored};
 use json_ports::Json;
-use machine::{Answered, Asked, Commit, Fetch, Refusal, Request};
+use machine::{Commit, Refusal};
 use newtype::{Guarded, Newtype};
 use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::{Columns, Statement};
 use store_ports::{
-    Batch, Busy, Column, ColumnFailure, Execute, Fetches, Lock, Opens, Query, Schema, Statement, StoreFailure, Write,
-    Written,
+    Argument, Batch, Bind, Busy, Column, ColumnFailure, Execute, Fetches, FromValue, Lock, Opens, Query, Schema,
+    Statement, StoreFailure, Value, Values, Write, Written,
 };
 use tempfile::TempDir;
 use timer_ports::Wall;
@@ -155,7 +154,7 @@ impl Place {
         SqliteOpener::new(Disk).file::<S>(self.store())
     }
 
-    fn position(store: &Port<'_, Sqlite<Disk>>) -> Result<u64, Failed> {
+    fn position(store: &Port<'_, Sqlite<Disk>>) -> Result<Size, Failed> {
         let from = ReadTo::from(SessionId::try_new("s".to_owned())?);
         Ok(from.resumed(&store.ask(store_ports::Read::new(SessionCursors))?).position())
     }
@@ -171,10 +170,8 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
     assert_eq!(Disk.kind(&place.store()), Kind::Missing);
     let [stamped] = <[Location; 1]>::try_from(Place::shelved(&place.store().renamed(Renaming::Extension("")))?)
         .map_err(|found| format!("{found:?}"))?;
-    let names: Vec<String> = Place::shelved(&stamped)?
-        .iter()
-        .filter_map(|file| file.name(Naming::Whole).map(|name| name.to_string_lossy().into_owned()))
-        .collect();
+    let names: Vec<String> =
+        Place::shelved(&stamped)?.iter().filter_map(|file| file.name(Naming::Whole).map(str::to_owned)).collect();
     Passed::equal(names.as_slice(), &["design.sqlite", "design.sqlite-shm", "design.sqlite-wal"].map(String::from))
 }
 
@@ -184,7 +181,7 @@ fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, F
     let run = Run::root();
     assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write::new(Resumed))?, Written::new(1));
     let reopened = run.port(place.opened::<StreamSchema>());
-    Passed::equal(&Place::position(&reopened)?, &7)
+    Passed::equal(&Place::position(&reopened)?, &Size::new(7))
 }
 
 #[test]
@@ -193,10 +190,10 @@ fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -
     let run = Run::root();
     assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write::new(Resumed))?, Written::new(1));
     let altered = run.port(place.opened::<Altered>());
-    assert_eq!(Place::position(&altered)?, 0);
+    assert_eq!(Place::position(&altered)?, Size::new(0));
     assert_eq!(altered.ask(Write::new(Resumed))?, Written::new(1));
     let restored = run.port(place.opened::<StreamSchema>());
-    assert_eq!(Place::position(&restored)?, 7);
+    assert_eq!(Place::position(&restored)?, Size::new(7));
     Passed::equal(&Place::shelved(&place.store().renamed(Renaming::Extension("")))?.len(), &2)
 }
 
@@ -220,7 +217,7 @@ fn opening_a_store_deletes_other_schemas_stores_and_the_unstamped_one_once_unuse
     Place::aged(&Place::shelved(&altered)?, unused)?;
     Place::aged(&unstamped, unused)?;
     let reopened = run.port(place.opened::<StreamSchema>());
-    assert_eq!(Place::position(&reopened)?, 7);
+    assert_eq!(Place::position(&reopened)?, Size::new(7));
     assert!(Disk.kind(&altered) == Kind::Missing && unstamped.iter().all(|file| Disk.kind(file) == Kind::Missing));
     Passed::equal(&Place::shelved(&place.store().renamed(Renaming::Extension("")))?.len(), &1)
 }
@@ -230,7 +227,7 @@ fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> 
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     assert!(store.ask(Write::new(HalfWritten)).is_err());
-    Passed::equal(&Place::position(&store)?, &0)
+    Passed::equal(&Place::position(&store)?, &Size::new(0))
 }
 
 #[test]
@@ -253,8 +250,25 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
 struct Stored;
 
 impl Stored {
-    fn back<Value: Column<Raw: Clone>>(raw: &Value::Raw) -> Option<Value> {
-        Value::from_raw(raw.clone()).ignoring(Ignored::Unread)
+    fn back<Held: Column<Raw: FromValue>>(held: &Held) -> Option<Held> {
+        let raw = Values::from(vec![held.argument().bound::<Stored>()]).taken::<Held::Raw>();
+        raw.and_then(Held::from_raw).ignoring(Ignored::Unread)
+    }
+}
+
+impl Bind for Stored {
+    type Bound = Value;
+
+    fn null() -> Value {
+        Value::Null
+    }
+
+    fn integer(integer: i64) -> Value {
+        Value::Integer(integer)
+    }
+
+    fn text(text: String) -> Value {
+        Value::Text(text)
     }
 }
 
@@ -271,13 +285,13 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
     ));
     let read = Passed::always(&held, |(uuid, session, instant, body, cursor, optional, task)| {
         Passed::all([
-            Passed::equal(&Stored::back::<Uuid>(&uuid.raw()), &Some(uuid)),
-            Passed::equal(&Stored::back::<SessionId>(&session.raw()), &Some(session)),
-            Passed::equal(&Stored::back::<Instant>(&instant.raw()), &Some(instant)),
-            Passed::equal(&Stored::back::<Body>(&body.raw()), &Some(body)),
-            Passed::equal(&Stored::back::<Cursor>(&cursor.raw()), &Some(cursor)),
-            Passed::equal(&Stored::back::<Option<Body>>(&optional.raw()), &Some(optional)),
-            Passed::equal(&Stored::back::<TaskId>(&task.raw()), &Some(task)),
+            Passed::equal(&Stored::back(&uuid), &Some(uuid)),
+            Passed::equal(&Stored::back(&session), &Some(session)),
+            Passed::equal(&Stored::back(&instant), &Some(instant)),
+            Passed::equal(&Stored::back(&body), &Some(body)),
+            Passed::equal(&Stored::back(&cursor), &Some(cursor)),
+            Passed::equal(&Stored::back(&optional), &Some(optional)),
+            Passed::equal(&Stored::back(&task), &Some(task)),
         ])
     });
     let unfit = Drawn::of((Drawn::of("[a-z]{0,3}[A-Z ]{1,3}"), i64::MIN..0));
@@ -296,22 +310,20 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
 #[test]
 fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
     Passed::all(
-        [Authorship::Owner, Authorship::Lead]
-            .map(|author| Passed::equal(&Stored::back::<Authorship>(&author.raw()), &Some(author))),
+        [Authorship::Owner, Authorship::Lead].map(|author| Passed::equal(&Stored::back(&author), &Some(author))),
     )
 }
 
 #[test]
-fn a_pull_number_and_a_check_name_read_back_and_refuse_zero_blank_and_control_characters() -> Result<ExitCode, Failed> {
-    let pull = NonZeroU32::new(u32::MAX).map(PullNumber::new);
-    let check = CheckName::try_new("CI / test (macos)".to_owned())?;
-    assert_eq!(pull.and_then(|number| Stored::back::<PullNumber>(&number.raw())), pull);
-    assert_eq!(Stored::back::<CheckName>(&check.raw()), Some(check));
-    assert!(matches!(PullNumber::from_raw(0), Err(ColumnFailure::Unfit(_))));
-    assert!(matches!(PullNumber::from_raw(i64::from(u32::MAX) + 1), Err(ColumnFailure::Unfit(_))));
-    Passed::all(["", "ci\ntest", "\u{7f}"].map(|refused| {
-        Passed::equal(&matches!(CheckName::from_raw(refused.to_owned()), Err(ColumnFailure::Refused(_))), &true)
-    }))
+fn a_pull_number_reads_back_and_refuses_zero_and_what_is_too_large() -> Result<ExitCode, Failed> {
+    let pull = PullNumber::from_raw(i64::from(u32::MAX))?;
+    assert_eq!(pull.argument(), Argument::Integer(i64::from(u32::MAX)));
+    assert_eq!(Stored::back(&pull), Some(pull));
+    Passed::all(
+        [0, i64::from(u32::MAX) + 1].map(|refused| {
+            Passed::equal(&matches!(PullNumber::from_raw(refused), Err(ColumnFailure::Unfit(_))), &true)
+        }),
+    )
 }
 
 #[test]
@@ -337,7 +349,7 @@ fn forked_transcripts_sharing_an_opening_each_keep_it_and_an_auto_continuation_i
         .into_iter()
         .map(|(session, lines)| -> Result<Written, Failed> {
             let from = ReadTo::from(SessionId::try_new(session.to_owned())?);
-            let read = from.complete(lines.as_bytes())?;
+            let read = from.complete(&Bytes::from(lines))?;
             let to = read.reached(&from).ok_or("a transcript with lines is read past its start")?;
             Ok(store.ask(Write::new(SessionRecords::new(read, to, Reach::Workspace)))?)
         })
@@ -365,17 +377,12 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 }
 
 #[test]
-fn a_committed_batch_lands_in_the_store_and_a_fetch_reads_it_back() -> Result<ExitCode, Failed> {
+fn a_committed_batch_lands_in_the_store_and_a_query_reads_it_back() -> Result<ExitCode, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
-    let at = Wall::read("2026-12-02T00:00:00Z").ok_or("the start is not a time")?;
     let task = Body::try_new("worker".to_owned())?;
     let overran: Overran = [task.clone()].into_iter().collect();
     let written = store.ask(Write::new(Commit::of(overran))).map_err(Refusal::said);
-    let fetch = Fetch::new(Overruns);
-    let Some(Asked::Fetched(statement)) = fetch.asked(at).into_iter().next() else {
-        return Err("a fetch asks the store for rows".into());
-    };
-    let heard = fetch.heard(&[Answered::Rows(store.ask(store_ports::Read::new(statement))?)], at);
-    Passed::equal(&(written, heard), &(Ok(Written::new(1)), Ok(vec![task])))
+    let read = store.ask(store_ports::Read::new(Overruns))?;
+    Passed::equal(&(written, read), &(Ok(Written::new(1)), vec![task]))
 }

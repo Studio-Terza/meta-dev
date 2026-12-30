@@ -1,9 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::fmt;
-use std::process::ExitCode;
 
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Code};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
@@ -12,14 +11,14 @@ use json_derive::{Foreign, Ours};
 use json_ports::{Json, JsonFailure};
 use machine::{Ended, FileOf, Refusal, Request, Spawn, State, Step};
 use machine_derive::Asking;
-use newtype::{Guarded, Newtype, Wrapping};
-use newtype_derive::{Newtype, Serialize};
+use newtype::{Guarded, Newtype};
+use newtype_derive::{Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::cone::{Before, Changed, Crate, Metadata, Numstat, Touch};
 use crate::failure::Failure;
 use crate::kills::Mutant;
-use crate::named::{Count, Program, Word};
+use crate::named::{Program, Word};
 use crate::shard::Bearing;
 use crate::writing::Writing;
 
@@ -126,9 +125,12 @@ struct Sharing {
 }
 
 pipeline::measured! {
-    #[derive(Newtype, Serialize, Clone, Copy, Debug)]
+    #[derive(Newtype, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
     pub(crate) struct Tally(usize);
 }
+
+#[derive(Newtype, Serialize, Display, Clone, Copy, Debug)]
+pub(crate) struct Count(usize);
 
 #[derive(Debug)]
 struct Selecting<'plan> {
@@ -204,7 +206,7 @@ impl Plan {
             census: &census,
         };
         let [scope, plan, counted] = telling.annotations()?;
-        let answer = Answer::new(ExitCode::SUCCESS).showing(scope).showing(plan).showing(counted);
+        let answer = Answer::new(Code::Passed).showing(scope).showing(plan).showing(counted);
         Ok(Writing::answering(answer)
             .writing(self.unselected.write(&names)?)
             .writing(self.shards.write(&shards)?)
@@ -234,13 +236,13 @@ impl Grammar for Unselected {
     type Unread = Infallible;
 
     fn parsed(text: &str) -> Result<Unselected, Infallible> {
-        Ok(Unselected(Lines::from(text).into_iter().map(Mutant::new).collect()))
+        Ok(Unselected(Lines::of(text).into_iter().map(Mutant::new).collect()))
     }
 }
 
 impl fmt::Display for Unselected {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0.iter().flat_map(|mutant| [mutant.inner(), "\n"]).collect::<String>())
+        formatter.write_str(&self.0.iter().map(|mutant| format!("{mutant}\n")).collect::<Vec<String>>().concat())
     }
 }
 
@@ -283,15 +285,15 @@ impl Shards {
     const OUTPUT: &'static str = "shards";
 
     pub(crate) fn planned(selected: &Mutants, count: Count) -> Shards {
-        let capacity = Capacity::new(selected.0.len().div_ceil(*count.inner().max(&1)).max(1));
+        let capacity = Capacity::new(selected.0.len().div_ceil(count.0.max(1)).max(1));
         let sharing = selected.crates().into_iter().map(|(mutated, tally)| Sharing::of(mutated, tally, capacity));
         Shards::packed(sharing.flat_map(|scope| scope.pieces()).collect(), count)
     }
 
     fn packed(pieces: Vec<Piece>, count: Count) -> Shards {
         let mut largest = pieces;
-        largest.sort_by(|one, two| two.tally.inner().cmp(one.tally.inner()).then(one.scope.cmp(&two.scope)));
-        let empty = Packing { filled: vec![Filling::default(); *count.inner()] };
+        largest.sort_by(|one, two| two.tally.cmp(&one.tally).then(one.scope.cmp(&two.scope)));
+        let empty = Packing { filled: vec![Filling::default(); count.0] };
         let Packing { filled } = Walk::stepped(empty, largest);
         Shards(filled.into_iter().filter_map(Filling::held).collect())
     }
@@ -301,7 +303,7 @@ impl Shards {
     }
 
     pub(crate) fn scopes(&self, shard: Count) -> Option<&[Scope]> {
-        self.0.get(*shard.inner()).map(|held| held.scopes.as_slice())
+        self.0.get(shard.0).map(|held| held.scopes.as_slice())
     }
 
     pub(crate) fn output(&self) -> Result<StepOutput, Failure> {
@@ -329,7 +331,7 @@ impl Scope {
         };
         let owned = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<String>>();
         let named = [String::from(Scope::OUTPUT), output.display().to_string()];
-        let scoped = self.0.iter().map(|word| word.inner().clone());
+        let scoped = self.0.iter().map(Word::to_string);
         let arguments = owned(&Scope::FIXED).into_iter().chain(named).chain(scoped).chain(owned(passed));
         Spawn::new(
             machine::Program::new(String::from(Scope::PROGRAM)),
@@ -354,7 +356,7 @@ impl Stepping for Packing {
 
     fn stepped(self, piece: Piece) -> Packing {
         let Packing { filled } = self;
-        let least = filled.iter().enumerate().min_by_key(|(_at, held)| *held.tally.inner());
+        let least = filled.iter().enumerate().min_by_key(|(_at, held)| held.tally);
         let emptiest = least.map(|(at, _held)| at);
         let placed = filled
             .into_iter()
@@ -368,7 +370,7 @@ impl Filling {
     fn joined(self, piece: &Piece) -> Filling {
         let Filling { scopes, tally } = self;
         let held = scopes.into_iter().chain([piece.scope.clone()]).collect();
-        Filling { scopes: held, tally: Tally(tally.inner() + piece.tally.inner()) }
+        Filling { scopes: held, tally: Tally(tally.0 + piece.tally.0) }
     }
 
     fn held(self) -> Option<Shard> {
@@ -384,22 +386,22 @@ impl Sharing {
     const TESTED: &'static str = "--test-package";
 
     fn of(mutated: Crate, tally: Tally, capacity: Capacity) -> Sharing {
-        let slices = Slices::new(tally.inner().div_ceil(*capacity.inner()).max(1));
+        let slices = Slices::new(tally.0.div_ceil(capacity.0).max(1));
         Sharing { mutated, tally, slices }
     }
 
     fn pieces(&self) -> Vec<Piece> {
-        (0..*self.slices.inner()).map(Slice::new).map(|slice| self.piece(slice)).collect()
+        (0..self.slices.0).map(Slice::new).map(|slice| self.piece(slice)).collect()
     }
 
     fn piece(&self, slice: Slice) -> Piece {
         let Sharing { mutated, tally, slices } = self;
-        let sharded = [String::from(Sharing::SHARD), format!("{}/{}", slice.inner(), slices.inner())];
+        let sharded = [String::from(Sharing::SHARD), format!("{}/{}", slice.0, slices.0)];
         let scoped =
             [Sharing::PACKAGE, Sharing::TESTED].into_iter().flat_map(|flag| [String::from(flag), mutated.to_string()]);
         let said = Sharing::FIXED.iter().map(|word| (*word).to_owned()).chain(sharded).chain(scoped);
         let scope = Scope(said.map(Word::new).collect());
-        Piece { scope, tally: Tally(tally.inner().div_ceil(*slices.inner())) }
+        Piece { scope, tally: Tally(tally.0.div_ceil(slices.0)) }
     }
 }
 

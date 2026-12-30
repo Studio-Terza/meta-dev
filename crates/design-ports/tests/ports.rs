@@ -8,7 +8,7 @@ const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 #[test]
 fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
     let agent = Agent::reconciling(Location::from("/w"), Location::from("/usr/bin:/bin"));
-    let listed = agent.listed().map(|text: Text| text.read().to_owned()).map_err(|unlisted| unlisted.to_string());
+    let listed = agent.listed().map(|text: Text| text.to_string()).map_err(|unlisted| unlisted.to_string());
     let held = |fragment: &str| listed.as_ref().map(|shown| shown.contains(fragment)).map_err(ToString::to_string);
     assert_eq!(held("<key>Label</key>\n\t<string>design.reconcile</string>"), Ok(true));
     assert_eq!(held("<key>StartInterval</key>\n\t<integer>60</integer>"), Ok(true));

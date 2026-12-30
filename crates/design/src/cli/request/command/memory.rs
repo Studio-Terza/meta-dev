@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use std::iter;
 use std::str::FromStr;
 
@@ -13,7 +12,7 @@ use json_derive::Foreign;
 use logos::Logos;
 use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 
 use super::super::{Ground, Homed, Line};
@@ -155,7 +154,7 @@ impl Remember {
 
     fn remembered(file: &Location) -> Option<FileName> {
         let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| file.name(Naming::Whole)).and_then(OsStr::to_str);
+        let named = markdown.and_then(|_markdown| file.name(Naming::Whole));
         named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
     }
 
@@ -165,7 +164,7 @@ impl Remember {
             memory.mentions.iter().any(|mention| match mention {
                 Mention::Short(cited) => *cited == short,
                 Mention::Quoted(line) => {
-                    line.inner().chars().count() >= Remember::QUOTED && said.saying(line).is_some()
+                    line.to_string().chars().count() >= Remember::QUOTED && said.saying(line).is_some()
                 }
                 Mention::Front(_) | Mention::Other => false,
             })
@@ -266,7 +265,7 @@ impl State for Reading {
                     .into_iter()
                     .zip(read)
                     .map(|(named, text)| {
-                        let memory = Memory::read(text.read());
+                        let memory = Memory::read(&text.to_string());
                         let cited = memory
                             .as_ref()
                             .filter(|kept| kept.front.kind == Kind::Feedback)
@@ -304,11 +303,11 @@ impl Held {
             .iter()
             .filter(|(_recalled, fate)| *fate != Fate::Replaced)
             .map(|(recalled, _fate)| recalled.pointer());
-        let index = format!("{}{}{}", Remember::OPENING, tree.summits(&self.history).read(), Remember::FILES);
-        let pointers = kept.map(|line| format!("{}\n", line.read()));
+        let index = format!("{}{}{}", Remember::OPENING, tree.summits(&self.history), Remember::FILES);
+        let pointers = kept.map(|line| format!("{line}\n"));
         let listed = iter::once(index).chain(pointers).collect::<Vec<String>>().concat();
         let report = fates.iter().filter_map(|(recalled, fate)| recalled.reported(*fate, &filed));
-        let told = report.map(|line| format!("{}\n", line.read())).collect::<Vec<String>>().concat();
+        let told = report.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
         let shown = Shown::said(told);
         let place = self.spots.folder.joined(&Location::from(Remember::INDEX));
         let rewrite = grown.and_then(|planted| self.spots.plot.written(planted).ignoring(Ignored::Ungrafted));

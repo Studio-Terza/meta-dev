@@ -1,7 +1,13 @@
-use pipeline::Measure;
-use timer_ports::{Elapsed, Wall};
+use std::fmt;
 
-use crate::asked::{Answered, Asked, Request};
+use console_ports::Shown;
+use dispatch_ports::{Call, Ran};
+use file_ports::{Bytes, Kind, Location, Size, Text};
+use store_ports::Value;
+use timer_ports::{Pause, Timeout, Wall};
+
+use crate::asked::{Refusal, Request, Tailed, Written};
+use crate::statement::Statement;
 
 pub trait State: Request + Sized {
     type Next: Driven;
@@ -15,8 +21,36 @@ pub trait Driven: Sized {
     fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<Self::Ended>;
 }
 
-pub trait Answerer {
-    fn answered(&self, asked: &[Asked], now: Wall) -> Result<Vec<Answered>, Exhausted>;
+pub trait Answerer: fmt::Debug {
+    fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted>;
+
+    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted>;
+
+    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted>;
+
+    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted>;
+
+    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted>;
+
+    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted>;
+
+    fn kind(&self, file: &Location) -> Result<Kind, Exhausted>;
+
+    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted>;
+
+    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
+
+    fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
+
+    fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
+
+    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
+
+    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
+
+    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted>;
+
+    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -60,31 +94,17 @@ impl<'answers, A: Answerer> Tape<'answers, A> {
     pub fn new(start: Wall, answers: &'answers A) -> Tape<'answers, A> {
         Tape { now: start, answers }
     }
-
-    fn played<S: State>(self, state: S) -> Played<<S::Next as Driven>::Ended> {
-        let Tape { now, answers } = self;
-        let asked = state.asked(now);
-        let told = if asked.is_empty() { Ok(Vec::new()) } else { answers.answered(&asked, now) };
-        match told {
-            Ok(answered) => {
-                let waits = answered.iter().filter_map(|one| match one {
-                    Answered::Ran(took, _) | Answered::Waited(took) => Some(*took),
-                    _ => None,
-                });
-                let later = now.after(Elapsed::total(waits));
-                let heard = state.heard(&answered, later);
-                state.next(heard).driven(Tape { now: later, answers })
-            }
-            Err(exhausted) => Played::Short(exhausted),
-        }
-    }
 }
 
 impl<S: State> Driven for S {
     type Ended = <S::Next as Driven>::Ended;
 
     fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<Self::Ended> {
-        tape.played(self)
+        let Tape { mut now, answers } = tape;
+        match self.answer(answers, &mut now) {
+            Ok(answer) => self.next(answer).driven(Tape { now, answers }),
+            Err(exhausted) => Played::Short(exhausted),
+        }
     }
 }
 

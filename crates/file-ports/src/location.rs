@@ -1,9 +1,16 @@
+mod disk;
+mod root;
+
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
+use std::fmt;
 use std::path::{self, Component, Path, PathBuf};
 
 use json_ports::{Ours, Provenance};
 use pipeline::{Frontier, Walk, Walked};
+
+pub use disk::Disk;
+pub use root::Root;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
@@ -11,6 +18,12 @@ pub struct Location(PathBuf);
 
 impl Provenance for Location {
     type Origin = Ours;
+}
+
+pub trait Placed {
+    type Found;
+
+    fn placed(self, at: &Path) -> Self::Found;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -44,9 +57,13 @@ impl Location {
         Location(PathBuf::from(path.into()))
     }
 
+    pub fn place<Placing: Placed>(&self, placing: Placing) -> Placing::Found {
+        placing.placed(&self.0)
+    }
+
     #[must_use]
-    pub fn join(&self, more: impl AsRef<Path>) -> Location {
-        Location(self.0.join(more))
+    pub fn join(&self, more: impl Into<Location>) -> Location {
+        Location(self.0.join(more.into().0))
     }
 
     #[must_use]
@@ -55,12 +72,13 @@ impl Location {
     }
 
     #[must_use]
-    pub fn name(&self, naming: Naming) -> Option<&OsStr> {
-        match naming {
+    pub fn name(&self, naming: Naming) -> Option<&str> {
+        let named = match naming {
             Naming::Whole => self.0.file_name(),
             Naming::Stem => self.0.file_stem(),
             Naming::Extension => self.0.extension(),
-        }
+        };
+        named.and_then(OsStr::to_str)
     }
 
     #[must_use]
@@ -116,11 +134,6 @@ impl Location {
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
         self.0.to_string_lossy()
     }
-
-    #[must_use]
-    pub fn as_os_str(&self) -> &OsStr {
-        self.0.as_os_str()
-    }
 }
 
 #[derive(Debug)]
@@ -152,18 +165,6 @@ impl Frontier for Normalizing<'_> {
     }
 }
 
-impl<'location> Part<'location> {
-    #[must_use]
-    pub fn as_os_str(self) -> &'location OsStr {
-        match self {
-            Part::Root => OsStr::new("/"),
-            Part::Current => OsStr::new("."),
-            Part::Up => OsStr::new(".."),
-            Part::Named(name) => name,
-        }
-    }
-}
-
 impl<'location> From<Component<'location>> for Part<'location> {
     fn from(component: Component<'location>) -> Part<'location> {
         match component {
@@ -176,21 +177,37 @@ impl<'location> From<Component<'location>> for Part<'location> {
     }
 }
 
-impl AsRef<OsStr> for Part<'_> {
-    fn as_ref(&self) -> &OsStr {
-        Part::as_os_str(*self)
+impl fmt::Display for Part<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Part::Root => formatter.write_str("/"),
+            Part::Current => formatter.write_str("."),
+            Part::Up => formatter.write_str(".."),
+            Part::Named(name) => write!(formatter, "{}", name.display()),
+        }
     }
 }
 
-impl<Piece: AsRef<OsStr>> FromIterator<Piece> for Location {
+impl From<Part<'_>> for Location {
+    fn from(part: Part<'_>) -> Location {
+        match part {
+            Part::Root => Location::from("/"),
+            Part::Current => Location::from("."),
+            Part::Up => Location::from(".."),
+            Part::Named(name) => Location(PathBuf::from(name)),
+        }
+    }
+}
+
+impl<Piece: Into<Location>> FromIterator<Piece> for Location {
     fn from_iter<I: IntoIterator<Item = Piece>>(pieces: I) -> Location {
-        Location(pieces.into_iter().map(|piece| PathBuf::from(piece.as_ref())).collect())
+        Location(pieces.into_iter().map(|piece| piece.into().0).collect())
     }
 }
 
-impl AsRef<Path> for Location {
-    fn as_ref(&self) -> &Path {
-        &self.0
+impl From<&Location> for Location {
+    fn from(path: &Location) -> Location {
+        path.clone()
     }
 }
 

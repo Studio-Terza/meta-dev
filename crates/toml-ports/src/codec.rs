@@ -1,4 +1,4 @@
-use json_ports::{Decode, Encode};
+use json_ports::{Decode, Encode, Format};
 use toml::Spanned;
 
 #[derive(Debug)]
@@ -10,6 +10,14 @@ pub enum TomlFailure {
     Read(#[from] toml::de::Error),
     #[error(transparent)]
     Write(#[from] toml::ser::Error),
+}
+
+impl Format for Toml {
+    type Failure = TomlFailure;
+
+    fn decoded<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
+        Toml::read(text)
+    }
 }
 
 impl Toml {

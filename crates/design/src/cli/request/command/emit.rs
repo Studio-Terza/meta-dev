@@ -1,7 +1,7 @@
 use file_ports::{Location, Text};
 use invariants::Ignoring;
 use machine::{
-    Answered, Asked, Commit, Driven, Edge, Hearing, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written,
+    Answerer, Commit, Driven, Edge, Exhausted, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written,
 };
 use machine_derive::{Asking, Next};
 use timer_ports::Wall;
@@ -68,19 +68,15 @@ impl Seizing {
 impl Request for Seizing {
     type Answer = Seized;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        [self.lock().asked(now), self.read().asked(now)].concat()
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Seized {
-        let mut hearing = Hearing::new(answered, now);
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Seized, Exhausted> {
         let lock = self.lock();
-        let (locked, read) = (hearing.heard(&lock), hearing.heard(&self.read()));
+        let locked = lock.answer(answers, now)?;
+        let read = self.read().answer(answers, now)?;
         let held = Locked { file: self.0.clone(), unlock: locked.is_ok().then(|| lock.unlock()) };
-        match Queue::locked(locked, read) {
+        Ok(match Queue::locked(locked, read) {
             Ok(queue) => Seized::Read(held, queue),
             Err(failure) => Seized::Unread(held, failure),
-        }
+        })
     }
 }
 

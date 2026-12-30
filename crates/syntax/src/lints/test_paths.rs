@@ -7,7 +7,7 @@ use pipeline::Measure;
 use crate::finding::{Findings, Found};
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
-use crate::model::{Attribute, Constant, Expr, ExprKind, LiteralKind, Macro, Module, Name, Text};
+use crate::model::{Attribute, Constant, Expr, ExprKind, Macro, Module, Name, Text};
 use crate::source::{Place, Source};
 
 #[derive(Debug)]
@@ -34,28 +34,6 @@ impl TestPaths {
     const FILES: &'static str = "fs";
     const CALLED: [[&'static str; 2]; 3] = [["Path", "new"], ["PathBuf", "from"], ["Golden", "at"]];
 
-    fn landed(base: usize, written: &str) -> Option<usize> {
-        let path = Location::from(written);
-        let stepped = path.components().scan(Some(base), |depth, step| {
-            *depth = depth.and_then(|at| match step {
-                Part::Up => at.checked_sub(1),
-                Part::Named(_) => at.checked_add(1),
-                Part::Current => Some(at),
-                Part::Root => None,
-            });
-            Some(*depth)
-        });
-        stepped.last().unwrap_or(Some(base))
-    }
-
-    fn leaving(base: usize, text: &Text) -> Option<Found> {
-        let written = text.to_string();
-        match TestPaths::landed(base, &written) {
-            Some(_inside) => None,
-            None => Some(text.told(format_args!("test path {written:?} leaves its crate"), TestPaths::FIX)),
-        }
-    }
-
     fn argued(&mut self, argument: Expr<'_>) {
         let peeled = iter::successors(Some(argument), |layer| match layer.kind() {
             ExprKind::Reference(reference) => Some(reference.expr()),
@@ -63,7 +41,7 @@ impl TestPaths {
         });
         match peeled.last().map(Expr::kind) {
             Some(ExprKind::Lit(literal)) => {
-                let found = TestPaths::literal(literal.kind()).and_then(|text| TestPaths::leaving(0, &text));
+                let found = literal.text().and_then(|text| Base::TOP.leaving(&text));
                 self.found.joining(Vec::from_iter(found));
             }
             Some(ExprKind::Path(path)) => {
@@ -91,20 +69,30 @@ impl TestPaths {
             _ => None,
         }
     }
-
-    fn literal(kind: LiteralKind) -> Option<Text> {
-        match kind {
-            LiteralKind::Text(text) => Some(text),
-            LiteralKind::Integer(_) | LiteralKind::Flag | LiteralKind::Other => None,
-        }
-    }
 }
 
 impl Base {
-    fn attributed(self) -> usize {
-        match self.inline {
+    const TOP: Base = Base { file: 0, named: 0, inline: 0 };
+
+    fn leaving(self, text: &Text) -> Option<Found> {
+        let base = match self.inline {
             0 => self.file,
             nested => self.file + self.named + nested,
+        };
+        let written = text.to_string();
+        let path = Location::from(written.as_str());
+        let stepped = path.components().scan(Some(base), |depth, step| {
+            *depth = depth.and_then(|at| match step {
+                Part::Up => at.checked_sub(1),
+                Part::Named(_) => at.checked_add(1),
+                Part::Current => Some(at),
+                Part::Root => None,
+            });
+            Some(*depth)
+        });
+        match stepped.last().unwrap_or(Some(base)) {
+            Some(_inside) => None,
+            None => Some(text.told(format_args!("test path {written:?} leaves its crate"), TestPaths::FIX)),
         }
     }
 }
@@ -120,14 +108,14 @@ impl Hooks for TestPaths {
 
     fn attribute(&mut self, attribute: Attribute<'_>) -> Descent {
         let tested = attribute.text(TestPaths::PATH_ATTRIBUTE).filter(|_| self.place == Place::Tests);
-        let base = self.from.attributed();
-        self.found.joining(Vec::from_iter(tested.and_then(|text| TestPaths::leaving(base, &text))));
+        let base = self.from;
+        self.found.joining(Vec::from_iter(tested.and_then(|text| base.leaving(&text))));
         Descent::Over
     }
 
     fn constant(&mut self, constant: Constant<'_>) -> Descent {
         let text = match constant.value().kind() {
-            ExprKind::Lit(literal) => TestPaths::literal(literal.kind()),
+            ExprKind::Lit(literal) => literal.text(),
             _ => None,
         };
         let earlier = mem::take(&mut self.consts);
@@ -169,7 +157,7 @@ impl<'file> Telling<'file> for TestPaths {
     fn fact(mut self, source: &'file Source) -> Findings {
         let consts = &self.consts;
         let named = self.named.iter().filter_map(|name| consts.get(name));
-        let leaving: Vec<Found> = named.filter_map(|text| TestPaths::leaving(0, text)).collect();
+        let leaving: Vec<Found> = named.filter_map(|text| Base::TOP.leaving(text)).collect();
         self.found.joining(leaving);
         source.findings(TestPaths::HEADLINE, self.found)
     }

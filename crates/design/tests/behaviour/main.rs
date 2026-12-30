@@ -1,21 +1,21 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::cell::RefCell;
-use std::ffi::{OsStr, OsString};
-use std::io;
+use std::ffi::OsString;
 use std::process::ExitCode;
-use std::slice::Iter;
 use std::time::Duration;
+use std::{fmt, io};
 use test_failure::Failed;
 
-use console_ports::{Argument, Variable, Variables};
+use console_ports::{Argument, Shown, Variable, Variables};
 use design::{Built, Cli};
-use file_ports::Location;
-use machine::{Answered, Answerer, Asked, Exhausted};
-use newtype::Wrapping;
+use dispatch_ports::{Call, Ran};
+use file_ports::{Bytes, Kind, Location, Size};
+use machine::{Answered, Answerer, Exhausted, Recordings, Refusal, Statement, Tailed, Written};
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
-use timer_ports::Wall;
+use store_ports::Value;
+use timer_ports::{Elapsed, Pause, Timeout, Wall};
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
@@ -42,9 +42,9 @@ enum Turn {
 }
 
 #[derive(Debug)]
-struct Recorder<'step> {
-    heard: RefCell<Iter<'step, Turn>>,
-    asked: RefCell<Vec<Asked>>,
+struct Recorder {
+    heard: Recordings,
+    asked: RefCell<Vec<Text>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -74,10 +74,116 @@ struct Home {
     at: Wall,
 }
 
-impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
-        self.asked.borrow_mut().joining(asked.to_vec());
-        self.heard.borrow_mut().next().map(Turn::flat).ok_or(Exhausted)
+impl Recorder {
+    fn of(heard: &[Turn]) -> Recorder {
+        let answers = heard.iter().flat_map(Turn::flat).collect();
+        Recorder { heard: Recordings::new(answers), asked: RefCell::default() }
+    }
+
+    fn noted(&self, line: impl fmt::Display) {
+        self.asked.borrow_mut().joining(vec![Text(format!("{line}\n"))]);
+    }
+
+    fn spoken(call: &Call, now: Wall) -> Text {
+        let command = call.command();
+        let program = command.get_program().to_string_lossy().into_owned();
+        let words: Vec<Location> = command.get_args().map(Location::new).collect();
+        let joined = |shown: Vec<String>| [program.clone()].into_iter().chain(shown).collect::<Vec<_>>().join(" ");
+        let directory = command.get_current_dir().map_or_default(Location::from);
+        let unfed = format!(
+            "{} in {}",
+            joined(words.iter().map(|word| word.display().to_string()).collect()),
+            directory.display()
+        );
+        let told = call.to_string();
+        let handed = told.get(unfed.len()..).filter(|fed| !fed.is_empty()).map_or_default(|fed| format!("{fed}\n"));
+        let elsewhere = Some(Spot(directory).rooted().0).filter(|place| *place != Location::from(AGENT));
+        let place = elsewhere.map_or_default(|place| format!(" in {}", place.display()));
+        let shown = joined(words.into_iter().map(|word| Spot(word).to_string()).collect());
+        let after = call.deadline(now).left(now).seconds();
+        Text(format!("+{after} {shown}{place}{handed}\n"))
+    }
+}
+
+impl Answerer for Recorder {
+    fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted> {
+        let spoken = calls.iter().map(|call| Recorder::spoken(call, *now));
+        self.asked.borrow_mut().joining(spoken.collect());
+        self.heard.ran(calls, now)
+    }
+
+    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
+        self.noted(format_args!("pause {}", Duration::from(pause).as_secs()));
+        self.heard.paused(pause, now)
+    }
+
+    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
+        self.noted(format_args!("say {line}"));
+        self.heard.said(line, now)
+    }
+
+    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.noted(format_args!("read {}", Spot(file.clone())));
+        self.heard.read(file)
+    }
+
+    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        let past = i64::try_from(from).map_err(|_unfit| Exhausted)?;
+        self.noted(format_args!("read {} from {past}", Spot(file.clone())));
+        self.heard.read_from(file, from)
+    }
+
+    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
+        let last = i64::try_from(length).map_err(|_unfit| Exhausted)?;
+        let within = Elapsed::from(bound).seconds();
+        self.noted(format_args!("tail {} last {last} within {within}", Spot(file.clone())));
+        self.heard.tailed(file, length, bound)
+    }
+
+    fn kind(&self, file: &Location) -> Result<Kind, Exhausted> {
+        self.noted(format_args!("stat {}", Spot(file.clone())));
+        self.heard.kind(file)
+    }
+
+    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
+        self.noted(format_args!("list {}", Spot(directory.clone())));
+        self.heard.listed(directory)
+    }
+
+    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(format_args!("make {}", Spot(directory.clone())));
+        self.heard.made(directory)
+    }
+
+    fn wrote(&self, file: &Location, text: &file_ports::Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(format_args!("file {}:\n{text}", Spot(file.clone())));
+        self.heard.wrote(file, text)
+    }
+
+    fn appended(&self, file: &Location, text: &file_ports::Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(format_args!("file {}:\n{text}", Spot(file.clone())));
+        self.heard.appended(file, text)
+    }
+
+    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(format_args!("lock {}", Spot(file.clone())));
+        self.heard.locked(file)
+    }
+
+    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(format_args!("unlock {}", Spot(file.clone())));
+        self.heard.unlocked(file)
+    }
+
+    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {
+        self.noted(format_args!("fetch {statement:?}"));
+        self.heard.fetched(statement)
+    }
+
+    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted> {
+        let committed = statements.iter().map(|statement| Text(format!("commit {statement:?}\n")));
+        self.asked.borrow_mut().joining(committed.collect());
+        self.heard.committed(statements)
     }
 }
 
@@ -96,7 +202,7 @@ impl Home {
         let named = [
             ("HOME", OsString::from(HOME)),
             ("PWD", OsString::from(HOME)),
-            ("SLUG", OsString::from(AsRef::<OsStr>::as_ref(&slug))),
+            ("SLUG", OsString::from(slug.to_string())),
             ("HARNESS", OsString::from(HARNESS)),
             ("PATH", OsString::from(SEARCHED)),
         ];
@@ -111,53 +217,19 @@ impl Home {
             .chain(step.words.iter().map(|word| word.0.clone()))
             .map(|word| Argument::new(OsString::from(word)));
         let built = Built::from(step.built.as_ref().map(|head| head.0.parse()));
-        let recorder = Recorder { heard: RefCell::new(step.heard.iter()), asked: RefCell::default() };
+        let recorder = Recorder::of(&step.heard);
         let uttered = Cli::new(&environment, built).recorded(spoken, self.at, &recorder);
-        let calls: String = recorder.asked.into_inner().iter().map(|asked| self.leaf(asked).0).collect();
+        let calls: String = recorder.asked.into_inner().into_iter().map(|line| line.0).collect();
         let said = uttered.to_string();
         let mut complained = Vec::new();
         let code = uttered.answered().written(&mut io::sink(), &mut complained);
         Ok(Text(format!("{said} {code:?} {:?}\n{calls}", String::from_utf8(complained)?)))
     }
+}
 
-    fn leaf(&self, asked: &Asked) -> Text {
-        let rooted = |file: &Location| Spot(file.clone()).rooted().0.display().to_string();
-        Text(match asked {
-            Asked::Paused(pause) => format!("pause {}\n", pause.inner()),
-            Asked::Said(line) => format!("say {}\n", line.read()),
-            Asked::Read(file) => format!("read {}\n", rooted(file)),
-            Asked::ReadFrom(file, from) => format!("read {} from {}\n", rooted(file), from.inner()),
-            Asked::Tailed(file, length, bound) => {
-                format!("tail {} last {} within {}\n", rooted(file), length.inner(), bound.inner())
-            }
-            Asked::Statted(file) => format!("stat {}\n", rooted(file)),
-            Asked::Listed(root) => format!("list {}\n", rooted(&Location::from(root))),
-            Asked::Made(file) => format!("make {}\n", rooted(file)),
-            Asked::Locked(file) => format!("lock {}\n", rooted(file)),
-            Asked::Unlocked(file) => format!("unlock {}\n", rooted(file)),
-            Asked::Wrote(file, text) | Asked::Appended(file, text) => format!("file {}:\n{text}\n", rooted(file)),
-            Asked::Fetched(statement) => format!("fetch {statement:?}\n"),
-            Asked::Committed(statements) => {
-                statements.iter().map(|statement| format!("commit {statement:?}\n")).collect::<Vec<String>>().concat()
-            }
-            Asked::Ran(calls) => calls
-                .iter()
-                .map(|call| {
-                    let command = call.command();
-                    let program = command.get_program().to_string_lossy().into_owned();
-                    let words =
-                        command.get_args().map(|word| Spot(Location::new(word)).rooted().0.display().to_string());
-                    let spoken = [program].into_iter().chain(words);
-                    let shown = command.get_current_dir().map(|directory| Spot(Location::from(directory)).rooted().0);
-                    let elsewhere = shown.filter(|directory| *directory != Location::from(AGENT));
-                    let place = elsewhere.map_or_else(String::new, |directory| format!(" in {}", directory.display()));
-                    let fed = call.input().map_or_else(String::new, |prompt| format!(" fed:\n{prompt}\n"));
-                    let after = Duration::from(call.deadline(self.at).left(self.at)).as_secs();
-                    format!("+{after} {}{place}{fed}\n", spoken.collect::<Vec<_>>().join(" "))
-                })
-                .collect::<Vec<String>>()
-                .concat(),
-        })
+impl fmt::Display for Spot {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.rooted().0.display())
     }
 }
 

@@ -42,7 +42,8 @@ formatting = ["struct Shown(u32);", "struct Tagged<Tag>(Tag);", "enum Kinds { On
 deserializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
 checked_deserializing = ["#[newtype(checked)] struct Said(String);", "struct Unchecked(String);"]
 serializing = ["struct Rounds(usize);", "struct Wrapper<Wrapped>(Wrapped);"]
-parsed = ["struct Port(u16);", "struct Unwrapped { port: u16 }"]
+storing = ["struct Rounds(usize);", "#[newtype(checked)] struct Said(String);", "enum Kinds { One }"]
+parsed = ["struct Port(u16);","struct Unwrapped { port: u16 }"]
 spelled = ["enum Kind { Dot, Line, Box }", "struct Unspelt(u8);"]
 columns = [
     "struct Row { name: Body, at: Instant }",

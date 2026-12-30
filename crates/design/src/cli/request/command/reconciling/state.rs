@@ -216,8 +216,8 @@ impl<E, O: Outcome> Carried<E, O> {
         effects.into_iter().map(|effect| Carried { effect, outcome }).collect()
     }
 
-    fn pending(items: &[Carried<E, O>]) -> impl Iterator<Item = &E> {
-        items.iter().filter(|item| item.outcome == O::PLANNED).map(|item| &item.effect)
+    fn pending(items: &[Carried<E, O>]) -> impl Iterator<Item = &Carried<E, O>> {
+        items.iter().filter(|item| item.outcome == O::PLANNED)
     }
 
     fn answered(items: Vec<Carried<E, O>>, heard: Vec<Option<Ran>>) -> Vec<Carried<E, O>> {
@@ -304,39 +304,40 @@ impl Carrying {
     }
 
     pub(super) fn cancels(&self, origin: &Origin) -> Vec<RunCancel> {
-        Carried::pending(&self.cancels).map(|run| origin.cancelling(*run)).collect()
+        Carried::pending(&self.cancels).map(|cancel| origin.cancelling(cancel.effect)).collect()
     }
 
     pub(super) fn updates(&self, origin: &Origin) -> Vec<BranchUpdate> {
-        Carried::pending(&self.updates).map(|pull| origin.updating(*pull)).collect()
+        Carried::pending(&self.updates).map(|update| origin.updating(update.effect)).collect()
     }
 
     pub(super) fn dispatches(&self, origin: &Origin) -> Vec<MutantsDispatch> {
-        let pending = Carried::pending(&self.dispatches);
+        let pending = Carried::pending(&self.dispatches).map(|dispatch| &dispatch.effect);
         pending.map(|dispatch| origin.dispatching(dispatch.branch.clone(), dispatch.pull)).collect()
     }
 
     pub(super) fn merges(&self, origin: &Origin) -> Vec<PullMerge> {
-        Carried::pending(&self.merges).map(|merge| origin.merging(merge.pull, merge.head)).collect()
+        Carried::pending(&self.merges).map(|merge| origin.merging(merge.effect.pull, merge.effect.head)).collect()
     }
 
     pub(super) fn merging(&self) -> Vec<PullNumber> {
-        Carried::pending(&self.merges).map(|merge| merge.pull).collect()
+        Carried::pending(&self.merges).map(|merge| merge.effect.pull).collect()
     }
 
     pub(super) fn removals(&self) -> Vec<WorktreeRemove> {
-        Carried::pending(&self.removals).map(|removal| removal.checkout.removal()).collect()
+        Carried::pending(&self.removals).map(|removal| removal.effect.checkout.removal()).collect()
     }
 
     pub(super) fn deletions(&self, origin: &Origin, removed: &[Option<Ran>]) -> Vec<BranchDelete> {
         let gone = Carried::pending(&self.removals)
             .zip(removed)
             .filter(|(_removal, ran)| matches!(ran, Some(Ran::Succeeded(_printed))));
-        gone.map(|(removal, _ran)| origin.deleting(&removal.checkout)).collect()
+        gone.map(|(removal, _ran)| origin.deleting(&removal.effect.checkout)).collect()
     }
 
     fn raised(&self) -> impl Iterator<Item = Raising> {
-        Carried::pending(&self.escalations).map(|raised| Raising::new(raised.pull, raised.cause.clone()))
+        let pending = Carried::pending(&self.escalations).map(|raised| &raised.effect);
+        pending.map(|raised| Raising::new(raised.pull, raised.cause.clone()))
     }
 
     pub(super) fn heard(self, heard: Heard) -> Carrying {
@@ -501,7 +502,7 @@ impl Reconciled {
     pub fn shown(&self) -> Shown {
         let unmade = self.unmade.iter().map(|failed| Told::Unmade { step: failed.step, said: failed.said.clone() });
         let told = self.carrying.told().into_iter().chain(unmade);
-        let lines = told.flat_map(|step| [Encoded::lines([&step]).read().to_owned(), String::from("\n")]);
+        let lines = told.map(|step| format!("{}\n", Encoded::lines([&step])));
         Shown::said(lines.collect::<String>())
     }
 }

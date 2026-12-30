@@ -2,18 +2,18 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::process::ExitCode;
-use std::slice::Iter;
 
 use ci::Cli;
 use console_ports::{Argument, Shown};
-use dispatch_ports::Call;
-use file_ports::Location;
-use machine::{Answered, Answerer, Asked, Exhausted};
-use newtype::{Newtype, Wrapping};
+use dispatch_ports::{Call, Ran};
+use file_ports::{Bytes, Kind, Location, Size, Text};
+use machine::{Answered, Answerer, Exhausted, Recordings, Refusal, Statement, Tailed, Written};
+use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
 use pipeline::Measure;
+use store_ports::Value;
 use test_failure::{Failed, Passed};
-use timer_ports::Wall;
+use timer_ports::{Pause, Timeout, Wall};
 
 use ports::Word;
 
@@ -51,9 +51,11 @@ enum Turn {
 }
 
 #[derive(Debug)]
-struct Recorder<'case> {
-    heard: RefCell<Iter<'case, Turn>>,
-    asked: RefCell<Vec<Asked>>,
+struct Recorder {
+    heard: Recordings,
+    ran: RefCell<Vec<Spoken>>,
+    written: RefCell<BTreeMap<Named, Option<Contents>>>,
+    appended: RefCell<BTreeMap<Named, Option<Contents>>>,
 }
 
 #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -67,12 +69,6 @@ struct Contents(String);
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Code(u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Filing {
-    Written,
-    Appended,
-}
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
@@ -95,12 +91,12 @@ mod ports {
     use std::io;
     use std::process::{Command, Output};
 
-    use newtype_derive::{Deserialize, Newtype};
+    use newtype_derive::{Deserialize, Display, Newtype};
 
     #[derive(Debug)]
     pub(crate) struct Binary;
 
-    #[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
+    #[derive(Newtype, Deserialize, Display, Clone, Debug, PartialEq, Eq)]
     pub(crate) struct Word(String);
 
     impl Binary {
@@ -110,41 +106,104 @@ mod ports {
     }
 }
 
-impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
-        self.asked.borrow_mut().joining(asked.to_vec());
-        match self.heard.borrow_mut().next().ok_or(Exhausted)? {
-            Turn::Many { all } => Ok(all.clone()),
-            Turn::One(answered) => Ok(vec![answered.clone()]),
+impl Turn {
+    fn flat(&self) -> Vec<Answered> {
+        match self {
+            Turn::Many { all } => all.clone(),
+            Turn::One(answered) => vec![answered.clone()],
         }
+    }
+}
+
+impl Recorder {
+    fn of(heard: &[Turn]) -> Recorder {
+        Recorder {
+            heard: Recordings::new(heard.iter().flat_map(Turn::flat).collect()),
+            ran: RefCell::default(),
+            written: RefCell::default(),
+            appended: RefCell::default(),
+        }
+    }
+}
+
+impl Answerer for Recorder {
+    fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted> {
+        self.ran.borrow_mut().joining(calls.iter().map(Spoken::said).collect());
+        self.heard.ran(calls, now)
+    }
+
+    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
+        self.heard.paused(pause, now)
+    }
+
+    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
+        self.heard.said(line, now)
+    }
+
+    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.heard.read(file)
+    }
+
+    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.heard.read_from(file, from)
+    }
+
+    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
+        self.heard.tailed(file, length, bound)
+    }
+
+    fn kind(&self, file: &Location) -> Result<Kind, Exhausted> {
+        self.heard.kind(file)
+    }
+
+    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
+        self.heard.listed(directory)
+    }
+
+    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard.made(directory)
+    }
+
+    fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.written.borrow_mut().joining(BTreeMap::from([(Named(file.clone()), Some(Contents(text.to_string())))]));
+        self.heard.wrote(file, text)
+    }
+
+    fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.appended.borrow_mut().joining(BTreeMap::from([(Named(file.clone()), Some(Contents(text.to_string())))]));
+        self.heard.appended(file, text)
+    }
+
+    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard.locked(file)
+    }
+
+    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard.unlocked(file)
+    }
+
+    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {
+        self.heard.fetched(statement)
+    }
+
+    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted> {
+        self.heard.committed(statements)
     }
 }
 
 impl Case {
     fn drifted(&self, start: Wall) -> Result<Option<Shown>, Failed> {
         let arguments: Vec<Argument> =
-            self.arguments.iter().map(|word| Argument::new(OsString::from(word.inner()))).collect();
-        let recorder = Recorder { heard: RefCell::new(self.heard.iter()), asked: RefCell::default() };
+            self.arguments.iter().map(|word| Argument::new(OsString::from(word.to_string()))).collect();
+        let recorder = Recorder::of(&self.heard);
         let answer = Cli::from_args(&arguments).recorded(start, &recorder);
-        let asked = recorder.asked.into_inner();
-        let filed = |filing: Filing| -> BTreeMap<Named, Contents> {
-            asked
-                .iter()
-                .filter_map(|ask| match (ask, filing) {
-                    (Asked::Wrote(path, text), Filing::Written) | (Asked::Appended(path, text), Filing::Appended) => {
-                        Some((Named(path.clone()), Contents(text.read().to_owned())))
-                    }
-                    _ => None,
-                })
-                .collect()
-        };
-        let [written, appended] = [Filing::Written, Filing::Appended].map(filed);
-        let ran: Vec<Spoken> = asked.iter().flat_map(Case::calls).collect();
+        let [written, appended] = [recorder.written, recorder.appended].map(RefCell::into_inner);
+        let ran = recorder.ran.into_inner();
         let [mut shown, mut complained] = [Vec::new(), Vec::new()];
         let code = answer.written(&mut shown, &mut complained);
         let (out, err) = (String::from_utf8(shown)?, String::from_utf8(complained)?);
-        let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Contents>| {
-            expected.iter().all(|(path, text)| seen.get(path) == Some(text))
+        let kept = |expected: &BTreeMap<Named, Contents>, seen: &BTreeMap<Named, Option<Contents>>| {
+            expected.iter().all(|(path, text)| seen.get(path).and_then(Option::as_ref) == Some(text))
         };
         let held = code == ExitCode::from(self.code.0)
             && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
@@ -157,13 +216,6 @@ impl Case {
             Shown::said(said)
         };
         Ok((!held).then(drift))
-    }
-
-    fn calls(ask: &Asked) -> Vec<Spoken> {
-        match ask {
-            Asked::Ran(calls) => calls.iter().map(Spoken::said).collect(),
-            _ => Vec::new(),
-        }
     }
 }
 

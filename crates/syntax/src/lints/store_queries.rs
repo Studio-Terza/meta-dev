@@ -1,11 +1,15 @@
 use std::collections::BTreeSet;
 
+use file_ports::Location;
 use pipeline::Measure;
+use sqlite_ports::Described;
+use store_ports::StoreFailure;
 
 use crate::hooks::{Descent, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attribute, Struct, Token};
 use crate::source::Source;
+use crate::tree::Holding;
 
 pipeline::measured! {
     #[derive(Debug)]
@@ -24,8 +28,12 @@ impl StoreQueries {
 }
 
 impl QueryFacts {
-    pub(crate) fn queries(&self) -> &BTreeSet<String> {
-        &self.queries
+    pub(crate) fn described(
+        &self,
+        holding: &Holding,
+        schema: &Location,
+    ) -> Option<Result<Vec<Described>, StoreFailure>> {
+        holding.described(schema, &self.queries)
     }
 }
 

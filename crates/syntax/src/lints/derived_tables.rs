@@ -43,12 +43,12 @@ impl Variant {
         }
     }
 
-    fn one_enum(variants: &[Variant]) -> Option<&str> {
+    fn one_enum(variants: &[Variant]) -> Option<&Variant> {
         let first = variants.first()?;
         let shared = variants.iter().all(|variant| variant.owner == first.owner);
         let distinct =
             variants.iter().enumerate().all(|(at, variant)| variants.iter().take(at).all(|seen| seen != variant));
-        (variants.len() > 1 && shared && distinct).then_some(first.owner.as_str())
+        (variants.len() > 1 && shared && distinct).then_some(first)
     }
 }
 
@@ -86,7 +86,7 @@ impl DerivedTables {
     fn flagged(at: Expr<'_>, variants: Option<&[Variant]>, shape: &str) -> Option<Found> {
         variants
             .and_then(Variant::one_enum)
-            .map(|named| Found::at(at.line(), format_args!("{named}'s variants {shape}"), DerivedTables::FIX))
+            .map(|one| Found::at(at.line(), format_args!("{}'s variants {shape}", one.owner), DerivedTables::FIX))
     }
 }
 

@@ -58,7 +58,7 @@ impl Grammar for Versioned {
     type Unread = Unversioned;
 
     fn parsed(printed: &str) -> Result<Versioned, Unversioned> {
-        let first = Lines::from(printed).into_iter().next().ok_or(Unversioned::Empty)?;
+        let first = Lines::of(printed).into_iter().next().ok_or(Unversioned::Empty)?;
         Ok(Versioned(first.parse()?))
     }
 }

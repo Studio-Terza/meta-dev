@@ -1,6 +1,6 @@
 mod boundary;
 
-pub use boundary::{Column, ColumnFailure, Encoding, Primitive};
+pub use boundary::{Column, ColumnFailure};
 
 pub trait Columns: Sized {
     type Raw;

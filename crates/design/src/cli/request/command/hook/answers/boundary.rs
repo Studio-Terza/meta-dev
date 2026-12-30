@@ -4,7 +4,7 @@ use design_messages::{Messages, Quote, Said};
 use json_derive::{Ours, Shaped};
 use json_ports::Json;
 use machine::Fanned;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
 use transcript_ports::{Body, Uuid};
@@ -125,7 +125,7 @@ impl fmt::Display for Posed<'_> {
 
 impl fmt::Display for Asked {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}\n{}", Asked::STOPPED, self.question.read())
+        write!(formatter, "{}\n{}", Asked::STOPPED, self.question)
     }
 }
 
@@ -225,7 +225,7 @@ impl Answers {
 
     pub fn scored(&self, gold: &Messages, bearing: &Messages, judging: Unread) -> Scored {
         let shown = Messages::quoted(&self.quotes);
-        let count = |messages: &Messages| Count::new(*messages.count().inner());
+        let count = |messages: &Messages| messages.count(Count::new(1));
         Scored {
             cases: Count::new(1),
             injected: count(&shown),
@@ -267,7 +267,10 @@ impl Shelf {
         Shelf { heading, quotes }
     }
 
-    pub fn filed(shelves: &[Shelf]) -> Messages {
-        shelves.iter().map(|shelf| shelf.quotes.clone()).collect()
+    pub fn among(shelves: &[Shelf], history: &[Said], fresh: &[Said]) -> Vec<Said> {
+        let filed: Messages = shelves.iter().map(|shelf| shelf.quotes.clone()).collect();
+        let mut read: Vec<Said> = filed.among(history).into_iter().chain(filed.beyond(fresh)).collect();
+        read.sort();
+        read
     }
 }

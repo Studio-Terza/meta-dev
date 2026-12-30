@@ -1,15 +1,13 @@
-use std::process::ExitCode;
-
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Code};
 use github_ports::{Annotation, Level, Message, StepOutput};
 use machine::{Ended, FileOf, Request, State, Step, Write, Written};
 use machine_derive::Asking;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use pipeline::Measure;
 
 use crate::failure::Failure;
-use crate::mutants::{Census, Mutants, Shards, Unselected};
-use crate::named::{Count, Filed, Word};
+use crate::mutants::{Census, Count, Mutants, Shards, Unselected};
+use crate::named::Filed;
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -36,7 +34,7 @@ impl TryFrom<&[Argument]> for Sweep {
         let [workspace, count, carried, shards, output] = given else { return Err(Failure::Usage) };
         Ok(Sweep {
             workspace: vec![workspace.into()],
-            count: Word::spelled(count).map(Count::new).ok_or(Failure::Usage)?,
+            count: count.spelled().map(Count::new).ok_or(Failure::Usage)?,
             carried: carried.into(),
             shards: shards.into(),
             output: output.into(),
@@ -50,10 +48,10 @@ impl Sweep {
     fn swept(self, listed: <Sweep as Request>::Answer) -> Result<Filing, Failure> {
         let workspace = Mutants::total(listed.into_iter().collect::<Result<Vec<Mutants>, _>>()?);
         let shards = Shards::planned(&workspace, self.count);
-        let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.tally().inner(), shards.tally().inner());
+        let swept = format!("{}: {} in {} shards", Sweep::SWEPT, workspace.tally(), shards.tally());
         let [told, counted] =
             [Message::new(swept), Census::of(&workspace).said()?].map(|said| Annotation::new(Level::Notice, said));
-        let writing = Writing::answering(Answer::new(ExitCode::SUCCESS).showing(told).showing(counted))
+        let writing = Writing::answering(Answer::new(Code::Passed).showing(told).showing(counted))
             .writing(self.carried.write(&Unselected::default())?)
             .appending(self.output.append(&shards.output()?)?);
         Ok(Filing { write: self.shards.write(&shards)?, writing })

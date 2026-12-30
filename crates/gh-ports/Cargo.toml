@@ -22,6 +22,8 @@ json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+store-derive = { path = "../store-derive" }
+store-ports = { path = "../store-ports" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 serde.workspace = true

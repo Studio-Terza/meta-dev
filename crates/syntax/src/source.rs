@@ -2,11 +2,12 @@ use std::sync::Arc;
 
 use file_ports::{Location, Naming};
 use invariants::Ignoring;
+use rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
 use crate::ignored::Ignored;
-use crate::workspace::{CrateKind, Folder, Package};
+use crate::workspace::{CrateKind, Package};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -41,17 +42,22 @@ pub(crate) struct Source {
     module: ModulePath,
 }
 
-impl Situated {
-    const SOURCE: &'static str = "src";
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Lexed {
+    line: usize,
+    kind: TokenKind,
+}
 
+impl Lexed {
+    pub(crate) fn comment(self, fix: &'static str) -> Option<Found> {
+        let commented = matches!(self.kind, TokenKind::LineComment { .. } | TokenKind::BlockComment { .. });
+        commented.then(|| Found::at(self.line, "comment", fix))
+    }
+}
+
+impl Situated {
     fn of(package: &Package, real: &Location, fallback: CrateKind) -> Situated {
-        let parts = package.parts(real).unwrap_or_default();
-        let target = parts.first().and_then(|first| first.parse::<Folder>().ignoring(Ignored::Unfiled));
-        match (parts.first(), target) {
-            (Some(source), _) if source == Situated::SOURCE => Situated { kind: CrateKind::Library },
-            (_, Some(folder)) => Situated { kind: CrateKind::from(folder) },
-            _ => Situated { kind: fallback },
-        }
+        Situated { kind: package.kind(real).unwrap_or(fallback) }
     }
 
     fn place(&self) -> Place {
@@ -96,20 +102,36 @@ impl Source {
         self.module.gate
     }
 
-    pub(crate) fn text(&self) -> &str {
-        &self.text
+    pub(crate) fn parsed(&self) -> syn::Result<syn::File> {
+        syn::parse_file(&self.text)
     }
 
-    pub(crate) fn packaged(&self) -> &str {
-        self.package.name()
+    pub(crate) fn lines(&self) -> usize {
+        self.text.bytes().filter(|byte| *byte == b'\n').count()
     }
 
-    pub(crate) fn binaries(&self) -> &[String] {
-        self.package.binaries()
+    pub(crate) fn lexed(&self) -> impl Iterator<Item = Lexed> {
+        let shebang = strip_shebang(&self.text).unwrap_or(0);
+        let tokens = tokenize(self.text.get(shebang..).unwrap_or_default(), FrontmatterAllowed::Yes);
+        tokens.scan((shebang, 1), |(offset, line), token| {
+            let lexed = Lexed { line: *line, kind: token.kind };
+            let end = *offset + usize::try_from(token.len).ignoring(Ignored::BeyondRange)?;
+            *line += self.text.get(*offset..end).map_or(0, |spelled| spelled.matches('\n').count());
+            *offset = end;
+            Some(lexed)
+        })
     }
 
-    pub(crate) fn claim(&self) -> Option<&str> {
-        self.package.claim()
+    pub(crate) fn packaged(&self, name: &str) -> Option<&Source> {
+        self.package.named(name).map(|_package| self)
+    }
+
+    pub(crate) fn building(&self, variable: &str) -> Option<&Source> {
+        self.package.building(variable).map(|_package| self)
+    }
+
+    pub(crate) fn claimed(&self) -> Option<Ported> {
+        self.package.claimed()
     }
 
     pub(crate) fn place(&self) -> Place {
@@ -122,7 +144,7 @@ impl Source {
     }
 
     pub(crate) fn depth(&self) -> usize {
-        self.package.parts(&self.real).map_or(0, |parts| parts.len().saturating_sub(1))
+        self.package.depth(&self.real)
     }
 
     pub(crate) fn nested(&self) -> usize {
@@ -134,6 +156,6 @@ impl Source {
     }
 
     pub(crate) fn ported(&self) -> Option<Ported> {
-        self.claim().filter(|_claimed| self.place() == Place::Shipped).map(|_claimed| Ported::Package)
+        self.claimed().filter(|_claimed| self.place() == Place::Shipped)
     }
 }

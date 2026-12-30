@@ -4,7 +4,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Data, DeriveInput, Error, Expr, Fields, Token, Type, parenthesized};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Request;
@@ -133,7 +133,7 @@ impl Request {
             #shape { #(#named,)* .. } => {
                 #(let _ = #named;)*
                 let words = vec![#(::std::string::ToString::to_string(&(#words))),*];
-                let timeout = <::timer_ports::Timeout as ::newtype::Newtype>::new(#timeout);
+                let timeout = ::timer_ports::Timeout::from(#timeout);
                 ::dispatch_ports::Call::new(#program, words, ::core::clone::Clone::clone(directory), timeout)#feeding
             }
         })
@@ -142,38 +142,33 @@ impl Request {
 
 impl Answering {
     fn answered(&self, reading: Reading) -> Answered {
-        let printed = match reading {
-            Reading::Succeeded => quote! {
-                match ran {
-                    ::core::option::Option::Some(::dispatch_ports::Ran::Succeeded(printed)) => {
-                        ::core::option::Option::Some(printed)
-                    }
-                    ::core::option::Option::Some(
-                        ::dispatch_ports::Ran::Failed(..) | ::dispatch_ports::Ran::Overdue,
-                    )
-                    | ::core::option::Option::None => ::core::option::Option::None,
-                }
-            },
-            Reading::Printed => quote! {
-                match ran {
-                    ::core::option::Option::Some(
-                        ::dispatch_ports::Ran::Succeeded(printed) | ::dispatch_ports::Ran::Failed(printed, _),
-                    ) => ::core::option::Option::Some(printed),
-                    ::core::option::Option::Some(::dispatch_ports::Ran::Overdue) | ::core::option::Option::None => {
-                        ::core::option::Option::None
-                    }
-                }
-            },
+        let printing = match reading {
+            Reading::Succeeded => quote!(::dispatch_ports::Ran::Succeeded(printed)),
+            Reading::Printed => {
+                quote!(::dispatch_ports::Ran::Succeeded(printed) | ::dispatch_ports::Ran::Failed(printed, _))
+            }
         };
-        let unrun = quote!(#printed.ok_or(::dispatch_ports::Unanswered::Unrun)?);
+        let printed = quote! {
+            match ran {
+                ::core::result::Result::Ok(#printing) => ::core::result::Result::Ok(printed),
+                _ => ::core::result::Result::Err(::dispatch_ports::Unanswered::Unrun),
+            }?
+        };
         match self {
             Answering::Ran => Answered {
                 answer: quote!(::core::option::Option<::dispatch_ports::Ran>),
-                read: quote!(::core::option::Option::<&::dispatch_ports::Ran>::cloned(ran)),
+                read: quote! {
+                    match ran {
+                        ::core::result::Result::Ok(ran) => ::core::option::Option::Some(ran),
+                        ::core::result::Result::Err(_) => ::core::option::Option::None,
+                    }
+                },
             },
             Answering::Json(read) => Answered {
                 answer: quote!(::core::result::Result<#read, ::dispatch_ports::Unanswered<::json_ports::JsonFailure>>),
-                read: quote!(::json_ports::Json::read(#unrun.read()).map_err(::dispatch_ports::Unanswered::Unheard)),
+                read: quote! {
+                    #printed.decoded::<::json_ports::Json, #read>().map_err(::dispatch_ports::Unanswered::Unheard)
+                },
             },
             Answering::Heard(read) => Answered {
                 answer: quote! {
@@ -182,10 +177,7 @@ impl Answering {
                         ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar>::Unread>,
                     >
                 },
-                read: quote! {
-                    <#read as ::json_ports::Grammar>::parsed(#unrun.read())
-                        .map_err(::dispatch_ports::Unanswered::Unheard)
-                },
+                read: quote!(#printed.parsed::<#read>().map_err(::dispatch_ports::Unanswered::Unheard)),
             },
             Answering::Listed(read) => Answered {
                 answer: quote! {
@@ -194,10 +186,7 @@ impl Answering {
                         ::dispatch_ports::Unanswered<<#read as ::json_ports::Listing>::Unread>,
                     >
                 },
-                read: quote! {
-                    <#read as ::json_ports::Listing>::listed(#unrun.read())
-                        .map_err(::dispatch_ports::Unanswered::Unheard)
-                },
+                read: quote!(#printed.listed::<#read>().map_err(::dispatch_ports::Unanswered::Unheard)),
             },
         }
     }
@@ -295,9 +284,8 @@ impl Parse for Answering {
     }
 }
 
-impl Expansion for Input<Request> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input: DeriveInput = self.into_inner();
+impl Expansion for Request {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let name = &input.ident;
         let requested = Request::requested(&input.attrs)?;
         let program = requested.program.as_ref().ok_or_else(|| Error::new_spanned(name, Request::UNPROGRAMMED))?;
@@ -334,23 +322,18 @@ impl Expansion for Input<Request> {
         };
         let (implemented, arguments, bounds) = input.generics.split_for_impl();
         Ok(quote! {
-            impl #implemented ::machine::Request for #name #arguments #bounds {
+            impl #implemented ::machine::Called for #name #arguments #bounds {
                 type Answer = #answer;
 
-                fn asked(&self, _: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
-                    ::std::vec![::machine::Asked::Ran(::std::vec![match self { #(#arms)* }])]
+                fn call(&self) -> ::dispatch_ports::Call {
+                    match self { #(#arms)* }
                 }
 
-                fn heard(&self, answered: &[::machine::Answered], _: ::timer_ports::Wall) -> Self::Answer {
-                    let ran = match answered {
-                        [::machine::Answered::Ran(_, each), ..] => match each.first() {
-                            ::core::option::Option::Some(::core::result::Result::Ok(ran)) => {
-                                ::core::option::Option::Some(ran)
-                            }
-                            _ => ::core::option::Option::None,
-                        },
-                        _ => ::core::option::Option::None,
-                    };
+                fn read(
+                    ran: ::core::result::Result<::dispatch_ports::Ran, ::machine::Refusal>,
+                    _: ::timer_ports::Wall,
+                    _: ::timer_ports::Wall,
+                ) -> Self::Answer {
                     #read
                 }
             }

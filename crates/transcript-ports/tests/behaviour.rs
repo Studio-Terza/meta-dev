@@ -1,17 +1,17 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
-use file_ports::Location;
+use file_ports::{Bytes, Location, Size};
 use grammar::Grammar;
-use grammar::lines::KeptLines;
+use grammar::lines::Lines;
 use invariants::{Ignoring, ignored};
-use machine::{Answered, Commit, Fetch, Request};
-use newtype::{Guarded, Wrapping};
-use store_ports::{Prepared, Query, Value};
+use json_ports::Json;
+use machine::{Answered, Commit, Fetch, Recordings, Request};
+use newtype::Guarded;
+use store_ports::{Prepared, Query};
 use timer_ports::Wall;
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
@@ -35,15 +35,8 @@ struct Slugs {
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
     let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
-    let shown: Vec<String> = slugs
-        .workspaces
-        .iter()
-        .map(|workspace| {
-            let slug = ProjectSlug::of(workspace);
-            let named: &OsStr = slug.as_ref();
-            format!("{workspace:?}: {}\n", named.display())
-        })
-        .collect();
+    let shown: Vec<String> =
+        slugs.workspaces.iter().map(|workspace| format!("{workspace:?}: {}\n", ProjectSlug::of(workspace))).collect();
     test_failure::golden!("tests/slugs.txt").checked(shown.concat())
 }
 
@@ -52,16 +45,17 @@ struct Shown;
 struct Stored;
 
 impl Stored {
-    fn read<Asking: Query + Clone>(query: Asking, rows: Vec<Vec<Value>>) -> Result<Asking::Rows, Failed> {
-        let at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
-        Ok(Fetch::new(query).heard(&[Answered::Rows(rows)], at)?)
+    fn read<Asking: Query + Clone>(query: Asking, answers: &str) -> Result<Asking::Rows, Failed> {
+        let mut at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
+        let recorded = Recordings::new(Json::read::<Vec<Answered>>(answers)?);
+        Ok(Fetch::new(query).answer(&recorded, &mut at)??)
     }
 }
 
 impl Shown {
     fn by_line(text: &str) -> Result<String, Failed> {
-        let shown = KeptLines::from(text).into_iter().map(|line| {
-            let read = Read::complete(line.as_bytes(), Cursor::default())?;
+        let shown = Lines::kept(text).into_iter().map(|line| {
+            let read = Read::complete(&Bytes::new(line.into_bytes()), Cursor::default())?;
             Ok(format!("{read:?}\n"))
         });
         shown.collect()
@@ -112,17 +106,13 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 
 #[test]
 fn an_offset_into_a_file_is_never_negative_and_keeps_the_count_it_was_made_from() -> Result<ExitCode, Failed> {
-    let made = |count: i64| Cursor::try_new(count).map(|offset| *offset.inner()).map_err(|why| why.to_string());
+    let made = |count: i64| Cursor::try_new(count).map(Cursor::position).map_err(|why| why.to_string());
+    let ahead = Cursor::try_new(7)?.advanced(Size::new(5));
     Passed::all([
-        Passed::equal(&made(7), &Ok(7)),
-        Passed::equal(&made(0), &Ok(0)),
+        Passed::equal(&made(7), &Ok(Size::new(7))),
+        Passed::equal(&made(0), &Ok(Size::new(0))),
         Passed::equal(&made(-1), &Err(String::from("an offset into a file is never negative, not -1"))),
-        Passed::equal(
-            &Cursor::try_new(7)
-                .map(|offset| offset.advanced(5).map(|ahead| *ahead.inner()))
-                .map_err(|why| why.to_string()),
-            &Ok(Some(12)),
-        ),
+        Passed::equal(&ahead.map(Cursor::position), &Some(Size::new(12))),
     ])
 }
 
@@ -204,8 +194,9 @@ fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
 
 #[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let lines: Vec<String> = KeptLines::from(FIXTURE).into_iter().take(4).collect();
+    let lines: Vec<String> = Lines::kept(FIXTURE).into_iter().take(4).collect();
     let text = lines.concat();
+    let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
     let said = |read: &Read| -> Vec<String> {
         [Authorship::Owner, Authorship::Lead]
             .iter()
@@ -215,10 +206,10 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     };
     let start = ReadTo::from(SessionId::try_new("s1".to_owned())?);
     Passed::all((0..=text.len()).map(|cut| {
-        let first = start.complete(text.as_bytes().get(..cut).unwrap_or_default())?;
+        let first = start.complete(&bytes(text.as_bytes().get(..cut)))?;
         let reached = first.reached(&start).unwrap_or_else(|| start.clone());
-        let resumed = usize::try_from(reached.position())?;
-        let second = reached.complete(text.as_bytes().get(resumed..).unwrap_or_default())?;
+        let resumed = usize::try_from(i64::try_from(reached.position())?)?;
+        let second = reached.complete(&bytes(text.as_bytes().get(resumed..)))?;
         let together: Vec<String> = said(&first).into_iter().chain(said(&second)).collect();
         Passed::equal(
             &(cut, together.as_slice()),
@@ -230,31 +221,29 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
 #[test]
 fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<ExitCode, Failed> {
     let session = |named: &str| SessionId::try_new(named.to_owned());
-    let row = vec![Value::Text("s1".to_owned()), Value::Integer(494)];
-    let read = Stored::read(SessionCursors, vec![row])?;
-    let none = Stored::read(SessionCursors, Vec::new())?;
+    let read = Stored::read(SessionCursors, r#"[{"Rows":[["s1",494]]}]"#)?;
+    let none = Stored::read(SessionCursors, r#"[{"Rows":[]}]"#)?;
     Passed::all([
-        Passed::equal(&ReadTo::from(session("s1")?).resumed(&read).position(), &494),
-        Passed::equal(&ReadTo::from(session("s2")?).resumed(&read).position(), &0),
-        Passed::equal(&ReadTo::from(session("s1")?).resumed(&none).position(), &0),
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&read).position(), &Size::new(494)),
+        Passed::equal(&ReadTo::from(session("s2")?).resumed(&read).position(), &Size::new(0)),
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&none).position(), &Size::new(0)),
     ])
 }
 
 #[test]
 fn the_tasks_the_store_holds_are_the_ones_that_ended() -> Result<ExitCode, Failed> {
-    let task = |named: &str| vec![Value::Text(named.to_owned())];
-    let ended = Stored::read(EndedTasks, vec![task("t1"), task("t2")])?;
+    let ended = Stored::read(EndedTasks, r#"[{"Rows":[["t1"],["t2"]]}]"#)?;
     let named: Vec<String> = ended.iter().map(ToString::to_string).collect();
     Passed::all([
         Passed::equal(&named, &["t1", "t2"].map(str::to_owned).to_vec()),
-        Passed::equal(&Stored::read(EndedTasks, Vec::new())?, &Vec::new()),
+        Passed::equal(&Stored::read(EndedTasks, r#"[{"Rows":[]}]"#)?, &Vec::new()),
     ])
 }
 
 #[test]
 fn a_read_is_filed_as_its_messages_its_steps_and_where_it_ended() -> Result<ExitCode, Failed> {
     let start = ReadTo::from(SessionId::try_new("s9".to_owned())?);
-    let read = start.complete(STEPS.as_bytes())?;
+    let read = start.complete(&Bytes::from(STEPS))?;
     let shown = |rows: Vec<Prepared<()>>| -> String {
         rows.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect::<Vec<String>>().join("\n")
     };
@@ -285,7 +274,7 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
     let unsaid = fed(1, "before anything was said");
     let first = [lead(2, "first"), fed(3, "o1 said so"), fed(4, "blocked")].concat();
     let text = [unsaid, first, lead(5, "second"), fed(6, "o2 said so")].concat();
-    let stops = Read::complete(text.as_bytes(), Cursor::default())?.stops();
+    let stops = Read::complete(&Bytes::from(&text), Cursor::default())?.stops();
     let blocked = stops.iter().cloned().filter_map(|stop| stop.fed_with("blocked")).count();
     let owner = Uuid::try_new("o1".to_owned())?;
     let naming: Vec<bool> = stops.iter().map(|stop| stop.naming(&owner).is_some()).collect();
@@ -321,7 +310,7 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
             "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
         );
         let shown = |text: String| -> Result<Vec<String>, Failed> {
-            let read = Read::complete(text.as_bytes(), Cursor::default())?;
+            let read = Read::complete(&Bytes::from(&text), Cursor::default())?;
             Ok(read.unrecognised().map(|unread| format!("{unread} {unread:?}")).collect())
         };
         let named = |tag: &str| {

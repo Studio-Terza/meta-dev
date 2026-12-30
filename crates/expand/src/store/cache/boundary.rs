@@ -34,9 +34,8 @@ impl<Name: Decode> Entry<Name> {
             FileFailure::Missing(_) => Unexpanded::Uncached(path.clone()),
             FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
         })?;
-        let entry: Entry<Name> =
-            Json::read(text.read()).map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })?;
-        Ok(entry)
+        text.decoded::<Json, Entry<Name>>()
+            .map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })
     }
 
     pub fn bound(&self, given: usize) -> Result<usize, Unexpanded> {

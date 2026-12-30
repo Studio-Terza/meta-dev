@@ -1,23 +1,37 @@
-use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::sync::Arc;
 
 use file_ports::{Bytes, FileFailure, Location, Naming, Root, Text};
 use invariants::Ignoring;
 use json_ports::Decode;
-use syn::Attribute;
+use newtype_derive::{Display, Newtype};
+use sqlite_ports::Described;
+use store_ports::StoreFailure;
+use syn::{Attribute, File};
 use toml_ports::Toml;
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::model::Attributes;
-use crate::workspace::{CrateKind, Listed, Target, Workspace};
+use crate::source::{ModulePath, Source};
+use crate::workspace::{CrateKind, Listed, Package, Target, Workspace};
 
 #[derive(Debug, Default)]
 pub struct Holding {
     texts: BTreeMap<Location, Result<Text, io::ErrorKind>>,
     roots: BTreeMap<Location, Result<Location, io::ErrorKind>>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    Same,
+    Other,
+    Unread,
+}
+
+#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
+pub struct FileName(String);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Reads;
@@ -61,15 +75,15 @@ impl Reads {
     #[must_use]
     pub fn entered<'path>(directory: &'path Location, manifest: Option<&Location>) -> Option<&'path Location> {
         let name = directory.name(Naming::Whole).unwrap_or_default();
-        let hidden = name.as_encoded_bytes().first() == Some(&Reads::HIDDEN);
+        let hidden = name.as_bytes().first() == Some(&Reads::HIDDEN);
         let built = manifest.is_some() && name == Reads::BUILD_OUTPUT;
         (!hidden && !built).then_some(directory)
     }
 
     #[must_use]
     pub fn source(path: &Location) -> Option<&Location> {
-        let named = path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST))
-            || path.name(Naming::Extension) == Some(OsStr::new(Reads::SOURCE_EXTENSION));
+        let named = path.name(Naming::Whole) == Some(Reads::MANIFEST)
+            || path.name(Naming::Extension) == Some(Reads::SOURCE_EXTENSION);
         named.then_some(path)
     }
 }
@@ -85,12 +99,9 @@ impl From<BTreeMap<Location, Text>> for Holding {
 
 impl From<BTreeMap<Location, Bytes>> for Holding {
     fn from(held: BTreeMap<Location, Bytes>) -> Holding {
-        let decoded = held.into_iter().map(|(path, bytes)| {
-            let text = String::from_utf8(bytes.read().to_vec())
-                .map(Text::new)
-                .map_err(|_undecoded| io::ErrorKind::InvalidData);
-            (path.normalized(), text)
-        });
+        let decoded = held
+            .into_iter()
+            .map(|(path, bytes)| (path.normalized(), bytes.text().map_err(|_undecoded| io::ErrorKind::InvalidData)));
         Holding { texts: decoded.collect(), ..Holding::default() }
     }
 }
@@ -108,23 +119,36 @@ impl Holding {
 
     #[must_use]
     pub fn rooted(self, given: &Location, canonical: Result<Location, FileFailure>) -> Holding {
-        let found = canonical.map_err(|failure| io::Error::from(failure).kind());
+        let found = canonical.map_err(|failure| failure.kind());
         let roots = self.roots.into_iter().chain([(given.normalized(), found)]).collect();
         Holding { roots, ..self }
     }
 
     #[must_use]
-    pub fn text(&self, path: &Location) -> Option<&str> {
-        let held = self.texts.get(&path.normalized())?;
-        held.as_ref().ignoring(Ignored::Unread).map(Text::read)
+    pub fn kept(&self, path: &Location, text: &Text) -> Kept {
+        match self.texts.get(&path.normalized()) {
+            Some(Ok(held)) if held == text => Kept::Same,
+            Some(Ok(_other)) => Kept::Other,
+            Some(Err(_)) | None => Kept::Unread,
+        }
     }
 
     #[must_use]
-    pub fn names(&self, directory: &Location) -> Vec<OsString> {
+    pub fn names(&self, directory: &Location) -> Vec<FileName> {
         let inside = self.texts.range(directory.clone()..).map(|(path, _)| path);
         let below = inside.take_while(|path| path.under(directory).is_some());
         let beside = below.filter(|path| path.parent().as_ref() == Some(directory));
-        beside.filter_map(|path| path.name(Naming::Whole).map(OsStr::to_owned)).collect()
+        beside.filter_map(|path| path.name(Naming::Whole).map(|name| FileName(name.to_owned()))).collect()
+    }
+
+    pub(crate) fn described(
+        &self,
+        schema: &Location,
+        queries: &BTreeSet<String>,
+    ) -> Option<Result<Vec<Described>, StoreFailure>> {
+        let Some(Ok(text)) = self.texts.get(&schema.normalized()) else { return None };
+        let asked: Vec<&str> = queries.iter().map(String::as_str).collect();
+        Some(Described::all(&text.to_string(), &asked))
     }
 }
 
@@ -162,10 +186,11 @@ impl Site {
         rooted: Rooted,
     ) -> Result<Document, Failure> {
         let path = self.placed(&Location::from(rooted.as_ref()));
-        let parsed = holding.text(&path).map(Toml::read);
-        parsed
-            .unwrap_or_else(|| Ok(Document::default()))
-            .map_err(|source| Failure::Manifest { path: self.shown(&path), source })
+        let parsed = match holding.texts.get(&path.normalized()) {
+            Some(Ok(text)) => text.decoded::<Toml, Document>(),
+            Some(Err(_)) | None => Ok(Document::default()),
+        };
+        parsed.map_err(|source| Failure::Manifest { path: self.shown(&path), source })
     }
 
     pub(crate) fn empty(&self) -> Failure {
@@ -180,13 +205,13 @@ impl Tree {
         let canonical = Location::from(&site.canonical);
         let manifests = Reads::above(&canonical).into_iter();
         let above = manifests.filter_map(|path| {
-            let text = Text::new(holding.text(&path)?.to_owned());
+            let text = holding.texts.get(&path.normalized())?.clone().ignoring(Ignored::Unread)?;
             Some((path, text))
         });
         let inside = holding.texts.range(canonical.clone()..);
         let below = inside
             .take_while(|(path, _)| path.under(&canonical).is_some())
-            .filter(|(path, _)| Tree::kept(holding, &canonical, path).is_some());
+            .filter(|(path, _)| Tree::reading(holding, &canonical, path) == Presence::Held);
         let reads = below.map(|(path, held)| match held {
             Ok(text) => Ok((path.clone(), text.clone())),
             Err(kind) => {
@@ -197,19 +222,36 @@ impl Tree {
         Ok(Tree { texts: above.chain(read).collect() })
     }
 
-    fn kept<'path>(holding: &Holding, top: &Location, path: &'path Location) -> Option<&'path Location> {
+    fn reading(holding: &Holding, top: &Location, path: &Location) -> Presence {
         let directories = path.ancestors().skip(1).take_while(|directory| directory.under(top).is_some());
         let inside: Vec<Location> = directories.filter(|directory| directory != top).collect();
         let entered = |directory: &Location| {
             let beside = directory.parent().map(|parent| parent.join(Reads::MANIFEST));
-            let manifest = beside.filter(|manifest| holding.text(manifest).is_some());
+            let manifest = beside.filter(|manifest| matches!(holding.texts.get(&manifest.normalized()), Some(Ok(_))));
             Reads::entered(directory, manifest.as_ref()).is_some()
         };
-        Reads::source(path).filter(|source| *source != top && inside.iter().all(entered))
+        let source = Reads::source(path).filter(|source| *source != top && inside.iter().all(entered));
+        source.map_or(Presence::Gone, |_source| Presence::Held)
     }
 
-    pub(crate) fn text(&self, path: &Location) -> Option<&str> {
-        self.texts.get(path).map(Text::read)
+    pub(crate) fn file(&self, path: &Location) -> Presence {
+        self.texts.get(path).map_or(Presence::Gone, |_text| Presence::Held)
+    }
+
+    pub(crate) fn parsed(&self, path: &Location) -> Option<File> {
+        syn::parse_file(&self.texts.get(path)?.to_string()).ignoring(Ignored::Unparsed)
+    }
+
+    pub(crate) fn source(
+        &self,
+        package: Arc<Package>,
+        real: Arc<Location>,
+        shown: Arc<Location>,
+        module: ModulePath,
+        reached: CrateKind,
+    ) -> Source {
+        let text = self.texts.get(&*real).map_or_default(ToString::to_string);
+        Source::new(package, real, shown, module, reached, text)
     }
 
     pub(crate) fn presence(&self, place: &Location) -> Presence {
@@ -225,11 +267,10 @@ impl Tree {
 
     pub(crate) fn workspace(&self, site: &Site) -> Result<Workspace, Failure> {
         let canonical = Location::from(&site.canonical);
-        let manifests =
-            self.texts.iter().filter(|(path, _)| path.name(Naming::Whole) == Some(OsStr::new(Reads::MANIFEST)));
+        let manifests = self.texts.iter().filter(|(path, _)| path.name(Naming::Whole) == Some(Reads::MANIFEST));
         let listed = manifests.filter_map(|(path, text)| match path.under(&canonical) {
-            Some(_inside) => Some(Listed::read(self, site, path, text.read())),
-            None => Listed::above(path, text.read()).map(Ok),
+            Some(_inside) => Some(Listed::read(self, site, path, text)),
+            None => Listed::above(path, text).map(Ok),
         });
         Workspace::of(self, site, listed.collect::<Result<Vec<Listed>, Failure>>()?)
     }

@@ -9,7 +9,6 @@ use super::super::super::Ground;
 use super::{Merging, Opening, Pushes, Rereading, Respelled, Using};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Kept, ShellLine};
-use newtype::Wrapping;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Raw")]
@@ -94,8 +93,7 @@ impl Input {
     }
 
     fn acts(&self) -> Vec<Act> {
-        let command = self.command.as_ref().map(Wrapping::inner);
-        let read = command.and_then(|line| Act::read(line, Reach::Plain).ignoring(Ignored::Unplain));
+        let read = self.command.as_ref().and_then(|line| line.acts(Reach::Plain).ignoring(Ignored::Unplain));
         read.unwrap_or_default()
     }
 }

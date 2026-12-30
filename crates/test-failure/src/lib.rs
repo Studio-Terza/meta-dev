@@ -8,7 +8,6 @@ pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::Decode;
 pub use newtype::Newtype;
-use newtype::Wrapping;
 use newtype_derive::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
@@ -114,7 +113,7 @@ macro_rules! round_trips {
     };
     (@ read $spelled:ty, $strategy:expr) => {
         $crate::Passed::read(<$crate::Pattern as $crate::Newtype>::new($strategy), |text: &$crate::Text| {
-            <$spelled as ::grammar::Grammar>::read(text.read()).map(|read| $crate::Text::new(read.to_string()))
+            <$spelled as ::grammar::Grammar>::read(&text.to_string()).map(|read| $crate::Text::new(read.to_string()))
         })
     };
 }
@@ -137,11 +136,11 @@ impl fmt::Debug for Failed {
             .0
             .iter()
             .map(|fault| match fault {
-                Fault::Said(shown) => Ok(format!("{}\n", shown.read())),
-                Fault::Differed(shown) => Ok(format!("golden-differs\n{}\n", shown.read())),
+                Fault::Said(shown) => Ok(format!("{shown}\n")),
+                Fault::Differed(shown) => Ok(format!("golden-differs\n{shown}\n")),
                 Fault::Recorded(record) => {
                     let line = record.marked().map_err(|_unwritten| fmt::Error)?;
-                    Ok(format!("{}\n", line.read()))
+                    Ok(format!("{line}\n"))
                 }
             })
             .collect::<Result<String, fmt::Error>>()?;
@@ -157,8 +156,8 @@ impl Tree {
 
     #[must_use]
     pub fn golden(&self, relative: &Location) -> Golden {
-        let held = self.files.get(relative).map_or_else(String::new, |text| text.read().to_owned());
-        Golden { held: Shown::said(held), path: self.base.join(relative) }
+        let held = self.files.get(relative).map_or_default(Shown::said);
+        Golden { held, path: self.base.join(relative) }
     }
 }
 
@@ -180,7 +179,7 @@ impl Machine {
     }
 
     fn started<'root>(root: &'root Location, shown: &Shown) -> Option<&'root Location> {
-        let text: &str = shown.read();
+        let text = shown.to_string();
         let spelled = root.to_string_lossy();
         let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
         let found = text.match_indices(spelled.as_ref()).find(|(at, _)| {
@@ -200,14 +199,13 @@ impl Golden {
 
     pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
         let rendered = Shown::said(shown);
-        let text: &str = Machine::unleaked(&self.path, &rendered)?.read();
+        let vetted = Machine::unleaked(&self.path, &rendered)?;
         let named = self.path.display();
-        match (self.held.read() == text, Machine::RECORDING) {
+        match (self.held == *vetted, Machine::RECORDING) {
             (true, _) => Ok(ExitCode::SUCCESS),
-            (false, Some(_recording)) => Err(Failed(vec![Fault::Recorded(Record::new(&self.path, &rendered))])),
+            (false, Some(_recording)) => Err(Failed(vec![Fault::Recorded(Record::new(&self.path, vetted))])),
             (false, None) => Err(Failed(vec![Fault::Differed(Shown::said(format_args!(
-                "{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{}",
-                rendered.read()
+                "{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{vetted}"
             )))])),
         }
     }
@@ -216,8 +214,7 @@ impl Golden {
 impl Cases {
     pub fn parsed<Read: Decode>(text: impl fmt::Display, named: &Location) -> Result<Read, Failed> {
         let shown = Shown::said(text);
-        let vetted: &str = Machine::unleaked(named, &shown)?.read();
-        Ok(Toml::read(vetted)?)
+        Ok(Toml::read(&Machine::unleaked(named, &shown)?.to_string())?)
     }
 }
 
@@ -253,7 +250,7 @@ impl Passed {
         Spelled::Err: fmt::Display,
     {
         Passed::always(&Drawn::matching(texts)?, |text| {
-            let parsed = text.read().parse::<Spelled>();
+            let parsed = text.to_string().parse::<Spelled>();
             let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
             Passed::equal(&reread, &Ok(text))
         })
@@ -348,7 +345,7 @@ impl Drawn<Text> {
     const WIDEST: u32 = 4;
 
     pub fn matching(texts: Pattern) -> Result<Drawn<Text>, Failed> {
-        Ok(Drawn::of(string_regex(texts.inner())?).mapped(Text::new))
+        Ok(Drawn::of(string_regex(texts.0)?).mapped(Text::new))
     }
 }
 
@@ -372,7 +369,7 @@ impl Trials {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh(runs) => Config { cases: *runs.inner(), ..config },
+            Trials::Fresh(runs) => Config { cases: runs.0, ..config },
         })
     }
 }

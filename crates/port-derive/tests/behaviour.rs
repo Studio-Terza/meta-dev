@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use invariants::Unpoisoned;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::Newtype;
 use port_core::{Ask, Held, Op, OpName, Pass, Protocol, Real, Release, ReleaseReceipt, Released, Resource, Run, Serve};
 use port_derive::{Ask, Op, Protocol, Real, Resource};
@@ -52,7 +52,7 @@ impl Release for SessionLock {
     type Failure = Gone;
 
     fn release(&mut self, pass: Pass<'_, Released<SessionLock>>) -> Result<ReleaseReceipt, Gone> {
-        let held = !self.held.inner().is_empty();
+        let held = !self.held.0.is_empty();
         held.then_some(pass).map(Pass::released).ok_or(Gone)
     }
 }
@@ -65,7 +65,7 @@ impl Serve<Sessions> for Memory {
 
 impl Serve<Counted> for Memory {
     fn served(&self, _pass: Pass<'_, Counted>, Counted(session): Counted) -> Tally {
-        Tally::new(session.inner().len())
+        Tally::new(session.0.len())
     }
 }
 

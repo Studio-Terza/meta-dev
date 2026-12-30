@@ -1,9 +1,10 @@
 use grammar::Whole;
 use logos::Logos;
 use newtype::Checked;
-use newtype_derive::Newtype;
+use newtype_derive::{Display, Newtype};
+use store_derive::Column;
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Column, Display, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 pub struct Day(String);
 

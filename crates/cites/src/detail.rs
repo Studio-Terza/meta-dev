@@ -10,10 +10,11 @@ use json_derive::Ours;
 use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use store_derive::Column;
 
 pub use stored::PullDetails;
 
-#[derive(Newtype, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
@@ -22,10 +23,10 @@ pub struct Detail {
     detail: DetailNumber,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Column, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Project(String);
 

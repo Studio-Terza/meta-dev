@@ -84,14 +84,14 @@ impl Wall {
 
     #[must_use]
     pub fn after(self, span: Elapsed) -> Wall {
-        let delta = TimeDelta::from_std(span.into()).ignoring(Ignored::Unbounded);
+        let delta = TimeDelta::try_from(span).ignoring(Ignored::Unbounded);
         let later = delta.and_then(|ahead| self.at().checked_add_signed(ahead));
         later.map_or(Wall(i64::MAX), Wall::from)
     }
 
     #[must_use]
     pub fn before(self, span: Elapsed) -> Wall {
-        let delta = TimeDelta::from_std(span.into()).ignoring(Ignored::Unbounded);
+        let delta = TimeDelta::try_from(span).ignoring(Ignored::Unbounded);
         let earlier = delta.and_then(|behind| self.at().checked_sub_signed(behind));
         earlier.map_or(Wall(i64::MIN), Wall::from)
     }
@@ -149,6 +149,12 @@ impl From<Wall> for SystemTime {
 impl From<Wall> for Deadline {
     fn from(at: Wall) -> Deadline {
         Deadline(at)
+    }
+}
+
+impl From<u32> for Timeout {
+    fn from(seconds: u32) -> Timeout {
+        Timeout(seconds)
     }
 }
 

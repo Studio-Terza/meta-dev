@@ -9,7 +9,6 @@ mod unroll;
 use console_ports::Heard;
 use json_ports::{Decode, Json};
 use machine::{Answerer, Driven, Edge, Tape};
-use newtype::Wrapping;
 
 use super::{Command, Ground};
 use crate::HookEvent;
@@ -50,7 +49,7 @@ impl Hooked {
     where
         H: Decode + Edge<&'ground Ground, Next: Driven<Ended = Result<Reply, Failure>>>,
     {
-        let hook = Json::read::<H>(input?.inner()).map_err(Failure::Unheard)?;
+        let hook = input?.decoded::<Json, H>().map_err(Failure::Unheard)?;
         Command::ended(hook.take(ground).driven(tape))?.uttered()
     }
 }

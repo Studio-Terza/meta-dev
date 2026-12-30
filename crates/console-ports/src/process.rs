@@ -1,5 +1,4 @@
-use std::env::{args_os, var_os, vars_os};
-use std::ffi::{OsStr, OsString};
+use std::env::{args_os, vars_os};
 use std::io::{self, Stderr, Stdout, stderr, stdin, stdout};
 use std::process::ExitCode;
 
@@ -21,10 +20,6 @@ impl Process {
 }
 
 impl Environment for Process {
-    fn variable(&self, name: &OsStr) -> Option<OsString> {
-        var_os(name)
-    }
-
     fn variables(&self) -> Variables {
         vars_os().map(|(name, value)| Variable::new(name, value)).collect()
     }

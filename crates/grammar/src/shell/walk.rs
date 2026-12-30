@@ -158,7 +158,8 @@ impl Ran {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&&Word> = words.iter().skip_while(keyword).collect();
         let (head, rest) = run.split_first()?;
-        let named = Target::of(head, assigned).resolved(|_unassigned| None).unwrap_or_else(|| head.text.clone());
+        let named =
+            Target::of(head, assigned).resolved::<String>(|_unassigned| None).unwrap_or_else(|| head.text.clone());
         let program = Pathed::base(&named).unwrap_or(&named).to_owned();
         let arguments: Vec<&Word> = rest.iter().map(|word| **word).collect();
         let spoken = Found::unflagged::<Speaking>(&arguments)
@@ -173,8 +174,15 @@ impl Ran {
 
 impl Target {
     fn of(word: &Word, assigned: &[Assigned]) -> Target {
-        let parts = word.parts.iter().flat_map(|part| Part::substituted(part, assigned)).collect();
-        Target { text: word.text.clone(), parts }
+        let substituted = |part: &Part| match part {
+            Part::Variable(name) => assigned
+                .iter()
+                .rev()
+                .find(|earlier| earlier.name == *name)
+                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
+            Part::Text(_) | Part::Opaque => vec![part.clone()],
+        };
+        Target { text: word.text.clone(), parts: word.parts.iter().flat_map(substituted).collect() }
     }
 
     fn joined(self) -> Option<Target> {
@@ -186,19 +194,6 @@ impl Target {
         }?;
         let parts = iter::once(Part::Text(kept.to_owned())).chain(later.iter().cloned()).collect();
         Some(Target { text: text.to_owned(), parts })
-    }
-}
-
-impl Part {
-    fn substituted(part: &Part, assigned: &[Assigned]) -> Vec<Part> {
-        match part {
-            Part::Variable(name) => assigned
-                .iter()
-                .rev()
-                .find(|earlier| earlier.name == *name)
-                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
-            Part::Text(_) | Part::Opaque => vec![part.clone()],
-        }
     }
 }
 
@@ -259,9 +254,8 @@ impl Assigned {
         let Assigning::Name(name) = Whole::opening(text)?;
         let written = Whole::after::<Assigning<'_>>(text)?;
         let head = Some(written).filter(|value| !value.is_empty()).map(|value| Part::Text(value.to_owned()));
-        let value = head.into_iter().chain(rest.iter().cloned());
-        let parts = value.flat_map(|part| Part::substituted(&part, earlier)).collect();
-        Some(Assigned { name: name.to_owned(), parts })
+        let value = Word { parts: head.into_iter().chain(rest.iter().cloned()).collect(), ..Word::default() };
+        Some(Assigned { name: name.to_owned(), parts: Target::of(&value, earlier).parts })
     }
 }
 

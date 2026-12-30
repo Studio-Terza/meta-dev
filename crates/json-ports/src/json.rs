@@ -1,4 +1,4 @@
-use crate::{Decode, Encode};
+use crate::{Decode, Encode, Format};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Json {
@@ -14,6 +14,14 @@ impl JsonFailure {
     #[must_use]
     pub fn unread(said: &'static str) -> JsonFailure {
         JsonFailure(<serde_json::Error as serde::de::Error>::custom(said))
+    }
+}
+
+impl Format for Json {
+    type Failure = JsonFailure;
+
+    fn decoded<Read: Decode>(text: &str) -> Result<Read, JsonFailure> {
+        Json::read(text)
     }
 }
 

@@ -6,7 +6,8 @@ use file_ports::{Location, Text};
 use json_ports::Grammar;
 use timer_ports::Wall;
 
-use crate::asked::{Answered, Append, Asked, Read, Refusal, Request, Write};
+use crate::asked::{Append, Read, Refusal, Request, Write};
+use crate::state::{Answerer, Exhausted};
 
 #[derive(Debug)]
 pub struct FileOf<Held>(Location, PhantomData<fn() -> Held>);
@@ -60,14 +61,10 @@ impl<Held: Display> FileOf<Held> {
 impl<Held: Grammar> Request for FileOf<Held> {
     type Answer = Result<Held, Unparsed<Held::Unread>>;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        Read::new(self.0.clone()).asked(now)
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Self::Answer {
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
         let FileOf(file, _) = self;
-        let read = Read::new(file.clone()).heard(answered, now);
-        let text = read.map_err(|said| Unparsed::Refused { file: file.clone(), said })?;
-        Held::parsed(text.read()).map_err(|said| Unparsed::Unread { file: file.clone(), said })
+        let read = Read::new(file.clone()).answer(answers, now)?;
+        let refused = read.map_err(|said| Unparsed::Refused { file: file.clone(), said });
+        Ok(refused.and_then(|text| text.parsed::<Held>().map_err(|said| Unparsed::Unread { file: file.clone(), said })))
     }
 }

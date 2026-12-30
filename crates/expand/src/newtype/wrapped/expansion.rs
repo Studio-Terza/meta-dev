@@ -4,24 +4,23 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, WherePredicate, parse_quote};
 
-use super::only_field::OnlyField;
-use crate::newtype::marked::Marked;
+use super::OnlyField;
+use crate::Expansion;
 use crate::newtype::settings::{Checking, Settings};
-use crate::{Expansion, Input};
 
 #[derive(Debug)]
-pub struct Wrapped {
+struct Wrapped {
     ident: Ident,
     generics: Generics,
     field: OnlyField,
     settings: Settings,
 }
 
-impl<Shape> TryFrom<Input<Shape>> for Wrapped {
+impl TryFrom<DeriveInput> for Wrapped {
     type Error = syn::Error;
 
-    fn try_from(input: Input<Shape>) -> syn::Result<Wrapped> {
-        let DeriveInput { attrs, vis, ident, generics, data } = input.into_inner();
+    fn try_from(input: DeriveInput) -> syn::Result<Wrapped> {
+        let DeriveInput { attrs, vis, ident, generics, data } = input;
         match OnlyField::taken(data) {
             Ok(field) => Settings::declared(&attrs).map(|settings| Wrapped { ident, generics, field, settings }),
             Err(refused) => Settings::declared(&attrs)
@@ -32,6 +31,9 @@ impl<Shape> TryFrom<Input<Shape>> for Wrapped {
 
 #[derive(Debug)]
 pub struct Constructors;
+
+#[derive(Debug)]
+pub struct Storing;
 
 #[derive(Debug)]
 pub struct Strategy;
@@ -64,6 +66,21 @@ impl Constructors {
     }
 }
 
+impl Storing {
+    fn built(checking: Checking) -> TokenStream {
+        match checking {
+            Checking::Unchecked => quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
+            Checking::Checked => quote! {
+                ::core::result::Result::and_then(read, |inner| {
+                    ::core::result::Result::map_err(<Self as ::newtype::Guarded>::try_new(inner), |refused| {
+                        ::store_ports::ColumnFailure::Refused(::store_ports::Cause::told(&refused))
+                    })
+                })
+            },
+        }
+    }
+}
+
 impl Strategy {
     fn mapped(checking: Checking) -> TokenStream {
         match checking {
@@ -91,7 +108,7 @@ impl Deserializing {
         built: &TokenStream,
     ) -> TokenStream {
         let Wrapped { ident, generics, field, .. } = wrapped;
-        let inner = field.inner();
+        let inner = &field.inner;
         let (_, arguments, _) = generics.split_for_impl();
         let named = quote!(#ident #arguments);
         let borrowed = GenericParam::Lifetime(LifetimeParam::new(parse_quote!('newtype)));
@@ -117,19 +134,13 @@ impl Deserializing {
     }
 }
 
-impl Expansion for Input<Constructors> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Constructors {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let member = wrapped.field.member();
-        let inner = wrapped.field.inner();
-        let marked = Marked::new(name, &wrapped.generics);
-        let opened_store = marked.stored(&quote!(::newtype::Inner));
-        let guarded_store = marked.stored(&quote!(::newtype::Validated));
+        let OnlyField { member, inner } = &wrapped.field;
         let opened = quote! {
-            #opened_store
-
             impl #implemented ::newtype::Newtype for #name #arguments #bounds {
                 fn new(inner: Self::Inner) -> Self {
                     Self { #member: inner }
@@ -137,8 +148,6 @@ impl Expansion for Input<Constructors> {
             }
         };
         let guarded = quote! {
-            #guarded_store
-
             impl #implemented ::newtype::Guarded for #name #arguments #bounds {
                 fn try_new(inner: #inner) -> ::core::result::Result<Self, <Self as ::newtype::Checked>::Error> {
                     <Self as ::newtype::Checked>::checked(&inner)?;
@@ -157,20 +166,40 @@ impl Expansion for Input<Constructors> {
 
             impl #implemented ::newtype::Wrapping for #name #arguments #bounds {
                 type Inner = #inner;
+            }
+        })
+    }
+}
 
-                fn inner(&self) -> &Self::Inner {
-                    &self.#member
+impl Expansion for Storing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
+        let name = &wrapped.ident;
+        let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
+        let OnlyField { member, inner } = &wrapped.field;
+        let built = Storing::built(wrapped.settings.checking());
+        Ok(quote! {
+            impl #implemented ::store_ports::Column for #name #arguments #bounds {
+                type Raw = <#inner as ::store_ports::Column>::Raw;
+
+                fn argument(&self) -> ::store_ports::Argument {
+                    ::store_ports::Column::argument(&self.#member)
+                }
+
+                fn from_raw(raw: Self::Raw) -> ::core::result::Result<Self, ::store_ports::ColumnFailure> {
+                    let read = <#inner as ::store_ports::Column>::from_raw(raw);
+                    #built
                 }
             }
         })
     }
 }
 
-impl Expansion for Input<Strategy> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let mut wrapped = Wrapped::try_from(self)?;
+impl Expansion for Strategy {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let mut wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
+        let inner = &wrapped.field.inner;
         let required = wrapped.settings.required(inner);
         let predicates = &mut wrapped.generics.make_where_clause().predicates;
         *predicates = mem::take(predicates).into_iter().chain(required).collect();
@@ -192,12 +221,11 @@ impl Expansion for Input<Strategy> {
     }
 }
 
-impl Expansion for Input<Formatting> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Formatting {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
-        let member = wrapped.field.member();
+        let OnlyField { member, inner } = &wrapped.field;
         let mut generics = wrapped.generics;
         let predicates = &mut generics.make_where_clause().predicates;
         *predicates = mem::take(predicates).into_iter().chain([parse_quote!(#inner: ::core::fmt::Display)]).collect();
@@ -212,20 +240,20 @@ impl Expansion for Input<Formatting> {
     }
 }
 
-impl Expansion for Input<Deserializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
+impl Expansion for Deserializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Deserializing::reading(
-            Wrapped::try_from(self)?,
+            Wrapped::try_from(input)?,
             [],
             &quote!(::core::result::Result::map(read, <Self as ::newtype::Newtype>::new)),
         ))
     }
 }
 
-impl Expansion for Input<CheckedDeserializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
+impl Expansion for CheckedDeserializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         Ok(Deserializing::reading(
-            Wrapped::try_from(self)?,
+            Wrapped::try_from(input)?,
             [parse_quote!(Self: ::newtype::Guarded)],
             &quote! {
                 ::core::result::Result::and_then(read, |inner| {
@@ -239,12 +267,11 @@ impl Expansion for Input<CheckedDeserializing> {
     }
 }
 
-impl Expansion for Input<Serializing> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(self)?;
+impl Expansion for Serializing {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
-        let inner = wrapped.field.inner();
-        let member = wrapped.field.member();
+        let OnlyField { member, inner } = &wrapped.field;
         let written = wrapped.generics.clone();
         let mut generics = wrapped.generics;
         let predicates = &mut generics.make_where_clause().predicates;

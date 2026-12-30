@@ -9,7 +9,8 @@ use machine::{Exhausted, FileOf, Refusal, Unparsed};
 use toml_ports::TomlFailure;
 
 use crate::limits::Seconds;
-use crate::named::{Count, Filed, Program, Row, StageName};
+use crate::mutants::Count;
+use crate::named::{Filed, Program, Row, StageName};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {

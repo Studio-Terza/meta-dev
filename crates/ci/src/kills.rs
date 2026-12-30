@@ -4,9 +4,7 @@ mod report;
 
 pub(crate) use outcomes::Mutant;
 
-use std::process::ExitCode;
-
-use console_ports::{Answer, Argument, Shown};
+use console_ports::{Answer, Argument, Code, Shown};
 use file_ports::Location;
 use json_ports::Json;
 use machine::{Ended, FileOf, State, Unparsed};
@@ -89,7 +87,7 @@ impl Gathered {
     fn reported(self) -> Followed {
         let Gathered { report, ran, .. } = self;
         let writing = KillMatrix.run(ran).and_then(|Reported { report: held, summary }| {
-            let answer = Answer::new(ExitCode::SUCCESS).showing(summary.read());
+            let answer = Answer::new(Code::Passed).showing(summary);
             Ok(Writing::answering(answer).writing(report.write(&held)?))
         });
         match writing {

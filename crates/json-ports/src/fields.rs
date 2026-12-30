@@ -1,11 +1,10 @@
 use std::collections::BTreeMap;
 
-use invariants::Ignoring;
-use serde::de::IgnoredAny;
+use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::value::RawValue;
 
 use crate::provenance::{Ours, Provenance};
-use crate::{Decode, JsonFailure, Unread};
+use crate::{Decode, JsonFailure};
 
 impl Provenance for Fields {
     type Origin = Ours;
@@ -19,9 +18,12 @@ pub struct Raw(Box<RawValue>);
 #[serde(transparent)]
 pub struct Fields(BTreeMap<String, Raw>);
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
+pub struct Lenient;
+
+#[derive(serde::Deserialize)]
 #[serde(untagged)]
-pub enum Lenient<Read> {
+enum Known<Read> {
     Read(Read),
     Unread(IgnoredAny),
 }
@@ -40,13 +42,15 @@ impl Fields {
     }
 }
 
-impl<Read> From<Lenient<Read>> for Result<Read, Unread> {
-    fn from(lenient: Lenient<Read>) -> Result<Read, Unread> {
-        match lenient {
-            Lenient::Read(read) => Ok(read),
-            Lenient::Unread(IgnoredAny) => Err(Unread),
-        }
+impl Lenient {
+    pub fn known<'json, Held, Json>(json: Json) -> Result<Option<Held>, Json::Error>
+    where
+        Held: Deserialize<'json>,
+        Json: Deserializer<'json>,
+    {
+        Ok(match Known::deserialize(json)? {
+            Known::Read(read) => Some(read),
+            Known::Unread(IgnoredAny) => None,
+        })
     }
 }
-
-impl<Read> Ignoring<Read, Unread> for Lenient<Read> {}

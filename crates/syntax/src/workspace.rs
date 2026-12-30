@@ -1,6 +1,5 @@
 mod boundary;
 
-use std::ffi::OsStr;
 use std::sync::Arc;
 
 use file_ports::{Location, Naming, Part};
@@ -16,7 +15,8 @@ use crate::judged::Judged;
 use crate::lint::Lint;
 use crate::lints::{NoTestOnlyApi, TargetOptouts};
 use crate::reading::{Module, Reader};
-use crate::tree::Tree;
+use crate::source::Ported;
+use crate::tree::{Presence, Tree};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CrateKind {
@@ -69,6 +69,7 @@ struct Read<'manifest> {
     directory: &'manifest Location,
     named: &'manifest str,
     text: &'manifest str,
+    tree: &'manifest Tree,
 }
 
 #[derive(Clone, Debug)]
@@ -94,7 +95,7 @@ impl Target {
         let inside = path.strip_prefix(folder).ignoring(Ignored::Outside)?;
         let parts: Vec<Part<'_>> = inside.components().collect();
         let rooted = match parts.as_slice() {
-            [Part::Named(_file)] => inside.name(Naming::Extension) == Some(OsStr::new(Workspace::SOURCE_EXTENSION)),
+            [Part::Named(_file)] => inside.name(Naming::Extension) == Some(Workspace::SOURCE_EXTENSION),
             [_, Part::Named(main)] => *main == Workspace::MAIN,
             _ => false,
         };
@@ -103,21 +104,35 @@ impl Target {
 }
 
 impl Package {
-    pub(crate) fn name(&self) -> &str {
-        &self.name
+    const BUILT: &'static str = "CARGO_BIN_EXE_";
+    const SOURCE: &'static str = "src";
+
+    pub(crate) fn named(&self, name: &str) -> Option<&Package> {
+        (self.name == name).then_some(self)
     }
 
-    pub(crate) fn claim(&self) -> Option<&str> {
-        self.claims.first().map(String::as_str)
+    pub(crate) fn claimed(&self) -> Option<Ported> {
+        self.claims.first().map(|_claim| Ported::Package)
     }
 
-    pub(crate) fn binaries(&self) -> &[String] {
-        &self.binaries
+    pub(crate) fn building(&self, variable: &str) -> Option<&Package> {
+        let built = self.binaries.iter().any(|binary| variable == format!("{}{binary}", Package::BUILT));
+        built.then_some(self)
     }
 
-    pub(crate) fn parts(&self, real: &Location) -> Option<Vec<String>> {
+    pub(crate) fn kind(&self, real: &Location) -> Option<CrateKind> {
         let inside = real.strip_prefix(&self.directory).ignoring(Ignored::Outside)?;
-        Some(inside.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect())
+        let top = inside.components().next()?.to_string();
+        if top == Package::SOURCE {
+            Some(CrateKind::Library)
+        } else {
+            top.parse::<Folder>().ignoring(Ignored::Unfiled).map(CrateKind::from)
+        }
+    }
+
+    pub(crate) fn depth(&self, real: &Location) -> usize {
+        let inside = real.strip_prefix(&self.directory).ignoring(Ignored::Outside);
+        inside.map_or(0, |path| path.components().count().saturating_sub(1))
     }
 
     pub(crate) fn found(&self, headline: &'static str, found: impl IntoIterator<Item = Found>) -> Findings {
@@ -170,22 +185,25 @@ impl Workspace {
             .iter()
             .flat_map(|folder| tree.targets(&directory.join(folder.spelled()), CrateKind::from(*folder)));
         let all = package.declared.iter().cloned().chain(fixed).chain(targets);
-        all.filter(|target| tree.text(&target.path).is_some())
+        all.filter(|target| tree.file(&target.path) == Presence::Held)
             .map(|target| CrateRoot { target, package: Arc::clone(package) })
             .collect()
     }
 }
 
 impl Section {
-    fn built(self, tree: &Tree, directory: &Location) -> Vec<Location> {
-        let file = |relative: &str| tree.text(&directory.join(relative)).map(|_| directory.join(relative));
+    fn built(self, tree: &Tree, directory: &Location) -> Vec<Target> {
+        let file = |fixed: Fixed| {
+            let target = Target { path: directory.join(fixed.spelled()), kind: CrateKind::from(fixed) };
+            Some(target).filter(|held| tree.file(&held.path) == Presence::Held)
+        };
         match self {
             Section::Bin => {
                 let nested = tree.targets(&directory.join(Folder::Bins.spelled()), CrateKind::Binary);
-                file(Fixed::Binary.spelled()).into_iter().chain(nested.into_iter().map(|bin| bin.path)).collect()
+                file(Fixed::Binary).into_iter().chain(nested).collect()
             }
             Section::Lib | Section::Test | Section::Example | Section::Bench => {
-                file(Fixed::Library.spelled()).into_iter().collect()
+                file(Fixed::Library).into_iter().collect()
             }
         }
     }

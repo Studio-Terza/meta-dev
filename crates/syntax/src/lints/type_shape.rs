@@ -7,13 +7,13 @@ use crate::model::{
     Alias, Attributes, Enum, Field, Generics, Impl, Macro, Parameter, Path, Segment, Signature, Struct, Tuple, Type,
     TypePath,
 };
-use crate::source::Source;
+use crate::source::{Ported, Source};
 
 #[derive(Debug)]
 pub(crate) struct TypeShape {
     found: Vec<Found>,
     implementing: Vec<Implementing>,
-    claim: Option<String>,
+    claim: Option<Ported>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -215,7 +215,7 @@ impl<'file> Lint<'file> for TypeShape {
     const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
 
     fn new(source: &'file Source) -> TypeShape {
-        TypeShape { found: Vec::new(), implementing: Vec::new(), claim: source.claim().map(str::to_owned) }
+        TypeShape { found: Vec::new(), implementing: Vec::new(), claim: source.claimed() }
     }
 }
 

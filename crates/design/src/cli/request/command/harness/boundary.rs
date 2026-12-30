@@ -1,12 +1,10 @@
 use design_messages::Overran;
 use file_ports::{Location, Naming, Size, Text};
-use grammar::Grammar;
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
 use newtype::{Guarded, Newtype};
 use pipeline::Measure;
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
@@ -112,7 +110,7 @@ impl Runner {
     const AGENT: u8 = b'a';
 
     fn spawned(path: &Location) -> Option<Runner> {
-        let named = path.name(Naming::Whole).map(OsStr::as_encoded_bytes).and_then(<[u8]>::first).copied();
+        let named = path.name(Naming::Whole).and_then(|name| name.as_bytes().first()).copied();
         let runner = named.and_then(|first| {
             (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
         })?;
@@ -127,10 +125,10 @@ impl Runner {
     }
 
     fn ending(self, said: &Text) -> Option<Ended> {
-        let text = said.read();
+        let text = said.to_string();
         match self {
             Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
-            Runner::Agent => (Turn::from(text) == Turn::Ended).then_some(Ended),
+            Runner::Agent => (Turn::from(text.as_str()) == Turn::Ended).then_some(Ended),
         }
     }
 
@@ -149,10 +147,8 @@ impl Runner {
 impl Output {
     fn listed(path: Location) -> Option<Output> {
         let runner = Runner::spawned(&path)?;
-        let name = path
-            .name(Naming::Stem)
-            .and_then(OsStr::to_str)
-            .and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
+        let name =
+            path.name(Naming::Stem).and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
         Some(Output { runner, path, name })
     }
 }
@@ -196,7 +192,7 @@ impl Task {
 
 impl Stopped {
     fn holding(&self, name: &Body) -> Option<Ended> {
-        TaskFile::read(name.read())?.stopped(&self.0).map(|_stopped| Ended)
+        name.read::<TaskFile>()?.stopped(&self.0).map(|_stopped| Ended)
     }
 }
 

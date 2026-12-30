@@ -1,7 +1,5 @@
 mod boundary;
 
-use std::ffi::OsStr;
-
 use file_ports::{Location, Naming, Renaming, Root};
 use machine::List;
 
@@ -19,7 +17,7 @@ impl Harness {
         let parent = transcript.parent();
         let slug = parent.as_ref().and_then(|folder| folder.name(Naming::Whole));
         let tasks = root.zip(slug).zip(stem).map(|((harness, project), session)| {
-            harness.below(&[project, session, OsStr::new(Self::TASKS)].iter().collect())
+            harness.below(&Location::from(project).join(session).join(Self::TASKS))
         });
         let subagents = Root::from(transcript.renamed(Renaming::Extension("")).join(Self::SUBAGENTS));
         tasks.into_iter().chain([subagents]).map(List::new).collect()

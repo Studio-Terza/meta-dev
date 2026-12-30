@@ -13,7 +13,7 @@ fn walls_measure_never_negative_spans_that_add() {
     let [early, late] = [2, 5].map(|seconds| Wall::new(seconds * SECOND));
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
-    assert_eq!(spans.map(Duration::from), [3000, 0, 3040].map(Duration::from_millis));
+    assert_eq!(spans, [3000, 0, 3040].map(|millis| Elapsed::from(Duration::from_millis(millis))));
     assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
 }
 
@@ -50,7 +50,7 @@ fn a_deadline_is_pending_before_its_timeout_and_passed_from_it_on() {
     let at = [59, 60, 61].map(|seconds| deadline.due(Wall::new((100 + seconds) * SECOND)));
     let left = [0, 59, 60, 61].map(|seconds| deadline.left(Wall::new((100 + seconds) * SECOND)));
     assert_eq!(at, [Due::Pending, Due::Passed, Due::Passed]);
-    assert_eq!(left.map(|span| Duration::from(span).as_secs()), [60, 1, 0, 0]);
+    assert_eq!(left.map(Elapsed::seconds), [60, 1, 0, 0]);
     assert_eq!(start.after(Elapsed::from(Duration::MAX)), Wall::new(i64::MAX));
 }
 
@@ -60,10 +60,7 @@ fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_p
     let deadline = Deadline::after(start, Timeout::new(90));
     let cut =
         [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), Timeout::new(60)));
-    assert_eq!(
-        cut.map(|slice| slice.map(|span| Duration::from(span).as_secs())),
-        [Some(60), Some(60), Some(59), Some(1), None, None]
-    );
+    assert_eq!(cut.map(|slice| slice.map(Elapsed::seconds)), [Some(60), Some(60), Some(59), Some(1), None, None]);
 }
 
 #[test]

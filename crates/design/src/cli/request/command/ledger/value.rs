@@ -6,7 +6,7 @@ use gh_ports::{HeadName, PullState, Workflow};
 use grammar::shell::{Act, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::Newtype;
 use pipeline::{Measure, Stepping, Walk};
 use port_derive::Op;
@@ -14,6 +14,7 @@ use store_derive::{Columns, Statement};
 use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
+use super::turns::Bound;
 use crate::cli::Count;
 use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
@@ -185,6 +186,9 @@ struct Pull {
 pub struct Opened(Vec<PullRow>);
 
 #[derive(Debug)]
+pub struct Runs(BTreeMap<PullNumber, Count>);
+
+#[derive(Debug)]
 pub struct Worktrees {
     sightings: Vec<Sighting>,
     pulls: BTreeMap<HeadName, Pull>,
@@ -233,11 +237,11 @@ impl Worktrees {
         Worktrees { sightings, pulls: pulls.collect() }
     }
 
-    pub fn ran(&self, runs: &[Gated]) -> BTreeMap<PullNumber, Count> {
-        BTreeMap::total(runs.iter().filter(|run| run.workflow == Workflow::Ci).filter_map(|run| {
+    pub fn ran(&self, runs: &[Gated]) -> Runs {
+        Runs(BTreeMap::total(runs.iter().filter(|run| run.workflow == Workflow::Ci).filter_map(|run| {
             let pull = self.pulls.get(&run.branch)?;
             Some(BTreeMap::from([(pull.number, run.attempt)]))
-        }))
+        })))
     }
 
     pub fn projects(&self) -> BTreeSet<Location> {
@@ -292,10 +296,17 @@ impl Worktrees {
     }
 }
 
+impl Runs {
+    pub fn bound(&self, pull: PullNumber, at_most: Count) -> Bound<Count> {
+        Bound::of(self.0.get(&pull).copied().unwrap_or_default(), at_most)
+    }
+}
+
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
-        let cwd = Location::from(row.place.inner().as_str());
-        let acts = Act::read(row.target.read(), Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
+        let cwd = Location::from(row.place.to_string());
+        let read = Act::read(&row.target.to_string(), Reach::Compound);
+        let acts = read.ignoring(Ignored::Unclassed).unwrap_or_default();
         acts.into_iter()
             .filter_map(|act| {
                 let Act::Branched { directory, branch } = act else { return None };

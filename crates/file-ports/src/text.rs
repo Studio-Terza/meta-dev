@@ -2,6 +2,8 @@ use std::convert::Infallible;
 use std::fmt;
 use std::str::FromStr;
 
+use json_ports::{Decode, Format, Grammar};
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
 
@@ -11,9 +13,12 @@ impl Text {
         Text(text)
     }
 
-    #[must_use]
-    pub fn read(&self) -> &str {
-        &self.0
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Unread> {
+        Held::parsed(&self.0)
+    }
+
+    pub fn decoded<Spelled: Format, Held: Decode>(&self) -> Result<Held, Spelled::Failure> {
+        Spelled::decoded(&self.0)
     }
 }
 

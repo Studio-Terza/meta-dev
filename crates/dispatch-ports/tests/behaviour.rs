@@ -2,7 +2,6 @@ use std::process::ExitCode;
 
 use dispatch_ports::{Call, DispatchFailure, Fan, Output, Ran, Started, SystemShell};
 use file_ports::Location;
-use json_ports::Grammar;
 use newtype::Newtype;
 use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
@@ -72,19 +71,20 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         let complained: Vec<String> = fanned
             .iter()
             .filter_map(|answered| match answered {
-                Ok(Ran::Failed(_printed, complained)) => Some(complained.read().to_owned()),
+                Ok(Ran::Failed(_printed, complained)) => Some(complained.to_string()),
                 Ok(Ran::Succeeded(..) | Ran::Overdue) | Err(..) => None,
             })
             .collect();
         let handed = fanned.iter().filter_map(|answered| answered.as_ref().into_iter().next());
-        let read: Vec<Option<&str>> = handed
+        let read: Vec<Option<String>> = handed
             .map(|answered| match answered {
-                Ran::Succeeded(printed) => Some(printed.read()),
+                Ran::Succeeded(printed) => Some(printed.to_string()),
                 Ran::Failed(..) | Ran::Overdue => None,
             })
             .collect();
+        let wanted = [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None];
         assert_eq!(complained, ["complained"]);
-        assert_eq!(read, [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None]);
+        assert_eq!(read, wanted.map(|printed| printed.map(str::to_owned)));
         format!("{}alone {alone:?}\n", ran.concat())
     };
     assert_eq!(run.finish().to_string(), format!("{} 1, {} 1", Call::NAME, Fan::NAME));
@@ -102,7 +102,7 @@ fn a_detached_call_answers_with_its_process_id_while_the_program_runs_on_past_it
     let Ran::Succeeded(printed) = shell.ask(sleeping)? else {
         return Err("a detached call answers that it started".into());
     };
-    let pid = Started::parsed(printed.read())?.to_string();
+    let pid = printed.parsed::<Started>()?.to_string();
     let checked =
         |program: &str, said: &[&str]| shell.ask(Call::new(program, words(said), here.clone(), Timeout::new(3)));
     let alive = checked("kill", &["-0", &pid])?;
@@ -120,7 +120,7 @@ fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() ->
     let Ran::Succeeded(made) = shell.ask(Call::new("sh", making, here.clone(), Timeout::new(3)))? else {
         return Err("a scratch directory to run in".into());
     };
-    let scratch = Location::from(made.read());
+    let scratch = Location::from(made.to_string());
     let going = words(&["-c", "sleep 0.2; printf 'went on' > went-on"]);
     let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
     let looking = words(&["-c", "sleep 0.3; test -e went-on"]);

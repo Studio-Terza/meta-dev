@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
 
 use console_ports::{Answer, Argument};
 use file_ports::Location;
@@ -11,6 +10,7 @@ use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use pipeline::Measure;
+use timer_ports::Elapsed;
 
 use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
@@ -64,7 +64,7 @@ struct Suite {
 struct Running {
     limits: Limits,
     suites: Vec<Suite>,
-    spent: BTreeMap<Crate, Duration>,
+    spent: BTreeMap<Crate, Elapsed>,
     failed: Vec<StageName>,
 }
 
@@ -86,7 +86,7 @@ impl Grammar for Artifacts {
     type Unread = Failure;
 
     fn parsed(text: &str) -> Result<Artifacts, Failure> {
-        let messages = Lines::from(text).into_iter().map(|line| Json::read(&line));
+        let messages = Lines::of(text).into_iter().map(|line| Json::read(&line));
         messages.collect::<Result<_, _>>().map(Artifacts).map_err(Failure::Artifacts)
     }
 }
@@ -165,7 +165,7 @@ impl Running {
 
     fn ran(self, suite: &Suite, spawned: &Spawned) -> Running {
         let Running { limits, suites, spent: earlier, failed: before } = self;
-        let took = spawned.spent(None).map(|took| BTreeMap::from([(suite.name.clone(), Duration::from(took))]));
+        let took = spawned.spent(None).map(|took| BTreeMap::from([(suite.name.clone(), took)]));
         let spent = earlier.joined(BTreeMap::total(took));
         let failed = match spawned.exit() {
             Exit::Passed => before,

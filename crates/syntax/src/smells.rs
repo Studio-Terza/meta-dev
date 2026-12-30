@@ -2,12 +2,10 @@ use std::num::NonZeroU32;
 
 use file_ports::Location;
 use json_derive::Ours;
-use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 
 use crate::cited::Named;
 use crate::finding::Findings;
-use crate::placed::Spans;
 use crate::tree::{Presence, Site, Tree};
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -72,15 +70,15 @@ impl Smells {
             let standing = match (smell.fixed, tree.presence(&real), placed) {
                 (Some(pull), _, _) => Standing::Fixed(pull),
                 (None, Presence::Gone, _) => Standing::Gone,
-                (None, Presence::Held, Some(items)) if items.lines().is_empty() => Standing::Unplaced,
+                (None, Presence::Held, Some(items)) if items.any().is_none() => Standing::Unplaced,
                 (None, Presence::Held, items) => {
-                    let flagging = findings.flagging(&shown, items.as_ref().map(Spans::lines));
+                    let flagging = findings.flagging(&shown, items.as_ref());
                     Standing::Flagged(flagging.into_iter().map(Headline).collect())
                 }
             };
             Smelled { half, smell, shown, standing }
         };
-        self.smell.into_iter().filter(|smell| Half::of(smell.owner.inner()) == half).map(judged).collect()
+        self.smell.into_iter().filter(|smell| Half::of(&smell.owner.0) == half).map(judged).collect()
     }
 }
 

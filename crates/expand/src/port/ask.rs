@@ -1,9 +1,9 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
-use syn::{Error, Ident, Token, Type};
+use syn::{DeriveInput, Error, Ident, Token, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Ask;
@@ -26,9 +26,8 @@ impl Parse for Answer {
     }
 }
 
-impl Expansion for Input<Ask> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Ask {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Ask::ATTRIBUTE));
         let unmarked = || Error::new_spanned(&input.ident, Ask::UNMARKED);
         let Answer(answer) = marked.ok_or_else(unmarked)?.parse_args::<Answer>()?;

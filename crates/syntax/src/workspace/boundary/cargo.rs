@@ -1,12 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use file_ports::{Location, Part};
 use json_ports::Switch;
 use pipeline::{Stepping, Walk};
 use toml_ports::{Spanned, Toml};
+use variant_ports::Enumerated;
 
-use super::super::{Feature, Fixed, Folder, Read, Section, Workspace};
+use super::super::{Feature, Fixed, Folder, Package, Read, Section, Workspace};
 use super::Entry;
+use crate::tree::{Site, Tree};
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
@@ -89,18 +92,38 @@ struct Targeted {
 }
 
 impl Cargo {
-    pub(super) fn named(&self) -> Option<&str> {
-        self.package.as_ref().and_then(|package| package.name.as_deref())
+    pub(super) fn package(&self, tree: &Tree, site: &Site, manifest: &Location, text: &str) -> Option<Package> {
+        let package = self.package.as_ref()?;
+        let named = package.name.as_deref()?;
+        let directory = Workspace::directory(manifest);
+        let read = Read { directory: &directory, named, text, tree };
+        let port = package.metadata.as_ref().and_then(|metadata| metadata.port.as_ref());
+        let listed = self.bin.iter().filter_map(|target| target.get_ref().name.clone());
+        let opted = Section::VARIANTS.iter().filter_map(|section| section.opted());
+        Some(Package {
+            name: named.to_owned(),
+            manifest: Arc::new(site.shown(manifest)),
+            features: self.features(text),
+            claims: port.map_or_default(|ported| ported.owns.values().flatten().cloned().collect()),
+            binaries: [named.to_owned()].into_iter().chain(listed).collect(),
+            unopted: opted.flat_map(|section| section.unopted(self, read)).collect(),
+            declared: Section::VARIANTS.iter().flat_map(|section| section.declared(self, read)).collect(),
+            directory: directory.clone(),
+        })
     }
 
-    pub(super) fn members(&self) -> Option<&[String]> {
-        self.workspace.as_ref().map(|members| members.listed.as_slice())
+    pub(super) fn packaged(&self) -> Option<&Cargo> {
+        self.package.as_ref().and_then(|package| package.name.as_ref()).map(|_name| self)
     }
 
-    pub(super) fn admits(&self, relative: &Location) -> Option<&String> {
+    pub(super) fn rooted(&self) -> Option<&Cargo> {
+        self.workspace.as_ref().map(|_members| self)
+    }
+
+    pub(super) fn admits(&self, relative: &Location) -> Option<&Cargo> {
         let members = self.workspace.as_ref()?;
         let excluded = Members::matching(&members.excluded, relative);
-        Members::matching(&members.listed, relative).filter(|_| excluded.is_none())
+        Members::matching(&members.listed, relative).filter(|_| excluded.is_none()).map(|_pattern| self)
     }
 
     pub(super) fn entries(&self, section: Section, read: Read<'_>) -> Vec<Entry> {
@@ -111,37 +134,19 @@ impl Cargo {
             Section::Example => &self.example,
             Section::Bench => &self.bench,
         };
-        let entered = targets.iter().map(|spanned| {
-            let target = spanned.get_ref();
-            Entry {
-                given: target.path.as_deref().map(|path| read.directory.join(path)),
-                located: target.located(section, read),
-                open: target.unopted().map(|_target| Toml::line(spanned, read.text)),
-            }
-        });
-        entered.collect()
+        targets.iter().map(|spanned| Targeted::entry(spanned, section, read)).collect()
     }
 
-    pub(super) fn paths(&self) -> impl Iterator<Item = &str> {
+    pub(super) fn depended(&self, directory: &Location) -> Vec<Location> {
         let shared = self.workspace.as_ref().map(|members| &members.dependencies);
         let sections = [&self.dependencies, &self.dev_dependencies, &self.build_dependencies].into_iter().chain(shared);
-        sections.flat_map(|listed| listed.0.values()).filter_map(Requirement::path)
+        let required = sections.flat_map(|listed| listed.0.values());
+        required.filter_map(|requirement| requirement.within(directory)).collect()
     }
 
-    pub(super) fn claims(&self) -> Vec<String> {
-        let package = self.package.as_ref();
-        let port = package.and_then(|inner| inner.metadata.as_ref()).and_then(|metadata| metadata.port.as_ref());
-        port.map_or_default(|ported| ported.owns.values().flatten().cloned().collect())
-    }
-
-    pub(super) fn features(&self, text: &str) -> Vec<Feature> {
+    fn features(&self, text: &str) -> Vec<Feature> {
         let named = self.features.keys();
         named.map(|name| Feature { name: name.get_ref().clone(), line: Toml::line(name, text) }).collect()
-    }
-
-    pub(super) fn binaries(&self, named: &str) -> Vec<String> {
-        let listed = self.bin.iter().filter_map(|target| target.get_ref().name.as_deref());
-        [named].into_iter().chain(listed).map(str::to_owned).collect()
     }
 }
 
@@ -157,8 +162,8 @@ impl Members {
         let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
         let found: Vec<Part<'_>> = relative.components().collect();
         let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
-            let letters: Vec<char> = expected.as_os_str().to_string_lossy().chars().collect();
-            let spelled: Vec<char> = part.as_os_str().to_string_lossy().chars().collect();
+            let letters: Vec<char> = expected.to_string().chars().collect();
+            let spelled: Vec<char> = part.to_string().chars().collect();
             Members::fits(&letters, &spelled).is_some()
         });
         (wanted.len() == found.len() && fitting).then_some(pattern)
@@ -210,10 +215,10 @@ impl From<String> for Registered {
 }
 
 impl Requirement {
-    fn path(&self) -> Option<&str> {
+    fn within(&self, directory: &Location) -> Option<Location> {
         match self {
             Requirement::Versioned(_) => None,
-            Requirement::Detailed(detailed) => detailed.path.as_deref(),
+            Requirement::Detailed(detailed) => detailed.path.as_deref().map(|path| directory.join(path).normalized()),
         }
     }
 }
@@ -224,11 +229,13 @@ impl Targeted {
         (!opted).then_some(self)
     }
 
-    fn located(&self, section: Section, read: Read<'_>) -> Vec<Location> {
+    fn entry(spanned: &Spanned<Targeted>, section: Section, read: Read<'_>) -> Entry {
+        let target = spanned.get_ref();
         let Read { directory, named, .. } = read;
-        let name = self.name.as_deref().unwrap_or(named);
+        let name = target.name.as_deref().unwrap_or(named);
         let bins = directory.join(Folder::Bins.spelled());
-        self.path.as_deref().map_or_else(
+        let given = target.path.as_deref().map(|path| directory.join(path));
+        let located = given.clone().map_or_else(
             || match section {
                 Section::Bin => vec![
                     directory.join(Fixed::Binary.spelled()),
@@ -239,7 +246,8 @@ impl Targeted {
                     vec![directory.join(Fixed::Library.spelled())]
                 }
             },
-            |path| vec![directory.join(path)],
-        )
+            |path| vec![path],
+        );
+        Entry { given, located, open: target.unopted().map(|_target| Toml::line(spanned, read.text)) }
     }
 }

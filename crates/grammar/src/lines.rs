@@ -1,5 +1,3 @@
-use std::vec::IntoIter;
-
 use invariants::Ignoring;
 use logos::{Lexer, Logos};
 
@@ -24,14 +22,8 @@ enum Cell {
 #[derive(Debug)]
 struct Broken<'text>(Lexer<'text, Piece>);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fields(Vec<String>);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lines(Vec<String>);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct KeptLines(Vec<String>);
+#[derive(Debug)]
+pub struct Lines;
 
 #[derive(Clone, Debug)]
 struct Line {
@@ -63,48 +55,23 @@ impl Iterator for Broken<'_> {
     }
 }
 
-impl From<&str> for Lines {
-    fn from(text: &str) -> Lines {
-        Lines(Broken(Piece::lexer(text)).map(|line| line.text).collect())
+impl Lines {
+    #[must_use]
+    pub fn of(text: &str) -> Vec<String> {
+        Broken(Piece::lexer(text)).map(|line| line.text).collect()
     }
-}
 
-impl From<&str> for KeptLines {
-    fn from(text: &str) -> KeptLines {
-        KeptLines(Broken(Piece::lexer(text)).map(|line| line.kept).collect())
+    #[must_use]
+    pub fn kept(text: &str) -> Vec<String> {
+        Broken(Piece::lexer(text)).map(|line| line.kept).collect()
     }
-}
 
-impl From<&str> for Fields {
-    fn from(text: &str) -> Fields {
-        let cells = Whole::known(text).filter_map(|cell| match cell {
+    #[must_use]
+    pub fn fields(line: &str) -> Vec<String> {
+        let cells = Whole::known(line).filter_map(|cell| match cell {
             Cell::Text(field) => Some(field),
             Cell::Tab => None,
         });
-        Fields(cells.collect())
-    }
-}
-
-impl AsRef<[String]> for Fields {
-    fn as_ref(&self) -> &[String] {
-        &self.0
-    }
-}
-
-impl IntoIterator for Lines {
-    type Item = String;
-    type IntoIter = IntoIter<String>;
-
-    fn into_iter(self) -> IntoIter<String> {
-        self.0.into_iter()
-    }
-}
-
-impl IntoIterator for KeptLines {
-    type Item = String;
-    type IntoIter = IntoIter<String>;
-
-    fn into_iter(self) -> IntoIter<String> {
-        self.0.into_iter()
+        cells.collect()
     }
 }

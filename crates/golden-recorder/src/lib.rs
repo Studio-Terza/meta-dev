@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use file_ports::{Bytes, FileFailure, Files, Location};
-use json_derive::Ours;
-use json_ports::{Json, JsonFailure};
+use json_derive::{Foreign, Ours};
+use json_ports::{Grammar, Json, JsonFailure};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 #[derive(serde::Serialize, serde::Deserialize, Ours, Clone, Debug, PartialEq, Eq)]
@@ -16,7 +16,7 @@ struct Destination(String);
 #[derive(Newtype, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 struct Written(String);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Foreign, Debug, PartialEq, Eq)]
 pub struct Records(Vec<Record>);
 
 impl From<Vec<Record>> for Records {
@@ -33,8 +33,7 @@ impl Record {
 
     #[must_use]
     pub fn new(path: &Location, text: &Shown) -> Record {
-        let shown: &str = text.read();
-        Record { path: Destination(path.display().to_string()), text: Written(shown.to_owned()) }
+        Record { path: Destination(path.display().to_string()), text: Written(text.to_string()) }
     }
 
     pub fn marked(&self) -> Result<Shown, JsonFailure> {
@@ -43,13 +42,16 @@ impl Record {
     }
 }
 
-impl Records {
-    pub fn heard(output: &Shown) -> Result<Records, JsonFailure> {
-        let text: &str = output.read();
+impl Grammar for Records {
+    type Unread = JsonFailure;
+
+    fn parsed(text: &str) -> Result<Records, JsonFailure> {
         let marked = text.match_indices(Record::MARK).filter_map(|(at, mark)| text.get(at + mark.len()..));
         Ok(Records(marked.filter_map(Json::first::<Record>).collect::<Result<_, _>>()?))
     }
+}
 
+impl Records {
     pub fn written(&self, files: &impl Files) -> Result<Recorded, FileFailure> {
         let refused = self
             .0

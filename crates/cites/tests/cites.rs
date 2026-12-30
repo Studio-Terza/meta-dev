@@ -4,9 +4,9 @@ use std::process::ExitCode;
 use cites::{Cites, Detail, DetailNumber, Project, PullDetails, PullNumber};
 use file_ports::Location;
 use grammar::Grammar;
-use machine::{Answered, Commit, Fetch, Request};
+use json_ports::Json;
+use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::{Guarded, Newtype};
-use store_ports::Value;
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Wall;
 
@@ -56,20 +56,18 @@ fn every_line_that_starts_with_spec_cites_the_details_it_lists() -> Result<ExitC
 
 #[test]
 fn a_pull_s_cites_are_filed_as_a_row_each_and_read_back_under_their_pull() -> Result<ExitCode, Failed> {
-    let at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
+    let mut at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
     let pull = PullNumber::new("7".parse()?);
     let filed = "spec: a#D1, b#D2".parse::<Cites>()?.filed(pull);
     let rows: Vec<String> = filed.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect();
-    let held =
-        |project: &str, detail: i64| vec![Value::Integer(7), Value::Text(project.to_owned()), Value::Integer(detail)];
-    let stored = [Answered::Rows(vec![held("a", 1), held("b", 2)])];
-    let read = Fetch::new(PullDetails).heard(&stored, at)?;
+    let stored = Json::read::<Vec<Answered>>(r#"[{"Rows":[[7,"a",1],[7,"b",2]]}]"#)?;
+    let read = Fetch::new(PullDetails).answer(&Recordings::new(stored), &mut at)?;
     let details = ["a#D1", "b#D2"].map(str::parse::<Detail>).into_iter().collect::<Result<Vec<Detail>, _>>()?;
     Passed::all([
         Passed::equal(&rows.len(), &2),
         Passed::equal(&rows.concat().contains(r#"[Integer(7), Text("a"), Integer(1)]"#), &true),
         Passed::equal(&rows.concat().contains(r#"[Integer(7), Text("b"), Integer(2)]"#), &true),
-        Passed::equal(&read, &BTreeMap::from([(pull, details)])),
+        Passed::equal(&read?, &BTreeMap::from([(pull, details)])),
     ])
 }
 

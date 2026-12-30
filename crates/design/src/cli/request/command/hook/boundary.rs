@@ -439,7 +439,7 @@ impl State for Reading<'_> {
             None => (None, Ok(None)),
         };
         let configured = match read {
-            Ok(text) => Json::read(text.read()).map_err(Failure::Unsettled),
+            Ok(text) => text.decoded::<Json, Fields>().map_err(Failure::Unsettled),
             Err(Refusal::Missing) => Ok(Fields::default()),
             Err(refused) => Err(Failure::Unsaved(refused)),
         };
@@ -497,7 +497,7 @@ impl Stopping {
 
     fn decided(lines: &[Shown]) -> Reply {
         let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        let joined = || lines.iter().map(Shown::read).collect::<Vec<&str>>().join("\n");
+        let joined = || lines.iter().map(Shown::to_string).collect::<Vec<String>>().join("\n");
         lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
     }
 
@@ -648,7 +648,7 @@ impl State for Settling<'_> {
         let Settling { stop, held, queue, landed, .. } = self;
         let drained = queue.clone().drained(&landed, kinds);
         let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
-        let typed = read.filter_map(|text| Toml::read::<Spec>(text.read()).ignoring(Ignored::Untitled));
+        let typed = read.filter_map(|text| text.decoded::<Toml, Spec>().ignoring(Ignored::Untitled));
         let naming = Naming { specs: typed.collect(), owners: &stop.owners };
         let next = drained.scheduled(&naming.specs, &landed);
         let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
@@ -672,7 +672,7 @@ impl Named for Naming<'_> {
 
     fn owner(&self, message: &MessageRef) -> Option<Line> {
         let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        Lines::from(said.to_string().as_str()).into_iter().next().map(Line::new)
+        Lines::of(&said.to_string()).into_iter().next().map(Line::new)
     }
 }
 

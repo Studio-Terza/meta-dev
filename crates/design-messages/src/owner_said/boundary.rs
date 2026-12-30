@@ -6,7 +6,6 @@ use std::ops::Not;
 use grammar::Whole;
 use json_derive::{Ours, Shaped};
 use logos::Logos;
-use newtype::Wrapping;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;
@@ -182,27 +181,24 @@ impl Query for LastSaid {
 impl Said {
     #[must_use]
     pub fn quoted(&self, uuid: &Uuid, quote: &Body) -> Option<Quote> {
-        (self.uuid == *uuid)
-            .then_some(quote.read())
-            .and_then(|text| text.chars().next())
-            .and_then(|_first| self.saying(quote))
-            .map(|_| Quote {
-                uuid: self.uuid.clone(),
-                at: self.at.clone(),
-                excerpt: quote.clone(),
-                asked: self.asked.clone(),
-            })
+        let source = self.saying(quote).filter(|said| said.uuid == *uuid && !quote.to_string().is_empty());
+        source.map(|said| Quote {
+            uuid: said.uuid.clone(),
+            at: said.at.clone(),
+            excerpt: quote.clone(),
+            asked: said.asked.clone(),
+        })
     }
 
     #[must_use]
     pub fn saying(&self, passage: &impl fmt::Display) -> Option<&Said> {
-        self.body.read().contains(&passage.to_string()).then_some(self)
+        self.body.mentioning(&passage.to_string()).map(|_body| self)
     }
 
     #[must_use]
     pub fn referred(&self, prefix: &impl fmt::Display) -> Option<&Said> {
         let named = prefix.to_string();
-        (self.uuid.inner().get(..named.len()) == Some(named.as_str())).then_some(self)
+        (self.uuid.to_string().get(..named.len()) == Some(named.as_str())).then_some(self)
     }
 
     #[must_use]
@@ -301,8 +297,8 @@ impl Messages {
     }
 
     #[must_use]
-    pub fn count(&self) -> Number {
-        Number(self.0.len())
+    pub fn count<Counted: pipeline::Measure + Copy>(&self, each: Counted) -> Counted {
+        Counted::total(self.0.iter().map(|_uuid| each))
     }
 
     #[must_use]
@@ -352,15 +348,15 @@ pub struct Citation(String);
 
 impl Citation {
     fn short(uuid: &Uuid) -> Citation {
-        let whole: &str = uuid.inner();
-        Whole::exactly(whole).map_or_else(|| Citation(whole.to_owned()), |[Hexed::Short(short)]| short)
+        let whole = uuid.to_string();
+        Whole::exactly(&whole).map_or_else(|| Citation(whole.clone()), |[Hexed::Short(short)]| short)
     }
 
     fn day(at: &Instant) -> Citation {
-        let whole: &str = at.inner();
-        Citation(match Whole::exactly(whole) {
-            Some([Dated::Timed(day)]) => day.inner().clone(),
-            Some([Dated::Day]) | None => whole.to_owned(),
+        let whole = at.to_string();
+        Citation(match Whole::exactly(&whole) {
+            Some([Dated::Timed(day)]) => day.to_string(),
+            Some([Dated::Day]) | None => whole,
         })
     }
 }

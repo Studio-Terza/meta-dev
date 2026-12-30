@@ -3,10 +3,9 @@ mod manifest;
 
 use std::sync::Arc;
 
-use file_ports::Location;
+use file_ports::{Location, Text};
 use invariants::Ignoring;
 use toml_ports::Toml;
-use variant_ports::Enumerated;
 
 use super::{CrateKind, CrateRoot, Feature, Package, Read, Section, Target, Workspace};
 use crate::failure::Failure;
@@ -29,32 +28,15 @@ struct Entry {
 }
 
 impl Listed {
-    pub(crate) fn read(tree: &Tree, site: &Site, manifest: &Location, text: &str) -> Result<Listed, Failure> {
-        let cargo: Cargo =
-            Toml::read(text).map_err(|source| Failure::Manifest { path: site.shown(manifest), source })?;
-        let directory = Workspace::directory(manifest);
-        let package = cargo.named().map(|named| {
-            let read = Read { directory: &directory, named, text };
-            Package {
-                name: named.to_owned(),
-                manifest: Arc::new(site.shown(manifest)),
-                features: cargo.features(text),
-                claims: cargo.claims(),
-                binaries: cargo.binaries(named),
-                unopted: Section::VARIANTS
-                    .iter()
-                    .filter_map(|section| section.opted())
-                    .flat_map(|section| section.unopted(tree, &cargo, read))
-                    .collect(),
-                declared: Section::VARIANTS.iter().flat_map(|section| section.declared(&cargo, read)).collect(),
-                directory: directory.clone(),
-            }
-        });
-        Ok(Listed { package, manifest: Manifest::new(directory, cargo) })
+    pub(crate) fn read(tree: &Tree, site: &Site, manifest: &Location, text: &Text) -> Result<Listed, Failure> {
+        let cargo =
+            text.decoded::<Toml, Cargo>().map_err(|source| Failure::Manifest { path: site.shown(manifest), source })?;
+        let package = cargo.package(tree, site, manifest, &text.to_string());
+        Ok(Listed { package, manifest: Manifest::new(Workspace::directory(manifest), cargo) })
     }
 
-    pub(crate) fn above(manifest: &Location, text: &str) -> Option<Listed> {
-        let cargo: Cargo = Toml::read(text).ignoring(Ignored::Unparsed)?;
+    pub(crate) fn above(manifest: &Location, text: &Text) -> Option<Listed> {
+        let cargo = text.decoded::<Toml, Cargo>().ignoring(Ignored::Unparsed)?;
         Some(Listed { package: None, manifest: Manifest::new(Workspace::directory(manifest), cargo) })
     }
 }
@@ -64,8 +46,8 @@ impl Workspace {
         let (found, manifests): (Vec<Option<Package>>, Vec<Manifest>) =
             listed.into_iter().map(|entry| (entry.package, entry.manifest)).unzip();
         let admitted = Manifest::admitted(&manifests);
-        let packages: Vec<Arc<Package>> =
-            found.into_iter().flatten().filter(|package| admitted.contains(&package.directory)).map(Arc::new).collect();
+        let kept = |package: &Package| admitted.iter().any(|manifest| manifest.of(package).is_some());
+        let packages: Vec<Arc<Package>> = found.into_iter().flatten().filter(kept).map(Arc::new).collect();
         let roots: Vec<CrateRoot> = packages.iter().flat_map(|package| Workspace::roots(tree, package)).collect();
         match roots.first() {
             Some(_) => Ok(Workspace { packages, roots }),
@@ -80,14 +62,14 @@ impl Section {
         given.map(|path| Target { path, kind: CrateKind::from(self) }).collect()
     }
 
-    fn unopted(self, tree: &Tree, cargo: &Cargo, read: Read<'_>) -> Vec<Feature> {
+    fn unopted(self, cargo: &Cargo, read: Read<'_>) -> Vec<Feature> {
         let shown = self.shown();
         let entries = cargo.entries(self, read);
         let declared: Vec<&Location> = entries.iter().flat_map(|entry| &entry.located).collect();
-        let built = self.built(tree, read.directory);
-        let missing = built.into_iter().filter(|root| !declared.contains(&root)).map(|root| {
-            let inside = root.strip_prefix(read.directory).ignoring(Ignored::Outside);
-            let file = inside.as_ref().unwrap_or(&root).display().to_string();
+        let built = self.built(read.tree, read.directory);
+        let missing = built.into_iter().filter(|root| !declared.contains(&&root.path)).map(|root| {
+            let inside = root.path.strip_prefix(read.directory).ignoring(Ignored::Outside);
+            let file = inside.as_ref().unwrap_or(&root.path).display().to_string();
             Feature { name: format!("{file} is built with no {shown} section"), line: 1 }
         });
         let open = entries

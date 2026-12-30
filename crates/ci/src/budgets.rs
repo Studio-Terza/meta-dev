@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
-use std::process::ExitCode;
-use std::time::Duration;
 
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
 use grammar::Grammar;
 use grammar::lines::Lines;
@@ -12,10 +10,11 @@ use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use newtype::Newtype;
 use pipeline::{Measure, Stepping, Walk};
+use timer_ports::Elapsed;
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Judged, Limits, Seconds, Took};
+use crate::limits::{Judged, Limits, Seconds};
 use crate::named::StageName;
 
 #[derive(Asking, Debug)]
@@ -73,7 +72,7 @@ impl Grammar for Timings {
     type Unread = Failure;
 
     fn parsed(text: &str) -> Result<Timings, Failure> {
-        let data: Vec<String> = Lines::from(text)
+        let data: Vec<String> = Lines::of(text)
             .into_iter()
             .skip_while(|line| line != Timings::OPENING)
             .skip(1)
@@ -101,8 +100,8 @@ impl Budgets {
             .into_iter()
             .filter(|unit| members.contains(&unit.name))
             .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
-            .collect::<Result<Vec<(Crate, Duration)>, Failure>>()?;
-        let spent: BTreeMap<Crate, Duration> =
+            .collect::<Result<Vec<(Crate, Elapsed)>, Failure>>()?;
+        let spent: BTreeMap<Crate, Elapsed> =
             BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));
         Budgets::answered(&limits, Measured::Compile, spent, Vec::new())
     }
@@ -110,17 +109,15 @@ impl Budgets {
     pub(crate) fn answered(
         limits: &Limits,
         measured: Measured,
-        spent: BTreeMap<Crate, Duration>,
+        spent: BTreeMap<Crate, Elapsed>,
         unfinished: Vec<Annotation>,
     ) -> Result<Answer, Failure> {
-        let named: Vec<(StageName, Took)> =
-            spent.into_iter().map(|(name, took)| (measured.stage(&name), Took::from(took))).collect();
-        let budgeted = named
-            .iter()
-            .map(|(stage, took)| limits.judged(stage, &measured.within(), *took))
+        let budgeted = spent
+            .into_iter()
+            .map(|(name, took)| limits.judged(&measured.stage(&name), &measured.within(), took))
             .collect::<Result<Vec<Judged>, Failure>>()?;
         let over = budgeted.iter().any(|judged| matches!(judged, Judged::Over(_)));
-        let code = if over || !unfinished.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
+        let code = if over || !unfinished.is_empty() { Code::Failed } else { Code::Passed };
         let shown = unfinished.into_iter().chain(budgeted.into_iter().map(|judged| match judged {
             Judged::Fitting(annotation) | Judged::Over(annotation) => annotation,
         }));

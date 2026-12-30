@@ -4,7 +4,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Attribute, DeriveInput, Error, ExprPath, Token, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Edge;
@@ -31,9 +31,8 @@ impl Edge {
     const LOOPED: &'static str = "an edge joins two different states; Next = Self is the node's algebra";
 }
 
-impl Expansion for Input<Edge> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Edge {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         input
             .attrs
             .iter()

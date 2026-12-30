@@ -3,7 +3,7 @@
 use std::process::ExitCode;
 
 use grammar::Whole;
-use grammar::lines::{Fields, KeptLines, Lines};
+use grammar::lines::Lines;
 use grammar::shell::{Act, Directory, Reach, Unreadable};
 use test_failure::Failed;
 
@@ -23,7 +23,7 @@ impl Said {
         let said = |shown: fn(&Act) -> Option<String>| acts.iter().filter_map(shown).collect::<Vec<String>>();
         let spoken = said(|act| {
             let Act::Ran(ran) = act else { return None };
-            Some(format!("{} {:?}", ran.program(), ran.spoken()))
+            Some(format!("{ran:?}"))
         });
         let pushed = said(|act| {
             let Act::Pushed { directory } = act else { return None };
@@ -39,7 +39,7 @@ impl Said {
         });
         let named = said(|act| {
             let Act::Named(target) = act else { return None };
-            Some(target.text().to_owned())
+            Some(target.to_string())
         });
         let unruled = acts.iter().filter(|act| matches!(act, Act::Unruled(_))).count();
         let interpreted = acts.iter().filter(|act| matches!(act, Act::Interpreted(_))).count();
@@ -86,17 +86,15 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)
         .shown(|text| {
-            let lines: Vec<String> = Lines::from(text).into_iter().collect();
-            let kept: Vec<String> = KeptLines::from(text).into_iter().collect();
-            let fields: Vec<Vec<String>> =
-                lines.iter().map(|line| Fields::from(line.as_str()).as_ref().to_vec()).collect();
+            let (lines, kept) = (Lines::of(text), Lines::kept(text));
+            let fields: Vec<Vec<String>> = lines.iter().map(|line| Lines::fields(line)).collect();
             format!("{lines:?} {kept:?} {fields:?}")
         })
         .chain(Lexed("shell", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Plain))))
         .chain(Lexed("compound", &texts.shell).shown(|text| format!("{:?}", Act::read(text, Reach::Compound))))
         .chain(
             Lexed("plain parts", &texts.shell)
-                .shown(|text| format!("{:?}", Said::plain(text).as_ref().map_err(Unreadable::span))),
+                .shown(|text| format!("{:?}", Said::plain(text).map_err(|unreadable| unreadable.to_string()))),
         )
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))

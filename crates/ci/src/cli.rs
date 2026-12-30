@@ -1,3 +1,5 @@
+use std::fmt::Debug;
+
 use console_ports::{Answer, Argument, Shown};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
@@ -48,16 +50,16 @@ impl TryFrom<&[Argument]> for Command {
 
     fn try_from(arguments: &[Argument]) -> Result<Command, Failure> {
         let (named, given) = arguments.split_first().ok_or(Failure::Usage)?;
-        match named.as_os_str().to_str() {
-            Some(Command::TIMED) => Timed::try_from(given).map(Command::Timed),
-            Some(Command::PLAN) => Plan::try_from(given).map(Command::Plan),
-            Some(Command::SWEEP) => Sweep::try_from(given).map(Command::Sweep),
-            Some(Command::SHARD) => Shard::try_from(given).map(Command::Shard),
-            Some(Command::KILLS) => Kills::try_from(given).map(Command::Kills),
-            Some(Command::CONE) => Cone::try_from(given).map(Command::Cone),
-            Some(Command::BUDGETS) => Budgets::try_from(given).map(Command::Budgets),
-            Some(Command::SUITES) => Suites::try_from(given).map(Command::Suites),
-            Some(_) | None => Err(Failure::Usage),
+        match named.to_string().as_str() {
+            Command::TIMED => Timed::try_from(given).map(Command::Timed),
+            Command::PLAN => Plan::try_from(given).map(Command::Plan),
+            Command::SWEEP => Sweep::try_from(given).map(Command::Sweep),
+            Command::SHARD => Shard::try_from(given).map(Command::Shard),
+            Command::KILLS => Kills::try_from(given).map(Command::Kills),
+            Command::CONE => Cone::try_from(given).map(Command::Cone),
+            Command::BUDGETS => Budgets::try_from(given).map(Command::Budgets),
+            Command::SUITES => Suites::try_from(given).map(Command::Suites),
+            _ => Err(Failure::Usage),
         }
     }
 }
@@ -73,10 +75,10 @@ impl Cli {
 
     pub fn answer(
         self,
-        files: &impl Files,
-        clock: impl Serve<Now> + Serve<Pause>,
-        shell: impl Serve<Call> + Serve<Fan>,
-        console: impl Serve<Shown>,
+        files: &(impl Files + Debug),
+        clock: impl Serve<Now> + Serve<Pause> + Debug,
+        shell: impl Serve<Call> + Serve<Fan> + Debug,
+        console: impl Serve<Shown> + Debug,
     ) -> Answer {
         let run = Run::root();
         let wall = run.port(clock);

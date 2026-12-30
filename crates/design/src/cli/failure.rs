@@ -3,8 +3,7 @@ use std::io;
 use design_ports::Unlisted;
 use json_ports::JsonFailure;
 use machine::{Exhausted, Refusal};
-use newtype::Wrapping;
-use timer_ports::Timeout;
+use timer_ports::{Elapsed, Timeout};
 use toml_ports::TomlFailure;
 use transcript_ports::ReadFailure;
 
@@ -90,7 +89,7 @@ pub enum Failure {
     )]
     Stalled(Location),
     #[error(
-        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", .0.inner()
+        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", Elapsed::from(*.0).seconds()
     )]
     Capped(Timeout),
     #[error("the session could not be started, or ended without finishing its turn")]

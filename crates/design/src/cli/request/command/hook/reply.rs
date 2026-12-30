@@ -27,8 +27,8 @@ impl Edge<Result<Written, Failure>> for Concluding {
     }
 }
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Reason<'reply>(&'reply str);
+#[derive(Newtype, Serialize, Debug)]
+struct Reason(String);
 
 #[derive(Debug)]
 pub enum Reply {
@@ -40,14 +40,14 @@ pub enum Reply {
 
 #[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
-enum Envelope<'reply> {
+enum Envelope {
     Decided {
         decision: Decision,
-        reason: Reason<'reply>,
+        reason: Reason,
     },
     Specific {
         #[serde(rename = "hookSpecificOutput")]
-        output: Specific<'reply>,
+        output: Specific,
     },
 }
 
@@ -59,20 +59,20 @@ enum Decision {
 
 #[derive(Debug, serde::Serialize, Ours)]
 #[serde(untagged)]
-enum Specific<'reply> {
+enum Specific {
     Denied {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "permissionDecision")]
         decision: Permission,
         #[serde(rename = "permissionDecisionReason")]
-        reason: Reason<'reply>,
+        reason: Reason,
     },
     Contextual {
         #[serde(rename = "hookEventName")]
         event: HookEvent,
         #[serde(rename = "additionalContext")]
-        context: Reason<'reply>,
+        context: Reason,
     },
 }
 
@@ -87,25 +87,26 @@ impl Reply {
         match self {
             Reply::Pass(outcome) => Ok(Uttered::silent(Ok(outcome))),
             Reply::Block { reason } => {
-                Envelope::Decided { decision: Decision::Block, reason: Reason(reason.read()) }.uttered(Outcome::Blocked)
+                Envelope::Decided { decision: Decision::Block, reason: Reason(reason.to_string()) }
+                    .uttered(Outcome::Blocked)
             }
             Reply::Deny { reason } => Envelope::Specific {
                 output: Specific::Denied {
                     event: HookEvent::PreToolUse,
                     decision: Permission::Deny,
-                    reason: Reason(reason.read()),
+                    reason: Reason(reason.to_string()),
                 },
             }
             .uttered(Outcome::Blocked),
             Reply::Context { told, outcome } => Envelope::Specific {
-                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.read()) },
+                output: Specific::Contextual { event: HookEvent::PostToolUse, context: Reason(told.to_string()) },
             }
             .uttered(outcome),
         }
     }
 }
 
-impl Envelope<'_> {
+impl Envelope {
     fn uttered(&self, outcome: Outcome) -> Result<Uttered, Failure> {
         let json = Json::Compact.written(self).map_err(Failure::Render)?;
         Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(outcome)))

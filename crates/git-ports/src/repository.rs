@@ -52,7 +52,7 @@ impl Grammar for Repository {
     type Unread = Unowned;
 
     fn parsed(printed: &str) -> Result<Repository, Unowned> {
-        let url = Lines::from(printed).into_iter().next().ok_or(Unowned)?;
+        let url = Lines::of(printed).into_iter().next().ok_or(Unowned)?;
         match Whole::exactly(&url) {
             Some([Piece::Host, Piece::Owner(owner), Piece::Name(name)]) => Ok(Repository { owner, name }),
             Some([Piece::Host | Piece::Owner(_) | Piece::Name(_), _, _]) | None => Err(Unowned),
