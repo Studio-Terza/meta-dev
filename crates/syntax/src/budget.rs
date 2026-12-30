@@ -75,7 +75,7 @@ impl<'file> Telling<'file> for TestBudget {
     type Fact = Budget;
 
     fn fact(self, source: &'file Source) -> Budget {
-        let lines = source.text().bytes().filter(|byte| *byte == b'\n').count();
+        let lines = source.lines();
         let shipped = source.gate().only(Gate::Entered).filter(|_entered| source.place() == Place::Shipped);
         Budget { lines, test_lines: shipped.map_or(lines, |_entered| self.test_lines) }
     }

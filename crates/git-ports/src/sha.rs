@@ -2,7 +2,8 @@ use std::fmt;
 use std::str::FromStr;
 
 use digest_ports::Hex;
-use newtype_derive::{Parsed, Spelled};
+use newtype_derive::Parsed;
+use store_derive::Spelled;
 
 #[derive(Spelled, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct CommitSha([u8; 20]);

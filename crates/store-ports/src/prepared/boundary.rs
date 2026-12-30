@@ -81,7 +81,7 @@ impl Batch for Prepared<()> {
 
 impl Values {
     pub fn taken<Column: FromValue>(&mut self) -> Result<Column, ColumnFailure> {
-        self.0.next().ok_or(ColumnFailure::Absent).and_then(Column::from_value)
+        self.0.next().ok_or(ColumnFailure::Absent).and_then(Value::read)
     }
 }
 

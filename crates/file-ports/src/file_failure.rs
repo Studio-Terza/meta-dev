@@ -8,19 +8,20 @@ pub enum FileFailure {
     Failed(io::Error),
 }
 
+impl FileFailure {
+    #[must_use]
+    pub fn kind(&self) -> io::ErrorKind {
+        match self {
+            FileFailure::Missing(source) | FileFailure::Failed(source) => source.kind(),
+        }
+    }
+}
+
 impl From<io::Error> for FileFailure {
     fn from(source: io::Error) -> FileFailure {
         match source.kind() {
             io::ErrorKind::NotFound => FileFailure::Missing(source),
             _ => FileFailure::Failed(source),
-        }
-    }
-}
-
-impl From<FileFailure> for io::Error {
-    fn from(failure: FileFailure) -> io::Error {
-        match failure {
-            FileFailure::Missing(source) | FileFailure::Failed(source) => source,
         }
     }
 }

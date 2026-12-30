@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 
 use file_ports::{Location, Naming, Root, Text};
 use gh_ports::{
@@ -10,7 +9,7 @@ use gh_ports::{
 use git_ports::{Blame, Branch, BranchDelete, Checkout, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::Decode;
-use machine::{Answered, Asked, Read, Refusal, Request};
+use machine::{Answerer, Exhausted, Read, Refusal, Request};
 use timer_ports::Wall;
 use toml_ports::Toml;
 
@@ -51,7 +50,7 @@ impl Locals {
 
     pub fn local(&self, read: Result<Text, Refusal>) -> Local {
         let text = read.ignoring(Ignored::Unconfigured);
-        let configured = text.and_then(|written| Toml::read(written.read()).ignoring(Ignored::Unconfigured));
+        let configured = text.and_then(|written| written.decoded::<Toml, Configured>().ignoring(Ignored::Unconfigured));
         Local { home: self.home.clone(), configured: configured.unwrap_or_default() }
     }
 }
@@ -59,12 +58,8 @@ impl Locals {
 impl Request for Locals {
     type Answer = Local;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        self.read.asked(now)
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Local {
-        self.local(self.read.heard(answered, now))
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Local, Exhausted> {
+        self.read.answer(answers, now).map(|read| self.local(read))
     }
 }
 
@@ -91,7 +86,7 @@ impl Local {
         if self.queue().as_ref() == Some(file) {
             Some(Typed::Queue)
         } else {
-            let spec = beside && file.name(Naming::Extension) == Some(OsStr::new(Local::SPEC));
+            let spec = beside && file.name(Naming::Extension) == Some(Local::SPEC);
             spec.then_some(Typed::Spec)
         }
     }

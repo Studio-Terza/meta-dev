@@ -1,7 +1,9 @@
 mod connected;
 
+use std::path::Path;
+
 use digest_ports::Digested;
-use file_ports::Location;
+use file_ports::{Location, Placed};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
 use store_ports::{Batch, Query, Schema, StoreFailure};
@@ -20,10 +22,20 @@ pub(super) struct Stamped {
     stamp: i32,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Opening;
+
+impl Placed for Opening {
+    type Found = rusqlite::Result<Connection>;
+
+    fn placed(self, at: &Path) -> rusqlite::Result<Connection> {
+        Connection::open(at)
+    }
+}
+
 impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
-        let [first, second, third, fourth, ..] = Digested::of(S::SQL.as_bytes()).bytes();
-        Stamped { sql: S::SQL, stamp: i32::from_be_bytes([first, second, third, fourth]) }
+        Stamped { sql: S::SQL, stamp: Digested::of(S::SQL.as_bytes()).number() }
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {
@@ -39,7 +51,7 @@ impl Opened {
     const STATEMENTS: usize = 100;
 
     pub(super) fn filed(path: &Location, schema: Stamped) -> Result<Opened, StoreFailure> {
-        let opened = Opened::configured(Connection::open(path).map_err(Unopened::from)?)?;
+        let opened = Opened::configured(path.place(Opening).map_err(Unopened::from)?)?;
         let stamp: i32 =
             opened.connection.pragma_query_value(None, Self::STAMP, |row| row.get(0)).map_err(Unopened::from)?;
         if stamp == schema.stamp {
@@ -62,7 +74,7 @@ impl Opened {
     }
 
     pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
-        self.settled(|connected| batch.written(connected))
+        self.settled(|connection| batch.written(&mut Connected::over(connection)))
     }
 
     fn configured(connection: Connection) -> Result<Opened, StoreFailure> {
@@ -73,8 +85,7 @@ impl Opened {
     }
 
     fn stamped(self, schema: Stamped) -> Result<Opened, StoreFailure> {
-        self.settled(|connected| {
-            let connection = connected.connection();
+        self.settled(|connection| {
             connection.execute_batch(schema.sql).map_err(Unbuilt::from)?;
             connection.pragma_update(None, Self::STAMP, schema.stamp).map_err(Unbuilt::from)?;
             Ok::<(), StoreFailure>(())
@@ -84,11 +95,11 @@ impl Opened {
 
     fn settled<Done, Failure: From<StoreFailure>>(
         &self,
-        writing: impl FnOnce(&mut Connected<'_>) -> Result<Done, Failure>,
+        writing: impl FnOnce(&Connection) -> Result<Done, Failure>,
     ) -> Result<Done, Failure> {
         let transaction =
             self.connection.unchecked_transaction().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
-        let written = writing(&mut Connected::over(&transaction))?;
+        let written = writing(&transaction)?;
         transaction.commit().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
         Ok(written)
     }

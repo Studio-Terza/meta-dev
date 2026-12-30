@@ -1,13 +1,12 @@
-use std::slice;
-
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Newtype};
+use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
 use timer_ports::Wall;
 
-use crate::asked::{Answered, Asked, Refusal, Request};
+use crate::asked::{Refusal, Request};
+use crate::state::{Answerer, Exhausted};
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Statement {
@@ -16,29 +15,19 @@ pub struct Statement {
 }
 
 #[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Sql(&'static str);
+pub(crate) struct Sql(&'static str);
 
 #[derive(Clone, Debug, PartialEq, Eq, Op)]
 pub struct Commit(Vec<Statement>);
 
-#[derive(Clone, Debug, serde::Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Cell {
-    Integer(Whole),
-    Text(Spelled),
-}
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Whole(i64);
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Spelled(String);
-
 #[derive(Debug, Default)]
-pub(crate) struct Capture(Vec<Statement>);
+struct Capture(Vec<Statement>);
 
-#[derive(Debug)]
-pub(crate) struct Replay<'answers>(slice::Iter<'answers, Answered>);
+impl Statement {
+    pub(crate) fn new(sql: Sql, arguments: Vec<Argument>) -> Statement {
+        Statement { sql, arguments }
+    }
+}
 
 impl Commit {
     pub fn of<B: Batch>(batch: B) -> Commit {
@@ -55,26 +44,8 @@ impl Commit {
 impl Request for Commit {
     type Answer = Result<Written, Refusal>;
 
-    fn asked(&self, _: Wall) -> Vec<Asked> {
-        vec![Asked::Committed(self.0.clone())]
-    }
-
-    fn heard(&self, answered: &[Answered], _: Wall) -> Result<Written, Refusal> {
-        Answered::heard(answered, |told| if let Answered::Committed(written) = told { Some(*written) } else { None })
-    }
-}
-
-impl Capture {
-    pub(crate) fn asked(self) -> Vec<Asked> {
-        self.0.into_iter().map(Asked::Fetched).collect()
-    }
-}
-
-impl Replay<'_> {
-    pub(crate) fn of(answered: &[Answered]) -> Result<Replay<'_>, Refusal> {
-        let rows =
-            Answered::heard(answered, |told| if let Answered::Rows(_rows) = told { Some(answered) } else { None });
-        rows.map(|replayed| Replay(replayed.iter()))
+    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+        answers.committed(&self.0)
     }
 }
 
@@ -105,29 +76,14 @@ impl Batch for Commit {
 
 impl Fetches for Capture {
     fn fetched(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
+        self.0.joining(vec![Statement::new(Sql(sql), arguments)]);
         Ok(Vec::new())
     }
 }
 
 impl Execute for Capture {
     fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
-        self.0.joining(vec![Statement { sql: Sql(sql), arguments }]);
+        self.0.joining(vec![Statement::new(Sql(sql), arguments)]);
         Ok(Written::new(0))
-    }
-}
-
-impl Fetches for Replay<'_> {
-    fn fetched(&mut self, _: &'static str, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        Ok(if let Some(Answered::Rows(rows)) = self.0.next() { rows.clone() } else { Vec::new() })
-    }
-}
-
-impl From<Cell> for Value {
-    fn from(cell: Cell) -> Value {
-        match cell {
-            Cell::Integer(integer) => Value::Integer(integer.0),
-            Cell::Text(text) => Value::Text(text.0),
-        }
     }
 }

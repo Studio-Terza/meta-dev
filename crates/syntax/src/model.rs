@@ -159,10 +159,13 @@ views! {
 
     Literal(literal: syn::ExprLit) {
         kind -> LiteralKind = match &literal.lit {
-            syn::Lit::Str(text) => LiteralKind::Text(Text::of(text)),
             syn::Lit::Int(integer) => LiteralKind::Integer(integer.base10_digits().to_owned()),
             syn::Lit::Bool(_) => LiteralKind::Flag,
             _ => LiteralKind::Other,
+        };
+        text -> Option<Text> = match &literal.lit {
+            syn::Lit::Str(text) => Some(Text::of(text)),
+            _ => None,
         };
     }
 
@@ -344,7 +347,6 @@ pub(crate) enum ExprKind<'node> {
 
 #[derive(Clone, Debug)]
 pub(crate) enum LiteralKind {
-    Text(Text),
     Integer(String),
     Flag,
     Other,

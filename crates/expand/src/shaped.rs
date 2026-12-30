@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Error, Fields, Ident, Type, WherePredicate, parse_quote};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Shaped;
@@ -48,9 +48,8 @@ impl Shaped {
     }
 }
 
-impl Expansion for Input<Shaped> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let mut input = self.into_inner();
+impl Expansion for Shaped {
+    fn expansion(mut input: DeriveInput) -> syn::Result<TokenStream> {
         let schema = Shaped::schema(&input)?;
         let parameters: Vec<Ident> = input.generics.type_params().map(|parameter| parameter.ident.clone()).collect();
         let bounded =

@@ -20,14 +20,8 @@ impl Bound {
         Ok(Bound { name, column })
     }
 
-    pub fn name(&self) -> &Ident {
-        &self.name
-    }
-
     pub fn encoded(&self) -> TokenStream {
         let Bound { name, column } = self;
-        let encode = quote!(::store_ports::IntoArgument::into_argument);
-        let raw = quote!(::store_ports::Column);
-        quote!(#encode(<#column as #raw>::raw(#name)))
+        quote!(<#column as ::store_ports::Column>::argument(&self.#name))
     }
 }

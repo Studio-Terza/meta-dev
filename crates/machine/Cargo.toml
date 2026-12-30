@@ -27,6 +27,7 @@ thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
+tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

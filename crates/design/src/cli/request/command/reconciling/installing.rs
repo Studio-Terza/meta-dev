@@ -1,12 +1,12 @@
 use cargo_ports::Install;
 use design_ports::{HookInstall, InstalledHead};
-use dispatch_ports::{Printed, Ran};
+use dispatch_ports::Ran;
 use file_ports::{Location, Root};
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, State};
 use machine_derive::{Asking, Next};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 
 use super::state::{Carrying, Installed, Reconciled, Unlocking, Unmade};
 use super::{Queuing, Reconciles};
@@ -18,6 +18,9 @@ pub struct Site {
     scratch: Root,
     workspace: Root,
 }
+
+#[derive(Clone, Copy, Debug)]
+struct Stepped;
 
 #[derive(Debug)]
 pub struct Steps<K> {
@@ -76,11 +79,11 @@ impl Site {
         HookInstall::new(Location::from(&self.workspace))
     }
 
-    fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Printed, Unmade> {
+    fn ran(ran: Option<Ran>, step: InstallStep) -> Result<Stepped, Unmade> {
         match ran {
-            Some(Ran::Succeeded(printed)) => Ok(printed),
+            Some(Ran::Succeeded(_printed)) => Ok(Stepped),
             Some(Ran::Failed(_printed, complained)) => {
-                let said = Some(complained.inner().clone()).filter(|text| !text.is_empty()).map(Complaint::new);
+                let said = Some(complained.to_string()).filter(|text| !text.is_empty()).map(Complaint::new);
                 Err(Unmade::said(step, said))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),
@@ -156,7 +159,7 @@ where
 {
     #[asks]
     removal: WorktreeRemove,
-    built: Result<Printed, Unmade>,
+    built: Result<Stepped, Unmade>,
     steps: Steps<K>,
 }
 
@@ -180,7 +183,7 @@ where
         let steps = self.steps;
         let ready = made.map_err(|_unmade| Unmade::from(InstallStep::Checkout));
         match ready.and_then(|_made| Site::ran(fetched, InstallStep::Fetch)) {
-            Ok(_printed) => {
+            Ok(Stepped) => {
                 let add = steps.reconciles.origin.adding(steps.reconciles.site.checkout(steps.head));
                 Fetched::Adding(Boxed::new(Adding { add, steps }))
             }
@@ -198,7 +201,7 @@ where
     fn next(self, added: Self::Answer) -> Added<K> {
         let steps = self.steps;
         match Site::ran(added, InstallStep::Checkout) {
-            Ok(_printed) => {
+            Ok(Stepped) => {
                 let install = steps.reconciles.site.built(steps.head);
                 Added::Building(Boxed::new(Building { install, steps }))
             }
@@ -229,7 +232,7 @@ where
     fn next(self, removed: Self::Answer) -> Cleaned<K> {
         let Cleaning { built, steps, .. } = self;
         match built.and(Site::ran(removed, InstallStep::Unchecked)) {
-            Ok(_printed) => {
+            Ok(Stepped) => {
                 let hooks = steps.reconciles.site.hooks();
                 Cleaned::Hooking(Boxed::new(Hooking { hooks, steps }))
             }
@@ -245,6 +248,6 @@ where
     type Next = Unlocking<K>;
 
     fn next(self, hooked: Self::Answer) -> Unlocking<K> {
-        self.steps.ended(Site::ran(hooked, InstallStep::Hooks).map(|_printed| Installed))
+        self.steps.ended(Site::ran(hooked, InstallStep::Hooks).map(|Stepped| Installed))
     }
 }

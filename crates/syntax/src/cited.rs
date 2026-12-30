@@ -1,6 +1,7 @@
 use file_ports::Location;
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use proc_macro2::Ident;
 
 use crate::failure::Failure;
 use crate::tree::{Site, Tree};
@@ -22,6 +23,12 @@ impl Cited {
     pub(crate) fn unplaced(&self, tree: &Tree, site: &Site) -> Option<Failure> {
         let real = site.placed(&self.path);
         let unplaced = || Failure::Unplaced { path: site.shown(&real), item: self.item.clone() };
-        self.item.placed(tree, &real).lines().is_empty().then(unplaced)
+        self.item.placed(tree, &real).any().is_none().then(unplaced)
+    }
+}
+
+impl PartialEq<Ident> for Named {
+    fn eq(&self, ident: &Ident) -> bool {
+        *ident == self.0
     }
 }

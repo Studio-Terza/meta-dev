@@ -1,49 +1,24 @@
 use std::collections::BTreeSet;
-use std::{fmt, slice};
+use std::slice;
 
 use rustdoc_types::{
     AssocItemConstraintKind, Crate, Function, GenericArg, GenericArgs, GenericBound, GenericParamDefKind, Generics, Id,
     Item, ItemEnum, Path, Struct, StructKind, Term, Type, Variant, VariantKind, WherePredicate,
 };
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Signature<'doc> {
-    name: &'doc str,
-    owners: BTreeSet<&'doc [String]>,
-    from: BTreeSet<&'doc [String]>,
-    output: BTreeSet<&'doc [String]>,
-    given: BTreeSet<&'doc [String]>,
-    at: String,
-}
-
-impl fmt::Display for Signature<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.name)
-    }
-}
-
-impl<'doc> Signature<'doc> {
-    pub(crate) fn unborne(&self) -> Option<&Signature<'doc>> {
-        self.owners.is_empty().then_some(self)
-    }
-
-    pub(crate) fn joins(&self) -> impl Iterator<Item = [&'doc [String]; 2]> {
-        let pairs = self.from.iter().flat_map(|from| self.output.iter().map(move |output| [*from, *output]));
-        pairs.filter(|[from, output]| from != output)
-    }
-
-    pub(crate) fn gives(&self, holds: &BTreeSet<[&'doc [String]; 2]>) -> impl Iterator<Item = String> {
-        let pairs = self.owners.iter().flat_map(|own| self.given.iter().map(move |part| [*own, *part]));
-        pairs.filter(|pair| holds.contains(pair)).map(|[own, part]| {
-            format!("{}: {}::{} gives out {}, which it holds\n", self.at, own.join("::"), self.name, part.join("::"))
-        })
-    }
-}
+use crate::{Named, Signature};
 
 #[derive(Clone, Copy, Debug)]
 enum Reading {
     Reached,
     Whole,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Own<'doc> {
+    Nobody,
+    Item(Id),
+    Written(&'doc Type),
 }
 
 #[derive(Clone, Debug)]
@@ -53,7 +28,7 @@ pub(crate) struct Scope<'doc> {
     doc: &'doc Crate,
     items: &'doc [Id],
     generics: Vec<&'doc Generics>,
-    me: BTreeSet<&'doc [String]>,
+    own: Own<'doc>,
 }
 
 impl<'doc> Scope<'doc> {
@@ -63,23 +38,30 @@ impl<'doc> Scope<'doc> {
     const RECEIVER: &'static str = "self";
 
     pub(crate) fn of(docs: &'doc [Crate], doc: &'doc Crate) -> Scope<'doc> {
-        Scope { docs, reading: Reading::Reached, doc, items: &[], generics: Vec::new(), me: BTreeSet::new() }
+        Scope { docs, reading: Reading::Reached, doc, items: &[], generics: Vec::new(), own: Own::Nobody }
     }
 
-    pub(crate) fn within(
-        &self,
-        items: &'doc [Id],
-        generics: &'doc Generics,
-        me: BTreeSet<&'doc [String]>,
-    ) -> Scope<'doc> {
-        Scope { items, generics: vec![generics], me, ..self.clone() }
+    pub(crate) fn named(&self, own: Id, generics: &'doc Generics) -> Scope<'doc> {
+        Scope { own: Own::Item(own), generics: vec![generics], ..self.clone() }
     }
 
-    pub(crate) fn path(&self, id: Id) -> Option<&'doc [String]> {
-        self.doc.paths.get(&id).map(|named| named.path.as_slice())
+    pub(crate) fn written(&self, own: &'doc Type, generics: &'doc Generics) -> Scope<'doc> {
+        Scope { own: Own::Written(own), generics: vec![generics], ..self.clone() }
     }
 
-    pub(crate) fn bearer(&self, said: &Type) -> Option<&'doc [String]> {
+    pub(crate) fn within(&self, items: &'doc [Id]) -> Scope<'doc> {
+        Scope { items, ..self.clone() }
+    }
+
+    pub(crate) fn path(&self, id: Id) -> Option<Named<'doc>> {
+        self.doc.paths.get(&id).map(|named| Named(&named.path))
+    }
+
+    pub(crate) fn owners(&self, said: &'doc Type) -> BTreeSet<Named<'doc>> {
+        self.bearer(said).map_or_else(|| self.names(said, 0), |own| BTreeSet::from([own]))
+    }
+
+    fn bearer(&self, said: &Type) -> Option<Named<'doc>> {
         match said {
             Type::ResolvedPath(path) => self.path(path.id),
             Type::BorrowedRef { type_: inner, .. } => self.bearer(inner),
@@ -87,20 +69,29 @@ impl<'doc> Scope<'doc> {
         }
     }
 
+    fn me(&self, depth: usize) -> BTreeSet<Named<'doc>> {
+        match (self.own, self.reading) {
+            (Own::Nobody, _) => BTreeSet::new(),
+            (Own::Item(id), _) => self.path(id).into_iter().collect(),
+            (Own::Written(said), Reading::Reached) => self.names(said, depth),
+            (Own::Written(said), Reading::Whole) => self.owners(said),
+        }
+    }
+
     fn own(&self) -> impl Iterator<Item = &'doc Item> {
         self.items.iter().filter_map(|id| self.doc.index.get(id))
     }
 
-    pub(crate) fn names(&self, said: &'doc Type, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn names(&self, said: &'doc Type, depth: usize) -> BTreeSet<Named<'doc>> {
         let deeper = depth + 1;
         match said {
             _ if depth > Scope::DEEP => BTreeSet::new(),
             Type::ResolvedPath(path) => self.pathed(path, deeper),
             Type::DynTrait(object) => object.traits.iter().flat_map(|each| self.pathed(&each.trait_, deeper)).collect(),
-            Type::Generic(name) if name == Scope::OWN => self.me.clone(),
+            Type::Generic(name) if name == Scope::OWN => self.me(deeper),
             Type::Generic(name) => match self.reading {
                 Reading::Reached => self.bounded(name, depth + Scope::BOUND),
-                Reading::Whole => BTreeSet::from([slice::from_ref(name)]),
+                Reading::Whole => BTreeSet::from([Named(slice::from_ref(name))]),
             },
             Type::FunctionPointer(pointer) => match self.reading {
                 Reading::Reached => {
@@ -116,15 +107,16 @@ impl<'doc> Scope<'doc> {
             | Type::BorrowedRef { type_: inner, .. } => self.names(inner, deeper),
             Type::ImplTrait(bounds) => self.bounds(bounds, deeper),
             Type::QualifiedPath { name, self_type, .. } => self.associated(name, self_type, deeper),
-            Type::Primitive(_) | Type::Infer => BTreeSet::new(),
+            Type::Primitive(name) => BTreeSet::from([Named(slice::from_ref(name))]),
+            Type::Infer => BTreeSet::new(),
         }
     }
 
-    fn every(&self, all: impl IntoIterator<Item = &'doc Type>, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn every(&self, all: impl IntoIterator<Item = &'doc Type>, depth: usize) -> BTreeSet<Named<'doc>> {
         all.into_iter().flat_map(|said| self.names(said, depth)).collect()
     }
 
-    pub(crate) fn bounds(&self, bounds: &'doc [GenericBound], depth: usize) -> BTreeSet<&'doc [String]> {
+    pub(crate) fn bounds(&self, bounds: &'doc [GenericBound], depth: usize) -> BTreeSet<Named<'doc>> {
         let traits = bounds.iter().filter_map(|bound| match bound {
             GenericBound::TraitBound { trait_, .. } => Some(trait_),
             GenericBound::Outlives(_) | GenericBound::Use(_) => None,
@@ -132,7 +124,7 @@ impl<'doc> Scope<'doc> {
         traits.flat_map(|path| self.pathed(path, depth)).collect()
     }
 
-    fn bounded(&self, name: &str, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn bounded(&self, name: &str, depth: usize) -> BTreeSet<Named<'doc>> {
         let params = self.generics.iter().flat_map(|held| &held.params).filter(|param| param.name == name);
         let inline = params.filter_map(|param| match &param.kind {
             GenericParamDefKind::Type { bounds, .. } => Some(bounds),
@@ -145,7 +137,7 @@ impl<'doc> Scope<'doc> {
         inline.chain(wheres).flat_map(|bounds| self.bounds(bounds, depth)).collect()
     }
 
-    fn associated(&self, name: &str, of: &'doc Type, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn associated(&self, name: &str, of: &'doc Type, depth: usize) -> BTreeSet<Named<'doc>> {
         let mine = matches!(of, Type::Generic(own) if own == Scope::OWN);
         let named = self.own().filter(|item| mine && item.name.as_deref() == Some(name));
         let filled = named.filter_map(|item| match &item.inner {
@@ -162,16 +154,16 @@ impl<'doc> Scope<'doc> {
         }
     }
 
-    fn pathed(&self, path: &'doc Path, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn pathed(&self, path: &'doc Path, depth: usize) -> BTreeSet<Named<'doc>> {
         let named = self.path(path.id);
         let ours = named
-            .and_then(<[String]>::first)
+            .and_then(|Named(spelled)| spelled.first())
             .is_some_and(|own| self.docs.iter().any(|doc| Scope::root(doc) == Some(own)));
+        let inside = self.arguments(path.args.as_deref(), depth);
         match (self.reading, ours) {
-            (Reading::Whole, true) => named.into_iter().collect(),
-            (Reading::Whole, false) | (Reading::Reached, _) => {
-                named.into_iter().chain(self.arguments(path.args.as_deref(), depth)).collect()
-            }
+            (Reading::Whole, false) if !inside.is_empty() => inside,
+            (Reading::Whole, _) => named.into_iter().collect(),
+            (Reading::Reached, _) => named.into_iter().chain(inside).collect(),
         }
     }
 
@@ -179,7 +171,7 @@ impl<'doc> Scope<'doc> {
         doc.index.get(&doc.root)?.name.as_ref()
     }
 
-    fn arguments(&self, given: Option<&'doc GenericArgs>, depth: usize) -> BTreeSet<&'doc [String]> {
+    fn arguments(&self, given: Option<&'doc GenericArgs>, depth: usize) -> BTreeSet<Named<'doc>> {
         match given {
             Some(GenericArgs::AngleBracketed { args, constraints }) => {
                 let types = args.iter().filter_map(|arg| match arg {
@@ -198,7 +190,7 @@ impl<'doc> Scope<'doc> {
         }
     }
 
-    pub(crate) fn signatures(&self, owners: &BTreeSet<&'doc [String]>) -> Vec<Signature<'doc>> {
+    pub(crate) fn signatures(&self, owners: &BTreeSet<Named<'doc>>) -> Vec<Signature<'doc>> {
         let functions = self.own().filter_map(|item| match &item.inner {
             ItemEnum::Function(function) => {
                 let spanned = item.span.as_ref();
@@ -210,7 +202,7 @@ impl<'doc> Scope<'doc> {
         functions.collect()
     }
 
-    pub(crate) fn parts(&self, item: &'doc Item) -> BTreeSet<&'doc [String]> {
+    pub(crate) fn parts(&self, item: &'doc Item) -> BTreeSet<Named<'doc>> {
         let found = |ids: &[Id]| ids.iter().filter_map(|id| self.doc.index.get(id)).collect::<Vec<&'doc Item>>();
         let nested: Vec<&'doc Item> = match &item.inner {
             ItemEnum::Struct(Struct { kind: StructKind::Plain { fields, .. }, .. })
@@ -234,18 +226,18 @@ impl<'doc> Scope<'doc> {
         name: &'doc str,
         at: String,
         function: &'doc Function,
-        owners: &BTreeSet<&'doc [String]>,
+        owners: &BTreeSet<Named<'doc>>,
     ) -> Signature<'doc> {
         let generics = self.generics.iter().copied().chain([&function.generics]).collect();
         let here = Scope { generics, ..self.clone() };
         let output = here.every(&function.sig.output, 0);
-        let (from, given) = match function.sig.inputs.first() {
-            Some((first, _)) if first == Scope::RECEIVER => {
-                let whole = Scope { me: owners.clone(), reading: Reading::Whole, ..here.clone() };
-                (owners.clone(), whole.every(&function.sig.output, 0))
-            }
-            _ => (here.every(function.sig.inputs.iter().map(|(_, taken)| taken), 0), BTreeSet::new()),
+        let inputs = || function.sig.inputs.iter().map(|(_, taken)| taken);
+        let from = match function.sig.inputs.first() {
+            Some((first, _)) if first == Scope::RECEIVER => owners.clone(),
+            _ => here.every(inputs(), 0),
         };
-        Signature { name, owners: owners.clone(), from, output, given, at }
+        let whole = Scope { reading: Reading::Whole, ..here };
+        let (taken, given) = (whole.every(inputs(), 0), whole.every(&function.sig.output, 0));
+        Signature { name, owners: owners.clone(), from, output, taken, given, at }
     }
 }

@@ -13,7 +13,7 @@ mod written;
 
 pub use busy::Busy;
 pub use cause::Cause;
-pub use column::{Column, ColumnFailure, Columns, Encoding, Primitive};
+pub use column::{Column, ColumnFailure, Columns};
 pub use opens::Opens;
 pub use prepared::{Batch, Execute, Fetches, Prepared, Values};
 pub use query::{Query, Statement};
@@ -21,5 +21,5 @@ pub use schema::Schema;
 pub use store::{Lock, Read, Write};
 pub use store_failure::StoreFailure;
 pub use store_lock::{Claim, StoreLock, Unlock};
-pub use value::{Argument, Bind, FromValue, IntoArgument, Value};
+pub use value::{Argument, Bind, FromValue, Value};
 pub use written::Written;

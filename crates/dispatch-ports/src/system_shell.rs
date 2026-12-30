@@ -1,6 +1,6 @@
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::iter;
-use std::process::{ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -29,7 +29,7 @@ pub(crate) struct Running {
 #[derive(Debug)]
 pub(crate) enum Launched {
     Running(Running),
-    Detached(Ran),
+    Detached(u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +50,7 @@ impl SystemShell {
         }
     }
 
-    fn detached(call: &Call) -> Result<Ran, DispatchFailure> {
+    fn detached(call: &Call) -> Result<u32, DispatchFailure> {
         let child = call
             .command()
             .stdin(Stdio::null())
@@ -58,14 +58,13 @@ impl SystemShell {
             .stderr(Stdio::null())
             .spawn()
             .map_err(DispatchFailure::Spawn)?;
-        Ok(Ran::Succeeded(Printed::new(child.id().to_string())))
+        Ok(child.id())
     }
 
     fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
-        let input = call.input().map_or_else(Stdio::null, |_fed| Stdio::piped());
         let mut child =
-            call.command().stdin(input).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
-        call.input().zip(child.stdin.take()).map_or_default(|(fed, stdin)| SystemShell::fed(fed.to_owned(), stdin));
+            call.command().stdin(call.input()).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
+        child.stdin.take().map_or_default(|stdin| call.feed(stdin));
         let reading = child.stdout.take().map(SystemShell::read);
         let complaining = child.stderr.take().map(SystemShell::read);
         let pid = child.id();
@@ -73,10 +72,6 @@ impl SystemShell {
         thread::spawn(move || sending.send(child.wait()).ignoring(Ignored::Unsent));
         let deadline = call.deadline(Wall::now());
         Ok(Running { pid, waiting, deadline, reading, complaining })
-    }
-
-    fn fed(input: String, mut stdin: ChildStdin) {
-        thread::spawn(move || stdin.write_all(input.as_bytes()).ignoring(Ignored::Unfed));
     }
 
     fn read(mut stream: impl Read + Send + 'static) -> JoinHandle<io::Result<String>> {
@@ -93,7 +88,7 @@ impl SystemShell {
     fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
         match launched {
             Launched::Running(running) => SystemShell::exited(running),
-            Launched::Detached(ran) => Ok(ran),
+            Launched::Detached(pid) => Ok(Ran::Succeeded(Printed::new(pid.to_string()))),
         }
     }
 
@@ -116,7 +111,7 @@ impl SystemShell {
     }
 
     fn sliced(waiting: &Receiver<io::Result<ExitStatus>>, left: Elapsed) -> Option<Result<Waited, DispatchFailure>> {
-        match waiting.recv_timeout(Duration::from(left)) {
+        match left.awaited(waiting) {
             Ok(Ok(status)) => Some(Ok(Waited::Exited(status))),
             Ok(Err(failure)) => Some(Err(DispatchFailure::Collect(failure))),
             Err(RecvTimeoutError::Timeout) => None,

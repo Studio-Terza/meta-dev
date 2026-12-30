@@ -1,26 +1,74 @@
 mod scope;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use petgraph::algo::tarjan_scc;
 use petgraph::graphmap::DiGraphMap;
 use rustdoc_types::{Crate, Enum, Item, ItemEnum, ItemKind, Struct};
 
-use scope::{Scope, Signature};
+use scope::Scope;
 
 #[derive(Debug)]
 pub struct Graph<'doc> {
-    nodes: BTreeMap<&'doc [String], ItemKind>,
+    nodes: BTreeMap<Named<'doc>, ItemKind>,
     signatures: Vec<Signature<'doc>>,
-    has: BTreeSet<[&'doc [String]; 2]>,
-    holds: BTreeSet<[&'doc [String]; 2]>,
+    has: BTreeSet<[Named<'doc>; 2]>,
+    holds: BTreeSet<[Named<'doc>; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+struct Named<'doc>(&'doc [String]);
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Signature<'doc> {
+    name: &'doc str,
+    owners: BTreeSet<Named<'doc>>,
+    from: BTreeSet<Named<'doc>>,
+    output: BTreeSet<Named<'doc>>,
+    taken: BTreeSet<Named<'doc>>,
+    given: BTreeSet<Named<'doc>>,
+    at: String,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Handed<'graph> {
+    by: &'graph Signature<'graph>,
+    part: Named<'graph>,
+    whole: Named<'graph>,
 }
 
 #[derive(Debug, Default)]
 struct Stated<'doc> {
     signatures: Vec<Signature<'doc>>,
-    has: Vec<[&'doc [String]; 2]>,
-    holds: Vec<[&'doc [String]; 2]>,
+    has: Vec<[Named<'doc>; 2]>,
+    holds: Vec<[Named<'doc>; 2]>,
+}
+
+impl Named<'_> {
+    const LENT: [&'static [&'static str]; 2] = [
+        &["alloc::string::String", "str"],
+        &["std::path::PathBuf", "std::path::Path", "std::ffi::os_str::OsString", "std::ffi::os_str::OsStr"],
+    ];
+
+    fn matching(self, other: Named<'_>) -> Option<Self> {
+        let [own, theirs] = [self.to_string(), other.to_string()];
+        let lent = |class: &&[&str]| class.contains(&own.as_str()) && class.contains(&theirs.as_str());
+        (own == theirs || Named::LENT.iter().any(lent)).then_some(self)
+    }
+}
+
+impl fmt::Display for Named<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0.join("::"))
+    }
+}
+
+impl fmt::Display for Handed<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Handed { by, part, whole } = self;
+        writeln!(formatter, "{}: {} gives out {part}, which {whole} holds", by.at, by.name)
+    }
 }
 
 impl<'doc> Graph<'doc> {
@@ -35,33 +83,42 @@ impl<'doc> Graph<'doc> {
             kinded.filter_map(|(scope, item)| Some((scope.path(item.id)?, item.inner.item_kind()))).collect();
         let stated: Vec<Stated<'_>> = items().map(|(scope, item)| Stated::of(&scope, item)).collect();
         let has = stated.iter().flat_map(|each| each.has.iter().copied()).collect();
-        let held = stated.iter().flat_map(|each| each.holds.iter().copied());
-        let typed = |part: &[String]| part.len() == 1 || nodes.get(part).is_some_and(|kind| *kind != ItemKind::Trait);
-        let holds = held.filter(|[_, part]| typed(part)).collect();
+        let holds = stated.iter().flat_map(|each| each.holds.iter().copied()).collect();
         let mut signatures: Vec<Signature<'_>> = stated.into_iter().flat_map(|each| each.signatures).collect();
         signatures.sort_unstable();
         Graph { nodes, signatures, has, holds }
     }
 
     #[must_use]
-    pub fn getters(&self) -> BTreeSet<String> {
-        self.signatures.iter().flat_map(|signature| signature.gives(&self.holds)).collect()
+    pub fn getters(&self) -> BTreeSet<Handed<'_>> {
+        let taken = self.signatures.iter().flat_map(|by| by.taken.iter().map(move |whole| (by, *whole)));
+        let held = taken.flat_map(|(by, whole)| {
+            let parts = self.holds.range([whole, Named(&[])]..).take_while(move |[own, _]| *own == whole);
+            parts.map(move |[_, part]| (by, whole, *part))
+        });
+        let given = held.flat_map(|(by, whole, own)| {
+            let parts = by.given.iter().filter(move |part| **part != whole);
+            parts.filter_map(move |part| part.matching(own)).map(move |part| Handed { by, part, whole })
+        });
+        given.collect()
     }
 
     #[must_use]
     pub fn shown(&self, who: Option<&str>) -> String {
-        let joined =
-            self.signatures.iter().flat_map(|signature| signature.joins().map(move |[a, b]| (a, b, signature)));
-        let arrows: DiGraphMap<&[String], &Signature<'doc>> =
+        let joined = self.signatures.iter().flat_map(|by| {
+            let pairs = by.from.iter().flat_map(|from| by.output.iter().map(move |output| (*from, *output)));
+            pairs.filter(|(from, output)| from != output).map(|(from, output)| (from, output, by.name))
+        });
+        let arrows: DiGraphMap<Named<'doc>, &str> =
             joined.filter(|(a, b, _)| self.nodes.contains_key(a) && self.nodes.contains_key(b)).collect();
         let traits = self.nodes.values().filter(|kind| **kind == ItemKind::Trait).count();
-        let unborne = self.signatures.iter().filter_map(Signature::unborne).count();
+        let unborne = self.signatures.iter().filter(|by| by.owners.is_empty()).count();
         let cycle = Graph::largest(&arrows);
         let without: BTreeSet<_> = cycle
             .iter()
             .map(|node| {
                 let mut rest = arrows.clone();
-                rest.remove_node(node);
+                rest.remove_node(*node);
                 (Graph::largest(&rest).len(), *node)
             })
             .collect();
@@ -76,17 +133,15 @@ impl<'doc> Graph<'doc> {
             format!("impls whose bearer is not a named type: {unborne} signatures\n"),
             format!("largest cycle {}\n", cycle.len()),
         ];
-        let held =
-            without.iter().take(Graph::SHOWN).map(|(left, name)| format!("  {left} without {}\n", name.join("::")));
-        let asked = |name: &[String]| who.is_some_and(|last| name.last().is_some_and(|own| own == last));
+        let held = without.iter().take(Graph::SHOWN).map(|(left, name)| format!("  {left} without {name}\n"));
+        let asked = |name: &Named<'_>| who.is_some_and(|last| name.0.last().is_some_and(|own| own == last));
         let leaving = arrows.all_edges().filter(|(a, _, _)| asked(a));
-        let left = leaving.map(|(a, b, by)| format!("{} --{by}--> {}\n", a.join("::"), b.join("::")));
-        let worn =
-            self.has.iter().filter(|[a, _]| asked(a)).map(|[a, b]| format!("{} has {}\n", a.join("::"), b.join("::")));
+        let left = leaving.map(|(a, b, by)| format!("{a} --{by}--> {b}\n"));
+        let worn = self.has.iter().filter(|[a, _]| asked(a)).map(|[a, b]| format!("{a} has {b}\n"));
         counted.into_iter().chain(held).chain(left).chain(worn).collect()
     }
 
-    fn largest<'arrows>(arrows: &DiGraphMap<&'arrows [String], &'arrows Signature<'doc>>) -> Vec<&'arrows [String]> {
+    fn largest<'arrows>(arrows: &DiGraphMap<Named<'arrows>, &str>) -> Vec<Named<'arrows>> {
         tarjan_scc(arrows).into_iter().max_by_key(Vec::len).unwrap_or_default()
     }
 }
@@ -98,25 +153,20 @@ impl<'doc> Stated<'doc> {
                 let me: BTreeSet<_> = scope.path(item.id).into_iter().collect();
                 let above = scope.bounds(&declared.bounds, 0);
                 let has = me.iter().flat_map(|own| above.iter().map(move |each| [*own, *each])).collect();
-                Stated {
-                    signatures: scope.within(&declared.items, &declared.generics, me.clone()).signatures(&me),
-                    has,
-                    holds: Vec::new(),
-                }
+                let signatures = scope.named(item.id, &declared.generics).within(&declared.items).signatures(&me);
+                Stated { signatures, has, holds: Vec::new() }
             }
             ItemEnum::Struct(Struct { generics, .. }) | ItemEnum::Enum(Enum { generics, .. }) => {
-                let me: BTreeSet<_> = scope.path(item.id).into_iter().collect();
-                let parts = scope.within(&[], generics, me.clone()).parts(item);
-                let holds = me.iter().flat_map(|own| parts.iter().map(move |part| [*own, *part])).collect();
-                Stated { holds, ..Stated::default() }
+                let parts = scope.named(item.id, generics).parts(item);
+                let holds = scope.path(item.id).into_iter().flat_map(|own| parts.iter().map(move |part| [own, *part]));
+                Stated { holds: holds.collect(), ..Stated::default() }
             }
             ItemEnum::Impl(written) if !written.is_synthetic && written.blanket_impl.is_none() => {
-                let me = scope.within(&written.items, &written.generics, BTreeSet::new()).names(&written.for_, 0);
-                let bearer = scope.bearer(&written.for_).map_or_else(|| me.clone(), |own| BTreeSet::from([own]));
+                let inside = scope.written(&written.for_, &written.generics).within(&written.items);
+                let bearer = inside.owners(&written.for_);
                 let worn = written.trait_.as_ref().and_then(|path| scope.path(path.id));
                 let has = bearer.iter().filter_map(|own| worn.map(|each| [*own, each])).collect();
-                let signatures = scope.within(&written.items, &written.generics, me).signatures(&bearer);
-                Stated { signatures, has, holds: Vec::new() }
+                Stated { signatures: inside.signatures(&bearer), has, holds: Vec::new() }
             }
             _ => Stated::default(),
         }

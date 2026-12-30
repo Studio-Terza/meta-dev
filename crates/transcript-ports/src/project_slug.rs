@@ -1,4 +1,4 @@
-use std::ffi::OsStr;
+use std::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectSlug(String);
@@ -16,8 +16,8 @@ impl ProjectSlug {
     }
 }
 
-impl AsRef<OsStr> for ProjectSlug {
-    fn as_ref(&self) -> &OsStr {
-        OsStr::new(&self.0)
+impl fmt::Display for ProjectSlug {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
     }
 }

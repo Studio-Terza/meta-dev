@@ -34,13 +34,6 @@ impl Setting {
             Setting::Expressed(..) => None,
         }
     }
-
-    pub fn expressed(&self, wanted: Expressed) -> Option<&Expr> {
-        match self {
-            Setting::Expressed(named, expression) => (*named == wanted).then_some(expression.as_ref()),
-            Setting::Checked => None,
-        }
-    }
 }
 
 impl Parse for Setting {

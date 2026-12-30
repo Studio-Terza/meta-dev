@@ -1,4 +1,3 @@
-use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
 
 use super::classified::Classified;
@@ -7,7 +6,7 @@ use super::said::{Block, Said};
 use super::stamp::Stamp;
 use super::user::Wording;
 use super::voice::{Listener, Source};
-use crate::{Ignored, Line, Skipped};
+use crate::{Line, Skipped};
 
 #[derive(Debug, serde::Deserialize)]
 struct Attaching<Read> {
@@ -16,8 +15,8 @@ struct Attaching<Read> {
 
 #[derive(Debug, serde::Deserialize)]
 struct Hooked {
-    #[serde(rename = "hookEvent")]
-    event: Option<Lenient<Event>>,
+    #[serde(default, rename = "hookEvent", deserialize_with = "Lenient::known")]
+    event: Option<Event>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -80,8 +79,7 @@ impl Attached {
     pub fn read(line: &str) -> Result<Attached, JsonFailure> {
         let Attaching { attachment } = Json::read(line)?;
         let hooked: Attaching<Hooked> = Json::read(line)?;
-        let event = hooked.attachment.event.and_then(|read| read.ignoring(Ignored::NotKnown));
-        Ok(Attached { stamp: Json::read(line)?, attachment, event })
+        Ok(Attached { stamp: Json::read(line)?, attachment, event: hooked.attachment.event })
     }
 
     pub fn closing(&self) -> Closing {

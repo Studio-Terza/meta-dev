@@ -8,8 +8,8 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 $ graph tests/.sample
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -17,19 +17,29 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Hub
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -66,19 +76,61 @@ sample::Hub has sample::Make
 sample::Hub has sample::Promised
 sample::Hub has sample::Sub
 sample::Hub has sample::Super
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+$ graph tests/.sample Kin
+Some(1)
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
+largest cycle 8
+  1 without sample::Hub
+  7 without sample::Argued
+  7 without sample::Dynamic
+  7 without sample::Given
+  7 without sample::Paired
+  7 without sample::Plain
+sample::Kin --kin--> sample::Limited
+sample::Kin --near--> sample::Choice
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Lent
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -91,19 +143,29 @@ sample::Lent --theirs--> sample::Make
 sample::Lent --worn--> sample::Choice
 sample::Lent has sample::Make
 sample::Lent has sample::Worn
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Listed
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -111,19 +173,29 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Make
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -132,19 +204,29 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Make --make--> sample::Promised
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Pair
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -152,22 +234,33 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
+sample::Pair --argued--> sample::Listed
 sample::Pair --held--> sample::Outer
 sample::Pair --worn--> sample::Choice
 sample::Pair has sample::Worn
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
 $ graph tests/.sample Sub
 Some(1)
-types 25 traits 14 signatures 45 has 13 joined pairs 49
-impls whose bearer is not a named type: 1 signatures
+types 29 traits 15 signatures 65 has 15 joined pairs 54
+impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
   7 without sample::Argued
@@ -177,12 +270,22 @@ largest cycle 8
   7 without sample::Plain
 sample::Sub --above--> sample::Choice
 sample::Sub has sample::Super
-crates/graph/tests/.sample/sample.rs:121: sample::Pair::held gives out Value, which it holds
-crates/graph/tests/.sample/sample.rs:161: sample::Keeper::borrowed gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:164: sample::Keeper::owned gives out sample::Near, which it holds
-crates/graph/tests/.sample/sample.rs:167: sample::Keeper::looked gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:170: sample::Keeper::every gives out sample::Listed, which it holds
-crates/graph/tests/.sample/sample.rs:173: sample::Keeper::kept gives out Kept, which it holds
-crates/graph/tests/.sample/sample.rs:176: sample::Keeper::moved gives out sample::Pair, which it holds
-crates/graph/tests/.sample/sample.rs:201: sample::Chosen::make gives out sample::Hub, which it holds
-crates/graph/tests/.sample/sample.rs:206: sample::Chosen::lent gives out sample::Lent, which it holds
+crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
+crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
+crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
+crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
+crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
+crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds

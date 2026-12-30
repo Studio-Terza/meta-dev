@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use console_ports::Shown;
+use grammar::shell::{Act, Reach, Unreadable};
 use invariants::Ignoring;
 use json_ports::{Encode, Json};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
@@ -22,6 +23,12 @@ pub struct Reason(String);
 #[derive(Clone, Copy, Debug)]
 pub struct Encoded;
 
+impl ShellLine {
+    pub fn acts(&self, reach: Reach) -> Result<Vec<Act>, Unreadable> {
+        Act::read(&self.0, reach)
+    }
+}
+
 impl Reason {
     pub fn of(failure: &impl Error) -> Reason {
         Reason(failure.to_string())
@@ -30,7 +37,7 @@ impl Reason {
 
 impl Encoded {
     pub fn told<'value, E: Encode + 'value>(told: &Shown, values: impl IntoIterator<Item = &'value E>) -> Shown {
-        Shown::said(format!("{}\n{}", told.read(), Encoded::lines(values).read()))
+        Shown::said(format!("{told}\n{}", Encoded::lines(values)))
     }
 
     pub fn lines<'value, E: Encode + 'value>(values: impl IntoIterator<Item = &'value E>) -> Shown {

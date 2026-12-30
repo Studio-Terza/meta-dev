@@ -9,7 +9,6 @@ mod fed;
 mod instant;
 mod kind;
 mod line;
-mod lossy_text;
 mod project_slug;
 mod read;
 mod read_failure;
@@ -53,10 +52,6 @@ invariants::ignored! {
     pub(crate) enum Ignored {
         Unparsed => "a line that does not parse as an entry is kept as an unreadable unrecognised line",
         NotKnown => "a body whose tag is not a known kind, or that does not read as its kind, is read as unrecognised",
-        Unstopped => "a tool use that does not read as a TaskStop naming a task stops no task",
         Oversized => "text pieces whose join passes u32::MAX bytes say nothing",
-        Unplaced => "an entry with no readable working directory ran in no known place",
-        Unspent => "a message with no readable id or usage is not a counted call",
-        Untargeted => "a tool input with no readable command or path names no target",
     }
 }

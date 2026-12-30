@@ -1,5 +1,3 @@
-use grammar::Grammar;
-
 use super::harnessed::Harnessed;
 use super::said::{Block, Hears};
 use super::stamp::Stamp;
@@ -28,7 +26,7 @@ impl Source {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
             Source::TaskNotification => {
-                TaskId::read(text.read()).map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended)
+                text.read::<TaskId>().map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended)
             }
             Source::Unclassified | Source::Coordinator | Source::Peer | Source::AutoContinuation => {
                 Line::Skipped(Skipped::from(stamp))
@@ -80,7 +78,7 @@ impl Listener {
 
 impl Hears for Listener {
     fn text(self, text: Body) -> Line {
-        match (self.origin, Harnessed::read(text.read())) {
+        match (self.origin, text.read::<Harnessed>()) {
             (Some(origin), _) => origin.spoke(self.stamp, text),
             (None, Some(Harnessed::HookFeedback)) => self.stamp.fed(text),
             (None, Some(Harnessed::PeerMessage | Harnessed::Continuation) | None) => {

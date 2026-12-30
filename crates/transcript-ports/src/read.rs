@@ -1,10 +1,8 @@
 mod boundary;
 
-use pipeline::Walk;
 use store_ports::{Prepared, Statement};
 
 use crate::ended::EndedRow;
-use crate::fed::Stops;
 use crate::{Authorship, Cursor, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +33,7 @@ impl Read {
 
     #[must_use]
     pub fn stops(self) -> Vec<Stop> {
-        Vec::from(Walk::stepped(Stops::default(), self.lines))
+        Stop::every(self.lines)
     }
 
     #[must_use]

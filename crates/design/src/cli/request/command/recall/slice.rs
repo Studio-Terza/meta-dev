@@ -1,4 +1,4 @@
-use file_ports::Text;
+use file_ports::{Bytes, Text};
 use invariants::Ignoring;
 use transcript_ports::{Cursor, Instant, Read, Stop};
 
@@ -13,7 +13,7 @@ impl Log {
     const OFFSET: usize = 1;
 
     pub fn read(log: &Text) -> Log {
-        Log(Read::complete(log.read().as_bytes(), Cursor::default()).ignoring(Ignored::Unlogged))
+        Log(Read::complete(&Bytes::from(log), Cursor::default()).ignoring(Ignored::Unlogged))
     }
 
     pub fn held_out(self, after: &Instant) -> Vec<Stop> {

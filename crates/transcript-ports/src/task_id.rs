@@ -5,11 +5,12 @@ use json_derive::Foreign;
 use logos::Logos;
 use newtype::Checked;
 use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype};
+use store_derive::Column;
 
 use crate::blank::Blank;
 
 #[derive(
-    Newtype, Arbitrary, Display, CheckedDeserialize, Foreign, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
+    Newtype, Arbitrary, Column, Display, CheckedDeserialize, Foreign, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
 )]
 #[newtype(checked)]
 pub struct TaskId(String);

@@ -1,3 +1,4 @@
+use file_ports::{Bytes, Size};
 use json_derive::Ours;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -66,11 +67,11 @@ impl ReadTo {
     }
 
     #[must_use]
-    pub fn position(&self) -> u64 {
+    pub fn position(&self) -> Size {
         self.read_to.position()
     }
 
-    pub fn complete(&self, bytes: &[u8]) -> Result<Read, ReadFailure> {
+    pub fn complete(&self, bytes: &Bytes) -> Result<Read, ReadFailure> {
         Read::complete(bytes, self.read_to)
     }
 

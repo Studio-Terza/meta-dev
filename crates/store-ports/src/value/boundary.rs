@@ -30,12 +30,18 @@ pub trait Bind {
     fn text(text: String) -> Self::Bound;
 }
 
-pub trait IntoArgument {
-    fn into_argument(self) -> Argument;
-}
-
 pub trait FromValue: Sized {
-    fn from_value(value: Value) -> Result<Self, ColumnFailure>;
+    fn null() -> Result<Self, ColumnFailure> {
+        Err(ColumnFailure::Absent)
+    }
+
+    fn integer(_integer: i64) -> Result<Self, ColumnFailure> {
+        Err(ColumnFailure::Mistyped)
+    }
+
+    fn text(_text: String) -> Result<Self, ColumnFailure> {
+        Err(ColumnFailure::Mistyped)
+    }
 }
 
 impl Argument {
@@ -49,49 +55,39 @@ impl Argument {
     }
 }
 
-impl IntoArgument for i64 {
-    fn into_argument(self) -> Argument {
-        Argument::Integer(self)
-    }
-}
-
-impl IntoArgument for String {
-    fn into_argument(self) -> Argument {
-        Argument::Text(self)
-    }
-}
-
-impl<Inner: IntoArgument> IntoArgument for Option<Inner> {
-    fn into_argument(self) -> Argument {
-        self.map_or(Argument::Null, IntoArgument::into_argument)
+impl Value {
+    pub(crate) fn read<Column: FromValue>(self) -> Result<Column, ColumnFailure> {
+        match self {
+            Value::Null => Column::null(),
+            Value::Integer(integer) => Column::integer(integer),
+            Value::Text(text) => Column::text(text),
+            Value::Real(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
+        }
     }
 }
 
 impl FromValue for i64 {
-    fn from_value(value: Value) -> Result<i64, ColumnFailure> {
-        match value {
-            Value::Integer(integer) => Ok(integer),
-            Value::Null => Err(ColumnFailure::Absent),
-            Value::Real(_) | Value::Text(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
-        }
-    }
-}
-
-impl<Inner: FromValue> FromValue for Option<Inner> {
-    fn from_value(value: Value) -> Result<Option<Inner>, ColumnFailure> {
-        match value {
-            Value::Null => Ok(None),
-            Value::Integer(_) | Value::Real(_) | Value::Text(_) | Value::Blob(_) => Inner::from_value(value).map(Some),
-        }
+    fn integer(integer: i64) -> Result<i64, ColumnFailure> {
+        Ok(integer)
     }
 }
 
 impl FromValue for String {
-    fn from_value(value: Value) -> Result<String, ColumnFailure> {
-        match value {
-            Value::Text(text) => Ok(text),
-            Value::Null => Err(ColumnFailure::Absent),
-            Value::Integer(_) | Value::Real(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
-        }
+    fn text(text: String) -> Result<String, ColumnFailure> {
+        Ok(text)
+    }
+}
+
+impl<Inner: FromValue> FromValue for Option<Inner> {
+    fn null() -> Result<Option<Inner>, ColumnFailure> {
+        Ok(None)
+    }
+
+    fn integer(integer: i64) -> Result<Option<Inner>, ColumnFailure> {
+        Inner::integer(integer).map(Some)
+    }
+
+    fn text(text: String) -> Result<Option<Inner>, ColumnFailure> {
+        Inner::text(text).map(Some)
     }
 }

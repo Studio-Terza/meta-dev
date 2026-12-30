@@ -5,6 +5,8 @@ pub(crate) mod outcome;
 mod request;
 pub(crate) mod uttered;
 
+use std::fmt::Debug;
+
 use console_ports::{Argument, Environment, Heard, Shown};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
@@ -67,11 +69,11 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         arguments: impl Iterator<Item = Argument>,
     ) -> Uttered<Settled>
     where
-        C: Serve<Now> + Serve<Pause> + Real,
-        G: Serve<Call> + Serve<Fan> + Real,
-        T: Serve<Shown> + Real,
-        F: Files + Real,
-        O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>>> + Real,
+        C: Serve<Now> + Serve<Pause> + Real + Debug,
+        G: Serve<Call> + Serve<Fan> + Real + Debug,
+        T: Serve<Shown> + Real + Debug,
+        F: Files + Real + Debug,
+        O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>> + Debug> + Real,
     {
         let run = Run::root();
         let clock = run.port(agents.clock);

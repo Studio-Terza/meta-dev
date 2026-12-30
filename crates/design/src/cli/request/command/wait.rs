@@ -1,10 +1,8 @@
-use std::time::Duration;
-
 use console_ports::Shown;
 use file_ports::{Location, Size};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Answered, Asked, Edge, Ended, Refusal, Request, Say, State, Tail, Tailed};
+use machine::{Answerer, Edge, Ended, Exhausted, Refusal, Request, Say, State, Tail, Tailed};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
@@ -97,12 +95,8 @@ impl Edge<&Ground> for Waiting {
 impl Request for Starting {
     type Answer = Wall;
 
-    fn asked(&self, _: Wall) -> Vec<Asked> {
-        vec![]
-    }
-
-    fn heard(&self, _: &[Answered], now: Wall) -> Wall {
-        now
+    fn answer<A: Answerer>(&self, _: &A, now: &mut Wall) -> Result<Wall, Exhausted> {
+        Ok(*now)
     }
 }
 
@@ -169,12 +163,12 @@ impl Watch {
         match self.deadline.due(now) {
             Due::Passed => {
                 let waited = Waited { waited: Seconds::of(now.since(self.start)) };
-                let said = Shown::said(format!("{}\n", Encoded::lines([&waited]).read()));
+                let said = Shown::said(format!("{}\n", Encoded::lines([&waited])));
                 Watched::Passed(Ended::new(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
                 let left = self.deadline.left(now);
-                let seconds = Duration::from(left).as_secs().clamp(1, u64::from(Self::SLICE));
+                let seconds = left.seconds().clamp(1, u64::from(Self::SLICE));
                 let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
                 let tails = self.watcher.tails();
                 match Deadline::from(self.told).due(now) {
@@ -213,6 +207,6 @@ impl State for Pausing {
 
 impl Seconds {
     fn of(span: Elapsed) -> Seconds {
-        Seconds(Duration::from(span).as_secs())
+        Seconds(span.seconds())
     }
 }

@@ -3,10 +3,11 @@ use std::sync::{Arc, Mutex};
 
 use file_ports::{Absent, Files, Location, LockFailure};
 use newtype::{Checked, Guarded, Newtype};
-use newtype_derive::{Newtype, Spelled};
+use newtype_derive::Newtype;
+use store_derive::{Column, Spelled};
 use store_ports::{
-    Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, IntoArgument, Prepared,
-    StoreFailure, StoreLock, Value, Values, Write, Written,
+    Argument, Bind, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, StoreFailure,
+    StoreLock, Value, Values, Write, Written,
 };
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
@@ -15,16 +16,16 @@ const INSERT: &str = "INSERT INTO held (name, tally, slots, area, gate, spare) V
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 struct Sql(String);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Column, Clone, Debug, PartialEq, Eq)]
 struct Name(String);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Column, Clone, Copy, Debug, PartialEq, Eq)]
 struct Tally(i64);
 
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Newtype, Column, Clone, Copy, Debug, PartialEq, Eq)]
 struct Slots(std::num::NonZeroU32);
 
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Column, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked)]
 struct Area(String);
 
@@ -188,12 +189,12 @@ impl Held {
 
     fn arguments(&self) -> Vec<Argument> {
         vec![
-            Column::raw(&self.name).into_argument(),
-            Column::raw(&self.tally).into_argument(),
-            Column::raw(&self.slots).into_argument(),
-            Column::raw(&self.area).into_argument(),
-            Column::raw(&self.gate).into_argument(),
-            Column::raw(&self.spare).into_argument(),
+            self.name.argument(),
+            self.tally.argument(),
+            self.slots.argument(),
+            self.area.argument(),
+            self.gate.argument(),
+            self.spare.argument(),
         ]
     }
 }
@@ -282,6 +283,12 @@ fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason()
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+}
+
+#[test]
+fn a_column_that_may_be_null_reads_the_number_it_holds_or_nothing() {
+    let read = |stored: Value| Values::from(vec![stored]).taken::<Option<i64>>().map_err(|unread| unread.to_string());
+    assert_eq!([Value::Integer(7), Value::Null].map(read), [Ok(Some(7)), Ok(None)]);
 }
 
 #[test]

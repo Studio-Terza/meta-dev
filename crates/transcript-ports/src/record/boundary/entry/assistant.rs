@@ -1,4 +1,3 @@
-use invariants::Ignoring;
 use json_ports::{Json, JsonFailure, Lenient};
 use newtype::Newtype;
 
@@ -7,7 +6,7 @@ use super::closing::Closing;
 use super::said::{Block, Hears, Said, Spoken};
 use super::stamp::{Rooted, Stamp};
 use crate::step::{MessageId, ModelName, Step, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory};
-use crate::{Authorship, Body, Ignored, Line, Skipped, TaskId, Unrecognised};
+use crate::{Authorship, Body, Line, Skipped, TaskId, Unrecognised};
 
 #[derive(Clone, Copy, Debug)]
 struct Failed;
@@ -51,14 +50,21 @@ enum Using {
 #[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
 #[serde(tag = "name")]
 enum Stop {
-    TaskStop { id: Option<Lenient<ToolUseId>>, input: Stopping },
+    TaskStop {
+        #[serde(default, deserialize_with = "Lenient::known")]
+        id: Option<ToolUseId>,
+        input: Stopping,
+    },
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Call {
-    id: Option<Lenient<ToolUseId>>,
-    name: Option<Lenient<ToolName>>,
-    input: Option<Lenient<Targeted>>,
+    #[serde(default, deserialize_with = "Lenient::known")]
+    id: Option<ToolUseId>,
+    #[serde(default, deserialize_with = "Lenient::known")]
+    name: Option<ToolName>,
+    #[serde(default, deserialize_with = "Lenient::known")]
+    input: Option<Targeted>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -76,17 +82,9 @@ struct Stopping {
 struct Answered {
     #[serde(rename = "isApiErrorMessage")]
     delivery: Option<Delivery>,
-    cwd: Option<Lenient<WorkingDirectory>>,
-    message: Sent,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Sent {
-    id: Option<Lenient<MessageId>>,
-    model: Model,
-    usage: Option<Lenient<Usage>>,
-    content: Vec<Block<Written>>,
-    stop_reason: Option<Lenient<Reason>>,
+    #[serde(default, deserialize_with = "Lenient::known")]
+    cwd: Option<WorkingDirectory>,
+    message: Message,
 }
 
 #[derive(Clone, Copy, Debug, serde::Deserialize, PartialEq, Eq)]
@@ -98,12 +96,15 @@ enum Reason {
     Other,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize)]
 struct Message {
+    #[serde(default, deserialize_with = "Lenient::known")]
     id: Option<MessageId>,
     model: Model,
+    #[serde(default, deserialize_with = "Lenient::known")]
     usage: Option<Usage>,
     content: Vec<Block<Written>>,
+    #[serde(default, rename = "stop_reason", deserialize_with = "Lenient::known")]
     reason: Option<Reason>,
 }
 
@@ -126,9 +127,7 @@ struct Answer {
 impl Assistant {
     pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
         let Answered { delivery, cwd, message } = Json::read(line)?;
-        let place = cwd.and_then(|read| read.ignoring(Ignored::Unplaced));
-        let stamp = Json::read(line)?;
-        Ok(Assistant { stamp, delivery: delivery.unwrap_or_default(), place, message: Message::from(message) })
+        Ok(Assistant { stamp: Json::read(line)?, delivery: delivery.unwrap_or_default(), place: cwd, message })
     }
 
     pub fn steps(&self) -> Vec<Step> {
@@ -154,34 +153,17 @@ impl Assistant {
     }
 }
 
-impl From<Sent> for Message {
-    fn from(sent: Sent) -> Message {
-        let Sent { id, model, usage, content, stop_reason } = sent;
-        Message {
-            id: id.and_then(|read| read.ignoring(Ignored::Unspent)),
-            model,
-            usage: usage.and_then(|read| read.ignoring(Ignored::Unspent)),
-            content,
-            reason: stop_reason.and_then(|read| read.ignoring(Ignored::NotKnown)),
-        }
-    }
-}
-
 impl From<Using> for Used {
     fn from(using: Using) -> Used {
         match using {
             Using::Stopping(stop) => {
                 let name = ToolName::new(<&str>::from(&stop).to_owned());
                 let Stop::TaskStop { id, input } = stop;
-                let used = id.and_then(|read| read.ignoring(Ignored::NotKnown));
-                Used { stopped: Some(input.task_id), tool: used.map(|known| Tool::new(known, name, None)) }
+                Used { stopped: Some(input.task_id), tool: id.map(|known| Tool::new(known, name, None)) }
             }
             Using::Calling(Call { id, name, input }) => {
-                let used = id.and_then(|read| read.ignoring(Ignored::NotKnown));
-                let named = name.and_then(|read| read.ignoring(Ignored::NotKnown));
-                let target = input.and_then(|targeted| targeted.ignoring(Ignored::Untargeted));
-                let command = target.and_then(|targeted| targeted.command);
-                let tool = used.zip(named).map(|(known, called)| Tool::new(known, called, command));
+                let command = input.and_then(|targeted| targeted.command);
+                let tool = id.zip(name).map(|(known, called)| Tool::new(known, called, command));
                 Used { stopped: None, tool }
             }
         }

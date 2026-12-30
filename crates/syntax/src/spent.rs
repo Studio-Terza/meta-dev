@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::mem;
-use std::time::Duration;
 
 use json_derive::Ours;
 use json_ports::Json;
 use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
-use timer_ports::Wall;
+use timer_ports::{Elapsed, Wall};
 use variant_ports::Meaning;
 
 use crate::told::Told;
@@ -61,13 +60,13 @@ pub(crate) struct Timing {
 
 pipeline::measured! {
     #[derive(Debug)]
-    pub(crate) struct Spent(BTreeMap<Stage, Duration>);
+    pub(crate) struct Spent(BTreeMap<Stage, Elapsed>);
 }
 
 impl Timing {
-    fn of(stage: Stage, spent: Duration) -> Timing {
+    fn of(stage: Stage, spent: Elapsed) -> Timing {
         let said = Said::new(stage.meaning().to_owned());
-        Timing { stage, micros: Micros::new(spent.as_micros()), said }
+        Timing { stage, micros: Micros::new(spent.micros()), said }
     }
 }
 
@@ -75,7 +74,7 @@ impl Spent {
     pub(crate) fn timed<Made>(&mut self, stage: Stage, work: impl FnOnce() -> Made) -> Made {
         let start = Wall::now();
         let made = work();
-        let spent = Spent(BTreeMap::from([(stage, Duration::from(Wall::now().since(start)))]));
+        let spent = Spent(BTreeMap::from([(stage, Wall::now().since(start))]));
         *self = mem::take(self).joined(spent);
         made
     }

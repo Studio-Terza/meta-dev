@@ -30,6 +30,12 @@ impl Locked {
     }
 }
 
+impl PartialEq<Location> for Locked {
+    fn eq(&self, path: &Location) -> bool {
+        self.path == *path
+    }
+}
+
 impl From<TryLockError> for LockFailure {
     fn from(refused: TryLockError) -> LockFailure {
         match refused {

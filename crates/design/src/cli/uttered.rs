@@ -37,13 +37,13 @@ impl Uttered<Said> {
 impl Uttered<Settled> {
     #[must_use]
     pub fn answered(self) -> Answer {
-        Answer::reported(self.ended).showing(self.shown.read())
+        Answer::reported(self.ended).showing(self.shown)
     }
 }
 
 impl<State> fmt::Display for Uttered<State> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let ended = self.ended.as_ref().map_err(ToString::to_string);
-        write!(formatter, "{}{ended:?}", self.shown.read())
+        write!(formatter, "{}{ended:?}", self.shown)
     }
 }

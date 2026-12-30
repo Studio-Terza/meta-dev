@@ -225,10 +225,10 @@ impl Input {
         let files = self.placed();
         let root = Location::from(PLACE);
         let run = Input::run(&files, &root);
-        let explained = run.err.read().escape_ascii().to_string();
+        let explained = run.err.to_string();
         Passed::all([
             Passed::equal(&run, &Input::run(&files, &root)),
-            Passed::equal(&(run.err.read().is_empty(), &explained), &(run.verdict == Verdict::Clean, &explained)),
+            Passed::equal(&(explained.is_empty(), &explained), &(run.verdict == Verdict::Clean, &explained)),
         ])
     }
 }

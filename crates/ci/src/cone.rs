@@ -2,23 +2,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::ffi::OsStr;
 use std::fmt;
-use std::process::ExitCode;
 
-use console_ports::{Answer, Argument};
+use console_ports::{Answer, Argument, Code};
 use file_ports::{Location, Part};
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use grammar::Grammar;
-use grammar::lines::{Fields, Lines};
+use grammar::lines::Lines;
 use json_derive::{Foreign, Ours};
 use json_ports::Json;
 use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
-use newtype::{Guarded, Newtype, Wrapping};
+use newtype::{Guarded, Newtype};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
-use crate::named::{Row, Word};
+use crate::named::Row;
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -34,7 +33,7 @@ pub(crate) struct Cone {
 
 impl From<&Argument> for Crate {
     fn from(argument: &Argument) -> Crate {
-        Crate(Word::from(argument).inner().clone())
+        Crate(argument.to_string())
     }
 }
 
@@ -142,8 +141,8 @@ struct Walking<Walked: Ord> {
     edges: BTreeMap<Walked, BTreeSet<Walked>>,
 }
 
-#[derive(Newtype, Clone, Copy, Debug)]
-struct Depth(usize);
+#[derive(Clone, Copy, Debug)]
+struct Reach;
 
 impl State for Cone {
     type Next = Step<Writing, Result<Answer, Failure>>;
@@ -163,7 +162,7 @@ impl Cone {
         let ConeAsks { base, head, changed } = read;
         let (before, metadata, numstat) = (base?, head?, changed?);
         let reached = metadata.reached(before, &numstat);
-        let answer = Answer::new(ExitCode::SUCCESS).showing(reached.annotation()?);
+        let answer = Answer::new(Code::Passed).showing(reached.annotation()?);
         Ok(Writing::answering(answer).appending(self.output.append(&Cone::outputs(&reached)?)?))
     }
 
@@ -200,7 +199,7 @@ impl Grammar for Numstat {
     type Unread = Failure;
 
     fn parsed(text: &str) -> Result<Numstat, Failure> {
-        let paths = Lines::from(text).into_iter().map(|line| match Fields::from(line.as_str()).as_ref() {
+        let paths = Lines::of(text).into_iter().map(|line| match Lines::fields(&line).as_slice() {
             [_, _, path] => Ok(Location::from(path.as_str())),
             _ => Err(Failure::Numstat(Row::new(line))),
         });
@@ -294,7 +293,7 @@ impl Metadata {
             self.packages.iter().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
         paths
             .iter()
-            .map(|path| self.workspace_root.join(path))
+            .map(|path| self.workspace_root.join(path.clone()))
             .filter_map(|path| {
                 let owner = homes
                     .iter()
@@ -336,15 +335,15 @@ impl Metadata {
 
 impl<Walked: Clone + Ord> Walking<Walked> {
     fn reached(start: BTreeSet<Walked>, edges: BTreeMap<Walked, BTreeSet<Walked>>) -> BTreeSet<Walked> {
-        let levels: Vec<Depth> = (0..edges.len()).map(Depth).collect();
+        let levels = vec![Reach; edges.len()];
         Walk::stepped(Walking { seen: start.clone(), next: start, edges }, levels).seen
     }
 }
 
 impl<Walked: Clone + Ord> Stepping for Walking<Walked> {
-    type Item = Depth;
+    type Item = Reach;
 
-    fn stepped(mut self, _depth: Depth) -> Walking<Walked> {
+    fn stepped(mut self, _once: Reach) -> Walking<Walked> {
         let next: BTreeSet<Walked> = self.next.iter().filter_map(|item| self.edges.remove(item)).flatten().collect();
         let seen = self.seen.joined(next.clone());
         Walking { seen, next, edges: self.edges }

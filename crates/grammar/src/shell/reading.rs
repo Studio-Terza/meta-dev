@@ -211,8 +211,7 @@ impl<'text> Waiting<'text> {
             }
             Waiting::Fed(feeds, owner) => {
                 let read = feeds.read.into_iter().enumerate();
-                let fed =
-                    read.map(|(at, simple)| if at == owner { simple.scripted(&enclosed.scripts) } else { simple });
+                let fed = read.map(|(at, simple)| if at == owner { simple.enclosing(&enclosed) } else { simple });
                 Frame::Feeding(Feeds { read: fed.collect(), ..feeds })
             }
         }
@@ -408,7 +407,7 @@ impl Words {
         lexer.bump(enclosed.length);
         let text = lexer.source().get(opened..start + enclosed.length).unwrap_or_default();
         let parted = self.part(text, Quoting::Plain, Expanding::Expanded, Some(Part::Opaque));
-        Words { simple: parted.simple.scripted(&enclosed.scripts), ..parted }
+        Words { simple: parted.simple.enclosing(enclosed), ..parted }
     }
 
     fn part(self, text: &str, quoting: Quoting, expanding: Expanding, part: Option<Part>) -> Words {
@@ -460,11 +459,10 @@ impl Words {
         let Words { read, simple, word, redirect, pending, reach } = self;
         let unaimed = redirect.map(|_pending| Unreadable { span: Words::UNAIMED.to_owned() });
         unaimed.map_or(Ok(()), Err)?;
-        let keyword = simple.keyword().map(str::to_owned);
-        let unkeyed = match (reach, keyword) {
+        let unkeyed = match (reach, simple.keyed()) {
             (_, None) => Ok(simple),
             (Reach::Compound, Some(_keyword)) => Ok(simple.unkeyed()),
-            (Reach::Plain, Some(span)) => Err(Unreadable { span }),
+            (Reach::Plain, Some(keyword)) => Err(keyword),
         }?;
         let kept = read.into_iter().chain([unkeyed]).collect();
         Ok(Words { read: kept, simple: Simple::default(), word, redirect: None, pending, reach })
@@ -547,13 +545,13 @@ impl<'text> Frontier for Scanning<'text, '_> {
 }
 
 impl Scan<'_> {
-    fn ends(&self, awaited: &Pending) -> Option<&str> {
+    fn ends(self, awaited: &Pending) -> Option<Self> {
         let line = match (self.seen, awaited.strip) {
             (Seen::Nothing, Strip::Tabs | Strip::Kept) | (Seen::Tabs, Strip::Tabs) => Some(""),
             (Seen::Text(text), Strip::Tabs | Strip::Kept) | (Seen::Indented(text), Strip::Tabs) => Some(text),
             (Seen::Tabs | Seen::Indented(_), Strip::Kept) => None,
         };
-        line.filter(|read| *read == awaited.delimiter)
+        (line == Some(awaited.delimiter.as_str())).then_some(self)
     }
 }
 
@@ -594,16 +592,17 @@ impl<'text> Data<'text> {
 }
 
 impl Simple {
-    fn scripted(self, scripts: &[Commands]) -> Simple {
-        Simple { scripts: self.scripts.into_iter().chain(scripts.iter().cloned()).collect(), ..self }
+    fn enclosing(self, enclosed: &Enclosed) -> Simple {
+        Simple { scripts: self.scripts.into_iter().chain(enclosed.scripts.iter().cloned()).collect(), ..self }
     }
 
-    fn keyword(&self) -> Option<&str> {
-        self.words.iter().find(|word| Spelling::of(&word.text) != Some(Spelling::Assignment))?.keyword()
+    fn keyed(&self) -> Option<Unreadable> {
+        let first = self.words.iter().find(|word| Spelling::of(&word.text) != Some(Spelling::Assignment))?;
+        first.keyword().map(|_keyword| Unreadable { span: first.text.clone() })
     }
 
     fn unkeyed(self) -> Simple {
-        let listing = self.keyword().and_then(Listing::of);
+        let listing = self.keyed().and_then(|keyword| Listing::of(&keyword.span));
         let words = match listing {
             Some(Listing::Listed) => Vec::new(),
             None => self.words.into_iter().skip_while(|word| word.keyword().is_some()).collect(),
@@ -621,9 +620,9 @@ impl Simple {
 }
 
 impl Word {
-    fn keyword(&self) -> Option<&str> {
-        let plain = self.quoting == Quoting::Plain && Spelling::of(&self.text) == Some(Spelling::Keyword);
-        plain.then_some(self.text.as_str())
+    fn keyword(&self) -> Option<Spelling> {
+        let spelling = Spelling::of(&self.text).filter(|spelling| *spelling == Spelling::Keyword);
+        spelling.filter(|_keyword| self.quoting == Quoting::Plain)
     }
 
     fn extended(self, text: &str, quoting: Quoting, expanding: Expanding, part: Option<Part>) -> Word {

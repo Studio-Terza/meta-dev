@@ -6,9 +6,8 @@ use file_ports::{Kind, Location, Root, Text};
 use gh_ports::{HeadName, PullNumber, PullState, Workflow};
 use invariants::Ignoring;
 use json_derive::Ours;
-use machine::{Absent, Edge, Keyed, Patch, Read, Refusal, Stat, Written};
+use machine::{Absent, Edge, Enters, Keyed, Patch, Read, Refusal, Stat, Written};
 use machine_derive::{Edge, Keyed, Patch};
-use newtype::Wrapping;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use pipeline::{Frontier, Stepping, Walk, Walked};
 use reconcile::Step;
@@ -235,7 +234,7 @@ pub(crate) enum Awaiting {
 impl Queue {
     pub fn heard(read: Result<Text, Refusal>) -> Result<Queue, Failure> {
         let text = read.ignoring(Ignored::Unqueued);
-        text.map_or(Ok(Queue::default()), |queued| Toml::read(queued.read()).map_err(Failure::Unparsed))
+        text.map_or(Ok(Queue::default()), |queued| queued.decoded::<Toml, Queue>().map_err(Failure::Unparsed))
     }
 
     pub fn escalation(at: Option<Target>, cause: Cause, from: &Location) -> QueuePatch {
@@ -528,9 +527,39 @@ impl From<&Awaited> for Detail {
     }
 }
 
-impl From<&Watched> for PullNumber {
-    fn from(watched: &Watched) -> PullNumber {
-        watched.0
+impl Enters<Queue> for Awaited {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(Detail::from(&self), self)
+    }
+}
+
+impl Enters<Queue> for Watched {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(self.0, self)
+    }
+}
+
+impl Enters<Queue> for Escalated {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(Scope::from(&self), self)
+    }
+}
+
+impl Enters<Queue> for Kept {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(self.path.clone(), self)
+    }
+}
+
+impl Enters<Queue> for Ruling {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(Asked::from(&self), self)
+    }
+}
+
+impl Enters<Queue> for Uninstalled {
+    fn entered(self, queue: Queue) -> Queue {
+        queue.placed(self.merged, self)
     }
 }
 
@@ -554,27 +583,15 @@ impl From<&Escalated> for Scope {
     }
 }
 
-impl From<&Kept> for Location {
-    fn from(kept: &Kept) -> Location {
-        kept.path.clone()
-    }
-}
-
 impl From<&Ruling> for Asked {
     fn from(ruling: &Ruling) -> Asked {
         Asked { asked: ruling.asked.clone(), ruled: ruling.ruled.clone() }
     }
 }
 
-impl From<&Uninstalled> for PullNumber {
-    fn from(uninstalled: &Uninstalled) -> PullNumber {
-        uninstalled.merged
-    }
-}
-
 impl Scope {
     fn landed(listed: &Listed) -> [Scope; 2] {
-        let branch = BranchName(listed.branch.inner().clone());
+        let branch = BranchName(listed.branch.to_string());
         [Scope::Target(Target::Pull(listed.number)), Scope::Target(Target::Branch(branch))]
     }
 }

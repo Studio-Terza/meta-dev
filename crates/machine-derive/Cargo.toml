@@ -22,6 +22,7 @@ json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
+pipeline = { path = "../pipeline" }
 serde.workspace = true
 timer-ports = { path = "../timer-ports" }
 

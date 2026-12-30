@@ -2,48 +2,78 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::process::{Command, ExitCode};
-use std::slice::Iter;
 use std::time::Duration;
 
 use console_ports::{Process, Shown};
-use dispatch_ports::{Call, Complained, Printed, Ran, SystemShell};
-use file_ports::{Bytes, Kind, Location, Root, Size, Text};
+use dispatch_ports::{Call, Ran, SystemShell};
+use file_ports::{Bytes, Disk, Kind, Location, Root, Size, Text};
 use machine::{
-    Absent, Answered, Answerer, Append, Asked, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch,
-    FileOf, Hearing, Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Refusal, Request, Say, Spawn, Stat,
-    State, Tail, Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
+    Absent, Answered, Answerer, Append, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
+    Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawn, Stat, State,
+    Statement, Tail, Tailed, Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
 };
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
-use store_ports::{Argument, Prepared, Value};
+use port_derive::Op;
+use store_ports::{Argument, Batch, Execute, Prepared, StoreFailure, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
+const READS: &str = "SELECT task FROM overruns";
 const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
 #[derive(Debug, serde::Deserialize)]
 struct Answers {
     read: Vec<Answered>,
     missing: Vec<Answered>,
+    refused: Vec<Answered>,
     tailed: Vec<Answered>,
     listed: Vec<Answered>,
     kinded: Vec<Answered>,
+    kinds: Vec<Answered>,
     written: Vec<Answered>,
     after: Vec<Answered>,
+    mixed: Vec<Answered>,
+    paused: Vec<Answered>,
+    said: Vec<Answered>,
+    rows: Vec<Answered>,
+    emptied: Vec<Answered>,
     committed: Vec<Answered>,
     gathered: Vec<Answered>,
     spanned: Vec<Answered>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Asked {
+    Ran(Vec<Call>),
+    Paused(Pause),
+    Said(Shown),
+    Read(Location),
+    ReadFrom(Location, Size),
+    Tailed(Location, Size, Timeout),
+    Statted(Location),
+    Listed(Location),
+    Made(Location),
+    Wrote(Location, Text),
+    Appended(Location, Text),
+    Locked(Location),
+    Unlocked(Location),
+    Fetched(Statement),
+    Committed(Vec<Statement>),
+}
+
 #[derive(Debug)]
-struct Recorder<'answers> {
-    answers: RefCell<Iter<'answers, Vec<Answered>>>,
+struct Recorder {
+    answers: Recordings,
     asked: RefCell<Vec<Asked>>,
 }
+
+#[derive(Debug, Op)]
+struct Asking;
 
 #[derive(Debug)]
 struct Single(Read);
@@ -94,16 +124,111 @@ impl Answers {
     }
 }
 
-impl Recorder<'_> {
-    fn of(answers: &[Vec<Answered>]) -> Recorder<'_> {
-        Recorder { answers: RefCell::new(answers.iter()), asked: RefCell::default() }
+impl Recorder {
+    fn of(answers: &[Answered]) -> Recorder {
+        Recorder { answers: Recordings::new(answers.to_vec()), asked: RefCell::default() }
+    }
+
+    fn noted(&self, asked: Asked) {
+        self.asked.borrow_mut().joining(vec![asked]);
+    }
+
+    fn heard<R: Request>(request: &R, answers: &[Answered]) -> Result<R::Answer, Failed> {
+        Ok(request.answer(&Recordings::new(answers.to_vec()), &mut Answers::at()?)?)
+    }
+
+    fn asking<R: Request>(request: &R, answers: &[Answered]) -> Result<Vec<Asked>, Failed> {
+        let recorder = Recorder::of(answers);
+        let _answered = request.answer(&recorder, &mut Answers::at()?)?;
+        Ok(recorder.asked.into_inner())
     }
 }
 
-impl Answerer for Recorder<'_> {
-    fn answered(&self, asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
-        self.asked.borrow_mut().joining(asked.to_vec());
-        self.answers.borrow_mut().next().cloned().ok_or(Exhausted)
+impl Answerer for Recorder {
+    fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted> {
+        self.noted(Asked::Ran(calls.clone()));
+        self.answers.ran(calls, now)
+    }
+
+    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
+        self.noted(Asked::Paused(pause));
+        self.answers.paused(pause, now)
+    }
+
+    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
+        self.noted(Asked::Said(line.clone()));
+        self.answers.said(line, now)
+    }
+
+    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.noted(Asked::Read(file.clone()));
+        self.answers.read(file)
+    }
+
+    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.noted(Asked::ReadFrom(file.clone(), from));
+        self.answers.read_from(file, from)
+    }
+
+    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
+        self.noted(Asked::Tailed(file.clone(), length, bound));
+        self.answers.tailed(file, length, bound)
+    }
+
+    fn kind(&self, file: &Location) -> Result<Kind, Exhausted> {
+        self.noted(Asked::Statted(file.clone()));
+        self.answers.kind(file)
+    }
+
+    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
+        self.noted(Asked::Listed(directory.clone()));
+        self.answers.listed(directory)
+    }
+
+    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(Asked::Made(directory.clone()));
+        self.answers.made(directory)
+    }
+
+    fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(Asked::Wrote(file.clone(), text.clone()));
+        self.answers.wrote(file, text)
+    }
+
+    fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(Asked::Appended(file.clone(), text.clone()));
+        self.answers.appended(file, text)
+    }
+
+    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(Asked::Locked(file.clone()));
+        self.answers.locked(file)
+    }
+
+    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.noted(Asked::Unlocked(file.clone()));
+        self.answers.unlocked(file)
+    }
+
+    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {
+        self.noted(Asked::Fetched(statement.clone()));
+        self.answers.fetched(statement)
+    }
+
+    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted> {
+        self.noted(Asked::Committed(statements.to_vec()));
+        self.answers.committed(statements)
+    }
+}
+
+impl Batch for Asking {
+    type Failure = StoreFailure;
+
+    type Done = store_ports::Written;
+
+    fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
+        let rows = statements.fetched(READS, Vec::new())?;
+        Ok(store_ports::Written::new(rows.len()))
     }
 }
 
@@ -111,7 +236,7 @@ impl Edge<Word> for Opened {
     type Next = Shut;
 
     fn take(self, _: Word) -> Shut {
-        Shut { turns: Turns::new(self.turns.inner().saturating_add(1)) }
+        Shut { turns: Turns(self.turns.0.saturating_add(1)) }
     }
 }
 
@@ -158,12 +283,8 @@ impl Keyed<Shut, Named> for Opening {
 impl Request for Single {
     type Answer = Result<Text, Refusal>;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        self.0.asked(now)
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Result<Text, Refusal> {
-        self.0.heard(answered, now)
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
+        self.0.answer(answers, now)
     }
 }
 
@@ -178,12 +299,8 @@ impl State for Single {
 impl Request for Reading {
     type Answer = Vec<Result<Text, Refusal>>;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        self.0.asked(now)
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Vec<Result<Text, Refusal>> {
-        self.0.heard(answered, now)
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
+        self.0.answer(answers, now)
     }
 }
 
@@ -198,12 +315,8 @@ impl State for Reading {
 impl Request for Resting {
     type Answer = Wall;
 
-    fn asked(&self, now: Wall) -> Vec<Asked> {
-        self.0.asked(now)
-    }
-
-    fn heard(&self, answered: &[Answered], now: Wall) -> Wall {
-        self.0.heard(answered, now)
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Wall, Exhausted> {
+        self.0.answer(answers, now)
     }
 }
 
@@ -231,24 +344,84 @@ fn a_crew_answers_each_thing_a_state_asks_from_the_port_it_is_asked_of() -> Resu
 }
 
 #[test]
-fn a_tape_s_clock_moves_on_by_the_time_each_answer_took() -> Result<ExitCode, Failed> {
+fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Result<ExitCode, Failed> {
     let at = Answers::at()?;
-    let three = Elapsed::from(Duration::from_secs(3));
-    let held = [vec![Answered::Waited(three)]];
-    let recorder = Recorder::of(&held);
-    let rested = Resting(Pause::new(3)).driven(Tape::new(at, &recorder));
+    let commit = Answers::written();
+    let Some(Asked::Committed(statements)) = Recorder::asking(&commit, &Answers::of()?.committed)?.into_iter().next()
+    else {
+        return Err("a commit asks the store to write its statements".into());
+    };
+    let [statement] = statements.try_into().map_err(|_statements| "a batch asks for one statement")?;
+    let absent = Location::from("/w/a.txt");
+    let run = Run::root();
+    let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
+    let (console, store) = (run.port(Process), run.port(Unstored));
+    let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+    let spawn = Spawn::new(Program::new("true".to_owned()), Vec::new(), Location::from(env!("CARGO_MANIFEST_DIR")));
+    let spawned = spawn.answer(&crew, &mut at.clone())?;
+    let unopened = || Refusal::said("cannot open the store: no store is open for this run");
     Passed::all([
-        Passed::equal(&rested, &Played::Out(at.after(three))),
+        Passed::equal(&spawned.map(|one| one.exit()), &Ok(Exit::Passed)),
+        Passed::equal(
+            &ReadFrom::new(absent.clone(), Size::new(0)).answer(&crew, &mut at.clone())?,
+            &Err(Refusal::Missing),
+        ),
+        Passed::equal(&List::new(Root::from(absent)).answer(&crew, &mut at.clone())?, &Err(Refusal::Missing)),
+        Passed::equal(&Fetch::new(statement).answer(&crew, &mut at.clone())?, &Err(unopened())),
+        Passed::equal(&commit.answer(&crew, &mut at.clone())?, &Err(unopened())),
+    ])
+}
+
+#[test]
+fn a_crew_unlocks_only_the_file_it_is_asked_to() -> Result<ExitCode, Failed> {
+    let scratch = tempfile::tempdir()?;
+    let [one, two] = ["one.lock", "two.lock"].map(|name| Lock::new(Location::from(scratch.path()).join(name)));
+    let run = Run::root();
+    let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
+    let (console, store) = (run.port(Process), run.port(Unstored));
+    let crew = Crew::new(&clock, &shell, &console, &Disk, &store);
+    let mut at = Answers::at()?;
+    let locked = [one.answer(&crew, &mut at)?, two.answer(&crew, &mut at)?];
+    let unlocked = one.unlock().answer(&crew, &mut at)?;
+    let again = [one.answer(&crew, &mut at)?, two.answer(&crew, &mut at)?];
+    Passed::all([
+        Passed::equal(&locked, &[Ok(Written), Ok(Written)]),
+        Passed::equal(&unlocked, &Ok(Written)),
+        Passed::equal(&again, &[Ok(Written), Err(Refusal::Taken)]),
+    ])
+}
+
+#[test]
+fn a_recorded_refusal_says_why_and_an_answer_to_something_else_is_no_answer() -> Result<ExitCode, Failed> {
+    let refused = Answers::of()?.refused;
+    let [read, _other] = Answers::reads();
+    let reads: Vec<Read> = refused.iter().map(|_answer| read.clone()).collect();
+    let torn = || Err(Refusal::said("torn"));
+    Passed::equal(
+        &Recorder::heard(&reads, &refused)?,
+        &vec![torn(), torn(), torn(), Err(Refusal::Taken), Err(Refusal::Unrecorded)],
+    )
+}
+
+#[test]
+fn a_tape_s_clock_moves_on_by_the_time_each_answer_took() -> Result<ExitCode, Failed> {
+    let answers = Answers::of()?;
+    let at = Answers::at()?;
+    let recorder = Recorder::of(&answers.paused);
+    let rested = Resting(Pause::new(3)).driven(Tape::new(at, &recorder));
+    let line = Say::new(Shown::said("a line"));
+    Passed::all([
+        Passed::equal(&rested, &Played::Out(at.after(Elapsed::from(Duration::from_secs(3))))),
         Passed::equal(&recorder.asked.into_inner(), &vec![Asked::Paused(Pause::new(3))]),
-        Passed::equal(&Say::new(Shown::said("a line")).asked(at), &vec![Asked::Said(Shown::said("a line"))]),
+        Passed::equal(&Recorder::asking(&line, &answers.said)?, &vec![Asked::Said(Shown::said("a line"))]),
     ])
 }
 
 #[test]
 fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<ExitCode, Failed> {
-    let at = Answers::at()?;
     let written = Answers::written();
-    let Some(Asked::Committed(statements)) = written.asked(at).into_iter().next() else {
+    let asked = Recorder::asking(&written, &Answers::of()?.committed)?;
+    let Some(Asked::Committed(statements)) = asked.into_iter().next() else {
         return Err("a commit asks the store to write its statements".into());
     };
     let [statement] = statements.try_into().map_err(|_statements| "a batch asks for one statement")?;
@@ -260,7 +433,7 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
     let asking = run.finish();
     Passed::all([
         Passed::equal(&fetched.map(|rows| rows.len()), &Err(unopened.clone())),
-        Passed::equal(&committed.map(|rows| *rows.inner()), &Err(unopened)),
+        Passed::equal(&committed, &Err(unopened)),
         Passed::equal(asking.to_string().as_str(), "machine::statement::Commit 1, machine::statement::Statement 1"),
     ])
 }
@@ -268,7 +441,6 @@ fn a_run_with_no_store_open_refuses_every_fetch_and_commit_with_why() -> Result<
 #[test]
 fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
     let file = Location::from("/w/a.txt");
     let text = Text::new("said plainly".to_owned());
     let read = Read::new(file.clone());
@@ -280,53 +452,59 @@ fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Res
     let lock = Lock::new(file.clone());
     let make = Make::new(file.clone());
     Passed::all([
-        Passed::equal(&stat.asked(at), &vec![Asked::Statted(file.clone())]),
-        Passed::equal(&list.asked(at), &vec![Asked::Listed(Root::from(file.clone()))]),
-        Passed::equal(&make.asked(at), &vec![Asked::Made(file.clone())]),
-        Passed::equal(&write.asked(at), &vec![Asked::Wrote(file.clone(), text.clone())]),
-        Passed::equal(&append.asked(at), &vec![Asked::Appended(file.clone(), text.clone())]),
-        Passed::equal(&lock.asked(at), &vec![Asked::Locked(file.clone())]),
-        Passed::equal(&lock.unlock().asked(at), &vec![Asked::Unlocked(file.clone())]),
-        Passed::equal(&read.asked(at), &vec![Asked::Read(file.clone())]),
-        Passed::equal(&read.heard(&answers.read, at), &Ok(text)),
-        Passed::equal(&read.heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&from.asked(at), &vec![Asked::ReadFrom(file.clone(), Size::new(2))]),
-        Passed::equal(&from.heard(&answers.read, at), &Ok(Bytes::new(b"said plainly".to_vec()))),
-        Passed::equal(&stat.heard(&answers.kinded, at), &Kind::Directory),
-        Passed::equal(&stat.heard(&answers.missing, at), &Kind::Missing),
+        Passed::equal(&Recorder::asking(&stat, &answers.kinded)?, &vec![Asked::Statted(file.clone())]),
+        Passed::equal(&Recorder::asking(&list, &answers.listed)?, &vec![Asked::Listed(file.clone())]),
+        Passed::equal(&Recorder::asking(&make, &answers.written)?, &vec![Asked::Made(file.clone())]),
+        Passed::equal(&Recorder::asking(&write, &answers.written)?, &vec![Asked::Wrote(file.clone(), text.clone())]),
         Passed::equal(
-            &list.heard(&answers.listed, at),
+            &Recorder::asking(&append, &answers.written)?,
+            &vec![Asked::Appended(file.clone(), text.clone())],
+        ),
+        Passed::equal(&Recorder::asking(&lock, &answers.written)?, &vec![Asked::Locked(file.clone())]),
+        Passed::equal(&Recorder::asking(&lock.unlock(), &answers.written)?, &vec![Asked::Unlocked(file.clone())]),
+        Passed::equal(&Recorder::asking(&read, &answers.read)?, &vec![Asked::Read(file.clone())]),
+        Passed::equal(&Recorder::heard(&read, &answers.read)?, &Ok(text)),
+        Passed::equal(&Recorder::heard(&read, &answers.missing)?, &Err(Refusal::Missing)),
+        Passed::equal(&Recorder::asking(&from, &answers.read)?, &vec![Asked::ReadFrom(file.clone(), Size::new(2))]),
+        Passed::equal(&Recorder::heard(&from, &answers.read)?, &Ok(Bytes::new(b"said plainly".to_vec()))),
+        Passed::equal(&Recorder::heard(&stat, &answers.kinded)?, &Kind::Directory),
+        Passed::equal(&Recorder::heard(&stat, &answers.missing)?, &Kind::Missing),
+        Passed::equal(
+            &Recorder::heard(&vec![stat.clone(), stat.clone(), stat.clone(), stat], &answers.kinds)?,
+            &vec![Kind::File, Kind::Directory, Kind::Link, Kind::Missing],
+        ),
+        Passed::equal(
+            &Recorder::heard(&list, &answers.listed)?,
             &Ok(vec![Location::from("/w/a.txt"), Location::from("/w/b.txt")]),
         ),
-        Passed::equal(&list.heard(&answers.missing, at), &Err(Refusal::Missing)),
-        Passed::equal(&make.heard(&answers.written, at), &Ok(Written)),
-        Passed::equal(&write.heard(&answers.written, at), &Ok(Written)),
+        Passed::equal(&Recorder::heard(&list, &answers.missing)?, &Err(Refusal::Missing)),
+        Passed::equal(&Recorder::heard(&make, &answers.written)?, &Ok(Written)),
+        Passed::equal(&Recorder::heard(&write, &answers.written)?, &Ok(Written)),
         Passed::equal(&write.to_string(), &"/w/a.txt".to_owned()),
-        Passed::equal(&append.heard(&answers.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Recorder::heard(&append, &answers.missing)?, &Err(Refusal::Missing)),
         Passed::equal(&append.to_string(), &"/w/a.txt".to_owned()),
-        Passed::equal(&lock.heard(&answers.written, at), &Ok(Written)),
+        Passed::equal(&Recorder::heard(&lock, &answers.written)?, &Ok(Written)),
         Passed::equal(&lock.unlock(), &Unlock::new(file)),
-        Passed::equal(&lock.unlock().heard(&answers.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Recorder::heard(&lock.unlock(), &answers.missing)?, &Err(Refusal::Missing)),
     ])
 }
 
 #[test]
 fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
     let argument = console_ports::Argument::new("/w/a.txt".into());
     let file = Location::from("/w/a.txt");
     let read: FileOf<Timeout> = FileOf::from(&argument);
     let written: FileOf<u32> = FileOf::from(file.clone());
     Passed::all([
-        Passed::equal(&read.clone().asked(at), &vec![Asked::Read(file.clone())]),
-        Passed::equal(&read.heard(&answers.spanned, at), &Ok(Timeout::new(3))),
+        Passed::equal(&Recorder::asking(&read.clone(), &answers.spanned)?, &vec![Asked::Read(file.clone())]),
+        Passed::equal(&Recorder::heard(&read, &answers.spanned)?, &Ok(Timeout::new(3))),
         Passed::equal(
-            &read.heard(&answers.missing, at),
+            &Recorder::heard(&read, &answers.missing)?,
             &Err(Unparsed::Refused { file: file.clone(), said: Refusal::Missing }),
         ),
         Passed::equal(
-            &read.heard(&answers.read, at),
+            &Recorder::heard(&read, &answers.read)?,
             &Err(Unparsed::Unread { file: file.clone(), said: json_ports::Unread }),
         ),
         Passed::equal(&written.to_string(), &"/w/a.txt".to_owned()),
@@ -338,16 +516,18 @@ fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode
 #[test]
 fn a_tail_hears_the_text_it_read_and_whether_the_file_has_been_quiet_past_a_limit() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
     let file = Location::from("/w/a.log");
     let tail = Tail::new(file.clone(), Size::new(8), Timeout::new(3));
-    let tailed = tail.heard(&answers.tailed, at)?;
+    let tailed = Recorder::heard(&tail, &answers.tailed)??;
     Passed::all([
-        Passed::equal(&tail.asked(at), &vec![Asked::Tailed(file, Size::new(8), Timeout::new(3))]),
+        Passed::equal(
+            &Recorder::asking(&tail, &answers.tailed)?,
+            &vec![Asked::Tailed(file, Size::new(8), Timeout::new(3))],
+        ),
         Passed::equal(&tailed.text(), &Ok(Text::new("the tail".to_owned()))),
         Passed::equal(&tailed.due(Timeout::new(61)), &Due::Pending),
         Passed::equal(&tailed.due(Timeout::new(60)), &Due::Passed),
-        Passed::equal(&tail.heard(&answers.missing, at), &Err(Refusal::Missing)),
+        Passed::equal(&Recorder::heard(&tail, &answers.missing)?, &Err(Refusal::Missing)),
     ])
 }
 
@@ -359,69 +539,70 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
         let words = vec![Word::new(named.to_owned())];
         Spawn::new(Program::new("cargo".to_owned()), words, Location::from("/w"))
     };
-    let failing = Ran::Failed(Printed::default(), Complained::default());
-    let mixed = [Answered::Ran(Elapsed::default(), vec![Ok(failing), Err(Refusal::Missing), Ok(Ran::Overdue)])];
-    let spawned = spawn("test").heard(&answers.after, at)?;
-    let spent = |start| spawned.spent(start).map(|took| Duration::from(took).as_secs());
+    let spawned = Recorder::heard(&spawn("test"), &answers.after)??;
+    let lasting = |seconds| Elapsed::from(Duration::from_secs(seconds));
+    let later = |seconds| Some(at.after(lasting(seconds)));
     let fanned = Fanned::new(vec![spawn("one"), spawn("two"), spawn("three")]);
-    let Some(Asked::Ran(calls)) = fanned.asked(at).into_iter().next() else {
+    let Some(Asked::Ran(calls)) = Recorder::asking(&fanned, &answers.mixed)?.into_iter().next() else {
         return Err("a fan asks for calls".into());
     };
     let commands: Vec<Command> = calls.iter().map(Call::command).collect();
     let words: Vec<Vec<&OsStr>> = commands.iter().map(|command| command.get_args().collect()).collect();
-    let exits = fanned.heard(&mixed, at).into_iter().map(|each| each.map(|one| one.exit())).collect::<Vec<_>>();
+    let heard = Recorder::heard(&fanned, &answers.mixed)?;
+    let exits = heard.into_iter().map(|each| each.map(|one| one.exit())).collect::<Vec<_>>();
+    let unrecorded = Recorder::heard(&spawn("test"), &answers.written)?;
     let named = |word: &'static str| vec![OsStr::new(word)];
     Passed::all([
         Passed::equal(&spawned.exit(), &Exit::Passed),
-        Passed::equal(&spent(None), &Some(5)),
-        Passed::equal(&spent(Some(at)), &Some(0)),
-        Passed::equal(&spent(Some(at.after(Elapsed::from(Duration::from_secs(1))))), &None),
+        Passed::equal(&spawned.spent(None), &Some(lasting(5))),
+        Passed::equal(&spawned.spent(later(5)), &Some(lasting(0))),
+        Passed::equal(&spawned.spent(later(6)), &None),
         Passed::equal(&words, &vec![named("one"), named("two"), named("three")]),
         Passed::equal(&exits, &vec![Ok(Exit::Failed), Err(Refusal::Missing), Ok(Exit::Failed)]),
-        Passed::equal(&spawn("test").heard(&answers.written, at).map(|one| one.exit()), &Err(Refusal::Unrecorded)),
+        Passed::equal(&unrecorded.map(|one| one.exit()), &Err(Refusal::Unrecorded)),
     ])
 }
 
 #[test]
-fn asking_for_many_things_at_once_splits_the_answer_among_them() -> Result<ExitCode, Failed> {
+fn asking_for_many_things_at_once_answers_each_in_its_turn() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let [one, two] = Answers::reads();
-    let mut hearing = Hearing::new(&answers.gathered, at);
-    let split = (hearing.heard(&None::<Read>), hearing.heard(&one), hearing.heard(&vec![two]));
+    let mut at = Answers::at()?;
+    let [one, _two] = Answers::reads();
     let reads = Vec::from(Answers::reads());
+    let short = reads.answer(&Recordings::new(answers.read.clone()), &mut at);
     let said = |text: &str| Ok(Text::new(text.to_owned()));
     Passed::all([
-        Passed::equal(&reads.heard(&answers.gathered, at), &vec![said("first"), said("second")]),
-        Passed::equal(&reads.heard(&answers.read, at), &vec![said("said plainly"), Err(Refusal::Unrecorded)]),
-        Passed::equal(&reads.asked(at).len(), &2),
-        Passed::equal(&split, &(None, said("first"), vec![said("second")])),
-        Passed::equal(&Some(one.clone()).asked(at), &one.asked(at)),
-        Passed::equal(&Some(one).heard(&answers.read, at), &Some(said("said plainly"))),
-        Passed::equal(&None::<Read>.heard(&answers.read, at), &None),
-        Passed::equal(&None::<Read>.asked(at), &Vec::new()),
+        Passed::equal(&Recorder::heard(&reads, &answers.gathered)?, &vec![said("first"), said("second")]),
+        Passed::equal(&short, &Err(Exhausted)),
+        Passed::equal(&Recorder::asking(&reads, &answers.gathered)?.len(), &2),
+        Passed::equal(&Recorder::asking(&Some(one.clone()), &answers.read)?, &Recorder::asking(&one, &answers.read)?),
+        Passed::equal(&Recorder::heard(&Some(one), &answers.read)?, &Some(said("said plainly"))),
+        Passed::equal(&Recorder::heard(&None::<Read>, &[])?, &None),
+        Passed::equal(&Recorder::asking(&None::<Read>, &[])?, &Vec::new()),
     ])
 }
 
 #[test]
 fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let at = Answers::at()?;
     let commit = Answers::written();
     let rows = vec![vec![Value::Text(TASK.to_owned())]];
-    let Some(Asked::Committed(statements)) = commit.asked(at).into_iter().next() else {
+    let Some(Asked::Committed(statements)) = Recorder::asking(&commit, &answers.committed)?.into_iter().next() else {
         return Err("a commit asks the store to write its statements".into());
     };
     let [statement] = statements.clone().try_into().map_err(|_statements| "a batch asks for one statement")?;
     let fetch = Fetch::new(statement.clone());
     Passed::all([
-        Passed::equal(&fetch.asked(at), &vec![Asked::Fetched(statement)]),
+        Passed::equal(&Recorder::asking(&fetch, &answers.rows)?, &vec![Asked::Fetched(statement)]),
         Passed::equal(&Commit::from(statements.clone()), &commit),
         Passed::equal(&Commit::of(Commit::from(statements)), &commit),
         Passed::equal(&commit.counted(), &store_ports::Written::new(1)),
-        Passed::equal(&fetch.heard(&[Answered::Rows(rows.clone())], at), &Ok(rows)),
-        Passed::equal(&fetch.heard(&[Answered::Rows(Vec::new())], at), &Ok(Vec::new())),
-        Passed::equal(&commit.heard(&answers.committed, at), &Ok(store_ports::Written::new(2))),
+        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(1)),
+        Passed::equal(&Recorder::heard(&fetch, &answers.rows)?, &Ok(rows)),
+        Passed::equal(&Recorder::heard(&fetch, &answers.emptied)?, &Ok(Vec::new())),
+        Passed::equal(&Recorder::heard(&fetch, &answers.missing)?, &Err(Refusal::Missing)),
+        Passed::equal(&fetch.answer(&Recordings::new(Vec::new()), &mut Answers::at()?), &Err(Exhausted)),
+        Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::new(2))),
         Passed::equal(&Commit::from(Vec::new()).counted(), &store_ports::Written::default()),
     ])
 }
@@ -430,8 +611,7 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
 fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
     let at = Answers::at()?;
-    let held = [answers.read, answers.gathered];
-    let recorder = Recorder::of(&held);
+    let recorder = Recorder::of(&[answers.read, answers.gathered].concat());
     let single = || Single(Read::new(Location::from("/w/a.txt")));
     let one = single().driven(Tape::new(at, &recorder));
     let nothing = Reading(Vec::new()).driven(Tape::new(at, &recorder));

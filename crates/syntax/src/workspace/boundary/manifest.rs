@@ -3,6 +3,7 @@ use std::iter;
 
 use file_ports::Location;
 
+use super::super::Package;
 use super::cargo::Cargo;
 
 #[derive(Debug)]
@@ -16,25 +17,29 @@ impl Manifest {
         Manifest { directory, cargo }
     }
 
-    pub(crate) fn admitted(manifests: &[Manifest]) -> BTreeSet<Location> {
+    pub(crate) fn of(&self, package: &Package) -> Option<&Manifest> {
+        Some(self).filter(|manifest| manifest.directory == package.directory)
+    }
+
+    pub(crate) fn admitted(manifests: &[Manifest]) -> Vec<&Manifest> {
         let packaged: BTreeMap<&Location, &Manifest> = manifests
             .iter()
-            .filter(|manifest| manifest.cargo.named().is_some())
+            .filter(|manifest| manifest.cargo.packaged().is_some())
             .map(|manifest| (&manifest.directory, manifest))
             .collect();
         let grown: BTreeMap<&Location, BTreeSet<&Location>> = manifests
             .iter()
-            .filter(|manifest| manifest.cargo.members().is_some())
+            .filter(|manifest| manifest.cargo.rooted().is_some())
             .map(|root| (&root.directory, root.grown(&packaged).into_iter().map(|member| &member.directory).collect()))
             .collect();
-        let kept = packaged.values().filter(|package| {
-            let enclosing = match package.cargo.members() {
+        let kept = packaged.values().copied().filter(|package| {
+            let enclosing = match package.cargo.rooted() {
                 Some(_) => None,
                 None => package.directory.ancestors().skip(1).find_map(|ancestor| grown.get(&ancestor)),
             };
             enclosing.is_none_or(|members| members.contains(&package.directory))
         });
-        kept.map(|package| package.directory.clone()).collect()
+        kept.collect()
     }
 
     fn grown<'held>(&'held self, packaged: &BTreeMap<&'held Location, &'held Manifest>) -> Vec<&'held Manifest> {
@@ -43,13 +48,13 @@ impl Manifest {
             .filter(|(directory, _)| {
                 directory
                     .strip_prefix(&self.directory)
-                    .is_ok_and(|inside| inside.as_os_str().is_empty() || self.cargo.admits(&inside).is_some())
+                    .is_ok_and(|inside| inside.components().next().is_none() || self.cargo.admits(&inside).is_some())
             })
             .map(|(directory, manifest)| (*directory, *manifest))
             .collect();
         let widened = iter::successors(Some(listed), |known| {
             let users = known.values().copied().chain([self]);
-            let depended = users.flat_map(|user| user.cargo.paths().map(|path| user.directory.join(path).normalized()));
+            let depended = users.flat_map(|user| user.cargo.depended(&user.directory));
             let reached: BTreeMap<&Location, &Manifest> = depended
                 .filter(|path| !known.contains_key(path))
                 .filter_map(|path| packaged.get_key_value(&path))

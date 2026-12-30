@@ -29,9 +29,9 @@ impl Typed {
     pub fn reread(self, read: Result<Text, Refusal>) -> Result<Typed, Unread> {
         let text = read.map_err(Unread::Unreadable)?;
         match self {
-            Typed::Local => Toml::read::<Configured>(text.read()).map(|_local| self).map_err(Unread::Toml),
-            Typed::Queue => Toml::read::<Queue>(text.read()).map(|_queue| self).map_err(Unread::Toml),
-            Typed::Spec => Toml::read::<Spec>(text.read()).map(|_spec| self).map_err(Unread::Toml),
+            Typed::Local => text.decoded::<Toml, Configured>().map(|_local| self).map_err(Unread::Toml),
+            Typed::Queue => text.decoded::<Toml, Queue>().map(|_queue| self).map_err(Unread::Toml),
+            Typed::Spec => text.decoded::<Toml, Spec>().map(|_spec| self).map_err(Unread::Toml),
         }
     }
 }

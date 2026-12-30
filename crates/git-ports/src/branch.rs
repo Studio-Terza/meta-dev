@@ -32,7 +32,7 @@ impl Grammar for Branch {
     type Unread = Unbranched;
 
     fn parsed(printed: &str) -> Result<Branch, Unbranched> {
-        Lines::from(printed).into_iter().next().ok_or(Unbranched).and_then(Branch::try_from)
+        Lines::of(printed).into_iter().next().ok_or(Unbranched).and_then(Branch::try_from)
     }
 }
 

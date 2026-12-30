@@ -79,14 +79,12 @@ impl Statement {
             },
         )?;
         let name = &input.ident;
-        let fields = bounds.iter().map(Bound::name);
         let (implemented, arguments, clause) = input.generics.split_for_impl();
         Ok(quote! {
             impl #implemented ::store_ports::Statement for #name #arguments #clause {
                 type Row = #returned;
 
                 fn prepared(&self) -> ::store_ports::Prepared<#returned> {
-                    let #name { #(#fields,)* } = self;
                     #prepared
                 }
             }

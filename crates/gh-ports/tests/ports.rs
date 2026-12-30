@@ -1,6 +1,5 @@
 use std::ffi::OsStr;
 use std::num::ParseIntError;
-use std::time::Duration;
 
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
@@ -11,9 +10,9 @@ use gh_ports::{
 };
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
-use machine::{Answered, Asked, Request};
-use newtype::{Guarded, Newtype, Wrapping};
-use timer_ports::{Elapsed, Wall};
+use machine::Called;
+use newtype::{Guarded, Newtype};
+use timer_ports::Wall;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "89abcdef0123456789abcdef0123456789abcdef";
@@ -53,42 +52,16 @@ impl Gh {
         })
     }
 
-    fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
-        let ran = Ran::Succeeded(Printed::new(printed.to_owned()));
-        asking.heard(&[Answered::Ran(Elapsed::default(), vec![Ok(ran)])], self.now)
+    fn heard<Asking: Called>(&self, _asking: &Asking, printed: &str) -> Asking::Answer {
+        Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), self.now, self.now)
     }
 
-    fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
-        asking.asked(self.now).into_iter().flat_map(|asked| self.words(asked)).collect()
-    }
-
-    fn words(&self, asked: Asked) -> Vec<String> {
-        match asked {
-            Asked::Ran(calls) => calls
-                .iter()
-                .flat_map(|call| {
-                    let left = Duration::from(call.deadline(self.now).left(self.now)).as_secs().to_string();
-                    let command = call.command();
-                    let said = |word: &OsStr| word.to_string_lossy().into_owned();
-                    let words: Vec<String> = command.get_args().map(said).collect();
-                    [said(command.get_program()), left].into_iter().chain(words)
-                })
-                .collect(),
-            Asked::Paused(..)
-            | Asked::Said(..)
-            | Asked::Read(..)
-            | Asked::ReadFrom(..)
-            | Asked::Tailed(..)
-            | Asked::Statted(..)
-            | Asked::Listed(..)
-            | Asked::Made(..)
-            | Asked::Wrote(..)
-            | Asked::Appended(..)
-            | Asked::Fetched(..)
-            | Asked::Committed(..)
-            | Asked::Locked(..)
-            | Asked::Unlocked(..) => Vec::new(),
-        }
+    fn spoken(&self, asking: &impl Called) -> Vec<String> {
+        let call = asking.call();
+        let left = call.deadline(self.now).left(self.now).seconds().to_string();
+        let command = call.command();
+        let said = |word: &OsStr| word.to_string_lossy().into_owned();
+        [said(command.get_program()), left].into_iter().chain(command.get_args().map(said)).collect()
     }
 
     fn branch() -> Result<Branch, Unread> {
@@ -189,8 +162,8 @@ fn a_pull_body_is_its_spec_line_and_the_line_that_says_what_generated_it() {
         assert_eq!(described.head, Some(Gh::sha()?));
         assert_eq!(described.body, Some(PullBody::new(String::from("spec: architecture#D10"))));
         assert_eq!(
-            generated.inner(),
-            &String::from("spec: architecture#D10\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+            generated.to_string(),
+            "spec: architecture#D10\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
         );
         Ok(())
     };

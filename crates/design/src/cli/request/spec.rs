@@ -193,28 +193,30 @@ pub(crate) enum Lane {
 
 impl Spec {
     pub fn lane(&self, detail: &Detail) -> Option<Lane> {
-        Entry::cited(self, detail).map(Entry::lane)
+        self.details.iter().find_map(|entry| entry.cited(&self.project, detail)).map(Entry::lane)
     }
 
     pub fn finishing(&self, detail: &Detail) -> Option<&Spec> {
-        Entry::cited(self, detail).filter(|entry| entry.status == Status::Done).map(|_done| self)
+        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
+        cited.filter(|entry| entry.status == Status::Done).map(|_done| self)
     }
 
     pub fn ready(&self, detail: &Detail) -> Option<Lane> {
         let settled = |before: &DetailNumber| {
             self.details.iter().any(|entry| entry.id == *before && entry.status != Status::Open)
         };
-        Entry::cited(self, detail)
-            .filter(|entry| entry.status == Status::Open && entry.after.iter().all(settled))
-            .map(Entry::lane)
+        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
+        cited.filter(|entry| entry.status == Status::Open && entry.after.iter().all(settled)).map(Entry::lane)
     }
 
     pub fn title(&self, detail: &Detail) -> Option<Line> {
-        Entry::cited(self, detail).map(|entry| Line::new(entry.title.to_string()))
+        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
+        cited.map(|entry| Line::new(entry.title.to_string()))
     }
 
     pub fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {
-        Entry::cited(self, detail).map_or_default(|entry| entry.missed(detail, viewed, checks))
+        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
+        cited.map_or_default(|entry| entry.missed(detail, viewed, checks))
     }
 }
 
@@ -233,8 +235,8 @@ impl TryFrom<Spelled> for Entry {
 }
 
 impl Entry {
-    fn cited<'spec>(spec: &'spec Spec, detail: &Detail) -> Option<&'spec Entry> {
-        spec.details.iter().find(|entry| Detail::new(spec.project.clone(), entry.id) == *detail)
+    fn cited(&self, project: &Project, detail: &Detail) -> Option<&Entry> {
+        Some(self).filter(|entry| Detail::new(project.clone(), entry.id) == *detail)
     }
 
     fn lane(&self) -> Lane {

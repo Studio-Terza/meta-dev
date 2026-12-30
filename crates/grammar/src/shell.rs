@@ -3,6 +3,7 @@ mod reading;
 mod spelled;
 mod walk;
 
+use std::fmt;
 use std::str::FromStr;
 
 use file_ports::Location;
@@ -156,51 +157,61 @@ impl Act {
 
 impl Ran {
     #[must_use]
-    pub fn program(&self) -> &str {
-        &self.program
+    pub fn program<Program: FromStr>(&self) -> Option<Program> {
+        Whole::spelled(&self.program)
     }
 
     #[must_use]
-    pub fn spoken(&self) -> &[String] {
-        &self.spoken
+    pub fn verb<Verb: FromStr>(&self) -> Option<Verb> {
+        Whole::spelled(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Whole::spelled(verb)))
+    }
+
+    #[must_use]
+    pub fn unspoken(&self) -> Ran {
+        Ran { program: self.program.clone(), spoken: Vec::new() }
+    }
+}
+
+impl fmt::Display for Ran {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let verb = self.spoken.first().map_or_default(|verb| format!(" {verb}"));
+        write!(formatter, "{}{verb}", self.program)
     }
 }
 
 impl Merged {
     #[must_use]
     pub fn numbered<Number: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Number> {
-        Whole::spelled(&self.pull.as_ref()?.resolved(variable)?)
+        Whole::spelled(&self.pull.as_ref()?.resolved::<String>(variable)?)
     }
 
     #[must_use]
     pub fn housed<Repository: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Repository> {
-        Whole::spelled(&self.repository.as_ref()?.resolved(variable)?)
+        Whole::spelled(&self.repository.as_ref()?.resolved::<String>(variable)?)
     }
 }
 
-impl Unreadable {
-    #[must_use]
-    pub fn span(&self) -> &str {
-        &self.span
+impl fmt::Display for Unreadable {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.span)
     }
 }
 
 impl Target {
     #[must_use]
-    pub fn text(&self) -> &str {
-        &self.text
+    pub fn resolved<Held: From<String>>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Held> {
+        let known = self.parts.iter().map(|part| match part {
+            Part::Text(text) => Some(text.clone()),
+            Part::Variable(name) => variable(name),
+            Part::Opaque => None,
+        });
+        known.collect::<Option<String>>().map(Held::from)
     }
+}
 
-    #[must_use]
-    pub fn resolved(&self, variable: impl Fn(&str) -> Option<String>) -> Option<String> {
-        self.parts
-            .iter()
-            .map(|part| match part {
-                Part::Text(text) => Some(text.clone()),
-                Part::Variable(name) => variable(name),
-                Part::Opaque => None,
-            })
-            .collect()
+impl fmt::Display for Target {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.text)
     }
 }
 

@@ -7,7 +7,6 @@ use file_ports::Location;
 use json_derive::{Foreign, Shaped};
 use json_ports::{Decode, Json, JsonFailure, Listing, Shaped};
 use machine_derive::Request;
-use newtype::Wrapping;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
@@ -60,7 +59,7 @@ pub struct Long<Item: Decode + Shaped> {
         "--output-format", "stream-json", "--verbose",
     ),
     fed = said,
-    timeout = *cap.inner(),
+    timeout = *cap,
     inherited,
     answer = ran,
 )]

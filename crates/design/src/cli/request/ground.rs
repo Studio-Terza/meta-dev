@@ -1,7 +1,5 @@
-use std::ffi::OsStr;
-
 use claude_ports::{Opened, Session};
-use console_ports::{Environment, Variables};
+use console_ports::Variables;
 use design_ports::{Agent, AgentLoad, AgentUnload};
 use file_ports::{Location, Naming, Root, Text};
 use gh_ports::{PullNumber, Repository};
@@ -92,18 +90,18 @@ impl Ground {
     ) -> Result<Ground, Failure> {
         let named = |variable: Variable| {
             let spelled: &'static str = variable.into();
-            variables.variable(OsStr::new(spelled)).map(Location::from)
+            variables.located(spelled)
         };
         let home = named(Variable::Home).map(Root::from).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, named(Variable::Pwd)) {
-            (Some(given), here) => Ok(here.unwrap_or_default().join(given)),
+            (Some(given), here) => Ok(here.unwrap_or_default().join(given.clone())),
             (None, Some(here)) => Ok(here),
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalized();
         let slug = root.to_str().map(ProjectSlug::of).ok_or(Failure::Unreadable)?;
         Ok(Ground {
-            transcripts: home.below(&Ground::projects().join(Location::new(&slug))),
+            transcripts: home.below(&Ground::projects().join(slug.to_string())),
             workspace: Root::from(root),
             harness: harness.map(|given| home.below(given)),
             home,
@@ -126,7 +124,7 @@ impl Ground {
 
     pub fn agent(&self) -> Result<Text, Failure> {
         let spelled: &'static str = Variable::Path.into();
-        let path = self.variables.variable(OsStr::new(spelled)).map(Location::from).ok_or(Failure::Pathless)?;
+        let path = self.variables.located(spelled).ok_or(Failure::Pathless)?;
         Agent::reconciling(Location::from(&self.workspace), path).listed().map_err(Failure::Unlisted)
     }
 
@@ -218,7 +216,7 @@ impl Ground {
     }
 
     pub fn expanded(&self, target: &Target) -> Option<Location> {
-        target.resolved(|name| self.variables.spelled(name)).map(Location::from)
+        target.resolved(|name| self.variables.spelled(name))
     }
 
     pub fn directed(&self, cwd: &Location, directory: &shell::Directory) -> Option<Location> {
@@ -257,6 +255,6 @@ impl Kept {
             Kept::Reconcile => (Ground::META, Ground::RECONCILE),
             Kept::Record => (Ground::CRATE, Ground::RECORD),
         };
-        [folder, name].iter().collect()
+        Location::from(folder).join(name)
     }
 }

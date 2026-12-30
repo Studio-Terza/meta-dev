@@ -1,12 +1,11 @@
 mod rerun;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::str::FromStr;
 
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype::{Newtype, Wrapping};
+use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 
 use file_ports::{Kind, Location, Root};
@@ -217,13 +216,12 @@ impl Judging<'_> {
 
     fn spawner(act: &Act) -> Option<Denial> {
         let Act::Ran(ran) = act else { return None };
-        let spawned = Spawner::from_str(ran.program()).ignoring(Ignored::Unplain)?;
+        let spawned = ran.program::<Spawner>()?;
         Some(Denial::Unspawned(Line::new(spawned.to_string())))
     }
 
     fn markers(&self, input: &Input) -> BTreeSet<Location> {
-        let command = input.command.as_ref().map(Wrapping::inner);
-        let read = command.and_then(|line| Act::read(line, Reach::Plain).ignoring(Ignored::Unprobed));
+        let read = input.command.as_ref().and_then(|line| line.acts(Reach::Plain).ignoring(Ignored::Unprobed));
         let written = read.unwrap_or_default().into_iter().flat_map(|act| {
             let Act::Edited { edit, directory } = act else { return Vec::new() };
             let targets = match edit {
@@ -237,11 +235,9 @@ impl Judging<'_> {
     }
 
     fn judged(&self, input: &Input) -> Verdict {
-        let line = input.command.clone().unwrap_or_default();
-        let command = line.inner().as_str();
-        let acts = match Act::read(command, Reach::Plain) {
+        let acts = match input.command.clone().unwrap_or_default().acts(Reach::Plain) {
             Ok(acts) => acts,
-            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.span().to_owned()))),
+            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.to_string()))),
         };
         let refused = acts
             .iter()
@@ -264,7 +260,7 @@ impl Judging<'_> {
 
     fn refusal(&self, act: &Act) -> Option<Denial> {
         let Act::Edited { edit, directory } = act else { return None };
-        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.text().to_owned()) };
+        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.to_string()) };
         match edit {
             Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
             Edit::Wrote(written) => match self.resolved(written, directory) {
@@ -296,7 +292,7 @@ impl Judging<'_> {
         let given = self.ground.expanded(written)?;
         let base = given.absolute().cloned();
         let below = base.or_else(|| self.ground.directed(&Location::from(&self.cwd), directory))?;
-        Some(below.join(&given).normalized())
+        Some(below.join(given).normalized())
     }
 
     fn placed(&self, path: &Location, repository: &Root) -> Placed {

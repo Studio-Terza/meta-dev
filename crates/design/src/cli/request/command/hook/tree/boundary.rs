@@ -1,8 +1,8 @@
 use design_messages::{Entry, Messages, Number, Said, Through};
 use json_derive::{Ours, Shaped};
 use json_ports::{Encode, Json, JsonFailure};
-use newtype::{Newtype, Wrapping};
-use newtype_derive::{Deserialize, Newtype, Serialize};
+use newtype::Newtype;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 
 use claude_ports::{Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
@@ -20,7 +20,7 @@ use invariants::Ignoring;
 #[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Deserialize, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
@@ -164,21 +164,21 @@ impl Task {
 
 impl Tree {
     pub fn building(history: &[Said], plot: &Plot) -> Long<Ruling> {
-        plot.long(&Task::Building.said(&Entry::numbered(history)).read(), Model::Sonnet)
+        plot.long(&Task::Building.said(&Entry::numbered(history)), Model::Sonnet)
     }
 
     pub fn slicing(&self, slice: &[Said], plot: &Plot) -> Long<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(slice) };
-        plot.long(&Task::Attaching.said(&attaching).read(), Model::Sonnet)
+        plot.long(&Task::Attaching.said(&attaching), Model::Sonnet)
     }
 
     pub fn attaching(&self, messages: &[Said], plot: &Plot) -> Prompt<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        plot.prompt(&Task::Attaching.said(&attaching).read(), Model::Haiku)
+        plot.prompt(&Task::Attaching.said(&attaching), Model::Haiku)
     }
 
     pub fn searching(&self, asked: &Asked, plot: &Plot) -> Prompt<NodeId> {
-        plot.prompt(&format_args!("{asked}\n\n{}", Task::Searching.said(&self.outline()).read()), Model::Haiku)
+        plot.prompt(&format_args!("{asked}\n\n{}", Task::Searching.said(&self.outline())), Model::Haiku)
     }
 
     #[must_use]
@@ -190,7 +190,7 @@ impl Tree {
 
     pub fn read(planted: Result<Text, Refusal>) -> Option<Tree> {
         let text = planted.ignoring(Ignored::Unplanted)?;
-        Json::read::<Tree>(text.read()).ignoring(Ignored::Unplanted)
+        text.decoded::<Json, Tree>().ignoring(Ignored::Unplanted)
     }
 
     pub fn since(&self, history: &[Said]) -> Vec<Said> {
@@ -233,7 +233,7 @@ impl Tree {
                 let under: Messages = beneath.into_iter().map(|each| each.quotes.clone()).collect();
                 let newest = under.among(history).into_iter().max();
                 let cited = newest.map_or_else(String::new, |said| format!(" ({})", said.dated()));
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label.inner())
+                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
             })
             .collect();
         Shown::said(lines.concat())
@@ -267,10 +267,7 @@ impl<'said> Stepping for Grafting<'said> {
 
 impl Picks {
     pub fn among(&self, history: &[Said], fresh: &[Said]) -> Vec<Said> {
-        let filed = Shelf::filed(&self.0);
-        let mut read: Vec<Said> = filed.among(history).into_iter().chain(filed.beyond(fresh)).collect();
-        read.sort();
-        read
+        Shelf::among(&self.0, history, fresh)
     }
 
     pub fn shelving(self, answers: Answers, searching: Unread) -> Answers {
@@ -330,7 +327,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label.inner()));
+        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
         Shelf::new(heading, self.quotes.clone())
     }
 

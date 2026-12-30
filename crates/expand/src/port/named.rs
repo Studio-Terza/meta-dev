@@ -3,7 +3,7 @@ use quote::quote;
 use syn::{DeriveInput, Generics, Ident, LitStr};
 use variant_ports::Enumerated;
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(strum::VariantArray, Clone, Copy, Debug)]
 enum Constant {
@@ -63,22 +63,22 @@ impl Derived {
     }
 }
 
-impl<Kind> From<Input<Kind>> for Named {
-    fn from(input: Input<Kind>) -> Named {
-        let DeriveInput { ident, generics, .. } = input.into_inner();
+impl From<DeriveInput> for Named {
+    fn from(input: DeriveInput) -> Named {
+        let DeriveInput { ident, generics, .. } = input;
         Named { ident, generics }
     }
 }
 
-impl Expansion for Input<Op> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        Ok(Named::from(self).implementing(Derived::Op))
+impl Expansion for Op {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        Ok(Named::from(input).implementing(Derived::Op))
     }
 }
 
-impl Expansion for Input<Resource> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        Ok(Named::from(self).implementing(Derived::Resource))
+impl Expansion for Resource {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        Ok(Named::from(input).implementing(Derived::Resource))
     }
 }
 

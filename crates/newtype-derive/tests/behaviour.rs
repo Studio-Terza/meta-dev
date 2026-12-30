@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::str::FromStr;
 
 use json_ports::{Decode, Encode, Json, JsonFailure};
-use newtype::{Checked, Guarded, Newtype, Spelled, Stored, Wrapping};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize, Spelled};
+use newtype::{Checked, Guarded, Newtype};
+use newtype_derive::{Arbitrary, CheckedDeserialize, Deserialize, Display, Newtype, Parsed, Serialize};
 use proptest::arbitrary::Arbitrary as Generated;
 use proptest::strategy::{BoxedStrategy, Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
@@ -67,7 +67,7 @@ struct Written(String);
 #[error("the strategy drew no value for the type")]
 struct Undrawn;
 
-#[derive(Spelled, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     Dot,
     Line,
@@ -172,7 +172,7 @@ impl Parity {
 
 impl From<Count> for Parity {
     fn from(number: Count) -> Parity {
-        Some(number).filter(|candidate| candidate.inner().is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
+        Some(number).filter(|candidate| candidate.0.is_multiple_of(2)).map_or(Parity::Odd(number), Parity::Even)
     }
 }
 
@@ -207,25 +207,21 @@ impl Samples {
 }
 
 impl Spelling {
-    fn spelled<Value: Stored<Kind = Spelled>>(value: Value) -> Value {
-        value
-    }
-
     fn written<Value: Encode>(value: &Value) -> Result<Written, JsonFailure> {
         Json::Compact.written(value).map(Written::new)
     }
 
     fn read<Value: Decode>(text: Spelt) -> Result<Value, JsonFailure> {
-        Json::read(text.inner())
+        Json::read(text.0)
     }
 }
 
 #[test]
-fn a_derived_newtype_wraps_what_it_holds_and_hands_it_back() {
-    assert_eq!(*Rounds::new(3).inner(), 3);
-    assert_eq!(Label::new(String::from("said")).inner().as_str(), "said");
-    assert_eq!(*Wrapper::new(7u16).inner(), 7);
-    assert_eq!(Said::try_new(String::from("a")).map(|said| said.inner().clone()), Ok(String::from("a")));
+fn a_derived_newtype_wraps_the_value_it_is_given() {
+    assert_eq!(Rounds::new(3), Rounds(3));
+    assert_eq!(Label::new(String::from("said")), Label { text: String::from("said") });
+    assert_eq!(Wrapper::new(7u16), Wrapper(7));
+    assert_eq!(Said::try_new(String::from("a")), Ok(Said(String::from("a"))));
     assert_eq!(Said::try_new(String::new()), Err(Refusal));
 }
 
@@ -261,13 +257,6 @@ fn a_derived_parsed_type_reads_from_the_text_its_own_parse_admits() {
 }
 
 #[test]
-fn a_derived_spelled_type_is_stored_as_the_word_it_spells() {
-    assert_eq!(Spelling::spelled(Kind::Dot), Kind::Dot);
-    assert_eq!(Spelling::spelled(Kind::Line), Kind::Line);
-    assert_eq!(Spelling::spelled(Kind::Box), Kind::Box);
-}
-
-#[test]
 fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
     let rounds = Samples::any::<Rounds>().map(|drawn| drawn.len());
     let labels = Samples::any::<Label>().map(|drawn| drawn.len());
@@ -281,10 +270,10 @@ fn a_derived_arbitrary_generates_the_values_the_wrapped_type_generates() {
 
 #[test]
 fn a_derived_arbitrary_obeys_the_check_and_the_strategy_the_newtype_names() {
-    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(|word| Said::checked(word.inner()).is_ok()));
-    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| *number.inner() < 1000));
-    let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.inner().len() == 40));
-    let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.inner().is_multiple_of(2)));
+    let said = Samples::any::<Said>().map(|drawn| drawn.iter().all(|word| Said::checked(&word.0).is_ok()));
+    let small = Samples::any::<Small>().map(|drawn| drawn.iter().all(|number| number.0 < 1000));
+    let digest = Samples::any::<Digest>().map(|drawn| drawn.iter().all(|text| text.0.len() == 40));
+    let even = Samples::any::<Even>().map(|drawn| drawn.iter().all(|number| number.0.is_multiple_of(2)));
     assert_eq!(said, Ok(true));
     assert_eq!(small, Ok(true));
     assert_eq!(digest, Ok(true));

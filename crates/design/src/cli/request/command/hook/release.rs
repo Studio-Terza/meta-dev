@@ -89,7 +89,7 @@ impl Edge<Result<Reconciled, Failure>> for Released {
 impl Unsettled {
     fn blocked(&self, steps: &Shown) -> Reply {
         let told = Encoded::told(&Shown::said(Unsettled::TOLD), [self]);
-        Reply::Block { reason: Shown::said(format!("{}\n{}", told.read(), steps.read())) }
+        Reply::Block { reason: Shown::said(format!("{told}\n{steps}")) }
     }
 
     const TOLD: &'static str = "The reconcile after merging the pull request below did not carry out its plan: \

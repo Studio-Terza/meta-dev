@@ -1,28 +1,27 @@
-use std::cell::RefCell;
 use std::collections::BTreeMap;
-use std::slice::Iter;
+use std::ffi::OsStr;
 
 use dispatch_ports::{Printed, Ran};
-use file_ports::{Bytes, Location, Text};
+use file_ports::{Location, Text};
 use json_derive::Ours;
 use json_ports::Json;
 use machine::{
-    Absent, Answered, Answerer, Asked, Driven, Edge, Ended, Exhausted, Keyed, Patch, Played, Read, Refusal, Request,
+    Absent, Answered, Called, Driven, Edge, Ended, Enters, Exhausted, Keyed, Patch, Played, Read, Recordings, Refusal,
     State, Tape,
 };
 use machine_derive::{Asking, Edge, Keyed, Next, Patch, Request};
-use newtype::{Newtype, Wrapping};
-use newtype_derive::{Deserialize, Newtype, Serialize};
-use timer_ports::{Elapsed, Wall};
+use newtype::Newtype;
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use timer_ports::Wall;
 
-#[derive(Newtype, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
 
 #[derive(Newtype, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Turns(u8);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(program = "echo", words("said", said.inner()), timeout = 30, answer = ran)]
+#[request(program = "echo", words("said", said), timeout = 30, answer = ran)]
 struct Echoed {
     said: Named,
     directory: Location,
@@ -83,26 +82,23 @@ struct Paired {
 }
 
 #[derive(Debug)]
-struct Recorder<'answers>(RefCell<Iter<'answers, Vec<Answered>>>);
-
-#[derive(Debug)]
 struct Said;
 
 impl Opened {
     fn shut(self, _turned: Turned) -> Shut {
-        Shut { turns: Turns::new(self.turns.inner().saturating_add(1)) }
+        Shut { turns: Turns(self.turns.0.saturating_add(1)) }
     }
 }
 
-impl From<&Opened> for Named {
-    fn from(_opened: &Opened) -> Named {
-        Named::new(String::from("a worker"))
+impl Enters<Opening> for Opened {
+    fn entered(self, opening: Opening) -> Opening {
+        opening.placed(Named::new(String::from("a worker")), self)
     }
 }
 
-impl From<&Shut> for Named {
-    fn from(_shut: &Shut) -> Named {
-        Named::new(String::from("a worker"))
+impl Enters<Opening> for Shut {
+    fn entered(self, opening: Opening) -> Opening {
+        opening.placed(Named::new(String::from("a worker")), self)
     }
 }
 
@@ -134,21 +130,11 @@ impl State for Paired {
     }
 }
 
-impl Answerer for Recorder<'_> {
-    fn answered(&self, _asked: &[Asked], _now: Wall) -> Result<Vec<Answered>, Exhausted> {
-        self.0.borrow_mut().next().cloned().ok_or(Exhausted)
-    }
-}
-
 impl Said {
     const START: &'static str = "2026-12-12T00:00:00Z";
 
     fn at() -> Option<Wall> {
         Wall::read(Said::START)
-    }
-
-    fn read(text: &Text) -> Answered {
-        Answered::Filed(Bytes::from(text.read()))
     }
 
     fn reading() -> Reading {
@@ -163,48 +149,38 @@ impl Said {
         Echoed { said: Named::new(String::from("hello")), directory: Location::from("/w") }
     }
 
-    fn ran() -> Answered {
-        Answered::Ran(Elapsed::default(), vec![Ok(Ran::Succeeded(Printed::new(String::from("said hello"))))])
-    }
-
-    fn played<S: Driven>(state: S, answers: &[Vec<Answered>]) -> Option<Played<S::Ended>> {
-        Some(state.driven(Tape::new(Said::at()?, &Recorder(RefCell::new(answers.iter())))))
+    fn played<S: Driven>(state: S, answers: &Text) -> Option<Played<S::Ended>> {
+        let Ok(recorded) = Json::read::<Vec<Answered>>(&answers.to_string()) else { return None };
+        Some(state.driven(Tape::new(Said::at()?, &Recordings::new(recorded))))
     }
 }
 
 #[test]
 fn a_derived_request_spells_the_call_it_runs_and_hears_what_the_answer_ran() {
-    let asked = Said::at().map(|now| Said::echoed().asked(now));
-    let words = match asked.as_deref() {
-        Some([Asked::Ran(calls)]) => calls.first().map(|call| {
-            let command = call.command();
-            let words = [command.get_program()].into_iter().chain(command.get_args());
-            words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>()
-        }),
-        _unran => None,
-    };
-    let heard = Said::at().map(|now| Said::echoed().heard(&[Said::ran()], now));
-    assert_eq!(words, Some(["echo", "said", "hello"].map(String::from).to_vec()));
-    assert_eq!(heard, Some(Some(Ran::Succeeded(Printed::new(String::from("said hello"))))));
+    let command = Said::echoed().call().command();
+    let words = [command.get_program()].into_iter().chain(command.get_args());
+    let ran = || Ran::Succeeded(Printed::new(String::from("said hello")));
+    let heard = Said::at().map(|now| Echoed::read(Ok(ran()), now, now));
+    assert_eq!(words.collect::<Vec<&OsStr>>(), ["echo", "said", "hello"].map(OsStr::new).to_vec());
+    assert_eq!(heard, Some(Some(ran())));
 }
 
 #[test]
 fn a_derived_asking_asks_the_fields_it_marks_and_the_state_steps_on_what_they_answer() {
-    let asked = Said::at().map(|now| Said::reading().asked(now));
-    let line = Text::new(String::from("a line"));
-    let played = Said::played(Said::reading(), &[vec![Said::read(&line)], vec![Said::read(&line)]]);
-    let refused = Said::played(Said::reading(), &[vec![Answered::Refused(Refusal::Missing)]]);
-    assert_eq!(asked, Some(vec![Asked::Read(Location::from("/w/a.txt"))]));
-    assert_eq!(played, Some(Played::Out(Ok(line))));
+    let answers = [r#"[{"Read":"a line"},{"Read":"another"}]"#, r#"[{"Read":"a line"}]"#, r#"["Missing"]"#];
+    let [played, short, refused] = answers.map(|told| Said::played(Said::reading(), &Text::new(String::from(told))));
+    assert_eq!(played, Some(Played::Out(Ok(Text::new(String::from("a line"))))));
+    assert_eq!(short, Some(Played::Short(Exhausted)));
     assert_eq!(refused, Some(Played::Out(Err(Refusal::Missing))));
 }
 
 #[test]
 fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_asked_by() {
     let paired = |second| Paired { first: Said::file("/w/a.txt"), second };
-    let [one, two] = ["one", "two"].map(|said| Text::new(String::from(said)));
-    let both = Said::played(paired(Some(Said::file("/w/b.txt"))), &[vec![Said::read(&one), Said::read(&two)]]);
-    let alone = Said::played(paired(None), &[vec![Said::read(&one)]]);
+    let told = ["one", "two", r#"[{"Read":"one"},{"Read":"two"}]"#, r#"[{"Read":"one"}]"#];
+    let [one, two, pair, single] = told.map(|said| Text::new(String::from(said)));
+    let both = Said::played(paired(Some(Said::file("/w/b.txt"))), &pair);
+    let alone = Said::played(paired(None), &single);
     assert_eq!(both, Some(Played::Out(vec![Ok(one.clone()), Ok(two)])));
     assert_eq!(alone, Some(Played::Out(vec![Ok(one)])));
 }

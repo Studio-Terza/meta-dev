@@ -2,7 +2,7 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Error, Field, Fields, Type};
 
-use crate::{Expansion, Input};
+use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Asking;
@@ -52,13 +52,14 @@ impl Gathered<'_> {
         quote! {
             type Answer = #name<#(<#requests as ::machine::Request>::Answer),*>;
 
-            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
-                ::std::vec![#(::machine::Request::asked(&self.#fields, now)),*].concat()
-            }
-
-            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
-                let mut hearing = ::machine::Hearing::new(answered, now);
-                #name { #(#fields: hearing.heard(&self.#fields)),* }
+            fn answer<A: ::machine::Answerer>(
+                &self,
+                answers: &A,
+                now: &mut ::timer_ports::Wall,
+            ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
+                ::core::result::Result::Ok(#name {
+                    #(#fields: ::machine::Request::answer(&self.#fields, answers, now)?),*
+                })
             }
         }
     }
@@ -70,20 +71,19 @@ impl Asked<'_> {
         quote! {
             type Answer = <#request as ::machine::Request>::Answer;
 
-            fn asked(&self, now: ::timer_ports::Wall) -> ::std::vec::Vec<::machine::Asked> {
-                ::machine::Request::asked(&self.#field, now)
-            }
-
-            fn heard(&self, answered: &[::machine::Answered], now: ::timer_ports::Wall) -> Self::Answer {
-                ::machine::Request::heard(&self.#field, answered, now)
+            fn answer<A: ::machine::Answerer>(
+                &self,
+                answers: &A,
+                now: &mut ::timer_ports::Wall,
+            ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
+                ::machine::Request::answer(&self.#field, answers, now)
             }
         }
     }
 }
 
-impl Expansion for Input<Asking> {
-    fn expansion(self) -> syn::Result<TokenStream> {
-        let input = self.into_inner();
+impl Expansion for Asking {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
         let named = match &input.data {
             Data::Struct(data) => match &data.fields {
                 Fields::Named(named) => Ok(named),

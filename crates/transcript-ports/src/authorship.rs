@@ -1,4 +1,4 @@
-use newtype_derive::Spelled;
+use store_derive::Spelled;
 
 #[derive(
     Spelled, strum::Display, strum::EnumString, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord,

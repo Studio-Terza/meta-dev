@@ -1,15 +1,15 @@
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Stamps, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Text};
 
 pub trait Files {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure>;
 
     fn read_text(&self, path: &Location) -> Result<Text, FileFailure>;
 
-    fn read_from(&self, path: &Location, position: u64) -> Result<Bytes, FileFailure>;
+    fn read_from(&self, path: &Location, position: Size) -> Result<Bytes, FileFailure>;
 
-    fn tail(&self, path: &Location, length: u64) -> Result<Bytes, FileFailure>;
+    fn tail(&self, path: &Location, length: Size) -> Result<Bytes, FileFailure>;
 
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure>;
 
@@ -26,8 +26,6 @@ pub trait Files {
     fn kind(&self, path: &Location) -> Kind;
 
     fn size(&self, path: &Location) -> Result<Size, FileFailure>;
-
-    fn stamps(&self, path: &Location) -> Result<Stamps, FileFailure>;
 
     fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure>;
 

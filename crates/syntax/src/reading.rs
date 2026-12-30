@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::ffi::OsStr;
 use std::io;
 use std::sync::{Arc, Mutex};
 use std::{iter, mem};
@@ -13,9 +12,9 @@ use syn::Item;
 use crate::failure::Failure;
 use crate::gate::Gate;
 use crate::judged::Judged;
-use crate::source::{ModulePath, Source};
+use crate::source::ModulePath;
 use crate::spent::{Spent, Stage};
-use crate::tree::{Site, Tree};
+use crate::tree::{Presence, Site, Tree};
 use crate::walk::{Facts, Walker};
 use crate::workspace::{CrateKind, Package};
 
@@ -195,28 +194,26 @@ impl<'run> Reader<'run> {
 
     fn parsed(&self, module: &Module) -> Parsed {
         let shown = self.site.shown(&module.real);
-        let text = self.tree.text(&module.real).unwrap_or_default().to_owned();
+        let source = self.tree.source(
+            Arc::clone(&module.package),
+            Arc::clone(&module.real),
+            Arc::new(shown.clone()),
+            module.path.clone(),
+            module.kind,
+        );
         let mut spent = Spent::default();
-        let parsed = spent.timed(Stage::Parse, || syn::parse_file(&text));
+        let parsed = spent.timed(Stage::Parse, || source.parsed());
         match parsed {
             Ok(file) => {
                 let declared = Reader::declared(&file.items);
                 let children: Vec<Result<Module, Failure>> =
                     declared.iter().map(|declaration| self.child(module, declaration)).collect();
-                let source = Source::new(
-                    Arc::clone(&module.package),
-                    Arc::clone(&module.real),
-                    Arc::new(shown),
-                    module.path.clone(),
-                    module.kind,
-                    text,
-                );
                 let walked = spent.timed(Stage::Visit, || Walker::walked(&source, &file));
                 let facts = walked.facts(&source, &mut spent);
                 Parsed { read: Read { failures: Vec::new(), facts, spent }, children }
             }
-            Err(source) => Parsed {
-                read: Read::failed(Failure::Parse { path: shown, line: source.span().start().line, source }),
+            Err(refused) => Parsed {
+                read: Read::failed(Failure::Parse { path: shown, line: refused.span().start().line, source: refused }),
                 children: Vec::new(),
             },
         }
@@ -243,26 +240,23 @@ impl<'run> Reader<'run> {
         };
         let nested = Walk::stepped(Nested(own), declared.inline.iter().cloned().map(Named)).0;
         let candidates: Vec<Location> = match &declared.path {
-            Some(path) if declared.inline.is_empty() => vec![directory.join(path)],
-            Some(path) => vec![nested.join(path)],
+            Some(path) if declared.inline.is_empty() => vec![directory.join(path.as_str())],
+            Some(path) => vec![nested.join(path.as_str())],
             None => vec![
                 nested.join(format!("{}.rs", declared.name)),
-                nested.join(&declared.name).join(Reader::MODULE_FILE),
+                nested.join(declared.name.as_str()).join(Reader::MODULE_FILE),
             ],
         };
         let chosen = candidates
             .iter()
             .map(Location::normalized)
-            .find(|resolved| self.tree.text(resolved).is_some())
+            .find(|resolved| self.tree.file(resolved) == Presence::Held)
             .ok_or_else(|| Failure::Read {
                 path: candidates.first().map_or_default(|first| self.site.shown(first)),
                 source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
             })?;
-        let nesting = if chosen.name(Naming::Whole) == Some(OsStr::new(Reader::MODULE_FILE)) {
-            Nesting::Beside
-        } else {
-            Nesting::Below
-        };
+        let nesting =
+            if chosen.name(Naming::Whole) == Some(Reader::MODULE_FILE) { Nesting::Beside } else { Nesting::Below };
         Ok(Module {
             real: Arc::new(chosen),
             path: parent.path.child(declared.inline.iter().cloned().chain([declared.name.clone()]), declared.gate),

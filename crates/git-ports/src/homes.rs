@@ -29,9 +29,9 @@ impl Homed {
     #[must_use]
     pub fn found(searched: Result<Ran, DispatchFailure>) -> BTreeSet<Homed> {
         match searched {
-            Ok(Ran::Succeeded(printed)) => Lines::from(printed.read()).into_iter().map(Homed::Named).collect(),
+            Ok(Ran::Succeeded(printed)) => Lines::of(&printed.to_string()).into_iter().map(Homed::Named).collect(),
             Ok(Ran::Failed(_printed, complained)) => {
-                Lines::from(complained.read()).into_iter().map(Homed::Unsearched).collect()
+                Lines::of(&complained.to_string()).into_iter().map(Homed::Unsearched).collect()
             }
             Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Homed::OVERDUE.to_owned())]),
             Err(failure) => BTreeSet::from([Homed::Unsearched(failure.to_string())]),

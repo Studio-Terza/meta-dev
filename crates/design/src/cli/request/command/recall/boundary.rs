@@ -1,4 +1,4 @@
-use digest_ports::{Digested, Hex};
+use digest_ports::Digested;
 use newtype::Newtype;
 
 use crate::cli::Sought;
@@ -19,6 +19,6 @@ impl Search {
     ];
 
     pub fn digest() -> Sought {
-        Sought::new(Hex::encoded(Digested::of(Search::SOURCES.concat().as_bytes()).bytes()))
+        Sought::new(Digested::of(Search::SOURCES.concat().as_bytes()).to_string())
     }
 }

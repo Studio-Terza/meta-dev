@@ -5,9 +5,9 @@ use git_ports::{
     WorktreeRemove,
 };
 use grammar::{Grammar, Listing};
-use machine::{Answered, Asked, Request};
+use machine::Called;
 use newtype::Newtype;
-use timer_ports::{Elapsed, Wall};
+use timer_ports::Wall;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const OTHER: &str = "89abcdef0123456789abcdef0123456789abcdef";
@@ -114,11 +114,10 @@ fn a_worktree_listing_names_each_checkout_on_a_branch_with_its_head() {
 #[test]
 fn a_checkout_is_removed_from_its_own_path_and_its_branch_from_the_repository_it_came_from() {
     let checked = || -> Result<(), Unread> {
-        let git = Git::of()?;
         let checkout = Checkout::new(Location::from("/w/wt-next"), Tip::new("area/next".parse()?, HEAD.parse()?));
         assert_eq!(checkout.removal(), WorktreeRemove::Here { directory: Location::from("/w/wt-next") });
         let deletion = checkout.deletion(Location::from("/w"));
-        assert_eq!(git.spoken(&deletion), ["git", "branch", "-D", "area/next"].map(String::from));
+        assert_eq!(Git::spoken(&deletion), ["git", "branch", "-D", "area/next"].map(String::from));
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -139,9 +138,9 @@ fn a_tip_is_the_same_as_its_branch_at_one_head_moved_at_another_and_elsewhere_on
 #[test]
 fn a_diff_is_blamed_for_the_base_lines_each_of_its_hunks_changes() {
     let blamed = |diff: &str| -> Result<Vec<Vec<String>>, Unread> {
-        let (git, base, directory) = (Git::of()?, BASE.parse()?, Location::from("/w"));
+        let (base, directory) = (BASE.parse()?, Location::from("/w"));
         let blames = Diff::read(diff).into_iter().flat_map(|read| read.blames(base, &directory));
-        Ok(blames.map(|blame| git.spoken(&blame)).collect())
+        Ok(blames.map(|blame| Git::spoken(&blame)).collect())
     };
     let checked = || -> Result<(), Unread> {
         let spoken = |range: &str, path: &str| {
@@ -195,40 +194,14 @@ impl Git {
         Ok(Git { now: Wall::read(NOW).ok_or(Unread::Absent("hour the requests are made"))? })
     }
 
-    fn heard<Asking: Request>(&self, asking: &Asking, printed: &str) -> Asking::Answer {
-        let ran = Ran::Succeeded(Printed::new(printed.to_owned()));
-        asking.heard(&[Answered::Ran(Elapsed::default(), vec![Ok(ran)])], self.now)
+    fn heard<Asking: Called>(&self, _asking: &Asking, printed: &str) -> Asking::Answer {
+        Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), self.now, self.now)
     }
 
-    fn spoken<Asking: Request>(&self, asking: &Asking) -> Vec<String> {
-        asking.asked(self.now).into_iter().flat_map(Git::words).collect()
-    }
-
-    fn words(asked: Asked) -> Vec<String> {
-        match asked {
-            Asked::Ran(calls) => calls
-                .iter()
-                .flat_map(|call| {
-                    let command = call.command();
-                    let words = [command.get_program()].into_iter().chain(command.get_args());
-                    words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>()
-                })
-                .collect(),
-            Asked::Paused(..)
-            | Asked::Said(..)
-            | Asked::Read(..)
-            | Asked::ReadFrom(..)
-            | Asked::Tailed(..)
-            | Asked::Statted(..)
-            | Asked::Listed(..)
-            | Asked::Made(..)
-            | Asked::Wrote(..)
-            | Asked::Appended(..)
-            | Asked::Fetched(..)
-            | Asked::Committed(..)
-            | Asked::Locked(..)
-            | Asked::Unlocked(..) => Vec::new(),
-        }
+    fn spoken(asking: &impl Called) -> Vec<String> {
+        let command = asking.call().command();
+        let words = [command.get_program()].into_iter().chain(command.get_args());
+        words.map(|word| word.to_string_lossy().into_owned()).collect()
     }
 }
 
@@ -250,7 +223,7 @@ fn a_blame_asks_for_one_hunk_s_range_at_one_base_and_hears_the_commit_of_each_li
         let directory = Location::from("/w");
         let blame = diff.blames(BASE.parse()?, &directory).next().ok_or(Unread::Absent("hunk"))?;
         let spoken = ["git", "blame", "-l", "-s", "-L", "12,+3", BASE, "--", "crates/one.rs"];
-        assert_eq!(git.spoken(&blame), spoken.map(String::from));
+        assert_eq!(Git::spoken(&blame), spoken.map(String::from));
         let printed =
             format!("{HEAD} 12) fn thing() {{\n^{BASE} 13)     ran();\n{HEAD} 14) }}\nnothing\n^^{NEITHER} 15) x\n");
         assert_eq!(
@@ -267,7 +240,7 @@ fn a_log_asks_for_one_commit_s_message_and_hears_the_details_it_cites() {
     let checked = || -> Result<(), Unread> {
         let git = Git::of()?;
         let log = Log::new(HEAD.parse()?, Location::from("/w"));
-        assert_eq!(git.spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
+        assert_eq!(Git::spoken(&log), ["git", "log", "--no-walk", "--format=%B", HEAD].map(String::from));
         let printed = "Read the blame\n\nSpec: architecture#D7 (part)\n";
         let heard = git.heard(&log, printed).map(|cites| cites.to_string());
         assert_eq!(heard.map_err(|unheard| unheard.to_string()), Ok(String::from("spec: architecture#D7 (part)")));

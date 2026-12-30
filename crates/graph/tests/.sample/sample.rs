@@ -1,5 +1,15 @@
 #![no_std]
 
+extern crate alloc;
+extern crate std;
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use core::cmp::Ordering;
+use core::time::Duration;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+
 pub struct Hub;
 pub struct Plain;
 pub struct Argued;
@@ -45,6 +55,10 @@ pub trait Sub: Super {
 }
 pub trait Worn {
     fn worn(&self) -> Choice;
+}
+pub trait Kin<Value: Limited> {
+    fn kin(&self) -> Value;
+    fn near(_: &Self) -> Choice;
 }
 pub trait Make {
     type Spare: Ignored;
@@ -192,6 +206,85 @@ impl<Kept: Acted<Near>> Keeper<Kept> {
         loop {}
     }
     pub fn built(_: Near) -> Near {
+        loop {}
+    }
+    pub fn argued(_: &[Pair<Near>], _: Option<&Self>) -> Option<Listed> {
+        loop {}
+    }
+}
+pub struct Stamped {
+    count: u32,
+    said: &'static str,
+    lasted: Option<Duration>,
+}
+impl Stamped {
+    pub fn count(&self) -> u32 {
+        loop {}
+    }
+    pub fn said(&self) -> Option<&str> {
+        loop {}
+    }
+    pub fn lasted(self) -> Duration {
+        loop {}
+    }
+    pub fn size(&self) -> u64 {
+        loop {}
+    }
+    pub fn whether(&self) -> Option<bool> {
+        loop {}
+    }
+    pub fn ordered(&self) -> Ordering {
+        loop {}
+    }
+    pub fn filled(_: u32, _: &'static str, _: Duration) -> Stamped {
+        loop {}
+    }
+}
+impl Far {
+    pub fn counted(&self, _: &Stamped) -> u32 {
+        loop {}
+    }
+    pub fn compared(&self, _: &Stamped) -> bool {
+        loop {}
+    }
+}
+pub struct Lender {
+    text: String,
+    file: PathBuf,
+}
+pub struct Written(OsString);
+pub struct Folded {
+    inside: Option<Box<Folded>>,
+}
+impl Lender {
+    pub fn text(&self) -> &str {
+        loop {}
+    }
+    pub fn file(&self) -> &Path {
+        loop {}
+    }
+    pub fn spelled(&self) -> &OsStr {
+        loop {}
+    }
+    pub fn letter(&self) -> char {
+        loop {}
+    }
+}
+impl Written {
+    pub fn word(&self) -> &OsStr {
+        loop {}
+    }
+    pub fn text(&self) -> Option<&str> {
+        loop {}
+    }
+}
+impl Folded {
+    pub fn inside(&self) -> Option<&Folded> {
+        loop {}
+    }
+}
+impl From<Stamped> for Duration {
+    fn from(_: Stamped) -> Duration {
         loop {}
     }
 }

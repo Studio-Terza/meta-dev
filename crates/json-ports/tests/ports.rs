@@ -10,6 +10,12 @@ struct Line {
     at: u32,
 }
 
+#[derive(serde::Deserialize, Debug, PartialEq, Eq)]
+struct Loose {
+    #[serde(default, deserialize_with = "Lenient::known")]
+    line: Option<Line>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct Numbered(u32);
 
@@ -107,11 +113,10 @@ fn raw_fields_keep_their_json_until_a_reader_decodes_the_field_it_wants() {
 
 #[test]
 fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not() {
-    let read = |text: &str| Json::read::<Lenient<Line>>(text).map_err(|unread| unread.to_string());
-    let known = read(Line::WRITTEN);
-    let unknown = read("[1, 2]");
-    assert_eq!(known.map(Result::<Line, Unread>::from), Ok(Ok(Line::said())));
-    assert_eq!(unknown.map(Result::<Line, Unread>::from), Ok(Err(Unread)));
+    let read = |text: &str| Json::read::<Loose>(text).map_err(|unread| unread.to_string());
+    assert_eq!(read(&format!(r#"{{"line":{}}}"#, Line::WRITTEN)), Ok(Loose { line: Some(Line::said()) }));
+    assert_eq!(read(r#"{"line":[1, 2]}"#), Ok(Loose { line: None }));
+    assert_eq!(read("{}"), Ok(Loose { line: None }));
 }
 
 #[test]

@@ -6,7 +6,7 @@ mod provenance;
 mod schema;
 mod switch;
 
-pub use codec::{Decode, Encode};
+pub use codec::{Decode, Encode, Format};
 pub use fields::{Fields, Lenient, Raw};
 pub use grammar::{Grammar, Listing, Unread};
 pub use json::{Json, JsonFailure};

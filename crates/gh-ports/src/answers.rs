@@ -1,9 +1,9 @@
 use std::fmt;
-use std::num::{NonZeroU32, NonZeroU64};
 
 use cites::Cites;
 use git_ports::CommitSha;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize, Spelled};
+use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use store_derive::{Column, Spelled};
 
 use crate::names::CheckName;
 
@@ -69,7 +69,7 @@ pub enum RunStatus {
 #[serde(transparent)]
 pub struct PullBody(String);
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct HeadName(String);
 
 impl PullBody {
@@ -136,13 +136,6 @@ enum Bucket {
     Fail,
     Cancel,
     Pending,
-}
-
-#[derive(Debug, serde::Deserialize)]
-pub struct Run {
-    #[serde(rename = "databaseId")]
-    id: NonZeroU64,
-    attempt: NonZeroU32,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -214,16 +207,6 @@ impl Check {
     pub fn passed(&self, name: &CheckName) -> Option<&Check> {
         let green = matches!(self.bucket, Bucket::Pass | Bucket::Skipping);
         (green && self.name == *name).then_some(self)
-    }
-}
-
-impl Run {
-    pub(crate) fn id(&self) -> NonZeroU64 {
-        self.id
-    }
-
-    pub(crate) fn attempt(&self) -> NonZeroU32 {
-        self.attempt
     }
 }
 

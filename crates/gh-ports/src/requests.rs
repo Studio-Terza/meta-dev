@@ -1,12 +1,12 @@
 use std::marker::PhantomData;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use file_ports::Location;
 use git_ports::{Branch, CommitSha, Diff, Repository};
 use json_ports::Decode;
 use machine_derive::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, PullBody, Run};
+use crate::answers::{Attempted, Check, Compared, Found, PullBody};
 use crate::names::{PullNumber, RunId};
 
 #[derive(Debug)]
@@ -264,6 +264,13 @@ pub struct RunAttempt {
     directory: Location,
 }
 
+#[derive(Debug, serde::Deserialize)]
+pub struct Run {
+    #[serde(rename = "databaseId")]
+    id: NonZeroU64,
+    attempt: NonZeroU32,
+}
+
 impl<Viewed: Decode> PullHead<Viewed> {
     #[must_use]
     pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullHead<Viewed> {
@@ -382,8 +389,8 @@ impl Run {
         repository: &'run Repository,
         directory: &'run Location,
     ) -> impl Iterator<Item = RunAttempt> + use<'run> {
-        (1..self.attempt().get()).map(|number| RunAttempt {
-            run: self.id(),
+        (1..self.attempt.get()).map(|number| RunAttempt {
+            run: self.id,
             number,
             repository: repository.clone(),
             directory: directory.clone(),

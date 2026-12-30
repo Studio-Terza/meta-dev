@@ -15,7 +15,6 @@ use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
-use newtype::Wrapping;
 use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
 
 use super::super::Ground;
@@ -183,7 +182,7 @@ impl Reconciling {
     }
 
     fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
-        let branch = Branch::try_from(named.inner().clone()).ignoring(Ignored::Unbranched)?;
+        let branch = Branch::try_from(named.to_string()).ignoring(Ignored::Unbranched)?;
         Some(Tip::new(branch, head))
     }
 }

@@ -29,6 +29,11 @@ pub trait Keyed<S, K>: Sized {
         Self: Keyed<S::Next, K>;
 }
 
+pub trait Enters<Collection> {
+    #[must_use]
+    fn entered(self, collection: Collection) -> Collection;
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Absent;
 

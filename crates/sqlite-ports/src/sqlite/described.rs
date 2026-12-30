@@ -1,3 +1,5 @@
+use digest_ports::Digested;
+use file_ports::Location;
 use json_derive::Ours;
 use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
@@ -63,6 +65,11 @@ impl Described {
                 Ok(Described { query: Sql::new((*query).to_owned()), describe })
             })
             .collect()
+    }
+
+    #[must_use]
+    pub fn cached(&self) -> Location {
+        Location::from(format!("query-{}.json", Digested::of(self.query.0.as_bytes())))
     }
 }
 

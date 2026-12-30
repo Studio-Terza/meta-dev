@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use digest_ports::{Digested, Hex};
 use file_ports::{Bytes, FileFailure, Filed, Files, Location, Root, Text};
 use git_ports::Homed;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use sqlite_ports::Described;
 use store_ports::StoreFailure;
-use syntax::{Holding, Judged};
+use syntax::{Holding, Judged, Kept};
 
 use crate::ignored::Ignored;
 
@@ -53,7 +52,7 @@ impl fmt::Display for Filing {
 impl Filing {
     fn filed(self, files: &impl Files) -> Result<Filed, Drift> {
         let made = files.create_directories(&self.directory);
-        made.and_then(|_made| files.write(&self.path, Bytes::from(self.text.read())))
+        made.and_then(|_made| files.write(&self.path, Bytes::from(&self.text)))
             .map_err(|source| Drift::Unfiled { path: self.shown, source })
     }
 }
@@ -76,7 +75,7 @@ impl Cache {
     const SCHEMA: &'static str = "crates/design-messages/src/schema.sql";
 
     pub fn new(working: &Location, root: &Location) -> Cache {
-        Cache { working: Root::from(working.clone()), root: Root::from(working.join(root).normalized()) }
+        Cache { working: Root::from(working.clone()), root: Root::from(working.join(root.clone()).normalized()) }
     }
 
     pub fn named(&self, files: &impl Files) -> Vec<Location> {
@@ -93,45 +92,33 @@ impl Cache {
     }
 
     pub fn compared(&self, holding: &Holding, judged: &Judged) -> Vec<Drift> {
-        let schema = holding.text(&self.schema()).map(|text| Text::new(text.to_owned()));
-        let described = schema.map(|text| self.wanted(&text, judged));
-        match described {
-            Some(Ok(wanted)) => self.drifted(holding, wanted),
-            Some(Err(drift)) => vec![drift],
+        match judged.described(holding, &self.schema()) {
+            Some(Ok(described)) => match self.drifted(holding, &described) {
+                Ok(drifts) => drifts,
+                Err(failure) => vec![Drift::from(failure)],
+            },
+            Some(Err(failure)) => vec![Drift::from(failure)],
             None => Vec::new(),
         }
     }
 
-    fn wanted(&self, schema: &Text, judged: &Judged) -> Result<BTreeMap<Location, Text>, Drift> {
+    fn drifted(&self, holding: &Holding, described: &[Described]) -> Result<Vec<Drift>, JsonFailure> {
         let directory = self.directory();
-        let asked: Vec<&str> = judged.queries().iter().map(String::as_str).collect();
-        let described = Described::all(schema.read(), &asked)?;
-        asked
-            .iter()
-            .zip(&described)
-            .map(|(query, entry)| {
-                let name = format!("query-{}.json", Hex::encoded(Digested::of(query.as_bytes()).bytes()));
-                Ok((directory.join(name), Text::new(format!("{}\n", Json::Pretty.written(entry)?))))
-            })
-            .collect()
-    }
-
-    fn drifted(&self, holding: &Holding, wanted: BTreeMap<Location, Text>) -> Vec<Drift> {
-        let directory = self.directory();
-        let paths: Vec<Location> = holding.names(&directory).iter().map(|name| directory.join(name)).collect();
-        let held: BTreeMap<&Location, &str> =
-            paths.iter().filter_map(|path| holding.text(path).map(|text| (path, text))).collect();
-        let orphans: Vec<Drift> = held
-            .keys()
-            .filter(|path| !wanted.contains_key(**path))
-            .map(|path| Drift::Orphan(self.working.relative(path)))
+        let rendered = described.iter().map(|entry| {
+            let text = Text::new(format!("{}\n", Json::Pretty.written(entry)?));
+            Ok((directory.join(entry.cached()), text))
+        });
+        let wanted = rendered.collect::<Result<BTreeMap<Location, Text>, JsonFailure>>()?;
+        let paths = holding.names(&directory).into_iter().map(|name| directory.join(name.to_string()));
+        let orphans: Vec<Drift> = paths
+            .filter(|path| holding.kept(path, &Text::default()) != Kept::Unread && !wanted.contains_key(path))
+            .map(|path| Drift::Orphan(self.working.relative(&path)))
             .collect();
-        wanted
-            .into_iter()
-            .filter(|(path, text)| held.get(path).copied() != Some(text.read()))
-            .map(|(path, text)| (self.working.relative(&path), path, text))
-            .map(|(shown, path, text)| Drift::Stale(Filing { directory: directory.clone(), path, shown, text }))
-            .chain(orphans)
-            .collect()
+        let stale =
+            wanted.into_iter().filter(|(path, text)| holding.kept(path, text) != Kept::Same).map(|(path, text)| {
+                let shown = self.working.relative(&path);
+                Drift::Stale(Filing { directory: directory.clone(), path, shown, text })
+            });
+        Ok(stale.chain(orphans).collect())
     }
 }

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use pipeline::Stepping;
+use pipeline::{Stepping, Walk};
 
 use crate::{Authorship, Body, Instant, Line, Record, Skipped, Uuid};
 
@@ -18,7 +18,7 @@ pub struct Stop {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Stops {
+struct Stops {
     last: Option<Record>,
     stops: Vec<Stop>,
 }
@@ -44,21 +44,19 @@ impl Stepping for Stops {
     }
 }
 
-impl From<Stops> for Vec<Stop> {
-    fn from(walked: Stops) -> Vec<Stop> {
-        walked.stops
-    }
-}
-
 impl Stop {
+    pub(crate) fn every(lines: Vec<Line>) -> Vec<Stop> {
+        Walk::stepped(Stops::default(), lines).stops
+    }
+
     #[must_use]
     pub fn fed_with(self, marker: &str) -> Option<Stop> {
-        self.fed.text.read().contains(marker).then_some(self)
+        self.fed.text.mentioning(marker).is_some().then_some(self)
     }
 
     #[must_use]
     pub fn naming(&self, uuid: &Uuid) -> Option<&Stop> {
-        self.fed.text.read().contains(&format!("\n{uuid} ")).then_some(self)
+        self.fed.text.mentioning(&format!("\n{uuid} ")).map(|_named| self)
     }
 
     #[must_use]

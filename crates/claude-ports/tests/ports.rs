@@ -2,9 +2,9 @@ use claude_ports::{Listed, Opened, Session};
 use dispatch_ports::Started;
 use file_ports::Location;
 use json_ports::{Grammar, Listing};
-use machine::{Asked, Request};
+use machine::Called;
 use newtype::{Guarded, Newtype};
-use timer_ports::{Timeout, Wall};
+use timer_ports::Timeout;
 use transcript_ports::SessionId;
 
 const LISTED: &str = r#"{"subtype":"success","structured_output":{"listed":["o1","o2"]}}"#;
@@ -38,9 +38,7 @@ fn a_session_opens_afresh_or_resumes_under_the_id_it_is_given() {
         let session = SessionId::try_new(String::from("s1")).into_iter().next()?;
         let here = Location::from("/w");
         let asking = Session::new(&"go on", open(session), &Location::from("brief.md"), Timeout::new(60), &here);
-        let asked = asking.asked(Wall::read("2026-12-11T00:00:00Z")?).into_iter().next()?;
-        let Asked::Ran(calls) = asked else { return None };
-        let command = calls.first()?.command();
+        let command = asking.call().command();
         Some(command.get_args().take(3).map(|word| word.to_string_lossy().into_owned()).collect())
     };
     let words = |said: [&str; 3]| Some(said.map(String::from).to_vec());
