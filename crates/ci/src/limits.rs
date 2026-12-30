@@ -1,17 +1,14 @@
 use std::collections::BTreeMap;
 use std::iter;
-use std::num::ParseFloatError;
 use std::str::FromStr;
 use std::time::Duration;
 
 use github_ports::{Annotation, Level, Message};
-use grammar::Spelt;
 use json_derive::Foreign;
 use json_ports::Format;
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Display};
 use pipeline::{Limit, Measure, Verdict};
-use timer_ports::{Elapsed, Wall};
+use timer_ports::{Elapsed, ExactSeconds};
 use toml_ports::Toml;
 
 use crate::failure::Failure;
@@ -30,30 +27,8 @@ pub(crate) enum Judged {
 #[serde(deny_unknown_fields)]
 struct Stage {
     within: Option<StageName>,
-    warn: Seconds,
-    block: Option<Seconds>,
-}
-
-#[derive(Deserialize, Display, Foreign, Clone, Copy, Debug, PartialEq, PartialOrd)]
-pub(crate) struct Seconds(f64);
-
-impl Seconds {
-    pub(crate) fn spanned(self) -> Result<Elapsed, Failure> {
-        Ok(Elapsed::from(Duration::try_from_secs_f64(self.0)?))
-    }
-
-    pub(crate) fn began(self) -> Option<Wall> {
-        Wall::from_seconds(self.0)
-    }
-}
-
-impl FromStr for Seconds {
-    type Err = ParseFloatError;
-
-    fn from_str(text: &str) -> Result<Seconds, ParseFloatError> {
-        let Ok(lines) = String::lined(text);
-        lines.into_iter().next().unwrap_or_default().parse().map(Seconds)
-    }
+    warn: ExactSeconds,
+    block: Option<ExactSeconds>,
 }
 
 impl FromStr for Limits {
@@ -66,10 +41,10 @@ impl FromStr for Limits {
 
 impl Stage {
     fn judged(&self, stage: &StageName, spent: Elapsed) -> Result<Judged, Failure> {
-        let (warn, took) = (self.warn, Seconds::from(spent));
-        let blocking = self.block.map(Seconds::spanned).transpose()?.unwrap_or(Elapsed::from(Duration::MAX));
+        let (warn, took) = (self.warn, ExactSeconds::from(spent));
+        let blocking = self.block.map(Elapsed::try_from).transpose()?.unwrap_or(Elapsed::from(Duration::MAX));
         let block = self.block.map_or_else(|| String::from("none, so it reports only"), |block| format!("{block} s"));
-        Ok(match Limit::warned(warn.spanned()?, blocking).judged(&spent) {
+        Ok(match Limit::warned(Elapsed::try_from(warn)?, blocking).judged(&spent) {
             Verdict::Within => Judged::Fitting(Annotation::new(
                 Level::Notice,
                 Message::new(format!("{stage}: within warn {warn} s and block {block}, took {took} s")),
@@ -96,7 +71,10 @@ impl Limits {
             Some(limit) => limit.judged(stage, spent),
             None => Ok(Judged::Over(Annotation::new(
                 Level::Error,
-                Message::new(format!("{stage}: the limits hold no budget for it, took {} s", Seconds::from(spent))),
+                Message::new(format!(
+                    "{stage}: the limits hold no budget for it, took {} s",
+                    ExactSeconds::from(spent)
+                )),
             ))),
         }
     }
@@ -115,7 +93,7 @@ impl Limits {
             .0
             .iter()
             .filter_map(|(name, stage)| stage.block.map(|block| (name, block)))
-            .map(|(name, block)| Ok((name, block.spanned()?)))
+            .map(|(name, block)| Ok((name, Elapsed::try_from(block)?)))
             .collect::<Result<BTreeMap<&StageName, Elapsed>, Failure>>()?;
         let within = |parent: &StageName| {
             let children = blocks.iter().filter(|(child, _)| parents.get(*child).copied() == Some(parent));
@@ -123,11 +101,5 @@ impl Limits {
         };
         let over = blocks.iter().find(|(name, block)| within(name) > **block).map(|(name, _)| (*name).clone());
         over.map_or(Ok(self), |name| Err(Failure::Overspent(name)))
-    }
-}
-
-impl From<Elapsed> for Seconds {
-    fn from(spent: Elapsed) -> Seconds {
-        Seconds(spent.exact_seconds())
     }
 }

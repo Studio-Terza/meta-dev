@@ -5,7 +5,7 @@ use json_ports::Json;
 use newtype::Newtype;
 use pipeline::Measure;
 use port_core::Run;
-use timer_ports::{Deadline, Due, Elapsed, Now, Pause, Seconds, SystemClock, Timeout, Wall};
+use timer_ports::{Deadline, Due, Elapsed, ExactSeconds, Now, Pause, Seconds, SystemClock, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -15,7 +15,10 @@ fn walls_measure_never_negative_spans_that_add() {
     let spans =
         [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
     assert_eq!(spans, [3000, 0, 3040].map(|millis| Elapsed::from(Duration::from_millis(millis))));
-    assert_eq!([Wall::from_seconds(2.5_f64), Wall::from_seconds(-1.0_f64)], [Some(Wall::new(5 * SECOND / 2)), None]);
+    let began = ["2.5\n", "-1", "soon"].map(|text| text.parse::<ExactSeconds>().map(ExactSeconds::began));
+    let [half, negative, unread] = began;
+    assert_eq!([half, negative], [Ok(Some(Wall::new(5 * SECOND / 2))), Ok(None)]);
+    assert!(unread.is_err());
 }
 
 #[test]
@@ -23,7 +26,8 @@ fn a_span_counts_itself_in_seconds_whole_or_exact_and_is_written_in_microseconds
     let span = Elapsed::from(Duration::from_millis(2500));
     assert_eq!(Seconds::from(span).to_string(), "2");
     assert_eq!(Json::Compact.written(&span).map_err(|error| error.to_string()).as_deref(), Ok("2500000"));
-    assert_eq!(Duration::try_from_secs_f64(span.exact_seconds()), Ok(Duration::from_millis(2500)));
+    assert_eq!(ExactSeconds::from(span).to_string(), "2.5");
+    assert_eq!(Elapsed::try_from(ExactSeconds::from(span)), Ok(span));
 }
 
 #[test]

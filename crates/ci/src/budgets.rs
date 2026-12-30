@@ -9,11 +9,11 @@ use json_ports::{Format, Json};
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
 use pipeline::{Measure, Stepping, Walk};
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, ExactSeconds};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Judged, Limits, Seconds};
+use crate::limits::{Judged, Limits};
 use crate::named::StageName;
 
 #[derive(Asking, Debug)]
@@ -52,7 +52,7 @@ impl Stepping for Showing {
 #[derive(Debug, serde::Deserialize)]
 struct Unit {
     name: Crate,
-    duration: Seconds,
+    duration: ExactSeconds,
 }
 
 #[derive(strum::Display, Clone, Copy, Debug)]
@@ -99,7 +99,7 @@ impl Budgets {
         let timed = units
             .into_iter()
             .filter(|unit| members.contains(&unit.name))
-            .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
+            .map(|unit| Ok((unit.name, Elapsed::try_from(unit.duration)?)))
             .collect::<Result<Vec<(Crate, Elapsed)>, Failure>>()?;
         let spent: BTreeMap<Crate, Elapsed> =
             BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));

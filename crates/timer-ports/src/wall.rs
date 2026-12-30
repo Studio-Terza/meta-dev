@@ -82,13 +82,6 @@ impl Wall {
     }
 
     #[must_use]
-    pub fn from_seconds(seconds: f64) -> Option<Wall> {
-        let span = Duration::try_from_secs_f64(seconds).ignoring(Ignored::Unnamed)?;
-        let since = TimeDelta::from_std(span).ignoring(Ignored::Unnamed)?;
-        DateTime::UNIX_EPOCH.checked_add_signed(since).map(Wall::from)
-    }
-
-    #[must_use]
     pub fn since(self, earlier: Wall) -> Elapsed {
         Elapsed::from((self.at() - earlier.at()).to_std().ignoring(Ignored::Reversed).unwrap_or_default())
     }

@@ -7,10 +7,10 @@ use machine::{Boxed, Ended, Exit, FileOf, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use pipeline::Measure;
-use timer_ports::{Elapsed, Timeout};
+use timer_ports::{Elapsed, ExactSeconds, Timeout};
 
 use crate::failure::Failure;
-use crate::limits::{Judged, Limits, Seconds};
+use crate::limits::{Judged, Limits};
 use crate::named::StageName;
 
 #[derive(Asking, Debug)]
@@ -18,7 +18,7 @@ pub(crate) struct Timed {
     #[asks]
     limits: FileOf<Limits>,
     stage: StageName,
-    since: Option<FileOf<Seconds>>,
+    since: Option<FileOf<ExactSeconds>>,
     program: Argument,
     arguments: Vec<Argument>,
 }
@@ -49,7 +49,7 @@ pub(crate) struct Spawning {
 #[derive(Asking, Debug)]
 pub(crate) struct Marking {
     #[asks]
-    mark: FileOf<Seconds>,
+    mark: FileOf<ExactSeconds>,
     timed: Timed,
     limits: Limits,
     spawned: Spawned,

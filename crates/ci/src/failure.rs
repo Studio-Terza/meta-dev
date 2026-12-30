@@ -9,9 +9,9 @@ use github_ports::Unassignable;
 use json_ports::JsonFailure;
 use machine::{Append, Exhausted, FileOf, Refusal, Unparsed, Write};
 use newtype::Count;
+use timer_ports::ExactSeconds;
 use toml_ports::TomlFailure;
 
-use crate::limits::Seconds;
 use crate::named::StageName;
 
 #[derive(Debug, thiserror::Error)]
@@ -41,7 +41,7 @@ pub(crate) enum Failure {
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
     #[error("{0} does not hold a start time in seconds since 1970, before now")]
-    Unmarked(FileOf<Seconds>),
+    Unmarked(FileOf<ExactSeconds>),
     #[error("cannot start {0}: {1}")]
     Unstarted(Box<Call>, Refusal),
     #[error("cannot read the mutants: {0}")]
