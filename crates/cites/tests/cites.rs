@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use cites::{Cites, Detail, DetailNumber, Project, PullDetails, PullNumber};
+use cites::{Cites, Detail, Project, PullDetails, PullNumber};
 use file_ports::Location;
-use grammar::Grammar;
-use json_ports::Json;
+use grammar::Spelt;
+use json_ports::{Format, Json};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
-use newtype::{Guarded, Newtype};
 use test_failure::{Drawn, Failed, Passed};
 use timer_ports::Wall;
 
@@ -19,7 +18,7 @@ test_failure::round_trips! {
 fn a_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode, Failed> {
     let misnames = Drawn::of("[a-z0-9-]{0,4}[A-Z #_.][a-z0-9-]{0,4}|#D[1-9]");
     Passed::always(&Drawn::of((Drawn::of("[a-z0-9-]{1,12}"), misnames)), |(named, misnamed)| {
-        let project = |text: String| Project::try_new(text).is_ok();
+        let project = |text: String| text.parse::<Project>().is_ok();
         Passed::equal(&[project(named), project(misnamed)], &[true, false])
     })
 }
@@ -27,7 +26,7 @@ fn a_project_is_lowercase_letters_digits_and_hyphens() -> Result<ExitCode, Faile
 #[test]
 fn a_detail_shows_the_project_and_the_number_it_was_made_from_and_names_its_project_s_spec() -> Result<ExitCode, Failed>
 {
-    let detail = Detail::new(Project::try_new(String::from("graph"))?, DetailNumber::new("22".parse()?));
+    let detail = "graph#D22".parse::<Detail>()?;
     Passed::all([
         Passed::equal(&detail.to_string(), &String::from("graph#D22")),
         Passed::equal(&detail.spec(), &Location::from("graph.toml")),
@@ -38,7 +37,7 @@ fn a_detail_shows_the_project_and_the_number_it_was_made_from_and_names_its_proj
 
 #[test]
 fn every_line_that_starts_with_spec_cites_the_details_it_lists() -> Result<ExitCode, Failed> {
-    let cited = |text: &str| Cites::read(text).map(|cites| cites.to_string());
+    let cited = |text: &str| Cites::spelled(text).map(|cites| cites.to_string());
     let shown = |line: &str| Some(format!("spec: {line}"));
     Passed::all([
         Passed::equal(&cited("spec: tools-retirement#D1, tools#D2"), &shown("tools-retirement#D1, tools#D2")),
@@ -56,8 +55,8 @@ fn every_line_that_starts_with_spec_cites_the_details_it_lists() -> Result<ExitC
 
 #[test]
 fn a_pull_s_cites_are_filed_as_a_row_each_and_read_back_under_their_pull() -> Result<ExitCode, Failed> {
-    let mut at = Wall::read("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
-    let pull = PullNumber::new("7".parse()?);
+    let mut at = Wall::spelled("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
+    let pull = "7".parse::<PullNumber>()?;
     let filed = "spec: a#D1, b#D2".parse::<Cites>()?.filed(pull);
     let rows: Vec<String> = filed.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect();
     let stored = Json::read::<Vec<Answered>>(r#"[{"Rows":[[7,"a",1],[7,"b",2]]}]"#)?;

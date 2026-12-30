@@ -1,20 +1,19 @@
 use std::collections::BTreeMap;
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument, Code};
 use github_ports::Annotation;
-use grammar::Grammar;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
-use json_ports::Json;
+use json_ports::{Format, Json, Text};
 use machine::{Ended, FileOf, Request, State};
 use machine_derive::Asking;
-use newtype::Newtype;
 use pipeline::{Measure, Stepping, Walk};
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, ExactSeconds};
 
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
-use crate::limits::{Judged, Limits, Seconds};
+use crate::limits::{Judged, Limits};
 use crate::named::StageName;
 
 #[derive(Asking, Debug)]
@@ -50,13 +49,13 @@ impl Stepping for Showing {
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 struct Unit {
     name: Crate,
-    duration: Seconds,
+    duration: ExactSeconds,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Copy, Debug)]
+#[derive(strum::Display, Clone, Copy, Debug)]
 #[strum(serialize_all = "lowercase")]
 pub(crate) enum Measured {
     Compile,
@@ -68,16 +67,14 @@ impl Timings {
     const CLOSING: &'static str = "];";
 }
 
-impl Grammar for Timings {
-    type Unread = Failure;
+impl FromStr for Timings {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Timings, Failure> {
-        let data: Vec<String> = Lines::of(text)
-            .into_iter()
-            .skip_while(|line| line != Timings::OPENING)
-            .skip(1)
-            .take_while(|line| line != Timings::CLOSING)
-            .collect();
+    fn from_str(text: &str) -> Result<Timings, Failure> {
+        let Ok(lines) = Text::lined(text);
+        let [opening, closing] = [Timings::OPENING, Timings::CLOSING].map(|line| Text::new(line.to_owned()));
+        let inside = lines.iter().skip_while(|line| **line != opening).skip(1).take_while(|line| **line != closing);
+        let data: Vec<String> = inside.map(ToString::to_string).collect();
         Json::read(&format!("[{}]", data.join("\n"))).map(Timings).map_err(Failure::Timings)
     }
 }
@@ -99,7 +96,7 @@ impl Budgets {
         let timed = units
             .into_iter()
             .filter(|unit| members.contains(&unit.name))
-            .map(|unit| Ok((unit.name, unit.duration.spanned()?)))
+            .map(|unit| Ok((unit.name, Elapsed::try_from(unit.duration)?)))
             .collect::<Result<Vec<(Crate, Elapsed)>, Failure>>()?;
         let spent: BTreeMap<Crate, Elapsed> =
             BTreeMap::total(timed.into_iter().map(|(name, took)| BTreeMap::from([(name, took)])));
@@ -112,9 +109,10 @@ impl Budgets {
         spent: BTreeMap<Crate, Elapsed>,
         unfinished: Vec<Annotation>,
     ) -> Result<Answer, Failure> {
+        let within = StageName::from(measured);
         let budgeted = spent
             .into_iter()
-            .map(|(name, took)| limits.judged(&measured.stage(&name), &measured.within(), took))
+            .map(|(name, took)| limits.judged(&StageName::of(measured, &name), &within, took))
             .collect::<Result<Vec<Judged>, Failure>>()?;
         let over = budgeted.iter().any(|judged| matches!(judged, Judged::Over(_)));
         let code = if over || !unfinished.is_empty() { Code::Failed } else { Code::Passed };
@@ -122,22 +120,5 @@ impl Budgets {
             Judged::Fitting(annotation) | Judged::Over(annotation) => annotation,
         }));
         Ok(Walk::stepped(Showing(Answer::new(code)), shown).0)
-    }
-}
-
-impl Measured {
-    const COMPILING: &'static str = "test-compile";
-    const RUNNING: &'static str = "test-run";
-
-    pub(crate) fn stage(self, name: &Crate) -> StageName {
-        let measured: &'static str = self.into();
-        StageName::new(format!("{measured} {name}"))
-    }
-
-    fn within(self) -> StageName {
-        StageName::new(String::from(match self {
-            Measured::Compile => Measured::COMPILING,
-            Measured::Test => Measured::RUNNING,
-        }))
     }
 }

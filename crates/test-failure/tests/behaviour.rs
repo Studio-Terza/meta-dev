@@ -3,18 +3,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Debug;
 use std::process::ExitCode;
 
-use newtype::Newtype;
+use json_ports::Fields;
 use proptest::strategy::Strategy;
-use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Pattern, Runs, Text, Tree, Trials};
+use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Text, Tree, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 
 #[test]
 fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
-    let padded = Passed::spelled::<u8>(Pattern::new("0[1-9]")).is_ok();
-    let plain = Passed::spelled::<u8>(Pattern::new("[1-9]")).is_ok();
-    let unread = Passed::read(Pattern::new("[a-z]{1,4}"), |_text| None).is_ok();
-    let reread = Passed::read(Pattern::new("[a-z]{1,4}"), |text| Some(text.clone())).is_ok();
+    let padded = Passed::spelled::<u8>(&"0[1-9]".parse()?).is_ok();
+    let plain = Passed::spelled::<u8>(&"[1-9]".parse()?).is_ok();
+    let unread = Passed::read(&"[a-z]{1,4}".parse()?, |_text| None).is_ok();
+    let reread = Passed::read(&"[a-z]{1,4}".parse()?, |text| Some(text.clone())).is_ok();
     let numbers = Passed::parsed(&Drawn::of(0..=u8::MAX)).is_ok();
     let unequal = Passed::parsed(&Drawn::chosen(vec![f32::NAN])).is_ok();
     Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
@@ -45,23 +45,21 @@ fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed>
 }
 
 #[test]
-fn a_trial_runs_its_cases_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_draws()
--> Result<ExitCode, Failed> {
+fn a_law_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_draws() -> Result<ExitCode, Failed> {
     let never = |drawn: u8| Passed::equal(&drawn, &drawn.wrapping_add(1));
-    let [unrun, run] = [0, 1].map(|runs| Drawn::<u8>::any().tried(Trials::Fresh(Runs::new(runs)), never).is_ok());
+    let fresh = Drawn::<u8>::any().tried(Trials::Fresh, never).is_err();
     let failing = Passed::always(&Drawn::of(0..10_u8), |drawn| Passed::equal(&(drawn < 5), &true));
     let rare = Drawn::of((0..u32::MAX).prop_filter("one in twenty", |drawn| drawn % 20 == 0));
     let refused = Passed::always(&rare, |drawn| Passed::found(Some(drawn)));
     Passed::all([
-        Passed::equal(&(unrun, run), &(true, false)),
-        Passed::equal(&(failing.is_err(), refused.is_err()), &(true, true)),
+        Passed::equal(&(fresh, failing.is_err(), refused.is_err()), &(true, true, true)),
         Passed::always(&Drawn::<u8>::any(), |drawn| Passed::found(Some(drawn))),
     ])
 }
 
 #[test]
 fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
-    let texts = Drawn::matching(Pattern::new("[a-z]{1,8}"))?;
+    let texts: Drawn<Text> = "[a-z]{1,8}".parse()?;
     let [first, again] = [Seen::by(&texts)?, Seen::by(&texts)?];
     let varied = first.iter().collect::<BTreeSet<&Text>>().len() > 1;
     Passed::equal(&(varied, first == again), &(true, true))
@@ -117,7 +115,7 @@ fn a_golden_or_case_naming_a_directory_of_the_machine_running_it_is_refused() ->
     let home = HOME.ok_or("the build names its home")?;
     let shown = format!("answer = \"{home}/x\"\n");
     let checked = Golden::embedded(&shown, Location::from("cases.toml")).checked(&shown);
-    let read = Cases::parsed::<BTreeMap<String, String>>(&shown, &Location::from("cases.toml"));
+    let read = Cases::parsed::<Fields>(&shown, &Location::from("cases.toml"));
     Passed::equal(&(checked.is_err(), read.is_err()), &(true, true))
 }
 

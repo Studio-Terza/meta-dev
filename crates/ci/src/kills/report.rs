@@ -3,7 +3,7 @@ use std::fmt;
 
 use json_derive::Ours;
 use json_ports::Json;
-use newtype_derive::{Newtype, Serialize};
+use newtype::Count;
 use pipeline::Measure;
 
 use crate::kills::log::Test;
@@ -47,9 +47,6 @@ pub(crate) struct Summary {
     pinning: Count,
 }
 
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Count(usize);
-
 #[derive(Ours, Debug, serde::Serialize)]
 struct Row {
     test: Test,
@@ -86,8 +83,8 @@ impl From<Matrix> for Report {
             killing.clone().map(|(test, killed)| BTreeMap::from([(killed.clone(), vec![test.clone()])])),
         );
         Report {
-            caught: Count(matrix.caught.len()),
-            unviable: Count(matrix.unviable.len()),
+            caught: Count::of(&matrix.caught),
+            unviable: Count::of(&matrix.unviable),
             missed: matrix.missed.iter().cloned().collect(),
             unattributed: matrix.caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
             golden: golden.map(|(test, _)| test.clone()).collect(),
@@ -115,15 +112,15 @@ impl Report {
     pub(crate) fn summary(&self) -> Summary {
         Summary {
             caught: self.caught,
-            unattributed: Count(self.unattributed.len()),
-            missed: Count(self.missed.len()),
+            unattributed: Count::of(&self.unattributed),
+            missed: Count::of(&self.missed),
             unviable: self.unviable,
-            tests: Count(self.kills.len()),
-            golden: Count(self.golden.len()),
-            tautological: Count(self.tautological.len()),
-            redundant: Count(self.redundant.iter().map(Vec::len).sum()),
-            groups: Count(self.redundant.len()),
-            pinning: Count(self.pinning.len()),
+            tests: Count::of(&self.kills),
+            golden: Count::of(&self.golden),
+            tautological: Count::of(&self.tautological),
+            redundant: Count::of(self.redundant.iter().flatten()),
+            groups: Count::of(&self.redundant),
+            pinning: Count::of(&self.pinning),
         }
     }
 }

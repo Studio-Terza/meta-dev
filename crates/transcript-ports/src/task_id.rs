@@ -1,24 +1,22 @@
 use std::collections::BTreeSet;
+use std::str::FromStr;
 
-use grammar::{Grammar, Unread, Whole};
+use grammar::{Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype};
+use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::blank::Blank;
 
-#[derive(
-    Newtype, Arbitrary, Column, Display, CheckedDeserialize, Foreign, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash,
-)]
+#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct TaskId(String);
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct TaskFile(Vec<TaskId>);
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Noticed {
     #[regex("<task-id>[^<]+</task-id>", |task| TaskId::within("<task-id>", task.slice(), "</task-id>"))]
     Task(TaskId),
@@ -27,7 +25,7 @@ enum Noticed {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Stem {
     #[regex("agent-a[0-9a-f]{16}", |stem| TaskId::within("agent-", stem.slice(), "").map(|id| TaskFile(vec![id])))]
     #[regex("agent-a[a-z0-9-]+-[0-9a-f]{16}", |stem| {
@@ -38,11 +36,11 @@ enum Stem {
     File(TaskFile),
 }
 
-impl Checked for TaskId {
-    type Error = Blank;
+impl FromStr for TaskId {
+    type Err = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn from_str(text: &str) -> Result<TaskId, Blank> {
+        text.chars().next().map(|_first| TaskId(text.to_owned())).ok_or(Blank)
     }
 }
 
@@ -50,25 +48,20 @@ impl TaskId {
     fn within(before: &str, slice: &str, after: &str) -> Option<TaskId> {
         slice.get(before.len()..slice.len().saturating_sub(after.len())).map(|id| TaskId(id.to_owned()))
     }
-}
 
-impl Grammar for TaskId {
-    type Unread = Unread;
-
-    fn parsed(notice: &str) -> Result<TaskId, Unread> {
-        let task = |noticed| match noticed {
+    pub(crate) fn noticed(notice: &str) -> Option<TaskId> {
+        Whole::known(notice).into_iter().find_map(|noticed| match noticed {
             Noticed::Task(task) => Some(task),
             Noticed::Other => None,
-        };
-        Whole::known(notice).find_map(task).ok_or(Unread)
+        })
     }
 }
 
-impl Grammar for TaskFile {
-    type Unread = Unread;
+impl FromStr for TaskFile {
+    type Err = Unread;
 
-    fn parsed(stem: &str) -> Result<TaskFile, Unread> {
-        Whole::exactly(stem).map(|[Stem::File(file)]| file).ok_or(Unread)
+    fn from_str(stem: &str) -> Result<TaskFile, Unread> {
+        Whole::of(stem).map(|Stem::File(file)| file).ok_or(Unread)
     }
 }
 

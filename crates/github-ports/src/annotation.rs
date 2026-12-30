@@ -11,7 +11,7 @@ use port_derive::Protocol;
 #[error("not a workflow annotation line of the form ::level::message")]
 pub struct Unannotated;
 
-#[derive(Arbitrary, strum::IntoStaticStr, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Level {
     Notice,
@@ -44,6 +44,11 @@ impl Annotation {
 }
 
 impl Message {
+    #[must_use]
+    pub fn said(shown: &impl fmt::Display) -> Message {
+        Message(shown.to_string())
+    }
+
     fn unescaped(letters: &[char]) -> Option<Message> {
         let walked = iter::successors(Some(Unescaping::Going(letters, String::new())), |step| match step {
             Unescaping::Going(rest, read) => Some(match rest {
@@ -68,7 +73,7 @@ impl FromStr for Annotation {
 
     fn from_str(line: &str) -> Result<Annotation, Unannotated> {
         let read = Level::VARIANTS.iter().find_map(|level| {
-            let command = format!("::{}::", <&'static str>::from(*level));
+            let command = format!("::{level}::");
             let escaped = line.get(command.len()..).filter(|_rest| line.get(..command.len()) == Some(&command))?;
             let letters: Vec<char> = escaped.chars().collect();
             Message::unescaped(&letters).map(|message| Annotation { level: *level, message })
@@ -79,8 +84,7 @@ impl FromStr for Annotation {
 
 impl fmt::Display for Annotation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let level: &'static str = self.level.into();
-        write!(formatter, "::{level}::")?;
+        write!(formatter, "::{}::", self.level)?;
         let escaped: String = self
             .message
             .0

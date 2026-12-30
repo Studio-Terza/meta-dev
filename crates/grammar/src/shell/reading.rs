@@ -6,6 +6,7 @@ use pipeline::{Frontier, Walk, Walked};
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
 use super::spelled::{Listing, Spelling};
 use super::{Commands, Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
+use crate::Whole;
 
 enum Lexing<'text> {
     Bare(Lexer<'text, Lexeme<'text>>),
@@ -219,11 +220,20 @@ impl<'text> Waiting<'text> {
 }
 
 impl<'text> Lexing<'text> {
-    fn rest(&self) -> &'text str {
-        match self {
-            Lexing::Bare(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
-            Lexing::Inside(lexer) => lexer.source().get(lexer.span().end..).unwrap_or_default(),
-        }
+    fn opening(&self, inner: Closer, reach: Reach) -> Frame<'text> {
+        let (source, read) = match self {
+            Lexing::Bare(lexer) => (lexer.source(), lexer.span().end),
+            Lexing::Inside(lexer) => (lexer.source(), lexer.span().end),
+        };
+        Frame::script(source.get(read..).unwrap_or_default(), inner, reach)
+    }
+}
+
+impl Enclosed {
+    fn of(read: Words, length: usize) -> Result<Enclosed, Unreadable> {
+        let words = read.worded().separated()?;
+        let bodied = words.pending.is_empty().then(|| Enclosed { scripts: vec![Commands(words.read)], length });
+        bodied.ok_or_else(|| Unreadable { span: Words::UNBODIED.to_owned() })
     }
 }
 
@@ -235,7 +245,7 @@ impl<'text> Script<'text> {
                 Some(Ok(lexeme)) => words.bare(lexeme, lexer, closer),
                 Some(Err(())) => Words::refused(lexer.slice()),
                 None => match closer {
-                    Closer::End => words.finished(lexer.source().len()),
+                    Closer::End => Moved::Closed(Enclosed::of(words, lexer.source().len())),
                     Closer::Paren | Closer::Backtick => Words::refused(Words::UNCLOSED),
                 },
             },
@@ -300,11 +310,11 @@ impl Words {
             }
             Lexeme::Substitution => self.opened(Lexing::Bare(lexer), closer, Closer::Paren),
             Lexeme::Backtick => match closer {
-                Closer::Backtick => self.finished(lexer.span().end),
+                Closer::Backtick => Moved::Closed(Enclosed::of(self, lexer.span().end)),
                 Closer::End | Closer::Paren => self.opened(Lexing::Bare(lexer), closer, Closer::Backtick),
             },
             Lexeme::Close => match closer {
-                Closer::Paren => self.finished(lexer.span().end),
+                Closer::Paren => Moved::Closed(Enclosed::of(self, lexer.span().end)),
                 Closer::End | Closer::Backtick => Words::refused(slice),
             },
             Lexeme::Group => match self.reach {
@@ -393,7 +403,7 @@ impl Words {
     }
 
     fn opened(self, lexing: Lexing<'_>, closer: Closer, inner: Closer) -> Moved<'_> {
-        let child = Frame::script(lexing.rest(), inner, self.reach);
+        let child = lexing.opening(inner, self.reach);
         Moved::Opened(Box::new(Waiting::Script(Script { lexing, words: self, closer })), child)
     }
 
@@ -466,16 +476,6 @@ impl Words {
         }?;
         let kept = read.into_iter().chain([unkeyed]).collect();
         Ok(Words { read: kept, simple: Simple::default(), word, redirect: None, pending, reach })
-    }
-
-    fn finished<'text>(self, length: usize) -> Moved<'text> {
-        match self.worded().separated() {
-            Ok(words) if words.pending.is_empty() => {
-                Moved::Closed(Ok(Enclosed { scripts: vec![Commands(words.read)], length }))
-            }
-            Ok(_unbodied) => Words::refused(Words::UNBODIED),
-            Err(unreadable) => Moved::Closed(Err(unreadable)),
-        }
     }
 }
 

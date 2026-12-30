@@ -2,7 +2,7 @@ mod connected;
 
 use std::path::Path;
 
-use digest_ports::Digested;
+use digest_ports::Stamp;
 use file_ports::{Location, Placed};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
@@ -19,7 +19,7 @@ pub(super) struct Opened {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Stamped {
     sql: &'static str,
-    stamp: i32,
+    stamp: Stamp,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -35,7 +35,7 @@ impl Placed for Opening {
 
 impl Stamped {
     pub(super) fn of<S: Schema>() -> Stamped {
-        Stamped { sql: S::SQL, stamp: Digested::of(S::SQL.as_bytes()).number() }
+        Stamped { sql: S::SQL, stamp: Stamp::of(S::SQL) }
     }
 
     pub(super) fn shelved(&self, directory: &Location) -> Location {
@@ -52,9 +52,8 @@ impl Opened {
 
     pub(super) fn filed(path: &Location, schema: Stamped) -> Result<Opened, StoreFailure> {
         let opened = Opened::configured(path.place(Opening).map_err(Unopened::from)?)?;
-        let stamp: i32 =
-            opened.connection.pragma_query_value(None, Self::STAMP, |row| row.get(0)).map_err(Unopened::from)?;
-        if stamp == schema.stamp {
+        let stored = opened.connection.pragma_query_value(None, Self::STAMP, |row| row.get(0));
+        if stored.map(Stamp::stored).map_err(Unopened::from)? == schema.stamp {
             Ok(opened)
         } else {
             let connection = &opened.connection;
@@ -87,7 +86,8 @@ impl Opened {
     fn stamped(self, schema: Stamped) -> Result<Opened, StoreFailure> {
         self.settled(|connection| {
             connection.execute_batch(schema.sql).map_err(Unbuilt::from)?;
-            connection.pragma_update(None, Self::STAMP, schema.stamp).map_err(Unbuilt::from)?;
+            let stamping = format!("PRAGMA {} = {};", Self::STAMP, schema.stamp);
+            connection.execute_batch(&stamping).map_err(Unbuilt::from)?;
             Ok::<(), StoreFailure>(())
         })?;
         Ok(self)

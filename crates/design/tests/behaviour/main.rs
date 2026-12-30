@@ -2,10 +2,11 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt;
 use std::process::ExitCode;
 use std::time::Duration;
 use std::{fmt, io};
-use test_failure::Failed;
+use test_failure::{Failed, Passed};
 
 use console_ports::{Argument, Shown, Variable, Variables};
 use design::{Built, Cli};
@@ -15,7 +16,7 @@ use machine::{Answered, Answerer, Exhausted, Recordings, Refusal, Statement, Tai
 use newtype_derive::{Deserialize, Display, Newtype};
 use pipeline::Measure;
 use store_ports::Value;
-use timer_ports::{Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Pause, Seconds, Timeout, Wall};
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
@@ -47,7 +48,7 @@ struct Recorder {
     asked: RefCell<Vec<Text>>,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Stories {
     story: Vec<Story>,
 }
@@ -100,7 +101,7 @@ impl Recorder {
         let elsewhere = Some(Spot(directory).rooted().0).filter(|place| *place != Location::from(AGENT));
         let place = elsewhere.map_or_default(|place| format!(" in {}", place.display()));
         let shown = joined(words.into_iter().map(|word| Spot(word).to_string()).collect());
-        let after = call.deadline(now).left(now).seconds();
+        let after = Seconds::from(call.deadline(now).left(now));
         Text(format!("+{after} {shown}{place}{handed}\n"))
     }
 }
@@ -128,15 +129,13 @@ impl Answerer for Recorder {
     }
 
     fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
-        let past = i64::try_from(from).map_err(|_unfit| Exhausted)?;
-        self.noted(format_args!("read {} from {past}", Spot(file.clone())));
+        self.noted(format_args!("read {} from {from}", Spot(file.clone())));
         self.heard.read_from(file, from)
     }
 
     fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
-        let last = i64::try_from(length).map_err(|_unfit| Exhausted)?;
-        let within = Elapsed::from(bound).seconds();
-        self.noted(format_args!("tail {} last {last} within {within}", Spot(file.clone())));
+        let within = Seconds::from(bound);
+        self.noted(format_args!("tail {} last {length} within {within}", Spot(file.clone())));
         self.heard.tailed(file, length, bound)
     }
 
@@ -198,7 +197,7 @@ impl Turn {
 
 impl Home {
     fn heard(&self, step: &Step) -> Result<Text, Failed> {
-        let slug = ProjectSlug::of(&format!("{HOME}/{WORKSPACE}"));
+        let Ok(slug) = format!("{HOME}/{WORKSPACE}").parse::<ProjectSlug>();
         let named = [
             ("HOME", OsString::from(HOME)),
             ("PWD", OsString::from(HOME)),
@@ -258,7 +257,24 @@ impl Story {
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
-    let home = Home { at: Wall::read(START).ok_or("the stories' start is not a time")? };
+    let home = Home { at: START.parse()? };
     let shown = Story::all()?.iter().map(|story| Ok(story.shown(&home)?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
+}
+
+#[test]
+fn a_workspace_whose_path_is_not_text_is_refused_before_anything_is_asked() -> Result<ExitCode, Failed> {
+    let environment: Variables =
+        [Variable::new(OsString::from("HOME"), OsString::from(HOME))].into_iter().collect::<Variables>();
+    let unread = OsString::from_vec(vec![b'/', 0xff]);
+    let spoken = [OsString::from("--workspace"), unread, OsString::from("reconcile")].map(Argument::new);
+    let recorder = Recorder::of(&[]);
+    let uttered = Cli::new(&environment, Built::from(None)).recorded(spoken.into_iter(), START.parse()?, &recorder);
+    let mut complained = Vec::new();
+    let code = uttered.answered().written(&mut io::sink(), &mut complained);
+    Passed::all([
+        Passed::equal(&code, &ExitCode::FAILURE),
+        Passed::equal(&String::from_utf8(complained)?, &String::from("the workspace path is not text\n")),
+        Passed::equal(&recorder.asked.into_inner(), &Vec::new()),
+    ])
 }

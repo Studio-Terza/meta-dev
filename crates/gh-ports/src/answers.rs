@@ -1,7 +1,7 @@
 use std::fmt;
 
 use cites::Cites;
-use git_ports::CommitSha;
+use git_ports::{Branch, CommitSha, Unbranched};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use store_derive::{Column, Spelled};
 
@@ -16,7 +16,7 @@ pub enum Mergeability {
     Unknown,
 }
 
-#[derive(serde::Deserialize, Spelled, strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize, Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
 #[strum(serialize_all = "lowercase")]
 pub enum PullState {
@@ -72,6 +72,12 @@ pub struct PullBody(String);
 #[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct HeadName(String);
 
+impl HeadName {
+    pub fn branch(&self) -> Result<Branch, Unbranched> {
+        self.0.parse()
+    }
+}
+
 impl PullBody {
     const GENERATED: &'static str = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
 
@@ -81,7 +87,7 @@ impl PullBody {
     }
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Found {
     data: Data,
 }
@@ -107,7 +113,7 @@ struct Oid {
     oid: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Compared {
     commits: Vec<Committed>,
 }
@@ -122,7 +128,7 @@ struct Message {
     message: Cites,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Check {
     name: CheckName,
     bucket: Bucket,
@@ -138,7 +144,7 @@ enum Bucket {
     Pending,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Attempted {
     jobs: Vec<Job>,
 }

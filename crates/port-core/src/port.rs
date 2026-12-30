@@ -1,5 +1,3 @@
-use newtype::Newtype;
-
 use super::held::{Held, Release};
 use super::op::{Ask, OpName, Pass, Serve};
 use super::run::Run;
@@ -21,7 +19,7 @@ impl<'run, F> Port<'run, F> {
     where
         F: Serve<A>,
     {
-        self.run.count(OpName::new(A::NAME));
+        self.run.count(OpName::of::<A>());
         self.filler.served(Pass::minted(), asked)
     }
 

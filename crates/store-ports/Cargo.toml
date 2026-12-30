@@ -22,9 +22,9 @@ newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
-proptest.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 store-derive = { path = "../store-derive" }

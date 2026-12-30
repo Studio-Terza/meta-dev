@@ -2,10 +2,8 @@ use std::fmt;
 use std::string::FromUtf8Error;
 
 use console_ports::Shown;
-use dispatch_ports::{Call, Output, Ran};
+use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Kind, Location, Root, Size, Text};
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
 use timer_ports::{Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::state::{Answerer, Exhausted};
@@ -30,19 +28,10 @@ pub struct Tailed {
     quiet: Elapsed,
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Reason(String);
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Program(String);
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-pub struct Word(String);
-
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
     #[error("{0}")]
-    Said(Reason),
+    Said(Text),
     #[error("nothing was recorded")]
     Unrecorded,
     #[error("it does not exist")]
@@ -86,13 +75,6 @@ pub struct Lock(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unlock(Location);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Spawn {
-    program: Program,
-    arguments: Vec<Word>,
-    directory: Location,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Written;
@@ -242,17 +224,10 @@ impl Unlock {
     }
 }
 
-impl Spawn {
-    #[must_use]
-    pub fn new(program: Program, arguments: Vec<Word>, directory: Location) -> Spawn {
-        Spawn { program, arguments, directory }
-    }
-}
-
 impl Refusal {
     #[must_use]
     pub fn said(reason: impl fmt::Display) -> Refusal {
-        Refusal::Said(Reason(reason.to_string()))
+        Refusal::Said(Text::new(reason.to_string()))
     }
 }
 
@@ -415,13 +390,11 @@ impl Request for Unlock {
     }
 }
 
-impl Called for Spawn {
+impl Called for Call {
     type Answer = Result<Spawned, Refusal>;
 
     fn call(&self) -> Call {
-        let arguments = self.arguments.iter().map(|word| word.0.clone()).collect();
-        let call = Call::new(self.program.0.clone(), arguments, self.directory.clone(), Timeout::new(u32::MAX));
-        call.printing(Output::Inherited)
+        self.clone()
     }
 
     fn read(answer: Result<Ran, Refusal>, began: Wall, ended: Wall) -> Result<Spawned, Refusal> {

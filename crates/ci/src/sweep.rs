@@ -2,12 +2,11 @@ use console_ports::{Answer, Argument, Code};
 use github_ports::{Annotation, Level, Message, StepOutput};
 use machine::{Ended, FileOf, Request, State, Step, Write, Written};
 use machine_derive::Asking;
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 use pipeline::Measure;
 
 use crate::failure::Failure;
-use crate::mutants::{Census, Count, Mutants, Shards, Unselected};
-use crate::named::Filed;
+use crate::mutants::{Census, Mutants, Shards, Unselected};
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -34,7 +33,7 @@ impl TryFrom<&[Argument]> for Sweep {
         let [workspace, count, carried, shards, output] = given else { return Err(Failure::Usage) };
         Ok(Sweep {
             workspace: vec![workspace.into()],
-            count: count.spelled().map(Count::new).ok_or(Failure::Usage)?,
+            count: count.spelled().ok_or(Failure::Usage)?,
             carried: carried.into(),
             shards: shards.into(),
             output: output.into(),
@@ -76,9 +75,7 @@ impl State for Filing {
         let Filing { write, writing } = self;
         match written {
             Ok(Written) => Step::Next(writing),
-            Err(said) => {
-                Step::Ended(Ended::new(Err(Failure::Unwritable { path: Filed::new(write.to_string()), said })))
-            }
+            Err(said) => Step::Ended(Ended::new(Err(Failure::Unwritten(write, said)))),
         }
     }
 }

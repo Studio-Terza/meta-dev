@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
+use std::convert::Infallible;
 
 use dispatch_ports::{Call, DispatchFailure, Ran};
-use file_ports::Location;
-use grammar::lines::Lines;
+use file_ports::{Location, Text};
+use grammar::{Listing, Spelt};
 use newtype::Newtype;
 use timer_ports::Timeout;
 
@@ -11,9 +12,18 @@ use crate::Git;
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, thiserror::Error)]
 pub enum Homed {
     #[error("{0} is under a home directory; what git tracks is published, so name another root")]
-    Named(String),
+    Named(Text),
     #[error("cannot search what git tracks for home directories: {0}")]
-    Unsearched(String),
+    Unsearched(Text),
+}
+
+impl Listing for Homed {
+    type Item = Text;
+    type Unread = Infallible;
+
+    fn listed(printed: &str) -> Result<Vec<Text>, Infallible> {
+        Text::lined(printed)
+    }
 }
 
 impl Homed {
@@ -29,12 +39,16 @@ impl Homed {
     #[must_use]
     pub fn found(searched: Result<Ran, DispatchFailure>) -> BTreeSet<Homed> {
         match searched {
-            Ok(Ran::Succeeded(printed)) => Lines::of(&printed.to_string()).into_iter().map(Homed::Named).collect(),
-            Ok(Ran::Failed(_printed, complained)) => {
-                Lines::of(&complained.to_string()).into_iter().map(Homed::Unsearched).collect()
+            Ok(Ran::Succeeded(printed)) => {
+                let Ok(named) = printed.listed::<Homed>();
+                named.into_iter().map(Homed::Named).collect()
             }
-            Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Homed::OVERDUE.to_owned())]),
-            Err(failure) => BTreeSet::from([Homed::Unsearched(failure.to_string())]),
+            Ok(Ran::Failed(_printed, complained)) => {
+                let Ok(said) = complained.listed::<Homed>();
+                said.into_iter().map(Homed::Unsearched).collect()
+            }
+            Ok(Ran::Overdue) => BTreeSet::from([Homed::Unsearched(Text::new(Homed::OVERDUE.to_owned()))]),
+            Err(failure) => BTreeSet::from([Homed::Unsearched(Text::new(failure.to_string()))]),
         }
     }
 }

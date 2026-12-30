@@ -2,22 +2,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::ffi::OsStr;
 use std::fmt;
+use std::str::FromStr;
 
-use console_ports::{Answer, Argument, Code};
+use console_ports::{Answer, Argument, Code, Shown};
 use file_ports::{Location, Part};
-use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use grammar::Grammar;
-use grammar::lines::Lines;
+use github_ports::{Annotation, Level, Message, OutputValue, StepOutput};
+use grammar::{Spelt, Whole};
 use json_derive::{Foreign, Ours};
-use json_ports::Json;
+use json_ports::{Format, Json};
+use logos::Logos;
 use machine::{Ended, FileOf, Request, State, Step};
 use machine_derive::Asking;
-use newtype::{Guarded, Newtype};
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype::Newtype;
+use newtype_derive::{Deserialize, Display, Serialize};
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::failure::Failure;
-use crate::named::Row;
 use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
@@ -49,20 +49,30 @@ impl TryFrom<&[Argument]> for Cone {
 #[derive(Foreign, Debug)]
 pub(crate) enum Before {
     Known(Metadata),
-    Unread(Unread),
+    Unread(Shown),
 }
 
 #[derive(Foreign, Debug)]
-pub(crate) struct Numstat(Vec<Location>);
+pub(crate) struct Numstat(Vec<Row>);
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Foreign, Debug)]
+struct Row {
+    path: Location,
+}
+
+#[derive(Logos, Foreign, Clone, Debug, PartialEq, Eq)]
+enum Cell {
+    #[regex("[^\t]+\t")]
+    Count,
+    #[regex("[^\t]+", |path| Location::from(path.slice()))]
+    Path(Location),
+}
+
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Crate(String);
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Id(String);
-
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Unread(String);
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Metadata {
@@ -97,9 +107,9 @@ struct Node {
     dependencies: BTreeSet<Id>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) enum Reached {
-    Every { unread: Unread, every: BTreeSet<Crate> },
+    Every { unread: Shown, every: BTreeSet<Crate> },
     Crates { changed: BTreeSet<Crate>, depended: Resolved },
 }
 
@@ -119,12 +129,9 @@ pub(crate) enum Touch {
     Untouched,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug)]
-struct Tested(String);
-
 #[derive(Ours, Debug, serde::Serialize)]
 struct Picked {
-    tested: Vec<Tested>,
+    tested: Vec<Location>,
     depended: Vec<Crate>,
 }
 
@@ -167,16 +174,16 @@ impl Cone {
     }
 
     fn outputs(reached: &Reached) -> Result<StepOutput, Failure> {
-        let value = OutputValue::try_new(reached.to_string()).map_err(Failure::Unassigned)?;
-        let name = OutputName::try_new(String::from(Cone::CRATES)).map_err(Failure::Unassigned)?;
+        let value = OutputValue::showing(reached).map_err(Failure::Unassigned)?;
+        let name = Cone::CRATES.parse().map_err(Failure::Unassigned)?;
         Ok(StepOutput::new(name, value))
     }
 }
 
-impl Grammar for Metadata {
-    type Unread = Failure;
+impl FromStr for Metadata {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Metadata, Failure> {
+    fn from_str(text: &str) -> Result<Metadata, Failure> {
         let read: Metadata = Json::read(text).map_err(Failure::Metadata)?;
         let Metadata { packages, workspace_members, .. } = read;
         let members = packages.into_iter().filter(|member| workspace_members.contains(&member.id)).collect();
@@ -184,26 +191,33 @@ impl Grammar for Metadata {
     }
 }
 
-impl Grammar for Before {
-    type Unread = Infallible;
+impl FromStr for Before {
+    type Err = Infallible;
 
-    fn parsed(text: &str) -> Result<Before, Infallible> {
-        Ok(match Metadata::parsed(text) {
+    fn from_str(text: &str) -> Result<Before, Infallible> {
+        Ok(match text.parse() {
             Ok(known) => Before::Known(known),
-            Err(failure) => Before::Unread(Unread::new(failure.to_string())),
+            Err::<_, Failure>(failure) => Before::Unread(Shown::said(failure)),
         })
     }
 }
 
-impl Grammar for Numstat {
-    type Unread = Failure;
+impl FromStr for Numstat {
+    type Err = Failure;
 
-    fn parsed(text: &str) -> Result<Numstat, Failure> {
-        let paths = Lines::of(text).into_iter().map(|line| match Lines::fields(&line).as_slice() {
-            [_, _, path] => Ok(Location::from(path.as_str())),
-            _ => Err(Failure::Numstat(Row::new(line))),
-        });
-        paths.collect::<Result<_, _>>().map(Numstat)
+    fn from_str(text: &str) -> Result<Numstat, Failure> {
+        Row::lined(text).map(Numstat)
+    }
+}
+
+impl FromStr for Row {
+    type Err = Failure;
+
+    fn from_str(text: &str) -> Result<Row, Failure> {
+        match Whole::exactly(text) {
+            Some([Cell::Count, Cell::Count, Cell::Path(path)]) => Ok(Row { path }),
+            Some(_) | None => Err(Failure::Numstat(Shown::said(text))),
+        }
     }
 }
 
@@ -212,7 +226,7 @@ impl<'cone> Changed<'cone> {
 
     pub(crate) fn of(numstat: &Numstat, metadata: &Metadata, cone: &'cone Reached) -> Changed<'cone> {
         let tests = Part::Named(OsStr::new(Changed::TESTS));
-        let inside = numstat.0.iter().filter(|path| path.components().any(|part| part == tests));
+        let inside = numstat.0.iter().map(|row| &row.path).filter(|path| path.components().any(|part| part == tests));
         let tested = inside.map(|path| path.components().take_while(|part| *part != tests).collect()).collect();
         let depended = match cone {
             Reached::Every { .. } => BTreeMap::new(),
@@ -248,9 +262,11 @@ impl Changed<'_> {
         match self.cone {
             Reached::Every { unread, .. } => Ok(Message::new(format!("{}: {unread}", Changed::UNREAD))),
             Reached::Crates { .. } => {
-                let tested = self.tested.iter().map(|root| Tested(root.display().to_string())).collect();
-                let picked = Picked { tested, depended: self.depended.keys().cloned().collect() };
-                Json::Compact.written(&picked).map(Message::new).map_err(Failure::Unserialized)
+                let picked = Picked {
+                    tested: self.tested.iter().cloned().collect(),
+                    depended: self.depended.keys().cloned().collect(),
+                };
+                Ok(Message::said(&Json::Compact.written(&picked).map_err(Failure::Unserialized)?))
             }
         }
     }
@@ -288,12 +304,11 @@ impl Metadata {
         self.packages.iter().find(|member| member.manifest_path == *manifest).map(|member| member.name.clone())
     }
 
-    fn owned(&self, Numstat(paths): &Numstat) -> BTreeSet<Crate> {
+    fn owned(&self, Numstat(rows): &Numstat) -> BTreeSet<Crate> {
         let homes: Vec<(Location, &Crate)> =
             self.packages.iter().filter_map(|member| Some((member.manifest_path.parent()?, &member.name))).collect();
-        paths
-            .iter()
-            .map(|path| self.workspace_root.join(path.clone()))
+        rows.iter()
+            .map(|row| self.workspace_root.join(row.path.clone()))
             .filter_map(|path| {
                 let owner = homes
                     .iter()
@@ -376,7 +391,7 @@ impl Reached {
                         .map(|(name, ids)| (name.clone(), ids.iter().cloned().collect()))
                         .collect(),
                 };
-                Message::new(Json::Compact.written(&reaching).map_err(Failure::Unserialized)?)
+                Message::said(&Json::Compact.written(&reaching).map_err(Failure::Unserialized)?)
             }
         };
         Ok(Annotation::new(Level::Notice, said))

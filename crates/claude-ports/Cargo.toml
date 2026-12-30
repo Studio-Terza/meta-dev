@@ -27,5 +27,8 @@ thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 transcript-ports = { path = "../transcript-ports" }
 
+[dev-dependencies]
+newtype-derive = { path = "../newtype-derive" }
+
 [lints]
 workspace = true

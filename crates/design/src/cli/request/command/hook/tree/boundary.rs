@@ -1,26 +1,25 @@
 use design_messages::{Entry, Messages, Number, Said, Through};
-use json_derive::{Ours, Shaped};
+use json_derive::{Foreign, Ours, Shaped};
 use json_ports::{Encode, Json, JsonFailure};
-use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 
 use claude_ports::{Long, Model, Prompt, Unreplied};
 use console_ports::Shown;
 use dispatch_ports::Unanswered;
 use file_ports::Text;
 use machine::{Refusal, Write};
+use newtype::Count;
 use pipeline::{Measure, Stepping, Walk};
 
-use super::super::answers::{Answers, Asked, Heading, Shelf, Unread};
+use super::super::answers::{Answers, Asked, Shelf, Unread};
 use super::super::plot::Plot;
-use crate::cli::Count;
 use crate::cli::request::ignored::Ignored;
 use invariants::Ignoring;
 
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NodeId(u32);
 
-#[derive(Newtype, Deserialize, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Label(String);
 
 #[derive(
@@ -35,7 +34,7 @@ pub struct Label(String);
     Ord,
     serde::Serialize,
     serde::Deserialize,
-    strum::AsRefStr,
+    strum::Display,
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
@@ -65,7 +64,7 @@ pub struct Tree {
 #[derive(Debug, Default)]
 pub struct Picks(Vec<Shelf>);
 
-#[derive(Shaped, serde::Deserialize, Clone, Debug)]
+#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug)]
 pub struct Ruling {
     id: NodeId,
     level: Level,
@@ -112,7 +111,7 @@ pub struct Planted {
     unread: Unread,
 }
 
-#[derive(Clone, Copy, Debug, strum::IntoStaticStr)]
+#[derive(Clone, Copy, Debug, strum::Display)]
 enum Task {
     #[strum(
         serialize = "Below is a JSON list of every message the owner has written to their AI agents, in time order, \
@@ -156,9 +155,9 @@ enum Task {
 
 impl Task {
     fn said(self, listed: &impl Encode) -> Shown {
-        let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
-        let asked: &'static str = self.into();
-        Shown::said(format!("{asked}\n\n{json}"))
+        let written = Json::Compact.written(listed).ignoring(Ignored::Unencoded);
+        let json = written.map_or_default(|text| text.to_string());
+        Shown::said(format!("{self}\n\n{json}"))
     }
 }
 
@@ -210,8 +209,8 @@ impl Tree {
     }
 
     pub fn census(&self) -> Census {
-        let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal).count();
-        Census { ideals: Count::new(ideals), nodes: Count::new(self.nodes.len()) }
+        let ideals = self.nodes.iter().filter(|node| node.level == Level::Ideal);
+        Census { ideals: Count::of(ideals), nodes: Count::of(&self.nodes) }
     }
 
     pub fn planted(&self) -> Option<&Tree> {
@@ -233,7 +232,7 @@ impl Tree {
                 let under: Messages = beneath.into_iter().map(|each| each.quotes.clone()).collect();
                 let newest = under.among(history).into_iter().max();
                 let cited = newest.map_or_else(String::new, |said| format!(" ({})", said.dated()));
-                format!("- {}: {}{cited}\n", node.level.as_ref(), node.label)
+                format!("- {}: {}{cited}\n", node.level, node.label)
             })
             .collect();
         Shown::said(lines.concat())
@@ -327,8 +326,7 @@ impl Node {
     }
 
     fn shelf(&self) -> Shelf {
-        let heading = Heading::new(format!("{}: {}", self.level.as_ref(), self.label));
-        Shelf::new(heading, self.quotes.clone())
+        Shelf::new(self.level, self.label.clone(), self.quotes.clone())
     }
 
     fn outlined(&self) -> Outlined {

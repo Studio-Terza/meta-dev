@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::{Kind, Uuid};
 
-#[derive(serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Unrecognised {
     #[serde(rename = "type", alias = "kind")]
     kind: Kind,

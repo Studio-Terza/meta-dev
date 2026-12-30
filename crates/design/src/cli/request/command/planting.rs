@@ -1,7 +1,6 @@
 use design_messages::{OwnerHistory, Said};
 use machine::{Boxed, Edge, Ended, Fetch, Make, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Guarded;
 use transcript_ports::Instant;
 
 use super::super::Ground;
@@ -36,7 +35,7 @@ impl Rooting {
         match self {
             Rooting::Live => Ok(history),
             Rooting::Measured => {
-                let cutoff = Instant::try_new(Rooting::CUTOFF.to_owned()).map_err(|_bad| Failure::Usage)?;
+                let cutoff = Rooting::CUTOFF.parse::<Instant>().map_err(|_bad| Failure::Usage)?;
                 Ok(history.into_iter().filter(|said| said.earlier_than(&cutoff).is_some()).collect())
             }
         }

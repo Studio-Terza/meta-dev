@@ -23,10 +23,11 @@ src/macros.rs:1: tuple in a signature or field; values that travel together are 
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
 src/macros.rs:1: primitive leaf in signature; wrap it in a newtype
 src/primitives.rs:1: primitive leaf in field; wrap it in a newtype
-src/primitives.rs:6: primitive leaf in bound; wrap it in a newtype
-src/primitives.rs:8: primitive leaf in type-argument; wrap it in a newtype
-src/primitives.rs:10: primitive leaf in associated; wrap it in a newtype
-src/primitives.rs:11: primitive leaf in signature; wrap it in a newtype
+src/primitives.rs:11: primitive leaf in field; wrap it in a newtype
+src/primitives.rs:12: primitive leaf in bound; wrap it in a newtype
+src/primitives.rs:14: primitive leaf in type-argument; wrap it in a newtype
+src/primitives.rs:16: primitive leaf in associated; wrap it in a newtype
+src/primitives.rs:17: primitive leaf in signature; wrap it in a newtype
 src/real.rs:3: bool field; a stored flag is a stored mode, make it an enum or a type parameter
 src/real.rs:3: primitive leaf in field; wrap it in a newtype
 src/spellings.rs:1: Result with a String error; errors are an enum with thiserror

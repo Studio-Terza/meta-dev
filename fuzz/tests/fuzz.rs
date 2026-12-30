@@ -10,7 +10,7 @@ use lint::{Gathered, Lint, Verdict};
 use newtype::Newtype;
 use newtype_derive::{Arbitrary, Display, Newtype};
 use pipeline::{Frontier, Walk, Walked};
-use test_failure::{Drawn, Failed, Passed, Runs, Trials};
+use test_failure::{Drawn, Failed, Passed, Trials};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {
@@ -78,7 +78,6 @@ const LONGEST: usize = 30_000;
 const BYTES: usize = 512;
 const LISTED: usize = 4;
 const ITEMS: usize = 10;
-const BATCH: u32 = 64;
 const SECONDS: Option<&str> = option_env!("FUZZ_SECONDS");
 const DEFAULT_SECONDS: u64 = 5;
 
@@ -156,7 +155,7 @@ impl Frontier for Batches {
             Some(Err(failed)) => Walked::Reached(Err(failed)),
             _ if Wall::now() >= deadline => Walked::Reached(Passed::all(ran)),
             Some(Ok(_)) | None => {
-                let batch = inputs.tried(Trials::Fresh(Runs::new(BATCH)), Input::checked);
+                let batch = inputs.tried(Trials::Fresh, Input::checked);
                 Walked::Going(Batches { deadline, inputs, ran: Some(batch) })
             }
         }

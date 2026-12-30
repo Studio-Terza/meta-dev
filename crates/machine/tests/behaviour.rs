@@ -5,19 +5,19 @@ use std::process::{Command, ExitCode};
 use std::time::Duration;
 
 use console_ports::{Process, Shown};
-use dispatch_ports::{Call, Ran, SystemShell};
+use dispatch_ports::{Call, Output, Ran, SystemShell};
 use file_ports::{Bytes, Disk, Kind, Location, Root, Size, Text};
 use machine::{
     Absent, Answered, Answerer, Append, Commit, Crew, Driven, Edge, Ended, Exhausted, Exit, Fanned, Fetch, FileOf,
-    Keyed, List, Lock, Make, Played, Program, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawn, Stat, State,
-    Statement, Tail, Tailed, Tape, Unlock, Unparsed, Unstored, Word, Write, Written,
+    Keyed, List, Lock, Make, Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Stat, State, Statement, Tail,
+    Tailed, Tape, Unlock, Unparsed, Unstored, Write, Written,
 };
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 use newtype_derive::Newtype;
 use pipeline::Measure;
 use port_core::Run;
 use port_derive::Op;
-use store_ports::{Argument, Batch, Execute, Prepared, StoreFailure, Value};
+use store_ports::{Argument, Batch, Execute, Prepared, Sql, StoreFailure, Value};
 use test_failure::{Failed, Passed};
 use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
 
@@ -26,7 +26,7 @@ const TASK: &str = "worker";
 const READS: &str = "SELECT task FROM overruns";
 const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Answers {
     read: Vec<Answered>,
     missing: Vec<Answered>,
@@ -112,11 +112,11 @@ impl Answers {
     }
 
     fn at() -> Result<Wall, Failed> {
-        Wall::read(START).ok_or("the start is not a time".into())
+        Ok(START.parse()?)
     }
 
     fn written() -> Commit {
-        Commit::of(Prepared::written(WRITES, vec![Argument::Text(String::from(TASK))]))
+        Commit::of(Prepared::written(WRITES, [Ok(Argument::Text(String::from(TASK)))]))
     }
 
     fn reads() -> [Read; 2] {
@@ -227,15 +227,15 @@ impl Batch for Asking {
     type Done = store_ports::Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
-        let rows = statements.fetched(READS, Vec::new())?;
-        Ok(store_ports::Written::new(rows.len()))
+        let rows = statements.fetched(Sql::new(READS), Vec::new())?;
+        Ok(store_ports::Written::new(Count::of(rows)))
     }
 }
 
-impl Edge<Word> for Opened {
+impl Edge<Text> for Opened {
     type Next = Shut;
 
-    fn take(self, _: Word) -> Shut {
+    fn take(self, _: Text) -> Shut {
         Shut { turns: Turns(self.turns.0.saturating_add(1)) }
     }
 }
@@ -357,7 +357,8 @@ fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Resul
     let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
     let (console, store) = (run.port(Process), run.port(Unstored));
     let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
-    let spawn = Spawn::new(Program::new("true".to_owned()), Vec::new(), Location::from(env!("CARGO_MANIFEST_DIR")));
+    let here = Location::from(env!("CARGO_MANIFEST_DIR"));
+    let spawn = Call::new("true", Vec::new(), here, Timeout::LONGEST).printing(Output::Inherited);
     let spawned = spawn.answer(&crew, &mut at.clone())?;
     let unopened = || Refusal::said("cannot open the store: no store is open for this run");
     Passed::all([
@@ -536,8 +537,8 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
     let answers = Answers::of()?;
     let at = Answers::at()?;
     let spawn = |named: &str| {
-        let words = vec![Word::new(named.to_owned())];
-        Spawn::new(Program::new("cargo".to_owned()), words, Location::from("/w"))
+        let call = Call::new("cargo", vec![named.to_owned()], Location::from("/w"), Timeout::LONGEST);
+        call.printing(Output::Inherited)
     };
     let spawned = Recorder::heard(&spawn("test"), &answers.after)??;
     let lasting = |seconds| Elapsed::from(Duration::from_secs(seconds));
@@ -596,13 +597,13 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&Recorder::asking(&fetch, &answers.rows)?, &vec![Asked::Fetched(statement)]),
         Passed::equal(&Commit::from(statements.clone()), &commit),
         Passed::equal(&Commit::of(Commit::from(statements)), &commit),
-        Passed::equal(&commit.counted(), &store_ports::Written::new(1)),
-        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(1)),
+        Passed::equal(&commit.counted(), &store_ports::Written::new(Count::ONE)),
+        Passed::equal(&Commit::of(Asking).counted(), &store_ports::Written::new(Count::ONE)),
         Passed::equal(&Recorder::heard(&fetch, &answers.rows)?, &Ok(rows)),
         Passed::equal(&Recorder::heard(&fetch, &answers.emptied)?, &Ok(Vec::new())),
         Passed::equal(&Recorder::heard(&fetch, &answers.missing)?, &Err(Refusal::Missing)),
         Passed::equal(&fetch.answer(&Recordings::new(Vec::new()), &mut Answers::at()?), &Err(Exhausted)),
-        Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::new(2))),
+        Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::changed(2)?)),
         Passed::equal(&Commit::from(Vec::new()).counted(), &store_ports::Written::default()),
     ])
 }
@@ -631,7 +632,7 @@ fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Re
 #[test]
 fn a_keyed_collection_steps_the_state_it_holds_under_a_key_and_holds_nothing_absently() -> Result<ExitCode, Failed> {
     let key = Named::new("a-worker".to_owned());
-    let said = || Word::new("said".to_owned());
+    let said = || Text::new("said".to_owned());
     let unheld = Keyed::<Opened, Named>::moved(Opening::default(), key.clone(), said());
     let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
     let stepped = Keyed::<Opened, Named>::moved(placed, key.clone(), said());

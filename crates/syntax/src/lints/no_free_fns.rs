@@ -29,8 +29,8 @@ impl Hooks for NoFreeFns {
     const READS: &'static [Node] = &[Node::Function];
 
     fn function(&mut self, function: Function<'_>) -> Descent {
-        let found = NoFreeFns::stray(function)
-            .map(|stray| Found::at(stray.line(), format_args!("fn {}", stray.text()), NoFreeFns::FIX));
+        let found =
+            NoFreeFns::stray(function).map(|stray| Found::at(stray.line(), format_args!("fn {stray}"), NoFreeFns::FIX));
         self.found.joining(Vec::from_iter(found));
         Descent::Into
     }
@@ -40,4 +40,4 @@ impl Hooks for NoFreeFns {
     }
 }
 
-style!(NoFreeFns, "free functions are not allowed; make them associated functions or methods");
+style!(NoFreeFns);

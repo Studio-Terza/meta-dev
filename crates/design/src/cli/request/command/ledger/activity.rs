@@ -3,12 +3,11 @@ use std::str::FromStr;
 
 use design_messages::Day;
 use file_ports::Location;
-use grammar::shell::{Act, Directory, Ran, Reach};
-use grammar::{Grammar, Unread, Whole};
+use grammar::shell::{Act, Directory, Ran, Reach, Unreadable};
+use grammar::{Unread, Whole};
 use invariants::Ignoring;
-use json_derive::{Foreign, Ours};
+use json_derive::Ours;
 use logos::Logos;
-use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -67,379 +66,119 @@ pub enum Activity {
 #[serde(rename_all = "snake_case")]
 pub enum Unknown {
     Tool(ToolName),
-    Program(Spoken),
-    Unread(Spoken),
+    Program(Ran),
+    Unread(Unreadable),
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Spoken(String);
-
-#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum Tool {
-    #[strum(
-        serialize = "Read",
-        serialize = "Grep",
-        serialize = "Glob",
-        serialize = "WebFetch",
-        serialize = "WebSearch",
-        serialize = "ToolSearch",
-        serialize = "ListAgents",
-        serialize = "TaskList",
-        serialize = "TaskGet"
-    )]
+    #[regex("Read|Grep|Glob|WebFetch|WebSearch|ToolSearch|ListAgents|TaskList|TaskGet")]
     Looked,
-    #[strum(
-        serialize = "Edit",
-        serialize = "Write",
-        serialize = "MultiEdit",
-        serialize = "NotebookEdit",
-        serialize = "Artifact"
-    )]
+    #[regex("Edit|Write|MultiEdit|NotebookEdit|Artifact")]
     Wrote,
-    #[strum(serialize = "TaskOutput", serialize = "ScheduleWakeup", serialize = "Monitor")]
+    #[regex("TaskOutput|ScheduleWakeup|Monitor")]
     Waited,
-    #[strum(
-        serialize = "Agent",
-        serialize = "Task",
-        serialize = "SendMessage",
-        serialize = "CrossSessionMessage",
-        serialize = "TaskCreate",
-        serialize = "TaskUpdate",
-        serialize = "TaskStop",
-        serialize = "TodoWrite",
-        serialize = "Skill",
-        serialize = "EnterWorktree",
-        serialize = "ExitWorktree",
-        serialize = "CronCreate",
-        serialize = "CronDelete"
-    )]
+    #[regex("Agent|Task|SendMessage|CrossSessionMessage|TaskCreate|TaskUpdate|TaskStop|TodoWrite|Skill")]
+    #[regex("EnterWorktree|ExitWorktree|CronCreate|CronDelete")]
     Directed,
-    #[strum(serialize = "Bash")]
+    #[token("Bash")]
     Shell,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "lowercase")]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum Program {
+    #[token("design")]
     Design,
+    #[token("gh")]
     Gh,
+    #[token("git")]
     Git,
-    #[strum(serialize = "sleep", serialize = "until", serialize = "wait")]
+    #[regex("sleep|until|wait")]
     Sleeps,
-    #[strum(
-        serialize = "cargo",
-        serialize = "make",
-        serialize = "yarn",
-        serialize = "npm",
-        serialize = "npx",
-        serialize = "docker",
-        serialize = "lldb",
-        serialize = "swift",
-        serialize = "xcodebuild",
-        serialize = "rustc",
-        serialize = "tsc"
-    )]
+    #[regex("cargo|make|yarn|npm|npx|docker|lldb|swift|xcodebuild|rustc|tsc")]
     Builds,
-    #[strum(
-        serialize = "cd",
-        serialize = "echo",
-        serialize = "printf",
-        serialize = "pwd",
-        serialize = "true",
-        serialize = "false",
-        serialize = "export",
-        serialize = "test",
-        serialize = "[",
-        serialize = ":",
-        serialize = "bash",
-        serialize = "sh",
-        serialize = "zsh",
-        serialize = "env",
-        serialize = "time",
-        serialize = "timeout",
-        serialize = "xargs",
-        serialize = "set",
-        serialize = "exit",
-        serialize = "break",
-        serialize = "continue",
-        serialize = "read",
-        serialize = "shift",
-        serialize = "return",
-        serialize = "local",
-        serialize = "eval",
-        serialize = "source",
-        serialize = "."
-    )]
+    #[regex("cd|echo|printf|pwd|true|false|export|test|\\[|:|bash|sh|zsh|env|time|timeout|xargs|set|exit|break")]
+    #[regex("continue|read|shift|return|local|eval|source|\\.")]
     Neutral,
-    #[strum(
-        serialize = "pkill",
-        serialize = "kill",
-        serialize = "crontab",
-        serialize = "rustup",
-        serialize = "claude",
-        serialize = "open"
-    )]
+    #[regex("pkill|kill|crontab|rustup|claude|open")]
     Directs,
-    #[strum(
-        serialize = "ls",
-        serialize = "cat",
-        serialize = "head",
-        serialize = "tail",
-        serialize = "grep",
-        serialize = "rg",
-        serialize = "find",
-        serialize = "wc",
-        serialize = "sed",
-        serialize = "awk",
-        serialize = "sort",
-        serialize = "uniq",
-        serialize = "cut",
-        serialize = "tr",
-        serialize = "jq",
-        serialize = "sqlite3",
-        serialize = "diff",
-        serialize = "xxd",
-        serialize = "date",
-        serialize = "which",
-        serialize = "du",
-        serialize = "stat",
-        serialize = "file",
-        serialize = "tree",
-        serialize = "readlink",
-        serialize = "realpath",
-        serialize = "basename",
-        serialize = "dirname",
-        serialize = "od",
-        serialize = "paste",
-        serialize = "rev",
-        serialize = "fold",
-        serialize = "comm",
-        serialize = "df",
-        serialize = "nproc",
-        serialize = "ps",
-        serialize = "pgrep",
-        serialize = "lsof",
-        serialize = "sysctl",
-        serialize = "python3",
-        serialize = "perl",
-        serialize = "node",
-        serialize = "aws",
-        serialize = "hex",
-        serialize = "hq",
-        serialize = "curl",
-        serialize = "shasum",
-        serialize = "md5",
-        serialize = "column",
-        serialize = "seq",
-        serialize = "printenv",
-        serialize = "whoami",
-        serialize = "uname",
-        serialize = "tac",
-        serialize = "less",
-        serialize = "nl",
-        serialize = "strings",
-        serialize = "dig",
-        serialize = "cmp"
-    )]
+    #[regex("ls|cat|head|tail|grep|rg|find|wc|sed|awk|sort|uniq|cut|tr|jq|sqlite3|diff|xxd|date|which|du|stat|file")]
+    #[regex("tree|readlink|realpath|basename|dirname|od|paste|rev|fold|comm|df|nproc|ps|pgrep|lsof|sysctl|python3")]
+    #[regex("perl|node|aws|hex|hq|curl|shasum|md5|column|seq|printenv|whoami|uname|tac|less|nl|strings|dig|cmp")]
     Reads,
-    #[strum(
-        serialize = "mkdir",
-        serialize = "rm",
-        serialize = "rmdir",
-        serialize = "cp",
-        serialize = "mv",
-        serialize = "touch",
-        serialize = "ln",
-        serialize = "chmod",
-        serialize = "tee",
-        serialize = "rustfmt",
-        serialize = "prettier",
-        serialize = "tar"
-    )]
+    #[regex("mkdir|rm|rmdir|cp|mv|touch|ln|chmod|tee|rustfmt|prettier|tar")]
     Writes,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Served {
     #[regex("mcp__[A-Za-z0-9]+([_-][A-Za-z0-9]+)*__")]
     Server,
-    #[regex("[A-Za-z0-9]+", |verb| Whole::spelled(verb.slice()))]
+    #[regex("[A-Za-z0-9]+", |verb| Whole::of(verb.slice()))]
     Verb(ServedVerb),
     #[regex("[_-][A-Za-z0-9_-]*")]
     Object,
 }
 
-#[derive(strum::EnumString, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum ServedVerb {
-    #[strum(
-        serialize = "get",
-        serialize = "list",
-        serialize = "search",
-        serialize = "query",
-        serialize = "read",
-        serialize = "find",
-        serialize = "fetch",
-        serialize = "traceql",
-        serialize = "extract",
-        serialize = "export",
-        serialize = "whoami"
-    )]
+    #[regex("get|list|search|query|read|find|fetch|traceql|extract|export|whoami")]
     Looks,
-    #[strum(
-        serialize = "save",
-        serialize = "create",
-        serialize = "update",
-        serialize = "delete",
-        serialize = "send",
-        serialize = "merge",
-        serialize = "mark",
-        serialize = "post",
-        serialize = "share",
-        serialize = "unshare",
-        serialize = "upload",
-        serialize = "publish",
-        serialize = "submit",
-        serialize = "resolve"
-    )]
+    #[regex("save|create|update|delete|send|merge|mark|post|share|unshare|upload|publish|submit|resolve")]
     Changes,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum GitVerb {
-    #[strum(
-        serialize = "log",
-        serialize = "show",
-        serialize = "diff",
-        serialize = "status",
-        serialize = "blame",
-        serialize = "rev-parse",
-        serialize = "ls-files",
-        serialize = "ls-remote",
-        serialize = "grep",
-        serialize = "branch",
-        serialize = "merge-base",
-        serialize = "cat-file",
-        serialize = "ls-tree",
-        serialize = "rev-list",
-        serialize = "reflog",
-        serialize = "merge-tree",
-        serialize = "check-ignore",
-        serialize = "archive",
-        serialize = "config",
-        serialize = "remote",
-        serialize = "describe",
-        serialize = "for-each-ref",
-        serialize = "shortlog",
-        serialize = "show-ref",
-        serialize = "symbolic-ref",
-        serialize = "name-rev",
-        serialize = "count-objects",
-        serialize = "range-diff",
-        serialize = "whatchanged",
-        serialize = "var"
-    )]
+    #[regex("log|show|diff|status|blame|rev-parse|ls-files|ls-remote|grep|branch|merge-base|cat-file|ls-tree")]
+    #[regex("rev-list|reflog|merge-tree|check-ignore|archive|config|remote|describe|for-each-ref|shortlog|show-ref")]
+    #[regex("symbolic-ref|name-rev|count-objects|range-diff|whatchanged|var")]
     Looks,
-    #[strum(
-        serialize = "add",
-        serialize = "commit",
-        serialize = "push",
-        serialize = "fetch",
-        serialize = "pull",
-        serialize = "merge",
-        serialize = "worktree",
-        serialize = "checkout",
-        serialize = "switch",
-        serialize = "rebase",
-        serialize = "reset",
-        serialize = "stash",
-        serialize = "rm",
-        serialize = "mv",
-        serialize = "tag",
-        serialize = "cherry-pick",
-        serialize = "revert",
-        serialize = "restore",
-        serialize = "apply",
-        serialize = "am",
-        serialize = "clean",
-        serialize = "init",
-        serialize = "clone",
-        serialize = "gc",
-        serialize = "prune",
-        serialize = "update-ref",
-        serialize = "update-index",
-        serialize = "notes",
-        serialize = "bisect"
-    )]
+    #[regex("add|commit|push|fetch|pull|merge|worktree|checkout|switch|rebase|reset|stash|rm|mv|tag|cherry-pick")]
+    #[regex("revert|restore|apply|am|clean|init|clone|gc|prune|update-ref|update-index|notes|bisect")]
     Changes,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum GhVerb {
-    #[strum(serialize = "run watch")]
+    #[token("run watch")]
     Watches,
-    #[strum(
-        serialize = "api",
-        serialize = "pr view",
-        serialize = "pr list",
-        serialize = "pr diff",
-        serialize = "pr checks",
-        serialize = "run view",
-        serialize = "run list",
-        serialize = "issue view",
-        serialize = "issue list",
-        serialize = "workflow list",
-        serialize = "workflow view",
-        serialize = "run download",
-        serialize = "repo view",
-        serialize = "release view",
-        serialize = "release list",
-        serialize = "search",
-        serialize = "auth status",
-        serialize = "pr status"
-    )]
+    #[regex("api|search|auth status|repo view|(pr|run|issue|workflow|release) (view|list)|run download")]
+    #[regex("pr (diff|checks|status)")]
     Looks,
-    #[strum(
-        serialize = "pr create",
-        serialize = "pr merge",
-        serialize = "pr edit",
-        serialize = "pr close",
-        serialize = "pr comment",
-        serialize = "pr update-branch",
-        serialize = "run rerun",
-        serialize = "run cancel",
-        serialize = "workflow run",
-        serialize = "pr ready",
-        serialize = "pr reopen",
-        serialize = "pr review",
-        serialize = "issue create",
-        serialize = "issue comment",
-        serialize = "issue close",
-        serialize = "label"
-    )]
+    #[regex("pr (create|merge|edit|close|comment|update-branch|ready|reopen|review)|run (rerun|cancel)|workflow run")]
+    #[regex("issue (create|comment|close)|label")]
     Changes,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug)]
-#[strum(serialize_all = "lowercase")]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
 enum DesignVerb {
-    #[strum(serialize = "lint", serialize = "scoped")]
+    #[regex("lint|scoped")]
     Lint,
+    #[token("wait")]
     Wait,
-    #[strum(serialize = "ledger", serialize = "version")]
+    #[regex("ledger|version")]
     Ledger,
-    #[strum(serialize = "ingest", serialize = "reconcile", serialize = "hook")]
+    #[regex("ingest|reconcile|hook")]
     Drives,
 }
 
-impl Grammar for ServedVerb {
-    type Unread = Unread;
+impl FromStr for Tool {
+    type Err = Unread;
 
-    fn parsed(tool: &str) -> Result<ServedVerb, Unread> {
-        match Whole::tokens(tool).as_deref() {
-            Some([Served::Server, Served::Verb(verb), ..]) => Ok(*verb),
-            Some(_) | None => Err(Unread),
+    fn from_str(name: &str) -> Result<Tool, Unread> {
+        Whole::of(name).ok_or(Unread)
+    }
+}
+
+impl FromStr for ServedVerb {
+    type Err = Unread;
+
+    fn from_str(name: &str) -> Result<ServedVerb, Unread> {
+        let read: Vec<Served> = Whole::lexed(name).ok_or(Unread)?;
+        match read.as_slice() {
+            [Served::Server, Served::Verb(verb), ..] => Ok(*verb),
+            _unserved => Err(Unread),
         }
     }
 }
@@ -483,7 +222,7 @@ impl Activity {
     }
 
     fn used(tool: &ToolSpent) -> Vec<Activity> {
-        match Tool::from_str(&tool.name.to_string()).ignoring(Ignored::Unclassed) {
+        match tool.name.read() {
             Some(Tool::Looked) => vec![Activity::Read],
             Some(Tool::Wrote) => vec![Activity::Write],
             Some(Tool::Waited) => vec![Activity::Wait],
@@ -494,7 +233,7 @@ impl Activity {
     }
 
     fn served(name: &ToolName) -> Activity {
-        match ServedVerb::read(&name.to_string()) {
+        match name.read() {
             Some(ServedVerb::Looks) => Activity::Read,
             Some(ServedVerb::Changes) => Activity::Coordinate,
             None => Activity::Unclassified(Unknown::Tool(name.clone())),
@@ -502,11 +241,11 @@ impl Activity {
     }
 
     fn located(tool: &ToolSpent, cwd: &Location) -> Option<Location> {
-        let target = tool.target.as_ref()?.to_string();
-        match Tool::from_str(&tool.name.to_string()).ignoring(Ignored::Unclassed)? {
+        let target = tool.target.as_ref()?;
+        match tool.name.read()? {
             Tool::Looked | Tool::Wrote => Location::from(target).absolute().map(Location::normalized),
             Tool::Shell => {
-                let ended = Directory::after(&target, Reach::Compound).ignoring(Ignored::Unclassed)?;
+                let ended = target.directory(Reach::Compound).ignoring(Ignored::Unclassed)?;
                 match ended {
                     Directory::Started => None,
                     Directory::Changed(_) | Directory::Unknown => Worktrees::directed(cwd, &ended),
@@ -517,7 +256,7 @@ impl Activity {
     }
 
     fn shell(command: Option<&Body>) -> Vec<Activity> {
-        let said = command.map_or_default(Body::to_string);
+        let acted = command.map_or(Ok(Vec::new()), |said| said.acts(Reach::Compound));
         let classed = |act: &Act| match act {
             Act::Ran(ran) => Activity::ran(ran),
             Act::Unruled(_)
@@ -528,15 +267,15 @@ impl Activity {
             | Act::Branched { .. }
             | Act::Named(_) => None,
         };
-        match Act::read(&said, Reach::Compound).map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
-            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(Spoken(unreadable.to_string())))],
+        match acted.map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
+            Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(unreadable))],
             Ok(kinds) if kinds.iter().all(|kind| *kind == Activity::Read) => vec![Activity::Read],
             Ok(kinds) => kinds.into_iter().filter(|kind| *kind != Activity::Read).collect(),
         }
     }
 
     fn ran(ran: &Ran) -> Option<Activity> {
-        let unknown = || Activity::Unclassified(Unknown::Program(Spoken(ran.to_string())));
+        let unknown = || Activity::Unclassified(Unknown::Program(ran.shown()));
         match ran.program::<Program>() {
             Some(Program::Builds) => Some(Activity::Verify),
             Some(Program::Sleeps) => Some(Activity::Wait),
@@ -562,7 +301,7 @@ impl Activity {
                 Some(DesignVerb::Drives) => Activity::Coordinate,
                 None => unknown(),
             }),
-            None => Some(Activity::Unclassified(Unknown::Program(Spoken(ran.unspoken().to_string())))),
+            None => Some(Activity::Unclassified(Unknown::Program(ran.unspoken()))),
         }
     }
 }

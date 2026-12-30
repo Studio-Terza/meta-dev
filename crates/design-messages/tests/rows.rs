@@ -5,11 +5,11 @@ use design_messages::{
     Undated,
 };
 use file_ports::{Bytes, Text};
-use json_ports::{Json, JsonFailure};
-use newtype::{Guarded, Newtype};
+use json_ports::{Format, Json, JsonFailure};
+use newtype::{Count, Newtype};
 use pipeline::Measure;
-use store_ports::{Argument, Batch, Execute, Fetches, Query, StoreFailure, Value, Written};
-use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadFailure, ReadTo, SessionId, Unbare, Uuid};
+use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
+use transcript_ports::{Authorship, Blank, Body, Instant, Malformed, ReadTo, SessionId, Unbare, Uuid};
 
 const SESSION: &str = "a-session";
 const AT: &str = "2026-12-11T00:00:00Z";
@@ -26,8 +26,6 @@ enum Unheld {
     #[error(transparent)]
     Dated(#[from] Undated),
     #[error(transparent)]
-    Transcript(#[from] ReadFailure),
-    #[error(transparent)]
     Unstored(#[from] StoreFailure),
     #[error(transparent)]
     Unlisted(#[from] JsonFailure),
@@ -43,14 +41,14 @@ struct Stored {
 }
 
 impl Execute for Stored {
-    fn executed(&mut self, sql: &'static str, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.filed.joining(vec![Text::new(format!("{sql} arguments: {arguments:?}"))]);
-        Ok(Written::new(1))
+        Ok(Written::new(Count::ONE))
     }
 }
 
 impl Fetches for Stored {
-    fn fetched(&mut self, _sql: &'static str, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, _sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         self.asked = arguments;
         Ok(self.rows.clone())
     }
@@ -79,12 +77,12 @@ impl Stored {
     }
 
     fn session() -> Result<SessionId, Unheld> {
-        Ok(SessionId::try_new(String::from(SESSION))?)
+        Ok(SESSION.parse()?)
     }
 
     fn records(reach: Reach) -> Result<SessionRecords, Unheld> {
         let from = ReadTo::from(Stored::session()?);
-        let read = from.complete(&Bytes::from(TRANSCRIPT))?;
+        let read = from.complete(&Bytes::from(TRANSCRIPT));
         let to = read.reached(&from).ok_or(Unheld::Absent)?;
         Ok(SessionRecords::new(read, to, reach))
     }
@@ -95,7 +93,7 @@ fn the_tasks_the_store_holds_are_the_ones_that_overran() {
     let checked = || -> Result<(), Unheld> {
         let named = "a task that ran past its deadline";
         let tails = Stored::read(Overruns, vec![vec![Value::Text(String::from(named))]])?;
-        assert_eq!(tails, vec![Body::try_new(String::from(named))?]);
+        assert_eq!(tails, vec![named.parse::<Body>()?]);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -106,25 +104,26 @@ fn messages_name_each_message_once_and_part_a_history_into_theirs_and_the_rest()
     let checked = || -> Result<(), Unheld> {
         let history = Stored::history()?;
         let of = |named: &[&str]| -> Result<Messages, Unheld> {
-            let uuids = named.iter().map(|uuid| Uuid::try_new(String::from(*uuid)));
+            let uuids = named.iter().map(|uuid| uuid.parse::<Uuid>());
             Ok(uuids.collect::<Result<Vec<Uuid>, Unbare>>()?.into_iter().collect())
         };
         let shown = |said: Vec<Said>| said.iter().map(|each| each.short().to_string()).collect::<Vec<String>>();
-        let first = Uuid::try_new(String::from("o1"))?;
-        let excerpt = Body::try_new(String::from("do it"))?;
+        let first = "o1".parse::<Uuid>()?;
+        let excerpt = "do it".parse::<Body>()?;
         let quote = history.iter().find_map(|said| said.quoted(&first, &excerpt)).ok_or(Unheld::Absent)?;
         let named = of(&["o3", "o1", "o3"])?;
         assert_eq!(named, of(&["o3", "o1"])?);
         assert_ne!(named, of(&["o3"])?);
         assert_eq!([of(&["o1"])?, of(&["o2", "o1"])?].into_iter().collect::<Messages>(), of(&["o1", "o2"])?);
-        assert_eq!(named.count(Written::new(1)), Written::new(2));
+        assert_eq!(named.count(), Count::of([(); 2]));
         assert_eq!(named.shared(&of(&["o1", "o2"])?), of(&["o1"])?);
         assert_eq!(shown(named.among(&history)), ["o1", "o3"]);
         assert_eq!(shown(named.beyond(&history)), ["o2"]);
         assert_eq!(Messages::quoted(slice::from_ref(&quote)), of(&["o1"])?);
         assert_eq!(named.quoting(&quote), Some(&named));
         assert_eq!(of(&["o2"])?.quoting(&quote), None);
-        assert_eq!(Messages::numbered(&[3, 0, 9, 1].map(Number::new), &history), of(&["o3", "o1"])?);
+        let numbers = Json::read::<Vec<Number>>("[3, 0, 9, 1]")?;
+        assert_eq!(Messages::numbered(&numbers, &history), of(&["o3", "o1"])?);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -137,7 +136,7 @@ fn a_message_is_placed_by_when_it_was_said() {
         let shown = |said: Vec<Said>| said.iter().map(|each| each.short().to_string()).collect::<Vec<String>>();
         let through = Through::default().filing(history.get(..2).unwrap_or_default());
         let refiled = through.clone().filing(history.get(..1).unwrap_or_default());
-        let second = Instant::try_new(String::from("2026-12-11T00:02:00Z"))?;
+        let second = "2026-12-11T00:02:00Z".parse::<Instant>()?;
         let earlier = history.iter().filter(|said| said.earlier_than(&second).is_some()).cloned().collect();
         let head = r#""parentUuid":null,"sessionId":"s1","timestamp":"2026-12-11T00:02:00Z""#;
         let lead = format!(
@@ -145,9 +144,9 @@ fn a_message_is_placed_by_when_it_was_said() {
         );
         let fed = r#""message":{"content":"Stop hook feedback:\no3 2026-12-11 and more"}"#;
         let text = format!("{lead}\n{{\"type\":\"user\",\"uuid\":\"f1\",{head},{fed}}}\n");
-        let stops = ReadTo::from(Stored::session()?).complete(&Bytes::from(&text))?.stops();
+        let stops = ReadTo::from(Stored::session()?).complete(&Bytes::from(&text)).stops();
         let stop = stops.first().ok_or(Unheld::Absent)?;
-        let third: Messages = [Uuid::try_new(String::from("o3"))?].into_iter().collect();
+        let third: Messages = ["o3".parse::<Uuid>()?].into_iter().collect();
         assert!(history.is_sorted());
         assert_eq!(shown(Through::default().since(&history)), ["o1", "o2", "o3"]);
         assert_eq!(shown(through.since(&history)), ["o3"]);
@@ -166,8 +165,10 @@ fn a_message_is_referred_to_by_the_start_of_its_uuid_and_listed_by_its_number() 
         let history = Stored::history()?;
         let referred = |prefix: &str| history.iter().filter(|said| said.referred(&prefix).is_some()).count();
         let listed = Json::Compact.written(&Entry::numbered(history.get(..2).unwrap_or_default()))?;
+        let opened = history.first().and_then(Said::opening).map(|line| line.to_string());
+        assert_eq!(opened, Some(String::from("do it")));
         assert_eq!(["o2", "o", "p", "o2-and-more"].map(referred), [1, 3, 0, 0]);
-        assert_eq!(listed, r#"[{"n":1,"body":"do it"},{"n":2,"body":"and sweep"}]"#);
+        assert_eq!(listed.to_string(), r#"[{"n":1,"body":"do it"},{"n":2,"body":"and sweep"}]"#);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -177,7 +178,7 @@ fn a_message_is_referred_to_by_the_start_of_its_uuid_and_listed_by_its_number() 
 fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered() {
     let checked = || -> Result<(), Unheld> {
         let text = |said: &str| Value::Text(String::from(said));
-        let body = |said: &str| Body::try_new(String::from(said));
+        let body = str::parse::<Body>;
         let row = |uuid: &str, at: &str, author: &str, said: &str| [SESSION, uuid, at, author, said].map(text).to_vec();
         let rows = vec![
             row("l1", "2026-12-11T00:00:00Z", "lead", "Shall I merge the pull now? It is green."),
@@ -186,8 +187,8 @@ fn what_the_owner_said_is_every_owner_message_with_the_lead_sentence_it_answered
         ];
         let history = Stored::read(OwnerHistory, rows)?;
         let shown = |owned: &Said| format!("{} {owned}", owned.dated());
-        let first = Uuid::try_new(String::from("o1"))?;
-        let second = Uuid::try_new(String::from("o2"))?;
+        let first = "o1".parse::<Uuid>()?;
+        let second = "o2".parse::<Uuid>()?;
         let excerpt = body("do it")?;
         let unsaid = body("merge it")?;
         let quoted =
@@ -237,8 +238,8 @@ fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_i
         };
         let long = said("merge it now and then sweep the whole workspace again")?;
         let short = said("do it")?;
-        let excerpt = Body::try_new(String::from("do it"))?;
-        let uuid = Uuid::try_new(String::from("o1"))?;
+        let excerpt = "do it".parse::<Body>()?;
+        let uuid = "o1".parse::<Uuid>()?;
         let cited = |history: &[Said]| {
             history.first().and_then(|owned| owned.quoted(&uuid, &excerpt)).map(|quote| quote.cited().to_string())
         };
@@ -253,7 +254,7 @@ fn a_long_owner_reply_answers_nothing_and_a_quote_cites_only_the_message_it_is_i
 fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() {
     let checked = || -> Result<(), Unheld> {
         let text = |said: &str| Value::Text(String::from(said));
-        let body = |said: &str| Body::try_new(String::from(said));
+        let body = str::parse::<Body>;
         let row = [SESSION, "l1", AT, "lead", "the last line the lead wrote"].map(text).to_vec();
         let said = Stored::read(LastSaid::from(Stored::session()?), vec![row])?;
         let none = Stored::read(LastSaid::from(Stored::session()?), Vec::new())?;
@@ -270,10 +271,8 @@ fn the_last_thing_the_lead_said_in_a_session_is_its_body_or_nothing() {
 #[test]
 fn a_day_is_written_as_a_year_a_month_and_a_day_and_nothing_else() {
     let checked = || -> Result<(), Unheld> {
-        assert_eq!(Day::try_new(String::from("2026-12-11"))?.to_string(), "2026-12-11");
-        assert!(Day::try_new(String::from("not a day")).is_err());
-        assert!(Day::try_new(String::from("2026-13-41")).is_err());
-        assert!(Day::try_new(String::from(AT)).is_err());
+        assert_eq!("2026-12-11".parse::<Day>()?.to_string(), "2026-12-11");
+        assert_eq!(["not a day", "2026-13-41", AT].map(|text| text.parse::<Day>().is_err()), [true; 3]);
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
@@ -327,7 +326,7 @@ fn a_session_s_records_are_written_as_the_rows_its_lines_and_steps_name() {
 #[test]
 fn every_task_that_overran_is_written_as_a_row_of_its_own() {
     let checked = || -> Result<(), Unheld> {
-        let body = |said: &str| Body::try_new(String::from(said));
+        let body = str::parse::<Body>;
         let overran: Overran = [body("one task")?, body("another task")?].into_iter().collect();
         assert_eq!(overran.to_string(), "one task, another task");
         let tasks = Stored::committed(overran);

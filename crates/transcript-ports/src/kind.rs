@@ -1,16 +1,17 @@
-use newtype::Checked;
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype};
+use std::str::FromStr;
+
+use newtype_derive::{Arbitrary, Display, Parsed};
 
 use crate::blank::Blank;
 
-#[derive(Newtype, Arbitrary, Display, CheckedDeserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(json_derive::Foreign, Parsed, Arbitrary, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct Kind(String);
 
-impl Checked for Kind {
-    type Error = Blank;
+impl FromStr for Kind {
+    type Err = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn from_str(text: &str) -> Result<Kind, Blank> {
+        text.chars().next().map(|_first| Kind(text.to_owned())).ok_or(Blank)
     }
 }

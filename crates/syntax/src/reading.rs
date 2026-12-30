@@ -12,6 +12,7 @@ use syn::Item;
 use crate::failure::Failure;
 use crate::gate::Gate;
 use crate::judged::Judged;
+use crate::model::Attributes;
 use crate::source::ModulePath;
 use crate::spent::{Spent, Stage};
 use crate::tree::{Presence, Site, Tree};
@@ -119,7 +120,7 @@ impl<'items> Nest<'items> {
             .map(|module| Declared {
                 name: module.ident.to_string(),
                 inline: self.within.clone(),
-                path: Tree::path_attribute(&module.attrs),
+                path: Attributes::from(module.attrs.as_slice()).located().map(|text| text.to_string()),
                 gate: self.gate.and(Gate::of(&module.attrs)),
             })
             .collect()
@@ -255,8 +256,8 @@ impl<'run> Reader<'run> {
                 path: candidates.first().map_or_default(|first| self.site.shown(first)),
                 source: FileFailure::Missing(io::Error::from(io::ErrorKind::NotFound)),
             })?;
-        let nesting =
-            if chosen.name(Naming::Whole) == Some(Reader::MODULE_FILE) { Nesting::Beside } else { Nesting::Below };
+        let folder = Some(Location::from(Reader::MODULE_FILE));
+        let nesting = if chosen.name(Naming::Whole) == folder { Nesting::Beside } else { Nesting::Below };
         Ok(Module {
             real: Arc::new(chosen),
             path: parent.path.child(declared.inline.iter().cloned().chain([declared.name.clone()]), declared.gate),

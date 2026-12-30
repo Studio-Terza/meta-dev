@@ -1,4 +1,6 @@
-use grammar::{Grammar, Unread, Whole};
+use std::str::FromStr;
+
+use grammar::{Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 
@@ -12,10 +14,10 @@ pub enum Harnessed {
     Continuation,
 }
 
-impl Grammar for Harnessed {
-    type Unread = Unread;
+impl FromStr for Harnessed {
+    type Err = Unread;
 
-    fn parsed(text: &str) -> Result<Harnessed, Unread> {
-        Whole::exactly(text).map(|[harnessed]: [Harnessed; 1]| harnessed).ok_or(Unread)
+    fn from_str(text: &str) -> Result<Harnessed, Unread> {
+        Whole::of(text).ok_or(Unread)
     }
 }

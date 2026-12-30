@@ -1,6 +1,7 @@
 use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Alias, Macro};
@@ -18,7 +19,7 @@ impl Hooks for HiddenTypes {
         let name = alias.name();
         self.found.joining(vec![Found::at(
             name.line(),
-            format_args!("type {} renames a type", name.text()),
+            format_args!("type {name} renames a type"),
             "name the type itself, or make the alias a newtype",
         )]);
         Descent::Into
@@ -30,8 +31,7 @@ impl Hooks for HiddenTypes {
 }
 
 impl<'file> Lint<'file> for HiddenTypes {
-    const HEADLINE: &'static str = "no hidden types: a type stays in the compiler's view, never renamed by an alias; erasing to Any and \
-         carrying untyped data are banned paths in clippy.toml";
+    const HEADLINE: Headline = Headline::HiddenTypes;
 
     fn new(_: &'file Source) -> HiddenTypes {
         HiddenTypes::default()

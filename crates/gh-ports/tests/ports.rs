@@ -11,8 +11,8 @@ use gh_ports::{
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
 use machine::Called;
-use newtype::{Guarded, Newtype};
-use timer_ports::Wall;
+use newtype::Newtype;
+use timer_ports::{Seconds, Wall};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "89abcdef0123456789abcdef0123456789abcdef";
@@ -48,7 +48,7 @@ impl Gh {
         Ok(Gh {
             repository: "Studio-Terza/meta-dev".parse()?,
             directory: Location::from("/w"),
-            now: Wall::read(NOW).ok_or(Unread::Absent("hour the requests are made"))?,
+            now: NOW.parse().map_err(|_untimed| Unread::Absent("hour the requests are made"))?,
         })
     }
 
@@ -58,7 +58,7 @@ impl Gh {
 
     fn spoken(&self, asking: &impl Called) -> Vec<String> {
         let call = asking.call();
-        let left = call.deadline(self.now).left(self.now).seconds().to_string();
+        let left = Seconds::from(call.deadline(self.now).left(self.now)).to_string();
         let command = call.command();
         let said = |word: &OsStr| word.to_string_lossy().into_owned();
         [said(command.get_program()), left].into_iter().chain(command.get_args().map(said)).collect()
@@ -69,7 +69,7 @@ impl Gh {
     }
 
     fn pull() -> Result<PullNumber, Unread> {
-        Ok(PullNumber::new("851".parse()?))
+        Ok("851".parse()?)
     }
 
     fn sha() -> Result<CommitSha, Unread> {
@@ -77,7 +77,7 @@ impl Gh {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, PartialEq, Eq, serde::Deserialize)]
 struct Answer {
     #[serde(rename = "headRefName")]
     branch: Option<HeadName>,
@@ -89,7 +89,7 @@ struct Answer {
     body: Option<PullBody>,
 }
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, PartialEq, Eq, serde::Deserialize)]
 struct Ended {
     #[serde(rename = "workflowName")]
     workflow: Workflow,
@@ -99,8 +99,7 @@ struct Ended {
 
 #[test]
 fn a_check_name_is_one_or_more_letters_none_of_them_a_control_character() {
-    let named =
-        |text: &str| CheckName::try_new(text.to_owned()).map(|read| read.to_string()).map_err(|why| why.to_string());
+    let named = |text: &str| text.parse::<CheckName>().map(|read| read.to_string()).map_err(|why| why.to_string());
     let unnamed = Err(String::from("a check name is blank or holds a control character"));
     assert_eq!(named("mutants"), Ok(String::from("mutants")));
     assert_eq!(named("the whole workspace builds"), Ok(String::from("the whole workspace builds")));
@@ -139,6 +138,8 @@ fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
         let files = format!(r#"{{"headRefOid":"{HEAD}","body":"spec: architecture#D10","files":[]}}"#);
         let viewed = gh.heard(&viewing, &files)?;
         assert_eq!(head.branch, Some(HeadName::new(String::from("architecture/own-tests"))));
+        assert_eq!(head.branch.map(|named| named.branch()).transpose()?, Some(Gh::branch()?));
+        assert!(HeadName::new(String::from("main")).branch().is_err());
         assert_eq!(head.head, Some(Gh::sha()?));
         assert_eq!(viewed.head, Some(Gh::sha()?));
         assert_eq!(viewed.body, Some(PullBody::new(String::from("spec: architecture#D10"))));
@@ -267,6 +268,8 @@ fn the_head_of_main_is_the_oid_the_graph_named_or_nothing() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
         let asking = MainHead::new(gh.repository.clone(), gh.directory.clone());
+        let named = String::from("url=https://github.com/Studio-Terza/meta-dev");
+        assert!(gh.spoken(&asking).contains(&named));
         let found = format!(r#"{{"data":{{"repository":{{"ref":{{"target":{{"oid":"{HEAD}"}}}}}}}}}}"#);
         let absent = r#"{"data":{"repository":{"ref":null}}}"#;
         let head: Found = gh.heard(&asking, &found)?;
@@ -286,8 +289,7 @@ fn a_check_passes_under_its_own_name_when_it_is_green_or_was_skipped() {
         let printed = r#"[{"name":"ci","bucket":"pass"},{"name":"mutants","bucket":"fail"},{"name":"lint","bucket":"pending"},{"name":"fuzz","bucket":"skipping"},{"name":"seed","bucket":"cancel"}]"#;
         let checks: Vec<Check> = gh.heard(&asking, printed)?;
         let named = ["ci", "mutants", "lint", "fuzz", "seed", "absent"];
-        let every =
-            named.into_iter().map(|name| CheckName::try_new(name.to_owned())).collect::<Result<Vec<_>, Unnamed>>()?;
+        let every = named.into_iter().map(str::parse::<CheckName>).collect::<Result<Vec<_>, Unnamed>>()?;
         let passed: Vec<String> = every
             .iter()
             .filter(|name| checks.iter().any(|check| check.passed(name).is_some()))
@@ -337,6 +339,7 @@ fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is
         );
         assert_eq!(gated(attempted)?, Some(String::from("mutants")));
         assert_eq!(gated(clean)?, None);
+        assert!(gh.heard(&asking, r#"[{"databaseId":4242,"attempt":0}]"#).is_err());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

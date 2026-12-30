@@ -2,11 +2,10 @@ use std::fmt;
 use std::str::FromStr;
 
 use digest_ports::Hex;
-use newtype_derive::Parsed;
-use store_derive::Spelled;
+use newtype_derive::{Parsed, Serialize};
 
-#[derive(Spelled, Parsed, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CommitSha([u8; 20]);
+#[derive(Parsed, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CommitSha(Hex<20>);
 
 #[derive(Debug, thiserror::Error)]
 #[error("not a full commit sha of forty hexadecimal digits")]
@@ -16,12 +15,12 @@ impl FromStr for CommitSha {
     type Err = Unhexed;
 
     fn from_str(text: &str) -> Result<CommitSha, Unhexed> {
-        Hex::decoded(text).map(CommitSha).ok_or(Unhexed)
+        text.parse().map(CommitSha).map_err(|_unread| Unhexed)
     }
 }
 
 impl fmt::Display for CommitSha {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&Hex::encoded(self.0))
+        fmt::Display::fmt(&self.0, formatter)
     }
 }

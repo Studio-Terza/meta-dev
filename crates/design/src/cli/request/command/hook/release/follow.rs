@@ -12,7 +12,7 @@ use crate::{HookEvent, Outcome};
 #[derive(Debug, Default)]
 pub struct Respelled(Vec<PullNumber>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Described {
     number: PullNumber,
     #[serde(rename = "headRefOid")]
@@ -116,7 +116,8 @@ where
 
     fn next(self, LocatingAsks { branch: current, remote }: Self::Answer) -> Pushing<K> {
         let Locating { pushes, respelled, place, .. } = self;
-        match (current.ignoring(Ignored::Unrespelled), remote.ignoring(Ignored::Unrespelled)) {
+        let named = current.ignoring(Ignored::Unrespelled).and_then(|printed| printed.into_iter().next());
+        match (named, remote.ignoring(Ignored::Unrespelled)) {
             (Some(branch), Some(repository)) => {
                 let origin = Origin::new(place, repository);
                 Pushing::Describing(Describing { viewed: origin.checked_out(branch), pushes, respelled, origin })

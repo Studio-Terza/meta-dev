@@ -85,14 +85,14 @@ impl Spoken {
     }
 
     fn answer<Asking: Ask>() -> OpName {
-        OpName::new(Asking::NAME)
+        OpName::of::<Asking>()
     }
 }
 
 #[test]
 fn a_derived_op_names_itself_by_the_module_and_type_that_declare_it() {
-    assert_eq!(Spoken::answer::<Sessions>(), OpName::new("behaviour::Sessions"));
-    assert_eq!(Spoken::answer::<Counted>(), OpName::new("behaviour::Counted"));
+    assert_eq!(Spoken::answer::<Sessions>().to_string(), "behaviour::Sessions");
+    assert_eq!(Spoken::answer::<Counted>().to_string(), "behaviour::Counted");
     assert_eq!(SessionLock::NAME, "behaviour::SessionLock");
     assert_eq!(SessionLock::RELEASE, "behaviour::SessionLock::release");
     assert_eq!(Released::<SessionLock>::NAME, "behaviour::SessionLock::release");

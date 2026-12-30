@@ -3,11 +3,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use cites::{Cites, PullNumber};
 use file_ports::Location;
 use gh_ports::{HeadName, PullState, Workflow};
-use grammar::shell::{Act, Directory, Reach};
+use grammar::shell::{Act, Assignments, Directory, Reach};
 use invariants::Ignoring;
 use json_derive::Ours;
-use newtype::Newtype;
-use newtype_derive::Newtype;
+use newtype::{Count, Newtype};
 use pipeline::{Measure, Stepping, Walk};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -15,7 +14,6 @@ use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Writt
 use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
 use super::turns::Bound;
-use crate::cli::Count;
 use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::spec::{Lane, Spec};
@@ -101,7 +99,7 @@ struct PulledRow<'pulled> {
     state: PullState,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Pulled {
     number: PullNumber,
     state: PullState,
@@ -113,7 +111,7 @@ pub struct Pulled {
 #[derive(Debug, Op)]
 pub struct Worked(Vec<Pulled>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Gated {
     #[serde(rename = "workflowName")]
     workflow: Workflow,
@@ -164,14 +162,11 @@ pub struct Sighting {
 #[derive(Debug)]
 struct Stepped(Location);
 
-#[derive(Newtype, Debug)]
-struct Resolved(String);
-
 impl Stepping for Stepped {
-    type Item = Resolved;
+    type Item = Location;
 
-    fn stepped(self, step: Resolved) -> Stepped {
-        Stepped(self.0.join(step.0))
+    fn stepped(self, step: Location) -> Stepped {
+        Stepped(self.0.join(step))
     }
 }
 
@@ -283,9 +278,9 @@ impl Worktrees {
         match directory {
             Directory::Started => Some(cwd.clone()),
             Directory::Changed(steps) => {
-                let resolved: Option<Vec<String>> = steps.iter().map(|step| step.resolved(|_unset| None)).collect();
-                let parts = resolved.map(|read| read.into_iter().map(Resolved));
-                parts.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
+                let resolved: Option<Vec<Location>> =
+                    steps.iter().map(|step| step.resolved(&Assignments::default())).collect();
+                resolved.map(|named| Walk::stepped(Stepped(cwd.clone()), named).0.normalized())
             }
             Directory::Unknown => None,
         }
@@ -304,9 +299,8 @@ impl Runs {
 
 impl Sighting {
     fn of(row: &Branching) -> Vec<Sighting> {
-        let cwd = Location::from(row.place.to_string());
-        let read = Act::read(&row.target.to_string(), Reach::Compound);
-        let acts = read.ignoring(Ignored::Unclassed).unwrap_or_default();
+        let cwd = Location::from(&row.place);
+        let acts = row.target.acts(Reach::Compound).ignoring(Ignored::Unclassed).unwrap_or_default();
         acts.into_iter()
             .filter_map(|act| {
                 let Act::Branched { directory, branch } = act else { return None };

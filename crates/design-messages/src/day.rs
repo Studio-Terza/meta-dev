@@ -1,14 +1,14 @@
+use std::str::FromStr;
+
 use grammar::Whole;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{Display, Newtype};
+use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
-#[derive(Newtype, Column, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Day(String);
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(subpattern day = "[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")]
 pub(crate) enum Dated {
     #[regex("(?&day)")]
@@ -24,13 +24,13 @@ pub(crate) enum Dated {
 #[error("a day is written YYYY-MM-DD")]
 pub struct Undated;
 
-impl Checked for Day {
-    type Error = Undated;
+impl FromStr for Day {
+    type Err = Undated;
 
-    fn checked(text: &String) -> Result<&String, Undated> {
-        match Whole::exactly(text) {
-            Some([Dated::Day]) => Ok(text),
-            Some([Dated::Timed(_)]) | None => Err(Undated),
+    fn from_str(text: &str) -> Result<Day, Undated> {
+        match Whole::of(text) {
+            Some(Dated::Day) => Ok(Day(text.to_owned())),
+            Some(Dated::Timed(_)) | None => Err(Undated),
         }
     }
 }

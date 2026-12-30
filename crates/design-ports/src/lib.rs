@@ -4,10 +4,11 @@ mod agent;
 
 pub use agent::{Agent, AgentLoad, AgentUnload, Unlisted};
 
+use std::str::FromStr;
+
 use file_ports::Location;
 use gh_ports::{CommitSha, Unhexed};
-use grammar::Grammar;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
 use machine_derive::Request;
 
@@ -54,11 +55,10 @@ impl From<CommitSha> for Versioned {
     }
 }
 
-impl Grammar for Versioned {
-    type Unread = Unversioned;
+impl FromStr for Versioned {
+    type Err = Unversioned;
 
-    fn parsed(printed: &str) -> Result<Versioned, Unversioned> {
-        let first = Lines::of(printed).into_iter().next().ok_or(Unversioned::Empty)?;
-        Ok(Versioned(first.parse()?))
+    fn from_str(printed: &str) -> Result<Versioned, Unversioned> {
+        Ok(Versioned(CommitSha::first(printed).ok_or(Unversioned::Empty)??))
     }
 }

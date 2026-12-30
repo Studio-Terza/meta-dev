@@ -1,9 +1,9 @@
-pub(crate) use cites::{Detail, DetailNumber, Project};
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Display, Newtype, Serialize};
+use std::str::FromStr;
 
-#[derive(Newtype, Display, CheckedDeserialize, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
+pub(crate) use cites::{Detail, DetailNumber, Project};
+use newtype_derive::{Display, Parsed, Serialize};
+
+#[derive(Parsed, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct MessageRef(String);
 
 #[derive(Debug, thiserror::Error)]
@@ -14,11 +14,12 @@ impl MessageRef {
     const SHORTEST: usize = 8;
 }
 
-impl Checked for MessageRef {
-    type Error = Unreferenced;
+impl FromStr for MessageRef {
+    type Err = Unreferenced;
 
-    fn checked(text: &String) -> Result<&String, Unreferenced> {
+    fn from_str(text: &str) -> Result<MessageRef, Unreferenced> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() >= MessageRef::SHORTEST).then_some(text).ok_or(Unreferenced)
+        let referred = hexadecimal && text.len() >= MessageRef::SHORTEST;
+        referred.then(|| MessageRef(text.to_owned())).ok_or(Unreferenced)
     }
 }

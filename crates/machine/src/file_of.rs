@@ -59,7 +59,7 @@ impl<Held: Display> FileOf<Held> {
 }
 
 impl<Held: Grammar> Request for FileOf<Held> {
-    type Answer = Result<Held, Unparsed<Held::Unread>>;
+    type Answer = Result<Held, Unparsed<Held::Err>>;
 
     fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
         let FileOf(file, _) = self;

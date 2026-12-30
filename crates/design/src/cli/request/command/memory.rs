@@ -6,16 +6,13 @@ use claude_ports::Prompt;
 use console_ports::Shown;
 use design_messages::{Citation, Messages, OwnerHistory, Said};
 use file_ports::{Location, Naming, Root, Text};
-use grammar::{Grammar, Unread, Whole};
+use grammar::{Spelt, Unread, Whole};
 use invariants::Ignoring;
-use json_derive::Foreign;
 use logos::Logos;
 use machine::{Edge, Ended, Fetch, List, Make, Read, Refusal, State, Write};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
-use newtype_derive::{Display, Newtype};
 
-use super::super::{Ground, Homed, Line};
+use super::super::{Ground, Homed};
 use super::hook::plot::Plot;
 use super::hook::tree::{Ruling, Tree};
 use crate::Outcome;
@@ -32,19 +29,16 @@ pub struct Spots {
     folder: Root,
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq)]
-pub struct FileName(String);
-
-#[derive(Foreign, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 struct Memory {
     front: Front,
     mentions: Vec<Mention>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 struct Front {
-    name: Line,
-    description: Line,
+    name: Shown,
+    description: Shown,
     kind: Kind,
 }
 
@@ -54,15 +48,13 @@ enum Kind {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Field {
-    #[regex("name: [^\n]+", |name| name.slice().get(6..).map(|line| Line::new(line.to_owned())), allow_greedy = true)]
-    Name(Line),
-    #[regex("description: [^\n]+", |told| {
-        told.slice().get(13..).map(|line| Line::new(line.to_owned()))
-    }, allow_greedy = true)]
-    Description(Line),
+    #[regex("name: [^\n]+", |name| name.slice().get(6..).map(Shown::said), allow_greedy = true)]
+    Name(Shown),
+    #[regex("description: [^\n]+", |told| told.slice().get(13..).map(Shown::said), allow_greedy = true)]
+    Description(Shown),
     #[regex("[ ]+type: feedback", |_kind| Kind::Feedback, priority = 50)]
     #[regex("[ ]+type: [^\n]+", |_kind| Kind::Other, allow_greedy = true)]
     Kind(Kind),
@@ -70,23 +62,21 @@ enum Field {
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Mention {
-    #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Whole::spelled(front.slice()))]
+    #[regex("---\n([^-\n][^\n]*\n)*---\n", |front| Front::spelled(front.slice()))]
     Front(Front),
-    #[regex("[0-9a-f]{8}", |short| Citation::new(short.slice().to_owned()))]
+    #[regex("[0-9a-f]{8}", |short| Citation::spelled(short.slice()))]
     Short(Citation),
-    #[regex("\"[^\"\n]+\"", |quoted| {
-        quoted.slice().get(1..quoted.slice().len() - 1).map(|line| Line::new(line.to_owned()))
-    })]
-    Quoted(Line),
+    #[regex("\"[^\"\n]+\"", |quoted| quoted.slice().get(1..quoted.slice().len() - 1).map(Shown::said))]
+    Quoted(Shown),
     #[regex("[A-Za-z0-9_]+|(?s:.)", priority = 1)]
     Other,
 }
 
 #[derive(Debug)]
 pub struct Recalled {
-    named: FileName,
+    named: Location,
     memory: Option<Memory>,
     cited: Vec<Said>,
 }
@@ -115,15 +105,14 @@ enum Fate {
     Standing,
 }
 
-impl Grammar for Memory {
-    type Unread = Unread;
+impl FromStr for Memory {
+    type Err = Unread;
 
-    fn parsed(text: &str) -> Result<Memory, Unread> {
-        match Whole::tokens(text).as_deref() {
-            Some([Mention::Front(front), mentions @ ..]) => {
-                Ok(Memory { front: front.clone(), mentions: mentions.to_vec() })
-            }
-            Some(_) | None => Err(Unread),
+    fn from_str(text: &str) -> Result<Memory, Unread> {
+        let read: Vec<Mention> = Whole::lexed(text).ok_or(Unread)?;
+        match read.as_slice() {
+            [Mention::Front(front), mentions @ ..] => Ok(Memory { front: front.clone(), mentions: mentions.to_vec() }),
+            _fronted => Err(Unread),
         }
     }
 }
@@ -132,7 +121,7 @@ impl FromStr for Front {
     type Err = Unread;
 
     fn from_str(text: &str) -> Result<Front, Unread> {
-        let fields: Vec<Field> = Whole::known(text).filter(|field| *field != Field::Other).collect();
+        let fields: Vec<Field> = Whole::known(text).into_iter().filter(|field| *field != Field::Other).collect();
         match fields.as_slice() {
             [Field::Name(name), Field::Description(description), Field::Kind(kind)] => {
                 Ok(Front { name: name.clone(), description: description.clone(), kind: *kind })
@@ -152,10 +141,10 @@ impl Remember {
                                    brief hooks quote the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    fn remembered(file: &Location) -> Option<FileName> {
-        let markdown = file.name(Naming::Extension).filter(|extension| *extension == Remember::MARKDOWN);
-        let named = markdown.and_then(|_markdown| file.name(Naming::Whole));
-        named.filter(|name| *name != Remember::INDEX).map(|name| FileName::new(name.to_owned()))
+    fn remembered(file: &Location) -> Option<Location> {
+        let markdown = Location::from(Remember::MARKDOWN);
+        file.name(Naming::Extension).filter(|extension| *extension == markdown)?;
+        file.name(Naming::Whole).filter(|name| *name != Location::from(Remember::INDEX))
     }
 
     fn cited(memory: &Memory, history: &[Said]) -> Vec<Said> {
@@ -205,7 +194,7 @@ pub struct Gathering {
 pub struct Reading {
     #[asks]
     reads: Vec<Read>,
-    names: Vec<FileName>,
+    names: Vec<Location>,
     tree: Tree,
     history: Vec<Said>,
     spots: Spots,
@@ -236,7 +225,7 @@ impl State for Gathering {
         match (owners, listed, made) {
             (Ok(history), Ok(files), Ok(_made)) => match Tree::read(planted).filter(|tree| tree.planted().is_some()) {
                 Some(tree) => {
-                    let kept: Vec<(Location, FileName)> = files
+                    let kept: Vec<(Location, Location)> = files
                         .into_iter()
                         .filter_map(|file| Remember::remembered(&file).map(|named| (file, named)))
                         .collect();
@@ -265,7 +254,7 @@ impl State for Reading {
                     .into_iter()
                     .zip(read)
                     .map(|(named, text)| {
-                        let memory = Memory::read(&text.to_string());
+                        let memory = text.parsed::<Memory>().ignoring(Ignored::Unfronted);
                         let cited = memory
                             .as_ref()
                             .filter(|kept| kept.front.kind == Kind::Feedback)
@@ -348,9 +337,10 @@ impl Recalled {
     }
 
     fn pointer(&self) -> Shown {
+        let named = self.named.display();
         Shown::said(match &self.memory {
-            Some(Memory { front, .. }) => format!("- [{}]({}) — {}", front.name, self.named, front.description),
-            None => format!("- [{}]({})", self.named, self.named),
+            Some(Memory { front, .. }) => format!("- [{}]({named}) — {}", front.name, front.description),
+            None => format!("- [{named}]({named})"),
         })
     }
 
@@ -358,10 +348,11 @@ impl Recalled {
         let shorts = |picked: Vec<Said>| {
             picked.iter().map(|said| format!(" {}", said.short())).collect::<Vec<String>>().concat()
         };
+        let named = self.named.display();
         let line = match fate {
-            Fate::Replaced => Some(format!("filed {}:{}", self.named, shorts(filed.among(&self.cited)))),
-            Fate::Uncited => Some(format!("kept {}: cites no owner message", self.named)),
-            Fate::Unfiled => Some(format!("kept {}: not filed:{}", self.named, shorts(filed.beyond(&self.cited)))),
+            Fate::Replaced => Some(format!("filed {named}:{}", shorts(filed.among(&self.cited)))),
+            Fate::Uncited => Some(format!("kept {named}: cites no owner message")),
+            Fate::Unfiled => Some(format!("kept {named}: not filed:{}", shorts(filed.beyond(&self.cited)))),
             Fate::Standing => None,
         };
         line.map(Shown::said)

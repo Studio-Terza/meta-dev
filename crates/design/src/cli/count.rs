@@ -1,15 +1,11 @@
-use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Serialize};
+use json_derive::Ours;
+use newtype::Count;
+use newtype_derive::Display;
+use pipeline::Measure;
 
-pipeline::measured! {
-    #[derive(Newtype, Arbitrary, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-    pub struct Count(usize);
-}
-
-#[derive(Newtype, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Permille(usize);
-
-#[derive(Newtype, Serialize, Deserialize, Display, Clone, Debug, PartialEq, Eq)]
-pub struct Sought(String);
+#[derive(Ours, serde::Serialize, serde::Deserialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(transparent)]
+pub struct Permille(Count);
 
 #[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
@@ -23,6 +19,6 @@ impl Permille {
 
     #[must_use]
     pub fn of(part: Count, whole: Count) -> Permille {
-        Permille((part.0 * Permille::WHOLE).div_ceil(whole.0.max(1)))
+        Permille(Count::total([part; Permille::WHOLE]).over(whole))
     }
 }

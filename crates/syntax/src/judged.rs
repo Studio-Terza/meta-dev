@@ -7,12 +7,12 @@ use pipeline::Measure;
 use crate::audit::Audit;
 use crate::failure::Failure;
 use crate::finding::Findings;
+use crate::lines::Lines;
 use crate::pool::Pool;
 use crate::reading::Reader;
 use crate::smells::{Half, Smelled, Smells};
 use crate::spent::{Spent, Stage};
 use crate::tree::{Holding, Rooted, Site, Tree};
-use crate::walk::Walker;
 use crate::workspace::Workspace;
 
 pipeline::measured! {
@@ -105,10 +105,10 @@ impl Judged {
         let mut said: Vec<String> = failures.iter().map(ToString::to_string).collect();
         said.sort();
         said.iter().map(|failure| writeln!(err, "{failure}")).find(Result::is_err).transpose()?;
-        let told = findings.written(&Walker::headlines(), err)?;
+        let told = Some(findings.written(err)?).filter(|lines| *lines != Lines::default());
         let encoded = |smell: &Smelled| Json::Compact.written(smell).map_err(io::Error::other);
         smelled.iter().map(|smell| writeln!(out, "{}", encoded(smell)?)).find(Result::is_err).transpose()?;
-        let decided = match (said.first(), told.any()) {
+        let decided = match (said.first(), told) {
             (Some(_failed), _) => Verdict::Refused,
             (None, Some(_told)) => Verdict::Violations,
             (None, None) => Verdict::Clean,

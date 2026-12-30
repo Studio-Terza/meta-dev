@@ -39,7 +39,7 @@ impl Shaped {
                 let variants = shape.variants.iter().map(|variant| &variant.ident);
                 Ok(quote! {
                     ::json_ports::Schema::Word {
-                        words: ::std::vec![#(::std::string::String::from(#name::#variants.as_ref())),*],
+                        words: ::std::vec![#(::std::string::ToString::to_string(&#name::#variants)),*],
                     }
                 })
             }

@@ -8,7 +8,7 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 $ graph tests/.sample
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -17,28 +17,57 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Acted
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -48,28 +77,57 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Acted --served--> sample::Listed
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Applied
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -78,28 +136,117 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+$ graph tests/.sample Fed
+Some(1)
+types 37 traits 21 signatures 102 has 34 joined pairs 59
+impls whose bearer is not a named type: 0 signatures
+largest cycle 8
+  1 without sample::Hub
+  7 without sample::Argued
+  7 without sample::Dynamic
+  7 without sample::Given
+  7 without sample::Paired
+  7 without sample::Plain
+sample::Fed --fed--> sample::Listed
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Handed
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -109,28 +256,57 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Handed --served--> sample::Listed
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Hub
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -141,15 +317,19 @@ largest cycle 8
   7 without sample::Plain
 sample::Hub --above--> sample::Choice
 sample::Hub --again--> sample::Same
+sample::Hub --told--> sample::Parsed
 sample::Hub --argued--> sample::Argued
 sample::Hub --arrayed--> sample::Arrayed
 sample::Hub --borrowed--> sample::Borrowed
+sample::Hub --called--> sample::Answered
+sample::Hub --called--> sample::Called
 sample::Hub --deep--> sample::Way
 sample::Hub --dynamic--> sample::Acted
 sample::Hub --dynamic--> sample::Dynamic
 sample::Hub --held--> sample::Held
 sample::Hub --held--> sample::Near
 sample::Hub --inline--> sample::Inline
+sample::Hub --limited--> sample::Limited
 sample::Hub --make--> sample::Made
 sample::Hub --outlived--> sample::Outlived
 sample::Hub --paired--> sample::Paired
@@ -164,28 +344,57 @@ sample::Hub has sample::Make
 sample::Hub has sample::Promised
 sample::Hub has sample::Sub
 sample::Hub has sample::Super
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Kin
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -196,28 +405,57 @@ largest cycle 8
   7 without sample::Plain
 sample::Kin --kin--> sample::Limited
 sample::Kin --near--> sample::Choice
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Lent
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -231,28 +469,57 @@ sample::Lent --theirs--> sample::Make
 sample::Lent --worn--> sample::Choice
 sample::Lent has sample::Make
 sample::Lent has sample::Worn
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Listed
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -261,28 +528,57 @@ largest cycle 8
   7 without sample::Given
   7 without sample::Paired
   7 without sample::Plain
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Make
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -292,28 +588,57 @@ largest cycle 8
   7 without sample::Paired
   7 without sample::Plain
 sample::Make --make--> sample::Promised
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Pair
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -326,28 +651,117 @@ sample::Pair --argued--> sample::Listed
 sample::Pair --held--> sample::Outer
 sample::Pair --worn--> sample::Choice
 sample::Pair has sample::Worn
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+$ graph tests/.sample Poured
+Some(1)
+types 37 traits 21 signatures 102 has 34 joined pairs 59
+impls whose bearer is not a named type: 0 signatures
+largest cycle 8
+  1 without sample::Hub
+  7 without sample::Argued
+  7 without sample::Dynamic
+  7 without sample::Given
+  7 without sample::Paired
+  7 without sample::Plain
+sample::Poured --poured--> sample::Listed
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Sub
 Some(1)
-types 31 traits 16 signatures 67 has 15 joined pairs 52
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -358,22 +772,51 @@ largest cycle 8
   7 without sample::Plain
 sample::Sub --above--> sample::Choice
 sample::Sub has sample::Super
-crates/graph/tests/.sample/sample.rs:211: argued gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:221: count gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:244: counted gives out u32, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:184: every gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:263: file gives out std::path::Path, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:287: from gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:135: held gives out Value, which sample::Pair holds
-crates/graph/tests/.sample/sample.rs:187: kept gives out Kept, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:299: lent gives out sample::Lent, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:181: looked gives out sample::Listed, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:294: make gives out sample::Hub, which sample::Chosen holds
-crates/graph/tests/.sample/sample.rs:190: moved gives out sample::Pair, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:178: owned gives out sample::Near, which sample::Keeper holds
-crates/graph/tests/.sample/sample.rs:224: said gives out str, which sample::Stamped holds
-crates/graph/tests/.sample/sample.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:260: text gives out str, which sample::Lender holds
-crates/graph/tests/.sample/sample.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:211: argued gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:175: borrowed gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:221: count gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:244: counted gives out u32, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:184: every gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:263: file gives out std::path::Path, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:287: from gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:135: held gives out Value, which sample::Pair holds
+tests/.sample/sample/src/lib.rs:187: kept gives out Kept, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:227: lasted gives out core::time::Duration, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:299: lent gives out sample::Lent, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:181: looked gives out sample::Listed, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:294: make gives out sample::Hub, which sample::Chosen holds
+tests/.sample/sample/src/lib.rs:190: moved gives out sample::Pair, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:178: owned gives out sample::Near, which sample::Keeper holds
+tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped holds
+tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
+tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
+tests/.sample/sample/src/lib.rs:400: as_ref lets str out
+tests/.sample/sample/src/lib.rs:437: asked lets char out
+tests/.sample/sample/src/lib.rs:247: compared lets bool out
+tests/.sample/sample/src/lib.rs:221: count lets u32 out
+tests/.sample/sample/src/lib.rs:244: counted lets u32 out
+tests/.sample/sample/src/lib.rs:428: emptied lets () out
+tests/.sample/sample/src/lib.rs:405: eq takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:422: failed takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:34: from names alloc::string::String outside a port crate
+tests/.sample/sample/src/lib.rs:395: from lets u64 out
+tests/.sample/sample/src/lib.rs:425: generic takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:449: handed takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:269: letter lets char out
+tests/.sample/sample/src/lib.rs:413: other takes str and makes no type of ours from it
+tests/.sample/plain/src/lib.rs:12: outside names str outside a port crate
+tests/.sample/sample/src/lib.rs:94: paired lets u8 out
+tests/.sample/sample/src/lib.rs:434: pointed lets u16 out
+tests/.sample/sample/src/lib.rs:224: said lets str out
+tests/.sample/sample/src/lib.rs:230: size lets u64 out
+tests/.sample/sample/src/lib.rs:260: text lets str out
+tests/.sample/sample/src/lib.rs:277: text lets str out
+tests/.sample/sample/src/lib.rs:431: told lets str out
+tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a parser's work
+tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
+tests/.sample/sample/src/lib.rs:233: whether lets bool out
+tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it

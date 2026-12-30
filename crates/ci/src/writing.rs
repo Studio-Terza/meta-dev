@@ -1,12 +1,8 @@
-use std::fmt::Display;
-
 use console_ports::Answer;
 use machine::{Append, Ended, Refusal, State, Step, Write, Written};
 use machine_derive::Asking;
-use newtype::Newtype;
 
 use crate::failure::Failure;
-use crate::named::Filed;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Writing {
@@ -28,7 +24,7 @@ impl State for Writing {
 
     fn next(self, wrote: Self::Answer) -> Step<Appending, Result<Answer, Failure>> {
         let Writing { writes, appends, answer } = self;
-        match Writing::filed(&writes, wrote) {
+        match Writing::filed(writes, wrote, Failure::Unwritten) {
             Ok(_written) => Step::Next(Appending { appends, answer }),
             Err(failure) => Step::Ended(Ended::new(Err(failure))),
         }
@@ -40,7 +36,7 @@ impl State for Appending {
 
     fn next(self, appended: Self::Answer) -> Ended<Result<Answer, Failure>> {
         let Appending { appends, answer } = self;
-        Ended::new(Writing::filed(&appends, appended).map(|_written| answer))
+        Ended::new(Writing::filed(appends, appended, Failure::Unappended).map(|_written| answer))
     }
 }
 
@@ -57,10 +53,11 @@ impl Writing {
         Writing { appends: self.appends.into_iter().chain([append]).collect(), ..self }
     }
 
-    fn filed(asked: &[impl Display], answered: Vec<Result<Written, Refusal>>) -> Result<Vec<Written>, Failure> {
-        let paired = asked.iter().zip(answered);
-        paired
-            .map(|(file, done)| done.map_err(|said| Failure::Unwritable { path: Filed::new(file.to_string()), said }))
-            .collect()
+    fn filed<Asked>(
+        asked: Vec<Asked>,
+        answered: Vec<Result<Written, Refusal>>,
+        failed: fn(Asked, Refusal) -> Failure,
+    ) -> Result<Vec<Written>, Failure> {
+        asked.into_iter().zip(answered).map(|(file, done)| done.map_err(|said| failed(file, said))).collect()
     }
 }

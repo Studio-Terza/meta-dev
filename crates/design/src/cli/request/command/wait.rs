@@ -1,16 +1,12 @@
 use console_ports::Shown;
 use file_ports::{Location, Size};
-use invariants::Ignoring;
 use json_derive::Ours;
 use machine::{Answerer, Edge, Ended, Exhausted, Refusal, Request, Say, State, Tail, Tailed};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
-use newtype_derive::{Newtype, Serialize};
-use timer_ports::{Deadline, Due, Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Deadline, Due, Elapsed, Pause, Seconds, Timeout, Wall};
 
 use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Encoded, Ground};
 use crate::cli::uttered::Uttered;
 
@@ -59,9 +55,6 @@ pub enum Watched {
     Telling(Telling),
     Pausing(Pausing),
 }
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug)]
-struct Seconds(u64);
 
 #[derive(Ours, serde::Serialize, Clone, Copy, Debug)]
 struct Left {
@@ -157,23 +150,20 @@ impl Watcher {
 }
 
 impl Watch {
-    const SLICE: u32 = 60;
-
     fn watched(self, now: Wall) -> Watched {
         match self.deadline.due(now) {
             Due::Passed => {
-                let waited = Waited { waited: Seconds::of(now.since(self.start)) };
+                let waited = Waited { waited: Seconds::from(now.since(self.start)) };
                 let said = Shown::said(format!("{}\n", Encoded::lines([&waited])));
                 Watched::Passed(Ended::new(Ok(Uttered::new(said, Ok(Outcome::Waited)))))
             }
             Due::Pending => {
                 let left = self.deadline.left(now);
-                let seconds = left.seconds().clamp(1, u64::from(Self::SLICE));
-                let pause = Pause::new(u32::try_from(seconds).ignoring(Ignored::Unsliced).unwrap_or(Self::SLICE));
+                let pause = Pause::within(left);
                 let tails = self.watcher.tails();
                 match Deadline::from(self.told).due(now) {
                     Due::Passed => {
-                        let said = Say::new(Encoded::lines([&Left { left: Seconds::of(left) }]));
+                        let said = Say::new(Encoded::lines([&Left { left: Seconds::from(left) }]));
                         Watched::Telling(Telling { said, pause, tails, watch: self })
                     }
                     Due::Pending => Watched::Pausing(Pausing { pause, tails, watch: self }),
@@ -202,11 +192,5 @@ impl State for Pausing {
             Some(failure) => Watched::Passed(Ended::new(Err(failure))),
             None => watch.watched(now),
         }
-    }
-}
-
-impl Seconds {
-    fn of(span: Elapsed) -> Seconds {
-        Seconds(span.seconds())
     }
 }

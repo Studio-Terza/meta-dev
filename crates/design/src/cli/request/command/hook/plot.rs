@@ -1,7 +1,7 @@
 use std::fmt;
 
 use claude_ports::{Long, Model, Prompt};
-use file_ports::{Location, Text};
+use file_ports::Location;
 use json_ports::{Decode, Json, JsonFailure, Shaped};
 use machine::{Make, Read, Write};
 
@@ -33,7 +33,7 @@ impl Plot {
     }
 
     pub fn written(&self, tree: &Tree) -> Result<Write, JsonFailure> {
-        Json::Compact.written(tree).map(|json| Write::new(self.file.clone(), Text::new(json)))
+        Json::Compact.written(tree).map(|json| Write::new(self.file.clone(), json))
     }
 
     pub fn prompt<Item: Decode + Shaped>(&self, asked: &impl fmt::Display, model: Model) -> Prompt<Item> {

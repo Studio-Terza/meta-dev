@@ -3,29 +3,28 @@ use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use grammar::{Grammar, Unread, Whole};
+use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
-use newtype_derive::{Arbitrary, Deserialize, Newtype};
+use newtype_derive::{Arbitrary, Deserialize, Newtype, Parsed};
 use port_derive::{Ask, Op};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(try_from = "String")]
+#[derive(Newtype, Arbitrary, Parsed, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Wall(i64);
 
 #[derive(Newtype, Arbitrary, Deserialize, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Span {
-    #[regex("[0-9]+s", |span| Span::counted(span.slice(), 1))]
-    #[regex("[0-9]+m", |span| Span::counted(span.slice(), 60))]
-    #[regex("[0-9]+h", |span| Span::counted(span.slice(), 60 * 60))]
-    Seconds(u32),
+    #[regex("[0-9]+s", |span| Timeout::counted(span.slice(), 1))]
+    #[regex("[0-9]+m", |span| Timeout::counted(span.slice(), 60))]
+    #[regex("[0-9]+h", |span| Timeout::counted(span.slice(), 60 * 60))]
+    Seconds(Timeout),
 }
 
 #[derive(Newtype, Arbitrary, Deserialize, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,20 +44,32 @@ pub enum Due {
     Passed,
 }
 
-impl Span {
-    fn counted(slice: &str, unit: u32) -> Option<u32> {
+impl Timeout {
+    pub const LONGEST: Timeout = Timeout(u32::MAX);
+
+    fn counted(slice: &str, unit: u32) -> Option<Timeout> {
         let digits = slice.get(..slice.len().saturating_sub(1))?;
-        Whole::spelled::<u32>(digits)?.checked_mul(unit)
+        digits.parse::<u32>().ignoring(Ignored::Unbounded)?.checked_mul(unit).map(Timeout)
     }
 }
 
-impl Grammar for Timeout {
-    type Unread = Unread;
+impl FromStr for Timeout {
+    type Err = Unread;
 
-    fn parsed(text: &str) -> Result<Timeout, Unread> {
-        let spans: Vec<Span> = Whole::tokens(text).ok_or(Unread)?;
-        let seconds = spans.into_iter().map(|Span::Seconds(seconds)| Some(seconds));
+    fn from_str(text: &str) -> Result<Timeout, Unread> {
+        let seconds =
+            Whole::lexed(text).ok_or(Unread)?.into_iter().map(|Span::Seconds(Timeout(seconds))| Some(seconds));
         seconds.reduce(|sum, next| sum?.checked_add(next?)).flatten().map(Timeout).ok_or(Unread)
+    }
+}
+
+impl Pause {
+    const LONGEST: u32 = 60;
+
+    #[must_use]
+    pub fn within(left: Elapsed) -> Pause {
+        let fits = |pause: &Pause| Elapsed::from(Duration::from(*pause)) <= left;
+        (1..=Pause::LONGEST).rev().map(Pause).find(fits).unwrap_or(Pause(1))
     }
 }
 
@@ -68,13 +79,6 @@ impl Wall {
     #[must_use]
     pub fn now() -> Wall {
         Wall::from(Wall::CLOCK())
-    }
-
-    #[must_use]
-    pub fn from_seconds(seconds: f64) -> Option<Wall> {
-        let span = Duration::try_from_secs_f64(seconds).ignoring(Ignored::Unnamed)?;
-        let since = TimeDelta::from_std(span).ignoring(Ignored::Unnamed)?;
-        DateTime::UNIX_EPOCH.checked_add_signed(since).map(Wall::from)
     }
 
     #[must_use]
@@ -117,14 +121,6 @@ impl FromStr for Wall {
 
     fn from_str(text: &str) -> Result<Wall, Unstamped> {
         Wall::read(text).ok_or(Unstamped)
-    }
-}
-
-impl TryFrom<String> for Wall {
-    type Error = Unstamped;
-
-    fn try_from(text: String) -> Result<Wall, Unstamped> {
-        text.parse()
     }
 }
 

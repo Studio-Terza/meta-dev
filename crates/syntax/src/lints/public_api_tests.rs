@@ -1,41 +1,27 @@
-use file_ports::Location;
-use pipeline::{Measure, Stepping, Walk};
+use file_ports::{Line, Location};
+use pipeline::Measure;
 
 use crate::finding::{Findings, Found};
 use crate::gate::Gate;
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
 use crate::model::{Attributes, Function, Held, Impl, Invoked, Macro, Module};
 use crate::source::{Place, Source};
 
 #[derive(Debug)]
-struct Within(Location);
-
-#[derive(Debug)]
-struct Inline(String);
-
-impl Stepping for Within {
-    type Item = Inline;
-
-    fn stepped(self, name: Inline) -> Within {
-        Within(self.0.join(name.0))
-    }
-}
-
-#[derive(Debug)]
 pub(crate) struct PublicApiTests<'file> {
     source: &'file Source,
     found: Vec<Found>,
-    inline: Vec<String>,
+    inline: Vec<Location>,
     hidden: usize,
 }
 
 impl PublicApiTests<'_> {
     const IN_SOURCE: &'static str = "test code in src";
     const IN_SOURCE_FIX: &'static str = "move it to the package's tests directory and call the public API from there";
-    const PATH_ATTRIBUTE: &'static str = "path";
 
-    fn in_source(&mut self, line: usize) {
+    fn in_source(&mut self, line: Line) {
         self.found.joining(vec![Found::at(line, PublicApiTests::IN_SOURCE, PublicApiTests::IN_SOURCE_FIX)]);
     }
 
@@ -47,7 +33,7 @@ impl PublicApiTests<'_> {
         (self.hidden == 0).then(|| self.source.place())
     }
 
-    fn entered(&mut self, attributes: Attributes<'_>, line: usize) -> Option<Gate> {
+    fn entered(&mut self, attributes: Attributes<'_>, line: Line) -> Option<Gate> {
         let walked = self.seen().and_then(|_seen| {
             let gate = attributes.gate();
             let skipped = self.shipped().and_then(|_shipped| gate.only(Gate::Skipped));
@@ -67,11 +53,10 @@ impl PublicApiTests<'_> {
         shown
     }
 
-    fn reached(&mut self, module: Module<'_>) {
-        let within = Walk::stepped(Within(Location::default()), self.inline.iter().cloned().map(Inline)).0;
+    fn reached(&mut self, module: Module<'_>, within: &Location) {
         let reaching = module
             .attributes()
-            .text(PublicApiTests::PATH_ATTRIBUTE)
+            .located()
             .filter(|path| self.source.landing(&within.join(path.to_string())) == Place::Shipped);
         let found = reaching.map(|_| {
             Found::at(
@@ -91,8 +76,9 @@ impl Hooks for PublicApiTests<'_> {
         let walked = self.entered(module.attributes(), module.name().line());
         walked.map_or_default(|_walked| {
             let unshipped = Some(self.source.place()).filter(|place| *place != Place::Shipped);
-            unshipped.map_or_default(|_unshipped| self.reached(module));
-            self.inline.joining(vec![module.name().text()]);
+            let within = self.inline.last().cloned().unwrap_or_default();
+            unshipped.map_or_default(|_unshipped| self.reached(module, &within));
+            self.inline.joining(vec![within.join(module.name())]);
         });
         Descent::Into
     }
@@ -144,7 +130,7 @@ impl Hooks for PublicApiTests<'_> {
 }
 
 impl<'file> Lint<'file> for PublicApiTests<'file> {
-    const HEADLINE: &'static str = "tests go through public APIs";
+    const HEADLINE: Headline = Headline::PublicApiTests;
 
     fn new(source: &'file Source) -> PublicApiTests<'file> {
         PublicApiTests { source, found: Vec::new(), inline: Vec::new(), hidden: 0 }

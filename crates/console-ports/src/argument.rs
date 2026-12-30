@@ -1,9 +1,8 @@
 use std::ffi::OsString;
 use std::fmt;
-use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::{Grammar, Whole};
+use grammar::{Spelt, Whole};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Argument(OsString);
@@ -15,19 +14,13 @@ impl Argument {
     }
 
     #[must_use]
-    pub fn read<Held: Grammar>(&self) -> Option<Held> {
-        self.0.to_str().and_then(Held::read)
+    pub fn spelled<Held: Spelt>(&self) -> Option<Held> {
+        self.0.to_str().and_then(Held::spelled)
     }
 
     #[must_use]
-    pub fn spelled<Held: FromStr>(&self) -> Option<Held> {
-        self.0.to_str().and_then(Whole::spelled)
-    }
-}
-
-impl PartialEq<str> for Argument {
-    fn eq(&self, word: &str) -> bool {
-        self.0 == *word
+    pub fn word<Word: for<'text> Whole<'text>>(&self) -> Option<Word> {
+        self.0.to_str().and_then(Whole::of)
     }
 }
 

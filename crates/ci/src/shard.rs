@@ -1,18 +1,20 @@
 use console_ports::{Answer, Argument, Code};
+use dispatch_ports::Call;
 use file_ports::{Location, Root};
 use github_ports::{Annotation, Level, Message};
-use machine::{Ended, Exit, FileOf, Make, Refusal, Request, Spawn, State, Write, Written};
+use logos::Logos;
+use machine::{Ended, Exit, FileOf, Make, Refusal, Request, State, Write, Written};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
+use newtype::{Count, Newtype};
 
 use crate::failure::Failure;
-use crate::mutants::{Count, Scope, Shards, Unselected};
-use crate::named::Filed;
+use crate::mutants::{Scope, Shards, Unselected};
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Bearing {
+    #[token("gate")]
     Gate,
+    #[token("sweep")]
     Sweep,
 }
 
@@ -62,7 +64,7 @@ pub(crate) struct Filing {
 #[derive(Asking, Debug)]
 pub(crate) struct Mutating {
     #[asks]
-    spawn: Spawn,
+    spawn: Call,
     running: Running,
 }
 
@@ -74,8 +76,8 @@ impl TryFrom<&[Argument]> for Shard {
         Ok(Shard {
             shards: shards.into(),
             carried: carried.into(),
-            bearing: bearing.spelled().ok_or(Failure::Usage)?,
-            held: count.spelled().map(Count::new).ok_or(Failure::Usage)?,
+            bearing: bearing.word().ok_or(Failure::Usage)?,
+            held: count.spelled().ok_or(Failure::Usage)?,
             output: Root::from(Location::from(output)),
         })
     }
@@ -98,10 +100,10 @@ impl Shard {
     }
 
     fn unwritable(&self, done: &[Exit], said: Refusal) -> Failure {
-        Failure::Unwritable { path: Filed::new(self.under(done).display().to_string()), said }
+        Failure::Unwritable { path: self.under(done), said }
     }
 
-    fn spawn(&self, scope: &Scope, done: &[Exit]) -> Spawn {
+    fn spawn(&self, scope: &Scope, done: &[Exit]) -> Call {
         scope.spawn(&self.under(done), self.bearing)
     }
 
@@ -180,11 +182,11 @@ impl State for Mutating {
     type Next = Followed;
 
     fn next(self, ran: Self::Answer) -> Followed {
-        let Mutating { running, .. } = self;
+        let Mutating { spawn, running } = self;
         let Running { shard, scopes, carried, done } = running;
         match ran {
             Ok(spawned) => shard.following(&scopes, carried, done.into_iter().chain([spawned.exit()]).collect()),
-            Err(said) => Followed::Ended(Ended::new(Err(Scope::unstarted(said)))),
+            Err(said) => Followed::Ended(Ended::new(Err(Failure::Unstarted(Box::new(spawn), said)))),
         }
     }
 }

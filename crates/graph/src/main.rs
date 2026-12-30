@@ -2,9 +2,7 @@ use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Code, Process};
 use file_ports::{Disk, FileFailure, Files, Location, Naming};
-use graph::Graph;
-use json_ports::{Json, JsonFailure};
-use rustdoc_types::Crate;
+use graph::{Documented, Graph, Undocumented};
 
 #[derive(Debug, thiserror::Error)]
 enum Failure {
@@ -13,7 +11,7 @@ enum Failure {
     #[error(transparent)]
     Unread(#[from] FileFailure),
     #[error(transparent)]
-    Unparsed(#[from] JsonFailure),
+    Undocumented(#[from] Undocumented),
 }
 
 impl Failure {
@@ -21,14 +19,15 @@ impl Failure {
         let directory = Location::from(arguments.first().ok_or(Failure::Unasked)?);
         let printed = Disk.entries(&directory)?.into_iter();
         let docs = printed
-            .filter(|path| path.name(Naming::Extension) == Some("json"))
-            .map(|path| Ok(Disk.read_text(&path)?.decoded::<Json, Crate>()?))
-            .collect::<Result<Vec<Crate>, Failure>>()?;
-        let who = arguments.get(1).map(Argument::to_string);
+            .filter(|path| path.name(Naming::Extension) == Some(Location::from("json")))
+            .map(|path| Documented::read(&path))
+            .collect::<Result<Vec<Documented>, Undocumented>>()?;
         let graph = Graph::of(&docs);
-        let getters: String = graph.getters().iter().map(ToString::to_string).collect();
-        let judged = if getters.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(getters) };
-        Ok(judged.showing(graph.shown(who.as_deref())))
+        let getters = graph.getters().iter().map(ToString::to_string).collect::<Vec<String>>();
+        let bared = graph.bared().iter().map(ToString::to_string).collect::<Vec<String>>();
+        let refused = [getters, bared].concat().concat();
+        let judged = if refused.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(refused) };
+        Ok(judged.showing(graph.shown(arguments.get(1))))
     }
 }
 

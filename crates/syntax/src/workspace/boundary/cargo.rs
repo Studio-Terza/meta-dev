@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use file_ports::{Location, Part};
+use file_ports::{Location, Part, Text};
 use json_ports::Switch;
 use pipeline::{Stepping, Walk};
 use toml_ports::{Spanned, Toml};
@@ -25,7 +25,7 @@ struct Members {
     dependencies: Requirements,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) struct Cargo {
     package: Option<Packaged>,
@@ -92,7 +92,10 @@ struct Targeted {
 }
 
 impl Cargo {
-    pub(super) fn package(&self, tree: &Tree, site: &Site, manifest: &Location, text: &str) -> Option<Package> {
+    pub(super) fn package(&self, tree: &Tree, site: &Site, manifest: &Location, source: &Text) -> Option<Package> {
+        let text = &source.to_string();
+        let features =
+            self.features.keys().map(|name| Feature { name: name.get_ref().clone(), line: Toml::line(name, text) });
         let package = self.package.as_ref()?;
         let named = package.name.as_deref()?;
         let directory = Workspace::directory(manifest);
@@ -103,7 +106,7 @@ impl Cargo {
         Some(Package {
             name: named.to_owned(),
             manifest: Arc::new(site.shown(manifest)),
-            features: self.features(text),
+            features: features.collect(),
             claims: port.map_or_default(|ported| ported.owns.values().flatten().cloned().collect()),
             binaries: [named.to_owned()].into_iter().chain(listed).collect(),
             unopted: opted.flat_map(|section| section.unopted(self, read)).collect(),
@@ -143,36 +146,26 @@ impl Cargo {
         let required = sections.flat_map(|listed| listed.0.values());
         required.filter_map(|requirement| requirement.within(directory)).collect()
     }
-
-    fn features(&self, text: &str) -> Vec<Feature> {
-        let named = self.features.keys();
-        named.map(|name| Feature { name: name.get_ref().clone(), line: Toml::line(name, text) }).collect()
-    }
 }
 
 impl Members {
     const ANY: char = '*';
 
-    fn matching<'list>(patterns: &'list [String], relative: &Location) -> Option<&'list String> {
-        patterns.iter().find(|pattern| Members::matches(pattern, relative).is_some())
+    fn matching<'path>(patterns: &[String], relative: &'path Location) -> Option<&'path Location> {
+        patterns.iter().find_map(|pattern| Members::matched(pattern, relative))
     }
 
-    fn matches<'pattern>(pattern: &'pattern str, relative: &Location) -> Option<&'pattern str> {
+    fn matched<'path>(pattern: &str, relative: &'path Location) -> Option<&'path Location> {
         let written = Location::from(pattern);
         let wanted: Vec<Part<'_>> = written.components().filter(|part| matches!(part, Part::Named(_))).collect();
         let found: Vec<Part<'_>> = relative.components().collect();
         let fitting = wanted.iter().zip(&found).all(|(expected, part)| {
             let letters: Vec<char> = expected.to_string().chars().collect();
-            let spelled: Vec<char> = part.to_string().chars().collect();
-            Members::fits(&letters, &spelled).is_some()
+            let first = Matching { positions: BTreeSet::from([0]), pattern: &letters }.widened();
+            let reached = Walk::stepped(first, part.to_string().chars());
+            reached.positions.contains(&letters.len())
         });
-        (wanted.len() == found.len() && fitting).then_some(pattern)
-    }
-
-    fn fits<'text>(pattern: &[char], text: &'text [char]) -> Option<&'text [char]> {
-        let first = Matching { positions: BTreeSet::from([0]), pattern }.widened();
-        let reached = Walk::stepped(first, text.iter().copied());
-        reached.positions.contains(&pattern.len()).then_some(text)
+        (wanted.len() == found.len() && fitting).then_some(relative)
     }
 }
 
@@ -233,17 +226,17 @@ impl Targeted {
         let target = spanned.get_ref();
         let Read { directory, named, .. } = read;
         let name = target.name.as_deref().unwrap_or(named);
-        let bins = directory.join(Folder::Bins.spelled());
+        let bins = directory.join(Folder::Bins.to_string());
         let given = target.path.as_deref().map(|path| directory.join(path));
         let located = given.clone().map_or_else(
             || match section {
                 Section::Bin => vec![
-                    directory.join(Fixed::Binary.spelled()),
+                    directory.join(Fixed::Binary.to_string()),
                     bins.join(format!("{name}.{}", Workspace::SOURCE_EXTENSION)),
                     bins.join(name).join(Workspace::MAIN),
                 ],
                 Section::Lib | Section::Test | Section::Example | Section::Bench => {
-                    vec![directory.join(Fixed::Library.spelled())]
+                    vec![directory.join(Fixed::Library.to_string())]
                 }
             },
             |path| vec![path],

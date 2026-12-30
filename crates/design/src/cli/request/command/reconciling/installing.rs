@@ -1,17 +1,16 @@
 use cargo_ports::Install;
 use design_ports::{HookInstall, InstalledHead};
-use dispatch_ports::Ran;
+use dispatch_ports::{Complained, Ran};
 use file_ports::{Location, Root};
 use gh_ports::CommitSha;
 use git_ports::{Fetch, WorktreeAdd, WorktreeRemove};
 use machine::{Boxed, Driven, Edge, Make, State};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
 
 use super::state::{Carrying, Installed, Reconciled, Unlocking, Unmade};
 use super::{Queuing, Reconciles};
 use crate::cli::failure::Failure;
-use crate::cli::request::{Complaint, InstallStep};
+use crate::cli::request::InstallStep;
 
 #[derive(Debug)]
 pub struct Site {
@@ -83,8 +82,7 @@ impl Site {
         match ran {
             Some(Ran::Succeeded(_printed)) => Ok(Stepped),
             Some(Ran::Failed(_printed, complained)) => {
-                let said = Some(complained.to_string()).filter(|text| !text.is_empty()).map(Complaint::new);
-                Err(Unmade::said(step, said))
+                Err(Unmade::said(step, Some(complained).filter(|said| *said != Complained::default())))
             }
             Some(Ran::Overdue) | None => Err(Unmade::from(step)),
         }

@@ -2,11 +2,14 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
+use std::str::FromStr;
 
-use grammar::Whole;
+use grammar::{Unread, Whole};
 use json_derive::{Ours, Shaped};
+use json_ports::Text;
 use logos::Logos;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype::Count;
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 use pipeline::{Stepping, Walk};
 use port_derive::Op;
 use store_derive::{Columns, Statement};
@@ -108,7 +111,7 @@ pub struct Messages(Vec<Uuid>);
 #[serde(transparent)]
 pub struct Through(Option<Instant>);
 
-#[derive(Newtype, Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Shaped, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Number(usize);
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -199,6 +202,11 @@ impl Said {
     pub fn referred(&self, prefix: &impl fmt::Display) -> Option<&Said> {
         let named = prefix.to_string();
         (self.uuid.to_string().get(..named.len()) == Some(named.as_str())).then_some(self)
+    }
+
+    #[must_use]
+    pub fn opening(&self) -> Option<Text> {
+        self.body.opening()
     }
 
     #[must_use]
@@ -297,8 +305,8 @@ impl Messages {
     }
 
     #[must_use]
-    pub fn count<Counted: pipeline::Measure + Copy>(&self, each: Counted) -> Counted {
-        Counted::total(self.0.iter().map(|_uuid| each))
+    pub fn count(&self) -> Count {
+        Count::of(&self.0)
     }
 
     #[must_use]
@@ -337,26 +345,35 @@ impl Entry {
     }
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Hexed {
     #[regex("[0-9a-f]{8}(-[0-9a-f]+)*", |uuid| uuid.slice().get(..8).map(|short| Citation(short.to_owned())))]
     Short(Citation),
 }
 
-#[derive(Newtype, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(json_derive::Foreign, Parsed, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Citation(String);
+
+impl FromStr for Citation {
+    type Err = Unread;
+
+    fn from_str(text: &str) -> Result<Citation, Unread> {
+        Whole::of(text).map(|Hexed::Short(short)| short).ok_or(Unread)
+    }
+}
 
 impl Citation {
     fn short(uuid: &Uuid) -> Citation {
         let whole = uuid.to_string();
-        Whole::exactly(&whole).map_or_else(|| Citation(whole.clone()), |[Hexed::Short(short)]| short)
+        let hexed = Whole::of(&whole);
+        hexed.map_or(Citation(whole), |Hexed::Short(short)| short)
     }
 
     fn day(at: &Instant) -> Citation {
         let whole = at.to_string();
-        Citation(match Whole::exactly(&whole) {
-            Some([Dated::Timed(day)]) => day.to_string(),
-            Some([Dated::Day]) | None => whole,
+        Citation(match Whole::of(&whole) {
+            Some(Dated::Timed(day)) => day.to_string(),
+            Some(Dated::Day) | None => whole,
         })
     }
 }

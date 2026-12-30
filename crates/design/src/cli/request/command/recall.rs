@@ -5,7 +5,6 @@ use console_ports::Shown;
 use design_messages::{Messages, OwnerHistory, Said};
 use machine::{Boxed, Edge, Ended, Fetch, Make, Read, State};
 use machine_derive::{Asking, Next};
-use newtype::Guarded;
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Stop, Uuid};
 
@@ -61,7 +60,7 @@ impl Edge<&Ground> for Recall {
     type Next = Recalling;
 
     fn take(self, ground: &Ground) -> Recalling {
-        match (self, SessionId::try_new(Recall::SESSION.to_owned())) {
+        match (self, Recall::SESSION.parse::<SessionId>()) {
             (Recall::Measured, Ok(session)) => {
                 let plot = Plot::measured(ground);
                 Recalling::Gathering(Gathering {
@@ -126,7 +125,7 @@ impl State for Gathering {
 
     fn next(self, GatheringAsks { log, owners, scratch: made, planted }: Self::Answer) -> Scoring {
         let plot = self.plot;
-        let after = Instant::try_new(Recall::AFTER.to_owned()).map_err(|_bad| Failure::Usage);
+        let after = Recall::AFTER.parse::<Instant>().map_err(|_bad| Failure::Usage);
         match (log, owners, made, after) {
             (Ok(text), Ok(history), Ok(_made), Ok(cutoff)) => match Tree::read(planted) {
                 Some(_rooted) => {

@@ -5,12 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use console_ports::Shown;
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
-use newtype::Newtype;
-use newtype_derive::{Newtype, Serialize};
+use logos::Logos;
 
 use file_ports::{Kind, Location, Root};
 use gh_ports::{PullNumber, Repository};
-use grammar::shell::{Act, Directory, Edit, Reach, Target};
+use grammar::shell::{Act, Deletion, Directory, Edit, Editor, Interpreter, Reach, Target, Unreadable};
 use machine::{Edge, Ended, Stat, State};
 use machine_derive::{Asking, Next};
 
@@ -18,11 +17,11 @@ use super::super::Ground;
 use super::reply::Reply;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Encoded, Line, Locals, ShellLine};
+use crate::cli::request::{Encoded, Locals, ShellLine};
 use crate::{HookEvent, Outcome};
 use rerun::{Heading, Merge};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(try_from = "Arrived")]
 pub struct Running {
     cwd: Location,
@@ -42,22 +41,20 @@ enum Named {
     Bash,
 }
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 struct Input {
     #[serde(default)]
     command: Option<ShellLine>,
 }
 
-#[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq)]
-struct Written(String);
-
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
+#[derive(json_derive::Ours, serde::Serialize, Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 enum Spawner {
+    #[token("claude")]
     Claude,
 }
 
-#[derive(json_derive::Ours, serde::Serialize, strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Ours, serde::Serialize, strum::Display, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Denial {
     #[strum(serialize = "Refused: this is not a plain command, so the harness cannot read it and would stall waiting \
@@ -65,22 +62,22 @@ enum Denial {
                          arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding \
                          only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. \
                          Unroll the work into separate plain calls.")]
-    Unreadable(Line),
+    Unreadable(Unreadable),
     #[strum(serialize = "Refused: the deletion below is run through another command or on arguments that are not \
                          literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets \
                          first, then run each deletion as its own plain top-level command with literal paths.")]
-    Unruled(Line),
+    Unruled(Deletion),
     #[strum(serialize = "Refused: the program below is an interpreter, and agents' commands run none. Change files \
                          only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, \
                          ls and git.")]
-    Interpreted(Line),
+    Interpreted(Interpreter),
     #[strum(serialize = "Refused: the program below starts a session of its own, and a session runs under a \
                          wall-time cap it is given at spawn. Spawn it through design: design session --for <span \
                          such as 1h30m> --brief <file appended to the system prompt> <what to do>.")]
-    Unspawned(Line),
+    Unspawned(Spawner),
     #[strum(serialize = "Refused: the program below edits a file in place. Edit files only with the Edit or Write \
                          tools.")]
-    InPlace(Line),
+    InPlace(Editor),
     #[strum(serialize = "Refused: a shell write into the path below, under its repository. Write files there only \
                          with the Edit or Write tools.")]
     Wrote(Placed),
@@ -90,7 +87,7 @@ enum Denial {
     #[strum(serialize = "Refused: a shell write or move onto the path below, which cannot be worked out (a variable \
                          that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute \
                          paths, or edit files with the Edit or Write tools.")]
-    Unresolved { written: Written },
+    Unresolved { written: Target },
     #[strum(serialize = "Refused: the merge of the pull request below names no repository it can read, so the gate \
                          cannot tell whose pull request it would check. Name it: gh pr merge <number> -R \
                          <owner>/<name>.")]
@@ -206,18 +203,17 @@ impl Repositories {
 impl Judging<'_> {
     fn unruled(act: &Act) -> Option<Denial> {
         let Act::Unruled(deletion) = act else { return None };
-        Some(Denial::Unruled(Line::new(deletion.to_string())))
+        Some(Denial::Unruled(*deletion))
     }
 
     fn interpreted(act: &Act) -> Option<Denial> {
         let Act::Interpreted(program) = act else { return None };
-        Some(Denial::Interpreted(Line::new(program.to_string())))
+        Some(Denial::Interpreted(*program))
     }
 
     fn spawner(act: &Act) -> Option<Denial> {
         let Act::Ran(ran) = act else { return None };
-        let spawned = ran.program::<Spawner>()?;
-        Some(Denial::Unspawned(Line::new(spawned.to_string())))
+        ran.program::<Spawner>().map(Denial::Unspawned)
     }
 
     fn markers(&self, input: &Input) -> BTreeSet<Location> {
@@ -237,7 +233,7 @@ impl Judging<'_> {
     fn judged(&self, input: &Input) -> Verdict {
         let acts = match input.command.clone().unwrap_or_default().acts(Reach::Plain) {
             Ok(acts) => acts,
-            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(Line::new(unreadable.to_string()))),
+            Err(unreadable) => return Verdict::Denied(Denial::Unreadable(unreadable)),
         };
         let refused = acts
             .iter()
@@ -260,9 +256,9 @@ impl Judging<'_> {
 
     fn refusal(&self, act: &Act) -> Option<Denial> {
         let Act::Edited { edit, directory } = act else { return None };
-        let unresolved = |written: &Target| Denial::Unresolved { written: Written(written.to_string()) };
+        let unresolved = |written: &Target| Denial::Unresolved { written: written.clone() };
         match edit {
-            Edit::InPlace(editor) => Some(Denial::InPlace(Line::new(editor.to_string()))),
+            Edit::InPlace(editor) => Some(Denial::InPlace(*editor)),
             Edit::Wrote(written) => match self.resolved(written, directory) {
                 Some(path) => {
                     let holding = self.repositories.holding(&path);
@@ -302,6 +298,6 @@ impl Judging<'_> {
 
 impl Denial {
     fn shown(&self) -> Shown {
-        Encoded::told(&Shown::said(<&'static str>::from(self)), [self])
+        Encoded::told(&Shown::said(self.to_string()), [self])
     }
 }

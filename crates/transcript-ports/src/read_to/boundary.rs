@@ -1,10 +1,11 @@
-use file_ports::{Bytes, Size};
+use file_ports::{Bytes, Location, Size};
 use json_derive::Ours;
+use machine::ReadFrom;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure};
+use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure, Written};
 
-use crate::{Cursor, Read, ReadFailure, SessionId};
+use crate::{Read, SessionId};
 
 #[derive(Clone, Copy, Debug, Op)]
 pub struct SessionCursors;
@@ -39,7 +40,7 @@ WHERE
 )]
 pub struct ReadTo {
     session: SessionId,
-    read_to: Cursor,
+    read_to: Size,
 }
 
 #[derive(serde::Serialize)]
@@ -56,7 +57,7 @@ impl From<ReadTo> for Reached {
 
 impl From<SessionId> for ReadTo {
     fn from(session: SessionId) -> ReadTo {
-        ReadTo { session, read_to: Cursor::default() }
+        ReadTo { session, read_to: Size::new(0) }
     }
 }
 
@@ -67,21 +68,22 @@ impl ReadTo {
     }
 
     #[must_use]
-    pub fn position(&self) -> Size {
-        self.read_to.position()
+    pub fn reading(&self, file: Location) -> ReadFrom {
+        ReadFrom::new(file, self.read_to)
     }
 
-    pub fn complete(&self, bytes: &Bytes) -> Result<Read, ReadFailure> {
+    #[must_use]
+    pub fn complete(&self, bytes: &Bytes) -> Read {
         Read::complete(bytes, self.read_to)
     }
 
     #[must_use]
-    pub fn moved(&self, read_to: Cursor) -> Option<ReadTo> {
+    pub fn moved(&self, read_to: Size) -> Option<ReadTo> {
         (self.read_to != read_to).then(|| ReadTo { session: self.session.clone(), read_to })
     }
 
     #[must_use]
-    pub fn filed(&self, read: &Read) -> Vec<Prepared<()>> {
+    pub fn filed(&self, read: &Read) -> Vec<Prepared<Written>> {
         read.stepped(&self.session).into_iter().chain([self.prepared()]).collect()
     }
 }

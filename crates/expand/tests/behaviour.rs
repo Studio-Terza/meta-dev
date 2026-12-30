@@ -4,9 +4,7 @@ use expand::Expansion;
 use expand::asking::Asking;
 use expand::edge::Edge;
 use expand::machine::Keyed;
-use expand::newtype::{
-    CheckedDeserializing, Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Storing,
-};
+use expand::newtype::{Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Storing};
 use expand::patch::Patch;
 use expand::port::{Ask, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
@@ -21,6 +19,10 @@ use test_failure::{Failed, Passed};
 const COLUMNS: &str = r#"{"describe": {"columns": [{"name": "a", "type_info": "Text"}, {"name": "b", "type_info": "Integer"}, {"name": "c", "type_info": "Null"}], "parameters": {"Right": 0}, "nullable": [true, false]}}"#;
 const TWO_PARAMETERS: &str = r#"{"describe": {"columns": [], "parameters": {"Right": 2}, "nullable": []}}"#;
 const ONE_PARAMETER: &str = r#"{"describe": {"columns": [{"name": "said", "type_info": "Text"}], "parameters": {"Right": 1}, "nullable": [false]}}"#;
+
+impl json_ports::Provenance for Derived {
+    type Origin = json_ports::Foreign;
+}
 
 #[derive(Debug, serde::Deserialize)]
 struct Derived {
@@ -41,7 +43,6 @@ struct Derived {
     generating: Vec<String>,
     formatting: Vec<String>,
     deserializing: Vec<String>,
-    checked_deserializing: Vec<String>,
     serializing: Vec<String>,
     storing: Vec<String>,
     parsed: Vec<String>,
@@ -54,22 +55,33 @@ struct Derived {
 
 #[test]
 fn a_cached_query_binds_only_what_it_takes_and_describes_its_columns() -> Result<ExitCode, Failed> {
-    let entry: Entry<String> = serde_json::from_str(TWO_PARAMETERS)?;
-    let refused = [1, 2, 3].map(|given| entry.bound(given).map_err(|refusal| refusal.to_string()));
-    let unbound = |given: usize| Err(format!("the query takes 2 parameters but {given} are bound"));
-    assert_eq!(refused, [unbound(1), Ok(2), unbound(3)]);
+    let entry = || serde_json::from_str::<Entry<String>>(TWO_PARAMETERS);
+    let told = |given: &[u8]| {
+        let taken = entry().map(|found| found.bound(given));
+        taken.map(|bound| match bound {
+            Ok(_entry) => String::from("bound"),
+            Err(refusal) => refusal.to_string(),
+        })
+    };
+    let unbound = |given: usize| format!("the query takes 2 parameters but {given} are bound");
+    assert_eq!([told(&[1])?, told(&[1, 2])?, told(&[1, 2, 3])?], [unbound(1), String::from("bound"), unbound(3)]);
     let described: Entry<String> = serde_json::from_str(COLUMNS)?;
     let columns: Vec<String> = described
         .columns()
         .iter()
         .map(|column| {
             let possible = column.possible().map(AsRef::as_ref);
-            format!("{} {:?} {possible:?}", column.as_ref(), column.spelled())
+            let ty = column.ty().map(|ty| quote::quote!(#ty).to_string());
+            format!("{} {ty:?} {possible:?}", column.as_ref())
         })
         .collect();
     Passed::equal(
         columns.iter().map(String::as_str).collect::<Vec<&str>>().as_slice(),
-        &["a Some(\"::std::string::String\") Some(\"a\")", "b Some(\"i64\") None", "c None Some(\"c\")"],
+        &[
+            "a Some(\":: store_ports :: Textual\") Some(\"a\")",
+            "b Some(\":: store_ports :: Integral\") None",
+            "c None Some(\"c\")",
+        ],
     )
 }
 
@@ -99,12 +111,6 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.generating.iter().map(|item| expanded("generating", item, Generating::derived)))
         .chain(derived.formatting.iter().map(|item| expanded("formatting", item, Formatting::derived)))
         .chain(derived.deserializing.iter().map(|item| expanded("deserializing", item, Deserializing::derived)))
-        .chain(
-            derived
-                .checked_deserializing
-                .iter()
-                .map(|item| expanded("checked-deserializing", item, CheckedDeserializing::derived)),
-        )
         .chain(derived.serializing.iter().map(|item| expanded("serializing", item, Serializing::derived)))
         .chain(derived.storing.iter().map(|item| expanded("storing", item, Storing::derived)))
         .chain(derived.parsed.iter().map(|item| expanded("parsed", item, Parsed::derived)))

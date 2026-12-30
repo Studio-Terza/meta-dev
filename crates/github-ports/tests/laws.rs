@@ -1,7 +1,6 @@
 use std::process::ExitCode;
 
-use github_ports::{Annotation, OutputName, OutputValue, StepOutput};
-use newtype::Guarded;
+use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
 use port_core::Protocol;
 use test_failure::{Drawn, Failed, Passed};
 
@@ -16,7 +15,7 @@ fn a_step_output_name_is_a_letter_or_underscore_then_letters_digits_underscores_
     let names = Drawn::of("[A-Za-z_][A-Za-z0-9_-]{0,12}");
     let misnames = Drawn::of("[0-9-][A-Za-z0-9_-]{0,8}|[A-Za-z_]{1,4}[ =.:/][A-Za-z0-9_-]{0,4}|");
     Passed::always(&Drawn::of((names, misnames)), |(named, misnamed)| {
-        Passed::equal(&[OutputName::try_new(named).is_ok(), OutputName::try_new(misnamed).is_ok()], &[true, false])
+        Passed::equal(&[named, misnamed].map(|text| text.parse::<OutputName>().is_ok()), &[true, false])
     })
 }
 
@@ -24,13 +23,21 @@ fn a_step_output_name_is_a_letter_or_underscore_then_letters_digits_underscores_
 fn a_step_output_value_keeps_its_one_line_and_refuses_a_second() -> Result<ExitCode, Failed> {
     let cases = Drawn::of((Drawn::<OutputName>::any(), Drawn::of("[^\n]{0,24}"), Drawn::of("[^\n]{0,8}\n[^\n]{0,8}")));
     Passed::always(&cases, |(name, line, broken)| {
-        let rendered = StepOutput::new(name.clone(), OutputValue::try_new(line.clone())?).to_string();
-        let bare = StepOutput::new(name, OutputValue::try_new(String::new())?).to_string();
+        let rendered = StepOutput::new(name.clone(), line.parse()?).to_string();
+        let bare = StepOutput::new(name, "".parse()?).to_string();
         Passed::all([
+            Passed::equal(&OutputValue::showing(&line)?, &line.parse()?),
+            Passed::equal(&OutputValue::showing(&broken).is_err(), &true),
             Passed::equal(&(rendered.contains(&line), rendered.len() - bare.len()), &(true, line.len())),
-            Passed::equal(&OutputValue::try_new(broken).is_err(), &true),
+            Passed::equal(&broken.parse::<OutputValue>().is_err(), &true),
         ])
     })
+}
+
+#[test]
+fn an_annotation_s_message_says_what_it_is_shown() {
+    let annotation = Annotation::new(Level::Notice, Message::said(&format_args!("{} of {}", "1", "2")));
+    assert_eq!(annotation.to_string(), "::notice::1 of 2\n");
 }
 
 #[test]

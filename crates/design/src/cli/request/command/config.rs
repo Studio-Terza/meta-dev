@@ -1,6 +1,8 @@
+use std::str::FromStr;
+
 use file_ports::Location;
-use grammar::Grammar;
 use json_derive::Foreign;
+use json_ports::Format;
 use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
@@ -17,10 +19,10 @@ pub struct Config {
     ledger: Budget,
 }
 
-impl Grammar for Config {
-    type Unread = TomlFailure;
+impl FromStr for Config {
+    type Err = TomlFailure;
 
-    fn parsed(text: &str) -> Result<Config, TomlFailure> {
+    fn from_str(text: &str) -> Result<Config, TomlFailure> {
         Toml::read(text)
     }
 }

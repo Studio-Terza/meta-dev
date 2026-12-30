@@ -336,12 +336,141 @@ impl Worn for [u8] {
 
 pub struct Applied;
 pub struct Handed;
+pub struct Fed;
+pub struct Poured;
 pub trait Turned {
     type Turn: Same<Self::Turn>;
     fn turn(&self) -> Self::Turn;
 }
+pub trait Rolled {
+    type Roll: Iterator<Item = Self::Roll>;
+    fn roll(&self) -> Self::Roll;
+}
 impl Listed {
     pub fn served<Port: Acted<Applied>>(_: Port, _: Handed) -> Listed {
+        loop {}
+    }
+    pub fn lent(_: impl Acted<Applied>) -> Listed {
+        loop {}
+    }
+    pub fn fed<Each: IntoIterator<Item = Fed>>(_: Each) -> Listed {
+        loop {}
+    }
+    pub fn poured(_: impl IntoIterator<Item = Poured>) -> Listed {
+        loop {}
+    }
+    pub fn rolled<Each: Iterator<Item = Each>>(_: Each) -> Listed {
+        loop {}
+    }
+}
+
+pub struct Parsed;
+pub struct Unparsed;
+pub trait Parsing: Sized {
+    fn parsing(_: &str) -> Result<Self, Unparsed>;
+}
+impl Parsing for Parsed {
+    fn parsing(_: &str) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl core::str::FromStr for Parsed {
+    type Err = Unparsed;
+    fn from_str(_: &str) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl From<u32> for Parsed {
+    fn from(_: u32) -> Parsed {
+        loop {}
+    }
+}
+impl TryFrom<u8> for Parsed {
+    type Error = Unparsed;
+    fn try_from(_: u8) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl From<Parsed> for u64 {
+    fn from(_: Parsed) -> u64 {
+        loop {}
+    }
+}
+impl AsRef<str> for Parsed {
+    fn as_ref(&self) -> &str {
+        loop {}
+    }
+}
+impl PartialEq<str> for Parsed {
+    fn eq(&self, _: &str) -> bool {
+        loop {}
+    }
+}
+impl Parsed {
+    pub fn keyed(&self, _: &str) -> Option<&Parsed> {
+        loop {}
+    }
+    pub fn other(&self, _: &str) -> Unparsed {
+        loop {}
+    }
+    pub fn several(_: &str) -> [Unparsed; 2] {
+        loop {}
+    }
+    pub fn unmade(_: &str) {
+        loop {}
+    }
+    pub fn failed(_: &str) -> Result<Ordering, Unparsed> {
+        loop {}
+    }
+    pub fn generic<Any>(_: &str) -> Any {
+        loop {}
+    }
+    pub fn emptied(&self) -> Result<(), Unparsed> {
+        loop {}
+    }
+    pub fn told(_: impl Fn(&str) -> Hub) -> Parsed {
+        loop {}
+    }
+    pub fn pointed(_: fn(u16) -> Hub) -> Parsed {
+        loop {}
+    }
+    pub fn asked<Told: Fn(char) -> Hub>(_: Told) -> Parsed {
+        loop {}
+    }
+    pub fn answered(_: impl Fn(Hub) -> bool) -> Parsed {
+        loop {}
+    }
+    pub fn never(&self) -> ! {
+        loop {}
+    }
+    pub fn listed(_: &str) -> alloc::vec::Vec<Unparsed> {
+        loop {}
+    }
+    pub fn handed<Any>(_: &str) -> alloc::vec::Vec<Any> {
+        loop {}
+    }
+    pub fn vouched<Read: Vouched>(_: &str) -> alloc::vec::Vec<Read> {
+        loop {}
+    }
+}
+
+pub trait Vouched {}
+pub trait Leant {}
+pub trait Unasked {}
+impl Vouched for Parsed {}
+impl Vouched for u16 {}
+impl<Each: Leant> Vouched for alloc::vec::Vec<Each> {}
+impl<Any> Vouched for Option<Any> {}
+impl Leant for Parsed {}
+impl Leant for u32 {}
+impl Unasked for u64 {}
+impl Choice {
+    pub fn paired(_: &str) -> Pair<Duration> {
+        loop {}
+    }
+}
+impl<Any: AsRef<str>> PartialEq<Any> for Unparsed {
+    fn eq(&self, _: &Any) -> bool {
         loop {}
     }
 }

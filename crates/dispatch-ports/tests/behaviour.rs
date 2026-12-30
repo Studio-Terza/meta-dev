@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
+use dispatch_ports::{Call, Complained, DispatchFailure, Fan, Output, Printed, Ran, Started, SystemShell};
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::Listing;
@@ -11,7 +11,7 @@ use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 struct Fixture {
     call: Vec<Spoken>,
 }
@@ -34,15 +34,11 @@ enum Shown {
     Inherited,
 }
 
-#[derive(Foreign, Debug, PartialEq, Eq)]
-struct Letters;
-
-#[derive(Newtype, Debug, PartialEq, Eq)]
+#[derive(Newtype, Foreign, Debug, PartialEq, Eq)]
 struct Lettered(String);
 
-impl Listing for Letters {
+impl Listing for Lettered {
     type Item = Lettered;
-
     type Unread = Infallible;
 
     fn listed(printed: &str) -> Result<Vec<Lettered>, Infallible> {
@@ -122,8 +118,9 @@ fn a_call_shows_its_words_its_directory_and_what_it_is_fed() {
 #[test]
 fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
     let printed = Printed::new("ab".to_owned());
-    let letters = ["a", "b"].map(|letter| Lettered::new(letter.to_owned()));
-    assert_eq!(printed.listed::<Letters>(), Ok(Vec::from(letters)));
+    let letters = || Ok(Vec::from(["a", "b"].map(|letter| Lettered::new(letter.to_owned()))));
+    assert_eq!(printed.listed::<Lettered>(), letters());
+    assert_eq!(Complained::from(printed).listed::<Lettered>(), letters());
 }
 
 #[test]
@@ -160,7 +157,7 @@ fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() ->
     let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
     let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
     let looked = shell.ask(Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
-    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.to_string_lossy()]), here, Timeout::new(3)))?;
+    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.display().to_string()]), here, Timeout::new(3)))?;
     let found = [looked, swept].map(|ran| matches!(ran, Ran::Succeeded(_)));
     Passed::equal(&(overdue, found), &(Ran::Overdue, [false, true]))
 }

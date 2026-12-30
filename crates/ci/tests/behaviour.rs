@@ -17,7 +17,7 @@ use timer_ports::{Pause, Timeout, Wall};
 
 use ports::Word;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Fixture {
     case: Vec<Case>,
 }

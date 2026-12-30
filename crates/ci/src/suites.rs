@@ -1,22 +1,22 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
 use console_ports::{Answer, Argument};
+use dispatch_ports::{Call, Output};
 use file_ports::Location;
-use grammar::Grammar;
-use grammar::lines::Lines;
+use grammar::Spelt;
 use json_derive::Foreign;
-use json_ports::{Json, Switch};
-use machine::{Ended, Exit, FileOf, Request, Spawn, Spawned, State};
+use json_ports::{Format, Json, JsonFailure, Switch};
+use machine::{Ended, Exit, FileOf, Request, Spawned, State};
 use machine_derive::{Asking, Next};
-use newtype::Newtype;
 use pipeline::Measure;
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, Timeout};
 
 use crate::budgets::{Budgets, Measured};
 use crate::cone::{Crate, Metadata};
 use crate::failure::Failure;
 use crate::limits::Limits;
-use crate::named::{Program, StageName};
+use crate::named::StageName;
 use crate::timed::Unfinished;
 
 #[derive(Asking, Debug)]
@@ -33,7 +33,7 @@ pub(crate) struct Suites {
 #[derive(Foreign, Debug)]
 pub(crate) struct Artifacts(Vec<Emitted>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Foreign, Debug, serde::Deserialize)]
 #[serde(tag = "reason", rename_all = "kebab-case")]
 enum Emitted {
     CompilerArtifact(Artifact),
@@ -77,17 +77,24 @@ pub(crate) enum Gathered {
 #[derive(Asking, Debug)]
 pub(crate) struct Spawning {
     #[asks]
-    spawn: Spawn,
+    spawn: Call,
     suite: Suite,
     running: Running,
 }
 
-impl Grammar for Artifacts {
-    type Unread = Failure;
+impl FromStr for Emitted {
+    type Err = JsonFailure;
 
-    fn parsed(text: &str) -> Result<Artifacts, Failure> {
-        let messages = Lines::of(text).into_iter().map(|line| Json::read(&line));
-        messages.collect::<Result<_, _>>().map(Artifacts).map_err(Failure::Artifacts)
+    fn from_str(line: &str) -> Result<Emitted, JsonFailure> {
+        Json::read(line)
+    }
+}
+
+impl FromStr for Artifacts {
+    type Err = Failure;
+
+    fn from_str(text: &str) -> Result<Artifacts, Failure> {
+        Emitted::lined(text).map(Artifacts).map_err(Failure::Artifacts)
     }
 }
 
@@ -142,11 +149,10 @@ impl State for Spawning {
     type Next = Gathered;
 
     fn next(self, ran: Self::Answer) -> Gathered {
-        let Spawning { suite, running, .. } = self;
-        let program = Program::new(suite.executable.display().to_string());
+        let Spawning { spawn, suite, running } = self;
         match ran {
             Ok(spawned) => running.ran(&suite, &spawned).following(),
-            Err(said) => Gathered::Ended(Ended::new(Err(Failure::Unstarted { program, said }))),
+            Err(said) => Gathered::Ended(Ended::new(Err(Failure::Unstarted(Box::new(spawn), said)))),
         }
     }
 }
@@ -158,8 +164,9 @@ impl Running {
             let unfinished = failed.iter().map(|stage| Unfinished::new(stage).annotation()).collect();
             return Gathered::Ended(Ended::new(Budgets::answered(&limits, Measured::Test, spent, unfinished)));
         };
-        let program = machine::Program::new(suite.executable.display().to_string());
-        let spawn = Spawn::new(program, Vec::new(), suite.directory.clone());
+        let program = suite.executable.display().to_string();
+        let call = Call::new(program, Vec::new(), suite.directory.clone(), Timeout::LONGEST);
+        let spawn = call.printing(Output::Inherited);
         Gathered::Spawning(Spawning { spawn, suite, running: Running { limits, suites, spent, failed } })
     }
 
@@ -169,7 +176,7 @@ impl Running {
         let spent = earlier.joined(BTreeMap::total(took));
         let failed = match spawned.exit() {
             Exit::Passed => before,
-            Exit::Failed => before.into_iter().chain([Measured::Test.stage(&suite.name)]).collect(),
+            Exit::Failed => before.into_iter().chain([StageName::of(Measured::Test, &suite.name)]).collect(),
         };
         Running { limits, suites, spent, failed }
     }

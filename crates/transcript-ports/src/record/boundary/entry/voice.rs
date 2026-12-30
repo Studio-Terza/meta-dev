@@ -2,7 +2,7 @@ use super::harnessed::Harnessed;
 use super::said::{Block, Hears};
 use super::stamp::Stamp;
 use crate::step::Trigger;
-use crate::{Authorship, Body, Line, Skipped, TaskId, Unrecognised};
+use crate::{Authorship, Body, Line, Skipped, Unrecognised};
 
 #[derive(serde::Deserialize, Clone, Copy, Debug)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -25,9 +25,7 @@ impl Source {
     fn spoke(self, stamp: Stamp, text: Body) -> Line {
         match self {
             Source::Human => stamp.said(Authorship::Owner, text),
-            Source::TaskNotification => {
-                text.read::<TaskId>().map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended)
-            }
+            Source::TaskNotification => text.noticed().map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended),
             Source::Unclassified | Source::Coordinator | Source::Peer | Source::AutoContinuation => {
                 Line::Skipped(Skipped::from(stamp))
             }

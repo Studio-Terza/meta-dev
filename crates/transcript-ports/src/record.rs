@@ -6,6 +6,8 @@ use store_derive::Statement;
 
 use crate::{Authorship, Body, Instant, SessionId, Uuid};
 
+pub(crate) use boundary::Parsed;
+
 #[derive(Clone, Debug, PartialEq, Eq, Statement)]
 #[statement(
     r#"

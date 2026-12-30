@@ -1,18 +1,24 @@
 mod entry;
 
-use grammar::lines::Lines;
-use invariants::Ignoring;
+use std::convert::Infallible;
+use std::str::FromStr;
 
-use crate::{Cursor, Ignored, Line, Read, Step, Turn, Unrecognised};
+use file_ports::Size;
+use grammar::Spelt;
+use invariants::Ignoring;
+use json_ports::Text;
+
+use crate::{Ignored, Line, Read, Step, Turn, Unrecognised};
 use entry::{Closing, Entry};
 
+#[derive(json_derive::Foreign)]
 pub(crate) struct Parsed {
     lines: Vec<Line>,
     steps: Vec<Step>,
 }
 
 impl Parsed {
-    pub(crate) fn read(self, cursor: Cursor) -> Read {
+    pub(crate) fn read(self, cursor: Size) -> Read {
         Read::new(self.lines, self.steps, cursor)
     }
 }
@@ -31,16 +37,17 @@ impl FromIterator<Entered> for Parsed {
     }
 }
 
-impl Line {
-    pub(crate) fn parsed(complete: &str) -> Parsed {
-        Lines::of(complete)
-            .into_iter()
-            .filter(|line| line.chars().next().is_some())
-            .map(|line| Line::read(&line))
-            .collect()
-    }
+impl FromStr for Parsed {
+    type Err = Infallible;
 
-    fn read(line: &str) -> Entered {
+    fn from_str(complete: &str) -> Result<Parsed, Infallible> {
+        let (lines, blank) = (Text::lined(complete)?, Text::new(String::new()));
+        Ok(lines.iter().filter(|line| **line != blank).map(Line::read).collect())
+    }
+}
+
+impl Line {
+    fn read(line: &Text) -> Entered {
         Entry::read(line).ignoring(Ignored::Unparsed).map_or_else(
             || Entered { line: Some(Line::Unrecognised(Unrecognised::unreadable())), steps: Vec::new() },
             |entry| {
@@ -51,16 +58,19 @@ impl Line {
     }
 }
 
-impl From<&str> for Turn {
-    fn from(tail: &str) -> Turn {
-        let closing = Lines::of(tail)
-            .into_iter()
+impl FromStr for Turn {
+    type Err = Infallible;
+
+    fn from_str(tail: &str) -> Result<Turn, Infallible> {
+        let lines = Text::lined(tail)?;
+        let closing = lines
+            .iter()
             .rev()
-            .map(|line| Entry::read(&line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))
+            .map(|line| Entry::read(line).ignoring(Ignored::Unparsed).map_or(Closing::Leaves, |entry| entry.closing()))
             .find(|closing| *closing != Closing::Trails);
-        match closing {
+        Ok(match closing {
             Some(Closing::Ends) => Turn::Ended,
             Some(Closing::Trails | Closing::Leaves) | None => Turn::Open,
-        }
+        })
     }
 }

@@ -3,6 +3,12 @@ pub struct Raw(u32);
 pub struct Counted(u32);
 #[derive(Newtype)]
 pub struct Flagged(bool);
+#[derive(Deserialize)]
+pub struct Read(u32);
+#[derive(Column)]
+pub struct Stored(i64);
+#[derive(serde::Deserialize)]
+pub struct Leaked(u32);
 pub struct Holder<Viewed: AsRef<str>>(Viewed);
 pub struct Converted;
 impl From<u64> for Converted { fn from(_: u64) -> Converted { Converted } }

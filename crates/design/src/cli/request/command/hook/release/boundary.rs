@@ -10,19 +10,19 @@ use super::{Merging, Opening, Pushes, Rereading, Respelled, Using};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Kept, ShellLine};
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(try_from = "Raw")]
 pub struct Used {
     cwd: Location,
     tool: Tool,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Where {
     cwd: Location,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(tag = "tool_name", content = "tool_input")]
 enum Tool {
     Bash(Input),

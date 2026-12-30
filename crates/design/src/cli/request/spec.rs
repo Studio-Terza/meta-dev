@@ -1,14 +1,13 @@
 use std::num::NonZeroU32;
 
+use console_ports::Shown;
 use file_ports::Location;
 use gh_ports::{Check, CheckName};
 use json_derive::Ours;
-use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Serialize};
 
 use super::bars::Viewed;
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
-use super::words::Line;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -25,7 +24,7 @@ pub(crate) struct Spec {
 #[serde(try_from = "Spelled")]
 pub(crate) struct Entry {
     id: DetailNumber,
-    title: Heading,
+    title: Shown,
     status: Status,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     after: Vec<DetailNumber>,
@@ -43,7 +42,7 @@ pub(crate) struct Entry {
 #[serde(deny_unknown_fields)]
 struct Spelled {
     id: DetailNumber,
-    title: Heading,
+    title: Shown,
     status: Status,
     #[serde(default)]
     after: Vec<DetailNumber>,
@@ -106,8 +105,18 @@ pub(crate) enum Bar {
     },
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Delta(i64);
+
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub(crate) struct Lines(u32);
+
+impl Delta {
+    pub fn net(added: impl Iterator<Item = Lines>, deleted: impl Iterator<Item = Lines>) -> Delta {
+        let gained: i64 = added.map(|lines| i64::from(lines.0)).sum();
+        Delta(gained - deleted.map(|lines| i64::from(lines.0)).sum::<i64>())
+    }
+}
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
@@ -175,14 +184,11 @@ pub(crate) enum Asker {
     Lead,
 }
 
-#[derive(Newtype, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Choice(NonZeroU32);
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prose(String);
-
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Heading(String);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Lane {
@@ -209,9 +215,9 @@ impl Spec {
         cited.filter(|entry| entry.status == Status::Open && entry.after.iter().all(settled)).map(Entry::lane)
     }
 
-    pub fn title(&self, detail: &Detail) -> Option<Line> {
+    pub fn title(&self, detail: &Detail) -> Option<Shown> {
         let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
-        cited.map(|entry| Line::new(entry.title.to_string()))
+        cited.map(|entry| entry.title.clone())
     }
 
     pub fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {

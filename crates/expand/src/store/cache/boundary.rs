@@ -3,9 +3,10 @@ mod unexpanded;
 
 use declared::Column;
 pub use declared::{Described, Nullable, Storage};
-use file_ports::{FileFailure, Files};
-use json_ports::{Decode, Json};
-pub use unexpanded::{CacheFile, Unexpanded};
+use digest_ports::Digested;
+use file_ports::{FileFailure, Files, Location};
+use json_ports::{Decode, Foreign, Json, Provenance};
+pub use unexpanded::Unexpanded;
 
 #[derive(Debug, serde::Deserialize)]
 pub struct Entry<Name> {
@@ -28,8 +29,7 @@ impl<Name: Decode> Entry<Name> {
     const DIRECTORY: &'static str = ".sqlx";
 
     pub fn found(sql: &str, files: &impl Files) -> Result<Entry<Name>, Unexpanded> {
-        let file = CacheFile::from(sql);
-        let path = file.located(Self::DIRECTORY);
+        let path = Location::from(Self::DIRECTORY).join(format!("query-{}.json", Digested::of(sql.as_bytes())));
         let text = files.read_text(&path).map_err(|failed| match failed {
             FileFailure::Missing(_) => Unexpanded::Uncached(path.clone()),
             FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
@@ -37,10 +37,16 @@ impl<Name: Decode> Entry<Name> {
         text.decoded::<Json, Entry<Name>>()
             .map_err(|failed| Unexpanded::Unparsed { path: path.clone(), source: failed })
     }
+}
 
-    pub fn bound(&self, given: usize) -> Result<usize, Unexpanded> {
+impl<Name: Provenance> Provenance for Entry<Name> {
+    type Origin = Foreign;
+}
+
+impl<Name> Entry<Name> {
+    pub fn bound<Bound>(self, given: &[Bound]) -> Result<Entry<Name>, Unexpanded> {
         let Parameters::Right(wanted) = self.describe.parameters;
-        (wanted == given).then_some(wanted).ok_or(Unexpanded::Unbound { wanted, given })
+        (wanted == given.len()).then_some(self).ok_or(Unexpanded::Unbound { wanted, given: given.len() })
     }
 
     #[must_use]

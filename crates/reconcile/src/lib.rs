@@ -1,8 +1,5 @@
-use std::num::NonZeroU32;
-
-use gh_ports::{PullNumber, RunId, RunStatus as Status, Workflow};
+use gh_ports::{PullNumber, RunId, RunStatus as Status, Tried, Workflow};
 use git_ports::{Checkout, Standing, Tip};
-use newtype_derive::{Deserialize, Newtype};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
@@ -16,9 +13,6 @@ pub enum Mergeable {
     Behind,
     Conflicting,
 }
-
-#[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tried(NonZeroU32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attempt {
@@ -88,7 +82,7 @@ impl Attempt {
     fn gate(self, workflow: Workflow, before: Option<Attempt>) -> Gate {
         match (self.status, before.map(|earlier| earlier.status)) {
             (Status::Active, _) => Gate::Waiting,
-            (Status::Passed, _) if self.tried.0 == NonZeroU32::MIN => Gate::Green,
+            (Status::Passed, _) if self.tried == Tried::FIRST => Gate::Green,
             (Status::Passed, _) => Gate::Raised(Cause::Rerun(workflow)),
             (Status::Failed, Some(Status::Failed)) => Gate::Raised(Cause::Repeated(workflow)),
             (Status::Failed, Some(Status::Active | Status::Passed | Status::Cancelled) | None) => Gate::Failing,

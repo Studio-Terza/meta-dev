@@ -32,7 +32,7 @@ struct Named(String);
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Spent(u128);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Timed {
     stage: Named,
     micros: Spent,
@@ -237,7 +237,7 @@ impl Scratch {
     fn linted(&self, arguments: impl IntoIterator<Item = impl fmt::Display>) -> Result<Output, Failed> {
         let spelled = arguments.into_iter().map(|word| Text(word.to_string()));
         let words: Vec<Text> = [Text("lint".to_owned())].into_iter().chain(spelled).collect();
-        Design::fed(&Spot(self.0.0.join("tests/.home")), &self.0, &words, &Text::default())
+        Design::fed(&Spot(self.0.0.join("tests/.home")), &self.0, &words, &Text(String::new()))
     }
 }
 

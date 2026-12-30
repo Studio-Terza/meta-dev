@@ -1,4 +1,6 @@
+use file_ports::Line;
 use json_derive::Ours;
+use json_ports::Format;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
 use toml_ports::{Spanned, Toml};
@@ -15,7 +17,7 @@ struct Notice {
     lines: Vec<Said>,
 }
 
-#[derive(serde::Deserialize, Debug)]
+#[derive(json_derive::Foreign, serde::Deserialize, Debug)]
 struct Spoken {
     name: Spanned<Said>,
     held: Held,
@@ -29,9 +31,9 @@ struct Held {
 #[derive(Debug, PartialEq, Eq)]
 struct Reading {
     name: Said,
-    named: usize,
+    named: Line,
     word: Said,
-    worded: usize,
+    worded: Line,
 }
 
 impl Notice {
@@ -59,7 +61,7 @@ impl Reading {
 
 #[test]
 fn a_value_reads_back_from_the_toml_it_is_written_as() {
-    let written = Toml::written(&Notice::told()).map_err(|unwritten| unwritten.to_string());
+    let written = Toml::written(&Notice::told()).map(|text| text.to_string()).map_err(|failed| failed.to_string());
     let read = |text: &str| Toml::read::<Notice>(text).map_err(|unread| unread.to_string());
     assert_eq!(written.as_deref(), Ok(Notice::WRITTEN));
     assert_eq!(read(Notice::WRITTEN), Ok(Notice::told()));
@@ -73,9 +75,9 @@ fn a_placed_value_keeps_what_it_read_and_the_line_of_the_text_it_was_read_from()
     let placed = read.as_ref().map(Reading::of).map_err(ToString::to_string);
     let said = Reading {
         name: Said::new(String::from("a line")),
-        named: 1,
+        named: Line::from(1),
         word: Said::new(String::from("spoken")),
-        worded: 4,
+        worded: Line::from(4),
     };
     assert_eq!(placed, Ok(said));
 }

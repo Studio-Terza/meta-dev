@@ -1,5 +1,5 @@
 use store_derive::Statement;
-use store_ports::{Prepared, Statement};
+use store_ports::{Prepared, Statement, Written};
 
 use super::{Call, MessageId, ModelName, Opening, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, WorkingDirectory};
 use crate::{Body, Instant, SessionId, Uuid};
@@ -65,7 +65,7 @@ struct OpeningRow<'call> {
 }
 
 impl Step {
-    pub(crate) fn stored(steps: &[Step], session: &SessionId) -> Vec<Prepared<()>> {
+    pub(crate) fn stored(steps: &[Step], session: &SessionId) -> Vec<Prepared<Written>> {
         let calls = steps.iter().filter_map(|step| match step {
             Step::Called(call) => Some(call.stored(session)),
             Step::Opened(_) => None,
@@ -83,7 +83,7 @@ impl Step {
 }
 
 impl Call {
-    fn stored(&self, session: &SessionId) -> Prepared<()> {
+    fn stored(&self, session: &SessionId) -> Prepared<Written> {
         let row = CallRow {
             message: &self.message,
             session,
@@ -100,13 +100,13 @@ impl Call {
 }
 
 impl Tool {
-    fn stored(&self, message: &MessageId) -> Prepared<()> {
+    fn stored(&self, message: &MessageId) -> Prepared<Written> {
         ToolRow { id: &self.id, message, name: &self.name, target: &self.target }.prepared()
     }
 }
 
 impl Opening {
-    fn stored(&self, session: &SessionId) -> Prepared<()> {
+    fn stored(&self, session: &SessionId) -> Prepared<Written> {
         OpeningRow { uuid: &self.uuid, session, at: &self.at, trigger: self.trigger }.prepared()
     }
 }

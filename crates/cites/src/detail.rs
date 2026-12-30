@@ -1,21 +1,28 @@
 mod stored;
 
 use std::fmt;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, ParseIntError};
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::Whole;
+use grammar::{Spelt, Whole};
 use json_derive::Ours;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 use store_derive::Column;
 
 pub use stored::PullDetails;
 
-#[derive(Newtype, Column, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Column, Display, Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PullNumber(NonZeroU32);
+
+impl FromStr for PullNumber {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<PullNumber, ParseIntError> {
+        text.parse().map(PullNumber)
+    }
+}
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Detail {
@@ -23,22 +30,29 @@ pub struct Detail {
     detail: DetailNumber,
 }
 
-#[derive(Newtype, Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Column, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DetailNumber(NonZeroU32);
 
-#[derive(Newtype, Column, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
+impl FromStr for DetailNumber {
+    type Err = ParseIntError;
+
+    fn from_str(text: &str) -> Result<DetailNumber, ParseIntError> {
+        text.parse().map(DetailNumber)
+    }
+}
+
+#[derive(Parsed, Column, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Project(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a project is named in lowercase letters, digits and hyphens")]
 pub struct Unprojected;
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 enum Part {
     #[regex("[a-z0-9-]+", |part| Project(part.slice().to_owned()))]
     Project(Project),
-    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(Whole::spelled).map(DetailNumber))]
+    #[regex("#D[0-9]+", |part| part.slice().get(2..).and_then(DetailNumber::spelled))]
     Number(DetailNumber),
 }
 
@@ -73,13 +87,13 @@ impl fmt::Display for Detail {
     }
 }
 
-impl Checked for Project {
-    type Error = Unprojected;
+impl FromStr for Project {
+    type Err = Unprojected;
 
-    fn checked(text: &String) -> Result<&String, Unprojected> {
-        match Whole::exactly(text) {
-            Some([Part::Project(_)]) => Ok(text),
-            Some([Part::Number(_)]) | None => Err(Unprojected),
+    fn from_str(text: &str) -> Result<Project, Unprojected> {
+        match Whole::of(text) {
+            Some(Part::Project(project)) => Ok(project),
+            Some(Part::Number(_)) | None => Err(Unprojected),
         }
     }
 }

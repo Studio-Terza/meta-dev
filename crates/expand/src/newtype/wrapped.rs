@@ -3,7 +3,7 @@ mod only_field;
 
 use syn::{Member, Type};
 
-pub use expansion::{CheckedDeserializing, Constructors, Deserializing, Formatting, Serializing, Storing, Strategy};
+pub use expansion::{Constructors, Deserializing, Formatting, Serializing, Storing, Strategy};
 
 #[derive(Debug)]
 struct OnlyField {

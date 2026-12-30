@@ -4,11 +4,14 @@ mod spelled;
 mod walk;
 
 use std::fmt;
-use std::str::FromStr;
 
 use file_ports::Location;
+use json_ports::{Ours, Provenance};
+use logos::Logos;
 use pipeline::{Stepping, Walk};
+use serde::{Serialize, Serializer};
 
+use crate::Spelt;
 use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +26,7 @@ pub enum Act {
     Ran(Ran),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Ran {
     program: String,
     spoken: Vec<String>,
@@ -35,7 +38,7 @@ pub struct Merged {
     repository: Option<Target>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Unreadable {
     span: String,
 }
@@ -60,15 +63,29 @@ pub enum Editor {
     Sed,
 }
 
-#[derive(strum::Display, strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
 #[strum(serialize_all = "lowercase")]
 pub enum Interpreter {
+    #[regex(r"([^/\x00]*/)*python")]
     Python,
+    #[regex(r"([^/\x00]*/)*python3")]
     Python3,
+    #[regex(r"([^/\x00]*/)*node")]
     Node,
+    #[regex(r"([^/\x00]*/)*ruby")]
     Ruby,
+    #[regex(r"([^/\x00]*/)*perl")]
     Perl,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Assigned {
+    name: String,
+    parts: Vec<Part>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Assignments(Vec<Assigned>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
@@ -143,6 +160,22 @@ enum Expanding {
     Expanded,
 }
 
+macro_rules! written_as_shown {
+    ($($shown:ty),+) => {$(
+        impl Provenance for $shown {
+            type Origin = Ours;
+        }
+
+        impl Serialize for $shown {
+            fn serialize<Leaving: Serializer>(&self, leaving: Leaving) -> Result<Leaving::Ok, Leaving::Error> {
+                leaving.collect_str(self)
+            }
+        }
+    )+};
+}
+
+written_as_shown!(Deletion, Editor, Interpreter, Ran, Target, Unreadable);
+
 impl Act {
     fn beneath(self, outer: &Directory) -> Act {
         let within = |inner| outer.clone().within(inner);
@@ -157,13 +190,18 @@ impl Act {
 
 impl Ran {
     #[must_use]
-    pub fn program<Program: FromStr>(&self) -> Option<Program> {
-        Whole::spelled(&self.program)
+    pub fn program<Program: for<'text> Whole<'text>>(&self) -> Option<Program> {
+        Program::of(&self.program)
     }
 
     #[must_use]
-    pub fn verb<Verb: FromStr>(&self) -> Option<Verb> {
-        Whole::spelled(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Whole::spelled(verb)))
+    pub fn verb<Verb: for<'text> Whole<'text>>(&self) -> Option<Verb> {
+        Verb::of(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Verb::of(verb)))
+    }
+
+    #[must_use]
+    pub fn shown(&self) -> Ran {
+        Ran { program: self.program.clone(), spoken: self.spoken.iter().take(1).cloned().collect() }
     }
 
     #[must_use]
@@ -181,13 +219,26 @@ impl fmt::Display for Ran {
 
 impl Merged {
     #[must_use]
-    pub fn numbered<Number: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Number> {
-        Whole::spelled(&self.pull.as_ref()?.resolved::<String>(variable)?)
+    pub fn numbered<Number: Spelt>(&self, known: &Assignments) -> Option<Number> {
+        Number::spelled(&self.pull.as_ref()?.settled(&known.0)?.text)
     }
 
     #[must_use]
-    pub fn housed<Repository: FromStr>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Repository> {
-        Whole::spelled(&self.repository.as_ref()?.resolved::<String>(variable)?)
+    pub fn housed<Repository: Spelt>(&self, known: &Assignments) -> Option<Repository> {
+        Repository::spelled(&self.repository.as_ref()?.settled(&known.0)?.text)
+    }
+}
+
+impl Assigned {
+    #[must_use]
+    pub fn new(name: String, value: String) -> Assigned {
+        Assigned { name, parts: vec![Part::Text(value)] }
+    }
+}
+
+impl FromIterator<Assigned> for Assignments {
+    fn from_iter<Given: IntoIterator<Item = Assigned>>(given: Given) -> Assignments {
+        Assignments(given.into_iter().collect())
     }
 }
 
@@ -199,13 +250,29 @@ impl fmt::Display for Unreadable {
 
 impl Target {
     #[must_use]
-    pub fn resolved<Held: From<String>>(&self, variable: impl Fn(&str) -> Option<String>) -> Option<Held> {
-        let known = self.parts.iter().map(|part| match part {
-            Part::Text(text) => Some(text.clone()),
-            Part::Variable(name) => variable(name),
-            Part::Opaque => None,
+    pub fn resolved(&self, known: &Assignments) -> Option<Location> {
+        self.settled(&known.0).map(|settled| Location::from(settled.text))
+    }
+
+    fn settled(&self, assigned: &[Assigned]) -> Option<Target> {
+        let parts = self.clone().known(assigned).parts;
+        let texts = parts.iter().map(|part| match part {
+            Part::Text(text) => Some(text.as_str()),
+            Part::Variable(_) | Part::Opaque => None,
         });
-        known.collect::<Option<String>>().map(Held::from)
+        texts.collect::<Option<String>>().map(|text| Target { text, parts })
+    }
+
+    fn known(self, assigned: &[Assigned]) -> Target {
+        let substitute = |part: &Part| match part {
+            Part::Variable(name) => assigned
+                .iter()
+                .rev()
+                .find(|earlier| earlier.name == *name)
+                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
+            Part::Text(_) | Part::Opaque => vec![part.clone()],
+        };
+        Target { text: self.text, parts: self.parts.iter().flat_map(substitute).collect() }
     }
 }
 

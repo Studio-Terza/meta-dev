@@ -1,3 +1,4 @@
+use file_ports::Line;
 use pipeline::Measure;
 
 use crate::finding::Found;
@@ -13,7 +14,7 @@ pub(crate) struct NoDyn {
 impl NoDyn {
     const KEYWORD: &'static str = "dyn";
 
-    fn flagged(line: usize) -> Found {
+    fn flagged(line: Line) -> Found {
         Found::at(line, "dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
     }
 }
@@ -36,7 +37,4 @@ impl Hooks for NoDyn {
     }
 }
 
-style!(
-    NoDyn,
-    "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
-);
+style!(NoDyn);

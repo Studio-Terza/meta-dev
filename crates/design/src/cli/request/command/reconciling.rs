@@ -8,14 +8,14 @@ use file_ports::Location;
 use gh_ports::{
     BranchUpdate, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion, Found, HeadName, MainHead,
     Mergeability, MutantsDispatch, OpenPulls, Progress, PullDiff, PullFiles, PullMerge, PullNumber, RecentRuns,
-    RunCancel, RunId, RunStatus, Workflow,
+    RunCancel, RunId, RunStatus, Tried, Workflow,
 };
 use git_ports::{Blame, Branch, BranchDelete, Fetch, Log, Tip, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
 use json_ports::JsonFailure;
 use machine::{Boxed, Driven, Edge, Ended, Lock, Read, Refusal, State, Written};
 use machine_derive::{Asking, Next};
-use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs, Tried};
+use reconcile::{Attempt, Landed, Landings, Mergeable, Pull, Run, Runs};
 
 use super::super::Ground;
 use super::super::persistence::Persistence;
@@ -35,7 +35,7 @@ pub use state::{Reconciled, Unmade};
 #[derive(Debug)]
 pub struct Reconciling(Persistence);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Open {
     number: PullNumber,
     #[serde(rename = "headRefOid")]
@@ -47,7 +47,7 @@ pub struct Open {
     body: Cites,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Closed {
     number: PullNumber,
     #[serde(rename = "headRefName")]
@@ -56,7 +56,7 @@ pub struct Closed {
     head: CommitSha,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Gated {
     #[serde(rename = "databaseId")]
     id: RunId,
@@ -182,8 +182,7 @@ impl Reconciling {
     }
 
     fn tip(named: &HeadName, head: CommitSha) -> Option<Tip> {
-        let branch = Branch::try_from(named.to_string()).ignoring(Ignored::Unbranched)?;
-        Some(Tip::new(branch, head))
+        Some(Tip::new(named.branch().ignoring(Ignored::Unbranched)?, head))
     }
 }
 

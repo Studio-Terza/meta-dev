@@ -1,13 +1,15 @@
+use json_ports::{Foreign, Provenance};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Token, Type};
 
 use crate::store::cache::Described;
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(try_from = "String")]
+#[derive(Debug)]
 pub struct ColumnName {
     ident: Ident,
     nullability: Nullability,
@@ -30,20 +32,22 @@ enum Presence {
 #[derive(Debug)]
 pub struct Typed {
     ident: Ident,
-    column: Type,
+    presence: Presence,
+    storage: Type,
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("column {0} is described with a type that maps to no Rust type; name its type, as in \"{0}!: String\"")]
+#[error(
+    "column {0} is described with a type no column is stored as; name its storage, as in \"{0}!: store_ports::Textual\""
+)]
 struct Unmapped(Ident);
 
 impl Typed {
     pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
-        let spelled = described.spelled().map(syn::parse_str::<Type>).transpose()?;
-        let base = overridden.clone().or(spelled).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
-        let presence = nullability.presence(described);
-        Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
+        let storage =
+            overridden.clone().or(described.ty()).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
+        Ok(Typed { ident: ident.clone(), presence: nullability.presence(described), storage })
     }
 }
 
@@ -72,29 +76,26 @@ impl Parse for ColumnName {
     }
 }
 
-impl TryFrom<String> for ColumnName {
-    type Error = syn::Error;
-
-    fn try_from(name: String) -> syn::Result<ColumnName> {
-        syn::parse_str(&name)
-    }
+impl Provenance for ColumnName {
+    type Origin = Foreign;
 }
 
-impl Presence {
-    fn wrapped(self, base: Type) -> Type {
-        match self {
-            Presence::Always => base,
-            Presence::Maybe => syn::parse_quote!(::core::option::Option<#base>),
-        }
+impl<'arriving> Deserialize<'arriving> for ColumnName {
+    fn deserialize<Arriving: Deserializer<'arriving>>(arriving: Arriving) -> Result<ColumnName, Arriving::Error> {
+        syn::parse_str(&String::deserialize(arriving)?).map_err(Arriving::Error::custom)
     }
 }
 
 impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Typed { ident, column } = self;
+        let Typed { ident, presence, storage } = self;
+        let taken = match presence {
+            Presence::Always => quote!(taken),
+            Presence::Maybe => quote!(possible),
+        };
         let written = quote! {
             #tokens
-            #ident: ::core::convert::Into::into(values.taken::<#column>()?),
+            #ident: ::core::convert::Into::into(values.#taken::<#storage>()?),
         };
         *tokens = written;
     }

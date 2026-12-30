@@ -174,7 +174,7 @@ impl Answering {
                 answer: quote! {
                     ::core::result::Result<
                         #read,
-                        ::dispatch_ports::Unanswered<<#read as ::json_ports::Grammar>::Unread>,
+                        ::dispatch_ports::Unanswered<<#read as ::core::str::FromStr>::Err>,
                     >
                 },
                 read: quote!(#printed.parsed::<#read>().map_err(::dispatch_ports::Unanswered::Unheard)),

@@ -1,3 +1,4 @@
+use file_ports::{Line, Text};
 use json_ports::{Decode, Encode, Format};
 use toml::Spanned;
 
@@ -15,22 +16,18 @@ pub enum TomlFailure {
 impl Format for Toml {
     type Failure = TomlFailure;
 
-    fn decoded<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
-        Toml::read(text)
+    fn read<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
+        Ok(toml::from_str(text)?)
     }
 }
 
 impl Toml {
-    pub fn read<Read: Decode>(text: &str) -> Result<Read, TomlFailure> {
-        Ok(toml::from_str(text)?)
-    }
-
-    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<String, TomlFailure> {
-        Ok(toml::to_string(value)?)
+    pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<Text, TomlFailure> {
+        Ok(Text::new(toml::to_string(value)?))
     }
 
     #[must_use]
-    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> usize {
-        text.get(..placed.span().start).map_or(0, |before| before.matches('\n').count()) + 1
+    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> Line {
+        text.get(..placed.span().start).map_or(Line::FIRST, Line::after)
     }
 }

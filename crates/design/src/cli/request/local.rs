@@ -17,7 +17,7 @@ use super::command::{Filing, Seizing};
 use super::ignored::Ignored;
 use super::typed::Typed;
 
-#[derive(Debug, Default, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
 pub struct Configured {
     checkout: Option<Location>,
     repository: Option<Repository>,
@@ -86,7 +86,7 @@ impl Local {
         if self.queue().as_ref() == Some(file) {
             Some(Typed::Queue)
         } else {
-            let spec = beside && file.name(Naming::Extension) == Some(Local::SPEC);
+            let spec = beside && file.name(Naming::Extension) == Some(Location::from(Local::SPEC));
             spec.then_some(Typed::Spec)
         }
     }

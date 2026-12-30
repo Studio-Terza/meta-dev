@@ -1,331 +1,199 @@
-use std::str::FromStr;
-
-use invariants::Ignoring;
 use logos::Logos;
 
-use super::Interpreter;
-use crate::{Unlexed, Whole};
+use crate::Whole;
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spelling {
-    #[strum(
-        serialize = "for",
-        serialize = "select",
-        serialize = "while",
-        serialize = "until",
-        serialize = "if",
-        serialize = "then",
-        serialize = "elif",
-        serialize = "else",
-        serialize = "fi",
-        serialize = "do",
-        serialize = "done",
-        serialize = "case",
-        serialize = "esac",
-        serialize = "function",
-        serialize = "coproc",
-        serialize = "time",
-        serialize = "!",
-        serialize = "{",
-        serialize = "}",
-        serialize = "[[",
-        serialize = "]]"
-    )]
+    #[token("for")]
+    #[token("select")]
+    #[token("while")]
+    #[token("until")]
+    #[token("if")]
+    #[token("then")]
+    #[token("elif")]
+    #[token("else")]
+    #[token("fi")]
+    #[token("do")]
+    #[token("done")]
+    #[token("case")]
+    #[token("esac")]
+    #[token("function")]
+    #[token("coproc")]
+    #[token("time")]
+    #[token("!")]
+    #[token("{")]
+    #[token("}")]
+    #[token("[[")]
+    #[token("]]")]
     Keyword,
-    #[strum(disabled)]
+    #[regex(r"[A-Za-z_][A-Za-z0-9_]*\+?=[^\x00]*", priority = 100, allow_greedy = true)]
     Assignment,
-    #[strum(serialize = "export")]
+    #[token("export")]
     Export,
-    #[strum(serialize = "rm")]
+    #[regex(r"([^/\x00]*/)*rm")]
     Rm,
-    #[strum(serialize = "rmdir")]
+    #[regex(r"([^/\x00]*/)*rmdir")]
     Rmdir,
-    #[strum(serialize = "cargo")]
+    #[regex(r"([^/\x00]*/)*cargo")]
     Cargo,
-    #[strum(serialize = "git")]
+    #[regex(r"([^/\x00]*/)*git")]
     Git,
-    #[strum(serialize = "bash", serialize = "sh", serialize = "zsh", serialize = "dash", serialize = "ksh")]
+    #[regex(r"([^/\x00]*/)*(bash|sh|zsh|dash|ksh)")]
     Shell,
-    #[strum(serialize = "xargs")]
+    #[regex(r"([^/\x00]*/)*xargs")]
     Xargs,
-    #[strum(serialize = "find")]
+    #[regex(r"([^/\x00]*/)*find")]
     Find,
-    #[strum(serialize = "sed", serialize = "gsed")]
+    #[regex(r"([^/\x00]*/)*(sed|gsed)")]
     Sed,
-    #[strum(serialize = "tee")]
+    #[regex(r"([^/\x00]*/)*tee")]
     Tee,
-    #[strum(serialize = "mv")]
+    #[regex(r"([^/\x00]*/)*mv")]
     Mv,
-    #[strum(serialize = "gh")]
+    #[regex(r"([^/\x00]*/)*gh")]
     Gh,
-    #[strum(serialize = "cd", serialize = "pushd")]
+    #[token("cd")]
+    #[token("pushd")]
     Cd,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Listing {
-    #[strum(serialize = "for", serialize = "select", serialize = "case")]
+    #[token("for")]
+    #[token("select")]
+    #[token("case")]
     Listed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SedFlag {
+    #[regex(r"-[A-Za-z]*i[^\x00]*|--in-place[^\x00]*", allow_greedy = true)]
     InPlace,
-    Other,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Flag;
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Dashed {
+    #[regex(r"-[^\x00]*", allow_greedy = true)]
+    Flag,
+}
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Argued {
-    #[strum(serialize = "-exec", serialize = "-execdir", serialize = "-ok", serialize = "-okdir")]
+    #[token("-exec")]
+    #[token("-execdir")]
+    #[token("-ok")]
+    #[token("-okdir")]
     Exec,
-    #[strum(serialize = "-delete")]
+    #[token("-delete")]
     Delete,
-    #[strum(serialize = ";", serialize = "+")]
+    #[token(";")]
+    #[token("+")]
     Terminator,
-    #[strum(serialize = "clean")]
+    #[token("clean")]
     Clean,
-    #[strum(
-        serialize = "-I",
-        serialize = "-J",
-        serialize = "-L",
-        serialize = "-n",
-        serialize = "-P",
-        serialize = "-s",
-        serialize = "-E",
-        serialize = "-d",
-        serialize = "-a",
-        serialize = "-R",
-        serialize = "-S"
-    )]
+    #[token("-I")]
+    #[token("-J")]
+    #[token("-L")]
+    #[token("-n")]
+    #[token("-P")]
+    #[token("-s")]
+    #[token("-E")]
+    #[token("-d")]
+    #[token("-a")]
+    #[token("-R")]
+    #[token("-S")]
     Valued,
-    #[strum(disabled)]
+    #[regex(r"-[A-Za-z]*c[A-Za-z]*", priority = 3)]
     Script,
-    #[strum(disabled)]
+    #[regex(r"[-+][^\x00]*", priority = 1, allow_greedy = true)]
     Flag,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Merging {
-    #[strum(serialize = "pr")]
+    #[token("pr")]
     Pr,
-    #[strum(serialize = "merge")]
+    #[token("merge")]
     Merge,
-    #[strum(
-        serialize = "-A",
-        serialize = "-b",
-        serialize = "-F",
-        serialize = "-t",
-        serialize = "--author-email",
-        serialize = "--body",
-        serialize = "--body-file",
-        serialize = "--subject",
-        serialize = "--match-head-commit"
-    )]
+    #[token("-A")]
+    #[token("-b")]
+    #[token("-F")]
+    #[token("-t")]
+    #[token("--author-email")]
+    #[token("--body")]
+    #[token("--body-file")]
+    #[token("--subject")]
+    #[token("--match-head-commit")]
     Valued,
-    #[strum(serialize = "-R", serialize = "--repo")]
+    #[token("-R")]
+    #[token("--repo")]
     Repository,
-    #[strum(disabled)]
+    #[regex(r"-[^\x00]*", priority = 1, allow_greedy = true)]
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Joined {
-    #[token("--repo=")]
-    Repository,
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Joined<'text> {
+    #[regex(r"(?s)--repo=.*", |lexer| lexer.slice().get("--repo=".len()..), allow_greedy = true)]
+    Repository(&'text str),
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Gitting {
-    #[strum(serialize = "push")]
+    #[token("push")]
     Push,
-    #[strum(serialize = "-C")]
+    #[token("-C")]
     Directed,
-    #[strum(serialize = "-c", serialize = "--git-dir", serialize = "--work-tree", serialize = "--namespace")]
+    #[token("-c")]
+    #[token("--git-dir")]
+    #[token("--work-tree")]
+    #[token("--namespace")]
     Valued,
-    #[strum(disabled)]
+    #[regex(r"-[^\x00]*", priority = 1, allow_greedy = true)]
     Flag,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Speaking {
-    #[strum(
-        serialize = "-C",
-        serialize = "-c",
-        serialize = "--git-dir",
-        serialize = "--work-tree",
-        serialize = "-R",
-        serialize = "--repo",
-        serialize = "--workspace",
-        serialize = "--harness"
-    )]
+    #[token("-C")]
+    #[token("-c")]
+    #[token("--git-dir")]
+    #[token("--work-tree")]
+    #[token("-R")]
+    #[token("--repo")]
+    #[token("--workspace")]
+    #[token("--harness")]
     Valued,
-    #[strum(disabled)]
+    #[regex(r"-[^\x00]*", priority = 1, allow_greedy = true)]
     Flag,
 }
 
-#[derive(strum::EnumString, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Branching {
-    #[strum(serialize = "worktree")]
+    #[token("worktree")]
     Worktree,
-    #[strum(serialize = "add")]
+    #[token("add")]
     Add,
-    #[strum(serialize = "switch", serialize = "checkout")]
+    #[token("switch")]
+    #[token("checkout")]
     Switch,
-    #[strum(serialize = "-b", serialize = "-B", serialize = "-c", serialize = "-C")]
+    #[token("-b")]
+    #[token("-B")]
+    #[token("-c")]
+    #[token("-C")]
     Named,
-    #[strum(serialize = "--reason")]
+    #[token("--reason")]
     Valued,
-    #[strum(disabled)]
+    #[regex(r"-[^\x00]*", priority = 1, allow_greedy = true)]
     Flag,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Assigned {
-    #[regex(r"[A-Za-z_][A-Za-z0-9_]*\+?=[^\x00]*", allow_greedy = true)]
-    Assignment,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Pathed<'text> {
     #[regex(r"[^/\x00]*/")]
     Directory,
     #[regex(r"[^/\x00]+", |lexer| lexer.slice())]
     Base(&'text str),
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum SedInPlace {
-    #[regex(r"-[A-Za-z]*i[^\x00]*|--in-place[^\x00]*", allow_greedy = true)]
-    InPlace,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Dashed {
-    #[regex(r"-[^\x00]*", allow_greedy = true)]
-    Flag,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Signed {
-    #[regex(r"[-+][^\x00]*", allow_greedy = true)]
-    Flag,
-}
-
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
-enum Scripted {
-    #[regex(r"-[A-Za-z]*c[A-Za-z]*")]
-    Script,
-}
-
-#[derive(Debug)]
-struct Written;
-
-impl Written {
-    const NUL: char = '\0';
-
-    fn spelled<Spelled: FromStr>(text: &str) -> Option<Spelled> {
-        Some(text)
-            .filter(|word| !word.contains(Written::NUL))
-            .and_then(|word| Spelled::from_str(word).ignoring(Unlexed::NotThisGrammar))
-    }
-}
-
-impl<'text> Pathed<'text> {
-    pub(super) fn base(text: &'text str) -> Option<&'text str> {
-        let pieces: Vec<Pathed<'text>> = Whole::tokens(text)?;
-        match pieces.as_slice() {
-            [Pathed::Directory, .., Pathed::Base(base)] => Some(base),
-            [..] => None,
-        }
-    }
-}
-
-impl Spelling {
-    pub(super) fn of(text: &str) -> Option<Spelling> {
-        let assigned = Whole::exactly(text).map(|[Assigned::Assignment]: [Assigned; 1]| Spelling::Assignment);
-        assigned
-            .or_else(|| Written::spelled(text))
-            .or_else(|| Pathed::base(text).and_then(Written::spelled::<Spelling>).and_then(Spelling::command))
-    }
-
-    fn command(self) -> Option<Spelling> {
-        match self {
-            Spelling::Rm
-            | Spelling::Rmdir
-            | Spelling::Cargo
-            | Spelling::Git
-            | Spelling::Shell
-            | Spelling::Xargs
-            | Spelling::Find
-            | Spelling::Sed
-            | Spelling::Tee
-            | Spelling::Mv
-            | Spelling::Gh => Some(self),
-            Spelling::Keyword | Spelling::Assignment | Spelling::Export | Spelling::Cd => None,
-        }
-    }
-}
-
-impl Listing {
-    pub(super) fn of(text: &str) -> Option<Listing> {
-        Written::spelled(text)
-    }
-}
-
-impl SedFlag {
-    pub(super) fn of(text: &str) -> Option<SedFlag> {
-        let in_place = Whole::exactly(text).map(|[SedInPlace::InPlace]: [SedInPlace; 1]| SedFlag::InPlace);
-        in_place.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| SedFlag::Other))
-    }
-}
-
-impl Flag {
-    pub(super) fn of(text: &str) -> Option<Flag> {
-        Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Flag)
-    }
-}
-
-impl Interpreter {
-    pub(super) fn of(text: &str) -> Option<Interpreter> {
-        Written::spelled(text).or_else(|| Pathed::base(text).and_then(Written::spelled))
-    }
-}
-
-impl Argued {
-    pub(super) fn of(text: &str) -> Option<Argued> {
-        let spelled = Written::spelled(text);
-        spelled
-            .or_else(|| Whole::exactly(text).map(|[Scripted::Script]: [Scripted; 1]| Argued::Script))
-            .or_else(|| Whole::exactly(text).map(|[Signed::Flag]: [Signed; 1]| Argued::Flag))
-    }
-}
-
-pub(super) trait Flagged: FromStr {
-    const FLAG: Self;
-
-    fn of(text: &str) -> Option<Self> {
-        let spelled = Written::spelled(text);
-        spelled.or_else(|| Whole::exactly(text).map(|[Dashed::Flag]: [Dashed; 1]| Self::FLAG))
-    }
-}
-
-impl Flagged for Merging {
-    const FLAG: Merging = Merging::Flag;
-}
-
-impl Flagged for Gitting {
-    const FLAG: Gitting = Gitting::Flag;
-}
-
-impl Flagged for Branching {
-    const FLAG: Branching = Branching::Flag;
-}
-
-impl Flagged for Speaking {
-    const FLAG: Speaking = Speaking::Flag;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

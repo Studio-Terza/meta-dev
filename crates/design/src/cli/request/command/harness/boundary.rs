@@ -1,14 +1,15 @@
 use design_messages::Overran;
 use file_ports::{Location, Naming, Size, Text};
+use grammar::Unread;
 use invariants::Ignoring;
 use machine::{Refusal, Tail, Tailed};
-use newtype::{Guarded, Newtype};
+use newtype::Count;
 use pipeline::Measure;
 use std::collections::BTreeSet;
+use std::str::FromStr;
 use timer_ports::{Due, Timeout};
 use transcript_ports::{Body, TaskFile, TaskId, Turn};
 
-use crate::cli::Count;
 use crate::cli::request::ignored::Ignored;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,7 +19,7 @@ pub enum Halt {
     Overrun,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Runner {
     Shell,
     Agent,
@@ -92,9 +93,9 @@ impl Written {
 
     fn read(path: &Location) -> Option<Written> {
         let extension = path.name(Naming::Extension)?;
-        (extension == Self::OUTPUT)
+        (extension == Location::from(Self::OUTPUT))
             .then_some(Written::Output)
-            .or_else(|| (extension == Self::TRANSCRIPT).then_some(Written::Transcript))
+            .or_else(|| (extension == Location::from(Self::TRANSCRIPT)).then_some(Written::Transcript))
     }
 
     fn kept_by(self, runner: Runner) -> Option<Runner> {
@@ -105,16 +106,21 @@ impl Written {
     }
 }
 
-impl Runner {
-    const SHELL: u8 = b'b';
-    const AGENT: u8 = b'a';
+impl FromStr for Runner {
+    type Err = Unread;
 
+    fn from_str(named: &str) -> Result<Runner, Unread> {
+        match named.as_bytes().first() {
+            Some(b'b') => Ok(Runner::Shell),
+            Some(b'a') => Ok(Runner::Agent),
+            Some(_) | None => Err(Unread),
+        }
+    }
+}
+
+impl Runner {
     fn spawned(path: &Location) -> Option<Runner> {
-        let named = path.name(Naming::Whole).and_then(|name| name.as_bytes().first()).copied();
-        let runner = named.and_then(|first| {
-            (first == Self::SHELL).then_some(Runner::Shell).or_else(|| (first == Self::AGENT).then_some(Runner::Agent))
-        })?;
-        Written::read(path)?.kept_by(runner)
+        Written::read(path)?.kept_by(path.called(Naming::Whole)?)
     }
 
     fn tail(self) -> Size {
@@ -125,10 +131,15 @@ impl Runner {
     }
 
     fn ending(self, said: &Text) -> Option<Ended> {
-        let text = said.to_string();
         match self {
-            Runner::Shell => Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended),
-            Runner::Agent => (Turn::from(text.as_str()) == Turn::Ended).then_some(Ended),
+            Runner::Shell => {
+                let text = said.to_string();
+                Task::TRAILERS.iter().any(|trailer| text.contains(trailer)).then_some(Ended)
+            }
+            Runner::Agent => {
+                let Ok(turn) = said.parsed::<Turn>();
+                (turn == Turn::Ended).then_some(Ended)
+            }
         }
     }
 
@@ -147,8 +158,7 @@ impl Runner {
 impl Output {
     fn listed(path: Location) -> Option<Output> {
         let runner = Runner::spawned(&path)?;
-        let name =
-            path.name(Naming::Stem).and_then(|stem| Body::try_new(stem.to_owned()).ignoring(Ignored::Untasked))?;
+        let name = path.called(Naming::Stem)?;
         Some(Output { runner, path, name })
     }
 }
@@ -221,8 +231,8 @@ impl FromIterator<Task> for Tasks {
 impl From<Task> for Tasks {
     fn from(task: Task) -> Tasks {
         match (task.status, task.runner) {
-            (Status::Live, Runner::Shell) => Tasks { shells: Count::new(1), ..Tasks::default() },
-            (Status::Live, Runner::Agent) => Tasks { agents: Count::new(1), ..Tasks::default() },
+            (Status::Live, Runner::Shell) => Tasks { shells: Count::ONE, ..Tasks::default() },
+            (Status::Live, Runner::Agent) => Tasks { agents: Count::ONE, ..Tasks::default() },
             (Status::Hung, _) => Tasks { hung: BTreeSet::from([task.name]), ..Tasks::default() },
             (Status::Done, _) => Tasks::default(),
         }

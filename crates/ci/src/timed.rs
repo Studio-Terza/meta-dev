@@ -1,24 +1,32 @@
 use console_ports::{Answer, Argument, Code};
+use dispatch_ports::{Call, Output};
 use file_ports::Location;
 use github_ports::{Annotation, Level, Message};
-use machine::{Boxed, Ended, Exit, FileOf, Spawn, Spawned, State, Step, Unparsed};
+use logos::Logos;
+use machine::{Boxed, Ended, Exit, FileOf, Spawned, State, Step, Unparsed};
 use machine_derive::{Asking, Next};
 use newtype::Newtype;
 use pipeline::Measure;
-use timer_ports::Elapsed;
+use timer_ports::{Elapsed, ExactSeconds, Timeout};
 
 use crate::failure::Failure;
-use crate::limits::{Judged, Limits, Seconds};
-use crate::named::{Program, StageName, Word};
+use crate::limits::{Judged, Limits};
+use crate::named::StageName;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Timed {
     #[asks]
     limits: FileOf<Limits>,
     stage: StageName,
-    since: Option<FileOf<Seconds>>,
-    program: Program,
-    arguments: Vec<Word>,
+    since: Option<FileOf<ExactSeconds>>,
+    program: Argument,
+    arguments: Vec<Argument>,
+}
+
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
+enum Flag {
+    #[token("--since")]
+    Since,
 }
 
 #[derive(Debug)]
@@ -33,7 +41,7 @@ pub(crate) enum Finished {
 #[derive(Asking, Debug)]
 pub(crate) struct Spawning {
     #[asks]
-    spawn: Spawn,
+    spawn: Call,
     timed: Timed,
     limits: Limits,
 }
@@ -41,7 +49,7 @@ pub(crate) struct Spawning {
 #[derive(Asking, Debug)]
 pub(crate) struct Marking {
     #[asks]
-    mark: FileOf<Seconds>,
+    mark: FileOf<ExactSeconds>,
     timed: Timed,
     limits: Limits,
     spawned: Spawned,
@@ -53,7 +61,7 @@ impl TryFrom<&[Argument]> for Timed {
     fn try_from(given: &[Argument]) -> Result<Timed, Failure> {
         let [limits, stage, rest @ ..] = given else { return Err(Failure::Usage) };
         let (since, run) = match rest {
-            [flag, mark, run @ ..] if !run.is_empty() && flag == Timed::SINCE => (Some(mark.into()), run),
+            [flag, mark, run @ ..] if !run.is_empty() && flag.word() == Some(Flag::Since) => (Some(mark.into()), run),
             run => (None, run),
         };
         let (program, arguments) = run.split_first().ok_or(Failure::Usage)?;
@@ -61,20 +69,19 @@ impl TryFrom<&[Argument]> for Timed {
             limits: limits.into(),
             stage: stage.into(),
             since,
-            program: program.into(),
-            arguments: arguments.iter().map(Word::from).collect(),
+            program: program.clone(),
+            arguments: arguments.to_vec(),
         })
     }
 }
 
 impl Timed {
-    const SINCE: &'static str = "--since";
     const CURRENT: &'static str = ".";
 
-    fn spawn(&self) -> Spawn {
-        let program = machine::Program::new(self.program.to_string());
-        let arguments = self.arguments.iter().map(|argument| machine::Word::new(argument.to_string()));
-        Spawn::new(program, arguments.collect(), Location::from(Timed::CURRENT))
+    fn spawn(&self) -> Call {
+        let arguments = self.arguments.iter().map(Argument::to_string).collect();
+        let here = Location::from(Timed::CURRENT);
+        Call::new(self.program.to_string(), arguments, here, Timeout::LONGEST).printing(Output::Inherited)
     }
 
     fn judged(&self, limits: &Limits, exit: Exit, spent: Elapsed) -> Result<Answer, Failure> {
@@ -113,9 +120,9 @@ impl State for Spawning {
     type Next = Finished;
 
     fn next(self, ran: Self::Answer) -> Finished {
-        let Spawning { timed, limits, .. } = self;
+        let Spawning { spawn, timed, limits } = self;
         match (ran, timed.since.clone()) {
-            (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted { program: timed.program, said }))),
+            (Err(said), _) => Finished::Ended(Ended::new(Err(Failure::Unstarted(Box::new(spawn), said)))),
             (Ok(spawned), Some(mark)) => Finished::Marking(Boxed::new(Marking { mark, timed, limits, spawned })),
             (Ok(spawned), None) => {
                 let spent = Elapsed::total(spawned.spent(None));

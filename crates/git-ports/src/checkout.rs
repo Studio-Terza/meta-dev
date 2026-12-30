@@ -2,38 +2,34 @@ use std::convert::Infallible;
 use std::fmt;
 
 use file_ports::Location;
-use grammar::{Listing, Whole};
-use json_derive::Foreign;
+use grammar::{Listing, Spelt, Whole};
 use logos::Logos;
 
 use crate::{Branch, BranchDelete, CommitSha, Standing, Tip, WorktreeRemove};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Checkout {
     path: Location,
     tip: Tip,
 }
 
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Checkouts;
-
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Listed {
-    #[regex("worktree [^\n]+\nHEAD [0-9a-f]{40}\nbranch [^\n]+", |entry| Checkout::listed(entry.slice()), allow_greedy = true)]
+    #[regex("worktree [^\n]+\nHEAD [0-9a-f]{40}\nbranch [^\n]+", |entry| Checkout::entered(entry.slice()), allow_greedy = true)]
     Checkout(Checkout),
     #[regex("[^\n]+", allow_greedy = true)]
     Other,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("worktree [^\n]+", |line| line.slice().get(9..).map(Location::from), allow_greedy = true)]
     Path(Location),
-    #[regex("HEAD [^\n]+", |line| line.slice().get(5..).and_then(Whole::spelled), allow_greedy = true)]
+    #[regex("HEAD [^\n]+", |line| line.slice().get(5..).and_then(CommitSha::spelled), allow_greedy = true)]
     Head(CommitSha),
-    #[regex("branch refs/heads/[^\n]+", |line| line.slice().get(18..).and_then(Whole::spelled), allow_greedy = true)]
+    #[regex("branch refs/heads/[^\n]+", |line| line.slice().get(18..).and_then(Branch::spelled), allow_greedy = true)]
     Branch(Branch),
 }
 
@@ -58,7 +54,7 @@ impl Checkout {
         self.tip.deletion(directory)
     }
 
-    fn listed(entry: &str) -> Option<Checkout> {
+    fn entered(entry: &str) -> Option<Checkout> {
         match Whole::exactly(entry)? {
             [Line::Path(path), Line::Head(head), Line::Branch(branch)] => {
                 Some(Checkout::new(path, Tip::new(branch, head)))
@@ -74,13 +70,12 @@ impl fmt::Display for Checkout {
     }
 }
 
-impl Listing for Checkouts {
+impl Listing for Checkout {
     type Item = Checkout;
-
     type Unread = Infallible;
 
     fn listed(printed: &str) -> Result<Vec<Checkout>, Infallible> {
-        let checkouts = Whole::known(printed).filter_map(|listed| match listed {
+        let checkouts = Whole::known(printed).into_iter().filter_map(|listed| match listed {
             Listed::Checkout(checkout) => Some(checkout),
             Listed::Other => None,
         });

@@ -2,21 +2,35 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use pipeline::{Limit, Measure, Stepping, Verdict, Walk};
+use pipeline::{Count, Limit, Measure, Stepping, Verdict, Walk};
 use test_failure::{Drawn, Failed, Passed};
 
 #[test]
 fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<ExitCode, Failed> {
-    let unsaturated =
-        Drawn::of((0..1_000_i64, 0..1_000_i64, 0..1_000_i64)).mapped(|(first, second, third)| [first, second, third]);
-    let whole = Passed::always(&unsaturated, Laws::held);
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Laws::held);
-    let sizes = Passed::always(&Drawn::<[u64; 3]>::any(), Laws::held);
+    let counts = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), |things| Laws::held(things.map(Count::of)));
     let spans = Passed::always(&Drawn::<[Duration; 3]>::any(), Laws::held);
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Laws::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Laws::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Laws::held);
-    Passed::all([whole, counts, sizes, spans, lists, sets, maps])
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Vec<u8>>; 3]>::any(), Laws::held);
+    Passed::all([counts, spans, lists, sets, maps])
+}
+
+#[test]
+fn a_count_shared_out_leaves_no_thing_over_and_no_share_more_than_it_needs() -> Result<ExitCode, Failed> {
+    let cases = Drawn::of((0..60_u8, 1..12_u8));
+    Passed::always(&cases, |(things, shares)| {
+        let [held, among] = [things, shares].map(|number| Count::of(0..number));
+        let below: Vec<Count> = held.below().collect();
+        let each = held.over(among);
+        Passed::all([
+            Passed::equal(&below, &(0..things).map(|number| Count::of(0..number)).collect::<Vec<Count>>()),
+            Passed::equal(&(Count::total(vec![each; usize::from(shares)]) >= held), &true),
+            Passed::equal(&each.below().all(|less| Count::total(vec![less; usize::from(shares)]) < held), &true),
+            Passed::equal(&held.over(Count::default()), &held),
+            Passed::equal(&held.to_string(), &things.to_string()),
+            Passed::equal(&things.to_string().parse::<Count>()?, &held),
+        ])
+    })
 }
 
 #[test]
@@ -30,10 +44,10 @@ fn a_limit_passes_each_level_and_judges_only_what_lies_beyond_it() -> Result<Exi
 
 #[test]
 fn a_measure_totals_a_sequence_as_joining_it_from_the_left_does() -> Result<ExitCode, Failed> {
-    let counts = Passed::always(&Drawn::<[usize; 3]>::any(), Totals::held);
+    let counts = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), |things| Totals::held(things.map(Count::of)));
     let lists = Passed::always(&Drawn::<[Vec<u8>; 3]>::any(), Totals::held);
     let sets = Passed::always(&Drawn::<[BTreeSet<u8>; 3]>::any(), Totals::held);
-    let maps = Passed::always(&Drawn::<[BTreeMap<u8, usize>; 3]>::any(), Totals::held);
+    let maps = Passed::always(&Drawn::<[BTreeMap<u8, Vec<u8>>; 3]>::any(), Totals::held);
     let chosen = Passed::always(&Drawn::<[Option<u8>; 3]>::any(), Totals::held);
     Passed::all([counts, lists, sets, maps, chosen])
 }

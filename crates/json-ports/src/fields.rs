@@ -3,11 +3,15 @@ use std::collections::BTreeMap;
 use serde::de::{Deserialize, Deserializer, IgnoredAny};
 use serde_json::value::RawValue;
 
-use crate::provenance::{Ours, Provenance};
+use crate::provenance::{Foreign, Ours, Provenance};
 use crate::{Decode, JsonFailure};
 
 impl Provenance for Fields {
     type Origin = Ours;
+}
+
+impl Provenance for Raw {
+    type Origin = Foreign;
 }
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]

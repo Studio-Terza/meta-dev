@@ -1,29 +1,12 @@
-mod ignored;
+use std::str::FromStr;
 
 use file_ports::{Location, Naming};
-use invariants::Ignoring;
-use newtype::{Checked, Guarded};
-use newtype_derive::{Arbitrary, CheckedDeserialize, Display, Newtype, Serialize};
+use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::blank::Blank;
-use ignored::Ignored;
 
-#[derive(
-    Newtype,
-    Arbitrary,
-    Column,
-    Display,
-    CheckedDeserialize,
-    Serialize,
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct SessionId(String);
 
@@ -32,15 +15,15 @@ impl SessionId {
 
     #[must_use]
     pub fn transcript(path: &Location) -> Option<SessionId> {
-        path.name(Naming::Extension).filter(|extension| *extension == SessionId::TRANSCRIPT)?;
-        SessionId::try_new(path.name(Naming::Stem)?.to_owned()).ignoring(Ignored::NotATranscript)
+        path.name(Naming::Extension).filter(|extension| *extension == Location::from(SessionId::TRANSCRIPT))?;
+        path.called(Naming::Stem)
     }
 }
 
-impl Checked for SessionId {
-    type Error = Blank;
+impl FromStr for SessionId {
+    type Err = Blank;
 
-    fn checked(text: &String) -> Result<&String, Blank> {
-        text.chars().next().map(|_first| text).ok_or(Blank)
+    fn from_str(text: &str) -> Result<SessionId, Blank> {
+        text.chars().next().map(|_first| SessionId(text.to_owned())).ok_or(Blank)
     }
 }

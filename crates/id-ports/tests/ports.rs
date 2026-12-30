@@ -1,17 +1,16 @@
-use grammar::Grammar;
+use grammar::{Listing, Spelt};
 use id_ports::Uid;
 use newtype::Newtype;
 
 #[test]
-fn a_user_id_reads_the_number_on_the_first_line_id_prints() {
-    assert_eq!(Uid::read("501\n"), Some(Uid::new(501)));
-    assert_eq!(Uid::read("0"), Some(Uid::new(0)));
-    assert_eq!(Uid::read("501\n502\n"), Some(Uid::new(501)));
+fn a_user_id_reads_the_number_id_prints_on_a_line_of_its_own() {
+    assert_eq!(Uid::listed("501\n"), Ok(vec![Uid::new(501)]));
+    assert_eq!(Uid::listed("0"), Ok(vec![Uid::new(0)]));
+    assert_eq!(Uid::listed(""), Ok(Vec::new()));
 }
 
 #[test]
-fn a_user_id_reads_nothing_from_an_empty_or_unnumbered_printing() {
-    assert_eq!(Uid::read(""), None);
-    assert_eq!(Uid::read("root\n"), None);
-    assert!(Uid::parsed("-1").is_err());
+fn a_user_id_reads_nothing_from_a_line_that_is_not_a_number_alone() {
+    assert_eq!(["", "root", "-1", "501 abc", "501\n"].map(Uid::spelled), [None; 5]);
+    assert!(Uid::listed("501 abc\n").is_err());
 }

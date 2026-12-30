@@ -1,9 +1,17 @@
 use std::marker::PhantomData;
 
-use newtype_derive::{Display, Newtype};
+use file_ports::Text;
+use newtype_derive::Display;
 
-#[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct OpName(&'static str);
+#[derive(Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct OpName(Text);
+
+impl OpName {
+    #[must_use]
+    pub fn of<Named: Op>() -> OpName {
+        OpName(Text::new(Named::NAME.to_owned()))
+    }
+}
 
 pub trait Op {
     const NAME: &'static str;

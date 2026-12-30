@@ -2,15 +2,17 @@ use std::convert::Infallible;
 use std::fmt;
 use std::time::TryFromFloatSecsError;
 
+use console_ports::Shown;
+use dispatch_ports::Call;
 use file_ports::Location;
 use github_ports::Unassignable;
 use json_ports::JsonFailure;
-use machine::{Exhausted, FileOf, Refusal, Unparsed};
+use machine::{Append, Exhausted, FileOf, Refusal, Unparsed, Write};
+use newtype::Count;
+use timer_ports::ExactSeconds;
 use toml_ports::TomlFailure;
 
-use crate::limits::Seconds;
-use crate::mutants::Count;
-use crate::named::{Filed, Program, Row, StageName};
+use crate::named::StageName;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -20,8 +22,12 @@ pub(crate) enum Failure {
     Usage,
     #[error("cannot read {}: {said}", .path.display())]
     Unreadable { path: Location, said: Refusal },
-    #[error("cannot write {path}: {said}")]
-    Unwritable { path: Filed, said: Refusal },
+    #[error("cannot write {}: {said}", .path.display())]
+    Unwritable { path: Location, said: Refusal },
+    #[error("cannot write {0}: {1}")]
+    Unwritten(Write, Refusal),
+    #[error("cannot write {0}: {1}")]
+    Unappended(Append, Refusal),
     #[error("cannot read the limits: {0}")]
     Limits(#[from] TomlFailure),
     #[error("the limits hold no stage named {0}")]
@@ -35,9 +41,9 @@ pub(crate) enum Failure {
     #[error("a limit is not a number of seconds: {0}")]
     Seconds(#[from] TryFromFloatSecsError),
     #[error("{0} does not hold a start time in seconds since 1970, before now")]
-    Unmarked(FileOf<Seconds>),
-    #[error("cannot start {program}: {said}")]
-    Unstarted { program: Program, said: Refusal },
+    Unmarked(FileOf<ExactSeconds>),
+    #[error("cannot start {0}: {1}")]
+    Unstarted(Box<Call>, Refusal),
     #[error("cannot read the mutants: {0}")]
     Mutants(#[from] JsonFailure),
     #[error("cannot read the planned shards: {0}")]
@@ -59,7 +65,7 @@ pub(crate) enum Failure {
     #[error("cannot write a step output: {0}")]
     Unassigned(Unassignable),
     #[error("a numstat row is not added, deleted and path separated by tabs: {0}")]
-    Numstat(Row),
+    Numstat(Shown),
     #[error(transparent)]
     Unanswered(#[from] Exhausted),
 }

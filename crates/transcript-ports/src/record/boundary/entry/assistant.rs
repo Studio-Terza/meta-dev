@@ -1,4 +1,8 @@
-use json_ports::{Json, JsonFailure, Lenient};
+use std::str::FromStr;
+
+use grammar::{Unread, Whole};
+use json_ports::{Json, JsonFailure, Lenient, Text};
+use logos::Logos;
 use newtype::Newtype;
 
 use super::classified::Classified;
@@ -34,27 +38,16 @@ enum Written {
 }
 
 #[derive(Debug, serde::Deserialize)]
-#[serde(from = "Using")]
+#[serde(from = "Call")]
 struct Used {
     stopped: Option<TaskId>,
     tool: Option<Tool>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(untagged)]
-enum Using {
-    Stopping(Stop),
-    Calling(Call),
-}
-
-#[derive(Debug, serde::Deserialize, strum::IntoStaticStr)]
-#[serde(tag = "name")]
-enum Stop {
-    TaskStop {
-        #[serde(default, deserialize_with = "Lenient::known")]
-        id: Option<ToolUseId>,
-        input: Stopping,
-    },
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug)]
+enum Stopper {
+    #[token("TaskStop")]
+    TaskStop,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -71,14 +64,11 @@ struct Call {
 struct Targeted {
     #[serde(alias = "file_path", alias = "path", alias = "pattern", alias = "url", alias = "query")]
     command: Option<Body>,
+    #[serde(default, deserialize_with = "Lenient::known")]
+    task_id: Option<TaskId>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-struct Stopping {
-    task_id: TaskId,
-}
-
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Answered {
     #[serde(rename = "isApiErrorMessage")]
     delivery: Option<Delivery>,
@@ -125,9 +115,10 @@ struct Answer {
 }
 
 impl Assistant {
-    pub fn read(line: &str) -> Result<Assistant, JsonFailure> {
-        let Answered { delivery, cwd, message } = Json::read(line)?;
-        Ok(Assistant { stamp: Json::read(line)?, delivery: delivery.unwrap_or_default(), place: cwd, message })
+    pub fn read(line: &Text) -> Result<Assistant, JsonFailure> {
+        let Answered { delivery, cwd, message } = line.decoded::<Json, _>()?;
+        let stamp = line.decoded::<Json, _>()?;
+        Ok(Assistant { stamp, delivery: delivery.unwrap_or_default(), place: cwd, message })
     }
 
     pub fn steps(&self) -> Vec<Step> {
@@ -153,20 +144,21 @@ impl Assistant {
     }
 }
 
-impl From<Using> for Used {
-    fn from(using: Using) -> Used {
-        match using {
-            Using::Stopping(stop) => {
-                let name = ToolName::new(<&str>::from(&stop).to_owned());
-                let Stop::TaskStop { id, input } = stop;
-                Used { stopped: Some(input.task_id), tool: id.map(|known| Tool::new(known, name, None)) }
-            }
-            Using::Calling(Call { id, name, input }) => {
-                let command = input.and_then(|targeted| targeted.command);
-                let tool = id.zip(name).map(|(known, called)| Tool::new(known, called, command));
-                Used { stopped: None, tool }
-            }
-        }
+impl FromStr for Stopper {
+    type Err = Unread;
+
+    fn from_str(name: &str) -> Result<Stopper, Unread> {
+        Whole::of(name).ok_or(Unread)
+    }
+}
+
+impl From<Call> for Used {
+    fn from(Call { id, name, input }: Call) -> Used {
+        let ending = name.as_ref().and_then(ToolName::read::<Stopper>);
+        let (command, task) = input.map_or((None, None), |targeted| (targeted.command, targeted.task_id));
+        let stopped = ending.and(task);
+        let target = command.filter(|_command| stopped.is_none());
+        Used { stopped, tool: id.zip(name).map(|(known, called)| Tool::new(known, called, target)) }
     }
 }
 

@@ -8,7 +8,7 @@ struct Side;
 #[serde(from = "bool")]
 struct Chain(Option<Side>);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Stamp {
     uuid: Uuid,
     #[serde(rename = "parentUuid")]
@@ -29,7 +29,7 @@ pub(crate) enum Rooted {
 #[derive(Debug)]
 struct Main(Stamp);
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub(crate) struct Passing {
     uuid: Option<Uuid>,
     #[serde(rename = "parentUuid")]

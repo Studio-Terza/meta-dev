@@ -1,14 +1,15 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::calls::Calls;
+use newtype::Count;
+
 use super::op::OpName;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Snapshot(BTreeMap<OpName, Calls>);
+pub struct Snapshot(BTreeMap<OpName, Count>);
 
 impl Snapshot {
-    pub(crate) fn of(calls: BTreeMap<OpName, Calls>) -> Snapshot {
+    pub(crate) fn of(calls: BTreeMap<OpName, Count>) -> Snapshot {
         Snapshot(calls)
     }
 }

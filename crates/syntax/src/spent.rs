@@ -8,45 +8,29 @@ use newtype::Newtype;
 use newtype_derive::{Newtype, Serialize};
 use pipeline::Measure;
 use timer_ports::{Elapsed, Wall};
-use variant_ports::Meaning;
 
-use crate::told::Told;
+use crate::lines::Lines;
 
 #[derive(
-    strum::IntoStaticStr,
-    strum::EnumMessage,
-    Ours,
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize,
+    strum::Display, Ours, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
-#[strum(serialize_all = "kebab-case")]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Stage {
-    #[strum(message = "the wall time of the whole run")]
+    #[strum(to_string = "the wall time of the whole run")]
     Run,
-    #[strum(message = "read the tree once and list its packages and crate roots")]
+    #[strum(to_string = "read the tree once and list its packages and crate roots")]
     Find,
-    #[strum(message = "parse each file once")]
+    #[strum(to_string = "parse each file once")]
     Parse,
-    #[strum(message = "walk each file's tree once through every lint and the test budget")]
+    #[strum(to_string = "walk each file's tree once through every lint and the test budget")]
     Visit,
-    #[strum(message = "state each file's facts from what the walk saw")]
+    #[strum(to_string = "state each file's facts from what the walk saw")]
     Claim,
-    #[strum(message = "join what every file claimed into one reading")]
+    #[strum(to_string = "join what every file claimed into one reading")]
     Gather,
-    #[strum(message = "judge the lints' joined facts")]
+    #[strum(to_string = "judge the lints' joined facts")]
     Reduce,
 }
-
-#[derive(Newtype, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Micros(u128);
 
 #[derive(Newtype, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Said(String);
@@ -54,7 +38,7 @@ pub(crate) struct Said(String);
 #[derive(Debug, serde::Serialize, Ours)]
 pub(crate) struct Timing {
     stage: Stage,
-    micros: Micros,
+    micros: Elapsed,
     said: Said,
 }
 
@@ -64,9 +48,8 @@ pipeline::measured! {
 }
 
 impl Timing {
-    fn of(stage: Stage, spent: Elapsed) -> Timing {
-        let said = Said::new(stage.meaning().to_owned());
-        Timing { stage, micros: Micros::new(spent.micros()), said }
+    fn of(stage: Stage, micros: Elapsed) -> Timing {
+        Timing { stage, micros, said: Said::new(stage.to_string()) }
     }
 }
 
@@ -79,14 +62,14 @@ impl Spent {
         made
     }
 
-    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Told> {
+    pub(crate) fn written(&self, out: &mut impl Write) -> io::Result<Lines> {
         let timings = self.0.iter().map(|(stage, spent)| Timing::of(*stage, *spent));
         let lines = timings
             .map(|timing| {
                 let shown = Json::Compact.written(&timing).map_err(io::Error::other)?;
-                writeln!(out, "{shown}").map(|()| Told::line())
+                writeln!(out, "{shown}").map(|()| Lines::ONE)
             })
-            .collect::<io::Result<Vec<Told>>>()?;
-        Ok(Told::total(lines))
+            .collect::<io::Result<Vec<Lines>>>()?;
+        Ok(Lines::total(lines))
     }
 }

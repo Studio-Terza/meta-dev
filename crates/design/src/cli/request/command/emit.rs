@@ -1,4 +1,4 @@
-use file_ports::{Location, Text};
+use file_ports::Location;
 use invariants::Ignoring;
 use machine::{
     Answerer, Commit, Driven, Edge, Exhausted, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written,
@@ -116,7 +116,7 @@ impl Locked {
         let written = (after != before).then(|| Toml::written(after)).transpose();
         match written {
             Ok(text) => {
-                let write = text.map(|toml| Write::new(self.file.clone(), Text::new(toml)));
+                let write = text.map(|toml| Write::new(self.file.clone(), toml));
                 Emitted::from(Rewrite { write, unlock: self.unlock, patched: Ok(Written) })
             }
             Err(failure) => self.failed(Failure::Unwritten(failure)),

@@ -4,8 +4,8 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use file_ports::Location;
-use json_derive::{Foreign, Shaped};
-use json_ports::{Decode, Json, JsonFailure, Listing, Shaped};
+use json_derive::Shaped;
+use json_ports::{Decode, Format, Json, JsonFailure, Listing, Shaped};
 use machine_derive::Request;
 use timer_ports::Timeout;
 use transcript_ports::SessionId;
@@ -52,7 +52,7 @@ pub struct Long<Item: Decode + Shaped> {
 #[request(
     program = "claude",
     words(
-        "-p", <&str>::from(opened), opened, "--model", model,
+        "-p", opened.opening, opened.session, "--model", model,
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
         "--append-system-prompt-file", brief.display(),
@@ -72,12 +72,18 @@ pub struct Session {
     directory: Location,
 }
 
-#[derive(strum::IntoStaticStr, Clone, Debug, PartialEq, Eq)]
-pub enum Opened {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Opened {
+    opening: Opening,
+    session: SessionId,
+}
+
+#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
+enum Opening {
     #[strum(serialize = "--session-id")]
-    Fresh(SessionId),
+    Fresh,
     #[strum(serialize = "--resume")]
-    Resumed(SessionId),
+    Resumed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
@@ -88,7 +94,7 @@ pub enum Model {
     Opus,
 }
 
-#[derive(Foreign, Shaped, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Shaped, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Listed<Item> {
     listed: Vec<Item>,
 }
@@ -105,7 +111,7 @@ pub enum Unreplied {
     Unlisted,
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Envelope<Item> {
     subtype: Subtype,
     #[serde(default)]
@@ -167,17 +173,20 @@ impl Session {
     }
 }
 
-impl fmt::Display for Opened {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Opened::Fresh(session) | Opened::Resumed(session) => write!(formatter, "{session}"),
-        }
+impl Opened {
+    #[must_use]
+    pub fn fresh(session: SessionId) -> Opened {
+        Opened { opening: Opening::Fresh, session }
+    }
+
+    #[must_use]
+    pub fn resumed(session: SessionId) -> Opened {
+        Opened { opening: Opening::Resumed, session }
     }
 }
 
 impl<Item: Decode> Listing for Listed<Item> {
     type Item = Item;
-
     type Unread = Unreplied;
 
     fn listed(printed: &str) -> Result<Vec<Item>, Unreplied> {

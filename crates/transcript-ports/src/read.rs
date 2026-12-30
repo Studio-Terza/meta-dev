@@ -1,19 +1,20 @@
 mod boundary;
 
-use store_ports::{Prepared, Statement};
+use file_ports::Size;
+use store_ports::{Prepared, Statement, Written};
 
 use crate::ended::EndedRow;
-use crate::{Authorship, Cursor, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
+use crate::{Authorship, Line, ReadTo, Record, SessionId, Step, Stop, Unrecognised};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     lines: Vec<Line>,
     steps: Vec<Step>,
-    cursor: Cursor,
+    cursor: Size,
 }
 
 impl Read {
-    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Cursor) -> Read {
+    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Size) -> Read {
         Read { lines, steps, cursor }
     }
 
@@ -42,7 +43,7 @@ impl Read {
     }
 
     #[must_use]
-    pub fn said(&self) -> Vec<Prepared<()>> {
+    pub fn said(&self) -> Vec<Prepared<Written>> {
         let messages = self.lines.iter().filter_map(|line| match line {
             Line::Said(record) => Some(record.prepared()),
             Line::Fed(_) | Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => None,
@@ -54,7 +55,7 @@ impl Read {
         messages.chain(ended).collect()
     }
 
-    pub(crate) fn stepped(&self, session: &SessionId) -> Vec<Prepared<()>> {
+    pub(crate) fn stepped(&self, session: &SessionId) -> Vec<Prepared<Written>> {
         Step::stored(&self.steps, session)
     }
 }

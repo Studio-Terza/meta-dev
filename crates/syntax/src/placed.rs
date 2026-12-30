@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use file_ports::Location;
+use file_ports::{Line, Location};
 use pipeline::Measure;
 use proc_macro2::Ident;
 use syn::spanned::Spanned;
@@ -12,13 +12,25 @@ use crate::tokens::Tokens;
 use crate::tree::Tree;
 
 #[derive(Debug)]
-pub(crate) struct Spans(Vec<RangeInclusive<usize>>);
+pub(crate) struct Spans(Vec<RangeInclusive<Line>>);
 
 #[derive(Debug)]
 struct Placing<'name> {
     name: &'name Named,
-    spans: Vec<RangeInclusive<usize>>,
+    spans: Vec<RangeInclusive<Line>>,
 }
+
+pub(crate) trait Lined: Spanned {
+    fn line(&self) -> Line {
+        Line::from(self.span().start().line)
+    }
+
+    fn last_line(&self) -> Line {
+        Line::from(self.span().end().line)
+    }
+}
+
+impl<Whole: Spanned> Lined for Whole {}
 
 impl Named {
     pub(crate) fn placed(&self, tree: &Tree, real: &Location) -> Spans {
@@ -33,16 +45,15 @@ impl Spans {
         self.0.first().map(|_span| self)
     }
 
-    pub(crate) fn over(&self, line: usize) -> Option<&Spans> {
+    pub(crate) fn over(&self, line: Line) -> Option<&Spans> {
         self.0.iter().find(|span| span.contains(&line)).map(|_span| self)
     }
 }
 
 impl Placing<'_> {
     fn spanned(&mut self, ident: Option<&Ident>, whole: &impl Spanned) {
-        let span = whole.span();
         let matched = ident.filter(|named| *self.name == **named);
-        self.spans.joining(Vec::from_iter(matched.map(|_| span.start().line..=span.end().line)));
+        self.spans.joining(Vec::from_iter(matched.map(|_| whole.line()..=whole.last_line())));
     }
 
     fn last(written: &Type) -> Option<&Ident> {

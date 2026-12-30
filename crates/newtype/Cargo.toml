@@ -12,6 +12,7 @@ bench = false
 
 [dependencies]
 invariants = { path = "../invariants" }
+pipeline = { path = "../pipeline" }
 variant-ports = { path = "../variant-ports" }
 
 [lints]

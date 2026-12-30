@@ -4,7 +4,7 @@ use std::ffi::OsStr;
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Location, Text};
 use json_derive::Ours;
-use json_ports::Json;
+use json_ports::{Format, Json};
 use machine::{
     Absent, Answered, Called, Driven, Edge, Ended, Enters, Exhausted, Keyed, Patch, Played, Read, Recordings, Refusal,
     State, Tape,
@@ -134,7 +134,7 @@ impl Said {
     const START: &'static str = "2026-12-12T00:00:00Z";
 
     fn at() -> Option<Wall> {
-        Wall::read(Said::START)
+        Said::START.parse::<Wall>().into_iter().next()
     }
 
     fn reading() -> Reading {
@@ -213,7 +213,7 @@ fn a_derived_keyed_collection_holds_each_state_under_its_key_and_lists_what_it_h
 fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
     let key = Named::new(String::from("a worker"));
     let opening = Opening::default().placed(key, Shut { turns: Turns::new(4) });
-    let written = Json::Compact.written(&opening).map_err(|unwritten| unwritten.to_string());
+    let written = Json::Compact.written(&opening).map(|text| text.to_string()).map_err(|refused| refused.to_string());
     let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
     assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
     assert_eq!(read, Ok(Ok(opening)));

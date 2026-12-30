@@ -1,14 +1,16 @@
 use std::convert::Infallible;
 use std::fmt;
 use std::num::NonZeroU32;
+use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::{Grammar, Whole};
+use grammar::Whole;
+use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
 use pipeline::{Stepping, Walk};
 
-use crate::{Blame, CommitSha};
+use crate::{Blame, CommitSha, Ignored};
 
 #[derive(Foreign, Clone, Debug, PartialEq, Eq)]
 pub struct Diff(Vec<Hunk>);
@@ -31,7 +33,7 @@ pub struct Range {
     lines: NonZeroU32,
 }
 
-#[derive(Logos, Clone, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
 #[logos(skip "\n")]
 enum Line {
     #[regex("--- a/[^\n]+", |line| line.slice().get(6..).map(Location::from), allow_greedy = true)]
@@ -44,10 +46,10 @@ enum Line {
     Other,
 }
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(skip(" [^\n]*", allow_greedy = true))]
 enum Ranged {
-    #[regex("[0-9]+", |count| Whole::spelled(count.slice()))]
+    #[regex("[0-9]+", |count| count.slice().parse::<NonZeroU32>().ignoring(Ignored::Unranged))]
     Count(NonZeroU32),
     #[token(",")]
     Comma,
@@ -55,7 +57,7 @@ enum Ranged {
 
 impl Range {
     fn based(range: &str) -> Option<Range> {
-        match Whole::tokens(range)?.as_slice() {
+        match Ranged::lexed(range)?.as_slice() {
             [Ranged::Count(from), Ranged::Comma, Ranged::Count(lines)] => Some(Range { from: *from, lines: *lines }),
             [Ranged::Count(from)] => Some(Range { from: *from, lines: NonZeroU32::MIN }),
             _unranged => None,
@@ -63,10 +65,10 @@ impl Range {
     }
 }
 
-impl Grammar for Diff {
-    type Unread = Infallible;
+impl FromStr for Diff {
+    type Err = Infallible;
 
-    fn parsed(printed: &str) -> Result<Diff, Infallible> {
+    fn from_str(printed: &str) -> Result<Diff, Infallible> {
         Ok(Diff(Walk::stepped(Reading::default(), Whole::known(printed)).hunks))
     }
 }

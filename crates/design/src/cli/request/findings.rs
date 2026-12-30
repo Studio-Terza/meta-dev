@@ -1,10 +1,11 @@
 use std::num::NonZeroU32;
+use std::str::FromStr;
 
 use grammar::Whole;
 use json_derive::Ours;
 use logos::Logos;
-use newtype::Checked;
-use newtype_derive::{CheckedDeserialize, Deserialize, Display, Newtype, Serialize};
+use newtype::Count;
+use newtype_derive::{Deserialize, Display, Parsed, Serialize};
 
 use super::cited::{Detail, MessageRef};
 
@@ -31,7 +32,7 @@ pub(crate) struct Finding {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     commit: Option<Commit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,7 +47,7 @@ struct Spelled {
     kind: Kind,
     at: Vec<Site>,
     #[serde(default)]
-    count: Option<Tally>,
+    count: Option<Count>,
     #[serde(default)]
     commit: Option<Commit>,
     #[serde(default)]
@@ -95,11 +96,10 @@ struct Spanned {
 #[error("a site's line range ends at or after it begins")]
 pub(crate) struct Unspanned;
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct WorkPath(String);
 
-#[derive(Logos, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 #[logos(subpattern step = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*")]
 enum Stepped {
     #[regex("(?&step)(/(?&step))*")]
@@ -113,19 +113,15 @@ enum Stepped {
 )]
 pub(crate) struct Unpathed;
 
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct LineNumber(NonZeroU32);
 
-#[derive(Newtype, CheckedDeserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Commit(String);
 
 #[derive(Debug, thiserror::Error)]
 #[error("a commit is forty hexadecimal digits")]
 pub(crate) struct Unhashed;
-
-#[derive(Newtype, Deserialize, Serialize, Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Tally(u32);
 
 impl TryFrom<Spelled> for Finding {
     type Error = Siteless;
@@ -147,11 +143,12 @@ impl TryFrom<Spanned> for Site {
     }
 }
 
-impl Checked for WorkPath {
-    type Error = Unpathed;
+impl FromStr for WorkPath {
+    type Err = Unpathed;
 
-    fn checked(text: &String) -> Result<&String, Unpathed> {
-        Whole::exactly(text).map(|[Stepped::Steps]| text).ok_or(Unpathed)
+    fn from_str(text: &str) -> Result<WorkPath, Unpathed> {
+        let pathed = Whole::of(text);
+        pathed.map(|Stepped::Steps| WorkPath(text.to_owned())).ok_or(Unpathed)
     }
 }
 
@@ -159,11 +156,11 @@ impl Commit {
     const DIGITS: usize = 40;
 }
 
-impl Checked for Commit {
-    type Error = Unhashed;
+impl FromStr for Commit {
+    type Err = Unhashed;
 
-    fn checked(text: &String) -> Result<&String, Unhashed> {
+    fn from_str(text: &str) -> Result<Commit, Unhashed> {
         let hexadecimal = text.chars().all(|letter| letter.is_ascii_hexdigit());
-        (hexadecimal && text.len() == Commit::DIGITS).then_some(text).ok_or(Unhashed)
+        (hexadecimal && text.len() == Commit::DIGITS).then(|| Commit(text.to_owned())).ok_or(Unhashed)
     }
 }

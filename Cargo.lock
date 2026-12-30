@@ -166,6 +166,7 @@ dependencies = [
  "machine",
  "machine-derive",
  "newtype",
+ "newtype-derive",
  "serde",
  "strum",
  "thiserror",
@@ -180,13 +181,16 @@ dependencies = [
  "file-ports",
  "grammar",
  "invariants",
+ "json-derive",
  "json-ports",
+ "logos",
  "newtype",
  "newtype-derive",
  "port-core",
  "port-derive",
  "proptest",
  "serde",
+ "strum",
  "timer-ports",
 ]
 
@@ -358,6 +362,8 @@ name = "digest-ports"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "json-ports",
+ "serde",
  "sha2",
 ]
 
@@ -580,6 +586,7 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "grammar",
+ "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -589,8 +596,6 @@ dependencies = [
  "newtype-derive",
  "pipeline",
  "serde",
- "store-derive",
- "store-ports",
  "thiserror",
  "timer-ports",
 ]
@@ -618,8 +623,8 @@ dependencies = [
  "json-derive",
  "json-ports",
  "newtype",
- "newtype-derive",
  "serde",
+ "tempfile",
  "test-failure",
 ]
 
@@ -629,6 +634,7 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "invariants",
+ "json-derive",
  "json-ports",
  "logos",
  "pipeline",
@@ -645,11 +651,14 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "file-ports",
+ "json-derive",
  "json-ports",
  "petgraph",
  "rustdoc-types",
+ "serde",
  "test-failure",
  "thiserror",
+ "toml-ports",
 ]
 
 [[package]]
@@ -725,7 +734,6 @@ dependencies = [
  "machine-derive",
  "newtype",
  "newtype-derive",
- "thiserror",
  "timer-ports",
 ]
 
@@ -781,7 +789,6 @@ dependencies = [
 name = "json-ports"
 version = "0.1.0"
 dependencies = [
- "invariants",
  "serde",
  "serde_json",
  "thiserror",
@@ -885,6 +892,7 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "invariants",
+ "json-derive",
  "json-ports",
  "newtype",
  "newtype-derive",
@@ -927,6 +935,7 @@ name = "newtype"
 version = "0.1.0"
 dependencies = [
  "invariants",
+ "pipeline",
  "variant-ports",
 ]
 
@@ -985,6 +994,8 @@ checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 name = "pipeline"
 version = "0.1.0"
 dependencies = [
+ "json-ports",
+ "serde",
  "test-failure",
 ]
 
@@ -1150,10 +1161,9 @@ dependencies = [
  "file-ports",
  "gh-ports",
  "git-ports",
+ "json-ports",
  "newtype",
- "newtype-derive",
  "proptest",
- "serde",
  "strum",
  "test-failure",
  "variant-ports",
@@ -1333,8 +1343,10 @@ version = "0.1.0"
 dependencies = [
  "expand",
  "file-ports",
+ "json-ports",
  "newtype",
  "newtype-derive",
+ "serde",
  "store-ports",
  "strum",
  "thiserror",
@@ -1352,11 +1364,11 @@ dependencies = [
  "pipeline",
  "port-core",
  "port-derive",
- "proptest",
  "serde",
  "store-derive",
  "strum",
  "thiserror",
+ "timer-ports",
 ]
 
 [[package]]
@@ -1451,7 +1463,6 @@ dependencies = [
  "golden-recorder",
  "json-ports",
  "newtype",
- "newtype-derive",
  "proptest",
  "toml-ports",
 ]
@@ -1546,6 +1557,7 @@ dependencies = [
 name = "toml-ports"
 version = "0.1.0"
 dependencies = [
+ "file-ports",
  "json-derive",
  "json-ports",
  "newtype",

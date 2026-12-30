@@ -1,8 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use newtype::{Checked, Guarded};
-use newtype_derive::{Arbitrary, Newtype};
+use newtype_derive::Arbitrary;
 use port_derive::Protocol;
 
 #[derive(Debug, thiserror::Error)]
@@ -15,11 +14,11 @@ pub enum Unassignable {
     Line,
 }
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked, strategy = "[A-Za-z_][A-Za-z0-9_-]{0,12}")]
 pub struct OutputName(String);
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Arbitrary, Clone, Debug, PartialEq, Eq)]
 #[newtype(checked, strategy = "[^\n]{0,24}")]
 pub struct OutputValue(String);
 
@@ -31,22 +30,28 @@ pub struct StepOutput {
     value: OutputValue,
 }
 
-impl Checked for OutputName {
-    type Error = Unassignable;
+impl FromStr for OutputName {
+    type Err = Unassignable;
 
-    fn checked(text: &String) -> Result<&String, Unassignable> {
+    fn from_str(text: &str) -> Result<OutputName, Unassignable> {
         let named = text.chars().enumerate().all(|(at, letter)| {
             letter.is_ascii_alphabetic() || letter == '_' || (at > 0 && (letter.is_ascii_digit() || letter == '-'))
         });
-        (named && !text.is_empty()).then_some(text).ok_or(Unassignable::Name)
+        (named && !text.is_empty()).then(|| OutputName(text.to_owned())).ok_or(Unassignable::Name)
     }
 }
 
-impl Checked for OutputValue {
-    type Error = Unassignable;
+impl FromStr for OutputValue {
+    type Err = Unassignable;
 
-    fn checked(text: &String) -> Result<&String, Unassignable> {
-        Some(text).filter(|value| !value.contains('\n')).ok_or(Unassignable::Value)
+    fn from_str(text: &str) -> Result<OutputValue, Unassignable> {
+        OutputValue::showing(&text)
+    }
+}
+
+impl OutputValue {
+    pub fn showing(value: &impl fmt::Display) -> Result<OutputValue, Unassignable> {
+        Some(value.to_string()).filter(|shown| !shown.contains('\n')).map(OutputValue).ok_or(Unassignable::Value)
     }
 }
 
@@ -67,7 +72,7 @@ impl FromStr for StepOutput {
             Some(['=', value @ .., '\n']) => Ok(value.iter().collect()),
             Some(_) | None => Err(Unassignable::Line),
         }?;
-        Ok(StepOutput { name: OutputName::try_new(name)?, value: OutputValue::try_new(value)? })
+        Ok(StepOutput { name: name.parse()?, value: value.parse()? })
     }
 }
 

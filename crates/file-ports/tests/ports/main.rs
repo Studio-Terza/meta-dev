@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Root, Size, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Line, Location, LockFailure, Naming, Renaming, Root, Size, Text,
 };
 use invariants::Ignoring;
 
@@ -75,7 +75,7 @@ impl Checks {
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
         let here = files.canonical(&at("here.txt"))?;
         Passed::all([
-            Passed::equal(&here.name(Naming::Whole), &Some("here.txt")),
+            Passed::equal(&here.name(Naming::Whole), &Some(Location::from("here.txt"))),
             Batches::on(files, &root.join("batch")),
         ])
     }
@@ -112,8 +112,6 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
     Passed::all([
         Passed::equal(&path.parent().map(|above| above.display().to_string()), &Some(String::from("/w/crates/ci/src"))),
         Passed::equal(&Location::from("/").parent(), &None),
-        Passed::equal(&path.to_str(), &Some("/w/crates/ci/src/mutants.rs")),
-        Passed::equal(path.to_string_lossy().as_ref(), "/w/crates/ci/src/mutants.rs"),
         Passed::equal(
             &parts,
             &vec![
@@ -159,12 +157,16 @@ fn a_root_places_what_is_below_it_and_says_where_a_path_lies_from_it() -> Result
 #[test]
 fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<ExitCode, Failed> {
     let path = Location::from(String::from("/w/crates/ci/src/mutants.rs"));
-    let named = |naming| path.name(naming).map(str::to_owned);
+    let named = |naming| path.name(naming).map(|name| name.display().to_string());
+    let [hidden, seen] = ["/w/.git", "/.w/crates"].map(Location::from);
     let renamed = |renaming| path.renamed(renaming).display().to_string();
     Passed::all([
         Passed::equal(&named(Naming::Whole), &Some(String::from("mutants.rs"))),
         Passed::equal(&named(Naming::Stem), &Some(String::from("mutants"))),
         Passed::equal(&named(Naming::Extension), &Some(String::from("rs"))),
+        Passed::equal(&path.called(Naming::Stem), &Some(Text::new(String::from("mutants")))),
+        Passed::equal(&path.called(Naming::Path), &Some(Text::new(String::from("/w/crates/ci/src/mutants.rs")))),
+        Passed::equal(&[hidden.hidden(), seen.hidden()], &[Some(&hidden), None]),
         Passed::equal(&renamed(Renaming::Extension("json")), &String::from("/w/crates/ci/src/mutants.json")),
         Passed::equal(&renamed(Renaming::AddedExtension("bak")), &String::from("/w/crates/ci/src/mutants.rs.bak")),
         Passed::equal(&renamed(Renaming::Suffix("-old")), &String::from("/w/crates/ci/src/mutants.rs-old")),
@@ -181,9 +183,16 @@ fn a_part_of_a_path_is_shown_as_the_path_spells_it() {
 }
 
 #[test]
-fn a_size_is_a_signed_number_when_one_can_hold_it() {
-    assert_eq!(i64::try_from(Size::new(7)), Ok(7));
-    assert!(i64::try_from(Size::new(u64::MAX)).is_err());
+fn a_size_shows_as_its_number_of_bytes() {
+    assert_eq!(Size::new(494).to_string(), "494");
+}
+
+#[test]
+fn a_line_shows_as_its_number_counted_from_one_after_the_text_before_it() {
+    assert_eq!(
+        ["", "one", "one\ntwo", "one\ntwo\n"].map(|before| Line::after(before).to_string()),
+        ["1", "1", "2", "3"]
+    );
 }
 
 #[test]
@@ -197,6 +206,7 @@ fn bytes_are_measured_cut_and_read_as_text_only_when_they_are_text() {
     assert_eq!(whole.to_string(), "one\ntw");
     assert_eq!(torn.to_string(), "\u{FFFD}\u{FFFD}one\ntw");
     assert_eq!(whole.text(), Ok(Text::new("one\ntw".to_owned())));
+    assert_eq!(torn.legible(), Text::new("\u{FFFD}\u{FFFD}one\ntw".to_owned()));
     assert!(torn.text().is_err());
 }
 

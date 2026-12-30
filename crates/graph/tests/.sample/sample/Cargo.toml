@@ -1,0 +1,5 @@
+[package]
+name = "sample"
+
+[package.metadata.port.owns]
+crates = ["sampled"]

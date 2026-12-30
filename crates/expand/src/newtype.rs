@@ -5,4 +5,4 @@ mod wrapped;
 
 pub use generated::Generating;
 pub use parsed::Parsed;
-pub use wrapped::{CheckedDeserializing, Constructors, Deserializing, Formatting, Serializing, Storing};
+pub use wrapped::{Constructors, Deserializing, Formatting, Serializing, Storing};

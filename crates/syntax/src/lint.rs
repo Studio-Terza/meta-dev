@@ -3,12 +3,13 @@ use std::sync::Arc;
 use pipeline::Measure;
 
 use crate::finding::Findings;
+use crate::headline::Headline;
 use crate::hooks::Hooks;
 use crate::source::Source;
 use crate::workspace::Package;
 
 pub(crate) trait Lint<'file>: Hooks + Sized {
-    const HEADLINE: &'static str;
+    const HEADLINE: Headline;
 
     fn new(source: &'file Source) -> Self;
 }
@@ -30,9 +31,9 @@ impl Fact for Findings {
 }
 
 macro_rules! style {
-    ($lint:ident, $headline:literal) => {
+    ($lint:ident) => {
         impl<'file> $crate::lint::Lint<'file> for $lint {
-            const HEADLINE: &'static str = $headline;
+            const HEADLINE: $crate::headline::Headline = $crate::headline::Headline::$lint;
 
             fn new(_: &'file $crate::source::Source) -> $lint {
                 $lint::default()
@@ -43,7 +44,7 @@ macro_rules! style {
             type Fact = $crate::finding::Findings;
 
             fn fact(self, source: &'file $crate::source::Source) -> $crate::finding::Findings {
-                source.findings($headline, self.found)
+                source.findings($crate::headline::Headline::$lint, self.found)
             }
         }
     };

@@ -1,13 +1,16 @@
 mod disk;
 mod root;
 
-use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::path::{self, Component, Path, PathBuf};
+use std::str::FromStr;
 
+use invariants::Ignoring;
 use json_ports::{Ours, Provenance};
 use pipeline::{Frontier, Walk, Walked};
+
+use crate::ignored::Ignored;
 
 pub use disk::Disk;
 pub use root::Root;
@@ -43,6 +46,7 @@ pub enum Naming {
     Whole,
     Stem,
     Extension,
+    Path,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +57,8 @@ pub enum Renaming<'part> {
 }
 
 impl Location {
+    const HIDDEN: u8 = b'.';
+
     pub fn new(path: impl Into<OsString>) -> Location {
         Location(PathBuf::from(path.into()))
     }
@@ -72,13 +78,25 @@ impl Location {
     }
 
     #[must_use]
-    pub fn name(&self, naming: Naming) -> Option<&str> {
+    pub fn name(&self, naming: Naming) -> Option<Location> {
         let named = match naming {
             Naming::Whole => self.0.file_name(),
             Naming::Stem => self.0.file_stem(),
             Naming::Extension => self.0.extension(),
+            Naming::Path => Some(self.0.as_os_str()),
         };
-        named.and_then(OsStr::to_str)
+        named.map(Location::new)
+    }
+
+    #[must_use]
+    pub fn called<Held: FromStr + Provenance>(&self, naming: Naming) -> Option<Held> {
+        self.name(naming)?.0.to_str()?.parse().ignoring(Ignored::Unnamed)
+    }
+
+    #[must_use]
+    pub fn hidden(&self) -> Option<&Location> {
+        let marked = |name: &&OsStr| name.as_encoded_bytes().first() == Some(&Location::HIDDEN);
+        self.0.file_name().filter(marked).map(|_name| self)
     }
 
     #[must_use]
@@ -123,16 +141,6 @@ impl Location {
     #[must_use]
     pub fn display(&self) -> path::Display<'_> {
         self.0.display()
-    }
-
-    #[must_use]
-    pub fn to_str(&self) -> Option<&str> {
-        self.0.to_str()
-    }
-
-    #[must_use]
-    pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        self.0.to_string_lossy()
     }
 }
 

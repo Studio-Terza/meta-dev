@@ -1,9 +1,11 @@
+use file_ports::Line;
 use pipeline::{Measure, Stepping, Walk};
 
 use crate::finding::{Findings, Found};
+use crate::headline::Headline;
 use crate::hooks::{Descent, Expanded, Hooks, Node};
 use crate::lint::{Lint, Telling};
-use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf};
+use crate::model::{Call, Expr, ExprKind, Macro, Path, Stream, Token, Use, UseLeaf, Word};
 use crate::source::{Place, Source};
 
 #[derive(Debug)]
@@ -24,20 +26,20 @@ pipeline::measured! {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Bound {
-    Command(String),
-    Process(String),
+    Command(Word),
+    Process(Word),
 }
 
 #[derive(Debug)]
 struct Spelled {
-    line: usize,
-    segments: Vec<String>,
+    line: Line,
+    segments: Vec<Word>,
 }
 
 #[derive(Debug, Default)]
 struct Run {
-    segments: Vec<String>,
-    line: Option<usize>,
+    segments: Vec<Word>,
+    line: Option<Line>,
     colons: usize,
     found: Vec<Spelled>,
 }
@@ -57,13 +59,13 @@ impl ProcessStarters<'_> {
         let [ExprKind::Macro(argument)] = arguments[..] else { return None };
         argument.path().single().filter(|invoked| *invoked == ProcessStarters::ENVIRONMENT)?;
         let tested = Some(source).filter(|held| held.place() == Place::Tests)?;
-        tested.building(&argument.text()?)
+        tested.building(&argument.text()?.to_string())
     }
 
     fn wire(&mut self, node: Expr<'_>) {
         let ExprKind::Call(call) = node.kind() else { return };
         let called = match call.func().kind() {
-            ExprKind::Path(function) => Some(Spelled { line: function.line(), segments: function.spelled() }),
+            ExprKind::Path(function) => Some(Spelled { line: function.line(), segments: function.words() }),
             _ => None,
         };
         let imports: Vec<Bound> = self.modules.iter().flat_map(|module| module.imports.clone()).collect();
@@ -107,8 +109,10 @@ impl Spelled {
 
 impl Bound {
     fn of_leaf(leaf: &UseLeaf<'_>) -> Option<Bound> {
-        let command = leaf.binding(ProcessStarters::PROCESS, ProcessStarters::COMMAND).map(Bound::Command);
-        command.or_else(|| leaf.binding(ProcessStarters::STD, ProcessStarters::PROCESS).map(Bound::Process))
+        let [std, process, command] =
+            [ProcessStarters::STD, ProcessStarters::PROCESS, ProcessStarters::COMMAND].map(Word::from);
+        let bound = leaf.binding(process.clone(), command).map(Bound::Command);
+        bound.or_else(|| leaf.binding(std, process).map(Bound::Process))
     }
 }
 
@@ -142,7 +146,7 @@ impl Stepping for Run {
                 let run = if joined { self } else { self.ended() };
                 Run {
                     line: run.line.or(Some(word.line())),
-                    segments: run.segments.into_iter().chain([word.text()]).collect(),
+                    segments: run.segments.into_iter().chain([word]).collect(),
                     colons: 0,
                     found: run.found,
                 }
@@ -173,7 +177,7 @@ impl Hooks for ProcessStarters<'_> {
     }
 
     fn path(&mut self, path: Path<'_>) -> Descent {
-        let spelled = Spelled { line: path.line(), segments: path.spelled() };
+        let spelled = Spelled { line: path.line(), segments: path.words() };
         self.noted(Module { imports: Vec::new(), spelled: vec![spelled] });
         Descent::Into
     }
@@ -190,7 +194,7 @@ impl Hooks for ProcessStarters<'_> {
 }
 
 impl<'file> Lint<'file> for ProcessStarters<'file> {
-    const HEADLINE: &'static str = "only ports start processes";
+    const HEADLINE: Headline = Headline::ProcessStarters;
 
     fn new(source: &'file Source) -> ProcessStarters<'file> {
         ProcessStarters { source, modules: vec![Module::default()], open: vec![0], wired: Vec::new() }

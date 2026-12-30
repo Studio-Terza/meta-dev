@@ -1,7 +1,6 @@
 use design_ports::{Agent, Versioned};
 use file_ports::{Location, Text};
 use gh_ports::CommitSha;
-use grammar::Grammar;
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -21,7 +20,7 @@ fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
 
 #[test]
 fn the_installed_head_is_the_commit_sha_design_version_printed_on_its_first_line() {
-    let read = |printed: &str| Versioned::parsed(printed).map_err(|unversioned| unversioned.to_string());
+    let read = |printed: &str| printed.parse::<Versioned>().map_err(|unversioned| unversioned.to_string());
     let head = HEAD.parse::<CommitSha>().map(Versioned::from).map_err(|unhexed| unhexed.to_string());
     assert_eq!(read(&format!("{HEAD}\n")), head);
     assert_eq!(read(&format!("{HEAD}\nand more\n")), head);

@@ -3,6 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 
 use file_ports::Location;
+use grammar::shell::{Assigned, Assignments};
 use newtype::Newtype;
 
 use crate::Heard;
@@ -19,6 +20,14 @@ pub struct Variables {
     input: Vec<u8>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "UPPERCASE")]
+pub enum Known {
+    Home,
+    Pwd,
+    Path,
+}
+
 impl Variables {
     #[must_use]
     pub fn hearing(self, input: String) -> Variables {
@@ -26,13 +35,15 @@ impl Variables {
     }
 
     #[must_use]
-    pub fn spelled(&self, name: &str) -> Option<String> {
-        self.named.get(OsStr::new(name))?.to_str().map(str::to_owned)
+    pub fn located(&self, known: Known) -> Option<Location> {
+        self.named.get(OsStr::new(&known.to_string())).map(Location::new)
     }
+}
 
-    #[must_use]
-    pub fn located(&self, name: &str) -> Option<Location> {
-        self.named.get(OsStr::new(name)).map(Location::new)
+impl From<&Variables> for Assignments {
+    fn from(variables: &Variables) -> Assignments {
+        let spelled = variables.named.iter().filter_map(|(name, value)| name.to_str().zip(value.to_str()));
+        spelled.map(|(name, value)| Assigned::new(name.to_owned(), value.to_owned())).collect()
     }
 }
 
