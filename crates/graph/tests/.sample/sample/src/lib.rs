@@ -464,3 +464,13 @@ impl<Any> Vouched for Option<Any> {}
 impl Leant for Parsed {}
 impl Leant for u32 {}
 impl Unasked for u64 {}
+impl Choice {
+    pub fn paired(_: &str) -> Pair<Duration> {
+        loop {}
+    }
+}
+impl<Any: AsRef<str>> PartialEq<Any> for Unparsed {
+    fn eq(&self, _: &Any) -> bool {
+        loop {}
+    }
+}

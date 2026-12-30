@@ -117,7 +117,8 @@ impl Asked {
 
 impl fmt::Display for Posed<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let json = Json::Compact.written(&self.history).ignoring(Ignored::Unencoded).unwrap_or_default();
+        let written = Json::Compact.written(&self.history).ignoring(Ignored::Unencoded);
+        let json = written.map_or_default(|text| text.to_string());
         write!(formatter, "{}\n\n{}\n\n{json}", self.asked, Asked::SELECTING)
     }
 }

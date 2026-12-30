@@ -5,7 +5,7 @@ use std::str::FromStr;
 use crate::provenance::{Foreign, Provenance};
 use crate::{Decode, Format, Grammar};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Text(String);
 
 impl Text {

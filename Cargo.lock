@@ -624,6 +624,7 @@ dependencies = [
  "json-ports",
  "newtype",
  "serde",
+ "tempfile",
  "test-failure",
 ]
 

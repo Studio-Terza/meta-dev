@@ -155,7 +155,8 @@ enum Task {
 
 impl Task {
     fn said(self, listed: &impl Encode) -> Shown {
-        let json = Json::Compact.written(listed).ignoring(Ignored::Unencoded).unwrap_or_default();
+        let written = Json::Compact.written(listed).ignoring(Ignored::Unencoded);
+        let json = written.map_or_default(|text| text.to_string());
         Shown::said(format!("{self}\n\n{json}"))
     }
 }

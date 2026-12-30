@@ -53,7 +53,7 @@ impl Shown {
     fn by_line(text: &str) -> String {
         let Ok(lines) = Text::lined(text);
         let shown = lines.into_iter().map(|line| {
-            let read = Read::complete(&Bytes::from(&format!("{line}\n")), Size::default());
+            let read = Read::complete(&Bytes::from(&format!("{line}\n")), Size::new(0));
             format!("{read:?}\n")
         });
         shown.collect()
@@ -292,7 +292,7 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
     let unsaid = fed(1, "before anything was said");
     let first = [lead(2, "first"), fed(3, "o1 said so"), fed(4, "blocked")].concat();
     let text = [unsaid, first, lead(5, "second"), fed(6, "o2 said so")].concat();
-    let stops = Read::complete(&Bytes::from(&text), Size::default()).stops();
+    let stops = Read::complete(&Bytes::from(&text), Size::new(0)).stops();
     let blocked = stops.iter().cloned().filter_map(|stop| stop.fed_with("blocked")).count();
     let owner = "o1".parse::<Uuid>()?;
     let naming: Vec<bool> = stops.iter().map(|stop| stop.naming(&owner).is_some()).collect();
@@ -328,7 +328,7 @@ fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_displ
             "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
         );
         let shown = |text: String| -> Vec<String> {
-            let read = Read::complete(&Bytes::from(&text), Size::default());
+            let read = Read::complete(&Bytes::from(&text), Size::new(0));
             read.unrecognised().map(|unread| format!("{unread} {unread:?}")).collect()
         };
         let named = |tag: &str| {

@@ -4,6 +4,7 @@ use std::num::ParseIntError;
 use std::process::ExitCode;
 use std::str::FromStr;
 
+use file_ports::Location;
 use grammar::Spelt;
 use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Unreadable};
 use json_derive::Foreign;
@@ -88,6 +89,23 @@ impl Lexed<'_> {
 fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuses_it() {
     assert_eq!(Numbered::spelled("7"), Some(Numbered(7)));
     assert_eq!(Numbered::spelled("300"), None);
+}
+
+#[test]
+fn the_first_line_of_a_text_is_read_without_reading_the_lines_after_it() {
+    assert_eq!(Numbered::first("7\n300\n"), Some(Ok(Numbered(7))));
+    assert_eq!(Numbered::first("300\n7\n").map(|read| read.is_err()), Some(true));
+    assert_eq!(Numbered::first(""), None);
+}
+
+#[test]
+fn a_step_leads_to_a_place_only_once_every_variable_in_it_is_known() -> Result<ExitCode, Failed> {
+    let known = Assignments::from_iter([Assigned::new("R".to_owned(), "/w".to_owned())]);
+    let Directory::Changed(steps) = Directory::after("cd $R/ci; cd $N", Reach::Plain)? else {
+        return Err("two steps lead to a directory".into());
+    };
+    let places: Vec<Option<Location>> = steps.iter().map(|step| step.resolved(&known)).collect();
+    Passed::equal(&places, &vec![Some(Location::from("/w/ci")), None])
 }
 
 #[test]

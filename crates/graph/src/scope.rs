@@ -13,8 +13,6 @@ enum Reading {
     Taken,
     Given,
     Whole,
-    Spelled,
-    Vouched,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,8 +96,8 @@ impl<'doc> Scope<'doc> {
         match (self.own, self.reading) {
             (Own::Nobody, _) => BTreeSet::new(),
             (Own::Item(id), _) => self.path(id).into_iter().collect(),
-            (Own::Written(said), Reading::Taken | Reading::Given | Reading::Spelled) => self.names(said),
-            (Own::Written(said), Reading::Whole | Reading::Vouched) => self.owners(said),
+            (Own::Written(said), Reading::Taken | Reading::Given) => self.names(said),
+            (Own::Written(said), Reading::Whole) => self.owners(said),
         }
     }
 
@@ -115,14 +113,12 @@ impl<'doc> Scope<'doc> {
             Type::Generic(name) => match self.reading {
                 Reading::Taken | Reading::Given => self.bounded(Standin(name)),
                 Reading::Whole => BTreeSet::from([Named::Path(slice::from_ref(name))]),
-                Reading::Spelled => BTreeSet::new(),
-                Reading::Vouched => self.vouching(Standin(name)),
             },
             Type::FunctionPointer(pointer) => match self.reading {
-                Reading::Taken | Reading::Given | Reading::Spelled => {
+                Reading::Taken | Reading::Given => {
                     self.every(pointer.sig.inputs.iter().map(|(_, taken)| taken).chain(&pointer.sig.output))
                 }
-                Reading::Whole | Reading::Vouched => BTreeSet::new(),
+                Reading::Whole => BTreeSet::new(),
             },
             Type::Tuple(each) if each.is_empty() => BTreeSet::from([Named::Unit]),
             Type::Tuple(each) => self.every(each),
@@ -133,7 +129,7 @@ impl<'doc> Scope<'doc> {
             | Type::BorrowedRef { type_: inner, .. } => self.names(inner),
             Type::ImplTrait(bounds) => match self.reading {
                 Reading::Taken => self.standing(bounds),
-                Reading::Given | Reading::Whole | Reading::Spelled | Reading::Vouched => self.bounds(bounds),
+                Reading::Given | Reading::Whole => self.bounds(bounds),
             },
             Type::QualifiedPath { name, self_type, .. } => self.associated(Standin(name), self_type),
             Type::Primitive(name) => BTreeSet::from([Named::Path(slice::from_ref(name))]),
@@ -227,7 +223,7 @@ impl<'doc> Scope<'doc> {
             Some((None, bounds)) => self.opened(name).map_or_default(|within| within.standing(bounds)),
             None => match self.reading {
                 Reading::Taken | Reading::Given => self.names(of),
-                Reading::Whole | Reading::Spelled | Reading::Vouched => BTreeSet::new(),
+                Reading::Whole => BTreeSet::new(),
             },
         }
     }
@@ -236,9 +232,9 @@ impl<'doc> Scope<'doc> {
         let named = self.path(path.id);
         let inside = self.arguments(path.args.as_deref());
         match (self.reading, self.home(path.id)) {
-            (Reading::Whole | Reading::Vouched, Home::Foreign) if !inside.is_empty() => inside,
-            (Reading::Whole | Reading::Vouched, _) => named.into_iter().collect(),
-            (Reading::Taken | Reading::Given | Reading::Spelled, _) => named.into_iter().chain(inside).collect(),
+            (Reading::Whole, Home::Foreign) if !inside.is_empty() => inside,
+            (Reading::Whole, _) => named.into_iter().collect(),
+            (Reading::Taken | Reading::Given, _) => named.into_iter().chain(inside).collect(),
         }
     }
 
@@ -309,22 +305,16 @@ impl<'doc> Scope<'doc> {
             Some((first, _)) if first == Scope::RECEIVER => owners.clone(),
             _ => Scope { reading: Reading::Taken, ..here.clone() }.every(inputs()),
         };
-        let raws = here.raws(function, owners);
-        let whole = Scope { reading: Reading::Whole, ..here };
+        let whole = Scope { reading: Reading::Whole, ..here.clone() };
+        let raws = here.raws(&whole, function, owners);
         let (taken, given) = (whole.every(inputs()), whole.every(&function.sig.output));
         Some(Signature { name, owners: owners.clone(), from, output, taken, given, raws, at: Scope::place(item) })
     }
 
-    fn raws(&self, function: &'doc Function, owners: &BTreeSet<Named<'doc>>) -> Raws<'doc> {
-        let spelled = Scope { reading: Reading::Spelled, ..self.clone() };
-        let vouched = Scope { reading: Reading::Vouched, ..self.clone() };
+    fn raws(&self, whole: &Scope<'doc>, function: &'doc Function, owners: &BTreeSet<Named<'doc>>) -> Raws<'doc> {
         let inputs = || function.sig.inputs.iter().map(|(_, taken)| taken);
-        let stated: Vec<&'doc GenericBound> = Scope::bounding(&function.generics).collect();
-        let asked = inputs().flat_map(|said| match said {
-            Type::ImplTrait(bounds) => bounds.as_slice(),
-            _ => &[],
-        });
-        let called = Scope::traits(stated.iter().copied().chain(asked)).flat_map(|path| match path.args.as_deref() {
+        let stated = function.generics.params.iter().flat_map(|param| self.limits(Standin(&param.name))).flatten();
+        let called = Scope::traits(stated).flat_map(|path| match path.args.as_deref() {
             Some(GenericArgs::Parenthesized { inputs: told, .. }) => told.as_slice(),
             _ => &[],
         });
@@ -332,37 +322,31 @@ impl<'doc> Scope<'doc> {
             Type::FunctionPointer(pointer) => Some(pointer.sig.inputs.iter().map(|(_, told)| told)),
             _ => None,
         });
+        let unbound = Scope { generics: Vec::new(), ..self.clone() };
         let own = match self.own {
-            Own::Written(said) => spelled.names(said),
+            Own::Written(said) => unbound.names(said),
             Own::Nobody | Own::Item(_) => BTreeSet::new(),
         };
-        let chosen = self.worn.map(|path| &spelled.arguments(path.args.as_deref()) | &own);
+        let chosen: Option<BTreeSet<Named<'doc>>> =
+            self.worn.map(|path| unbound.arguments(path.args.as_deref()).into_iter().chain(own).collect());
         let judged = |named: BTreeSet<Named<'doc>>| {
             let raw = named.into_iter().filter(|name| name.raw().is_some());
             raw.filter(|name| chosen.as_ref().is_none_or(|ours| ours.contains(name))).collect()
         };
-        let bounded = Scope::traits(stated.iter().copied()).flat_map(|path| spelled.pathed(path));
-        let given = vouched.every(function.sig.output.iter().map(|said| self.fulfilled(said)));
+        let held = whole.every(function.sig.output.iter().map(|said| self.fulfilled(said)));
+        let vouched = held.into_iter().flat_map(|name| match name {
+            Named::Path([standin]) => self.vouching(Standin(standin)),
+            Named::Path(_) | Named::Unit => BTreeSet::from([name]),
+        });
+        let given: BTreeSet<Named<'doc>> = vouched.collect();
         let received = function.sig.inputs.first().is_some_and(|(first, _)| first == Scope::RECEIVER);
         Raws {
             charter: self.documented.charter,
             worn: self.worn.and_then(|path| self.path(path.id)),
-            taken: judged(spelled.every(inputs()).into_iter().chain(bounded).collect()),
-            out: judged(spelled.every(function.sig.output.iter().chain(called).chain(pointed.flatten()))),
+            taken: judged(self.every(inputs())),
+            out: judged(self.every(function.sig.output.iter().chain(called).chain(pointed.flatten()))),
             made: if received { &given & owners } else { given },
         }
-    }
-
-    fn bounding(generics: &'doc Generics) -> impl Iterator<Item = &'doc GenericBound> {
-        let inline = generics.params.iter().filter_map(|param| match &param.kind {
-            GenericParamDefKind::Type { bounds, is_synthetic: false, .. } => Some(bounds),
-            _ => None,
-        });
-        let wheres = generics.where_predicates.iter().filter_map(|held| match held {
-            WherePredicate::BoundPredicate { bounds, .. } => Some(bounds),
-            _ => None,
-        });
-        inline.chain(wheres).flatten()
     }
 
     fn fulfilled(&self, said: &'doc Type) -> &'doc Type {

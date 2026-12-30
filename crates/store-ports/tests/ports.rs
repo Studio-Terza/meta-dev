@@ -4,7 +4,7 @@ use std::num::NonZeroU32;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 
-use file_ports::{Absent, Files, Location, LockFailure};
+use file_ports::{Absent, Files, Location, LockFailure, Size};
 use newtype::{Count, Newtype};
 use newtype_derive::{Deserialize, Newtype, Parsed, Serialize};
 use store_derive::{Column, Spelled};
@@ -12,6 +12,7 @@ use store_ports::{
     Argument, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Integral, Prepared, Sql,
     StoreFailure, StoreLock, Textual, Value, Values, Write, Written,
 };
+use timer_ports::Milliseconds;
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
 const INSERT: &str = "INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
@@ -286,6 +287,18 @@ fn a_column_that_may_be_null_reads_the_number_it_holds_or_nothing() {
         held.map_err(|unread| unread.to_string())
     };
     assert_eq!([Value::Integer(7), Value::Null].map(read), [Ok(Some(Spare(Tally::new(7)))), Ok(None)]);
+}
+
+#[test]
+fn a_count_a_size_and_a_time_read_back_as_the_ones_that_were_stored() {
+    let checked = || -> Result<(), ColumnFailure> {
+        let stored = |integer: i64| Values::from(vec![Value::Integer(integer)]).possible();
+        assert_eq!(Option::<Count>::from_raw(stored(2)?)?, Some(Count::of(["one", "two"])));
+        assert_eq!(Option::<Size>::from_raw(stored(494)?)?, Some(Size::new(494)));
+        assert_eq!(Option::<Milliseconds>::from_raw(stored(1500)?)?.argument()?, Argument::Integer(1500));
+        Ok(())
+    };
+    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
 #[derive(Debug)]

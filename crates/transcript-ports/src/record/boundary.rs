@@ -41,8 +41,8 @@ impl FromStr for Parsed {
     type Err = Infallible;
 
     fn from_str(complete: &str) -> Result<Parsed, Infallible> {
-        let lines = Text::lined(complete)?;
-        Ok(lines.iter().filter(|line| **line != Text::default()).map(Line::read).collect())
+        let (lines, blank) = (Text::lined(complete)?, Text::new(String::new()));
+        Ok(lines.iter().filter(|line| **line != blank).map(Line::read).collect())
     }
 }
 

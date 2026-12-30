@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
-    Absent, Bytes, Disk, FileFailure, Files, Kind, Location, LockFailure, Naming, Renaming, Root, Size, Text,
+    Absent, Bytes, Disk, FileFailure, Files, Kind, Line, Location, LockFailure, Naming, Renaming, Root, Size, Text,
 };
 use invariants::Ignoring;
 
@@ -185,6 +185,14 @@ fn a_part_of_a_path_is_shown_as_the_path_spells_it() {
 #[test]
 fn a_size_shows_as_its_number_of_bytes() {
     assert_eq!(Size::new(494).to_string(), "494");
+}
+
+#[test]
+fn a_line_shows_as_its_number_counted_from_one_after_the_text_before_it() {
+    assert_eq!(
+        ["", "one", "one\ntwo", "one\ntwo\n"].map(|before| Line::after(before).to_string()),
+        ["1", "1", "2", "3"]
+    );
 }
 
 #[test]

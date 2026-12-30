@@ -25,6 +25,7 @@ newtype = { path = "../newtype" }
 serde.workspace = true
 
 [dev-dependencies]
+tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

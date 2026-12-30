@@ -8,7 +8,7 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 $ graph tests/.sample
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -67,7 +67,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Acted
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -127,7 +127,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Applied
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -186,7 +186,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Fed
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -246,7 +246,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Handed
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -306,7 +306,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Hub
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -394,7 +394,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Kin
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -455,7 +455,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Lent
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -519,7 +519,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Listed
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -578,7 +578,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Make
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -638,7 +638,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Pair
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -701,7 +701,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Poured
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -761,7 +761,7 @@ tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
 $ graph tests/.sample Sub
 Some(1)
-types 37 traits 21 signatures 100 has 33 joined pairs 59
+types 37 traits 21 signatures 102 has 34 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub

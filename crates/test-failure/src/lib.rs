@@ -334,13 +334,11 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 }
 
 impl Trials {
-    const FRESH: u32 = 64;
-
     fn runner(self) -> TestRunner {
         let config = Config::default();
         TestRunner::new(match self {
             Trials::Seeded => Config { rng_seed: RngSeed::Fixed(0), max_local_rejects: config.cases, ..config },
-            Trials::Fresh => Config { cases: Trials::FRESH, ..config },
+            Trials::Fresh => config,
         })
     }
 }

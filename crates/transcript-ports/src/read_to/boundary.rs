@@ -57,7 +57,7 @@ impl From<ReadTo> for Reached {
 
 impl From<SessionId> for ReadTo {
     fn from(session: SessionId) -> ReadTo {
-        ReadTo { session, read_to: Size::default() }
+        ReadTo { session, read_to: Size::new(0) }
     }
 }
 

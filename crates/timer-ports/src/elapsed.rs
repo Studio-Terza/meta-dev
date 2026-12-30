@@ -6,7 +6,7 @@ use chrono::{DateTime, OutOfRangeError, TimeDelta};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::{Format, Json, JsonFailure, Ours, Provenance};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 
 use crate::ignored::Ignored;
 use crate::{Timeout, Wall};
@@ -34,7 +34,7 @@ impl Provenance for Milliseconds {
 
 impl Serialize for Milliseconds {
     fn serialize<Written: Serializer>(&self, written: Written) -> Result<Written::Ok, Written::Error> {
-        self.0.as_millis().serialize(written)
+        u64::try_from(self.0.as_millis()).map_err(ser::Error::custom)?.serialize(written)
     }
 }
 

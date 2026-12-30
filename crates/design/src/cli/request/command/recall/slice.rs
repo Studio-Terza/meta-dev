@@ -10,7 +10,7 @@ impl Log {
     const OFFSET: usize = 1;
 
     pub fn read(log: &Text) -> Log {
-        Log(Read::complete(&Bytes::from(log), Size::default()))
+        Log(Read::complete(&Bytes::from(log), Size::new(0)))
     }
 
     pub fn held_out(self, after: &Instant) -> Vec<Stop> {
