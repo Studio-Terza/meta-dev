@@ -648,8 +648,10 @@ dependencies = [
  "json-ports",
  "petgraph",
  "rustdoc-types",
+ "serde",
  "test-failure",
  "thiserror",
+ "toml-ports",
 ]
 
 [[package]]

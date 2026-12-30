@@ -363,3 +363,84 @@ impl Listed {
         loop {}
     }
 }
+
+pub struct Parsed;
+pub struct Unparsed;
+pub trait Parsing: Sized {
+    fn parsing(_: &str) -> Result<Self, Unparsed>;
+}
+impl Parsing for Parsed {
+    fn parsing(_: &str) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl core::str::FromStr for Parsed {
+    type Err = Unparsed;
+    fn from_str(_: &str) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl From<u32> for Parsed {
+    fn from(_: u32) -> Parsed {
+        loop {}
+    }
+}
+impl TryFrom<u8> for Parsed {
+    type Error = Unparsed;
+    fn try_from(_: u8) -> Result<Parsed, Unparsed> {
+        loop {}
+    }
+}
+impl From<Parsed> for u64 {
+    fn from(_: Parsed) -> u64 {
+        loop {}
+    }
+}
+impl AsRef<str> for Parsed {
+    fn as_ref(&self) -> &str {
+        loop {}
+    }
+}
+impl PartialEq<str> for Parsed {
+    fn eq(&self, _: &str) -> bool {
+        loop {}
+    }
+}
+impl Parsed {
+    pub fn keyed(&self, _: &str) -> Option<&Parsed> {
+        loop {}
+    }
+    pub fn other(&self, _: &str) -> Unparsed {
+        loop {}
+    }
+    pub fn several(_: &str) -> [Unparsed; 2] {
+        loop {}
+    }
+    pub fn unmade(_: &str) {
+        loop {}
+    }
+    pub fn failed(_: &str) -> Result<Ordering, Unparsed> {
+        loop {}
+    }
+    pub fn generic<Any>(_: &str) -> Any {
+        loop {}
+    }
+    pub fn emptied(&self) -> Result<(), Unparsed> {
+        loop {}
+    }
+    pub fn told(_: impl Fn(&str) -> Hub) -> Parsed {
+        loop {}
+    }
+    pub fn pointed(_: fn(u16) -> Hub) -> Parsed {
+        loop {}
+    }
+    pub fn asked<Told: Fn(char) -> Hub>(_: Told) -> Parsed {
+        loop {}
+    }
+    pub fn answered(_: impl Fn(Hub) -> bool) -> Parsed {
+        loop {}
+    }
+    pub fn never(&self) -> ! {
+        loop {}
+    }
+}
