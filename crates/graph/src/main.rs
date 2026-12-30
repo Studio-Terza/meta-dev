@@ -25,7 +25,8 @@ impl Failure {
         let graph = Graph::of(&docs);
         let getters = graph.getters().iter().map(ToString::to_string).collect::<Vec<String>>();
         let bared = graph.bared().iter().map(ToString::to_string).collect::<Vec<String>>();
-        let refused = [getters, bared].concat().concat();
+        let circled = graph.circled().iter().map(ToString::to_string).collect::<Vec<String>>();
+        let refused = [getters, bared, circled].concat().concat();
         let judged = if refused.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(refused) };
         Ok(judged.showing(graph.shown(arguments.get(1))))
     }

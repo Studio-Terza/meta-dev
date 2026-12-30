@@ -1,9 +1,10 @@
 mod charter;
+mod circled;
 mod raw;
 mod scope;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
+use std::{fmt, slice};
 
 use console_ports::{Argument, Shown};
 use petgraph::algo::tarjan_scc;
@@ -11,6 +12,7 @@ use petgraph::graphmap::DiGraphMap;
 use rustdoc_types::{Crate, Enum, Item, ItemEnum, ItemKind, Struct};
 
 pub use charter::Undocumented;
+pub use circled::Circled;
 pub use raw::Bared;
 use scope::Scope;
 
@@ -24,12 +26,15 @@ pub struct Documented {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Charter {
     Port,
+    Feature,
     Plain,
 }
 
 #[derive(Debug)]
 pub struct Graph<'doc> {
+    features: BTreeSet<Named<'doc>>,
     nodes: BTreeMap<Named<'doc>, ItemKind>,
+    arrows: DiGraphMap<Named<'doc>, &'doc str>,
     signatures: Vec<Signature<'doc>>,
     has: BTreeSet<[Named<'doc>; 2]>,
     holds: BTreeSet<[Named<'doc>; 2]>,
@@ -89,6 +94,17 @@ struct Stated<'doc> {
     borne: Vec<Borne<'doc>>,
 }
 
+struct Spelled<'graph>(&'graph BTreeSet<Named<'graph>>);
+
+impl Named<'_> {
+    fn home(self) -> Self {
+        match self {
+            Named::Path([home, ..]) => Named::Path(slice::from_ref(home)),
+            Named::Path([]) | Named::Unit => self,
+        }
+    }
+}
+
 impl Named<'_> {
     const LENT: [&'static [&'static str]; 2] = [
         &["alloc::string::String", "str"],
@@ -134,7 +150,15 @@ impl<'doc> Graph<'doc> {
         let (written, borne): (Vec<_>, Vec<_>) = stated.into_iter().map(|each| (each.signatures, each.borne)).unzip();
         let mut signatures: Vec<Signature<'_>> = written.into_iter().flatten().collect();
         signatures.sort_unstable();
-        Graph { nodes, signatures, has, holds, borne: borne.into_iter().flatten().collect() }
+        let chartered = docs.iter().filter(|each| each.charter == Charter::Feature);
+        let roots = chartered.filter_map(|each| each.doc.index.get(&each.doc.root)?.name.as_ref());
+        let features = roots.map(|root| Named::Path(slice::from_ref(root))).collect();
+        let joined = signatures.iter().flat_map(|by| {
+            let pairs = by.from.iter().flat_map(|from| by.output.iter().map(move |output| (*from, *output)));
+            pairs.filter(|(from, output)| from != output).map(|(from, output)| (from, output, by.name))
+        });
+        let arrows = joined.filter(|(a, b, _)| nodes.contains_key(a) && nodes.contains_key(b)).collect();
+        Graph { features, nodes, arrows, signatures, has, holds, borne: borne.into_iter().flatten().collect() }
     }
 
     #[must_use]
@@ -154,15 +178,10 @@ impl<'doc> Graph<'doc> {
     #[must_use]
     pub fn shown(&self, who: Option<&Argument>) -> Shown {
         let sought = who.map(Argument::to_string);
-        let joined = self.signatures.iter().flat_map(|by| {
-            let pairs = by.from.iter().flat_map(|from| by.output.iter().map(move |output| (*from, *output)));
-            pairs.filter(|(from, output)| from != output).map(|(from, output)| (from, output, by.name))
-        });
-        let arrows: DiGraphMap<Named<'doc>, &str> =
-            joined.filter(|(a, b, _)| self.nodes.contains_key(a) && self.nodes.contains_key(b)).collect();
+        let arrows = &self.arrows;
         let traits = self.nodes.values().filter(|kind| **kind == ItemKind::Trait).count();
         let unborne = self.signatures.iter().filter(|by| by.owners.is_empty()).count();
-        let cycle = Graph::largest(&arrows);
+        let cycle = Graph::largest(arrows);
         let without: BTreeSet<_> = cycle
             .iter()
             .map(|node| {

@@ -34,7 +34,11 @@ struct Packaged {
 struct Metadata {
     #[serde(default)]
     port: Ported,
+    feature: Option<Declared>,
 }
+
+#[derive(Debug, serde::Deserialize)]
+struct Declared {}
 
 #[derive(Debug, Default, serde::Deserialize)]
 struct Ported {
@@ -56,7 +60,17 @@ impl Documented {
         let started = spanned.map(|span| Location::new(span.filename.clone()));
         let folder = started.and_then(|file| file.parent()?.parent());
         let manifest = folder.ok_or_else(|| Undocumented::Rootless(path.clone()))?.join(Documented::MANIFEST);
-        let chartered = Disk.read_text(&manifest)?.decoded::<Toml, Manifest>()?.package.metadata.port.owns;
-        Ok(Documented { doc, charter: chartered.map_or(Charter::Plain, |_owned| Charter::Port) })
+        let charter = Charter::from(Disk.read_text(&manifest)?.decoded::<Toml, Manifest>()?.package.metadata);
+        Ok(Documented { doc, charter })
+    }
+}
+
+impl From<Metadata> for Charter {
+    fn from(metadata: Metadata) -> Charter {
+        match metadata {
+            Metadata { feature: Some(Declared {}), .. } => Charter::Feature,
+            Metadata { port: Ported { owns: Some(_) }, .. } => Charter::Port,
+            Metadata { port: Ported { owns: None }, feature: None } => Charter::Plain,
+        }
     }
 }

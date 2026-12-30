@@ -5,7 +5,7 @@ use petgraph::graphmap::DiGraphMap;
 use petgraph::visit::{Dfs, Walker};
 use rustdoc_types::ItemKind;
 
-use crate::{Borne, Charter, Graph, Named, Place, Raws};
+use crate::{Borne, Charter, Graph, Named, Place, Raws, Spelled};
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Bared<'graph> {
@@ -22,8 +22,6 @@ enum Breach<'graph> {
     Unmade(&'graph BTreeSet<Named<'graph>>),
     Forged(&'graph Named<'graph>),
 }
-
-struct Spelled<'graph>(&'graph BTreeSet<Named<'graph>>);
 
 impl Named<'_> {
     const TEXT: [&'static str; 3] = ["alloc", "string", "String"];
@@ -81,7 +79,7 @@ impl<'doc> Graph<'doc> {
             (Some(_), ..) => Some(Breach::Out(out)),
             (None, None, ..) => None,
             (None, Some(_), Some(_), _) => Some(Breach::Tried(taken)),
-            (None, Some(_), None, Charter::Plain) => Some(Breach::Outside(taken)),
+            (None, Some(_), None, Charter::Plain | Charter::Feature) => Some(Breach::Outside(taken)),
             (None, Some(_), None, Charter::Port) => (!makes).then_some(Breach::Unmade(taken)),
         }
     }
