@@ -92,7 +92,8 @@ impl Ran {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&Word> = words.iter().skip_while(keyword).copied().collect();
         let (head, arguments) = run.split_first()?;
-        let named = Target::of(head, assigned).settled().unwrap_or_else(|| head.text.clone());
+        let target = Target::of(head, assigned);
+        let named = target.settled().unwrap_or(target).text;
         let pieces = Pathed::lexed(&named);
         let program = match pieces.as_deref() {
             Some([Pathed::Directory, .., Pathed::Base(base)]) => (*base).to_owned(),

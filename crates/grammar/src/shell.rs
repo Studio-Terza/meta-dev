@@ -173,7 +173,8 @@ impl From<&str> for Source {
 impl Word {
     #[must_use]
     pub fn read<Token: for<'text> Whole<'text>>(&self) -> Option<Token> {
-        Token::of(&Target::of(self, &[]).settled().unwrap_or_else(|| self.text.clone()))
+        let target = Target::of(self, &[]);
+        Token::of(&target.settled().unwrap_or(target).text)
     }
 
     #[must_use]
@@ -191,15 +192,15 @@ impl fmt::Display for Word {
 impl Target {
     #[must_use]
     pub fn resolved(&self) -> Option<Location> {
-        self.settled().map(Location::from)
+        self.settled().map(|settled| Location::from(settled.text))
     }
 
-    fn settled(&self) -> Option<String> {
+    fn settled(&self) -> Option<Target> {
         let texts = self.parts.iter().map(|part| match part {
             Part::Text(text) => Some(text.as_str()),
             Part::Variable(_) | Part::Opaque => None,
         });
-        texts.collect()
+        texts.collect::<Option<String>>().map(|text| Target { text, parts: self.parts.clone() })
     }
 
     fn known(self, assigned: &[Assigned]) -> Target {
