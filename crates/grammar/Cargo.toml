@@ -24,7 +24,6 @@ json-ports = { path = "../json-ports" }
 logos.workspace = true
 pipeline = { path = "../pipeline" }
 serde.workspace = true
-strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

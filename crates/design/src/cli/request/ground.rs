@@ -2,8 +2,7 @@ use claude_ports::{Opened, Session};
 use console_ports::{Known, Variables};
 use design_ports::{Agent, AgentLoad, AgentUnload};
 use file_ports::{Location, Naming, Root, Text};
-use gh_ports::{PullNumber, Repository};
-use grammar::shell::{self, Assignments, Merged, Target};
+use grammar::shell::{self, Assignments, Target};
 use id_ports::UserId;
 use machine::{List, Refusal, Stat};
 use pipeline::{Stepping, Walk};
@@ -193,15 +192,7 @@ impl Ground {
         self.home.relative(place)
     }
 
-    pub fn merged(&self, merged: &Merged) -> Option<PullNumber> {
-        merged.numbered(&Assignments::from(&self.variables))
-    }
-
-    pub fn owned(&self, merged: &Merged) -> Option<Repository> {
-        merged.housed(&Assignments::from(&self.variables))
-    }
-
-    pub fn expanded(&self, target: &Target) -> Option<Location> {
+    fn expanded(&self, target: &Target) -> Option<Location> {
         target.resolved(&Assignments::from(&self.variables))
     }
 

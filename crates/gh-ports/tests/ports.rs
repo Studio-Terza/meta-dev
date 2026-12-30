@@ -4,9 +4,9 @@ use std::num::ParseIntError;
 use dispatch_ports::{Printed, Ran, Unanswered};
 use file_ports::Location;
 use gh_ports::{
-    Attempted, Check, CheckName, CheckedOutPull, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion,
-    Found, HeadName, MainHead, Mergeability, OpenPulls, Progress, PullBody, PullDiff, PullFiles, PullHead, PullList,
-    PullNumber, PullState, RecentRuns, Repository, Run, RunList, RunStatus, Unhexed, Unnamed, Unowned, Workflow,
+    Check, CheckName, CheckedOutPull, ChecksList, ClosedPulls, CommitSha, Compare, Compared, Conclusion, Found,
+    HeadName, MainHead, Mergeability, OpenPulls, Progress, PullBody, PullDiff, PullFiles, PullList, PullNumber,
+    PullState, RecentRuns, Repository, RunStatus, Unhexed, Unnamed, Unowned, Workflow,
 };
 use git_ports::{Branch, Unbranched};
 use json_ports::JsonFailure;
@@ -131,20 +131,14 @@ fn a_pull_s_diff_is_asked_of_gh_and_read_for_the_base_lines_each_hunk_changes() 
 fn a_pull_s_head_and_its_files_are_read_from_what_gh_printed() {
     let checked = || -> Result<(), Unread> {
         let gh = Gh::of()?;
-        let asking = PullHead::<Answer>::new(Gh::pull()?, gh.repository.clone(), gh.directory.clone());
-        let printed = format!(r#"{{"headRefName":"architecture/own-tests","headRefOid":"{HEAD}"}}"#);
-        let head = gh.heard(&asking, &printed)?;
         let viewing = PullFiles::<Answer>::new(Gh::pull()?, gh.repository.clone(), gh.directory.clone());
         let files = format!(r#"{{"headRefOid":"{HEAD}","body":"spec: architecture#D10","files":[]}}"#);
         let viewed = gh.heard(&viewing, &files)?;
-        assert_eq!(head.branch, Some(HeadName::new(String::from("architecture/own-tests"))));
-        assert_eq!(head.branch.map(|named| named.branch()).transpose()?, Some(Gh::branch()?));
+        assert_eq!(HeadName::new(String::from("architecture/own-tests")).branch()?, Gh::branch()?);
         assert!(HeadName::new(String::from("main")).branch().is_err());
-        assert_eq!(head.head, Some(Gh::sha()?));
         assert_eq!(viewed.head, Some(Gh::sha()?));
         assert_eq!(viewed.body, Some(PullBody::new(String::from("spec: architecture#D10"))));
         let fields = |spoken: Vec<String>| spoken.last().cloned();
-        assert_eq!(fields(gh.spoken(&asking)), Some(String::from("headRefName,headRefOid")));
         assert_eq!(fields(gh.spoken(&viewing)), Some(String::from("headRefOid,body,files")));
         Ok(())
     };
@@ -296,50 +290,6 @@ fn a_check_passes_under_its_own_name_when_it_is_green_or_was_skipped() {
             .map(ToString::to_string)
             .collect();
         assert_eq!(passed, vec![String::from("ci"), String::from("fuzz")]);
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_run_s_earlier_attempts_are_asked_for_one_by_one_and_the_gate_they_failed_is_named() {
-    let checked = || -> Result<(), Unread> {
-        let gh = Gh::of()?;
-        let asking = RunList::new(Gh::sha()?, gh.repository.clone(), gh.directory.clone());
-        let runs: Vec<Run> = gh.heard(&asking, r#"[{"databaseId":4242,"attempt":3},{"databaseId":99,"attempt":1}]"#)?;
-        let earlier: Vec<Vec<String>> = runs
-            .iter()
-            .flat_map(|run| run.earlier(&gh.repository, &gh.directory))
-            .map(|attempt| gh.spoken(&attempt))
-            .collect();
-        let attempted = r#"{"jobs":[{"name":"ci","conclusion":"success"},{"name":"mutants","conclusion":"failure"},{"name":"lint","conclusion":"skipped"}]}"#;
-        let clean = r#"{"jobs":[{"name":"ci","conclusion":"success"},{"name":"lint","conclusion":"neutral"}]}"#;
-        let gated = |printed: &str| -> Result<Option<String>, Unread> {
-            let run = runs.first().ok_or(Unread::Absent("run to view"))?;
-            let attempt = run.earlier(&gh.repository, &gh.directory).next().ok_or(Unread::Absent("earlier attempt"))?;
-            let read: Attempted = gh.heard(&attempt, printed)?;
-            Ok(read.gated().map(|name| name.to_string()))
-        };
-        assert_eq!(earlier.len(), 2);
-        assert_eq!(
-            earlier.first().cloned(),
-            Some(vec![
-                String::from("gh"),
-                String::from("60"),
-                String::from("run"),
-                String::from("view"),
-                String::from("4242"),
-                String::from("--repo"),
-                String::from("Studio-Terza/meta-dev"),
-                String::from("--attempt"),
-                String::from("1"),
-                String::from("--json"),
-                String::from("jobs"),
-            ])
-        );
-        assert_eq!(gated(attempted)?, Some(String::from("mutants")));
-        assert_eq!(gated(clean)?, None);
-        assert!(gh.heard(&asking, r#"[{"databaseId":4242,"attempt":0}]"#).is_err());
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));

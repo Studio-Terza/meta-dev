@@ -8,10 +8,10 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 $ graph tests/.sample
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -65,12 +65,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Acted
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -125,12 +126,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Applied
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -184,12 +186,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Fed
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -244,12 +247,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Handed
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -304,12 +308,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Hub
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -392,12 +397,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Kin
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -453,12 +459,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Lent
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -517,12 +524,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Listed
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -576,12 +584,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Make
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -636,12 +645,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Pair
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -699,12 +709,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Poured
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -759,12 +770,13 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried
 $ graph tests/.sample Sub
 Some(1)
-types 37 traits 21 signatures 102 has 34 joined pairs 59
+types 43 traits 22 signatures 109 has 39 joined pairs 65
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
-  1 without sample::Hub
+  3 without sample::Hub
   7 without sample::Argued
   7 without sample::Dynamic
   7 without sample::Given
@@ -820,3 +832,4 @@ tests/.sample/sample/src/lib.rs:390: try_from is a TryFrom of u8, which is a par
 tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours from it
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 tests/.sample/sample/src/lib.rs:332: worn takes u8 and makes no type of ours from it
+steps of one feature lead back to each other: feature::Answered, feature::Asked, feature::Retried

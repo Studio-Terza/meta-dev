@@ -1,12 +1,11 @@
 use file_ports::Location;
-use gh_ports::PullNumber;
 use grammar::shell::{Act, Reach};
 use invariants::Ignoring;
 use json_ports::{JsonFailure, Raw};
 use machine::{Boxed, Edge, Read};
 
 use super::super::super::Ground;
-use super::{Merging, Opening, Pushes, Rereading, Respelled, Using};
+use super::{Pushes, Rereading, Respelled, Using};
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Kept, ShellLine};
 
@@ -57,12 +56,8 @@ impl<'ground> Edge<&'ground Ground> for Used {
     fn take(self, ground: &'ground Ground) -> Using<'ground> {
         match self.tool {
             Tool::Bash(input) => {
-                let places = input.pushed(ground, &ground.resolved(&self.cwd));
-                let Some(pull) = input.merged(ground) else {
-                    let pushes = Pushes::new(places, Merging { ground, merged: None });
-                    return Using::Pushing(Boxed::new(pushes.take(Respelled::default())));
-                };
-                Using::Opening(Opening { local: ground.locals(), places, ground, pull })
+                let pushes = input.pushed(ground, &ground.resolved(&self.cwd));
+                Using::Pushing(Boxed::new(pushes.take(Respelled::default())))
             }
             Tool::Edit(Edited { file_path: path })
             | Tool::MultiEdit(Edited { file_path: path })
@@ -76,14 +71,7 @@ impl<'ground> Edge<&'ground Ground> for Used {
 }
 
 impl Input {
-    fn merged(&self, ground: &Ground) -> Option<PullNumber> {
-        self.acts().iter().find_map(|act| {
-            let Act::Merged(merged) = act else { return None };
-            ground.merged(merged)
-        })
-    }
-
-    fn pushed(&self, ground: &Ground, cwd: &Location) -> Vec<Location> {
+    fn pushed(&self, ground: &Ground, cwd: &Location) -> Pushes {
         let acts = self.acts();
         let pushes = acts.iter().filter_map(|act| {
             let Act::Pushed { directory } = act else { return None };

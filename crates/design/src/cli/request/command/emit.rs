@@ -9,7 +9,7 @@ use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Cause, Churned, Queue, QueuePatch, Raising, Target};
+use crate::cli::request::{Churned, Queue, QueuePatch, Raising};
 
 #[derive(Debug, Default)]
 pub struct Emitted {
@@ -98,15 +98,8 @@ impl Filing {
         self.queue.as_ref().map(|_file| self)
     }
 
-    pub fn escalated(&self, at: Target, cause: Cause) -> Option<Patched> {
-        self.patched(Queue::escalation(Some(at), cause, &self.from))
-    }
-
     pub fn raised(&self, queue: &Queue, raised: Vec<Raising>, churned: &[Churned]) -> Option<Patched> {
-        self.patched(queue.raising(raised, churned, &self.from))
-    }
-
-    fn patched(&self, patch: QueuePatch) -> Option<Patched> {
+        let patch = queue.raising(raised, churned, &self.from);
         self.queue.clone().map(|seizing| Patched { seizing, patch })
     }
 }

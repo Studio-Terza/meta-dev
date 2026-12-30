@@ -273,7 +273,7 @@ impl Bar {
             Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
             Bar::NetLines { under, at_most, ruled: None } => {
                 let measured = viewed.net(under);
-                (measured > *at_most).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
+                (!(..=*at_most).contains(&measured)).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
             }
             Bar::Judged { ruled: None, .. } => Some(Missed::Unjudged { detail }),
         }

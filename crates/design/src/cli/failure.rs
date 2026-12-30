@@ -34,8 +34,6 @@ pub enum Failure {
     Unheard(#[source] JsonFailure),
     #[error("cannot write the queue: {0}")]
     Unqueued(#[source] Refusal),
-    #[error("cannot write the queue: the workspace local.toml names no queue path")]
-    Unplaced,
     #[error("the queue does not read as its typed TOML, so it is left as it is: {0}")]
     Unparsed(#[source] TomlFailure),
     #[error("cannot read the findings file: {0}")]

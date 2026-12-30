@@ -144,17 +144,6 @@ enum Bucket {
     Pending,
 }
 
-#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
-pub struct Attempted {
-    jobs: Vec<Job>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Job {
-    name: CheckName,
-    conclusion: Conclusion,
-}
-
 #[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Conclusion {
@@ -213,20 +202,5 @@ impl Check {
     pub fn passed(&self, name: &CheckName) -> Option<&Check> {
         let green = matches!(self.bucket, Bucket::Pass | Bucket::Skipping);
         (green && self.name == *name).then_some(self)
-    }
-}
-
-impl Attempted {
-    #[must_use]
-    pub fn gated(self) -> Option<CheckName> {
-        self.jobs.into_iter().find_map(|job| match job.conclusion {
-            Conclusion::Failure | Conclusion::TimedOut => Some(job.name),
-            Conclusion::Success
-            | Conclusion::Cancelled
-            | Conclusion::Skipped
-            | Conclusion::Neutral
-            | Conclusion::StartupFailure
-            | Conclusion::Unfinished => None,
-        })
     }
 }

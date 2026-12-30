@@ -1,0 +1,12 @@
+[package]
+name = "store"
+
+[package.metadata.port]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+plain = { path = "../plain" }

@@ -4,20 +4,19 @@ pub(super) mod plot;
 mod release;
 mod reply;
 pub(super) mod tree;
-mod unroll;
 
+use command::{Ruled, Typed};
 use console_ports::Heard;
 use json_ports::{Decode, Json};
 use machine::{Answerer, Driven, Edge, Tape};
 
 use super::{Command, Ground};
-use crate::HookEvent;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
+use crate::{HookEvent, Outcome};
 use boundary::{Installing, Stopping};
 use release::Used;
 use reply::Reply;
-use unroll::Running;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hooked {
@@ -36,9 +35,18 @@ impl Hooked {
         match self {
             Hooked::Install => Command::ended(Installing.take(ground).driven(tape)),
             Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
-            Hooked::On(HookEvent::PreToolUse) => Hooked::replied::<Running, A>(input, ground, tape),
+            Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(&input?),
             Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
         }
+    }
+
+    fn ruled(input: &Heard) -> Result<Uttered, Failure> {
+        let ruled = Ruled::from(input.decoded::<Json, Typed>().map_err(Failure::Unheard)?);
+        let outcome = match ruled {
+            Ruled::Allowed => Outcome::Hooked(HookEvent::PreToolUse),
+            Ruled::Refused(_) => Outcome::Blocked,
+        };
+        Ok(Uttered::new(ruled.shown().map_err(Failure::Render)?, Ok(outcome)))
     }
 
     fn replied<'ground, H, A: Answerer>(

@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use file_ports::{Location, Naming, Root, Text};
 use gh_ports::{
     BodyEdit, BranchUpdate, CheckedOutPull, ChecksList, ClosedPulls, CommitSha, Compare, Diff, MainHead,
-    MutantsDispatch, OpenPulls, PullBody, PullDiff, PullFiles, PullHead, PullList, PullMerge, PullNumber, RecentRuns,
-    Repository, Run, RunAttempt, RunCancel, RunId, RunList,
+    MutantsDispatch, OpenPulls, PullBody, PullDiff, PullFiles, PullList, PullMerge, PullNumber, RecentRuns, Repository,
+    RunCancel, RunId,
 };
 use git_ports::{Blame, Branch, BranchDelete, Checkout, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
 use invariants::Ignoring;
@@ -69,11 +69,6 @@ impl Local {
     pub fn origin(&self) -> Option<Origin> {
         let repository = self.configured.repository.clone()?;
         self.configured.checkout.as_ref().map(|checkout| Origin::new(self.home.joined(checkout), repository))
-    }
-
-    pub fn merging(&self, cwd: Location, repository: Repository) -> Origin {
-        let checkout = self.configured.checkout.as_ref();
-        Origin::new(checkout.map_or(cwd, |configured| self.home.joined(configured)), repository)
     }
 
     pub fn filing(&self, checkout: &Location) -> Filing {
@@ -143,10 +138,6 @@ impl Origin {
         RecentRuns::new(self.repository.clone(), self.checkout.clone())
     }
 
-    pub fn head<Viewed: Decode>(&self, pull: PullNumber) -> PullHead<Viewed> {
-        PullHead::new(pull, self.repository.clone(), self.checkout.clone())
-    }
-
     pub fn files<Viewed: Decode>(&self, pull: PullNumber) -> PullFiles<Viewed> {
         PullFiles::new(pull, self.repository.clone(), self.checkout.clone())
     }
@@ -189,14 +180,6 @@ impl Origin {
 
     pub fn editing(&self, pull: PullNumber, body: PullBody) -> BodyEdit {
         BodyEdit::new(pull, body, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn runs(&self, commit: CommitSha) -> RunList {
-        RunList::new(commit, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn earlier(&self, runs: &[Run]) -> Vec<RunAttempt> {
-        runs.iter().flat_map(|run| run.earlier(&self.repository, &self.checkout)).collect()
     }
 
     pub fn fetch(&self) -> Fetch {

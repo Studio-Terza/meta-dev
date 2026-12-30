@@ -1,0 +1,178 @@
+## shell that is not plain is refused, naming where it stopped, and plain shell is allowed
+$ for d in a b; do echo "$d"; done
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"for\"}"}}
+$ if test -d a; then ls a; fi
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"if\"}"}}
+$ (cd a && ls)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"(\"}"}}
+$ diff <(sort a) <(sort b)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"<(\"}"}}
+$ P=(a b); echo $P
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"(\"}"}}
+$ cargo build & wait
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"&\"}"}}
+$ echo 'unterminated
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"'unterminated\"}"}}
+$ 
+$ cd /w && git status --short | head -5; ls
+$ echo $(git log -1 --format=%h)
+$ git commit -q -F - <<'EOF'
+for x; do rm $y; done > z
+EOF
+
+## a deletion is allowed when each target is typed out, and refused when any is not
+$ rm -rf /w/build && rmdir /w/empty
+$ rm '*.tmp' ./a\ b
+$ nice /bin/rm x
+$ echo $(rm x)
+$ rm *.tmp
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ rm -rf "$d"
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ rm x "$(git rev-parse --show-toplevel)/target"
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ D=/w/build; rm -rf $D
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ ls | xargs -0 -n 1 rm -f
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ ls | xargs -I {} rm {}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+$ find . -name x -delete
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"find\"}"}}
+$ find . -type d -exec rmdir {} +
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rmdir\"}"}}
+$ ls | xargs env rm
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob, command output, or what xargs or find hands it), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
+
+## a deletion that is only spoken of is no deletion
+$ git rm x
+$ echo rm $x
+$ grep -rn 'rm -rf' .
+$ find . -name '*.rs' -exec grep -l rm {} +
+$ find . -name '*.rs' -print
+
+## an interpreter is refused wherever it is run and however it is spelled, and one only named is allowed
+$ python3 -c 'print(1)'
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"python3\"}"}}
+$ cd src && python3.12 edit.py
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"python3.12\"}"}}
+$ /usr/bin/perl -pi -e 's/a/b/' x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"/usr/bin/perl\"}"}}
+$ X=1 ruby -e 1
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"ruby\"}"}}
+$ echo $(node -e 1)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"node\"}"}}
+$ ls | xargs -P4 sh -c 'cat {}'
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"sh\"}"}}
+$ bash -c 'ls'
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"bash\"}"}}
+$ bash <<'EOF'
+ls
+EOF
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"bash\"}"}}
+$ cat run.sh | zsh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"zsh\"}"}}
+$ timeout 5m sh run.sh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"sh\"}"}}
+$ env -i A=b /bin/dash run.sh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"/bin/dash\"}"}}
+$ eval ls
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"eval\"}"}}
+$ source env.sh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"source\"}"}}
+$ . env.sh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\".\"}"}}
+$ S=sh; $S run.sh
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"$S\"}"}}
+$ find . -exec node {} \;
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"node\"}"}}
+$ echo $(cat <<EOF
+$(python x.py)
+EOF
+)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and what it does cannot be read from the command. Change files only with the Edit or Write tools, inspect them with plain commands such as cat, grep, ls and git, and run what a script holds as plain commands of its own.\n{\"interpreted\":\"python\"}"}}
+$ grep -rn python3 . | head
+$ command -v node
+
+## a session is refused toward the command that gives it a time limit, and that command is allowed
+$ claude -p "do the work"
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do>.\n{\"untimed\":\"claude\"}"}}
+$ cat brief.md | /usr/local/bin/claude -p
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do>.\n{\"untimed\":\"/usr/local/bin/claude\"}"}}
+$ nohup claude -p x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do>.\n{\"untimed\":\"claude\"}"}}
+$ design session --for 90m --brief /w/brief.md --fresh s "do the work"
+$ grep -rn claude /w/settings.json
+
+## a write by the shell is allowed under the temp folder by either of its names and refused anywhere else
+$ echo a > /private/tmp/work/s/scratchpad/out.txt
+$ echo a > /tmp/x
+$ S=/tmp/s; cargo test 2>&1 | tee -a $S/log.txt
+$ cd /w && cargo test 2>/dev/null >>/private/tmp/log.txt
+$ mv /tmp/a /private/tmp/b
+$ cat <<'EOF' > /tmp/notes.md
+> not a redirect
+EOF
+$ git mv a.rs b.rs
+$ echo a > /tmp/s/../x
+$ echo a > src/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"src/x.rs\"}"}}
+$ echo a > /w/src/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/w/src/x.rs\"}"}}
+$ echo a > /private/x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/private/x\"}"}}
+$ echo a > tmp/x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"tmp/x\"}"}}
+$ echo a > /tmpx
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmpx\"}"}}
+$ cd /tmp && echo a > x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"x\"}"}}
+$ echo a > $UNSET/x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"$UNSET/x\"}"}}
+$ echo a > $(echo /tmp/x)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"$(echo /tmp/x)\"}"}}
+$ echo $(echo a > x)
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"x\"}"}}
+$ echo a | tee /tmp/one two
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"two\"}"}}
+$ mv /w/a.rs /tmp/a.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/w/a.rs\"}"}}
+$ ls | xargs tee log.txt
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"log.txt\"}"}}
+$ > 7
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"7\"}"}}
+$ echo a | tee 7
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"7\"}"}}
+
+## a path that climbs out of the temp folder is not under it
+$ echo a > /tmp/../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/../w/x.rs\"}"}}
+$ echo a > /private/tmp/s/../../../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/private/tmp/s/../../../w/x.rs\"}"}}
+$ echo a | tee /tmp/s/../../w/x.rs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/s/../../w/x.rs\"}"}}
+$ mv /tmp/a /tmp/../w/a
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the temp folder, /private/tmp or its other name /tmp. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":\"/tmp/../w/a\"}"}}
+
+## an edit in place is refused, and a stream that is only printed is allowed
+$ sed -i 's/a/b/' x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"edited\":\"sed\"}"}}
+$ gsed --in-place=.bak 's/a/b/' x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"edited\":\"gsed\"}"}}
+$ sed -ni 's/a/b/p' x
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"edited\":\"sed\"}"}}
+$ ls | xargs sed -i 's/a/b/'
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"edited\":\"sed\"}"}}
+$ sed -n 's/i/b/p' x
+
+## a merge is refused toward marking the pull request ready, and every other word to gh is allowed
+$ gh pr merge 12 --merge
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: agents do not merge. Mark the pull request ready with `gh pr ready <number>`, and the reconciler merges it once its checks are green on the first attempt.\n\"merged\""}}
+$ cd /w && /opt/bin/gh pr merge --repo o/r 12
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: agents do not merge. Mark the pull request ready with `gh pr ready <number>`, and the reconciler merges it once its checks are green on the first attempt.\n\"merged\""}}
+$ gh -R o/r pr merge --auto
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: agents do not merge. Mark the pull request ready with `gh pr ready <number>`, and the reconciler merges it once its checks are green on the first attempt.\n\"merged\""}}
+$ gh pr ready 12
+$ gh pr view 12; echo gh pr merge 12
+$ gh pr checks merge
+

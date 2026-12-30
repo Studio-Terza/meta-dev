@@ -1,0 +1,22 @@
+[package]
+name = "landing"
+
+[package.metadata.feature]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+book = { path = "../ledger", package = "ledger" }
+parts = { path = "../parts" }
+plain.workspace = true
+serde = "1"
+store = { path = "../store" }
+
+[build-dependencies]
+ledger = { path = "../ledger" }
+
+[dev-dependencies]
+plain = { path = "../plain" }

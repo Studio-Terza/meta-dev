@@ -7,13 +7,13 @@ use pipeline::{Stepping, Walk};
 use toml_ports::{Spanned, Toml};
 use variant_ports::Enumerated;
 
-use super::super::{Feature, Fixed, Folder, Package, Read, Section, Workspace};
+use super::super::{Charter, Feature, Fixed, Folder, Package, Read, Section, Workspace};
 use super::Entry;
 use crate::tree::{Site, Tree};
 
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(transparent)]
-struct Requirements(BTreeMap<String, Requirement>);
+struct Requirements(BTreeMap<Spanned<String>, Requirement>);
 
 #[derive(Clone, Debug, serde::Deserialize)]
 struct Members {
@@ -52,13 +52,19 @@ pub(super) struct Cargo {
 #[derive(Debug, serde::Deserialize)]
 struct Packaged {
     name: Option<String>,
-    metadata: Option<Metadata>,
+    #[serde(default)]
+    metadata: Metadata,
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+struct Metadata {
+    port: Option<Ported>,
+    shape: Option<Declared>,
+    feature: Option<Declared>,
 }
 
 #[derive(Debug, serde::Deserialize)]
-struct Metadata {
-    port: Option<Ported>,
-}
+struct Declared {}
 
 #[derive(Debug, serde::Deserialize)]
 struct Ported {
@@ -80,6 +86,7 @@ struct Registered;
 #[derive(Clone, Debug, serde::Deserialize)]
 struct Detailed {
     path: Option<String>,
+    package: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -100,12 +107,22 @@ impl Cargo {
         let named = package.name.as_deref()?;
         let directory = Workspace::directory(manifest);
         let read = Read { directory: &directory, named, text, tree };
-        let port = package.metadata.as_ref().and_then(|metadata| metadata.port.as_ref());
+        let port = package.metadata.port.as_ref();
+        let built = [&self.dependencies, &self.build_dependencies].into_iter().flat_map(|required| &required.0);
+        let depended = built.map(|(key, requirement)| {
+            let renamed = match requirement {
+                Requirement::Versioned(_) => None,
+                Requirement::Detailed(detailed) => detailed.package.as_ref(),
+            };
+            Feature { name: renamed.unwrap_or(key.get_ref()).clone(), line: Toml::line(key, text) }
+        });
         let listed = self.bin.iter().filter_map(|target| target.get_ref().name.clone());
         let opted = Section::VARIANTS.iter().filter_map(|section| section.opted());
         Some(Package {
             name: named.to_owned(),
             manifest: Arc::new(site.shown(manifest)),
+            charter: Charter::from(&package.metadata),
+            depended: depended.collect(),
             features: features.collect(),
             claims: port.map_or_default(|ported| ported.owns.values().flatten().cloned().collect()),
             binaries: [named.to_owned()].into_iter().chain(listed).collect(),
@@ -204,6 +221,17 @@ impl<'pattern> Stepping for Matching<'pattern> {
 impl From<String> for Registered {
     fn from(_version: String) -> Registered {
         Registered
+    }
+}
+
+impl From<&Metadata> for Charter {
+    fn from(metadata: &Metadata) -> Charter {
+        match metadata {
+            Metadata { feature: Some(Declared {}), .. } => Charter::Feature,
+            Metadata { shape: Some(Declared {}), .. } => Charter::Shape,
+            Metadata { port: Some(_), .. } => Charter::Port,
+            Metadata { port: None, shape: None, feature: None } => Charter::Plain,
+        }
     }
 }
 

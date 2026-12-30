@@ -7,22 +7,15 @@ use std::fmt;
 
 use file_ports::Location;
 use json_ports::{Ours, Provenance};
-use logos::Logos;
 use pipeline::{Stepping, Walk};
 use serde::{Serialize, Serializer};
 
-use crate::Spelt;
 use crate::Whole;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
-    Unruled(Deletion),
-    Interpreted(Interpreter),
-    Edited { edit: Edit, directory: Directory },
-    Merged(Merged),
     Pushed { directory: Directory },
     Branched { directory: Directory, branch: String },
-    Named(Target),
     Ran(Ran),
 }
 
@@ -32,50 +25,9 @@ pub struct Ran {
     spoken: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Merged {
-    pull: Option<Target>,
-    repository: Option<Target>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Unreadable {
     span: String,
-}
-
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Deletion {
-    #[strum(serialize = "rm")]
-    Rm,
-    #[strum(serialize = "rmdir")]
-    Rmdir,
-    #[strum(serialize = "find -delete")]
-    FindDelete,
-    #[strum(serialize = "cargo clean")]
-    CargoClean,
-    #[strum(serialize = "git clean")]
-    GitClean,
-}
-
-#[derive(strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Editor {
-    #[strum(serialize = "sed -i")]
-    Sed,
-}
-
-#[derive(Logos, strum::Display, Clone, Copy, Debug, PartialEq, Eq)]
-#[strum(serialize_all = "lowercase")]
-pub enum Interpreter {
-    #[regex(r"([^/\x00]*/)*python")]
-    Python,
-    #[regex(r"([^/\x00]*/)*python3")]
-    Python3,
-    #[regex(r"([^/\x00]*/)*node")]
-    Node,
-    #[regex(r"([^/\x00]*/)*ruby")]
-    Ruby,
-    #[regex(r"([^/\x00]*/)*perl")]
-    Perl,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,13 +38,6 @@ pub struct Assigned {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Assignments(Vec<Assigned>);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Edit {
-    InPlace(Editor),
-    Wrote(Target),
-    Moved { sources: Vec<Target>, destination: Target },
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -106,6 +51,18 @@ pub enum Directory {
     Started,
     Changed(Vec<Target>),
     Unknown,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct Source(String);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Word {
+    text: String,
+    role: Role,
+    quoting: Quoting,
+    expanding: Expanding,
+    parts: Vec<Part>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,19 +88,18 @@ struct Simple {
 #[derive(Clone, Debug, Default)]
 struct Commands(Vec<Simple>);
 
-#[derive(Clone, Debug, Default)]
-struct Word {
-    text: String,
-    quoting: Quoting,
-    expanding: Expanding,
-    parts: Vec<Part>,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Reach {
     #[default]
     Plain,
     Compound,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Role {
+    #[default]
+    Spoken,
+    Written,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -174,16 +130,15 @@ macro_rules! written_as_shown {
     )+};
 }
 
-written_as_shown!(Deletion, Editor, Interpreter, Ran, Target, Unreadable);
+written_as_shown!(Ran, Unreadable, Word);
 
 impl Act {
     fn beneath(self, outer: &Directory) -> Act {
         let within = |inner| outer.clone().within(inner);
         match self {
-            Act::Edited { edit, directory } => Act::Edited { edit, directory: within(directory) },
             Act::Pushed { directory } => Act::Pushed { directory: within(directory) },
             Act::Branched { directory, branch } => Act::Branched { directory: within(directory), branch },
-            Act::Unruled(_) | Act::Interpreted(_) | Act::Merged(_) | Act::Named(_) | Act::Ran(_) => self,
+            Act::Ran(_) => self,
         }
     }
 }
@@ -217,18 +172,6 @@ impl fmt::Display for Ran {
     }
 }
 
-impl Merged {
-    #[must_use]
-    pub fn numbered<Number: Spelt>(&self, known: &Assignments) -> Option<Number> {
-        Number::spelled(&self.pull.as_ref()?.settled(&known.0)?.text)
-    }
-
-    #[must_use]
-    pub fn housed<Repository: Spelt>(&self, known: &Assignments) -> Option<Repository> {
-        Repository::spelled(&self.repository.as_ref()?.settled(&known.0)?.text)
-    }
-}
-
 impl Assigned {
     #[must_use]
     pub fn new(name: String, value: String) -> Assigned {
@@ -245,6 +188,40 @@ impl FromIterator<Assigned> for Assignments {
 impl fmt::Display for Unreadable {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.span)
+    }
+}
+
+impl From<&str> for Source {
+    fn from(text: &str) -> Source {
+        Source(text.to_owned())
+    }
+}
+
+impl Word {
+    #[must_use]
+    pub fn read<Token: for<'text> Whole<'text>>(&self) -> Option<Token> {
+        Token::of(&Target::of(self, &[]).settled(&[]).map_or_else(|| self.text.clone(), |settled| settled.text))
+    }
+
+    #[must_use]
+    pub fn place(&self) -> Option<Location> {
+        Target::of(self, &[]).resolved(&Assignments::default())
+    }
+
+    #[must_use]
+    pub fn literal(&self) -> Option<&Word> {
+        (self.expanding == Expanding::Literal).then_some(self)
+    }
+
+    #[must_use]
+    pub fn written(&self) -> Option<&Word> {
+        (self.role == Role::Written).then_some(self)
+    }
+}
+
+impl fmt::Display for Word {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.text)
     }
 }
 
@@ -273,12 +250,6 @@ impl Target {
             Part::Text(_) | Part::Opaque => vec![part.clone()],
         };
         Target { text: self.text, parts: self.parts.iter().flat_map(substitute).collect() }
-    }
-}
-
-impl fmt::Display for Target {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.text)
     }
 }
 

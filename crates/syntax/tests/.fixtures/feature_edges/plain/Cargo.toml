@@ -1,0 +1,10 @@
+[package]
+name = "plain"
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+landing = { path = "../landing" }

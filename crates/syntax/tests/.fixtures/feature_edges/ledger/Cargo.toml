@@ -1,0 +1,15 @@
+[package]
+name = "ledger"
+
+[package.metadata.feature]
+
+[package.metadata.port]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+landing = { path = "../landing" }
+store = { path = "../store" }

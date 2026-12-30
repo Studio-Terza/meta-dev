@@ -13,7 +13,7 @@ use crate::finding::{Findings, Found};
 use crate::headline::Headline;
 use crate::ignored::Ignored;
 use crate::judged::Judged;
-use crate::lints::{NoTestOnlyApi, TargetOptouts};
+use crate::lints::{FeatureEdges, NoTestOnlyApi, TargetOptouts};
 use crate::reading::{Module, Reader};
 use crate::source::Ported;
 use crate::tree::{Presence, Tree};
@@ -82,11 +82,21 @@ pub(crate) struct Target {
     kind: CrateKind,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Charter {
+    Port,
+    Shape,
+    Feature,
+    Plain,
+}
+
 #[derive(Debug)]
 pub(crate) struct Package {
     directory: Location,
     name: String,
     manifest: Arc<Location>,
+    charter: Charter,
+    depended: Vec<Feature>,
     features: Vec<Feature>,
     claims: Vec<String>,
     binaries: Vec<String>,
@@ -156,10 +166,26 @@ impl Package {
         Findings::found(headline, &self.manifest, found)
     }
 
-    pub(crate) fn audited(&self) -> Findings {
+    fn beside(&self) -> Option<&Package> {
+        match self.charter {
+            Charter::Port | Charter::Shape => None,
+            Charter::Feature | Charter::Plain => Some(self),
+        }
+    }
+
+    pub(crate) fn audited(&self, packages: &[Arc<Package>]) -> Findings {
+        let asked = match self.charter {
+            Charter::Feature => self.depended.as_slice(),
+            Charter::Port | Charter::Shape | Charter::Plain => &[],
+        };
+        let astray = asked.iter().filter_map(|needed| {
+            let beside = packages.iter().find_map(|package| package.named(&needed.name)?.beside())?;
+            Some(Found::at(needed.line, &beside.name, FeatureEdges::FIX))
+        });
         let tested = self.features.iter().filter_map(|feature| NoTestOnlyApi::feature(feature.line, &feature.name));
         let open = self.unopted.iter().map(|target| Found::at(target.line, &target.name, TargetOptouts::FIX));
-        self.found(Headline::NoTestOnlyApi, tested).joined(self.found(Headline::TargetOptouts, open))
+        let targets = self.found(Headline::NoTestOnlyApi, tested).joined(self.found(Headline::TargetOptouts, open));
+        targets.joined(self.found(Headline::FeatureEdges, astray))
     }
 }
 

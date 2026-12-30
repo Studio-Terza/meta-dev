@@ -2,9 +2,11 @@ use file_ports::Location;
 use gh_ports::{BodyEdit, CheckedOutPull, CommitSha, Compare, Compared, PullBody, PullNumber};
 use git_ports::{CurrentBranch, OriginRemote};
 use invariants::Ignoring;
-use machine::{Driven, Edge, State};
+use machine::{Edge, Ended, State};
 use machine_derive::{Asking, Next};
 
+use super::super::reply::Reply;
+use crate::cli::failure::Failure;
 use crate::cli::request::Origin;
 use crate::cli::request::ignored::Ignored;
 use crate::{HookEvent, Outcome};
@@ -21,100 +23,76 @@ pub struct Described {
 }
 
 #[derive(Debug)]
-pub struct Pushes<K> {
-    places: Vec<Location>,
-    then: K,
-}
+pub struct Pushes(Vec<Location>);
 
 #[derive(Next, Debug)]
-pub enum Pushing<K: Edge<Respelled>>
-where
-    K::Next: Driven,
-{
-    Done(K::Next),
-    Locating(Locating<K>),
-    Describing(Describing<K>),
-    Respelling(Respelling<K>),
-    Spelling(Spelling<K>),
+pub enum Pushing {
+    Done(Ended<Result<Reply, Failure>>),
+    Locating(Locating),
+    Describing(Describing),
+    Respelling(Respelling),
+    Spelling(Spelling),
 }
 
-impl<K: Edge<Respelled>> Edge<Respelled> for Pushes<K>
-where
-    K::Next: Driven,
-{
-    type Next = Pushing<K>;
+impl Edge<Respelled> for Pushes {
+    type Next = Pushing;
 
-    fn take(self, respelled: Respelled) -> Pushing<K> {
-        let Pushes { places, then } = self;
+    fn take(self, respelled: Respelled) -> Pushing {
+        let Pushes(places) = self;
         match places.split_first() {
             Some((place, rest)) => {
                 let branch = CurrentBranch::new(place.clone());
                 let remote = OriginRemote::new(place.clone());
-                let pushes = Pushes { places: rest.to_vec(), then };
+                let pushes = Pushes(rest.to_vec());
                 Pushing::Locating(Locating { branch, remote, pushes, respelled, place: place.clone() })
             }
-            None => Pushing::Done(then.take(respelled)),
+            None => Pushing::Done(Ended::new(Ok(Reply::Pass(respelled.outcome())))),
         }
     }
 }
 
 #[derive(Asking, Debug)]
-pub struct Locating<K: Edge<Respelled>>
-where
-    K::Next: Driven,
-{
+pub struct Locating {
     #[asks]
     branch: CurrentBranch,
     #[asks]
     remote: OriginRemote,
-    pushes: Pushes<K>,
+    pushes: Pushes,
     respelled: Respelled,
     place: Location,
 }
 
 #[derive(Asking, Debug)]
-pub struct Describing<K: Edge<Respelled>>
-where
-    K::Next: Driven,
-{
+pub struct Describing {
     #[asks]
     viewed: CheckedOutPull<Described>,
-    pushes: Pushes<K>,
+    pushes: Pushes,
     respelled: Respelled,
     origin: Origin,
 }
 
 #[derive(Asking, Debug)]
-pub struct Respelling<K: Edge<Respelled>>
-where
-    K::Next: Driven,
-{
+pub struct Respelling {
     #[asks]
     ahead: Compare,
-    pushes: Pushes<K>,
+    pushes: Pushes,
     respelled: Respelled,
     origin: Origin,
     described: Described,
 }
 
 #[derive(Asking, Debug)]
-pub struct Spelling<K: Edge<Respelled>>
-where
-    K::Next: Driven,
-{
+pub struct Spelling {
     #[asks]
     edit: BodyEdit,
-    pushes: Pushes<K>,
+    pushes: Pushes,
     respelled: Respelled,
 }
 
-impl<K: Edge<Respelled>> State for Locating<K>
-where
-    K::Next: Driven,
-{
-    type Next = Pushing<K>;
+impl State for Locating {
+    type Next = Pushing;
 
-    fn next(self, LocatingAsks { branch: current, remote }: Self::Answer) -> Pushing<K> {
+    fn next(self, LocatingAsks { branch: current, remote }: Self::Answer) -> Pushing {
         let Locating { pushes, respelled, place, .. } = self;
         let named = current.ignoring(Ignored::Unrespelled).and_then(|printed| printed.into_iter().next());
         match (named, remote.ignoring(Ignored::Unrespelled)) {
@@ -127,13 +105,10 @@ where
     }
 }
 
-impl<K: Edge<Respelled>> State for Describing<K>
-where
-    K::Next: Driven,
-{
-    type Next = Pushing<K>;
+impl State for Describing {
+    type Next = Pushing;
 
-    fn next(self, viewed: Self::Answer) -> Pushing<K> {
+    fn next(self, viewed: Self::Answer) -> Pushing {
         let Describing { pushes, respelled, origin, .. } = self;
         match viewed.ignoring(Ignored::Unrespelled) {
             Some(described) => {
@@ -145,13 +120,10 @@ where
     }
 }
 
-impl<K: Edge<Respelled>> State for Respelling<K>
-where
-    K::Next: Driven,
-{
-    type Next = Pushing<K>;
+impl State for Respelling {
+    type Next = Pushing;
 
-    fn next(self, compared: Self::Answer) -> Pushing<K> {
+    fn next(self, compared: Self::Answer) -> Pushing {
         let Respelling { pushes, respelled, origin, described, .. } = self;
         let cites = compared.ignoring(Ignored::Unrespelled).map(Compared::cites);
         let citing = cites.filter(|cited| cited.details().next().is_some());
@@ -165,26 +137,23 @@ where
     }
 }
 
-impl<K: Edge<Respelled>> State for Spelling<K>
-where
-    K::Next: Driven,
-{
-    type Next = Pushing<K>;
+impl State for Spelling {
+    type Next = Pushing;
 
-    fn next(self, _edited: Self::Answer) -> Pushing<K> {
+    fn next(self, _edited: Self::Answer) -> Pushing {
         let Spelling { pushes, respelled, .. } = self;
         pushes.take(respelled)
     }
 }
 
-impl<K> Pushes<K> {
-    pub fn new(places: Vec<Location>, then: K) -> Pushes<K> {
-        Pushes { places, then }
+impl FromIterator<Location> for Pushes {
+    fn from_iter<Placed: IntoIterator<Item = Location>>(places: Placed) -> Pushes {
+        Pushes(places.into_iter().collect())
     }
 }
 
 impl Respelled {
-    pub fn outcome(&self) -> Outcome {
+    fn outcome(&self) -> Outcome {
         self.0.first().map_or(Outcome::Hooked(HookEvent::PostToolUse), |_pull| Outcome::Respelled)
     }
 

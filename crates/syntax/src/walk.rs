@@ -194,7 +194,7 @@ macro_rules! lineup {
             pub(crate) fn judged<$life>(self, packages: &$life [Arc<Package>]) -> Judged {
                 let Facts { $($lint,)* } = self;
                 let held = [$(Fact::findings($lint, packages),)*];
-                let audited = packages.iter().map(|package| package.audited());
+                let audited = packages.iter().map(|package| package.audited(packages));
                 Judged::found(Findings::total(held.into_iter().chain(audited)))
             }
         }
