@@ -3410,7 +3410,7 @@ unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "bd13af566159824adc42194413aafd3121b1ad8927f83f4e752dd3d6a1fc2a79"
+search = "39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196"
 cases = 1
 injected = 2
 bearing = 2
@@ -3422,7 +3422,7 @@ unread = { unrun = 0, malformed = 0, errored = 1, unsucceeded = 0, unlisted = 1 
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "bd13af566159824adc42194413aafd3121b1ad8927f83f4e752dd3d6a1fc2a79"
+search = "39ed23ce045ee15a42451fbf8b97bbfff6d2603411c2f89d2f0d247d1a93d196"
 cases = 31
 injected = 153
 bearing = 61
