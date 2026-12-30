@@ -27,8 +27,6 @@ machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
-store-derive = { path = "../store-derive" }
-store-ports = { path = "../store-ports" }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }

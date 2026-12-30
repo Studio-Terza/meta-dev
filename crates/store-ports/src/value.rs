@@ -1,3 +1,4 @@
 mod boundary;
+mod written;
 
-pub use boundary::{Argument, FromValue, Value};
+pub use boundary::{Argument, Integral, StorageClass, Textual, Value};

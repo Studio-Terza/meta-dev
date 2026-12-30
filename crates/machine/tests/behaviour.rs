@@ -116,7 +116,7 @@ impl Answers {
     }
 
     fn written() -> Commit {
-        Commit::of(Prepared::written(WRITES, vec![Argument::Text(String::from(TASK))]))
+        Commit::of(Prepared::written(WRITES, [Ok(Argument::Text(String::from(TASK)))]))
     }
 
     fn reads() -> [Read; 2] {

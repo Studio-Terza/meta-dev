@@ -9,7 +9,7 @@ use grammar::Spelt;
 use json_ports::{Format, Json};
 use machine::{Answered, Commit, Fetch, Recordings, Request};
 use newtype::Newtype;
-use store_ports::{Column, Prepared, Query, Written};
+use store_ports::{Column, Prepared, Query, Value, Values, Written};
 use timer_ports::Wall;
 use transcript_ports::{
     AgentId, Authorship, Body, Cursor, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
@@ -328,7 +328,12 @@ fn values_are_built_only_from_the_texts_they_admit() {
             Kind::spelled(text).map(|made| made.to_string()),
             SessionId::spelled(text).map(|made| made.to_string()),
             Body::spelled(text).map(|made| made.to_string()),
-            Authorship::from_raw(text.to_owned()).into_iter().next().map(|made| made.to_string()),
+            Values::from(vec![Value::Text(text.to_owned())])
+                .taken()
+                .and_then(Authorship::from_raw)
+                .into_iter()
+                .next()
+                .map(|made| made.to_string()),
             AgentId::spelled(text).map(|made| made.to_string()),
         ]
     };

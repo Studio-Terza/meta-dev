@@ -21,5 +21,5 @@ pub use schema::Schema;
 pub use store::{Lock, Read, Write};
 pub use store_failure::StoreFailure;
 pub use store_lock::{Claim, StoreLock, Unlock};
-pub use value::{Argument, FromValue, Value};
+pub use value::{Argument, Integral, StorageClass, Textual, Value};
 pub use written::Written;

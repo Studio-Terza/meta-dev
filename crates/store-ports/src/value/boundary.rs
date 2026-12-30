@@ -1,6 +1,10 @@
-use port_derive::Protocol;
+use std::fmt;
 
-use crate::ColumnFailure;
+use newtype::Enumerated;
+use port_derive::Protocol;
+use serde::de::{DeserializeOwned, IntoDeserializer};
+
+use crate::{Cause, Column, ColumnFailure};
 
 #[derive(Protocol, Clone, Debug, PartialEq)]
 #[protocol(name = "sql")]
@@ -20,53 +24,51 @@ pub enum Argument {
     Text(String),
 }
 
-pub trait FromValue: Sized {
-    fn null() -> Result<Self, ColumnFailure> {
-        Err(ColumnFailure::Absent)
-    }
-
-    fn integer(_integer: i64) -> Result<Self, ColumnFailure> {
-        Err(ColumnFailure::Mistyped)
-    }
-
-    fn text(_text: String) -> Result<Self, ColumnFailure> {
-        Err(ColumnFailure::Mistyped)
-    }
+pub trait StorageClass: Sized {
+    fn held(value: Value) -> Result<Self, ColumnFailure>;
 }
 
-impl Value {
-    pub(crate) fn read<Column: FromValue>(self) -> Result<Column, ColumnFailure> {
-        match self {
-            Value::Null => Column::null(),
-            Value::Integer(integer) => Column::integer(integer),
-            Value::Text(text) => Column::text(text),
-            Value::Real(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
+#[derive(Debug)]
+pub struct Integral(i64);
+
+#[derive(Debug)]
+pub struct Textual(String);
+
+impl StorageClass for Integral {
+    fn held(value: Value) -> Result<Integral, ColumnFailure> {
+        match value {
+            Value::Integer(integer) => Ok(Integral(integer)),
+            Value::Null => Err(ColumnFailure::Absent),
+            Value::Text(_) | Value::Real(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
         }
     }
 }
 
-impl FromValue for i64 {
-    fn integer(integer: i64) -> Result<i64, ColumnFailure> {
-        Ok(integer)
+impl StorageClass for Textual {
+    fn held(value: Value) -> Result<Textual, ColumnFailure> {
+        match value {
+            Value::Text(text) => Ok(Textual(text)),
+            Value::Null => Err(ColumnFailure::Absent),
+            Value::Integer(_) | Value::Real(_) | Value::Blob(_) => Err(ColumnFailure::Mistyped),
+        }
     }
 }
 
-impl FromValue for String {
-    fn text(text: String) -> Result<String, ColumnFailure> {
-        Ok(text)
+impl Integral {
+    pub fn read<Held: Column<Raw = Integral> + DeserializeOwned>(self) -> Result<Held, ColumnFailure> {
+        Held::deserialize(self.0.into_deserializer())
     }
 }
 
-impl<Inner: FromValue> FromValue for Option<Inner> {
-    fn null() -> Result<Option<Inner>, ColumnFailure> {
-        Ok(None)
+impl Textual {
+    pub fn read<Held: Column<Raw = Textual> + DeserializeOwned>(self) -> Result<Held, ColumnFailure> {
+        Held::deserialize(self.0.into_deserializer())
     }
 
-    fn integer(integer: i64) -> Result<Option<Inner>, ColumnFailure> {
-        Inner::integer(integer).map(Some)
-    }
-
-    fn text(text: String) -> Result<Option<Inner>, ColumnFailure> {
-        Inner::text(text).map(Some)
+    pub fn named<Named: Column<Raw = Textual> + Enumerated + Copy + fmt::Display>(
+        self,
+    ) -> Result<Named, ColumnFailure> {
+        let named = Named::VARIANTS.iter().find(|variant| variant.to_string() == self.0);
+        named.copied().ok_or_else(|| ColumnFailure::Misspelled(Cause::told(&self.0)))
     }
 }

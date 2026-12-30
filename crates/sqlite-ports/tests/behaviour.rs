@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::fmt::Debug;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Drawn, Failed, Passed};
@@ -16,8 +17,8 @@ use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::{Columns, Statement};
 use store_ports::{
-    Argument, Batch, Busy, Column, ColumnFailure, Execute, Fetches, FromValue, Lock, Opens, Query, Schema, Statement,
-    StoreFailure, Value, Values, Write, Written,
+    Argument, Batch, Busy, Column, ColumnFailure, Execute, Fetches, Lock, Opens, Query, Schema, Statement,
+    StorageClass, StoreFailure, Value, Values, Write, Written,
 };
 use tempfile::TempDir;
 use timer_ports::Wall;
@@ -251,14 +252,17 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
 struct Stored;
 
 impl Stored {
-    fn back<Held: Column<Raw: FromValue>>(held: &Held) -> Option<Held> {
-        let value = match held.argument() {
+    fn read<Held: Column<Raw: StorageClass>>(value: Value) -> Result<Option<Held>, ColumnFailure> {
+        Values::from(vec![value]).possible().and_then(Option::from_raw)
+    }
+
+    fn kept<Held: Column<Raw: StorageClass> + PartialEq + Debug>(held: Option<Held>) -> Result<ExitCode, Failed> {
+        let value = match held.argument()? {
             Argument::Null => Value::Null,
             Argument::Integer(integer) => Value::Integer(integer),
             Argument::Text(text) => Value::Text(text),
         };
-        let raw = Values::from(vec![value]).taken::<Held::Raw>();
-        raw.and_then(Held::from_raw).ignoring(Ignored::Unread)
+        Passed::equal(&Stored::read(value).ignoring(Ignored::Unread), &Some(held))
     }
 }
 
@@ -275,21 +279,21 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
     ));
     let read = Passed::always(&held, |(uuid, session, instant, body, cursor, optional, task)| {
         Passed::all([
-            Passed::equal(&Stored::back(&uuid), &Some(uuid)),
-            Passed::equal(&Stored::back(&session), &Some(session)),
-            Passed::equal(&Stored::back(&instant), &Some(instant)),
-            Passed::equal(&Stored::back(&body), &Some(body)),
-            Passed::equal(&Stored::back(&cursor), &Some(cursor)),
-            Passed::equal(&Stored::back(&optional), &Some(optional)),
-            Passed::equal(&Stored::back(&task), &Some(task)),
+            Stored::kept(Some(uuid)),
+            Stored::kept(Some(session)),
+            Stored::kept(Some(instant)),
+            Stored::kept(Some(body)),
+            Stored::kept(Some(cursor)),
+            Stored::kept(optional),
+            Stored::kept(Some(task)),
         ])
     });
     let unfit = Drawn::of((Drawn::of("[a-z]{0,3}[A-Z ]{1,3}"), i64::MIN..0));
     let refused = Passed::always(&unfit, |(misspelled, negative)| {
         Passed::equal(
             &(
-                matches!(Authorship::from_raw(misspelled), Err(ColumnFailure::Misspelled(_))),
-                matches!(Cursor::from_raw(negative), Err(ColumnFailure::Unfit(_))),
+                matches!(Stored::read::<Authorship>(Value::Text(misspelled)), Err(ColumnFailure::Misspelled(_))),
+                matches!(Stored::read::<Cursor>(Value::Integer(negative)), Err(ColumnFailure::Refused(_))),
             ),
             &(true, true),
         )
@@ -299,21 +303,18 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
 
 #[test]
 fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
-    Passed::all(
-        [Authorship::Owner, Authorship::Lead].map(|author| Passed::equal(&Stored::back(&author), &Some(author))),
-    )
+    Passed::all([Authorship::Owner, Authorship::Lead].map(|author| Stored::kept(Some(author))))
 }
 
 #[test]
 fn a_pull_number_reads_back_and_refuses_zero_and_what_is_too_large() -> Result<ExitCode, Failed> {
-    let pull = PullNumber::from_raw(i64::from(u32::MAX))?;
-    assert_eq!(pull.argument(), Argument::Integer(i64::from(u32::MAX)));
-    assert_eq!(Stored::back(&pull), Some(pull));
-    Passed::all(
-        [0, i64::from(u32::MAX) + 1].map(|refused| {
-            Passed::equal(&matches!(PullNumber::from_raw(refused), Err(ColumnFailure::Unfit(_))), &true)
-        }),
-    )
+    let pull = Stored::read::<PullNumber>(Value::Integer(i64::from(u32::MAX)))?;
+    assert_eq!(pull.argument()?, Argument::Integer(i64::from(u32::MAX)));
+    let refused = [0, i64::from(u32::MAX) + 1].map(|number| {
+        let read = Stored::read::<PullNumber>(Value::Integer(number));
+        Passed::equal(&matches!(read, Err(ColumnFailure::Refused(_))), &true)
+    });
+    Passed::all(refused.into_iter().chain([Stored::kept(pull)]))
 }
 
 #[test]

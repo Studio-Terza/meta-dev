@@ -55,7 +55,7 @@ impl Statement {
         let entry: Entry<ColumnName> = found.and_then(|entry| entry.bound(&bounds)).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
-        let values = quote!(::std::vec![#(#encoded),*]);
+        let values = quote!([#(#encoded),*]);
         let returned = row.as_ref().map_or_else(|| quote!(::store_ports::Written), ToTokens::to_token_stream);
         let prepared = row.map_or_else(
             || Ok(quote!(::store_ports::Prepared::written(#sql, #values))),

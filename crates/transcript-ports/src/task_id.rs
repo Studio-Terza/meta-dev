@@ -4,13 +4,13 @@ use std::str::FromStr;
 use grammar::{Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
-use newtype_derive::{Arbitrary, Display, Parsed};
+use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::Body;
 use crate::blank::Blank;
 
-#[derive(Parsed, Arbitrary, Column, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct TaskId(String);
 

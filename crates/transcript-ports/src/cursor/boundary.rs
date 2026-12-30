@@ -1,12 +1,25 @@
 use file_ports::Size;
 use invariants::Ignoring;
-use newtype_derive::{Arbitrary, Display, Newtype, Serialize};
+use newtype_derive::{Arbitrary, Deserialize, Display, Newtype, Serialize};
 use store_derive::Column;
 
 use super::ignored::Ignored;
 
 #[derive(
-    Newtype, Arbitrary, Column, Display, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
+    Newtype,
+    Arbitrary,
+    Column,
+    Display,
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
 )]
 pub struct Cursor(u32);
 

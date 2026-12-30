@@ -31,20 +31,22 @@ enum Presence {
 #[derive(Debug)]
 pub struct Typed {
     ident: Ident,
-    column: Type,
+    presence: Presence,
+    storage: Type,
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("column {0} is described with a type that maps to no Rust type; name its type, as in \"{0}!: String\"")]
+#[error(
+    "column {0} is described with a type no column is stored as; name its storage, as in \"{0}!: store_ports::Textual\""
+)]
 struct Unmapped(Ident);
 
 impl Typed {
     pub fn described(described: &Described<ColumnName>, span: Span) -> syn::Result<Typed> {
         let ColumnName { ident, nullability, overridden } = described.as_ref();
-        let base =
+        let storage =
             overridden.clone().or(described.ty()).ok_or_else(|| syn::Error::new(span, Unmapped(ident.clone())))?;
-        let presence = nullability.presence(described);
-        Ok(Typed { ident: ident.clone(), column: presence.wrapped(base) })
+        Ok(Typed { ident: ident.clone(), presence: nullability.presence(described), storage })
     }
 }
 
@@ -79,21 +81,16 @@ impl<'arriving> Deserialize<'arriving> for ColumnName {
     }
 }
 
-impl Presence {
-    fn wrapped(self, base: Type) -> Type {
-        match self {
-            Presence::Always => base,
-            Presence::Maybe => syn::parse_quote!(::core::option::Option<#base>),
-        }
-    }
-}
-
 impl ToTokens for Typed {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Typed { ident, column } = self;
+        let Typed { ident, presence, storage } = self;
+        let taken = match presence {
+            Presence::Always => quote!(taken),
+            Presence::Maybe => quote!(possible),
+        };
         let written = quote! {
             #tokens
-            #ident: ::core::convert::Into::into(values.taken::<#column>()?),
+            #ident: ::core::convert::Into::into(values.#taken::<#storage>()?),
         };
         *tokens = written;
     }

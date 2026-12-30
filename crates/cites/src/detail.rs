@@ -34,7 +34,6 @@ pub struct Detail {
 pub struct DetailNumber(NonZeroU32);
 
 #[derive(Parsed, Column, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
 pub struct Project(String);
 
 #[derive(Debug, thiserror::Error)]

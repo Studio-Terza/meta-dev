@@ -1,16 +1,15 @@
 use std::str::FromStr;
 
 use newtype::Newtype;
-use newtype_derive::{Newtype, Parsed};
+use newtype_derive::{Newtype, Parsed, Serialize};
 use store_derive::{Column, Columns, Statement};
-use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement};
+use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement, Value, Values};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
 struct Unnamed;
 
-#[derive(Parsed, Column, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Column, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Task(String);
 
 #[derive(Newtype, Clone, Debug, PartialEq, Eq)]
@@ -70,8 +69,12 @@ impl Spelled {
     }
 
     fn read(task: Said) -> Result<Task, ColumnFailure> {
-        let raw = OverrunRowRaw { task: String::from(task.0) };
+        let raw = OverrunRowRaw { task: Spelled::stored(task).taken()? };
         OverrunRow::from_raw(raw).map(|row| row.task)
+    }
+
+    fn stored(said: Said) -> Values {
+        Values::from(vec![Value::Text(String::from(said.0))])
     }
 }
 
@@ -88,14 +91,15 @@ fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() 
     let read: Prepared<OverrunRow> = OverrunTasks.prepared();
     let shown = Spelled::of(&read);
     assert!(shown.0.contains("SELECT"));
-    assert!(shown.0.contains("arguments: []"));
+    assert!(shown.0.contains("arguments: Ok([])"));
 }
 
 #[test]
 fn a_spelled_column_is_stored_as_its_spelling_and_read_back_from_it() {
-    assert_eq!(Turn::Mine.argument(), Argument::Text(String::from("Mine")));
-    assert!(Turn::from_raw(String::from("Mine")).is_ok_and(|read| read == Turn::Mine));
-    assert!(Turn::from_raw(String::from("Nobody's")).is_err());
+    let read = |said| Spelled::stored(Said::new(said)).taken().and_then(Turn::from_raw);
+    assert!(Turn::Mine.argument().is_ok_and(|bound| bound == Argument::Text(String::from("Mine"))));
+    assert!(read("Mine").is_ok_and(|turn| turn == Turn::Mine));
+    assert!(read("Nobody's").is_err());
 }
 
 #[test]

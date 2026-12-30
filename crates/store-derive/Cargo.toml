@@ -16,6 +16,7 @@ expand = { path = "../expand" }
 file-ports = { path = "../file-ports" }
 
 [dev-dependencies]
+json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 serde.workspace = true

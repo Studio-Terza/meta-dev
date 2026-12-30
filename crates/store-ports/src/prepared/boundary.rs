@@ -6,7 +6,7 @@ use pipeline::Measure;
 use port_core::Op;
 use port_derive::{Op, Protocol};
 
-use crate::{Argument, ColumnFailure, Columns, FromValue, StoreFailure, Value, Written};
+use crate::{Argument, ColumnFailure, Columns, StorageClass, StoreFailure, Value, Written};
 
 pub trait Batch: Op {
     type Failure: From<StoreFailure>;
@@ -21,7 +21,7 @@ pub trait Fetches: Debug {
 
     fn rows<Row: Columns>(&mut self, query: Prepared<Row>) -> Result<Vec<Row>, StoreFailure> {
         let decode = query.decode;
-        self.fetched(query.sql, query.arguments)?
+        self.fetched(query.sql, query.arguments?)?
             .into_iter()
             .map(|values| decode(&mut Values::from(values)).map_err(StoreFailure::from))
             .collect()
@@ -48,7 +48,7 @@ pub struct Sql(&'static str);
 #[protocol(name = "sql")]
 pub struct Prepared<Row> {
     sql: Sql,
-    arguments: Vec<Argument>,
+    arguments: Result<Vec<Argument>, ColumnFailure>,
     decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
 }
 
@@ -57,8 +57,15 @@ pub struct Values(vec::IntoIter<Value>);
 
 impl Prepared<Written> {
     #[must_use]
-    pub fn written(sql: &'static str, arguments: Vec<Argument>) -> Prepared<Written> {
-        Prepared { sql: Sql(sql), arguments, decode: |_values| Err(ColumnFailure::Absent) }
+    pub fn written(
+        sql: &'static str,
+        arguments: impl IntoIterator<Item = Result<Argument, ColumnFailure>>,
+    ) -> Prepared<Written> {
+        Prepared {
+            sql: Sql(sql),
+            arguments: arguments.into_iter().collect(),
+            decode: |_values| Err(ColumnFailure::Absent),
+        }
     }
 }
 
@@ -66,10 +73,10 @@ impl<Row: Columns> Prepared<Row> {
     #[must_use]
     pub fn read(
         sql: &'static str,
-        arguments: Vec<Argument>,
+        arguments: impl IntoIterator<Item = Result<Argument, ColumnFailure>>,
         decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
     ) -> Prepared<Row> {
-        Prepared { sql: Sql(sql), arguments, decode }
+        Prepared { sql: Sql(sql), arguments: arguments.into_iter().collect(), decode }
     }
 }
 
@@ -79,13 +86,20 @@ impl Batch for Prepared<Written> {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.executed(self.sql, self.arguments)
+        statements.executed(self.sql, self.arguments?)
     }
 }
 
 impl Values {
-    pub fn taken<Column: FromValue>(&mut self) -> Result<Column, ColumnFailure> {
-        self.0.next().ok_or(ColumnFailure::Absent).and_then(Value::read)
+    pub fn taken<Raw: StorageClass>(&mut self) -> Result<Raw, ColumnFailure> {
+        self.0.next().ok_or(ColumnFailure::Absent).and_then(Raw::held)
+    }
+
+    pub fn possible<Raw: StorageClass>(&mut self) -> Result<Option<Raw>, ColumnFailure> {
+        match self.0.next().ok_or(ColumnFailure::Absent)? {
+            Value::Null => Ok(None),
+            held @ (Value::Integer(_) | Value::Real(_) | Value::Text(_) | Value::Blob(_)) => Raw::held(held).map(Some),
+        }
     }
 }
 

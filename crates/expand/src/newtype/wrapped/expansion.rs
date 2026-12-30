@@ -2,7 +2,7 @@ use std::{iter, mem};
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, Member, parse_quote};
+use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, Member, Type, TypePath, parse_quote};
 
 use super::OnlyField;
 use crate::Expansion;
@@ -48,17 +48,18 @@ pub struct Deserializing;
 pub struct Serializing;
 
 impl Storing {
-    fn built(checking: Checking, member: &Member) -> TokenStream {
-        match checking {
-            Checking::Unchecked => quote!(::core::result::Result::map(read, |inner| Self { #member: inner })),
-            Checking::Checked => quote! {
-                ::core::result::Result::and_then(read, |inner| {
-                    ::core::result::Result::map_err(<Self as ::core::str::FromStr>::from_str(&inner), |refused| {
-                        ::store_ports::ColumnFailure::Refused(::store_ports::Cause::told(&refused))
-                    })
-                })
-            },
-        }
+    const INTEGRAL: [&'static str; 3] = ["i64", "u32", "NonZeroU32"];
+    const TEXTUAL: [&'static str; 1] = ["String"];
+
+    fn raw(inner: &Type) -> TokenStream {
+        let leaf = match inner {
+            Type::Path(TypePath { path, .. }) => path.segments.last().map(|segment| &segment.ident),
+            _ => None,
+        };
+        let among = |names: &[&str]| leaf.filter(|spelled| names.iter().any(|name| *spelled == name));
+        let integral = among(&Storing::INTEGRAL).map(|_leaf| quote!(::store_ports::Integral));
+        let textual = among(&Storing::TEXTUAL).map(|_leaf| quote!(::store_ports::Textual));
+        integral.or(textual).unwrap_or_else(|| quote!(<#inner as ::store_ports::Column>::Raw))
     }
 }
 
@@ -105,19 +106,17 @@ impl Expansion for Storing {
         let wrapped = Wrapped::try_from(input)?;
         let name = &wrapped.ident;
         let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let OnlyField { member, inner } = &wrapped.field;
-        let built = Storing::built(wrapped.settings.checking(), member);
+        let raw = Storing::raw(&wrapped.field.inner);
         Ok(quote! {
             impl #implemented ::store_ports::Column for #name #arguments #bounds {
-                type Raw = <#inner as ::store_ports::Column>::Raw;
+                type Raw = #raw;
 
-                fn argument(&self) -> ::store_ports::Argument {
-                    ::store_ports::Column::argument(&self.#member)
+                fn argument(&self) -> ::core::result::Result<::store_ports::Argument, ::store_ports::ColumnFailure> {
+                    ::store_ports::Argument::written(self)
                 }
 
                 fn from_raw(raw: Self::Raw) -> ::core::result::Result<Self, ::store_ports::ColumnFailure> {
-                    let read = <#inner as ::store_ports::Column>::from_raw(raw);
-                    #built
+                    raw.read()
                 }
             }
         })

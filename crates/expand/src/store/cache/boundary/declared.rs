@@ -18,10 +18,7 @@ pub enum Storage {
     Integer,
     Int4,
     Int64,
-    Real,
-    Float,
     Text,
-    Blob,
     #[serde(other)]
     Unmapped,
 }
@@ -42,10 +39,8 @@ impl<Name> Described<Name> {
     #[must_use]
     pub fn ty(&self) -> Option<Type> {
         match self.column.type_info {
-            Storage::Integer | Storage::Int4 | Storage::Int64 => Some(parse_quote!(i64)),
-            Storage::Real | Storage::Float => Some(parse_quote!(f64)),
-            Storage::Text => Some(parse_quote!(::std::string::String)),
-            Storage::Blob => Some(parse_quote!(::std::vec::Vec<u8>)),
+            Storage::Integer | Storage::Int4 | Storage::Int64 => Some(parse_quote!(::store_ports::Integral)),
+            Storage::Text => Some(parse_quote!(::store_ports::Textual)),
             Storage::Unmapped => None,
         }
     }

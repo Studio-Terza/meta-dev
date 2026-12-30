@@ -594,8 +594,6 @@ dependencies = [
  "newtype-derive",
  "pipeline",
  "serde",
- "store-derive",
- "store-ports",
  "thiserror",
  "timer-ports",
 ]
@@ -1340,6 +1338,7 @@ version = "0.1.0"
 dependencies = [
  "expand",
  "file-ports",
+ "json-ports",
  "newtype",
  "newtype-derive",
  "serde",

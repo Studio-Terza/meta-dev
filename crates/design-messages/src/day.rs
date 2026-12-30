@@ -2,11 +2,10 @@ use std::str::FromStr;
 
 use grammar::Whole;
 use logos::Logos;
-use newtype_derive::{Display, Parsed};
+use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
-#[derive(Parsed, Column, Display, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked)]
+#[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Day(String);
 
 #[derive(Logos, Clone, Debug, PartialEq, Eq)]

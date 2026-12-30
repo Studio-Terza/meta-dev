@@ -14,7 +14,7 @@ pub fn derive_columns(input: TokenStream) -> TokenStream {
     Columns::derived(input.into()).into()
 }
 
-#[proc_macro_derive(Column, attributes(newtype))]
+#[proc_macro_derive(Column)]
 pub fn derive_column(input: TokenStream) -> TokenStream {
     Storing::derived(input.into()).into()
 }

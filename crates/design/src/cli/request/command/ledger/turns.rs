@@ -52,7 +52,7 @@ SELECT
   c.place,
   o.uuid AS "opening?",
   o.trigger AS "trigger?",
-  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: i64"
+  CAST(round((julianday(c.at) - julianday(o.at)) * 86400000.0) AS INTEGER) AS "elapsed?: store_ports::Integral"
 FROM
   calls c
   LEFT JOIN openings o ON o.session = c.session
