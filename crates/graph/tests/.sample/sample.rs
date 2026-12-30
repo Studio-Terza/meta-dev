@@ -336,6 +336,10 @@ impl Worn for [u8] {
 
 pub struct Applied;
 pub struct Handed;
+pub trait Turned {
+    type Turn: Same<Self::Turn>;
+    fn turn(&self) -> Self::Turn;
+}
 impl Listed {
     pub fn served<Port: Acted<Applied>>(_: Port, _: Handed) -> Listed {
         loop {}

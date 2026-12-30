@@ -32,7 +32,6 @@ pub(crate) struct Scope<'doc> {
 }
 
 impl<'doc> Scope<'doc> {
-    const DEEP: usize = 40;
     const OWN: &'static str = "Self";
     const RECEIVER: &'static str = "self";
 
@@ -57,7 +56,7 @@ impl<'doc> Scope<'doc> {
     }
 
     pub(crate) fn owners(&self, said: &'doc Type) -> BTreeSet<Named<'doc>> {
-        self.bearer(said).map_or_else(|| self.names(said, 0), |own| BTreeSet::from([own]))
+        self.bearer(said).map_or_else(|| self.names(said), |own| BTreeSet::from([own]))
     }
 
     fn bearer(&self, said: &Type) -> Option<Named<'doc>> {
@@ -68,11 +67,11 @@ impl<'doc> Scope<'doc> {
         }
     }
 
-    fn me(&self, depth: usize) -> BTreeSet<Named<'doc>> {
+    fn me(&self) -> BTreeSet<Named<'doc>> {
         match (self.own, self.reading) {
             (Own::Nobody, _) => BTreeSet::new(),
             (Own::Item(id), _) => self.path(id).into_iter().collect(),
-            (Own::Written(said), Reading::Reached) => self.names(said, depth),
+            (Own::Written(said), Reading::Reached) => self.names(said),
             (Own::Written(said), Reading::Whole) => self.owners(said),
         }
     }
@@ -81,42 +80,40 @@ impl<'doc> Scope<'doc> {
         self.items.iter().filter_map(|id| self.doc.index.get(id))
     }
 
-    fn names(&self, said: &'doc Type, depth: usize) -> BTreeSet<Named<'doc>> {
-        let deeper = depth + 1;
+    fn names(&self, said: &'doc Type) -> BTreeSet<Named<'doc>> {
         match said {
-            _ if depth > Scope::DEEP => BTreeSet::new(),
-            Type::ResolvedPath(path) => self.pathed(path, deeper),
-            Type::DynTrait(object) => object.traits.iter().flat_map(|each| self.pathed(&each.trait_, deeper)).collect(),
-            Type::Generic(name) if name == Scope::OWN => self.me(deeper),
+            Type::ResolvedPath(path) => self.pathed(path),
+            Type::DynTrait(object) => object.traits.iter().flat_map(|each| self.pathed(&each.trait_)).collect(),
+            Type::Generic(name) if name == Scope::OWN => self.me(),
             Type::Generic(name) => match self.reading {
                 Reading::Reached => self.bounded(name),
                 Reading::Whole => BTreeSet::from([Named(slice::from_ref(name))]),
             },
             Type::FunctionPointer(pointer) => match self.reading {
                 Reading::Reached => {
-                    self.every(pointer.sig.inputs.iter().map(|(_, taken)| taken).chain(&pointer.sig.output), deeper)
+                    self.every(pointer.sig.inputs.iter().map(|(_, taken)| taken).chain(&pointer.sig.output))
                 }
                 Reading::Whole => BTreeSet::new(),
             },
-            Type::Tuple(each) => self.every(each, deeper),
+            Type::Tuple(each) => self.every(each),
             Type::Slice(inner)
             | Type::Array { type_: inner, .. }
             | Type::Pat { type_: inner, .. }
             | Type::RawPointer { type_: inner, .. }
-            | Type::BorrowedRef { type_: inner, .. } => self.names(inner, deeper),
-            Type::ImplTrait(bounds) => self.bounds(bounds, deeper),
-            Type::QualifiedPath { name, self_type, .. } => self.associated(name, self_type, deeper),
+            | Type::BorrowedRef { type_: inner, .. } => self.names(inner),
+            Type::ImplTrait(bounds) => self.bounds(bounds),
+            Type::QualifiedPath { name, self_type, .. } => self.associated(name, self_type),
             Type::Primitive(name) => BTreeSet::from([Named(slice::from_ref(name))]),
             Type::Infer => BTreeSet::new(),
         }
     }
 
-    fn every(&self, all: impl IntoIterator<Item = &'doc Type>, depth: usize) -> BTreeSet<Named<'doc>> {
-        all.into_iter().flat_map(|said| self.names(said, depth)).collect()
+    fn every(&self, all: impl IntoIterator<Item = &'doc Type>) -> BTreeSet<Named<'doc>> {
+        all.into_iter().flat_map(|said| self.names(said)).collect()
     }
 
-    pub(crate) fn bounds(&self, bounds: &'doc [GenericBound], depth: usize) -> BTreeSet<Named<'doc>> {
-        Scope::traits(bounds).flat_map(|path| self.pathed(path, depth)).collect()
+    pub(crate) fn bounds(&self, bounds: &'doc [GenericBound]) -> BTreeSet<Named<'doc>> {
+        Scope::traits(bounds).flat_map(|path| self.pathed(path)).collect()
     }
 
     fn traits(bounds: &'doc [GenericBound]) -> impl Iterator<Item = &'doc Path> {
@@ -139,7 +136,7 @@ impl<'doc> Scope<'doc> {
         inline.chain(wheres).flat_map(|bounds| Scope::traits(bounds)).filter_map(|path| self.path(path.id)).collect()
     }
 
-    fn associated(&self, name: &str, of: &'doc Type, depth: usize) -> BTreeSet<Named<'doc>> {
+    fn associated(&self, name: &str, of: &'doc Type) -> BTreeSet<Named<'doc>> {
         let mine = matches!(of, Type::Generic(own) if own == Scope::OWN);
         let named = self.own().filter(|item| mine && item.name.as_deref() == Some(name));
         let filled = named.filter_map(|item| match &item.inner {
@@ -147,21 +144,21 @@ impl<'doc> Scope<'doc> {
             _ => None,
         });
         match filled.into_iter().next() {
-            Some((Some(said), _)) => self.names(said, depth),
-            Some((None, bounds)) => self.bounds(bounds, depth),
+            Some((Some(said), _)) => self.names(said),
+            Some((None, bounds)) => Scope::traits(bounds).filter_map(|path| self.path(path.id)).collect(),
             None => match self.reading {
-                Reading::Reached => self.names(of, depth),
+                Reading::Reached => self.names(of),
                 Reading::Whole => BTreeSet::new(),
             },
         }
     }
 
-    fn pathed(&self, path: &'doc Path, depth: usize) -> BTreeSet<Named<'doc>> {
+    fn pathed(&self, path: &'doc Path) -> BTreeSet<Named<'doc>> {
         let named = self.path(path.id);
         let ours = named
             .and_then(|Named(spelled)| spelled.first())
             .is_some_and(|own| self.docs.iter().any(|doc| Scope::root(doc) == Some(own)));
-        let inside = self.arguments(path.args.as_deref(), depth);
+        let inside = self.arguments(path.args.as_deref());
         match (self.reading, ours) {
             (Reading::Whole, false) if !inside.is_empty() => inside,
             (Reading::Whole, _) => named.into_iter().collect(),
@@ -173,7 +170,7 @@ impl<'doc> Scope<'doc> {
         doc.index.get(&doc.root)?.name.as_ref()
     }
 
-    fn arguments(&self, given: Option<&'doc GenericArgs>, depth: usize) -> BTreeSet<Named<'doc>> {
+    fn arguments(&self, given: Option<&'doc GenericArgs>) -> BTreeSet<Named<'doc>> {
         match given {
             Some(GenericArgs::AngleBracketed { args, constraints }) => {
                 let types = args.iter().filter_map(|arg| match arg {
@@ -181,13 +178,13 @@ impl<'doc> Scope<'doc> {
                     GenericArg::Lifetime(_) | GenericArg::Const(_) | GenericArg::Infer => None,
                 });
                 let constrained = constraints.iter().flat_map(|constraint| match &constraint.binding {
-                    AssocItemConstraintKind::Equality(Term::Type(said)) => self.names(said, depth),
+                    AssocItemConstraintKind::Equality(Term::Type(said)) => self.names(said),
                     AssocItemConstraintKind::Equality(Term::Constant(_)) => BTreeSet::new(),
-                    AssocItemConstraintKind::Constraint(bounds) => self.bounds(bounds, depth),
+                    AssocItemConstraintKind::Constraint(bounds) => self.bounds(bounds),
                 });
-                self.every(types, depth).into_iter().chain(constrained).collect()
+                self.every(types).into_iter().chain(constrained).collect()
             }
-            Some(GenericArgs::Parenthesized { inputs, output }) => self.every(inputs.iter().chain(output), depth),
+            Some(GenericArgs::Parenthesized { inputs, output }) => self.every(inputs.iter().chain(output)),
             Some(GenericArgs::ReturnTypeNotation) | None => BTreeSet::new(),
         }
     }
@@ -218,7 +215,7 @@ impl<'doc> Scope<'doc> {
         };
         let deeper = nested.into_iter().flat_map(|each| self.parts(each));
         match &item.inner {
-            ItemEnum::StructField(said) => Scope { reading: Reading::Whole, ..self.clone() }.names(said, 0),
+            ItemEnum::StructField(said) => Scope { reading: Reading::Whole, ..self.clone() }.names(said),
             _ => deeper.collect(),
         }
     }
@@ -232,14 +229,14 @@ impl<'doc> Scope<'doc> {
     ) -> Signature<'doc> {
         let generics = self.generics.iter().copied().chain([&function.generics]).collect();
         let here = Scope { generics, ..self.clone() };
-        let output = here.every(&function.sig.output, 0);
+        let output = here.every(&function.sig.output);
         let inputs = || function.sig.inputs.iter().map(|(_, taken)| taken);
         let from = match function.sig.inputs.first() {
             Some((first, _)) if first == Scope::RECEIVER => owners.clone(),
-            _ => here.every(inputs(), 0),
+            _ => here.every(inputs()),
         };
         let whole = Scope { reading: Reading::Whole, ..here };
-        let (taken, given) = (whole.every(inputs(), 0), whole.every(&function.sig.output, 0));
+        let (taken, given) = (whole.every(inputs()), whole.every(&function.sig.output));
         Signature { name, owners: owners.clone(), from, output, taken, given, at }
     }
 }
