@@ -9,7 +9,6 @@ pub enum Outcome {
     Blocked,
     Found,
     Escalated,
-    Released,
     Respelled,
     Waited,
     Spawned,

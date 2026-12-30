@@ -13,10 +13,6 @@ pub struct Tried(NonZeroU32);
 
 impl Tried {
     pub const FIRST: Tried = Tried(NonZeroU32::MIN);
-
-    pub(crate) fn earlier(self) -> impl Iterator<Item = Tried> {
-        (NonZeroU32::MIN..self.0).map(Tried)
-    }
 }
 
 #[derive(Parsed, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

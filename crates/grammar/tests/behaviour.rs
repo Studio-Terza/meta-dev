@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use file_ports::Location;
 use grammar::Spelt;
-use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Unreadable};
+use grammar::shell::{Act, Assigned, Assignments, Directory, Reach, Source, Unreadable, Word};
 use json_derive::Foreign;
 use json_ports::Text;
 use logos::Logos;
@@ -59,20 +59,17 @@ impl Said {
             let Act::Branched { directory, branch } = act else { return None };
             Some(format!("{branch} {directory:?}"))
         });
-        let edits = said(|act| {
-            let Act::Edited { edit, directory } = act else { return None };
-            Some(format!("{edit:?} {directory:?}"))
-        });
-        let named = said(|act| {
-            let Act::Named(target) = act else { return None };
-            Some(target.to_string())
-        });
-        let unruled = acts.iter().filter(|act| matches!(act, Act::Unruled(_))).count();
-        let interpreted = acts.iter().filter(|act| matches!(act, Act::Interpreted(_))).count();
-        let merges = acts.iter().filter(|act| matches!(act, Act::Merged(_))).count();
-        Ok(format!(
-            "{spoken:?} {pushed:?} {branched:?} {edits:?} {named:?} {ended:?} {unruled:?} {interpreted:?} {merges:?}"
-        ))
+        Ok(format!("{spoken:?} {pushed:?} {branched:?} {ended:?}"))
+    }
+
+    fn commands(text: &str) -> Result<Vec<Vec<String>>, Unreadable> {
+        let worded = |word: &Word| {
+            let place = word.place().map(|at| at.display().to_string());
+            let written = word.written().map_or("spoken", |_word| "written");
+            format!("{word} {written} {place:?} {:?}", word.literal().map(ToString::to_string))
+        };
+        let commands = Source::from(text).commands()?;
+        Ok(commands.iter().map(|words| words.iter().map(worded).collect()).collect())
     }
 }
 
@@ -124,22 +121,6 @@ fn a_program_that_ran_reads_as_the_program_and_the_verb_it_was_spoken_with() -> 
 }
 
 #[test]
-fn a_merge_names_its_pull_and_repository_once_its_variables_are_known() {
-    let named = |text: &str| -> Option<Vec<String>> {
-        let Ok(acts) = Act::read(text, Reach::Plain) else { return None };
-        let known = Assignments::from_iter([Assigned::new("R".to_owned(), "o/r".to_owned())]);
-        let shown = |act: &Act| {
-            let Act::Merged(merged) = act else { return None };
-            Some(format!("{:?} {:?}", merged.numbered::<Numbered>(&known), merged.housed::<Text>(&known)))
-        };
-        Some(acts.iter().filter_map(shown).collect())
-    };
-    assert_eq!(named("gh pr merge 12 -R $R"), Some(vec!["Some(Numbered(12)) Some(Text(\"o/r\"))".to_owned()]));
-    assert_eq!(named("gh pr merge $N --repo=a/b"), Some(vec!["None Some(Text(\"a/b\"))".to_owned()]));
-    assert_eq!(named("gh pr merge --auto"), Some(vec!["None None".to_owned()]));
-}
-
-#[test]
 fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode, Failed> {
     let texts: Texts = test_failure::cases!("tests/texts.toml")?;
     let shown: Vec<String> = Lexed("lines", &texts.lines)
@@ -152,6 +133,10 @@ fn every_grammar_reads_its_fixture_texts_as_the_golden_says() -> Result<ExitCode
         .chain(
             Lexed("plain parts", &texts.shell)
                 .shown(|text| format!("{:?}", Said::plain(text).map_err(|unreadable| unreadable.to_string()))),
+        )
+        .chain(
+            Lexed("commands", &texts.shell)
+                .shown(|text| format!("{:?}", Said::commands(text).map_err(|unreadable| unreadable.to_string()))),
         )
         .collect();
     test_failure::golden!("tests/lexed.txt").checked(shown.join("\n"))

@@ -5,7 +5,7 @@ use pipeline::{Frontier, Walk, Walked};
 
 use super::lexeme::{Counted, Here, Inside, Lexeme, Line};
 use super::spelled::{Listing, Spelling};
-use super::{Commands, Expanding, Part, Quoting, Reach, Simple, Unreadable, Word};
+use super::{Commands, Expanding, Part, Quoting, Reach, Role, Simple, Unreadable, Word};
 use crate::Whole;
 
 enum Lexing<'text> {
@@ -108,19 +108,12 @@ enum Strip {
     Kept,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Fed {
-    Script,
-    Data,
-}
-
 #[derive(Debug)]
 struct Pending {
     delimiter: String,
     strip: Strip,
     quoting: Quoting,
     owner: usize,
-    fed: Fed,
 }
 
 #[derive(Debug)]
@@ -438,17 +431,12 @@ impl Words {
             (None, _) => Words { read, simple, word: None, redirect, pending, reach },
             (Some(_input), Some(Redirect::Input)) => Words { read, simple, word: None, redirect: None, pending, reach },
             (Some(target), Some(Redirect::Output)) => {
-                let written = simple.written.into_iter().chain([target]).collect();
+                let written = simple.written.into_iter().chain([Word { role: Role::Written, ..target }]).collect();
                 Words { read, simple: Simple { written, ..simple }, word: None, redirect: None, pending, reach }
             }
             (Some(delimiter), Some(Redirect::Heredoc(strip))) => {
-                let awaited = Pending {
-                    delimiter: delimiter.text,
-                    strip,
-                    quoting: delimiter.quoting,
-                    owner: read.len(),
-                    fed: simple.fed(),
-                };
+                let awaited =
+                    Pending { delimiter: delimiter.text, strip, quoting: delimiter.quoting, owner: read.len() };
                 Words {
                     read,
                     simple,
@@ -491,18 +479,12 @@ impl<'text> Feeds<'text> {
                 None => Words::refused(Words::UNBODIED),
                 Some(body) => {
                     let feeds = Feeds { lexer, closer, reach, rest, read, length: length + body.length, pending };
-                    let child = match (awaited.fed, awaited.quoting) {
-                        (Fed::Script, Quoting::Plain | Quoting::Quoted) => {
-                            Some(Frame::script(body.text, Closer::End, reach))
+                    match awaited.quoting {
+                        Quoting::Plain => {
+                            let data = Data { lexer: Here::lexer(body.text), scripts: Vec::new(), reach };
+                            Moved::Opened(Box::new(Waiting::Fed(feeds, awaited.owner)), Frame::Data(data))
                         }
-                        (Fed::Data, Quoting::Plain) => {
-                            Some(Frame::Data(Data { lexer: Here::lexer(body.text), scripts: Vec::new(), reach }))
-                        }
-                        (Fed::Data, Quoting::Quoted) => None,
-                    };
-                    match child {
-                        Some(frame) => Moved::Opened(Box::new(Waiting::Fed(feeds, awaited.owner)), frame),
-                        None => Moved::Stayed(Frame::Feeding(feeds)),
+                        Quoting::Quoted => Moved::Stayed(Frame::Feeding(feeds)),
                     }
                 }
             },
@@ -609,14 +591,6 @@ impl Simple {
         };
         Simple { words, ..self }
     }
-
-    fn fed(&self) -> Fed {
-        let assigned = |spelling: &Option<Spelling>| *spelling == Some(Spelling::Assignment);
-        match self.words.iter().map(|word| Spelling::of(&word.text)).find(|spelling| !assigned(spelling)) {
-            Some(Some(Spelling::Shell)) => Fed::Script,
-            Some(_) | None => Fed::Data,
-        }
-    }
 }
 
 impl Word {
@@ -631,6 +605,7 @@ impl Word {
             quoting: self.quoting.max(quoting),
             expanding: self.expanding.max(expanding),
             parts: self.parts.into_iter().chain(part).collect(),
+            ..self
         }
     }
 }

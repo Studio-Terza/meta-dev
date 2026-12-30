@@ -1,0 +1,126 @@
+# Commands an agent types, by what the hook has to tell apart; tests/stories.txt holds what it says to each.
+# The scratch folder of these stories is /t/harness.
+
+[[story]]
+name = "shell that is not plain is refused, naming where it stopped, and plain shell is allowed"
+commands = [
+    'for d in a b; do echo "$d"; done',
+    "if test -d a; then ls a; fi",
+    "(cd a && ls)",
+    "diff <(sort a) <(sort b)",
+    "P=(a b); echo $P",
+    "cargo build & wait",
+    "echo 'unterminated",
+    "",
+    "cd /w && git status --short | head -5; ls",
+    "echo $(git log -1 --format=%h)",
+    "git commit -q -F - <<'EOF'\nfor x; do rm $y; done > z\nEOF",
+]
+
+[[story]]
+name = "a deletion is allowed when each target is typed out, and refused when any is not"
+commands = [
+    "rm -rf /w/build && rmdir /w/empty",
+    "rm '*.tmp' ./a\\ b",
+    "nice /bin/rm x",
+    "echo $(rm x)",
+    "rm *.tmp",
+    'rm -rf "$d"',
+    'rm x "$(git rev-parse --show-toplevel)/target"',
+    "D=/w/build; rm -rf $D",
+    "ls | xargs -0 -n 1 rm -f",
+    "ls | xargs -I {} rm {}",
+    "find . -name x -delete",
+    "find . -type d -exec rmdir {} +",
+    "ls | xargs env rm",
+]
+
+[[story]]
+name = "a deletion that is only spoken of is no deletion"
+commands = [
+    "git rm x",
+    "echo rm $x",
+    "grep -rn 'rm -rf' .",
+    "find . -name '*.rs' -exec grep -l rm {} +",
+    "find . -name '*.rs' -print",
+]
+
+[[story]]
+name = "an interpreter is refused wherever it is run and however it is spelled, and one only named is allowed"
+commands = [
+    "python3 -c 'print(1)'",
+    "cd src && python3.12 edit.py",
+    "/usr/bin/perl -pi -e 's/a/b/' x",
+    "X=1 ruby -e 1",
+    "echo $(node -e 1)",
+    "ls | xargs -P4 sh -c 'cat {}'",
+    "bash -c 'ls'",
+    "bash <<'EOF'\nls\nEOF",
+    "cat run.sh | zsh",
+    "timeout 5m sh run.sh",
+    "env -i A=b /bin/dash run.sh",
+    "eval ls",
+    "source env.sh",
+    ". env.sh",
+    "S=sh; $S run.sh",
+    "find . -exec node {} \\;",
+    "echo $(cat <<EOF\n$(python x.py)\nEOF\n)",
+    "grep -rn python3 . | head",
+    "command -v node",
+]
+
+[[story]]
+name = "a session is refused toward the command that gives it a time limit, and that command is allowed"
+commands = [
+    'claude -p "do the work"',
+    "cat brief.md | /usr/local/bin/claude -p",
+    "nohup claude -p x",
+    'design session --for 90m --brief /w/brief.md --fresh s "do the work"',
+    "grep -rn claude /w/settings.json",
+]
+
+[[story]]
+name = "a write by the shell is allowed under the scratch folder and refused anywhere else"
+commands = [
+    "echo a > /t/harness/work/s/scratchpad/out.txt",
+    "S=/t/harness/s; cargo test 2>&1 | tee -a $S/log.txt",
+    "cd /w && cargo test 2>/dev/null >>/t/harness/log.txt",
+    "mv /t/harness/a /t/harness/b",
+    "cat <<'EOF' > /t/harness/notes.md\n> not a redirect\nEOF",
+    "git mv a.rs b.rs",
+    "echo a > src/x.rs",
+    "echo a > /w/src/x.rs",
+    "echo a > /t/other/x",
+    "echo a > /t/harness/../x",
+    "echo a > /t/harnessed",
+    "cd /t/harness && echo a > x",
+    "echo a > $UNSET/x",
+    "echo a > $(echo /t/harness/x)",
+    "echo $(echo a > x)",
+    "echo a | tee /t/harness/one two",
+    "mv /w/a.rs /t/harness/a.rs",
+    "ls | xargs tee log.txt",
+    "> 7",
+    "echo a | tee 7",
+]
+
+[[story]]
+name = "an edit in place is refused, and a stream that is only printed is allowed"
+commands = [
+    "sed -i 's/a/b/' x",
+    "gsed --in-place=.bak 's/a/b/' x",
+    "sed -ni 's/a/b/p' x",
+    "ls | xargs sed -i 's/a/b/'",
+    "sed -n 's/i/b/p' x",
+]
+
+[[story]]
+name = "a merge is refused toward marking the pull request ready, and every other word to gh is allowed"
+commands = [
+    "gh pr merge 12 --merge",
+    "cd /w && /opt/bin/gh pr merge --repo o/r 12",
+    "gh -R o/r pr merge --auto",
+    "gh pr ready 12",
+    "gh pr view 12; echo gh pr merge 12",
+    "gh pr checks merge",
+]

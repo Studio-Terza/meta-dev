@@ -1,50 +1,21 @@
 use console_ports::Shown;
 use json_derive::Ours;
 use json_ports::Json;
-use machine::{Edge, Ended, Written};
 
+use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-use crate::{HookEvent, Outcome};
-
-#[derive(Debug)]
-pub struct Concluding {
-    reply: Result<Reply, Failure>,
-}
-
-impl Concluding {
-    pub fn new(reply: Result<Reply, Failure>) -> Concluding {
-        Concluding { reply }
-    }
-}
-
-impl Edge<Result<Written, Failure>> for Concluding {
-    type Next = Ended<Result<Reply, Failure>>;
-
-    fn take(self, queued: Result<Written, Failure>) -> Ended<Result<Reply, Failure>> {
-        Ended::new(queued.and(self.reply))
-    }
-}
 
 #[derive(Debug)]
 pub enum Reply {
     Pass(Outcome),
     Block { reason: Shown },
-    Deny { reason: Shown },
-    Context { told: Shown, outcome: Outcome },
 }
 
 #[derive(Debug, serde::Serialize, Ours)]
-#[serde(untagged)]
-enum Envelope {
-    Decided {
-        decision: Decision,
-        reason: Shown,
-    },
-    Specific {
-        #[serde(rename = "hookSpecificOutput")]
-        output: Specific,
-    },
+struct Envelope {
+    decision: Decision,
+    reason: Shown,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
@@ -53,53 +24,15 @@ enum Decision {
     Block,
 }
 
-#[derive(Debug, serde::Serialize, Ours)]
-#[serde(untagged)]
-enum Specific {
-    Denied {
-        #[serde(rename = "hookEventName")]
-        event: HookEvent,
-        #[serde(rename = "permissionDecision")]
-        decision: Permission,
-        #[serde(rename = "permissionDecisionReason")]
-        reason: Shown,
-    },
-    Contextual {
-        #[serde(rename = "hookEventName")]
-        event: HookEvent,
-        #[serde(rename = "additionalContext")]
-        context: Shown,
-    },
-}
-
-#[derive(Clone, Copy, Debug, serde::Serialize, Ours)]
-enum Permission {
-    #[serde(rename = "deny")]
-    Deny,
-}
-
 impl Reply {
     pub fn uttered(self) -> Result<Uttered, Failure> {
         match self {
             Reply::Pass(outcome) => Ok(Uttered::silent(Ok(outcome))),
             Reply::Block { reason } => {
-                Envelope::Decided { decision: Decision::Block, reason }.uttered(Outcome::Blocked)
-            }
-            Reply::Deny { reason } => Envelope::Specific {
-                output: Specific::Denied { event: HookEvent::PreToolUse, decision: Permission::Deny, reason },
-            }
-            .uttered(Outcome::Blocked),
-            Reply::Context { told, outcome } => {
-                Envelope::Specific { output: Specific::Contextual { event: HookEvent::PostToolUse, context: told } }
-                    .uttered(outcome)
+                let envelope = Envelope { decision: Decision::Block, reason };
+                let json = Json::Compact.written(&envelope).map_err(Failure::Render)?;
+                Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(Outcome::Blocked)))
             }
         }
-    }
-}
-
-impl Envelope {
-    fn uttered(&self, outcome: Outcome) -> Result<Uttered, Failure> {
-        let json = Json::Compact.written(self).map_err(Failure::Render)?;
-        Ok(Uttered::new(Shown::said(format_args!("{json}\n")), Ok(outcome)))
     }
 }

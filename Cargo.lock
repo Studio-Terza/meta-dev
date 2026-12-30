@@ -175,6 +175,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "command"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "file-ports",
+ "grammar",
+ "json-derive",
+ "json-ports",
+ "logos",
+ "machine",
+ "newtype",
+ "newtype-derive",
+ "serde",
+ "strum",
+ "test-failure",
+]
+
+[[package]]
 name = "console-ports"
 version = "0.1.0"
 dependencies = [
@@ -272,6 +290,7 @@ dependencies = [
  "cargo-ports",
  "cites",
  "claude-ports",
+ "command",
  "console-ports",
  "design-messages",
  "design-ports",
@@ -640,7 +659,6 @@ dependencies = [
  "pipeline",
  "proptest",
  "serde",
- "strum",
  "test-failure",
  "thiserror",
 ]

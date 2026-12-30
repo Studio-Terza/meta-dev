@@ -1,13 +1,12 @@
 use std::marker::PhantomData;
-use std::num::NonZeroU64;
 
 use file_ports::Location;
 use git_ports::{Branch, CommitSha, Diff, Repository};
 use json_ports::Decode;
 use machine_derive::Request;
 
-use crate::answers::{Attempted, Check, Compared, Found, PullBody};
-use crate::names::{PullNumber, RunId, Tried};
+use crate::answers::{Check, Compared, Found, PullBody};
+use crate::names::{PullNumber, RunId};
 
 #[derive(Debug)]
 struct Gh;
@@ -20,20 +19,6 @@ impl Gh {
     const REMOTE: &'static str = "query($url:URI!,$ref:String!){repository:resource(url:$url)\
                                   {... on Repository{ref(qualifiedName:$ref){target{oid}}}}}";
     const QUICK: u32 = 60;
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("pr", "view", pull, Gh::REPO, repository, "--json", "headRefName,headRefOid"),
-    timeout = Gh::QUICK,
-    answer = json(Viewed),
-)]
-pub struct PullHead<Viewed: Decode> {
-    pull: PullNumber,
-    repository: Repository,
-    directory: Location,
-    viewing: PhantomData<fn() -> Viewed>,
 }
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
@@ -226,19 +211,6 @@ pub struct ChecksList {
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(
     program = Gh::PROGRAM,
-    words("run", "list", Gh::REPO, repository, "--commit", commit, "--json", "databaseId,attempt"),
-    timeout = Gh::QUICK,
-    answer = json(Vec<Run>),
-)]
-pub struct RunList {
-    commit: CommitSha,
-    repository: Repository,
-    directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
     words("workflow", "run", Gh::MUTANTS, Gh::REPO, repository, "--ref", branch, "-f", format!("pull={pull}")),
     timeout = Gh::QUICK,
     answer = ran,
@@ -248,34 +220,6 @@ pub struct MutantsDispatch {
     pull: PullNumber,
     repository: Repository,
     directory: Location,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = Gh::PROGRAM,
-    words("run", "view", run, Gh::REPO, repository, "--attempt", number, "--json", "jobs"),
-    timeout = Gh::QUICK,
-    answer = json(Attempted),
-)]
-pub struct RunAttempt {
-    run: NonZeroU64,
-    number: Tried,
-    repository: Repository,
-    directory: Location,
-}
-
-#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
-pub struct Run {
-    #[serde(rename = "databaseId")]
-    id: NonZeroU64,
-    attempt: Tried,
-}
-
-impl<Viewed: Decode> PullHead<Viewed> {
-    #[must_use]
-    pub fn new(pull: PullNumber, repository: Repository, directory: Location) -> PullHead<Viewed> {
-        PullHead { pull, repository, directory, viewing: PhantomData }
-    }
 }
 
 impl<Viewed: Decode> PullFiles<Viewed> {
@@ -369,31 +313,9 @@ impl ChecksList {
     }
 }
 
-impl RunList {
-    #[must_use]
-    pub fn new(commit: CommitSha, repository: Repository, directory: Location) -> RunList {
-        RunList { commit, repository, directory }
-    }
-}
-
 impl MutantsDispatch {
     #[must_use]
     pub fn new(branch: Branch, pull: PullNumber, repository: Repository, directory: Location) -> MutantsDispatch {
         MutantsDispatch { branch, pull, repository, directory }
-    }
-}
-
-impl Run {
-    pub fn earlier<'run>(
-        &'run self,
-        repository: &'run Repository,
-        directory: &'run Location,
-    ) -> impl Iterator<Item = RunAttempt> + use<'run> {
-        self.attempt.earlier().map(|number| RunAttempt {
-            run: self.id,
-            number,
-            repository: repository.clone(),
-            directory: directory.clone(),
-        })
     }
 }

@@ -30,28 +30,8 @@ pub(super) enum Spelling {
     Assignment,
     #[token("export")]
     Export,
-    #[regex(r"([^/\x00]*/)*rm")]
-    Rm,
-    #[regex(r"([^/\x00]*/)*rmdir")]
-    Rmdir,
-    #[regex(r"([^/\x00]*/)*cargo")]
-    Cargo,
     #[regex(r"([^/\x00]*/)*git")]
     Git,
-    #[regex(r"([^/\x00]*/)*(bash|sh|zsh|dash|ksh)")]
-    Shell,
-    #[regex(r"([^/\x00]*/)*xargs")]
-    Xargs,
-    #[regex(r"([^/\x00]*/)*find")]
-    Find,
-    #[regex(r"([^/\x00]*/)*(sed|gsed)")]
-    Sed,
-    #[regex(r"([^/\x00]*/)*tee")]
-    Tee,
-    #[regex(r"([^/\x00]*/)*mv")]
-    Mv,
-    #[regex(r"([^/\x00]*/)*gh")]
-    Gh,
     #[token("cd")]
     #[token("pushd")]
     Cd,
@@ -66,76 +46,9 @@ pub(super) enum Listing {
 }
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SedFlag {
-    #[regex(r"-[A-Za-z]*i[^\x00]*|--in-place[^\x00]*", allow_greedy = true)]
-    InPlace,
-}
-
-#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Dashed {
     #[regex(r"-[^\x00]*", allow_greedy = true)]
     Flag,
-}
-
-#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Argued {
-    #[token("-exec")]
-    #[token("-execdir")]
-    #[token("-ok")]
-    #[token("-okdir")]
-    Exec,
-    #[token("-delete")]
-    Delete,
-    #[token(";")]
-    #[token("+")]
-    Terminator,
-    #[token("clean")]
-    Clean,
-    #[token("-I")]
-    #[token("-J")]
-    #[token("-L")]
-    #[token("-n")]
-    #[token("-P")]
-    #[token("-s")]
-    #[token("-E")]
-    #[token("-d")]
-    #[token("-a")]
-    #[token("-R")]
-    #[token("-S")]
-    Valued,
-    #[regex(r"-[A-Za-z]*c[A-Za-z]*", priority = 3)]
-    Script,
-    #[regex(r"[-+][^\x00]*", priority = 1, allow_greedy = true)]
-    Flag,
-}
-
-#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Merging {
-    #[token("pr")]
-    Pr,
-    #[token("merge")]
-    Merge,
-    #[token("-A")]
-    #[token("-b")]
-    #[token("-F")]
-    #[token("-t")]
-    #[token("--author-email")]
-    #[token("--body")]
-    #[token("--body-file")]
-    #[token("--subject")]
-    #[token("--match-head-commit")]
-    Valued,
-    #[token("-R")]
-    #[token("--repo")]
-    Repository,
-    #[regex(r"-[^\x00]*", priority = 1, allow_greedy = true)]
-    Flag,
-}
-
-#[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Joined<'text> {
-    #[regex(r"(?s)--repo=.*", |lexer| lexer.slice().get("--repo=".len()..), allow_greedy = true)]
-    Repository(&'text str),
 }
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,26 +117,6 @@ pub(super) enum Skip {
 
 pub(super) trait Skipping {
     fn skip(text: &str) -> Option<Skip>;
-}
-
-impl Skipping for Merging {
-    fn skip(text: &str) -> Option<Skip> {
-        match Merging::of(text) {
-            Some(Merging::Valued | Merging::Repository) => Some(Skip::Valued),
-            Some(Merging::Flag) => Some(Skip::Flag),
-            Some(Merging::Pr | Merging::Merge) | None => None,
-        }
-    }
-}
-
-impl Skipping for Argued {
-    fn skip(text: &str) -> Option<Skip> {
-        match Argued::of(text)? {
-            Argued::Valued => Some(Skip::Valued),
-            Argued::Flag | Argued::Script | Argued::Exec | Argued::Delete => Some(Skip::Flag),
-            Argued::Terminator | Argued::Clean => None,
-        }
-    }
 }
 
 impl Skipping for Speaking {

@@ -29,7 +29,7 @@ use crate::cli::request::{
 };
 use crate::cli::uttered::Uttered;
 pub use installing::{Begun as Installing, Site};
-use state::{Carrying, Decided, Ending, Escalations, Heard, Merged, Removal, Unlocking};
+use state::{Carrying, Decided, Ending, Escalations, Heard, Removal, Unlocking};
 pub use state::{Reconciled, Unmade};
 
 #[derive(Debug)]
@@ -75,7 +75,6 @@ pub struct Gated {
 pub enum Pass {
     DryRun,
     Whole,
-    Unmerged,
 }
 
 #[derive(Debug)]
@@ -229,14 +228,7 @@ impl Pass {
     fn locking(self, file: Location) -> Option<Lock> {
         match self {
             Pass::DryRun => None,
-            Pass::Whole | Pass::Unmerged => Some(Lock::new(file)),
-        }
-    }
-
-    fn merging(self) -> Merged {
-        match self {
-            Pass::DryRun | Pass::Whole => Merged::Planned,
-            Pass::Unmerged => Merged::Withheld,
+            Pass::Whole => Some(Lock::new(file)),
         }
     }
 }
@@ -329,7 +321,7 @@ where
     fn advanced(self, planned: Carrying) -> Judged<K> {
         match self.pass {
             Pass::DryRun => Judged::Done(self.ending.ended(Ok(planned))),
-            Pass::Whole | Pass::Unmerged => self.carried(planned),
+            Pass::Whole => self.carried(planned),
         }
     }
 
@@ -599,8 +591,8 @@ where
             Decided::new(open, step, runs.superseded(&pull).collect())
         });
         let steps: Vec<Decided> = decided.collect();
-        let (merging, queuing) = (reconciles.pass.merging(), reconciles.escalations.queued());
-        reconciles.judged(planned.decided(&steps, merging, queuing))
+        let queuing = reconciles.escalations.queued();
+        reconciles.judged(planned.decided(&steps, queuing))
     }
 }
 

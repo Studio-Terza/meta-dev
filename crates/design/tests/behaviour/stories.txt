@@ -290,8 +290,8 @@ $ reconcile <
 Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1524,7 +1524,7 @@ detail = 7
 
 unlock placed/queue.toml
 
-## a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers
+## a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers, and a ruled one is not missed
 $ reconcile < 
 {"merge":{"pull":1,"head":"1111111111111111111111111111111111111111","carried":"barred"}}
 {"merge":{"pull":2,"head":"2222222222222222222222222222222222222222","carried":"done"}}
@@ -1572,7 +1572,7 @@ from = "work/main"
 pull = 2
 
 [item.escalation.cause]
-missed = [{ net-lines = { detail = { project = "bars", detail = 2 }, measured = 26, at-most = 0 } }]
+missed = [{ net-lines = { detail = { project = "bars", detail = 2 }, measured = 26, at-most = 0 } }, { unjudged = { detail = { project = "bars", detail = 2 } } }]
 
 unlock placed/queue.toml
 unlock work/.meta/reconcile.lock
@@ -1699,148 +1699,10 @@ detail = 6
 unlock placed/queue.toml
 unlock work/.meta/reconcile.lock
 
-## the merge gate reads the pull request, its runs and its checks in the repository the merge names, never in that of the workspace checkout, and a merge naming no readable repository is refused before anything is read
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R Studio-Terza/basho --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 58 --repo Studio-Terza/basho --json headRefName,headRefOid in work/main
-+60 gh run list --repo Studio-Terza/basho --commit d1efaf1013cf9307c58c240e4c2e0f9931935a09 --json databaseId,attempt in work/main
-+60 gh pr view 58 --repo Studio-Terza/basho --json headRefOid,body,files in work/main
-+60 gh pr checks 58 --repo Studio-Terza/basho --json name,bucket,link in work/main
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"R=Studio-Terza/basho; gh pr merge --repo=$R 58 --merge"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed, or whether its spec bars hold, is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":58,\"step\":\"head\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 58 --repo Studio-Terza/basho --json headRefName,headRefOid in work/main
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the merge of the pull request below names no repository it can read, so the gate cannot tell whose pull request it would check. Name it: gh pr merge <number> -R <owner>/<name>.\n{\"unowned\":{\"pull\":58}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R basho --merge"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the merge of the pull request below names no repository it can read, so the gate cannot tell whose pull request it would check. Name it: gh pr merge <number> -R <owner>/<name>.\n{\"unowned\":{\"pull\":58}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-
-## a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
-read placed/specs/bars.toml
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the green on the head of the pull request below came on a rerun after the gate below failed on that same head, and a rerun is no way past a gate. Do not merge it: fix what failed in a new head, or escalate.\n{\"rerun\":{\"pull\":12,\"gate\":\"mutants\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh run view 10 --repo o/r --attempt 1 --json jobs in work/main
-+60 gh run view 10 --repo o/r --attempt 2 --json jobs in work/main
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh run view 9 --repo o/r --attempt 1 --json jobs in work/main
-+60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
-
-## a merge citing a thesis whose structural bar fails on its head is refused, a missed signal bar merges and is escalated with its numbers, and a ruled signal bar merges quietly
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a structural bar of a thesis the pull request cites is not met on its head; each is below. A structural bar is a check that must pass, so fix it in a new head. Missed signal bars, if any, are listed too; those alone would merge and be escalated.\n{\"barred\":{\"pull\":12,\"missed\":[{\"unpassed\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"check\":\"lint\"}},{\"net-lines\":{\"detail\":{\"project\":\"bars\",\"detail\":1},\"measured\":10,\"at-most\":0}}]}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
-read placed/specs/bars.toml
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
-read placed/specs/bars.toml
-lock placed/queue.toml
-read placed/queue.toml
-file placed/queue.toml:
-[[item]]
-
-[item.escalation]
-from = "work/main"
-
-[item.escalation.at]
-pull = 12
-
-[item.escalation.cause]
-missed = [{ net-lines = { detail = { project = "bars", detail = 1 }, measured = 10, at-most = 0 } }, { unjudged = { detail = { project = "bars", detail = 1 } } }]
-
-unlock placed/queue.toml
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-+60 gh pr view 12 --repo o/r --json headRefOid,body,files in work/main
-+60 gh pr checks 12 --repo o/r --json name,bucket,link in work/main
-read placed/specs/bars.toml
-$ hook pre-tool-use < {"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the step below of the pull request could not be read from gh, so whether its green came on a rerun after a gate failed, or whether its spec bars hold, is unknown. Run the merge again once gh answers.\n{\"unread\":{\"pull\":12,\"step\":\"runs\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-+60 gh pr view 12 --repo o/r --json headRefName,headRefOid in work/main
-+60 gh run list --repo o/r --commit 0123456789abcdef0123456789abcdef01234567 --json databaseId,attempt in work/main
-
-## shell that is not plain is refused, as is a deletion run through another command or on arguments that are not literal; a plain one passes to the harness
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for d in a b; do rm -rf \"$d\"; done"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"for\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c 'rm -rf x'"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"find . -name x -delete"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs rm"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(rm x)"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"find . -type d -empty -exec rmdir {} +"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rmdir\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash <<'EOF'\nrm x\nEOF"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"test -d out && { rm -rf out; }"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"{\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"P=(${(f)\"$(cargo metadata --no-deps | jq -r '.packages[].name')\"}); cargo clean -q $P"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"(\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm -rf \"$d\""},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git clean -fdx $DIR"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the deletion below is run through another command or on arguments that are not literal, so the harness cannot rule it out and stalls the call. Unroll it: list the targets first, then run each deletion as its own plain top-level command with literal paths.\n{\"unruled\":\"git clean\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm x"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cargo clean"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git rm x"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo rm"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nrm the loop: for x; do rm y; done\nEOF\n)\""},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-
-## a merge runs the reconcile, which removes the closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused, and a refusal blocks naming it
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"done\"}}\n"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+## a wet reconcile removes a closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused
+$ reconcile < 
+{"remove":{"pull":12,"checkout":"work/wt-open-pr","carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1852,10 +1714,8 @@ lock work/.meta/reconcile.lock
 +60 git worktree remove . in work/wt-open-pr
 +60 git branch -D design/open-pr in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1865,9 +1725,9 @@ lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"remove":{"pull":12,"checkout":"work/wt-open-pr","carried":"refused"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1878,8 +1738,8 @@ lock work/.meta/reconcile.lock
 +60 git worktree list --porcelain in work/main
 +60 git worktree remove . in work/wt-open-pr
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1889,9 +1749,9 @@ lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
 +60 git worktree list --porcelain in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"remove\":{\"pull\":12,\"checkout\":\"work/wt-open-pr\",\"carried\":\"refused\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"remove":{"pull":12,"checkout":"work/wt-open-pr","carried":"refused"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -1904,7 +1764,7 @@ lock work/.meta/reconcile.lock
 +60 git branch -D design/open-pr in work/main
 unlock work/.meta/reconcile.lock
 
-## a merge runs the reconcile, which installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step blocks naming it, and an install by hand clears an install escalation still queued
+## a wet reconcile installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step fails naming it, and an install by hand clears an install escalation still queued
 $ hook --install < 
 Ok(Settings) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
@@ -1995,9 +1855,9 @@ file Library/LaunchAgents/design.reconcile.plist:
 unlock placed/queue.toml
 +30 launchctl unload Library/LaunchAgents/design.reconcile.plist in work
 +30 launchctl load -w Library/LaunchAgents/design.reconcile.plist in work
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"{\"install\":{\"head\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"carried\":\"done\"}}\n"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"done"}}
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2013,9 +1873,10 @@ make work/.meta/agents
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 +120 design --workspace . hook --install in work
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"install\":{\"head\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"carried\":\"refused\"}}\n{\"unmade\":{\"step\":\"fetch\",\"said\":\"fatal: cannot lock ref 'refs/remotes/origin/main'\\n\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
+{"unmade":{"step":"fetch","said":"fatal: cannot lock ref 'refs/remotes/origin/main'\n"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2027,9 +1888,10 @@ lock work/.meta/reconcile.lock
 make work/.meta/agents
 +120 git fetch origin main in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"install\":{\"head\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"carried\":\"refused\"}}\n{\"unmade\":{\"step\":\"checkout\",\"said\":null}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
+{"unmade":{"step":"checkout","said":null}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2042,9 +1904,10 @@ make work/.meta/agents
 +120 git fetch origin main in work/main
 +120 git worktree add --detach work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 origin/main in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"install\":{\"head\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"carried\":\"refused\"}}\n{\"unmade\":{\"step\":\"build\",\"said\":\"error: could not compile `design`\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
+{"unmade":{"step":"build","said":"error: could not compile `design`"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2059,9 +1922,10 @@ make work/.meta/agents
 +1200 cargo install --path crates/lint --locked --force --config env.DESIGN_HEAD="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" in work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
 +120 git worktree remove --force work/.meta/agents/install-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"install\":{\"head\":\"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1\",\"carried\":\"refused\"}}\n{\"unmade\":{\"step\":\"hooks\",\"said\":\"the workspace settings do not read as JSON, so they are left as they are\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+{"install":{"head":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","carried":"refused"}}
+{"unmade":{"step":"hooks","said":"the workspace settings do not read as JSON, so they are left as they are"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2292,30 +2156,10 @@ read placed/queue.toml
 read work/.claude/settings.local.json
 unlock placed/queue.toml
 
-## a merge runs the reconcile, which updates each open pull request behind main with GitHub's update-branch and asks for mutants on its new head, and leaves one already current alone, never merging it from the hook even when both its gates are green
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"{\"update\":{\"pull\":20,\"carried\":\"done\"}}\n{\"update\":{\"pull\":21,\"carried\":\"done\"}}\n{\"merge\":{\"pull\":22,\"head\":\"2222222222222222222222222222222222222222\",\"carried\":\"withheld\"}}\n"}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-read placed/queue.toml
-lock work/.meta/reconcile.lock
-+60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
-+10 design version in work
-+60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
-+60 git worktree list --porcelain in work/main
-+60 gh run list --repo Studio-Terza/meta-dev --limit 200 --json databaseId,headBranch,headSha,workflowName,attempt,status,conclusion,updatedAt in work/main
-+60 gh api repos/Studio-Terza/meta-dev/compare/2020202020202020202020202020202020202020...main in work/main
-+60 gh api repos/Studio-Terza/meta-dev/compare/2121212121212121212121212121212121212121...main in work/main
-+60 gh api repos/Studio-Terza/meta-dev/compare/2222222222222222222222222222222222222222...main in work/main
-+60 gh pr update-branch 20 --repo Studio-Terza/meta-dev in work/main
-+60 gh pr update-branch 21 --repo Studio-Terza/meta-dev in work/main
-unlock work/.meta/reconcile.lock
-
-## a merge runs the reconcile, which blocks naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read; an open list that cannot be read fails the reconcile and blocks
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":null}\n{\"update\":{\"pull\":20,\"carried\":\"refused\"}}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+## a wet reconcile fails naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read, and an open list that cannot be read fails it
+$ reconcile < 
+{"update":{"pull":20,"carried":"refused"}}
+Err("reconcile planned actions that it could not carry out") ExitCode(unix_exit_status(1)) "reconcile planned actions that it could not carry out\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2329,9 +2173,8 @@ lock work/.meta/reconcile.lock
 +60 gh api repos/Studio-Terza/meta-dev/compare/2323232323232323232323232323232323232323...main in work/main
 +60 gh pr update-branch 20 --repo Studio-Terza/meta-dev in work/main
 unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":13,\"failed\":\"cannot reconcile: the open pull requests or the recent runs cannot be read\"}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Err("cannot reconcile: the open pull requests or the recent runs cannot be read") ExitCode(unix_exit_status(1)) "cannot reconcile: the open pull requests or the recent runs cannot be read\n"
 read work/.meta/local.toml
 read placed/queue.toml
 lock work/.meta/reconcile.lock
@@ -2410,30 +2253,26 @@ Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 +60 git branch --show-current
 +60 git remote get-url origin
 
-## local settings naming no checkout, or a checkout but not the repository it pushes to, fail a merge's reconcile, which blocks without running gh or git in the caller's directory
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+## local settings naming no checkout, or a checkout but not the repository it pushes to, fail a wet reconcile before it runs gh or git
+$ reconcile < 
+Err("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\n"
 read work/.meta/local.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Err("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\n"
 read work/.meta/local.toml
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":12,\"failed\":\"cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\"}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+$ reconcile < 
+Err("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to") ExitCode(unix_exit_status(1)) "cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to\n"
 read work/.meta/local.toml
 
-## a merge whose queue does not parse blocks naming it, before the reconcile runs gh or git
-$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-{"decision":"block","reason":"The reconcile after merging the pull request below did not carry out its plan: failed names why when it failed outright, otherwise the plan's steps follow, each with how it was carried.\n{\"merged\":743,\"failed\":\"the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\\n  |\\n2 | spec = \\\"unify#D13b\\\"\\n  |        ^^^^^^^^^^^^\\ninvalid type: string \\\"unify#D13b\\\", expected struct Awaited\\n\"}\n"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+## a wet reconcile whose queue does not parse fails naming it, before it runs gh or git
+$ reconcile < 
+Err("the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n") ExitCode(unix_exit_status(1)) "the queue does not read as its typed TOML, so it is left as it is: TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n\n"
 read work/.meta/local.toml
 read placed/queue.toml
 
-## a merge with no queue named still runs the reconcile, with nothing to escalate to, and passes when every pull request and the install are current
-$ hook post-tool-use < {"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
+## a wet reconcile with no queue named has nothing to escalate to, and passes when every pull request and the install are current
+$ reconcile < 
+Ok(Reconciled) ExitCode(unix_exit_status(0)) ""
 read work/.meta/local.toml
 lock work/.meta/reconcile.lock
 +60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
@@ -2449,165 +2288,14 @@ Err("the workspace settings do not read as JSON, so they are left as they are: e
 read work/.meta/local.toml
 read work/.claude/settings.local.json
 
-## an interpreter as a command word anywhere in a plain command list is refused toward the edit tools and plain commands, and one named only as an argument passes
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"python3 -c 'open(\"x\",\"w\").write(\"a\")'"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git.\n{\"interpreted\":\"python3\"}"}}
+## a command before it runs is refused or allowed by its text and the harness folder alone, and one that is not typed is an input that cannot be read
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > src/x.rs"},"tool_name":"Bash"}
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move at the path below, which is not spelled as an absolute path under the scratch folder below. Write output there by its full path, change files with the Edit or Write tools, and move a tracked file with `git mv`.\n{\"wrote\":{\"path\":\"src/x.rs\",\"scratch\":\"/h/tmp\"}}"}}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && python edit.py"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git.\n{\"interpreted\":\"python\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(node -e 1)"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git.\n{\"interpreted\":\"node\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs ruby fix.rb"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git.\n{\"interpreted\":\"ruby\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"/usr/bin/perl -pi -e 's/a/b/' x"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below is an interpreter, and agents' commands run none. Change files only with the Edit or Write tools, and inspect them with plain commands such as cat, grep, ls and git.\n{\"interpreted\":\"perl\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /h/tmp/s/x.rs"},"tool_name":"Bash"}
 Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-
-## a command that starts a session of its own is refused toward design session, wherever in the command list it is and whatever path it is spelled with, while design session itself and a session named only as an argument pass
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"claude -p \"do the work\" --model opus"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && /usr/local/bin/claude -p \"do the work\""},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat brief.md | claude -p"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below starts a session of its own, and a session runs under a wall-time cap it is given at spawn. Spawn it through design: design session --for <span such as 1h30m> --brief <file appended to the system prompt> <what to do>.\n{\"unspawned\":\"claude\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"design session --for 90m --brief .meta/work-session.md \"do the work\""},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn claude /h/.claude/settings.json"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-
-## in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i 's/a/b/' x"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"in-place\":\"sed -i\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for f in a; do perl -pi -e 's/a/b/' $f; done"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: this is not a plain command, so the harness cannot read it and would stall waiting for permission; below is where it stopped. Run plain commands only: words, literal arguments, quotes, $NAME, pipes and ; && ||, with `$(...)`, backticks and heredocs holding only such commands; no loops, conditionals, subshells, functions, arrays or arithmetic. Unroll the work into separate plain calls.\n{\"unreadable\":\"for\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs sed -i 's/a/b/'"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below edits a file in place. Edit files only with the Edit or Write tools.\n{\"in-place\":\"sed -i\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > $HOME/repo/src/x.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write into the path below, under its repository. Write files there only with the Edit or Write tools.\n{\"wrote\":{\"path\":\"repo/src/x.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/src/.git
-stat repo/src/x.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cargo test 2>err.txt | tee $HOME/repo/log.txt"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write into the path below, under its repository. Write files there only with the Edit or Write tools.\n{\"wrote\":{\"path\":\"repo/log.txt\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/log.txt/.git
-stat work/.git
-stat work/agent/.git
-stat work/agent/err.txt/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv $HOME/repo/a.rs a.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `mv` takes the path below out of its repository, and a move out of a repository is a delete. Use `git mv` to move it within the repository, or `git rm` to delete it.\n{\"moved\":{\"path\":\"repo/a.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/a.rs/.git
-stat work/.git
-stat work/agent/.git
-stat work/agent/a.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > out.txt"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat work/.git
-stat work/agent/.git
-stat work/agent/out.txt/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -n 's/i/b/p' $HOME/repo/x.rs"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv $HOME/repo/a.rs $HOME/repo/b.rs"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/a.rs/.git
-stat repo/b.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv a $HOME/repo/a"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/a/.git
-stat work/.git
-stat work/agent/.git
-stat work/agent/a/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git mv $HOME/repo/a.rs a.rs"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-
-## relative shell writes are judged against a cd's target and the variables known, and refused when the path cannot be worked out
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME/repo && echo a > src/x.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write into the path below, under its repository. Write files there only with the Edit or Write tools.\n{\"wrote\":{\"path\":\"repo/src/x.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/src/.git
-stat repo/src/x.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME && cd repo; mv a.rs ../a.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `mv` takes the path below out of its repository, and a move out of a repository is a delete. Use `git mv` to move it within the repository, or `git rm` to delete it.\n{\"moved\":{\"path\":\"repo/a.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat a.rs/.git
-stat repo/.git
-stat repo/a.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME && echo a > out.txt"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat out.txt/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $REPO && echo a > out.txt"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move onto the path below, which cannot be worked out (a variable that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit files with the Edit or Write tools.\n{\"unresolved\":{\"written\":\"out.txt\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd - && mv a b"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move onto the path below, which cannot be worked out (a variable that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit files with the Edit or Write tools.\n{\"unresolved\":{\"written\":\"a\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $REPO && echo a > $HOME/out.txt"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat out.txt/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"S=$HOME/repo; echo a > $S/x.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write into the path below, under its repository. Write files there only with the Edit or Write tools.\n{\"wrote\":{\"path\":\"repo/x.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat repo/.git
-stat repo/x.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"export S=$HOME && cd $HOME/repo && mv a.rs $S/a.rs"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: `mv` takes the path below out of its repository, and a move out of a repository is a delete. Use `git mv` to move it within the repository, or `git rm` to delete it.\n{\"moved\":{\"path\":\"repo/a.rs\",\"repository\":\"repo\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat a.rs/.git
-stat repo/.git
-stat repo/a.rs/.git
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > $UNSET/x"},"tool_name":"Bash"}
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: a shell write or move onto the path below, which cannot be worked out (a variable that is not set, a glob or command output, or a `cd` whose target is unknown). Use absolute paths, or edit files with the Edit or Write tools.\n{\"unresolved\":{\"written\":\"$UNSET/x\"}}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
-$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"S=s; echo a > $S/gold.txt"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
-stat /.git
-stat .git
-stat work/.git
-stat work/agent/.git
-stat work/agent/s/.git
-stat work/agent/s/gold.txt/.git
+$ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{},"tool_name":"Bash"}
+Err("cannot read the hook input: missing field `command` at line 1 column 83") ExitCode(unix_exit_status(1)) "cannot read the hook input: missing field `command` at line 1 column 83\n"
 
 ## a ruling whose message id is not eight or more hexadecimal digits does not parse
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}
@@ -2642,30 +2330,8 @@ lock placed/queue.toml
 read placed/queue.toml
 unlock placed/queue.toml
 
-## a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number runs no reconcile
-$ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 12'"},"tool_name":"Bash","tool_response":{}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-read placed/queue.toml
-lock work/.meta/reconcile.lock
-+60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
-+10 design version in work
-+60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
-+60 git worktree list --porcelain in work/main
-unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}
-Ok(Released) ExitCode(unix_exit_status(0)) ""
-read work/.meta/local.toml
-read placed/queue.toml
-lock work/.meta/reconcile.lock
-+60 gh pr list --repo Studio-Terza/meta-dev --state open --base main --limit 100 --json number,headRefOid,headRefName,mergeable,body in work/main
-+60 gh api graphql -f url=https://github.com/Studio-Terza/meta-dev -f ref=refs/heads/main -f query=query($url:URI!,$ref:String!){repository:resource(url:$url){... on Repository{ref(qualifiedName:$ref){target{oid}}}}} in work/main
-+10 design version in work
-+60 gh pr list --repo Studio-Terza/meta-dev --state closed --base main --limit 100 --json number,headRefName,headRefOid,mergedAt in work/main
-+60 git worktree list --porcelain in work/main
-unlock work/.meta/reconcile.lock
-$ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}
+## a command that pushes nothing is followed by nothing
+$ hook post-tool-use < {"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr ready 14; echo git push"},"tool_name":"Bash","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 
 ## a write that leaves the queue or a spec unreadable by its typed reader is blocked with the reader's error and line, and writes to other files pass unread

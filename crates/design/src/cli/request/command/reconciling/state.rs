@@ -117,7 +117,6 @@ pub enum Merged {
     Planned,
     Done,
     Refused,
-    Withheld,
     Barred,
 }
 
@@ -284,14 +283,14 @@ impl Carrying {
         }
     }
 
-    pub(super) fn decided(self, decided: &[Decided], merging: Merged, queuing: Queued) -> Carrying {
+    pub(super) fn decided(self, decided: &[Decided], queuing: Queued) -> Carrying {
         let on = |step: Step| decided.iter().filter(move |each| each.step == step).map(|each| &each.open);
         let superseded = decided.iter().flat_map(|each| each.superseded.iter().copied());
         Carrying {
             cancels: Carried::all(superseded, Attempted::Planned),
             updates: Carried::all(on(Step::Update).map(|open| open.number), Attempted::Planned),
             dispatches: Carried::all(on(Step::Dispatch).map(Dispatch::from), Attempted::Planned),
-            merges: Carried::all(on(Step::Merge).map(Merge::from), merging),
+            merges: Carried::all(on(Step::Merge).map(Merge::from), Merged::Planned),
             escalations: Carried::all(decided.iter().filter_map(Decided::raised), queuing),
             ..self
         }
@@ -364,7 +363,7 @@ impl Carrying {
     pub(super) fn barred(self, pulls: &[PullNumber]) -> Carrying {
         let merges = self.merges.into_iter().map(|carried| match carried.outcome {
             Merged::Planned if pulls.contains(&carried.effect.pull) => Carried { outcome: Merged::Barred, ..carried },
-            Merged::Planned | Merged::Done | Merged::Refused | Merged::Withheld | Merged::Barred => carried,
+            Merged::Planned | Merged::Done | Merged::Refused | Merged::Barred => carried,
         });
         Carrying { merges: merges.collect(), ..self }
     }
@@ -490,10 +489,6 @@ where
 impl Reconciled {
     pub fn completed(&self) -> Result<Completed, Refused> {
         self.carrying.completed().and_then(|done| self.unmade.as_ref().map_or(Ok(done), |_unmade| Err(Refused)))
-    }
-
-    pub fn said(&self) -> Option<Shown> {
-        (!self.carrying.told().is_empty() || self.unmade.is_some()).then(|| self.shown())
     }
 
     pub fn shown(&self) -> Shown {

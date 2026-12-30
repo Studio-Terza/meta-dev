@@ -232,10 +232,6 @@ impl Queue {
         text.map_or(Ok(Queue::default()), |queued| queued.decoded::<Toml, Queue>().map_err(Failure::Unparsed))
     }
 
-    pub fn escalation(at: Option<Target>, cause: Cause, from: &Location) -> QueuePatch {
-        Queue::between(&Queue::default(), &Queue::default().escalated(at, cause, from))
-    }
-
     pub fn locked(locked: Result<Written, Refusal>, read: Result<Text, Refusal>) -> Result<Queue, Failure> {
         locked.map_err(Failure::Unqueued).and_then(|_locked| Queue::heard(read))
     }

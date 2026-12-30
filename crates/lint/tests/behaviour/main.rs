@@ -68,7 +68,7 @@ fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_an
     let home = Spot(manifest.0.join("tests/.home"));
     let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
-    let ran = words(&["--workspace", WORKSPACE, "hook", "pre-tool-use"]);
+    let ran = words(&["--workspace", WORKSPACE, "--harness", "tmp", "hook", "pre-tool-use"]);
     let [fed_edit, fed_garbage] =
         [edit, "not json"].map(|input| Design::fed(&home, &manifest, &ran, &Text(input.to_owned())));
     let [denied, unreadable] = [fed_edit?, fed_garbage?];

@@ -311,8 +311,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -1564,7 +1563,7 @@ escalation = { cause = { blocker = { question = { project = "architecture", deta
 ]
 
 [[story]]
-name = 'a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers'
+name = 'a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers, and a ruled one is not missed'
 
 [[story.step]]
 words = ['reconcile']
@@ -1608,7 +1607,7 @@ thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ 
 id = 2
 title = "A measured thesis"
 status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }] }
+thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }, { net-lines = { under = ["crates"], at-most = -9, ruled = "2c400d6d" } }, { judged = { bar = "Reads well." } }] }
 ''' }] },
   { All = [{ Succeeded = '' }] },
   { All = ['Written', { Read = '' }] },
@@ -1811,280 +1810,11 @@ churn = [833]
 ]
 
 [[story]]
-name = 'the merge gate reads the pull request, its runs and its checks in the repository the merge names, never in that of the workspace checkout, and a merge naming no readable repository is refused before anything is read'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R Studio-Terza/basho --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"maps/fill-the-sea","headRefOid":"d1efaf1013cf9307c58c240e4c2e0f9931935a09"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":21}]' },
-  { Succeeded = '{"headRefOid":"d1efaf1013cf9307c58c240e4c2e0f9931935a09","body":"spec: basho-maps#D1 (part)\n","files":[]}' },
-  { Succeeded = '[{"name":"changed","bucket":"pass","link":"https://github.com/Studio-Terza/basho/actions/runs/21/job/22"}]' },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"R=Studio-Terza/basho; gh pr merge --repo=$R 58 --merge"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Failed = 'GraphQL: Could not resolve to a PullRequest with the number of 58.' },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 --merge --match-head-commit d1efaf1013cf9307c58c240e4c2e0f9931935a09"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 58 -R basho --merge"},"tool_name":"Bash"}'
-
-[[story]]
-name = 'a merge whose green came on a rerun after a gate failed on that head is refused before it runs, a first attempt or a rerun after an infrastructure failure passes, and runs that cannot be read are refused'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":1,"databaseId":10}]' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":3,"deletions":9},{"path":"specs/a.md","additions":40,"deletions":0}]}' },
-  { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 1
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = -6 } }] }
-''' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9},{"attempt":3,"databaseId":10}]' },
-  { Succeeded = '{"jobs":[{"name":"mutants-shard (1)","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"}]}' },
-  { Succeeded = '{"jobs":[{"name":"mutants","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},{"name":"mutants-plan","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]}' },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":2,"databaseId":9}]' },
-  { Succeeded = '{"jobs":[{"name":"test","conclusion":"startup_failure","updatedAt":"2026-12-01T23:55:00Z"},{"name":"lint","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"}]}' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"no spec line","files":[]}' },
-  { Succeeded = '[]' },
-  { All = [] },
-]
-
-[[story]]
-name = 'a merge citing a thesis whose structural bar fails on its head is refused, a missed signal bar merges and is escalated with its numbers, and a ruled signal bar merges quietly'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1 (part), bars#D2\n","files":[{"path":"crates/a/src/lib.rs","additions":12,"deletions":2}]}' },
-  { Succeeded = '[{"name":"lint","bucket":"fail","link":"https://github.com/o/r/actions/runs/1/job/2"},{"name":"test","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/3"}]' },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 1
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }] }
-
-[[detail]]
-id = 2
-title = "A tested thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "test" } }] }
-''' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":12,"deletions":2},{"path":"crates/b/src/lib.rs","additions":1,"deletions":30}]}' },
-  { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 1
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }, { judged = { bar = "Reads well." } }] }
-''' }] },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written'] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Succeeded = '[{"attempt":1,"databaseId":9}]' },
-  { Succeeded = '{"headRefOid":"0123456789abcdef0123456789abcdef01234567","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":12,"deletions":2}]}' },
-  { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 1
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0, ruled = "2c400d6d" } }] }
-''' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 -R o/r --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"},"tool_name":"Bash"}'
-heard = [
-  { Read = '' },
-  { Succeeded = '{"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}' },
-  { Failed = "" },
-]
-
-[[story]]
-name = 'shell that is not plain is refused, as is a deletion run through another command or on arguments that are not literal; a plain one passes to the harness'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for d in a b; do rm -rf \"$d\"; done"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash -c 'rm -rf x'"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"find . -name x -delete"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs rm"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(rm x)"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"find . -type d -empty -exec rmdir {} +"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"bash <<'EOF'\nrm x\nEOF"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"test -d out && { rm -rf out; }"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"P=(${(f)\"$(cargo metadata --no-deps | jq -r '.packages[].name')\"}); cargo clean -q $P"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm -rf \"$d\""},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git clean -fdx $DIR"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm x"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cargo clean"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git rm x"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo rm"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git commit -m \"$(cat <<'EOF'\nrm the loop: for x; do rm y; done\nEOF\n)\""},"tool_name":"Bash"}'''
-
-[[story]]
 name = '''
-a merge runs the reconcile, which removes the closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused, and a refusal blocks naming it'''
+a wet reconcile removes a closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused'''
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2113,12 +1843,7 @@ detached
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr view 12 && echo merge 12"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2137,8 +1862,7 @@ branch refs/heads/design/open-pr
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2158,8 +1882,7 @@ branch refs/heads/design/open-pr
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2178,8 +1901,7 @@ branch refs/heads/design/open-pr
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2200,7 +1922,7 @@ branch refs/heads/design/open-pr
 ]
 
 [[story]]
-name = 'a merge runs the reconcile, which installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step blocks naming it, and an install by hand clears an install escalation still queued'
+name = 'a wet reconcile installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step fails naming it, and an install by hand clears an install escalation still queued'
 
 [[story.step]]
 words = ['hook', '--install']
@@ -2219,8 +1941,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2240,8 +1961,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2259,8 +1979,7 @@ fatal: cannot lock ref 'refs/remotes/origin/main'
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2277,8 +1996,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2297,8 +2015,7 @@ repository = "Studio-Terza/meta-dev"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2404,42 +2121,10 @@ uninstalled = { merged = 11, step = "fetched" }
 ]
 
 [[story]]
-name = '''
-a merge runs the reconcile, which updates each open pull request behind main with GitHub's update-branch and asks for mutants on its new head, and leaves one already current alone, never merging it from the hook even when both its gates are green'''
+name = 'a wet reconcile fails naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read, and an open list that cannot be read fails it'
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":21,"headRefOid":"2121212121212121212121212121212121212121","headRefName":"process/twenty-one","mergeable":"MERGEABLE"},{"number":22,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"process/twenty-two","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  { All = [
-    { Succeeded = '[{"databaseId":22,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},{"databaseId":21,"headBranch":"process/twenty-two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}]' },
-    { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
-    { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
-    { Succeeded = '{"commits":[]}' },
-  ] },
-  { All = [{ Succeeded = '' }, { Succeeded = '' }] },
-  'Written',
-]
-
-[[story]]
-name = 'a merge runs the reconcile, which blocks naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read; an open list that cannot be read fails the reconcile and blocks'
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2464,8 +2149,7 @@ branch refs/heads/main
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && gh pr merge 13 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2581,11 +2265,10 @@ heard = [
 
 [[story]]
 name = '''
-local settings naming no checkout, or a checkout but not the repository it pushes to, fail a merge's reconcile, which blocks without running gh or git in the caller's directory'''
+local settings naming no checkout, or a checkout but not the repository it pushes to, fail a wet reconcile before it runs gh or git'''
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2593,8 +2276,7 @@ queue = "placed/queue.toml"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2603,8 +2285,7 @@ checkout = "work/main"
 ]
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr merge 12 --merge -R o/r"},"tool_name":"Bash","tool_response":{"stdout":""}}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2614,11 +2295,10 @@ repository = "Studio-Terza"
 ]
 
 [[story]]
-name = 'a merge whose queue does not parse blocks naming it, before the reconcile runs gh or git'
+name = 'a wet reconcile whose queue does not parse fails naming it, before it runs gh or git'
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}'
+words = ['reconcile']
 heard = [
   { Read = '''
 queue = "placed/queue.toml"
@@ -2633,11 +2313,10 @@ spec = "unify#D13b"
 ]
 
 [[story]]
-name = 'a merge with no queue named still runs the reconcile, with nothing to escalate to, and passes when every pull request and the install are current'
+name = 'a wet reconcile with no queue named has nothing to escalate to, and passes when every pull request and the install are current'
 
 [[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"session_id":"s","transcript_path":"work/agent/s.jsonl","cwd":"work/main","permission_mode":"bypassPermissions","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"gh pr merge 743 -R o/r --merge --match-head-commit c6a82771115783967d8cd3ab2d25a58450493b1c","description":"Merge #743 as a plain command"},"tool_response":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false},"tool_use_id":"toolu_014KkP4UPEUGoXXCzapau5KA"}'
+words = ['reconcile']
 heard = [
   { Read = '''
 checkout = "work/main"
@@ -2665,200 +2344,19 @@ not json
 ]
 
 [[story]]
-name = 'an interpreter as a command word anywhere in a plain command list is refused toward the edit tools and plain commands, and one named only as an argument passes'
+name = 'a command before it runs is refused or allowed by its text and the harness folder alone, and one that is not typed is an input that cannot be read'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"python3 -c 'open(\"x\",\"w\").write(\"a\")'"},"tool_name":"Bash"}'''
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > src/x.rs"},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && python edit.py"},"tool_name":"Bash"}'''
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /h/tmp/s/x.rs"},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo $(node -e 1)"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs ruby fix.rb"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"/usr/bin/perl -pi -e 's/a/b/' x"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn python3 . | head"},"tool_name":"Bash"}'''
-
-[[story]]
-name = '''
-a command that starts a session of its own is refused toward design session, wherever in the command list it is and whatever path it is spelled with, while design session itself and a session named only as an argument pass'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"claude -p \"do the work\" --model opus"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd work && /usr/local/bin/claude -p \"do the work\""},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cat brief.md | claude -p"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"design session --for 90m --brief .meta/work-session.md \"do the work\""},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"grep -rn claude /h/.claude/settings.json"},"tool_name":"Bash"}'''
-
-[[story]]
-name = 'in-place edits anywhere, shell writes under a repository, and moves out of one are refused toward the edit tools'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i 's/a/b/' x"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"for f in a; do perl -pi -e 's/a/b/' $f; done"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"ls | xargs sed -i 's/a/b/'"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > $HOME/repo/src/x.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cargo test 2>err.txt | tee $HOME/repo/log.txt"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv $HOME/repo/a.rs a.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > out.txt"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '''
-{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -n 's/i/b/p' $HOME/repo/x.rs"},"tool_name":"Bash"}'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv $HOME/repo/a.rs $HOME/repo/b.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"mv a $HOME/repo/a"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"git mv $HOME/repo/a.rs a.rs"},"tool_name":"Bash"}'
-
-[[story]]
-name = '''
-relative shell writes are judged against a cd's target and the variables known, and refused when the path cannot be worked out'''
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME/repo && echo a > src/x.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME && cd repo; mv a.rs ../a.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $HOME && echo a > out.txt"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $REPO && echo a > out.txt"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd - && mv a b"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"cd $REPO && echo a > $HOME/out.txt"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"S=$HOME/repo; echo a > $S/x.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"export S=$HOME && cd $HOME/repo && mv a.rs $S/a.rs"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'directory' }, { Kind = 'missing' }] },
-]
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > $UNSET/x"},"tool_name":"Bash"}'
-
-[[story.step]]
-words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"S=s; echo a > $S/gold.txt"},"tool_name":"Bash"}'
-heard = [
-  { All = [{ Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }, { Kind = 'missing' }] },
-]
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{},"tool_name":"Bash"}'
 
 [[story]]
 name = 'a ruling whose message id is not eight or more hexadecimal digits does not parse'
@@ -2892,52 +2390,11 @@ ruling = { asked = "not-a-message-id" }
 ]
 
 [[story]]
-name = 'a merge is recognised through the shell grammar, nested or named by a variable, and a command that only mentions one or names no number runs no reconcile'
+name = 'a command that pushes nothing is followed by nothing'
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
-input = '''
-{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"cd work && bash -c 'gh pr merge -R o/r --squash 12'"},"tool_name":"Bash","tool_response":{}}'''
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"N=13; gh pr merge --repo=o/r $N"},"tool_name":"Bash","tool_response":{}}'
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"echo gh pr merge 14; gh pr merge --auto; gh pr merge $UNSET"},"tool_name":"Bash","tool_response":{}}'
+input = '{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr ready 14; echo git push"},"tool_name":"Bash","tool_response":{}}'
 
 [[story]]
 name = '''

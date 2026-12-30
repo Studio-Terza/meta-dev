@@ -259,13 +259,7 @@ impl Activity {
         let acted = command.map_or(Ok(Vec::new()), |said| said.acts(Reach::Compound));
         let classed = |act: &Act| match act {
             Act::Ran(ran) => Activity::ran(ran),
-            Act::Unruled(_)
-            | Act::Interpreted(_)
-            | Act::Edited { .. }
-            | Act::Merged(_)
-            | Act::Pushed { .. }
-            | Act::Branched { .. }
-            | Act::Named(_) => None,
+            Act::Pushed { .. } | Act::Branched { .. } => None,
         };
         match acted.map(|acts| acts.iter().filter_map(classed).collect::<BTreeSet<_>>()) {
             Err(unreadable) => vec![Activity::Unclassified(Unknown::Unread(unreadable))],
