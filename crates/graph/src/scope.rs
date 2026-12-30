@@ -6,7 +6,7 @@ use rustdoc_types::{
     Impl, Item, ItemEnum, Path, Struct, StructKind, Term, Type, Variant, VariantKind, WherePredicate,
 };
 
-use crate::{Documented, Named, Raws, Signature};
+use crate::{Borne, Documented, Named, Place, Raws, Signature};
 
 #[derive(Clone, Copy, Debug)]
 enum Reading {
@@ -14,6 +14,7 @@ enum Reading {
     Given,
     Whole,
     Spelled,
+    Vouched,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,7 +99,7 @@ impl<'doc> Scope<'doc> {
             (Own::Nobody, _) => BTreeSet::new(),
             (Own::Item(id), _) => self.path(id).into_iter().collect(),
             (Own::Written(said), Reading::Taken | Reading::Given | Reading::Spelled) => self.names(said),
-            (Own::Written(said), Reading::Whole) => self.owners(said),
+            (Own::Written(said), Reading::Whole | Reading::Vouched) => self.owners(said),
         }
     }
 
@@ -115,12 +116,13 @@ impl<'doc> Scope<'doc> {
                 Reading::Taken | Reading::Given => self.bounded(Standin(name)),
                 Reading::Whole => BTreeSet::from([Named::Path(slice::from_ref(name))]),
                 Reading::Spelled => BTreeSet::new(),
+                Reading::Vouched => self.vouching(Standin(name)),
             },
             Type::FunctionPointer(pointer) => match self.reading {
                 Reading::Taken | Reading::Given | Reading::Spelled => {
                     self.every(pointer.sig.inputs.iter().map(|(_, taken)| taken).chain(&pointer.sig.output))
                 }
-                Reading::Whole => BTreeSet::new(),
+                Reading::Whole | Reading::Vouched => BTreeSet::new(),
             },
             Type::Tuple(each) if each.is_empty() => BTreeSet::from([Named::Unit]),
             Type::Tuple(each) => self.every(each),
@@ -131,7 +133,7 @@ impl<'doc> Scope<'doc> {
             | Type::BorrowedRef { type_: inner, .. } => self.names(inner),
             Type::ImplTrait(bounds) => match self.reading {
                 Reading::Taken => self.standing(bounds),
-                Reading::Given | Reading::Whole | Reading::Spelled => self.bounds(bounds),
+                Reading::Given | Reading::Whole | Reading::Spelled | Reading::Vouched => self.bounds(bounds),
             },
             Type::QualifiedPath { name, self_type, .. } => self.associated(Standin(name), self_type),
             Type::Primitive(name) => BTreeSet::from([Named::Path(slice::from_ref(name))]),
@@ -168,19 +170,49 @@ impl<'doc> Scope<'doc> {
     }
 
     fn bounded(&self, name: Standin<'doc>) -> BTreeSet<Named<'doc>> {
-        let params = self.generics.iter().flat_map(|held| &held.params).filter(|param| Standin(&param.name) == name);
+        let within = self.opened(name);
+        self.limits(name).filter_map(|bounds| Some(within.as_ref()?.standing(bounds))).flatten().collect()
+    }
+
+    fn vouching(&self, name: Standin<'doc>) -> BTreeSet<Named<'doc>> {
+        let ours = self.limits(name).flat_map(Scope::traits).filter(|path| matches!(self.home(path.id), Home::Ours));
+        ours.filter_map(|path| self.path(path.id)).collect()
+    }
+
+    pub(crate) fn borne(&self, item: &'doc Item, written: &'doc Impl) -> Vec<Borne<'doc>> {
+        let ours = written.trait_.as_ref().filter(|path| matches!(self.home(path.id), Home::Ours));
+        let whole = Scope { reading: Reading::Whole, ..self.clone() }.names(&written.for_);
+        let bare: Vec<Named<'doc>> = whole.into_iter().filter(|name| name.raw().is_some()).collect();
+        let borne = ours.and_then(|path| self.path(path.id)).into_iter().flat_map(|worn| {
+            bare.iter().map(move |bearer| {
+                let leans = match bearer {
+                    Named::Path([name]) => self.vouching(Standin(name)),
+                    Named::Path(_) | Named::Unit => BTreeSet::new(),
+                };
+                Borne { worn, bearer: *bearer, leans, at: Scope::place(item) }
+            })
+        });
+        borne.collect()
+    }
+
+    fn place(item: &Item) -> Place {
+        Place(item.span.as_ref().map_or_default(|span| format!("{}:{}", span.filename.display(), span.begin.0)))
+    }
+
+    fn limits(&self, name: Standin<'doc>) -> impl Iterator<Item = &'doc Vec<GenericBound>> {
+        let declared = self.generics.iter().flat_map(|held| &held.params);
+        let params = declared.filter(move |param| Standin(&param.name) == name);
         let inline = params.filter_map(|param| match &param.kind {
             GenericParamDefKind::Type { bounds, .. } => Some(bounds),
             GenericParamDefKind::Lifetime { .. } | GenericParamDefKind::Const { .. } => None,
         });
-        let wheres = self.generics.iter().flat_map(|held| &held.where_predicates).filter_map(|held| match held {
+        let wheres = self.generics.iter().flat_map(|held| &held.where_predicates).filter_map(move |held| match held {
             WherePredicate::BoundPredicate { type_: Type::Generic(bound), bounds, .. } if Standin(bound) == name => {
                 Some(bounds)
             }
             _ => None,
         });
-        let within = self.opened(name);
-        inline.chain(wheres).filter_map(|bounds| Some(within.as_ref()?.standing(bounds))).flatten().collect()
+        inline.chain(wheres)
     }
 
     fn associated(&self, name: Standin<'doc>, of: &'doc Type) -> BTreeSet<Named<'doc>> {
@@ -195,7 +227,7 @@ impl<'doc> Scope<'doc> {
             Some((None, bounds)) => self.opened(name).map_or_default(|within| within.standing(bounds)),
             None => match self.reading {
                 Reading::Taken | Reading::Given => self.names(of),
-                Reading::Whole | Reading::Spelled => BTreeSet::new(),
+                Reading::Whole | Reading::Spelled | Reading::Vouched => BTreeSet::new(),
             },
         }
     }
@@ -204,8 +236,8 @@ impl<'doc> Scope<'doc> {
         let named = self.path(path.id);
         let inside = self.arguments(path.args.as_deref());
         match (self.reading, self.home(path.id)) {
-            (Reading::Whole, Home::Foreign) if !inside.is_empty() => inside,
-            (Reading::Whole, _) => named.into_iter().collect(),
+            (Reading::Whole | Reading::Vouched, Home::Foreign) if !inside.is_empty() => inside,
+            (Reading::Whole | Reading::Vouched, _) => named.into_iter().collect(),
             (Reading::Taken | Reading::Given | Reading::Spelled, _) => named.into_iter().chain(inside).collect(),
         }
     }
@@ -269,8 +301,6 @@ impl<'doc> Scope<'doc> {
         owners: &BTreeSet<Named<'doc>>,
     ) -> Option<Signature<'doc>> {
         let name = item.name.as_deref()?;
-        let spanned = item.span.as_ref().map(|span| format!("{}:{}", span.filename.display(), span.begin.0));
-        let at = spanned.unwrap_or_default();
         let generics = self.generics.iter().copied().chain([&function.generics]).collect();
         let here = Scope { generics, ..self.clone() };
         let output = here.every(&function.sig.output);
@@ -282,12 +312,12 @@ impl<'doc> Scope<'doc> {
         let raws = here.raws(function, owners);
         let whole = Scope { reading: Reading::Whole, ..here };
         let (taken, given) = (whole.every(inputs()), whole.every(&function.sig.output));
-        Some(Signature { name, owners: owners.clone(), from, output, taken, given, raws, at })
+        Some(Signature { name, owners: owners.clone(), from, output, taken, given, raws, at: Scope::place(item) })
     }
 
     fn raws(&self, function: &'doc Function, owners: &BTreeSet<Named<'doc>>) -> Raws<'doc> {
         let spelled = Scope { reading: Reading::Spelled, ..self.clone() };
-        let whole = Scope { reading: Reading::Whole, ..self.clone() };
+        let vouched = Scope { reading: Reading::Vouched, ..self.clone() };
         let inputs = || function.sig.inputs.iter().map(|(_, taken)| taken);
         let stated: Vec<&'doc GenericBound> = Scope::bounding(&function.generics).collect();
         let asked = inputs().flat_map(|said| match said {
@@ -312,7 +342,7 @@ impl<'doc> Scope<'doc> {
             raw.filter(|name| chosen.as_ref().is_none_or(|ours| ours.contains(name))).collect()
         };
         let bounded = Scope::traits(stated.iter().copied()).flat_map(|path| spelled.pathed(path));
-        let given = whole.every(function.sig.output.iter().map(|said| self.fulfilled(said)));
+        let given = vouched.every(function.sig.output.iter().map(|said| self.fulfilled(said)));
         let owned = owners.iter().any(|owner| owner.raw().is_none());
         let received = owned && function.sig.inputs.first().is_some_and(|(first, _)| first == Scope::RECEIVER);
         Raws {

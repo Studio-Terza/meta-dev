@@ -19,7 +19,7 @@ pub enum Undocumented {
     Rootless(Location),
 }
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Manifest {
     package: Packaged,
 }
@@ -41,11 +41,17 @@ struct Ported {
     owns: Option<BTreeMap<String, Vec<String>>>,
 }
 
+impl From<Crate> for Documented {
+    fn from(doc: Crate) -> Documented {
+        Documented { doc, charter: Charter::Plain }
+    }
+}
+
 impl Documented {
     const MANIFEST: &'static str = "Cargo.toml";
 
     pub fn read(path: &Location) -> Result<Documented, Undocumented> {
-        let doc = Disk.read_text(path)?.decoded::<Json, Crate>()?;
+        let Documented { doc, .. } = Disk.read_text(path)?.decoded::<Json, Documented>()?;
         let spanned = doc.index.get(&doc.root).and_then(|root| root.span.as_ref());
         let started = spanned.map(|span| Location::new(span.filename.clone()));
         let folder = started.and_then(|file| file.parent()?.parent());

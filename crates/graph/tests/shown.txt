@@ -8,7 +8,7 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 $ graph tests/.sample
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -36,6 +36,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -63,7 +66,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Acted
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -92,6 +95,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -119,7 +125,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Applied
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -147,6 +153,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -174,7 +183,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Fed
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -203,6 +212,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -230,7 +242,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Handed
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -259,6 +271,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -286,7 +301,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Hub
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -343,6 +358,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -370,7 +388,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Kin
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -400,6 +418,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -427,7 +448,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Lent
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -460,6 +481,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -487,7 +511,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Listed
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -515,6 +539,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -542,7 +569,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Make
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -571,6 +598,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -598,7 +628,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Pair
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -630,6 +660,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -657,7 +690,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Poured
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -686,6 +719,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out
@@ -713,7 +749,7 @@ tests/.sample/sample/src/lib.rs:419: unmade takes str and makes no type of ours 
 tests/.sample/sample/src/lib.rs:233: whether lets bool out
 $ graph tests/.sample Sub
 Some(1)
-types 37 traits 18 signatures 99 has 26 joined pairs 59
+types 37 traits 21 signatures 100 has 33 joined pairs 59
 impls whose bearer is not a named type: 0 signatures
 largest cycle 8
   1 without sample::Hub
@@ -743,6 +779,9 @@ tests/.sample/sample/src/lib.rs:224: said gives out str, which sample::Stamped h
 tests/.sample/sample/src/lib.rs:266: spelled gives out std::ffi::os_str::OsStr, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:260: text gives out str, which sample::Lender holds
 tests/.sample/sample/src/lib.rs:274: word gives out std::ffi::os_str::OsStr, which sample::Written holds
+tests/.sample/sample/src/lib.rs:465: Leant vouches that a parser makes a type of ours, and u32 wears it
+tests/.sample/sample/src/lib.rs:461: Vouched vouches that a parser makes a type of ours, and u16 wears it
+tests/.sample/sample/src/lib.rs:463: Vouched vouches that a parser makes a type of ours, and Any wears it
 tests/.sample/sample/src/lib.rs:400: as_ref lets str out
 tests/.sample/sample/src/lib.rs:437: asked lets char out
 tests/.sample/sample/src/lib.rs:247: compared lets bool out

@@ -449,4 +449,18 @@ impl Parsed {
     pub fn handed<Any>(_: &str) -> alloc::vec::Vec<Any> {
         loop {}
     }
+    pub fn vouched<Read: Vouched>(_: &str) -> alloc::vec::Vec<Read> {
+        loop {}
+    }
 }
+
+pub trait Vouched {}
+pub trait Leant {}
+pub trait Unasked {}
+impl Vouched for Parsed {}
+impl Vouched for u16 {}
+impl<Each: Leant> Vouched for alloc::vec::Vec<Each> {}
+impl<Any> Vouched for Option<Any> {}
+impl Leant for Parsed {}
+impl Leant for u32 {}
+impl Unasked for u64 {}

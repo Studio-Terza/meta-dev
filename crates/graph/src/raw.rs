@@ -1,11 +1,14 @@
 use std::collections::BTreeSet;
-use std::fmt;
+use std::{fmt, iter};
 
-use crate::{Charter, Graph, Named, Raws, Signature};
+use rustdoc_types::ItemKind;
+
+use crate::{Borne, Charter, Graph, Named, Place, Raws};
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Bared<'graph> {
-    by: &'graph Signature<'graph>,
+    name: &'graph str,
+    at: &'graph Place,
     breach: Breach<'graph>,
 }
 
@@ -15,6 +18,7 @@ enum Breach<'graph> {
     Tried(&'graph BTreeSet<Named<'graph>>),
     Outside(&'graph BTreeSet<Named<'graph>>),
     Unmade(&'graph BTreeSet<Named<'graph>>),
+    Forged(&'graph Named<'graph>),
 }
 
 struct Spelled<'graph>(&'graph BTreeSet<Named<'graph>>);
@@ -46,8 +50,28 @@ impl Named<'_> {
 impl<'doc> Graph<'doc> {
     #[must_use]
     pub fn bared(&self) -> BTreeSet<Bared<'_>> {
-        let judged = self.signatures.iter().filter_map(|by| Some(Bared { by, breach: self.breach(&by.raws)? }));
-        judged.collect()
+        let signed = self.signatures.iter().filter_map(|by| {
+            let breach = self.breach(&by.raws)?;
+            Some(Bared { name: by.name, at: &by.at, breach })
+        });
+        signed.chain(self.forged()).collect()
+    }
+
+    fn forged(&self) -> impl Iterator<Item = Bared<'_>> {
+        let reading = self.signatures.iter().filter(|by| !by.raws.taken.is_empty()).flat_map(|by| &by.raws.made);
+        let asked = reading.filter(|name| self.nodes.get(name) == Some(&ItemKind::Trait)).copied();
+        let trusted: BTreeSet<Named<'doc>> = iter::successors(Some(asked.collect::<BTreeSet<_>>()), |held| {
+            let leant = self.borne.iter().filter(|each| held.contains(&each.worn)).flat_map(|each| &each.leans);
+            let wider: BTreeSet<Named<'doc>> = held.iter().chain(leant).copied().collect();
+            (wider.len() > held.len()).then_some(wider)
+        })
+        .flatten()
+        .collect();
+        let forged = self.borne.iter().filter(move |each| each.leans.is_empty() && trusted.contains(&each.worn));
+        forged.filter_map(|Borne { worn, bearer, at, .. }| match worn {
+            Named::Path([.., name]) => Some(Bared { name, at, breach: Breach::Forged(bearer) }),
+            Named::Path([]) | Named::Unit => None,
+        })
     }
 
     fn breach<'graph>(&self, raws: &'graph Raws<'doc>) -> Option<Breach<'graph>> {
@@ -70,15 +94,24 @@ impl fmt::Display for Spelled<'_> {
     }
 }
 
+impl fmt::Display for Place {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
 impl fmt::Display for Bared<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Bared { by, breach } = self;
-        write!(formatter, "{}: {} ", by.at, by.name)?;
+        let Bared { name, at, breach } = self;
+        write!(formatter, "{at}: {name} ")?;
         match breach {
             Breach::Out(raw) => writeln!(formatter, "lets {} out", Spelled(raw)),
             Breach::Tried(raw) => writeln!(formatter, "is a TryFrom of {}, which is a parser's work", Spelled(raw)),
             Breach::Outside(raw) => writeln!(formatter, "names {} outside a port crate", Spelled(raw)),
             Breach::Unmade(raw) => writeln!(formatter, "takes {} and makes no type of ours from it", Spelled(raw)),
+            Breach::Forged(raw) => {
+                writeln!(formatter, "vouches that a parser makes a type of ours, and {raw} wears it")
+            }
         }
     }
 }

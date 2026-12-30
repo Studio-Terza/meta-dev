@@ -22,6 +22,7 @@ bench = false
 [dependencies]
 console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
+json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 petgraph = "0.8.3"
 rustdoc-types = "0.61.0"
