@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
-use std::{fmt, iter};
+use std::fmt;
 
+use petgraph::graphmap::DiGraphMap;
+use petgraph::visit::{Dfs, Walker};
 use rustdoc_types::ItemKind;
 
 use crate::{Borne, Charter, Graph, Named, Place, Raws};
@@ -60,13 +62,10 @@ impl<'doc> Graph<'doc> {
     fn forged(&self) -> impl Iterator<Item = Bared<'_>> {
         let reading = self.signatures.iter().filter(|by| !by.raws.taken.is_empty()).flat_map(|by| &by.raws.made);
         let asked = reading.filter(|name| self.nodes.get(name) == Some(&ItemKind::Trait)).copied();
-        let trusted: BTreeSet<Named<'doc>> = iter::successors(Some(asked.collect::<BTreeSet<_>>()), |held| {
-            let leant = self.borne.iter().filter(|each| held.contains(&each.worn)).flat_map(|each| &each.leans);
-            let wider: BTreeSet<Named<'doc>> = held.iter().chain(leant).copied().collect();
-            (wider.len() > held.len()).then_some(wider)
-        })
-        .flatten()
-        .collect();
+        let leant = self.borne.iter().flat_map(|each| each.leans.iter().map(|lean| (each.worn, *lean)));
+        let leaning: DiGraphMap<Named<'doc>, ()> = leant.collect();
+        let trusted: BTreeSet<Named<'doc>> =
+            asked.flat_map(|worn| Dfs::new(&leaning, worn).iter(&leaning).collect::<Vec<_>>()).collect();
         let forged = self.borne.iter().filter(move |each| each.leans.is_empty() && trusted.contains(&each.worn));
         forged.filter_map(|Borne { worn, bearer, at, .. }| match worn {
             Named::Path([.., name]) => Some(Bared { name, at, breach: Breach::Forged(bearer) }),
