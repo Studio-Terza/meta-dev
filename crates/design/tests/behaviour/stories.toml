@@ -3538,7 +3538,7 @@ verdict = "again"
 
 [[finding]]
 kind = "wrong"
-at = [{ path = "/Users/someone/elsewhere.rs", from = 1 }]
+at = [{ path = "/srv/someone/elsewhere.rs", from = 1 }]
 ''' },
 ]
 

@@ -1,7 +1,8 @@
-use dispatch_ports::{Printed, Ran};
+use dispatch_ports::{Complained, DispatchFailure, Printed, Ran};
 use file_ports::Location;
 use git_ports::{
-    Branch, Checkout, Checkouts, CommitSha, Diff, Log, Repository, Standing, Tip, Unbranched, Unhexed, WorktreeRemove,
+    Branch, Checkout, Checkouts, CommitSha, Diff, Homed, Log, Repository, Standing, Tip, Unbranched, Unhexed,
+    WorktreeRemove,
 };
 use grammar::{Grammar, Listing};
 use machine::Called;
@@ -36,6 +37,25 @@ diff --git a/crates/two.rs b/crates/two.rs
 -was
 +is
 ";
+
+#[test]
+fn a_search_for_home_directories_tells_each_line_git_printed_once_and_never_reads_a_failure_as_none_found() {
+    let told = |ran: Ran| Homed::found(Ok(ran)).iter().map(ToString::to_string).collect::<Vec<String>>();
+    let failed = |said: &str| told(Ran::Failed(Printed::default(), Complained::new(said.to_owned())));
+    let named =
+        |line: &str| format!("{line} is under a home directory; what git tracks is published, so name another root");
+    let unsearched = |why: &str| [format!("cannot search what git tracks for home directories: {why}")];
+    let printed = Printed::new("a.json:1:/h/\na.json:1:/h/\nb.txt:3:/h/\n".to_owned());
+    assert_eq!(told(Ran::Succeeded(printed)), [named("a.json:1:/h/"), named("b.txt:3:/h/")]);
+    assert_eq!(failed(""), Vec::<String>::new());
+    assert_eq!(failed("fatal: not a git repository\n"), unsearched("fatal: not a git repository"));
+    assert_eq!(told(Ran::Overdue), unsearched("git did not finish"));
+    let unjoined = Homed::found(Err(DispatchFailure::Unjoined));
+    assert_eq!(
+        unjoined.iter().map(ToString::to_string).collect::<Vec<String>>(),
+        unsearched(&DispatchFailure::Unjoined.to_string())
+    );
+}
 
 #[test]
 fn a_repository_is_read_from_the_github_url_git_printed_for_a_remote() {

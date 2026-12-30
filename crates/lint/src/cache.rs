@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use file_ports::{Bytes, FileFailure, Filed, Files, Location, Root, Text};
+use git_ports::Homed;
 use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use sqlite_ports::Described;
@@ -38,6 +39,8 @@ pub enum Drift {
     Unrendered(#[from] JsonFailure),
     #[error("cannot write {path}: {source}", path = path.display())]
     Unfiled { path: Location, source: FileFailure },
+    #[error(transparent)]
+    Homed(Homed),
 }
 
 impl fmt::Display for Filing {
@@ -58,7 +61,11 @@ impl Drift {
     pub fn settled(self, files: &impl Files) -> Result<Filed, Drift> {
         match self {
             Drift::Stale(filing) => filing.filed(files),
-            Drift::Orphan(_) | Drift::Undescribed(_) | Drift::Unrendered(_) | Drift::Unfiled { .. } => Err(self),
+            Drift::Orphan(_)
+            | Drift::Undescribed(_)
+            | Drift::Unrendered(_)
+            | Drift::Unfiled { .. }
+            | Drift::Homed(_) => Err(self),
         }
     }
 }

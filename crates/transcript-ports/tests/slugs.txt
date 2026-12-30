@@ -1,4 +1,4 @@
-"/Users/me/my_repo": -Users-me-my-repo
+"/srv/me/my_repo": -srv-me-my-repo
 "abc123": abc123
 "a.b é": a-b--
 "": 
