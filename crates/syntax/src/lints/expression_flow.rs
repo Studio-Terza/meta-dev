@@ -1,191 +1,80 @@
-use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
 
-use file_ports::Line;
-use pipeline::Measure;
+use syn::spanned::Spanned;
+use syn::visit::{self, Visit};
+use syn::{BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprWhile, Ident, Macro, Stmt};
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{
-    Assign, Binary, Block, Constant, Ending, Expr, ExprKind, Function, If, Local, Loop, Looping, Macro, Mutability,
-    Name, PatternKind, Word,
-};
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Default)]
-pub(crate) struct ExpressionFlow {
-    found: Vec<Found>,
-    scopes: Vec<Locals>,
-}
+lint!(ExpressionFlow, "control flow is an expression; every branch yields the value the function returns");
 
-#[derive(Debug, Default)]
-struct Locals {
-    declared: BTreeMap<Word, Line>,
-    touched: BTreeSet<Word>,
-}
+impl ExpressionFlow<'_> {
+    const LOOPED: &'static str = "a loop; drive an iterator with combinators";
 
-impl ExpressionFlow {
-    const WRITING_MACROS: [&'static str; 2] = ["write", "writeln"];
-    const LOOP_FIX: &'static str = "drive an iterator with combinators";
-    const FOR_FIX: &'static str = "drive the iterator with combinators";
-    const ASSIGN_FIX: &'static str = "build the value in one expression or give its type an updater method";
-
-    fn touched(&mut self, name: Option<Word>) {
-        let scope = self.scopes.last_mut();
-        scope.zip(name).map_or_default(|(locals, ident)| {
-            locals.touched.joining(BTreeSet::from([ident]));
-        });
-    }
-
-    fn assigned_local(place: Expr<'_>) -> Option<Name<'_>> {
-        let peeled = iter::successors(Some(place), |layer| match layer.kind() {
-            ExprKind::Field(inner) | ExprKind::Index(inner) | ExprKind::Paren(inner) => Some(inner),
+    fn assigned(&mut self, place: &Expr, operator: Option<&impl Spanned>) {
+        let peeled = iter::successors(Some(place), |layer| match layer {
+            Expr::Field(field) => Some(&*field.base),
+            Expr::Index(index) => Some(&*index.expr),
+            Expr::Paren(paren) => Some(&*paren.expr),
             _ => None,
         });
-        match peeled.last()?.kind() {
-            ExprKind::Path(path) => path.single().filter(|ident| *ident != "self"),
+        let local: Option<&Ident> = match peeled.last() {
+            Some(Expr::Path(path)) => path.path.get_ident().filter(|name| *name != "self"),
             _ => None,
-        }
-    }
-
-    fn written_to(invocation: Macro<'_>) -> Option<Word> {
-        let writing = ExpressionFlow::WRITING_MACROS
-            .iter()
-            .find(|name| invocation.path().single().is_some_and(|single| single == *name));
-        writing.and_then(|_| {
-            invocation.arguments(|arguments| {
-                arguments.first().copied().and_then(ExpressionFlow::assigned_local).map(Name::word)
-            })
-        })
+        };
+        self.note(local.and(operator),"assignment to a local; build the value in one expression");
     }
 }
 
-impl Hooks for ExpressionFlow {
-    const READS: &'static [Node] = &[
-        Node::Constant,
-        Node::Function,
-        Node::Block,
-        Node::If,
-        Node::Loop,
-        Node::Assign,
-        Node::Binary,
-        Node::Local,
-        Node::Expr,
-    ];
-
-    fn constant(&mut self, _: Constant<'_>) -> Descent {
-        Descent::Over
-    }
-
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        let scanned = function.body();
-        self.scopes.joining(Vec::from_iter(scanned.map(|_| Locals::default())));
-        Descent::from(scanned)
-    }
-
-    fn left_function(&mut self, _: Function<'_>) {
-        let closed = self.scopes.pop().unwrap_or_default();
-        let reassigned = closed.declared.into_iter().filter(|(name, _)| !closed.touched.contains(name));
-        let found = reassigned.map(|(_, line)| {
-            Found::at(
-                line,
-                "mutable local that is only reassigned",
-                "a mutable binding is borrowed as &mut or has methods called on it",
-            )
+impl<'ast> Visit<'ast> for ExpressionFlow<'_> {
+    fn visit_block(&mut self, block: &'ast Block) {
+        let last = block.stmts.len().saturating_sub(1);
+        let dropped = block.stmts.iter().enumerate().filter(|(at, statement)| match statement {
+            Stmt::Expr(Expr::If(_) | Expr::Match(_), ended) => ended.is_some() || *at != last,
+            _ => false,
         });
-        self.found.joining(found.collect());
+        self.note(dropped.map(|(_, statement)| statement), "an if or match whose value is dropped");
+        visit::visit_block(self, block);
     }
 
-    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        self.touched(ExpressionFlow::written_to(invocation));
-        Expanded::Statements
+    fn visit_expr_if(&mut self, branch: &'ast ExprIf) {
+        self.note(branch.else_branch.is_none().then_some(branch), "an if without else yields nothing");
+        visit::visit_expr_if(self, branch);
     }
 
-    fn block(&mut self, block: Block<'_>) -> Descent {
-        let last = block.statements().len().checked_sub(1);
-        let branching = block.statements().enumerate().filter(|(_, statement)| {
-            statement.expr().is_some_and(|expr| matches!(expr.kind(), ExprKind::If | ExprKind::Match(_)))
-        });
-        let dropped = branching.filter(|(at, statement)| statement.ending() == Ending::Closed || Some(*at) != last);
-        let found: Vec<Found> = dropped
-            .map(|(_, statement)| {
-                Found::at(
-                    statement.line(),
-                    "if or match whose value is dropped",
-                    "let it produce the value the function returns",
-                )
-            })
-            .collect();
-        self.found.joining(found);
-        Descent::Into
+    fn visit_expr_loop(&mut self, looped: &'ast ExprLoop) {
+        self.note([looped], ExpressionFlow::LOOPED);
+        visit::visit_expr_loop(self, looped);
     }
 
-    fn branch(&mut self, expr: If<'_>) -> Descent {
-        let found = expr.otherwise().is_none().then(|| {
-            Found::at(
-                expr.line(),
-                "if without else yields nothing",
-                "use then_some, filter, or an else branch that produces the value",
-            )
-        });
-        self.found.joining(Vec::from_iter(found));
-        Descent::Into
+    fn visit_expr_for_loop(&mut self, looped: &'ast ExprForLoop) {
+        self.note([looped], ExpressionFlow::LOOPED);
+        visit::visit_expr_for_loop(self, looped);
     }
 
-    fn looped(&mut self, looped: Loop<'_>) -> Descent {
-        let (problem, fix) = match looped.looping() {
-            Looping::Loop => ("loop", ExpressionFlow::LOOP_FIX),
-            Looping::For => ("for loop", ExpressionFlow::FOR_FIX),
-            Looping::While => ("while loop", ExpressionFlow::LOOP_FIX),
-        };
-        self.found.joining(vec![Found::at(looped.line(), problem, fix)]);
-        Descent::Into
+    fn visit_expr_while(&mut self, looped: &'ast ExprWhile) {
+        self.note([looped], ExpressionFlow::LOOPED);
+        visit::visit_expr_while(self, looped);
     }
 
-    fn assign(&mut self, expr: Assign<'_>) -> Descent {
-        let local = ExpressionFlow::assigned_local(expr.target());
-        let found = local.map(|_| Found::at(expr.line(), "assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.joining(Vec::from_iter(found));
-        Descent::Into
+    fn visit_expr_assign(&mut self, assign: &'ast ExprAssign) {
+        self.assigned(&assign.left, Some(&assign.eq_token));
+        visit::visit_expr_assign(self, assign);
     }
 
-    fn binary(&mut self, expr: Binary<'_>) -> Descent {
-        let local = ExpressionFlow::assigned_local(expr.target()).and(expr.compound());
-        let found = local.map(|line| Found::at(line, "compound assignment to a local", ExpressionFlow::ASSIGN_FIX));
-        self.found.joining(Vec::from_iter(found));
-        Descent::Into
-    }
-
-    fn local(&mut self, local: Local<'_>) -> Descent {
-        let declared = match local.pattern().kind() {
-            PatternKind::Binding(binding) => (binding.mutability() == Mutability::Mutable).then_some(binding.name()),
-            PatternKind::Path(_) | PatternKind::Or(_) | PatternKind::Other => None,
-        };
-        let line = local.line();
-        let open = self.scopes.pop();
-        let grown = open.map(|locals| match declared {
-            Some(name) => {
-                let named = locals.declared.into_iter().chain([(name.word(), line)]).collect();
-                Locals { declared: named, ..locals }
-            }
-            None => locals,
-        });
-        self.scopes.joining(Vec::from_iter(grown));
-        Descent::Into
-    }
-
-    fn expr(&mut self, expr: Expr<'_>) -> Descent {
-        let touched = match expr.kind() {
-            ExprKind::MethodCall(call) => ExpressionFlow::assigned_local(call.receiver()),
-            ExprKind::Call(call) => ExpressionFlow::assigned_local(call.func()),
-            ExprKind::Reference(reference) => Some(reference)
-                .filter(|borrowed| borrowed.mutability() == Mutability::Mutable)
-                .and_then(|borrowed| ExpressionFlow::assigned_local(borrowed.expr())),
+    fn visit_expr_binary(&mut self, binary: &'ast ExprBinary) {
+        let assigning = match binary.op {
+            BinOp::AddAssign(_) | BinOp::SubAssign(_) | BinOp::MulAssign(_) | BinOp::DivAssign(_) => Some(&binary.op),
+            BinOp::RemAssign(_) | BinOp::BitXorAssign(_) | BinOp::BitAndAssign(_) => Some(&binary.op),
+            BinOp::BitOrAssign(_) | BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => Some(&binary.op),
             _ => None,
         };
-        self.touched(touched.map(Name::word));
-        Descent::Into
+        self.assigned(&binary.left, assigning);
+        visit::visit_expr_binary(self, binary);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-style!(ExpressionFlow);

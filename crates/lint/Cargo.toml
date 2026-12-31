@@ -20,7 +20,6 @@ bench = false
 [dependencies]
 console-ports = { path = "../console-ports" }
 design = { path = "../design" }
-digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 git-ports = { path = "../git-ports" }
@@ -29,20 +28,14 @@ invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
-newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
-pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
-variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
-failure-derive = { path = "../failure-derive" }
-serde.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

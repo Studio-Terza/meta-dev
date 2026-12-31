@@ -1,134 +1,93 @@
-use pipeline::Measure;
+use std::collections::BTreeSet;
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Arm, Constant, Expr, ExprKind, Literal, LiteralKind, Path, Pattern, PatternKind, Word};
+use syn::visit::{self, Visit};
+use syn::{Expr, ExprArray, ExprLit, ExprMatch, Ident, ImplItemConst, ItemConst, Lit, Macro, Pat, Path};
 
-#[derive(Debug, Default)]
-pub(crate) struct DerivedTables {
-    found: Vec<Found>,
-}
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Variant {
-    owner: String,
-    name: Word,
-}
+lint!(
+    DerivedTables,
+    "a list or map of one enum's variants is derived, never kept by hand beside the enum: strum's VariantArray, Display, EnumString or IntoStaticStr"
+);
 
-#[derive(strum::Display, Clone, Copy, Debug)]
-enum Kept {
-    #[strum(to_string = "are paired with literals in a hand-kept table")]
-    Table,
-    #[strum(to_string = "are mapped to literals by a hand-kept match")]
-    Match,
-    #[strum(to_string = "are listed by hand in a constant")]
-    Listing,
-}
-
-impl Variant {
-    fn of(path: Path<'_>) -> Option<Variant> {
-        let words = path.words();
-        let (last, leading) = words.split_last().filter(|(_last, leading)| !leading.is_empty())?;
-        let capital = last.to_string().chars().next().filter(char::is_ascii_uppercase);
-        let owner = Vec::from_iter(leading.iter().map(Word::to_string)).join("::");
-        capital.map(|_| Variant { owner, name: last.clone() })
+impl DerivedTables<'_> {
+    fn variant(path: &Path) -> Option<&Path> {
+        let last = path.segments.last().filter(|_| path.segments.len() > 1)?;
+        last.ident.to_string().chars().next().filter(char::is_ascii_uppercase).map(|_| path)
     }
 
-    fn named(expr: Expr<'_>) -> Option<Variant> {
-        match expr.kind() {
-            ExprKind::Path(path) => Variant::of(path),
+    fn named(value: &Expr) -> Option<&Path> {
+        let Expr::Path(named) = value else { return None };
+        DerivedTables::variant(&named.path)
+    }
+
+    fn literal(value: &Expr) -> Option<&Lit> {
+        let Expr::Lit(ExprLit { lit, .. }) = value else { return None };
+        Some(lit).filter(|held| !matches!(held, Lit::Bool(_)))
+    }
+
+    fn paired(entry: &Expr) -> Option<&Path> {
+        let values: Vec<&Expr> = match entry {
+            Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+            Expr::Struct(built) => built.fields.iter().map(|field| &field.expr).collect(),
+            _ => return None,
+        };
+        let spelled = values.iter().filter(|value| DerivedTables::literal(value).is_some()).count();
+        values.iter().find_map(|value| DerivedTables::named(value)).filter(|_| spelled + 1 == values.len())
+    }
+
+    fn matched(pattern: &Pat) -> Option<Vec<&Path>> {
+        match pattern {
+            Pat::Path(path) => Some(vec![DerivedTables::variant(&path.path)?]),
+            Pat::Or(either) => Some(either.cases.iter().map(DerivedTables::matched).collect::<Option<Vec<_>>>()?.concat()),
             _ => None,
         }
     }
 
-    fn matched(pattern: Pattern<'_>) -> Option<Vec<Variant>> {
-        match pattern.kind() {
-            PatternKind::Path(path) => Variant::of(path).map(|variant| vec![variant]),
-            PatternKind::Or(alternatives) => alternatives
-                .iter()
-                .map(Variant::matched)
-                .collect::<Option<Vec<_>>>()
-                .map(|nested| nested.into_iter().flatten().collect()),
-            PatternKind::Binding(_) | PatternKind::Other => None,
-        }
+    fn table<'node>(at: &'node Expr, variants: Option<Vec<&Path>>) -> Option<&'node Expr> {
+        let spelled = variants?.into_iter().map(|path| path.segments.iter().map(|segment| &segment.ident).collect());
+        let names: Vec<Vec<&Ident>> = spelled.collect();
+        let owners: BTreeSet<&[&Ident]> = names.iter().filter_map(|name| Some(name.split_last()?.1)).collect();
+        let distinct: BTreeSet<&Vec<&Ident>> = names.iter().collect();
+        (names.len() > 1 && owners.len() == 1 && distinct.len() == names.len()).then_some(at)
     }
 
-    fn one_enum(variants: &[Variant]) -> Option<&Variant> {
-        let first = variants.first()?;
-        let shared = variants.iter().all(|variant| variant.owner == first.owner);
-        let distinct =
-            variants.iter().enumerate().all(|(at, variant)| variants.iter().take(at).all(|seen| seen != variant));
-        (variants.len() > 1 && shared && distinct).then_some(first)
+    fn listed(&mut self, value: &Expr) {
+        let Expr::Array(ExprArray { elems, .. }) = value else { return };
+        let listed = DerivedTables::table(value, elems.iter().map(DerivedTables::named).collect());
+        self.note(listed, "an enum's variants are listed by hand in a constant");
     }
 }
 
-impl DerivedTables {
-    const FIX: &'static str = "derive it: strum's VariantArray, Display, EnumString or IntoStaticStr on the enum";
-
-    fn spelled(expr: Expr<'_>) -> Option<Literal<'_>> {
-        match expr.kind() {
-            ExprKind::Lit(literal) => Some(literal).filter(|spelling| !matches!(spelling.kind(), LiteralKind::Flag)),
-            _ => None,
-        }
-    }
-
-    fn paired<'expr>(entry: impl Iterator<Item = Expr<'expr>>) -> Option<Variant> {
-        let values: Vec<Expr<'expr>> = entry.collect();
-        let variants: Vec<Variant> = values.iter().filter_map(|value| Variant::named(*value)).collect();
-        let spelled = values.iter().filter_map(|value| DerivedTables::spelled(*value)).count();
-        let whole = variants.len() == 1 && spelled + 1 == values.len();
-        variants.into_iter().next().filter(|_| whole)
-    }
-
-    fn entry(expr: Expr<'_>) -> Option<Variant> {
-        match expr.kind() {
-            ExprKind::Tuple(tuple) => DerivedTables::paired(tuple.iter()),
-            ExprKind::Struct(built) => DerivedTables::paired(built.values()),
-            _ => None,
-        }
-    }
-
-    fn arm(arm: Arm<'_>) -> Option<Vec<Variant>> {
-        let unguarded = Some(arm).filter(|candidate| candidate.guard().is_none());
-        unguarded.and_then(|plain| DerivedTables::spelled(plain.body())).and_then(|_| Variant::matched(arm.pattern()))
-    }
-
-    fn flagged(at: Expr<'_>, variants: &[Variant], kept: Kept) -> Option<Found> {
-        Variant::one_enum(variants)
-            .map(|one| Found::at(at.line(), format_args!("{}'s variants {kept}", one.owner), DerivedTables::FIX))
-    }
-}
-
-impl Hooks for DerivedTables {
-    const READS: &'static [Node] = &[Node::Expr, Node::Constant];
-
-    fn expr(&mut self, expr: Expr<'_>) -> Descent {
-        let found = match expr.kind() {
-            ExprKind::Array(array) => {
-                let entries: Option<Vec<Variant>> = array.iter().map(DerivedTables::entry).collect();
-                entries.and_then(|variants| DerivedTables::flagged(expr, &variants, Kept::Table))
-            }
-            ExprKind::Match(matched) => {
-                let arms: Option<Vec<Vec<Variant>>> = matched.arms().map(DerivedTables::arm).collect();
-                arms.and_then(|variants| DerivedTables::flagged(expr, &variants.concat(), Kept::Match))
+impl<'ast> Visit<'ast> for DerivedTables<'_> {
+    fn visit_expr(&mut self, value: &'ast Expr) {
+        let variants = match value {
+            Expr::Array(array) => array.elems.iter().map(DerivedTables::paired).collect(),
+            Expr::Match(ExprMatch { arms, .. }) => {
+                let spelled = arms.iter().map(|arm| {
+                    DerivedTables::literal(&arm.body).filter(|_| arm.guard.is_none())?;
+                    DerivedTables::matched(&arm.pat)
+                });
+                spelled.collect::<Option<Vec<_>>>().map(|each| each.concat())
             }
             _ => None,
         };
-        self.found.joining(Vec::from_iter(found));
-        Descent::Into
+        self.note(DerivedTables::table(value, variants), "an enum's variants are paired with literals by hand");
+        visit::visit_expr(self, value);
     }
 
-    fn constant(&mut self, constant: Constant<'_>) -> Descent {
-        let value = constant.value();
-        let listing: Option<Vec<Variant>> = match value.kind() {
-            ExprKind::Array(array) => array.iter().map(Variant::named).collect(),
-            _ => None,
-        };
-        let listed = listing.and_then(|variants| DerivedTables::flagged(value, &variants, Kept::Listing));
-        self.found.joining(Vec::from_iter(listed));
-        Descent::Into
+    fn visit_item_const(&mut self, constant: &'ast ItemConst) {
+        self.listed(&constant.expr);
+        visit::visit_item_const(self, constant);
+    }
+
+    fn visit_impl_item_const(&mut self, constant: &'ast ImplItemConst) {
+        self.listed(&constant.expr);
+        visit::visit_impl_item_const(self, constant);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-style!(DerivedTables);

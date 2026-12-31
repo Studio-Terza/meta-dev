@@ -1,5 +1,0 @@
-Violations
---- out
---- err
-types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
-src/lib.rs:3: primitive leaf in signature; wrap it in a newtype

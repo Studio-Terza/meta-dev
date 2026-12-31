@@ -1,53 +1,53 @@
-use std::sync::Arc;
+use std::fmt;
 
-use pipeline::Measure;
+use file_ports::{Line, Location};
 
-use crate::finding::Findings;
-use crate::headline::Headline;
-use crate::hooks::Hooks;
-use crate::source::Source;
-use crate::workspace::Package;
-
-pub(crate) trait Lint<'file>: Hooks + Sized {
-    const HEADLINE: Headline;
-
-    fn new(source: &'file Source) -> Self;
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Found {
+    path: Location,
+    line: Line,
+    said: String,
 }
 
-pub(crate) trait Telling<'file>: Lint<'file> {
-    type Fact: Measure + Send;
-
-    fn fact(self, source: &'file Source) -> Self::Fact;
-}
-
-pub(crate) trait Fact: Measure + Send {
-    fn findings(self, packages: &[Arc<Package>]) -> Findings;
-}
-
-impl Fact for Findings {
-    fn findings(self, _: &[Arc<Package>]) -> Findings {
-        self
+impl Found {
+    pub(crate) fn at(path: &Location, line: Line, said: impl fmt::Display) -> Found {
+        Found { path: path.clone(), line, said: said.to_string() }
     }
 }
 
-macro_rules! style {
-    ($lint:ident) => {
-        impl<'file> $crate::lint::Lint<'file> for $lint {
-            const HEADLINE: $crate::headline::Headline = $crate::headline::Headline::$lint;
+impl fmt::Display for Found {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}: {}", self.path.display(), self.line, self.said)
+    }
+}
 
-            fn new(_: &'file $crate::source::Source) -> $lint {
-                $lint::default()
-            }
+macro_rules! lint {
+    ($lint:ident, $headline:literal) => {
+        #[derive(Debug)]
+        pub(crate) struct $lint<'run> {
+            file: &'run $crate::file::File<'run>,
+            found: Vec<$crate::lint::Found>,
         }
 
-        impl<'file> $crate::lint::Telling<'file> for $lint {
-            type Fact = $crate::finding::Findings;
+        impl<'run> $lint<'run> {
+            pub(crate) const HEADLINE: &'static str = $headline;
 
-            fn fact(self, source: &'file $crate::source::Source) -> $crate::finding::Findings {
-                source.findings($crate::headline::Headline::$lint, self.found)
+            pub(crate) fn found(file: &'run $crate::file::File<'run>) -> Vec<$crate::lint::Found> {
+                let mut lint = $lint { file, found: Vec::new() };
+                file.walk(&mut lint);
+                lint.found
+            }
+
+            fn note<'node, Node: ::syn::spanned::Spanned + 'node>(
+                &mut self,
+                nodes: impl IntoIterator<Item = &'node Node>,
+                said: impl ::std::fmt::Display,
+            ) {
+                let found = nodes.into_iter().map(|node| self.file.found(node, &said)).collect();
+                ::pipeline::Measure::joining(&mut self.found, found);
             }
         }
     };
 }
 
-pub(crate) use style;
+pub(crate) use lint;

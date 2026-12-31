@@ -1,10 +1,8 @@
 invariants::ignored! {
     pub(crate) enum Ignored {
-        Unparsed => "tokens that do not parse as the syntax asked for are not that syntax, so they name nothing here",
-        BeyondRange => "a token longer than usize ends the scan of comment lines",
-        Unlisted => "a directory that cannot be listed holds no packages to read",
-        Outside => "a path outside the tree is shown as it is",
-        Missing => "a candidate module file that cannot be resolved is not that module's file",
-        Unread => "a manifest above the root or a smells file that cannot be read counts as absent; an unreadable source still fails the lint",
+        Unparsed => "braces that hold no statements and no list hold no code of ours to judge; the compiler reads derives",
+        BeyondRange => "a token longer than usize ends the scan of comments",
+        Unlisted => "a directory that cannot be listed holds no sources to read",
+        Outside => "a path outside a package is not one of its files",
     }
 }

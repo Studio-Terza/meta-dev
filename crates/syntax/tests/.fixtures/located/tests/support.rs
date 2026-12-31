@@ -1,2 +1,0 @@
-struct Support;
-struct Helper;

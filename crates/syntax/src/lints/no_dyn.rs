@@ -1,40 +1,21 @@
-use file_ports::Line;
-use pipeline::Measure;
+use syn::visit::{self, Visit};
+use syn::{Macro, TypeTraitObject};
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Macro, Token, TraitObject};
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Default)]
-pub(crate) struct NoDyn {
-    found: Vec<Found>,
-}
+lint!(
+    NoDyn,
+    "no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object"
+);
 
-impl NoDyn {
-    const KEYWORD: &'static str = "dyn";
-
-    fn flagged(line: Line) -> Found {
-        Found::at(line, "dyn trait object", "take a generic, return impl Trait, or list the known types in an enum")
-    }
-}
-
-impl Hooks for NoDyn {
-    const READS: &'static [Node] = &[Node::TraitObject];
-
-    fn trait_object(&mut self, object: TraitObject<'_>) -> Descent {
-        self.found.joining(Vec::from_iter(object.line().map(NoDyn::flagged)));
-        Descent::Into
+impl<'ast> Visit<'ast> for NoDyn<'_> {
+    fn visit_type_trait_object(&mut self, object: &'ast TypeTraitObject) {
+        self.note(&object.dyn_token, "a dyn trait object");
+        visit::visit_type_trait_object(self, object);
     }
 
-    fn macro_called(&mut self, invocation: Macro<'_>) -> Expanded {
-        let written = invocation.tokens().levels().into_iter().flatten().filter_map(|token| match token {
-            Token::Word(word) if word == NoDyn::KEYWORD => Some(NoDyn::flagged(word.line())),
-            Token::Word(_) | Token::Mark(_) | Token::Literal(_) | Token::Group(_) => None,
-        });
-        self.found.joining(written.collect());
-        Expanded::Nothing
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-style!(NoDyn);

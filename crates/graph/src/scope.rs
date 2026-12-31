@@ -191,7 +191,7 @@ impl<'doc> Scope<'doc> {
         borne.collect()
     }
 
-    fn place(item: &Item) -> Place {
+    pub(crate) fn place(item: &Item) -> Place {
         Place(item.span.as_ref().map_or_default(|span| format!("{}:{}", span.filename.display(), span.begin.0)))
     }
 

@@ -1,0 +1,416 @@
+$ bare_outcomes
+test budget: cut test lines or test through fewer, table-driven cases:
+Cargo.toml:1: 17 of 65 lines are tests, at most 18% may be
+free functions are not allowed; make them associated functions or methods:
+src/lib.rs:48: fn tested
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:24: a tuple; make it a struct
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
+src/lib.rs:9: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:10: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:11: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:12: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:13: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:14: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:20: an Option<()> is a bool in disguise; carry the thing that was found
+src/lib.rs:20: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:21: an Option<()> is a bool in disguise; carry the thing that was found
+src/lib.rs:32: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:36: an Option<()> is a bool in disguise; carry the thing that was found
+src/lib.rs:44: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:48: returns a bare outcome; return what the check established or the effect did
+tests/forged.rs:6: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:11: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:16: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:47: a condition on tests; test through the API every build has
+$ broken
+cannot parse src/bad.rs:1: cannot parse string into token stream
+$ budget_met
+$ budget_past
+test budget: cut test lines or test through fewer, table-driven cases:
+Cargo.toml:1: 10 of 35 lines are tests, at most 18% may be
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:1: a condition on tests; test through the API every build has
+src/lib.rs:5: a condition on tests; test through the API every build has
+$ derived_tables
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:12: a primitive leaf; wrap it in a newtype
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
+src/lib.rs:35: an Option<()> is a bool in disguise; carry the thing that was found
+src/lib.rs:35: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:37: an Option<()> is a bool in disguise; carry the thing that was found
+a list or map of one enum's variants is derived, never kept by hand beside the enum: strum's VariantArray, Display, EnumString or IntoStaticStr:
+src/lib.rs:16: an enum's variants are listed by hand in a constant
+src/lib.rs:17: an enum's variants are paired with literals by hand
+src/lib.rs:18: an enum's variants are paired with literals by hand
+src/lib.rs:29: an enum's variants are paired with literals by hand
+$ expression_flow
+free functions are not allowed; make them associated functions or methods:
+src/dropped.rs:1: fn f
+src/early.rs:1: fn f
+src/lonely.rs:1: fn f
+src/loops.rs:1: fn f
+src/loops.rs:6: fn g
+src/mutated.rs:1: fn f
+src/reassigned.rs:1: fn f
+src/reassigned.rs:6: fn g
+src/tail.rs:1: fn f
+control flow is an expression; every branch yields the value the function returns:
+src/dropped.rs:2: an if or match whose value is dropped
+src/early.rs:2: an if or match whose value is dropped
+src/early.rs:2: an if without else yields nothing
+src/lonely.rs:2: an if or match whose value is dropped
+src/lonely.rs:2: an if without else yields nothing
+src/loops.rs:2: a loop; drive an iterator with combinators
+src/loops.rs:3: a loop; drive an iterator with combinators
+src/loops.rs:4: a loop; drive an iterator with combinators
+src/loops.rs:7: a loop; drive an iterator with combinators
+src/reassigned.rs:3: assignment to a local; build the value in one expression
+src/reassigned.rs:8: assignment to a local; build the value in one expression
+src/traited.rs:4: assignment to a local; build the value in one expression
+$ feature_edges
+a feature depends only on ports and the shape; two features meet only in stored data, git or GitHub:
+landing/Cargo.toml:1: depends on ledger
+landing/Cargo.toml:1: depends on plain
+ledger/Cargo.toml:1: depends on landing
+$ flow
+free functions are not allowed; make them associated functions or methods:
+src/lib.rs:42: fn inner
+src/lib.rs:119: fn boxed
+src/lib.rs:123: fn inner_flag
+src/lib.rs:132: fn gathered
+src/lib.rs:142: fn short
+a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
+src/lib.rs:123: fn inner_flag
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:2: a primitive leaf; wrap it in a newtype
+src/lib.rs:3: a primitive leaf; wrap it in a newtype
+src/lib.rs:109: a tuple; make it a struct
+src/lib.rs:128: a tuple; make it a struct
+control flow is an expression; every branch yields the value the function returns:
+src/lib.rs:14: assignment to a local; build the value in one expression
+src/lib.rs:16: assignment to a local; build the value in one expression
+src/lib.rs:18: assignment to a local; build the value in one expression
+src/lib.rs:19: assignment to a local; build the value in one expression
+src/lib.rs:21: assignment to a local; build the value in one expression
+src/lib.rs:24: an if or match whose value is dropped
+src/lib.rs:26: an if without else yields nothing
+src/lib.rs:29: an if or match whose value is dropped
+src/lib.rs:34: a loop; drive an iterator with combinators
+src/lib.rs:38: a loop; drive an iterator with combinators
+src/lib.rs:46: assignment to a local; build the value in one expression
+src/lib.rs:49: a loop; drive an iterator with combinators
+src/lib.rs:52: a loop; drive an iterator with combinators
+src/lib.rs:70: a loop; drive an iterator with combinators
+src/lib.rs:74: a loop; drive an iterator with combinators
+src/lib.rs:79: a loop; drive an iterator with combinators
+src/lib.rs:86: a loop; drive an iterator with combinators
+src/lib.rs:92: a loop; drive an iterator with combinators
+src/lib.rs:97: a loop; drive an iterator with combinators
+src/lib.rs:124: a loop; drive an iterator with combinators
+src/lib.rs:133: a loop; drive an iterator with combinators
+src/lib.rs:136: a loop; drive an iterator with combinators
+src/lib.rs:143: a loop; drive an iterator with combinators
+src/lib.rs:152: a loop; drive an iterator with combinators
+src/lib.rs:160: assignment to a local; build the value in one expression
+iterators are driven by combinators such as format, collect or sum, not by hand:
+src/lib.rs:59: a mutable iterator local
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
+src/lib.rs:115: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:123: returns a bare outcome; return what the check established or the effect did
+src/lib.rs:150: returns a bare outcome; return what the check established or the effect did
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/lib.rs:120: a dyn trait object
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:36: a condition on tests; test through the API every build has
+src/lib.rs:83: a condition on tests; test through the API every build has
+src/lib.rs:89: a condition on tests; test through the API every build has
+src/lib.rs:113: a condition on tests; test through the API every build has
+$ hidden_types
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/renamed.rs:1: a primitive leaf; wrap it in a newtype
+src/untyped.rs:6: a primitive leaf; wrap it in a newtype
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/erased.rs:3: a dyn trait object
+no hidden types: name the type itself, or make the alias a newtype:
+src/renamed.rs:1: type Count renames a type
+$ manual_iteration
+free functions are not allowed; make them associated functions or methods:
+src/accumulating.rs:1: fn f
+src/counter.rs:1: fn f
+src/diverging.rs:1: fn f
+src/filtered.rs:1: fn f
+src/mutable.rs:1: fn f
+src/working.rs:1: fn f
+a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
+src/accumulating.rs:1: fn f
+src/filtered.rs:1: fn f
+control flow is an expression; every branch yields the value the function returns:
+src/accumulating.rs:2: a loop; drive an iterator with combinators
+src/filtered.rs:2: a loop; drive an iterator with combinators
+src/filtered.rs:3: an if without else yields nothing
+src/working.rs:2: a loop; drive an iterator with combinators
+iterators are driven by combinators such as format, collect or sum, not by hand:
+src/mutable.rs:2: a mutable iterator local
+$ no_comments
+comments are not allowed in this repository; say it in the names of the code:
+src/commented.rs:2: a comment
+src/commented.rs:3: a comment
+free functions are not allowed; make them associated functions or methods:
+src/commented.rs:1: fn a
+src/commented.rs:3: fn b
+$ no_dyn
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
+src/checks.rs:4: returns a bare outcome; return what the check established or the effect did
+no dyn: every type is known at compile time, so code takes a generic, returns impl Trait or names an enum instead of a trait object:
+src/checks.rs:4: a dyn trait object
+src/shapes.rs:4: a dyn trait object
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:3: a condition on tests; test through the API every build has
+tests go through public APIs: they live in the tests directory and reach no file of src:
+src/checks.rs:3: a test in src
+$ no_free_fns
+free functions are not allowed; make them associated functions or methods:
+src/free.rs:1: fn helper
+src/free.rs:3: fn nested
+src/nested.rs:4: fn helper
+src/nested.rs:9: fn hidden
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/required.rs:3: a condition on tests; test through the API every build has
+tests go through public APIs: they live in the tests directory and reach no file of src:
+src/allowed.rs:2: a test in src
+src/required.rs:5: a test in src
+$ no_test_only_api
+no feature is there for tests; test through the API every build has:
+Cargo.toml:1: test feature test-utils
+free functions are not allowed; make them associated functions or methods:
+src/feature.rs:2: fn f
+src/gated.rs:2: fn f
+src/gated.rs:4: fn g
+src/hidden.rs:2: fn f
+src/plain.rs:2: fn f
+tests/t.rs:2: fn t
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/feature.rs:1: a condition on tests; test through the API every build has
+src/gated.rs:1: a condition on tests; test through the API every build has
+src/gated.rs:3: a condition on tests; test through the API every build has
+src/hidden.rs:1: #[doc(hidden)]; document it, or make it private
+$ private_fields
+every field is private: build the type from whole values, and give it the work its readers did with the field:
+src/lib.rs:15: a field that is not private
+src/lib.rs:16: a field that is not private
+src/lib.rs:17: a field that is not private
+src/lib.rs:21: a field that is not private
+src/lib.rs:23: a field that is not private
+src/lib.rs:26: a field that is not private
+src/lib.rs:33: a field that is not private
+src/lib.rs:42: a field that is not private
+$ process_starters
+test budget: cut test lines or test through fewer, table-driven cases:
+Cargo.toml:1: 14 of 49 lines are tests, at most 18% may be
+free functions are not allowed; make them associated functions or methods:
+src/built_only.rs:2: fn f
+src/imported.rs:2: fn f
+src/other_command.rs:2: fn f
+src/ports.rs:2: fn f
+src/qualified.rs:1: fn f
+src/renamed.rs:2: fn f
+src/selfed.rs:2: fn f
+tests/spawns.rs:2: fn f
+only ports start processes: a crate whose [package.metadata.port.owns] says what it claims, and a test its own program:
+src/built_only.rs:3: starts a std::process::Command
+src/imported.rs:3: starts a std::process::Command
+src/other_command.rs:3: starts a std::process::Command
+src/ports.rs:3: starts a std::process::Command
+src/qualified.rs:2: starts a std::process::Command
+src/renamed.rs:1: hides a std::process::Command
+src/selfed.rs:3: starts a std::process::Command
+tests/spawns.rs:3: starts a std::process::Command
+tests/spawns.rs:11: starts a std::process::Command
+tests/spawns.rs:12: starts a std::process::Command
+tests/spawns.rs:13: starts a std::process::Command
+$ public_api_tests
+test budget: cut test lines or test through fewer, table-driven cases:
+Cargo.toml:1: 4 of 10 lines are tests, at most 18% may be
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:2: a condition on tests; test through the API every build has
+tests go through public APIs: they live in the tests directory and reach no file of src:
+src/lib.rs:4: a test in src
+tests/peek.rs:1: a module at a #[path]
+$ starters
+free functions are not allowed; make them associated functions or methods:
+src/lib.rs:6: fn aliased
+src/lib.rs:13: fn globbed
+src/lib.rs:20: fn ported
+src/lib.rs:24: fn deeper
+src/lib.rs:30: fn unimported
+src/lib.rs:36: fn module
+src/lib.rs:39: fn renamed
+src/lib.rs:42: fn spoken
+src/lib.rs:45: fn typed
+only ports start processes: a crate whose [package.metadata.port.owns] says what it claims, and a test its own program:
+src/lib.rs:7: starts a std::process::Command
+src/lib.rs:8: starts a std::process::Command
+src/lib.rs:9: starts a std::process::Command
+src/lib.rs:14: starts a std::process::Command
+src/lib.rs:15: starts a std::process::Command
+src/lib.rs:16: starts a std::process::Command
+src/lib.rs:21: starts a std::process::Command
+src/lib.rs:25: starts a std::process::Command
+src/lib.rs:31: starts a std::process::Command
+src/lib.rs:37: starts a std::process::Command
+src/lib.rs:40: starts a std::process::Command
+$ target_optouts
+every lib and bin target opts out of test, doctest and bench:
+bare/Cargo.toml:1: target bare without test, doctest and bench set false
+binned/Cargo.toml:1: target binned without test, doctest and bench set false
+partial/Cargo.toml:1: target partial without test, doctest and bench set false
+$ test_code
+no feature is there for tests; test through the API every build has:
+Cargo.toml:1: test feature mocks_extra
+Cargo.toml:1: test feature testing
+free functions are not allowed; make them associated functions or methods:
+src/lib.rs:41: fn gated_free
+src/lib.rs:44: fn inside
+src/lib.rs:46: fn hidden_inside
+src/lib.rs:50: fn emitted
+src/lib.rs:91: fn probe
+tests/reach.rs:12: fn listed
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/lib.rs:10: a primitive leaf; wrap it in a newtype
+src/lib.rs:12: a primitive leaf; wrap it in a newtype
+src/lib.rs:13: a primitive leaf; wrap it in a newtype
+src/lib.rs:70: a primitive leaf; wrap it in a newtype
+src/lib.rs:89: a primitive leaf; wrap it in a newtype
+control flow is an expression; every branch yields the value the function returns:
+src/lib.rs:92: assignment to a local; build the value in one expression
+a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>:
+src/lib.rs:91: returns a bare outcome; return what the check established or the effect did
+every field is private: build the type from whole values, and give it the work its readers did with the field:
+src/lib.rs:10: a field that is not private
+src/lib.rs:12: a field that is not private
+no hidden types: name the type itself, or make the alias a newtype:
+src/lib.rs:70: type GatedType renames a type
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/lib.rs:9: a condition on tests; test through the API every build has
+src/lib.rs:11: #[doc(hidden)]; document it, or make it private
+src/lib.rs:15: a condition on tests; test through the API every build has
+src/lib.rs:19: a condition on tests; test through the API every build has
+src/lib.rs:22: #[doc(hidden)]; document it, or make it private
+src/lib.rs:26: a condition on tests; test through the API every build has
+src/lib.rs:40: a condition on tests; test through the API every build has
+src/lib.rs:42: a condition on tests; test through the API every build has
+src/lib.rs:45: #[doc(hidden)]; document it, or make it private
+src/lib.rs:54: a condition on tests; test through the API every build has
+src/lib.rs:55: a condition on tests; test through the API every build has
+src/lib.rs:59: a condition on tests; test through the API every build has
+src/lib.rs:61: a condition on tests; test through the API every build has
+src/lib.rs:63: a condition on tests; test through the API every build has
+src/lib.rs:65: a condition on tests; test through the API every build has
+src/lib.rs:67: a condition on tests; test through the API every build has
+src/lib.rs:69: a condition on tests; test through the API every build has
+src/lib.rs:71: a condition on tests; test through the API every build has
+src/lib.rs:75: a condition on tests; test through the API every build has
+src/lib.rs:78: a condition on tests; test through the API every build has
+src/lib.rs:83: a condition on tests; test through the API every build has
+src/lib.rs:86: a condition on tests; test through the API every build has
+src/lib.rs:88: a condition on tests; test through the API every build has
+src/lib.rs:92: a condition on tests; test through the API every build has
+tests/helpers/common.rs:1: a condition on tests; test through the API every build has
+tests/helpers/common.rs:3: a condition on tests; test through the API every build has
+tests go through public APIs: they live in the tests directory and reach no file of src:
+src/lib.rs:3: a test in src
+src/lib.rs:33: a test in src
+src/lib.rs:49: a test in src
+tests/reach.rs:2: a module at a #[path]
+tests/reach.rs:5: a module at a #[path]
+tests/reach.rs:7: a module at a #[path]
+$ test_paths
+test budget: cut test lines or test through fewer, table-driven cases:
+corpus/Cargo.toml:1: 56 of 58 lines are tests, at most 18% may be
+free functions are not allowed; make them associated functions or methods:
+corpus/tests/reads.rs:18: fn texted
+no test reads the workspace: a test path never climbs out of its crate; move a check of the repository to the CI job that owns it:
+corpus/tests/reads.rs:6: a test path that leaves its crate
+corpus/tests/reads.rs:8: a test path that leaves its crate
+corpus/tests/reads.rs:14: a test path that leaves its crate
+corpus/tests/reads.rs:19: a test path that leaves its crate
+corpus/tests/reads.rs:30: a test path that leaves its crate
+corpus/tests/reads.rs:31: a test path that leaves its crate
+tests go through public APIs: they live in the tests directory and reach no file of src:
+corpus/tests/deep/mod.rs:2: a module at a #[path]
+corpus/tests/deep/nested.rs:2: a module at a #[path]
+corpus/tests/included.rs:2: a module at a #[path]
+corpus/tests/included.rs:6: a module at a #[path]
+corpus/tests/included.rs:9: a module at a #[path]
+$ type_shape
+free functions are not allowed; make them associated functions or methods:
+src/errors.rs:1: fn f
+src/fine.rs:2: fn f
+src/fine.rs:3: fn g
+src/macros.rs:1: fn f
+src/spellings.rs:1: fn f
+src/tuples.rs:1: fn f
+src/tuples.rs:2: fn g
+types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
+src/errors.rs:1: a String error; make it an enum
+src/fields.rs:4: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/fields.rs:4: a primitive leaf; wrap it in a newtype
+src/fine.rs:1: a primitive leaf; wrap it in a newtype
+src/fine.rs:6: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/fine.rs:6: a primitive leaf; wrap it in a newtype
+src/macros.rs:1: a tuple; make it a struct
+src/primitives.rs:1: a primitive leaf; wrap it in a newtype
+src/primitives.rs:11: a primitive leaf; wrap it in a newtype
+src/primitives.rs:12: a primitive leaf; wrap it in a newtype
+src/primitives.rs:14: a primitive leaf; wrap it in a newtype
+src/primitives.rs:16: a primitive leaf; wrap it in a newtype
+src/real.rs:3: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/real.rs:3: a primitive leaf; wrap it in a newtype
+src/spellings.rs:1: a String error; make it an enum
+src/spellings.rs:2: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/spellings.rs:2: a primitive leaf; wrap it in a newtype
+src/spellings.rs:3: a String error; make it an enum
+src/spellings.rs:3: a primitive leaf; wrap it in a newtype
+src/spellings.rs:4: a primitive leaf; wrap it in a newtype
+src/spellings.rs:4: a tuple; make it a struct
+src/tuples.rs:1: a tuple; make it a struct
+src/tuples.rs:2: a tuple; make it a struct
+src/variants.rs:2: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
+src/variants.rs:2: a primitive leaf; wrap it in a newtype
+src/variants.rs:3: a primitive leaf; wrap it in a newtype
+src/variants.rs:3: a tuple; make it a struct
+src/variants.rs:4: a String error; make it an enum
+src/variants.rs:4: a primitive leaf; wrap it in a newtype
+no hidden types: name the type itself, or make the alias a newtype:
+src/spellings.rs:3: type R renames a type
+src/spellings.rs:4: type P renames a type
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/fine.rs:4: a condition on tests; test through the API every build has
+src/real.rs:1: a condition on tests; test through the API every build has
+$ type_shape_ports
+$ vec_out_params
+free functions are not allowed; make them associated functions or methods:
+src/fine.rs:1: fn read
+src/fine.rs:2: fn take
+src/fine.rs:5: fn fill
+src/in_macro.rs:1: fn free
+src/optional.rs:1: fn g
+src/out.rs:1: fn fill
+a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
+src/fine.rs:5: fn fill
+src/in_macro.rs:1: fn free
+src/optional.rs:1: fn g
+src/out.rs:1: fn fill
+src/out.rs:4: fn push
+shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
+src/fine.rs:3: a condition on tests; test through the API every build has
+$ walked
+test budget: cut test lines or test through fewer, table-driven cases:
+Cargo.toml:1: 3 of 7 lines are tests, at most 18% may be
+free functions are not allowed; make them associated functions or methods:
+build.rs:2: fn built
+examples/shown.rs:2: fn shown
+src/deep/orphan.rs:1: fn orphan
+tests/suite/main.rs:1: fn suite

@@ -1,43 +1,26 @@
-use pipeline::Measure;
+use syn::visit::{self, Visit};
+use syn::{ItemFn, Macro};
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Function, Held, Macro, Name};
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Default)]
-pub(crate) struct NoFreeFns {
-    found: Vec<Found>,
+lint!(NoFreeFns, "free functions are not allowed; make them associated functions or methods");
+
+impl NoFreeFns<'_> {
+    const CALLED_BY_NAME: [&'static str; 5] =
+        ["main", "test", "proc_macro", "proc_macro_derive", "proc_macro_attribute"];
 }
 
-impl NoFreeFns {
-    const REQUIRED_FREE: [&'static str; 4] = ["test", "proc_macro", "proc_macro_derive", "proc_macro_attribute"];
-    const FIX: &'static str = "make it an associated function or a method";
+impl<'ast> Visit<'ast> for NoFreeFns<'_> {
+    fn visit_item_fn(&mut self, function: &'ast ItemFn) {
+        let name = &function.sig.ident;
+        let marks = function.attrs.iter().filter_map(|mark| mark.path().segments.last()).map(|last| &last.ident);
+        let called = marks.chain([name]).any(|word| NoFreeFns::CALLED_BY_NAME.iter().any(|known| word == known));
+        self.note((!called).then_some(name), format_args!("fn {name}"));
+        visit::visit_item_fn(self, function);
+    }
 
-    fn stray(function: Function<'_>) -> Option<Name<'_>> {
-        let name = (function.held() == Held::Free).then_some(function.signature().name());
-        let required = function
-            .attributes()
-            .iter()
-            .filter_map(|attribute| attribute.path().names().next_back())
-            .find(|mark| NoFreeFns::REQUIRED_FREE.iter().any(|known| mark == known));
-        name.filter(|stray| *stray != "main" && required.is_none())
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-impl Hooks for NoFreeFns {
-    const READS: &'static [Node] = &[Node::Function];
-
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        let found =
-            NoFreeFns::stray(function).map(|stray| Found::at(stray.line(), format_args!("fn {stray}"), NoFreeFns::FIX));
-        self.found.joining(Vec::from_iter(found));
-        Descent::Into
-    }
-
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
-    }
-}
-
-style!(NoFreeFns);
