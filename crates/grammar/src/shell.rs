@@ -82,8 +82,7 @@ impl Provenance for Word {
 impl Source {
     pub fn commands(&self) -> Result<Vec<Vec<Word>>, Unreadable> {
         let Source(text) = self;
-        let frame = Frame::new(Within::Whole, text);
-        Walk::walked(Reading { rest: text, frame, assigned: Vec::new(), read: Vec::new() })
+        Walk::walked(Reading::opened(Within::Whole, text, text, Vec::new(), Vec::new()))
     }
 }
 
@@ -139,12 +138,6 @@ impl Word {
     }
 }
 
-impl<'text> Frame<'text> {
-    fn new(within: Within<'text>, opened: &'text str) -> Frame<'text> {
-        Frame { within, opened, words: Vec::new(), word: None, target: None, awaited: Vec::new() }
-    }
-}
-
 impl<'text> Frontier for Reading<'text> {
     type Reached = Result<Vec<Vec<Word>>, Unreadable>;
 
@@ -165,6 +158,17 @@ impl<'text> Frontier for Reading<'text> {
 }
 
 impl<'text> Reading<'text> {
+    fn opened(
+        within: Within<'text>,
+        opened: &'text str,
+        rest: &'text str,
+        assigned: Vec<Assigned>,
+        read: Vec<Vec<Word>>,
+    ) -> Reading<'text> {
+        let frame = Frame { within, opened, words: Vec::new(), word: None, target: None, awaited: Vec::new() };
+        Reading { rest, frame, assigned, read }
+    }
+
     fn lexed<Token>(self) -> Result<Reading<'text>, Unreadable>
     where
         Token: Logos<'text, Source = str, Extras = ()> + Into<Lexeme<'text>>,
@@ -202,10 +206,12 @@ impl<'text> Reading<'text> {
                 Ok(Reading { frame: Frame { within, ..begun.frame }, ..begun })
             }
             (Lexeme::Substitution, _) => {
-                Ok(Reading { frame: Frame::new(Within::Paren(Box::new(next.frame)), opened), ..next })
+                let within = Within::Paren(Box::new(next.frame));
+                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
             }
             (Lexeme::Backtick, _) => {
-                Ok(Reading { frame: Frame::new(Within::Backtick(Box::new(next.frame)), opened), ..next })
+                let within = Within::Backtick(Box::new(next.frame));
+                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
             }
             (Lexeme::Close | Lexeme::Unplain, _) => Err(Unreadable::at(slice)),
         }
@@ -214,7 +220,7 @@ impl<'text> Reading<'text> {
     fn closed(self) -> Reading<'text> {
         let Reading { rest, frame, assigned, read } = self;
         match frame.within {
-            Within::Whole => Reading { rest, frame: Frame { within: Within::Whole, ..frame }, assigned, read },
+            Within::Whole => Reading { rest, frame, assigned, read },
             Within::Quote(outer) => Reading { rest, frame: Frame { within: *outer, ..frame }, assigned, read },
             Within::Body(outer, after) => Reading { rest: after, frame: *outer, assigned, read },
             Within::Paren(outer) | Within::Backtick(outer) => {
@@ -277,9 +283,7 @@ impl<'text> Reading<'text> {
         let [body, after] = [rest.get(..span.start), rest.get(span.end..)].map(Option::unwrap_or_default);
         Ok(match delimiter.quoting {
             Quoting::Quoted => Reading { rest: after, frame: outer, assigned, read },
-            Quoting::Plain => {
-                Reading { rest: body, frame: Frame::new(Within::Body(Box::new(outer), after), body), assigned, read }
-            }
+            Quoting::Plain => Reading::opened(Within::Body(Box::new(outer), after), body, body, assigned, read),
         })
     }
 }
