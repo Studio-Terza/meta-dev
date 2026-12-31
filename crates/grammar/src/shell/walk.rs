@@ -81,9 +81,8 @@ impl Word {
 }
 
 impl Commands {
-    fn walked(self, assigned: &[Assigned]) -> Walk {
-        let first = Walk { assigned: assigned.to_vec(), ..Walk::default() };
-        pipeline::Walk::stepped(first, self.0)
+    fn walked(self) -> Walk {
+        pipeline::Walk::stepped(Walk::default(), self.0)
     }
 }
 
@@ -117,7 +116,7 @@ impl Target {
 
 impl Walk {
     fn read(command: &str, reach: Reach) -> Result<Walk, Unreadable> {
-        Reading::commands(command, reach).map(|commands| commands.walked(&[]))
+        Reading::commands(command, reach).map(Commands::walked)
     }
 }
 
@@ -133,11 +132,8 @@ impl Stepping for Walk {
         let ran = Ran::of(&run, &assigned).map(Act::Ran);
         let own = run.into_iter().map(|word| word.clone().known(&assigned));
         let command = Some(own.collect::<Vec<Word>>()).filter(|typed| !typed.is_empty());
-        let (said, deeper): (Vec<Vec<Act>>, Vec<Vec<Vec<Word>>>) = scripts
-            .into_iter()
-            .map(|script| script.walked(&assigned))
-            .map(|inner| (inner.acts, inner.commands))
-            .unzip();
+        let (said, deeper): (Vec<Vec<Act>>, Vec<Vec<Vec<Word>>>) =
+            scripts.into_iter().map(Commands::walked).map(|inner| (inner.acts, inner.commands)).unzip();
         let placed = ran.into_iter().chain(found.acts).chain(said.into_iter().flatten()).map(|act| act.beneath(&here));
         let recorded = Assigned::recorded(&spoken, &assigned);
         Walk {
