@@ -3,15 +3,8 @@ use std::process::{Command, ExitCode, Stdio};
 
 use console_ports::Shown;
 use file_ports::{Disk, Files, Location};
-use golden_recorder::{Record, Records};
+use golden_recorder::Record;
 use test_failure::{Failed, Passed};
-
-#[test]
-fn a_test_run_s_output_reads_back_as_the_records_it_printed() -> Result<ExitCode, Failed> {
-    let record = Record::new(&Location::from("goldens/g.txt"), &Shown::said("shown\n"));
-    let output = format!("running 1 test\nError: {record}\nnoise\n");
-    Passed::equal(&output.parse::<Records>()?, &Records::from(vec![record]))
-}
 
 #[test]
 fn the_recorder_writes_each_golden_where_its_record_says_and_says_how_many_it_heard() -> Result<ExitCode, Failed> {

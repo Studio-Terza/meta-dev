@@ -3,7 +3,8 @@ use std::sync::Mutex;
 
 use invariants::{Ignoring, Unpoisoned, ignored};
 use newtype_derive::{Display, Newtype};
-use port_core::{Ask, Held, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve};
+use port_core::{Held, Op, Pass, Port, Release, ReleaseReceipt, Released, Resource, Run, Serve};
+use port_derive::{Ask, Op, Resource};
 use test_failure::Failed;
 
 ignored! {
@@ -40,14 +41,9 @@ enum Lockable {
     Broken,
 }
 
-#[derive(Debug)]
+#[derive(Resource, Debug)]
 struct SessionLock {
     lockable: Lockable,
-}
-
-impl Resource for SessionLock {
-    const NAME: &'static str = concat!(module_path!(), "::SessionLock");
-    const RELEASE: &'static str = concat!(module_path!(), "::SessionLock::release");
 }
 
 impl Release for SessionLock {
@@ -58,25 +54,32 @@ impl Release for SessionLock {
     }
 }
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = Vec<Session>)]
 struct Sessions;
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = Vec<Session>)]
 struct ReadFrom(Session, Offset);
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = Result<SessionLock, Gone>)]
 struct Lock(Session);
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = Option<SessionLock>)]
 struct TryLock(Session);
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = SessionLock)]
 struct LockBare(Session);
 
-#[derive(Debug)]
+#[derive(Op, Ask, Debug)]
+#[ask(Answer = ())]
 struct Clear;
 
-#[derive(Debug)]
+#[derive(Ask, Debug)]
+#[ask(Answer = Q::Rows)]
 struct Queried<Q: Query>(Q);
 
 trait Query: Op {
@@ -85,69 +88,11 @@ trait Query: Op {
     fn answered(&self, rows: &[Session]) -> Self::Rows;
 }
 
+#[derive(Op)]
 struct Count;
 
+#[derive(Op)]
 struct Names;
-
-impl Op for Sessions {
-    const NAME: &'static str = concat!(module_path!(), "::Sessions");
-}
-
-impl Ask for Sessions {
-    type Answer = Vec<Session>;
-}
-
-impl Op for ReadFrom {
-    const NAME: &'static str = concat!(module_path!(), "::ReadFrom");
-}
-
-impl Ask for ReadFrom {
-    type Answer = Vec<Session>;
-}
-
-impl Op for Lock {
-    const NAME: &'static str = concat!(module_path!(), "::Lock");
-}
-
-impl Ask for Lock {
-    type Answer = Result<SessionLock, Gone>;
-}
-
-impl Op for TryLock {
-    const NAME: &'static str = concat!(module_path!(), "::TryLock");
-}
-
-impl Ask for TryLock {
-    type Answer = Option<SessionLock>;
-}
-
-impl Op for LockBare {
-    const NAME: &'static str = concat!(module_path!(), "::LockBare");
-}
-
-impl Ask for LockBare {
-    type Answer = SessionLock;
-}
-
-impl Op for Clear {
-    const NAME: &'static str = concat!(module_path!(), "::Clear");
-}
-
-impl Ask for Clear {
-    type Answer = ();
-}
-
-impl<Q: Query> Ask for Queried<Q> {
-    type Answer = Q::Rows;
-}
-
-impl Op for Count {
-    const NAME: &'static str = concat!(module_path!(), "::Count");
-}
-
-impl Op for Names {
-    const NAME: &'static str = concat!(module_path!(), "::Names");
-}
 
 #[derive(Debug, Default)]
 struct Memory {

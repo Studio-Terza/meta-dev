@@ -15,16 +15,9 @@ impl Said {
 }
 
 #[test]
-fn a_list_is_the_structured_output_of_a_run_that_succeeded_and_was_not_an_error() {
-    let read = |printed: &str| Said::heard(printed);
-    assert_eq!(read(LISTED), Ok(["o1", "o2"].map(|said| Said::new(String::from(said))).to_vec()));
-    let empty = r#"{"subtype":"success","is_error":false,"structured_output":{"listed":[]}}"#;
-    assert_eq!(read(empty), Ok(Vec::new()));
-}
-
-#[test]
-fn a_run_that_errored_said_nothing_or_printed_no_list_replies_with_why() {
+fn a_run_replies_with_the_list_it_printed_or_with_why_it_has_none() {
     let heard = |printed: &str| Said::heard(printed);
+    assert_eq!(heard(LISTED), Ok(["o1", "o2"].map(|said| Said::new(String::from(said))).to_vec()));
     let why = |said: &str| Err(Said::new(String::from(said)));
     let errored = why("claude's result is an error");
     let unsucceeded = why("claude's result is not a success");

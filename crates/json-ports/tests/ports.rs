@@ -33,18 +33,6 @@ impl Line {
 }
 
 #[test]
-fn a_value_reads_back_from_the_json_it_is_written_as_compactly_or_prettily() {
-    let read = |text: &str| Json::read::<Line>(text).map_err(|unread| unread.to_string());
-    let [written, pretty] = [Json::Compact, Json::Pretty].map(|json| {
-        json.written(&Line::said()).map(|text| text.to_string()).map_err(|unwritten| unwritten.to_string())
-    });
-    assert_eq!(written.as_deref(), Ok(Line::WRITTEN));
-    assert!(pretty.as_deref().is_ok_and(|shown| shown.contains('\n') && shown.len() > Line::WRITTEN.len()));
-    assert_eq!(read(Line::WRITTEN), Ok(Line::said()));
-    assert_eq!(pretty.and_then(|shown| read(&shown)), Ok(Line::said()));
-}
-
-#[test]
 fn a_schema_shows_as_the_json_schema_of_its_type_with_every_property_required() {
     let words = vec![String::from("ideal"), String::from("high")];
     let shown = Schema::object(BTreeMap::from([

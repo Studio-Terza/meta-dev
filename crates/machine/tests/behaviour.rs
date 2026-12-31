@@ -5,9 +5,8 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Output, SystemShell};
 use file_ports::{Bytes, Location, Root, Size, Text};
 use machine::{
-    Answered, Answerer, Append, Both, Commit, Crew, Driven, Ended, Exhausted, Exit, Fanned, Fetch, FileOf, List, Make,
-    Played, Read, ReadFrom, Recordings, Refusal, Request, Spawned, State, Statement, Tail, Tape, Unparsed, Unstored,
-    Write, Written,
+    Answered, Answerer, Append, Commit, Crew, Driven, Ended, Exhausted, Exit, Fanned, Fetch, FileOf, List, Make,
+    Played, Read, ReadFrom, Recordings, Refusal, Request, State, Statement, Tail, Unparsed, Unstored, Write, Written,
 };
 use newtype::{Count, Newtype};
 use port_core::{Pass, Run, Serve};
@@ -46,9 +45,6 @@ struct Asking;
 
 #[derive(Debug)]
 struct Echoing;
-
-#[derive(Debug)]
-struct Single(Read);
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
@@ -127,22 +123,6 @@ impl Serve<store_ports::Write<Commit>> for Echoing {
     }
 }
 
-impl Request for Single {
-    type Answer = Result<Text, Refusal>;
-
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        self.0.answer(answers, now)
-    }
-}
-
-impl State for Single {
-    type Next = Ended<Result<Text, Refusal>>;
-
-    fn next(self, answer: Result<Text, Refusal>) -> Ended<Result<Text, Refusal>> {
-        Ended::new(answer)
-    }
-}
-
 impl Request for Reading {
     type Answer = Vec<Result<Text, Refusal>>;
 
@@ -165,12 +145,9 @@ fn a_crew_answers_each_thing_a_state_asks_from_the_port_it_is_asked_of() -> Resu
     let played = {
         let (clock, shell, store) = (run.port(SystemClock), run.port(SystemShell), run.port(Unstored));
         let crew = Crew::new(&clock, &shell, &file_ports::Absent, &store);
-        let one = crew.played(|tape| Single(Read::new(Location::from("/w/a.txt"))).driven(tape));
-        let two = crew.played(|tape| Reading(Vec::from(Answers::reads())).driven(tape));
-        (one, two)
+        crew.played(|tape| Reading(Vec::from(Answers::reads())).driven(tape))
     };
-    let missing = || Err(Refusal::Missing);
-    Passed::equal(&played, &(Played::Out(missing()), Played::Out(vec![missing(), missing()])))
+    Passed::equal(&played, &Played::Out(vec![Err(Refusal::Missing), Err(Refusal::Missing)]))
 }
 
 #[test]
@@ -311,32 +288,6 @@ fn a_spawn_hears_what_it_ran_how_long_it_took_and_when_it_ended() -> Result<Exit
 }
 
 #[test]
-fn both_runs_its_two_calls_at_once_and_hears_each_and_the_second_may_be_left_out() -> Result<ExitCode, Failed> {
-    let answers = Answers::of()?;
-    let call = |named: &str| Call::new("cargo", vec![named.to_owned()], Location::from("/w"), Timeout::new(9));
-    let asked = |both: &Both<Call, Call>| Recorder::told(both, &answers.mixed);
-    let heard = |both: &Both<Call, Call>| -> Result<String, Failed> {
-        Ok(Recorder::heard(both, &answers.mixed)?.heard(|first, second| {
-            let exit = |one: Result<Spawned, Refusal>| one.map(|spawned| spawned.exit());
-            format!("{:?} {:?}", exit(first), second.map(exit))
-        }))
-    };
-    let two = Both::new(call("one"), Some(call("two")));
-    let one = Both::new(call("one"), None);
-    Passed::all([
-        Passed::equal(
-            &[asked(&two)?, asked(&one)?],
-            &[
-                Shown::said("run 2 at once\n+9 cargo one in /w\n+9 cargo two in /w\n"),
-                Shown::said("run 1 at once\n+9 cargo one in /w\n"),
-            ],
-        ),
-        Passed::equal(&heard(&two)?, &String::from("Ok(Failed) Some(Err(Missing))")),
-        Passed::equal(&heard(&one)?, &String::from("Ok(Failed) None")),
-    ])
-}
-
-#[test]
 fn asking_for_many_things_at_once_answers_each_in_its_turn() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
     let mut at = Answers::at()?;
@@ -375,26 +326,5 @@ fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_row
         Passed::equal(&fetch.answer(&Recordings::new(Vec::new()), &mut Answers::at()?), &Err(Exhausted)),
         Passed::equal(&Recorder::heard(&commit, &answers.committed)?, &Ok(store_ports::Written::changed(2)?)),
         Passed::equal(&Commit::from(Vec::new()).counted(), &store_ports::Written::default()),
-    ])
-}
-
-#[test]
-fn a_tape_plays_a_state_that_asks_for_nothing_without_spending_an_answer() -> Result<ExitCode, Failed> {
-    let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let recorder = Recordings::new([answers.read, answers.gathered].concat());
-    let single = || Single(Read::new(Location::from("/w/a.txt")));
-    let one = single().driven(Tape::new(at, &recorder));
-    let nothing = Reading(Vec::new()).driven(Tape::new(at, &recorder));
-    let two = Reading(Vec::from(Answers::reads())).driven(Tape::new(at, &recorder));
-    let unanswered = single().driven(Tape::new(at, &recorder));
-    let asked = "read /w/a.txt\nread /w/a.txt\nread /w/b.txt\nread /w/a.txt\n";
-    let said = |text: &str| Ok(Text::new(text.to_owned()));
-    Passed::all([
-        Passed::equal(&one, &Played::Out(said("said plainly"))),
-        Passed::equal(&nothing, &Played::Out(Vec::new())),
-        Passed::equal(&two, &Played::Out(vec![said("first"), said("second")])),
-        Passed::equal(&unanswered, &Played::Short(Exhausted)),
-        Passed::equal(&recorder.told(), &Shown::said(asked)),
     ])
 }

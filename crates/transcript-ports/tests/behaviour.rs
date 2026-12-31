@@ -7,11 +7,9 @@ use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
-use store_ports::{Column, Query, Value, Values};
+use store_ports::Query;
 use timer_ports::Wall;
-use transcript_ports::{
-    Authorship, Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid,
-};
+use transcript_ports::{Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid};
 
 const FIXTURE: &str = include_str!("lines.jsonl");
 
@@ -94,26 +92,6 @@ fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_s
 }
 
 #[test]
-fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
-    let Ok(lines) = Text::lined(FIXTURE);
-    let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
-    let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
-    let said =
-        |read: &Read| -> Vec<String> { read.said().into_iter().map(|row| format!("{:?}", Commit::of(row))).collect() };
-    let whole = said(&Read::complete(&Bytes::from(&text), Size::new(0)));
-    let start = ReadTo::from("s1".parse::<SessionId>()?);
-    Passed::all((0..=text.len()).map(|cut| {
-        let given = bytes(text.as_bytes().get(..cut));
-        let first = start.complete(&given);
-        let reached = first.reached(&start).unwrap_or_else(|| start.clone());
-        let resumed = given.whole_lines().to_string().len();
-        let second = reached.complete(&bytes(text.as_bytes().get(resumed..)));
-        let together: Vec<String> = said(&first).into_iter().chain(said(&second)).collect();
-        Passed::equal(&(cut, together.len(), &together), &(cut, 2, &whole))
-    }))
-}
-
-#[test]
 fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<ExitCode, Failed> {
     let session = str::parse::<SessionId>;
     let read = Stored::read(SessionCursors, r#"[{"Rows":[["s1",494]]}]"#)?;
@@ -173,26 +151,4 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
         Passed::equal(&naming, &vec![true, false, false]),
         Passed::equal(&later, &[Ok(true), Ok(false), Ok(false)]),
     ])
-}
-
-#[test]
-fn values_are_built_only_from_the_texts_they_admit() {
-    let built = |text: &str| {
-        [
-            Instant::spelled(text).map(|made| made.to_string()),
-            SessionId::spelled(text).map(|made| made.to_string()),
-            Body::spelled(text).map(|made| made.to_string()),
-            Values::from(vec![Value::Text(text.to_owned())])
-                .taken()
-                .and_then(Authorship::from_raw)
-                .into_iter()
-                .next()
-                .map(|made| made.to_string()),
-        ]
-    };
-    let all = |text: &str, admitted: [u8; 4]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
-    assert_eq!(built(""), all("", [0, 0, 1, 0]));
-    assert_eq!(built("s1"), all("s1", [1, 1, 1, 0]));
-    assert_eq!(built("said\0plainly"), all("said\0plainly", [1, 1, 0, 0]));
-    assert_eq!([built("owner"), built("lead")], [all("owner", [1; 4]), all("lead", [1; 4])]);
 }

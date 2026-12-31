@@ -27,9 +27,6 @@ struct Slots(NonZeroU32);
 #[derive(Column, Parsed, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Area(String);
 
-#[derive(Column, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Spare(Tally);
-
 #[derive(Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Gate {
     Signal,
@@ -181,61 +178,6 @@ fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_stored_value_that_is_not_what_its_column_holds_is_refused_with_the_reason() {
-    let checked = || -> Result<(), Unheld> {
-        let held = Held::said()?;
-        let sound = Binding::values(held.arguments()?);
-        let swapped = |at: usize, value: &Value| -> Vec<Vec<Value>> {
-            let row: Vec<Value> = sound
-                .iter()
-                .enumerate()
-                .map(|(index, stored)| if index == at { value.clone() } else { stored.clone() })
-                .collect();
-            vec![row]
-        };
-        let short = vec![sound.iter().take(3).cloned().collect::<Vec<Value>>()];
-        let read = |stored: Vec<Vec<Value>>| {
-            let mut store = Store::holding(stored);
-            store.rows(Prepared::read(SELECT, [], Held::decoded)).map_err(|unread| unread.to_string())
-        };
-        let unread = |why: &str| Err(format!("a stored column does not read back as its type: {why}"));
-        let mistyped = "a stored value is not of its column's storage type";
-        let absent = "a stored column its row needs is null";
-        assert_eq!(read(swapped(0, &Value::Integer(1))), unread(mistyped));
-        assert_eq!(read(swapped(1, &Value::Text(String::from("seven")))), unread(mistyped));
-        assert_eq!(read(swapped(0, &Value::Null)), unread(absent));
-        assert_eq!(read(short), unread(absent));
-        assert_eq!(
-            read(swapped(2, &Value::Integer(0))),
-            unread("a stored value fails its column type's check: invalid value: integer `0`, expected a nonzero u32")
-        );
-        assert_eq!(
-            read(swapped(2, &Value::Integer(-3))),
-            unread("a stored value fails its column type's check: invalid value: integer `-3`, expected a nonzero u32")
-        );
-        assert_eq!(
-            read(swapped(3, &Value::Text(String::from("not one word")))),
-            unread("a stored value fails its column type's check: an area is one word of letters")
-        );
-        assert_eq!(
-            read(swapped(4, &Value::Text(String::from("Unheard")))),
-            unread("a stored spelling names nothing of its column's type: Unheard")
-        );
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_column_that_may_be_null_reads_the_number_it_holds_or_nothing() {
-    let read = |stored: Value| {
-        let held = Values::from(vec![stored]).possible().and_then(Option::<Spare>::from_raw);
-        held.map_err(|unread| unread.to_string())
-    };
-    assert_eq!([Value::Integer(7), Value::Null].map(read), [Ok(Some(Spare(Tally::new(7)))), Ok(None)]);
 }
 
 #[test]

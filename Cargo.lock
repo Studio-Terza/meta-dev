@@ -877,6 +877,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
+ "port-derive",
  "test-failure",
  "thiserror",
 ]

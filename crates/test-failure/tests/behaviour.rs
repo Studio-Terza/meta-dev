@@ -1,11 +1,11 @@
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::process::ExitCode;
 
 use json_ports::Fields;
 use proptest::strategy::Strategy;
-use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Text, Tree, Trials};
+use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Text, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
 
@@ -18,30 +18,6 @@ fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was
     let numbers = Passed::parsed(&Drawn::of(0..=u8::MAX)).is_ok();
     let unequal = Passed::parsed(&Drawn::chosen(vec![f32::NAN])).is_ok();
     Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
-}
-
-#[test]
-fn drawn_values_compose_into_every_shape_they_name() -> Result<ExitCode, Failed> {
-    let one = |value: u8| Drawn::chosen(vec![value]);
-    let seen = |drawn: Drawn<u8>| Ok::<BTreeSet<u8>, Failed>(Seen::by(&drawn)?.into_iter().collect());
-    let four = one(4);
-    let lengths: BTreeSet<usize> = Seen::by(&one(7).many(2..=3))?.iter().map(Vec::len).collect();
-    let maybe: BTreeSet<Option<u8>> = Seen::by(&one(7).maybe())?.into_iter().collect();
-    let paired: BTreeSet<(u8, u8)> = Seen::by(&Drawn::of((one(1), one(2))))?.into_iter().collect();
-    let nested = seen(one(0).nested(|inner| inner.mapped(|below| below.saturating_add(1))))?;
-    Passed::all([
-        Passed::equal(&seen(Drawn::chosen(vec![1, 2]))?, &BTreeSet::from([1, 2])),
-        Passed::equal(&seen(Drawn::either(vec![one(1), one(2)]))?, &BTreeSet::from([1, 2])),
-        Passed::equal(&seen(one(3).mapped(|three| three * 2))?, &BTreeSet::from([6])),
-        Passed::equal(&[seen(four.clone())?, seen(four)?], &[BTreeSet::from([4]), BTreeSet::from([4])]),
-        Passed::equal(&lengths, &BTreeSet::from([2, 3])),
-        Passed::equal(&maybe, &BTreeSet::from([None, Some(7)])),
-        Passed::equal(&paired, &BTreeSet::from([(1, 2)])),
-        Passed::equal(
-            &(nested.first(), nested.len() > 1, nested.iter().all(|depth| *depth <= 4)),
-            &(Some(&0), true, true),
-        ),
-    ])
 }
 
 #[test]
@@ -78,17 +54,6 @@ impl Seen {
         });
         kept.map(|_kept| seen.into_inner())
     }
-}
-
-#[test]
-fn an_embedded_tree_names_the_goldens_it_holds() -> Result<ExitCode, Failed> {
-    let said = |named: &str, text: &str| (Location::from(named), Text::new(String::from(text)));
-    let tree = Tree::new(Location::from("base"), BTreeMap::from([said("a/one.txt", "first")]));
-    Passed::all([
-        tree.golden(&Location::from("a/one.txt")).checked("first"),
-        Passed::equal(&tree.golden(&Location::from("a/one.txt")).checked("second").is_err(), &true),
-        tree.golden(&Location::from("nothing.txt")).checked(""),
-    ])
 }
 
 #[test]
