@@ -1,9 +1,8 @@
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::{Parse, ParseStream};
 use syn::{DeriveInput, Error, Ident, Token, Type};
-
-use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Ask;

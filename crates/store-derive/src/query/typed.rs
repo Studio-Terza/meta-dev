@@ -7,7 +7,7 @@ use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::{Token, Type};
 
-use crate::store::cache::Described;
+use crate::cache::Described;
 
 #[derive(Debug)]
 pub struct ColumnName {

@@ -1,25 +1,32 @@
-use expand::Expansion;
-use expand::newtype::Storing;
-use expand::store::{Columns, Spelled, Statement};
-use file_ports::Disk;
+mod cache;
+mod columns;
+mod query;
+mod spelled;
+mod storing;
+
+use columns::Columns;
+use expand::derived;
 use proc_macro::TokenStream;
+use query::Statement;
+use spelled::Spelled;
+use storing::Storing;
 
 #[proc_macro_derive(Statement, attributes(statement))]
 pub fn derive_statement(input: TokenStream) -> TokenStream {
-    Statement::read(input.into(), &Disk).into()
+    derived!(Statement, input)
 }
 
 #[proc_macro_derive(Columns)]
 pub fn derive_columns(input: TokenStream) -> TokenStream {
-    Columns::derived(input.into()).into()
+    derived!(Columns, input)
 }
 
 #[proc_macro_derive(Column)]
 pub fn derive_column(input: TokenStream) -> TokenStream {
-    Storing::derived(input.into()).into()
+    derived!(Storing, input)
 }
 
 #[proc_macro_derive(Spelled)]
 pub fn derive_spelled(input: TokenStream) -> TokenStream {
-    Spelled::derived(input.into()).into()
+    derived!(Spelled, input)
 }

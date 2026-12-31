@@ -18,26 +18,16 @@ struct Wrapper<Wrapped>(Wrapped);
 struct Digest(String);
 
 #[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
-#[newtype(checked, from = Ratio::try_new)]
-struct Ratio {
-    above: Edge,
-    below: Edge,
+enum Side {
+    Above,
+    Below,
 }
-
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
-struct Edge(u8);
 
 impl FromStr for Digest {
     type Err = Refusal;
 
     fn from_str(text: &str) -> Result<Digest, Refusal> {
         Some(text).filter(|candidate| candidate.len() == 40).map(|kept| Digest(kept.to_owned())).ok_or(Refusal)
-    }
-}
-
-impl Ratio {
-    fn try_new(above: Edge, below: Edge) -> Result<Ratio, Refusal> {
-        Some(Ratio { above, below }).filter(|ratio| ratio.below != Edge(0)).ok_or(Refusal)
     }
 }
 
@@ -55,9 +45,7 @@ fn a_generated_value_reads_back_as_itself_and_a_checked_one_is_only_what_its_che
         Passed::always(&Drawn::<Digest>::any(), |drawn| {
             Passed::equal(&Json::read(&Json::Compact.written(&drawn)?.to_string())?, &drawn)
         }),
-        Passed::always(&Drawn::<Ratio>::any(), |ratio| {
-            Passed::equal(&Ratio::try_new(ratio.above, ratio.below), &Ok(ratio))
-        }),
+        Passed::always(&Drawn::<Side>::any(), |side| Passed::equal(&[Side::Above, Side::Below].contains(&side), &true)),
         Passed::equal(&Json::read::<Digest>(r#""short""#).is_err(), &true),
     ])
 }

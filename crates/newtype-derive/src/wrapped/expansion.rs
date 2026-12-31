@@ -1,12 +1,12 @@
 use std::{iter, mem};
 
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, Member, Type, TypePath, parse_quote};
+use syn::{DeriveInput, GenericParam, Generics, Ident, LifetimeParam, Member, parse_quote};
 
 use super::OnlyField;
-use crate::Expansion;
-use crate::newtype::settings::{Checking, Settings};
+use crate::settings::{Checking, Settings};
 
 #[derive(Debug)]
 struct Wrapped {
@@ -33,9 +33,6 @@ impl TryFrom<DeriveInput> for Wrapped {
 pub struct Constructors;
 
 #[derive(Debug)]
-pub struct Storing;
-
-#[derive(Debug)]
 pub struct Strategy;
 
 #[derive(Debug)]
@@ -46,22 +43,6 @@ pub struct Deserializing;
 
 #[derive(Debug)]
 pub struct Serializing;
-
-impl Storing {
-    const INTEGRAL: [&'static str; 3] = ["i64", "u32", "NonZeroU32"];
-    const TEXTUAL: [&'static str; 1] = ["String"];
-
-    fn raw(inner: &Type) -> TokenStream {
-        let leaf = match inner {
-            Type::Path(TypePath { path, .. }) => path.segments.last().map(|segment| &segment.ident),
-            _ => None,
-        };
-        let among = |names: &[&str]| leaf.filter(|spelled| names.iter().any(|name| *spelled == name));
-        let integral = among(&Storing::INTEGRAL).map(|_leaf| quote!(::store_ports::Integral));
-        let textual = among(&Storing::TEXTUAL).map(|_leaf| quote!(::store_ports::Textual));
-        integral.or(textual).unwrap_or_else(|| quote!(<#inner as ::store_ports::Column>::Raw))
-    }
-}
 
 impl Strategy {
     fn mapped(checking: Checking, member: &Member) -> TokenStream {
@@ -95,28 +76,6 @@ impl Expansion for Constructors {
 
                 fn new(inner: Self::Inner) -> Self {
                     Self { #member: inner }
-                }
-            }
-        })
-    }
-}
-
-impl Expansion for Storing {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let wrapped = Wrapped::try_from(input)?;
-        let name = &wrapped.ident;
-        let (implemented, arguments, bounds) = wrapped.generics.split_for_impl();
-        let raw = Storing::raw(&wrapped.field.inner);
-        Ok(quote! {
-            impl #implemented ::store_ports::Column for #name #arguments #bounds {
-                type Raw = #raw;
-
-                fn argument(&self) -> ::core::result::Result<::store_ports::Argument, ::store_ports::ColumnFailure> {
-                    ::store_ports::Argument::written(self)
-                }
-
-                fn from_raw(raw: Self::Raw) -> ::core::result::Result<Self, ::store_ports::ColumnFailure> {
-                    raw.read()
                 }
             }
         })

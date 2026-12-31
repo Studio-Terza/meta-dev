@@ -1,10 +1,10 @@
 mod declared;
 mod unexpanded;
 
-use declared::Column;
-pub use declared::{Described, Nullable, Storage};
+pub use declared::Described;
+use declared::{Column, Nullable};
 use digest_ports::Digested;
-use file_ports::{FileFailure, Files, Location};
+use file_ports::{Disk, FileFailure, Files, Location};
 use json_ports::{Decode, Foreign, Json, Provenance};
 pub use unexpanded::Unexpanded;
 
@@ -28,9 +28,9 @@ enum Parameters {
 impl<Name: Decode> Entry<Name> {
     const DIRECTORY: &'static str = ".sqlx";
 
-    pub fn found(sql: &str, files: &impl Files) -> Result<Entry<Name>, Unexpanded> {
+    pub fn found(sql: &str) -> Result<Entry<Name>, Unexpanded> {
         let path = Location::from(Self::DIRECTORY).join(format!("query-{}.json", Digested::of(sql.as_bytes())));
-        let text = files.read_text(&path).map_err(|failed| match failed {
+        let text = Disk.read_text(&path).map_err(|failed| match failed {
             FileFailure::Missing(_) => Unexpanded::Uncached(path.clone()),
             FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
         })?;

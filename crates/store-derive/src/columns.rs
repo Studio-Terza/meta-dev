@@ -1,8 +1,7 @@
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DataStruct, DeriveInput, Error, Fields, FieldsNamed};
-
-use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Columns;

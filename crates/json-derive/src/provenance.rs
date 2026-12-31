@@ -1,10 +1,9 @@
 use std::mem;
 
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields, Type, WherePredicate, parse_quote};
-
-use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Ours;

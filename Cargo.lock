@@ -398,19 +398,8 @@ dependencies = [
 name = "expand"
 version = "0.1.0"
 dependencies = [
- "digest-ports",
- "file-ports",
- "invariants",
- "json-ports",
  "proc-macro2",
- "quote",
- "serde",
- "serde_json",
- "strum",
  "syn 2.0.119",
- "test-failure",
- "thiserror",
- "variant-ports",
 ]
 
 [[package]]
@@ -419,6 +408,9 @@ version = "0.1.0"
 dependencies = [
  "expand",
  "file-ports",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
  "test-failure",
 ]
 
@@ -750,7 +742,11 @@ dependencies = [
  "json-ports",
  "newtype",
  "newtype-derive",
+ "proc-macro2",
+ "quote",
  "serde",
+ "strum",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -883,6 +879,10 @@ dependencies = [
  "file-ports",
  "json-ports",
  "machine",
+ "newtype",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
  "test-failure",
  "timer-ports",
 ]
@@ -909,8 +909,11 @@ dependencies = [
  "expand",
  "json-ports",
  "newtype",
+ "proc-macro2",
  "proptest",
+ "quote",
  "serde",
+ "syn 2.0.119",
  "test-failure",
  "thiserror",
 ]
@@ -1001,6 +1004,9 @@ version = "0.1.0"
 dependencies = [
  "expand",
  "port-core",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
  "thiserror",
 ]
 
@@ -1341,14 +1347,18 @@ dependencies = [
 name = "store-derive"
 version = "0.1.0"
 dependencies = [
+ "digest-ports",
  "expand",
  "file-ports",
  "json-ports",
  "newtype",
  "newtype-derive",
+ "proc-macro2",
+ "quote",
  "serde",
  "store-ports",
  "strum",
+ "syn 2.0.119",
  "thiserror",
 ]
 

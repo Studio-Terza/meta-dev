@@ -1,23 +1,19 @@
 mod bound;
 mod typed;
 
-pub use typed::ColumnName;
-
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{DeriveInput, Error, Fields, LitStr, Token, Type};
 
-use file_ports::Files;
-
-use crate::store::cache::{Entry, Unexpanded};
+use crate::cache::{Entry, Unexpanded};
 use bound::Bound;
-use typed::Typed;
+use typed::{ColumnName, Typed};
 
 #[derive(Debug)]
 pub struct Statement {
-    input: DeriveInput,
     row: Option<Type>,
     source: LitStr,
     bounds: Vec<Bound>,
@@ -36,23 +32,36 @@ impl Statement {
         "a statement names its SQL: #[statement(\"SQL\")], or #[statement(\"SQL\", Row = Type)]";
     const UNNAMED: &'static str = "a statement binds its parameters from named fields, in order";
 
-    #[must_use]
-    pub fn read(tokens: TokenStream, files: &impl Files) -> TokenStream {
-        let found = |statement: &Statement| Entry::found(&statement.source.value(), files);
-        let expanded = syn::parse2::<Statement>(tokens).and_then(|statement| {
-            let entry = found(&statement);
-            statement.expanded(entry)
+    fn declared(input: &DeriveInput) -> syn::Result<Statement> {
+        let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Statement::ATTRIBUTE));
+        let unmarked = || Error::new_spanned(&input.ident, Statement::UNMARKED);
+        let said = marked.ok_or_else(unmarked)?.parse_args_with(Punctuated::<Said, Token![,]>::parse_terminated)?;
+        let source = said.iter().find_map(|each| match each {
+            Said::Source(source) => Some(source.clone()),
+            Said::Row(_) => None,
         });
-        match expanded {
-            Ok(expansion) => expansion,
-            Err(error) => error.to_compile_error(),
-        }
+        let row = said.into_iter().find_map(|each| match each {
+            Said::Row(row) => Some(*row),
+            Said::Source(_) => None,
+        });
+        let bounds = match &input.data {
+            syn::Data::Struct(data) => match &data.fields {
+                Fields::Named(named) => named.named.iter().map(Bound::of).collect::<syn::Result<Vec<Bound>>>(),
+                Fields::Unit => Ok(Vec::new()),
+                Fields::Unnamed(unnamed) => Err(Error::new_spanned(unnamed, Statement::UNNAMED)),
+            },
+            syn::Data::Enum(_) | syn::Data::Union(_) => Err(Error::new_spanned(&input.ident, Statement::UNNAMED)),
+        }?;
+        Ok(Statement { source: source.ok_or_else(unmarked)?, row, bounds })
     }
+}
 
-    pub fn expanded(self, found: Result<Entry<ColumnName>, Unexpanded>) -> syn::Result<TokenStream> {
-        let Statement { input, row, source, bounds } = self;
+impl Expansion for Statement {
+    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
+        let Statement { row, source, bounds } = Statement::declared(&input)?;
         let failed = |unexpanded: Unexpanded| Error::new(source.span(), unexpanded);
-        let entry: Entry<ColumnName> = found.and_then(|entry| entry.bound(&bounds)).map_err(failed)?;
+        let found = Entry::<ColumnName>::found(&source.value());
+        let entry = found.and_then(|entry| entry.bound(&bounds)).map_err(failed)?;
         let sql = LitStr::new(&source.value(), source.span());
         let encoded: Vec<TokenStream> = bounds.iter().map(Bound::encoded).collect();
         let values = quote!([#(#encoded),*]);
@@ -102,31 +111,5 @@ impl Parse for Said {
             },
             |source| Ok(Said::Source(source)),
         )
-    }
-}
-
-impl Parse for Statement {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Statement> {
-        let derived = input.parse::<DeriveInput>()?;
-        let marked = derived.attrs.iter().find(|attribute| attribute.path().is_ident(Statement::ATTRIBUTE));
-        let unmarked = || Error::new_spanned(&derived.ident, Statement::UNMARKED);
-        let said = marked.ok_or_else(unmarked)?.parse_args_with(Punctuated::<Said, Token![,]>::parse_terminated)?;
-        let source = said.iter().find_map(|each| match each {
-            Said::Source(source) => Some(source.clone()),
-            Said::Row(_) => None,
-        });
-        let row = said.into_iter().find_map(|each| match each {
-            Said::Row(row) => Some(*row),
-            Said::Source(_) => None,
-        });
-        let bounds = match &derived.data {
-            syn::Data::Struct(data) => match &data.fields {
-                Fields::Named(named) => named.named.iter().map(Bound::of).collect::<syn::Result<Vec<Bound>>>(),
-                Fields::Unit => Ok(Vec::new()),
-                Fields::Unnamed(unnamed) => Err(Error::new_spanned(unnamed, Statement::UNNAMED)),
-            },
-            syn::Data::Enum(_) | syn::Data::Union(_) => Err(Error::new_spanned(&derived.ident, Statement::UNNAMED)),
-        }?;
-        Ok(Statement { source: source.ok_or_else(unmarked)?, row, bounds, input: derived })
     }
 }

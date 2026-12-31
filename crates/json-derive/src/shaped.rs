@@ -1,10 +1,9 @@
 use std::mem;
 
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Error, Fields, Ident, Type, WherePredicate, parse_quote};
-
-use crate::Expansion;
 
 #[derive(Debug)]
 pub struct Shaped;
@@ -34,16 +33,20 @@ impl Shaped {
                 }
                 Fields::Unit => Err(unshaped()),
             },
-            Data::Enum(shape) if shape.variants.iter().all(|variant| matches!(variant.fields, Fields::Unit)) => {
+            Data::Enum(shape) => {
                 let name = &input.ident;
-                let variants = shape.variants.iter().map(|variant| &variant.ident);
+                let bare = shape.variants.iter().map(|variant| match variant.fields {
+                    Fields::Unit => Ok(&variant.ident),
+                    Fields::Named(_) | Fields::Unnamed(_) => Err(unshaped()),
+                });
+                let variants = bare.collect::<syn::Result<Vec<&Ident>>>()?;
                 Ok(quote! {
                     ::json_ports::Schema::Word {
                         words: ::std::vec![#(::std::string::ToString::to_string(&#name::#variants)),*],
                     }
                 })
             }
-            Data::Enum(_) | Data::Union(_) => Err(unshaped()),
+            Data::Union(_) => Err(unshaped()),
         }
     }
 }

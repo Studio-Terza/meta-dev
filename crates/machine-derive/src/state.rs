@@ -1,8 +1,7 @@
+use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{Data, DeriveInput, Error, Fields, GenericArgument, PathArguments, Type};
-
-use crate::Expansion;
+use syn::{Data, DeriveInput, Error, Fields, GenericArgument, Ident, PathArguments, Type};
 
 #[derive(Debug)]
 pub struct Next;
@@ -30,20 +29,18 @@ impl Expansion for Next {
         let branches = shape
             .variants
             .iter()
-            .map(|variant| match &variant.fields {
-                Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                    Ok((&variant.ident, fields.unnamed.iter().map(|field| &field.ty).collect::<Vec<&Type>>()))
-                }
-                Fields::Unnamed(_) | Fields::Named(_) | Fields::Unit => {
-                    Err(Error::new_spanned(variant, Next::UNBRANCHED))
+            .map(|variant| {
+                let types: Vec<&Type> = variant.fields.iter().map(|field| &field.ty).collect();
+                match (&variant.fields, types.as_slice()) {
+                    (Fields::Unnamed(_), [held]) => Ok((&variant.ident, *held)),
+                    _ => Err(Error::new_spanned(variant, Next::UNBRANCHED)),
                 }
             })
-            .collect::<syn::Result<Vec<_>>>()?;
-        let held: Vec<&Type> = branches.iter().flat_map(|(_, types)| types.iter().copied()).collect();
-        let first = held.first().ok_or_else(|| Error::new_spanned(&input.ident, Next::UNBRANCHED))?;
-        let ended = held
+            .collect::<syn::Result<Vec<(&Ident, &Type)>>>()?;
+        let (_, first) = branches.first().ok_or_else(|| Error::new_spanned(&input.ident, Next::UNBRANCHED))?;
+        let ended = branches
             .iter()
-            .find_map(|written| Next::outcome(written))
+            .find_map(|(_, held)| Next::outcome(held))
             .map_or_else(|| quote!(<#first as ::machine::Driven>::Ended), ToTokens::to_token_stream);
         let arms =
             branches.iter().map(|(variant, _)| quote!(Self::#variant(next) => ::machine::Driven::driven(next, tape)));
