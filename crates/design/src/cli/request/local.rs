@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use design_ports::Agent;
-use file_ports::{Location, Naming, Root, Text};
+use file_ports::{Location, Root, Text};
 use gh_ports::{PullList, RecentRuns, Repository};
 use invariants::Ignoring;
 use json_ports::Decode;
@@ -10,13 +10,11 @@ use timer_ports::Wall;
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
-use super::typed::Typed;
 
 #[derive(json_derive::Foreign, Debug, Default, serde::Deserialize)]
-pub struct Configured {
+struct Configured {
     checkout: Option<Location>,
     repository: Option<Repository>,
-    queue: Option<Location>,
     specs: Option<Location>,
 }
 
@@ -59,31 +57,14 @@ impl Request for Locals {
 }
 
 impl Local {
-    const SPEC: &'static str = "toml";
-
     pub fn origin(&self) -> Option<Origin> {
         let repository = self.configured.repository.clone()?;
         self.configured.checkout.as_ref().map(|checkout| Origin { checkout: self.home.joined(checkout), repository })
     }
 
-    pub fn typed(&self, file: &Location) -> Option<Typed> {
-        let folder = self.configured.specs.as_ref().map(|specs| self.home.joined(specs));
-        let beside = folder.is_some_and(|specs| file.parent() == Some(specs));
-        if self.queue().as_ref() == Some(file) {
-            Some(Typed::Queue)
-        } else {
-            let spec = beside && file.name(Naming::Extension) == Some(Location::from(Local::SPEC));
-            spec.then_some(Typed::Spec)
-        }
-    }
-
     pub fn reads(&self, specs: &BTreeSet<Location>) -> Vec<Read> {
         let folder = self.configured.specs.as_ref().map(|configured| self.home.below(configured));
         folder.map_or_default(|at| specs.iter().map(|spec| Read::new(at.joined(spec))).collect())
-    }
-
-    fn queue(&self) -> Option<Location> {
-        self.configured.queue.as_ref().map(|queue| self.home.joined(queue))
     }
 }
 

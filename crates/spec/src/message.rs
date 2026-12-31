@@ -1,6 +1,5 @@
 use std::str::FromStr;
 
-pub(crate) use cites::{Detail, DetailNumber, Project};
 use newtype_derive::{Display, Parsed, Serialize};
 
 #[derive(Parsed, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

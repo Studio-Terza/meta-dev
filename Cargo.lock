@@ -292,9 +292,9 @@ dependencies = [
  "pipeline",
  "port-core",
  "port-derive",
- "proptest",
  "remember",
  "serde",
+ "spec",
  "store-derive",
  "store-ports",
  "strum",
@@ -1310,6 +1310,28 @@ name = "smallvec"
 version = "1.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
+
+[[package]]
+name = "spec"
+version = "0.1.0"
+dependencies = [
+ "cites",
+ "console-ports",
+ "file-ports",
+ "gh-ports",
+ "invariants",
+ "json-derive",
+ "json-ports",
+ "machine",
+ "machine-derive",
+ "newtype",
+ "newtype-derive",
+ "serde",
+ "test-failure",
+ "thiserror",
+ "timer-ports",
+ "toml-ports",
+]
 
 [[package]]
 name = "sqlite-ports"

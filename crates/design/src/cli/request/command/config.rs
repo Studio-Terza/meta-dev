@@ -2,10 +2,10 @@ use std::str::FromStr;
 
 use json_derive::Foreign;
 use json_ports::Format;
+use spec::Spec;
 use toml_ports::{Toml, TomlFailure};
 
 use super::ledger::{Budget, Ledger, Spent};
-use crate::cli::request::Spec;
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use cites::{Cites, PullNumber};
+use cites::{Cites, Detail, PullNumber};
 use file_ports::Location;
 use gh_ports::{HeadName, PullState, Workflow};
 use grammar::shell::{Act, Directory, Target};
@@ -9,14 +9,13 @@ use json_derive::Ours;
 use newtype::{Count, Newtype};
 use pipeline::{Measure, Stepping, Walk};
 use port_derive::Op;
+use spec::{Lane, Spec};
 use store_derive::{Columns, Statement};
 use store_ports::{Batch, Execute, Fetches, Query, Statement, StoreFailure, Written};
 use transcript_ports::{Body, Instant, Trigger, WorkingDirectory};
 
 use super::turns::Bound;
-use crate::cli::request::cited::Detail;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::spec::{Lane, Spec};
 
 #[derive(Debug, Columns)]
 struct Branching {

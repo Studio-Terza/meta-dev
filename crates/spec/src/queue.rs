@@ -1,9 +1,10 @@
+use cites::{Detail, DetailNumber, Project};
 use file_ports::Location;
 use gh_ports::{HeadName, PullNumber, Workflow};
 use json_derive::Ours;
 use newtype_derive::{Deserialize, Serialize};
 
-use super::cited::{Detail, DetailNumber, MessageRef, Project};
+use crate::message::MessageRef;
 
 #[derive(Debug, serde::Deserialize, serde::Serialize, Ours)]
 pub(crate) struct Queue {

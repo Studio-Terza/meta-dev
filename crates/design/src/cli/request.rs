@@ -1,12 +1,7 @@
-mod cited;
 mod command;
-mod findings;
 mod ground;
 pub(crate) mod ignored;
 mod local;
-mod queue;
-mod spec;
-mod typed;
 mod words;
 
 use console_ports::{Argument, Environment, Heard, Variables};
@@ -17,11 +12,8 @@ use machine::{Answerer, Tape};
 use super::failure::Failure;
 use super::uttered::Uttered;
 use command::{Command, Config};
-pub(crate) use findings::Findings;
 pub use ground::{Ground, Kept, Transcripts};
 pub use local::{Local, Locals, Origin};
-pub(crate) use spec::Spec;
-pub use typed::Typed;
 pub use words::Encoded;
 
 #[derive(Debug)]

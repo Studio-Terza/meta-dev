@@ -1,19 +1,19 @@
 mod boundary;
-mod release;
 mod reply;
 
 use command::{Ruled, Typed};
 use console_ports::Heard;
 use json_ports::Json;
-use machine::{Answerer, Driven, Edge, Tape};
+use machine::{Answerer, Driven, Edge, Played, Tape};
 use remember::Stopping;
+use spec::Edit;
 
 use super::{Command, Ground};
 use crate::cli::failure::Failure;
+use crate::cli::request::Encoded;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 use boundary::Installing;
-use release::Used;
 use reply::Reply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,8 +40,12 @@ impl Hooked {
             }
             Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(input?),
             Hooked::On(HookEvent::PostToolUse) => {
-                let used = input?.decoded::<Json, Used>().map_err(Failure::Unheard)?;
-                Command::ended(used.take(ground).driven(tape))?.uttered()
+                let edit = input?.decoded::<Json, Edit>().map_err(Failure::Unheard)?;
+                match ground.misread(edit, tape) {
+                    Played::Out(Some(misread)) => Reply::Block { reason: Encoded::lines([&misread]) }.uttered(),
+                    Played::Out(None) => Reply::Pass(Outcome::Hooked(HookEvent::PostToolUse)).uttered(),
+                    Played::Short(exhausted) => Err(Failure::Unanswered(exhausted)),
+                }
             }
         }
     }

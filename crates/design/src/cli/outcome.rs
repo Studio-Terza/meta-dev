@@ -6,7 +6,6 @@ pub enum Outcome {
     Settings,
     Hooked(HookEvent),
     Blocked,
-    Found,
     Spawned,
     Cleared,
     Recalled,

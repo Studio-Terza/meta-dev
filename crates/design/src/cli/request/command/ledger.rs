@@ -9,10 +9,11 @@ use file_ports::Root;
 use gh_ports::{PullList, RecentRuns};
 use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, State};
 use machine_derive::{Asking, Next};
+use spec::Spec;
 use store_ports::Written;
 use transcript_ports::Reach;
 
-use super::super::{Ground, Local, Locals, Origin, Spec, Transcripts};
+use super::super::{Ground, Local, Locals, Origin, Transcripts};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
