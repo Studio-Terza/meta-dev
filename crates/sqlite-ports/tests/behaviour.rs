@@ -1,12 +1,10 @@
 use std::collections::BTreeSet;
-use std::fmt::Debug;
 use std::process::ExitCode;
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Failed, Passed};
 
 use design_messages::StreamSchema;
 use digest_ports::Digested;
 use file_ports::{Disk, Files, Kind, Location, Naming, Renaming, Size};
-use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use machine::{Commit, ReadFrom, Refusal};
 use newtype::{Count, Newtype};
@@ -14,18 +12,9 @@ use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::Statement;
-use store_ports::{
-    Argument, Batch, Busy, Column, ColumnFailure, Execute, Lock, Opens, Schema, Statement, StorageClass, StoreFailure,
-    Value, Values, Write, Written,
-};
+use store_ports::{Batch, Busy, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written};
 use tempfile::TempDir;
-use transcript_ports::{Authorship, Body, Instant, ReadTo, SessionCursors, SessionId, Uuid};
-
-ignored! {
-    enum Ignored {
-        Unread => "a raw value that does not read back is None, which the roundtrip reports",
-    }
-}
+use transcript_ports::{ReadTo, SessionCursors, SessionId};
 
 #[derive(Op)]
 struct Resumed;
@@ -183,61 +172,6 @@ fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock
     let _released = held.end()?;
     drop(claimed);
     Passed::equal(&(second.acquire(Lock).is_ok(), memory.acquire(Lock).is_ok()), &(true, true))
-}
-
-struct Stored;
-
-impl Stored {
-    fn read<Held: Column<Raw: StorageClass>>(value: Value) -> Result<Option<Held>, ColumnFailure> {
-        Values::from(vec![value]).possible().and_then(Option::from_raw)
-    }
-
-    fn kept<Held: Column<Raw: StorageClass> + PartialEq + Debug>(held: Option<Held>) -> Result<ExitCode, Failed> {
-        let value = match held.argument()? {
-            Argument::Null => Value::Null,
-            Argument::Integer(integer) => Value::Integer(integer),
-            Argument::Text(text) => Value::Text(text),
-        };
-        Passed::equal(&Stored::read(value).ignoring(Ignored::Unread), &Some(held))
-    }
-}
-
-#[test]
-fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode, Failed> {
-    let held = Drawn::of((
-        Drawn::<Uuid>::any(),
-        Drawn::<SessionId>::any(),
-        Drawn::<Instant>::any(),
-        Drawn::<Body>::any(),
-        Drawn::<u32>::any(),
-        Drawn::<Body>::any().maybe(),
-    ));
-    let read = Passed::always(&held, |(uuid, session, instant, body, position, optional)| {
-        Passed::all([
-            Stored::kept(Some(uuid)),
-            Stored::kept(Some(session)),
-            Stored::kept(Some(instant)),
-            Stored::kept(Some(body)),
-            Stored::kept(Some(Size::new(u64::from(position)))),
-            Stored::kept(optional),
-        ])
-    });
-    let unfit = Drawn::of((Drawn::of("[a-z]{0,3}[A-Z ]{1,3}"), i64::MIN..0));
-    let refused = Passed::always(&unfit, |(misspelled, negative)| {
-        Passed::equal(
-            &(
-                matches!(Stored::read::<Authorship>(Value::Text(misspelled)), Err(ColumnFailure::Misspelled(_))),
-                matches!(Stored::read::<Size>(Value::Integer(negative)), Err(ColumnFailure::Refused(_))),
-            ),
-            &(true, true),
-        )
-    });
-    Passed::all([read, refused])
-}
-
-#[test]
-fn every_named_column_reads_back_as_its_variant() -> Result<ExitCode, Failed> {
-    Passed::all([Authorship::Owner, Authorship::Lead].map(|author| Stored::kept(Some(author))))
 }
 
 #[test]

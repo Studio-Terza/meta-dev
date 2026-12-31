@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Removed, Size, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Kind, Location, LockFailure, Locked, Size, Text};
 
 pub trait Files {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure>;
@@ -28,10 +28,6 @@ pub trait Files {
     fn size(&self, path: &Location) -> Result<Size, FileFailure>;
 
     fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure>;
-
-    fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure>;
-
-    fn remove(&self, path: &Location) -> Result<Removed, FileFailure>;
 
     fn lock(&self, path: &Location) -> Result<Locked, LockFailure>;
 }

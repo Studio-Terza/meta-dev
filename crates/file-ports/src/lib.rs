@@ -14,7 +14,7 @@ mod size;
 pub use absent::Absent;
 pub use bytes::Bytes;
 pub use file_failure::FileFailure;
-pub use filed::{Directory, Filed, Removed};
+pub use filed::{Directory, Filed};
 pub use files::Files;
 pub use json_ports::Text;
 pub use kind::Kind;

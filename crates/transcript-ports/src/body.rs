@@ -4,7 +4,7 @@ use grammar::{Grammar, Spelt, Whole};
 use invariants::Ignoring;
 use json_derive::Shaped;
 use logos::Logos;
-use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
+use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::Ignored;
@@ -17,7 +17,7 @@ pub enum Malformed {
     Oversized,
 }
 
-#[derive(Parsed, Arbitrary, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Parsed, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Body(String);
 

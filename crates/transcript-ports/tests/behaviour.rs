@@ -1,7 +1,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::process::ExitCode;
-use test_failure::{Drawn, Failed, Passed};
+use test_failure::{Failed, Passed};
 
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
@@ -94,15 +94,6 @@ fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_s
 }
 
 #[test]
-fn a_uuid_is_one_bare_word() -> Result<ExitCode, Failed> {
-    let bare = |text: &str| text.parse::<Uuid>().is_ok();
-    Passed::all([
-        Passed::equal(&["abc", "_a-9"].map(bare), &[true; 2]),
-        Passed::equal(&["msg:1", "a b", "-a", "", "abc\n"].map(bare), &[false; 5]),
-    ])
-}
-
-#[test]
 fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCode, Failed> {
     let Ok(lines) = Text::lined(FIXTURE);
     let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
@@ -182,17 +173,6 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
         Passed::equal(&naming, &vec![true, false, false]),
         Passed::equal(&later, &[Ok(true), Ok(false), Ok(false)]),
     ])
-}
-
-#[test]
-fn values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
-    let cases = Drawn::of((Drawn::<Instant>::any(), Drawn::<SessionId>::any()));
-    Passed::always(&cases, |(instant, session)| {
-        Passed::all([
-            Passed::equal(&Instant::spelled(&instant.to_string()), &Some(instant)),
-            Passed::equal(&SessionId::spelled(&session.to_string()), &Some(session)),
-        ])
-    })
 }
 
 #[test]

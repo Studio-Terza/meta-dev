@@ -1,7 +1,7 @@
 use std::io;
 use std::time::SystemTime;
 
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Removed, Size, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Size, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Absent;
@@ -62,14 +62,6 @@ impl Files for Absent {
     }
 
     fn touched(&self, _path: &Location) -> Result<SystemTime, FileFailure> {
-        Err(Self::missing())
-    }
-
-    fn retouch(&self, _path: &Location, _at: SystemTime) -> Result<Filed, FileFailure> {
-        Err(Self::missing())
-    }
-
-    fn remove(&self, _path: &Location) -> Result<Removed, FileFailure> {
         Err(Self::missing())
     }
 

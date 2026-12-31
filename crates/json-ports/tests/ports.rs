@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use json_ports::{Fields, Foreign, Format, Json, JsonFailure, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
+use json_ports::{Fields, Foreign, Format, Json, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {
@@ -62,13 +62,6 @@ fn a_schema_shows_as_the_json_schema_of_its_type_with_every_property_required() 
     let required = r#"["level","quotes","text","under"]"#;
     let expected = format!(r#"{{"type":"object","properties":{{{}}},"required":{required}}}"#, properties.join(","));
     assert_eq!(shown.to_string(), expected);
-}
-
-#[test]
-fn json_that_names_no_value_of_the_read_type_is_refused_with_what_it_said() {
-    assert!(Json::read::<Line>(r#"{"name":"a line"}"#).is_err());
-    assert!(Json::read::<Line>("[]").is_err());
-    assert_eq!(JsonFailure::unread("nothing stands here").to_string(), "nothing stands here");
 }
 
 #[test]

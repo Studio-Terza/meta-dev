@@ -31,7 +31,6 @@ store-ports = { path = "../store-ports" }
 design-messages = { path = "../design-messages" }
 machine = { path = "../machine" }
 port-derive = { path = "../port-derive" }
-proptest.workspace = true
 store-derive = { path = "../store-derive" }
 tempfile.workspace = true
 test-failure = { path = "../test-failure" }
