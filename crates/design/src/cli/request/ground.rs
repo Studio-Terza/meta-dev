@@ -3,9 +3,9 @@ use console_ports::{Known, Variables};
 use design_ports::Agent;
 use file_ports::{Location, Naming, Root};
 use id_ports::UserId;
-use machine::{Answerer, Played, Tape};
+use machine::Answerer;
 use remember::Places;
-use spec::{Edit, Misread};
+use spec::{Edit, Misread, Typed};
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 
@@ -80,8 +80,8 @@ impl Ground {
         self.home.joined(&Location::from(Ground::LAUNCHED))
     }
 
-    pub fn misread<A: Answerer>(&self, edit: Edit, tape: Tape<'_, A>) -> Played<Option<Misread>> {
-        edit.answered(self.home.clone(), self.kept(Kept::Local), tape)
+    pub fn reread(&self, edit: Edit, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
+        edit.answered(self.home.clone(), self.kept(Kept::Local), answers)
     }
 
     pub fn locals(&self) -> Locals {

@@ -9,5 +9,5 @@ mod system_shell;
 
 pub use command::Unanswered;
 pub use dispatch_failure::DispatchFailure;
-pub use shell::{Call, Complained, Fan, Output, Printed, Ran};
+pub use shell::{Call, Complained, Output, Printed, Ran};
 pub use system_shell::SystemShell;

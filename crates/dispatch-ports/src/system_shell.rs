@@ -7,19 +7,17 @@ use std::time::Duration;
 
 use invariants::Ignoring;
 use newtype::Newtype;
-use port_core::{Pass, Serve};
-use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::ignored::Ignored;
 use crate::pid::Pid;
-use crate::{Call, Complained, DispatchFailure, Fan, Printed, Ran};
+use crate::{Call, Complained, DispatchFailure, Printed, Ran};
 
-#[derive(Real, Clone, Copy, Debug, Default)]
+#[derive(Debug)]
 pub struct SystemShell;
 
 #[derive(Debug)]
-pub(crate) struct Running {
+struct Running {
     pid: Pid,
     waiting: Receiver<io::Result<ExitStatus>>,
     deadline: Deadline,
@@ -38,7 +36,20 @@ impl SystemShell {
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const SLICE: u32 = 60;
 
-    pub(crate) fn started(call: &Call) -> Result<Running, DispatchFailure> {
+    pub fn ran(call: &Call) -> Result<Ran, DispatchFailure> {
+        SystemShell::started(call).and_then(SystemShell::exited)
+    }
+
+    #[must_use]
+    pub fn every(calls: &[Call]) -> Vec<Result<Ran, DispatchFailure>> {
+        SystemShell::awaited(calls.iter().map(SystemShell::started).collect())
+    }
+
+    fn awaited(running: Vec<Result<Running, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
+        running.into_iter().map(|started| started.and_then(SystemShell::exited)).collect()
+    }
+
+    fn started(call: &Call) -> Result<Running, DispatchFailure> {
         let [stdout, stderr] = call.streams();
         let mut child =
             call.command().stdin(call.input()).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
@@ -57,10 +68,6 @@ impl SystemShell {
             let mut text = String::new();
             stream.read_to_string(&mut text).map(|_read| Printed::new(text))
         })
-    }
-
-    fn awaited(fan: Vec<Result<Running, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
-        fan.into_iter().map(|started| started.and_then(SystemShell::exited)).collect()
     }
 
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
@@ -121,17 +128,5 @@ impl Drop for Running {
         signalled.map_or_default(|_sent| {
             self.waiting.recv_timeout(Running::REAPING).ignoring(Ignored::Unreaped);
         });
-    }
-}
-
-impl Serve<Call> for SystemShell {
-    fn served(&self, _pass: Pass<'_, Call>, call: Call) -> Result<Ran, DispatchFailure> {
-        SystemShell::started(&call).and_then(SystemShell::exited)
-    }
-}
-
-impl Serve<Fan> for SystemShell {
-    fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(fan.started())
     }
 }

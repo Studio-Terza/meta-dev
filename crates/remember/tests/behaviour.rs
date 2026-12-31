@@ -3,11 +3,9 @@ use std::process::ExitCode;
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use json_ports::{Format, Json};
-use machine::{Answered, Played, Recordings, Tape};
+use recordings::{Answered, Recordings};
 use remember::{Failure, Places, Recall, Stopping};
 use test_failure::Failed;
-
-const START: &str = "2026-12-12T00:00:00Z";
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Stories {
@@ -30,31 +28,24 @@ enum Running {
 }
 
 impl Story {
-    fn played(&self, tape: Tape<'_, Recordings>) -> Result<Played<Result<Option<Shown>, Failure>>, Failed> {
+    fn told(&self, heard: &Recordings) -> Result<Result<Option<Shown>, Failure>, Failed> {
         let [transcripts, tasks, meta] =
             ["/h/t", "/h/tasks", "/h/w/.meta"].map(|place| Root::from(Location::from(place)));
         let places = Places::new(transcripts, Some(tasks), meta);
-        let recalled = |recall: Recall, on: Tape<'_, Recordings>| {
-            let played = recall.answered(&places, Location::from("/h/w/recall.toml"), on);
-            match played {
-                Played::Out(told) => Played::Out(told.map(Some)),
-                Played::Short(exhausted) => Played::Short(exhausted),
-            }
-        };
+        let recalled = |recall: Recall| recall.answered(&places, Location::from("/h/w/recall.toml"), heard).map(Some);
         Ok(match &self.ran {
-            Running::Stop(input) => Json::read::<Stopping>(&input.to_string())?.answered(places.clone(), tape),
-            Running::Measured => recalled(Recall::Measured, tape),
-            Running::Checked => recalled(Recall::Checked, tape),
+            Running::Stop(input) => Json::read::<Stopping>(&input.to_string())?.answered(places.clone(), heard),
+            Running::Measured => recalled(Recall::Measured),
+            Running::Checked => recalled(Recall::Checked),
         })
     }
 
     fn shown(&self) -> Result<Shown, Failed> {
         let heard = Recordings::new(self.heard.iter().flatten().cloned().collect());
-        let told = match self.played(Tape::new(START.parse()?, &heard))? {
-            Played::Out(Ok(Some(shown))) => format!("told:\n{shown}"),
-            Played::Out(Ok(None)) => String::from("told nothing"),
-            Played::Out(Err(failure)) => format!("failed: {failure}"),
-            Played::Short(exhausted) => exhausted.to_string(),
+        let told = match self.told(&heard)? {
+            Ok(Some(shown)) => format!("told:\n{shown}"),
+            Ok(None) => String::from("told nothing"),
+            Err(failure) => format!("failed: {failure}"),
         };
         Ok(Shown::said(format_args!("## {}\n{}{told}\n\n", self.name, heard.told())))
     }

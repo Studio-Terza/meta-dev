@@ -1,16 +1,16 @@
 use std::fmt;
-use std::string::FromUtf8Error;
 
-use dispatch_ports::{Call, Ran};
-use file_ports::{Bytes, Location, Root, Size, Text};
-use timer_ports::{Due, Elapsed, Timeout, Wall};
+use dispatch_ports::{Call, DispatchFailure, Ran};
+use file_ports::{Bytes, FileFailure, Location, Root, Size, Text};
+use store_ports::StoreFailure;
+use timer_ports::Elapsed;
 
-use crate::state::{Answerer, Exhausted};
+use crate::state::Answerer;
 
 pub trait Request {
     type Answer;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted>;
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer;
 }
 
 pub trait Called {
@@ -18,13 +18,7 @@ pub trait Called {
 
     fn call(&self) -> Call;
 
-    fn read(ran: Result<Ran, Refusal>, began: Wall, ended: Wall) -> Self::Answer;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tailed {
-    bytes: Bytes,
-    quiet: Elapsed,
+    fn read(ran: Result<Ran, Refusal>) -> Self::Answer;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -50,7 +44,7 @@ pub struct Read(Location);
 pub struct ReadFrom(Location, Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tail(Location, Size, Timeout);
+pub struct Idle(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct List(Root);
@@ -61,55 +55,8 @@ pub struct Make(Location);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Write(Location, Text);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Append(Location, Text);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Written;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Spawned {
-    ran: Ran,
-    began: Wall,
-    ended: Wall,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Exit {
-    Passed,
-    Failed,
-}
-
-impl Tailed {
-    pub(crate) fn new(bytes: Bytes, quiet: Elapsed) -> Tailed {
-        Tailed { bytes, quiet }
-    }
-
-    pub fn text(&self) -> Result<Text, FromUtf8Error> {
-        self.bytes.clone().from_a_whole_letter().text()
-    }
-
-    #[must_use]
-    pub fn due(&self, limit: Timeout) -> Due {
-        if self.quiet < Elapsed::from(limit) { Due::Pending } else { Due::Passed }
-    }
-}
-
-impl Spawned {
-    #[must_use]
-    pub fn exit(&self) -> Exit {
-        match self.ran {
-            Ran::Succeeded(_) => Exit::Passed,
-            Ran::Failed(..) | Ran::Overdue => Exit::Failed,
-        }
-    }
-
-    #[must_use]
-    pub fn spent(&self, since: Option<Wall>) -> Option<Elapsed> {
-        let began = since.unwrap_or(self.began);
-        (began <= self.ended).then(|| self.ended.since(began))
-    }
-}
 
 impl<R> Fanned<R> {
     #[must_use]
@@ -143,10 +90,10 @@ impl ReadFrom {
     }
 }
 
-impl Tail {
+impl Idle {
     #[must_use]
-    pub fn new(file: Location, length: Size, bound: Timeout) -> Tail {
-        Tail(file, length, bound)
+    pub fn new(file: Location) -> Idle {
+        Idle(file)
     }
 }
 
@@ -171,20 +118,7 @@ impl Write {
     }
 }
 
-impl Append {
-    #[must_use]
-    pub fn new(file: Location, text: Text) -> Append {
-        Append(file, text)
-    }
-}
-
 impl fmt::Display for Write {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}", self.0.display())
-    }
-}
-
-impl fmt::Display for Append {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.0.display())
     }
@@ -197,100 +131,104 @@ impl Refusal {
     }
 }
 
-impl From<file_ports::FileFailure> for Refusal {
-    fn from(failure: file_ports::FileFailure) -> Refusal {
+impl From<FileFailure> for Refusal {
+    fn from(failure: FileFailure) -> Refusal {
         match failure {
-            file_ports::FileFailure::Missing(_) => Refusal::Missing,
-            file_ports::FileFailure::Failed(source) => Refusal::said(source),
+            FileFailure::Missing(_) => Refusal::Missing,
+            FileFailure::Failed(source) => Refusal::said(source),
         }
     }
 }
 
-impl From<store_ports::StoreFailure> for Refusal {
-    fn from(failure: store_ports::StoreFailure) -> Refusal {
+impl From<StoreFailure> for Refusal {
+    fn from(failure: StoreFailure) -> Refusal {
         Refusal::said(failure)
+    }
+}
+
+impl From<DispatchFailure> for Refusal {
+    fn from(failure: DispatchFailure) -> Refusal {
+        match failure {
+            DispatchFailure::Spawn(source) => Refusal::said(source),
+            DispatchFailure::Collect(_) | DispatchFailure::Unjoined => Refusal::said(failure),
+        }
     }
 }
 
 impl<C: Called> Request for C {
     type Answer = C::Answer;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<C::Answer, Exhausted> {
-        let began = *now;
-        let ran = answers.ran(vec![self.call()], now)?;
-        Ok(C::read(ran.into_iter().next().unwrap_or(Err(Refusal::Unrecorded)), began, *now))
+    fn answer(&self, answers: &impl Answerer) -> C::Answer {
+        C::read(answers.ran(&[self.call()]).into_iter().next().unwrap_or(Err(Refusal::Unrecorded)))
     }
 }
 
 impl<C: Called> Request for Fanned<C> {
     type Answer = Vec<C::Answer>;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Vec<C::Answer>, Exhausted> {
-        let began = *now;
-        let ran = answers.ran(self.0.iter().map(Called::call).collect(), now)?;
-        Ok(ran.into_iter().map(|one| C::read(one, began, *now)).collect())
+    fn answer(&self, answers: &impl Answerer) -> Vec<C::Answer> {
+        let calls: Vec<Call> = self.0.iter().map(Called::call).collect();
+        answers.ran(&calls).into_iter().map(C::read).collect()
     }
 }
 
 impl<First: Called, Second: Called> Request for Both<First, Second> {
     type Answer = Both<First::Answer, Second::Answer>;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         let Both(first, second) = self;
-        let began = *now;
-        let calls = [first.call()].into_iter().chain(second.as_ref().map(Called::call));
-        let mut ran = answers.ran(calls.collect(), now)?;
+        let calls: Vec<Call> = [first.call()].into_iter().chain(second.as_ref().map(Called::call)).collect();
+        let mut ran = answers.ran(&calls);
         let other = ran.split_off(ran.len().min(1)).into_iter().next();
-        let heard = First::read(ran.into_iter().next().unwrap_or(Err(Refusal::Unrecorded)), began, *now);
-        Ok(Both(heard, other.map(|one| Second::read(one, began, *now))))
+        let heard = First::read(ran.into_iter().next().unwrap_or(Err(Refusal::Unrecorded)));
+        Both(heard, other.map(Second::read))
     }
 }
 
 impl<R: Request> Request for Vec<R> {
     type Answer = Vec<R::Answer>;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Vec<R::Answer>, Exhausted> {
-        self.iter().map(|request| request.answer(answers, now)).collect()
+    fn answer(&self, answers: &impl Answerer) -> Vec<R::Answer> {
+        self.iter().map(|request| request.answer(answers)).collect()
     }
 }
 
 impl<R: Request> Request for Option<R> {
     type Answer = Option<R::Answer>;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Option<R::Answer>, Exhausted> {
-        self.as_ref().map(|request| request.answer(answers, now)).transpose()
+    fn answer(&self, answers: &impl Answerer) -> Option<R::Answer> {
+        self.as_ref().map(|request| request.answer(answers))
     }
 }
 
 impl Request for Read {
     type Answer = Result<Text, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        let read = answers.read(&self.0)?;
-        Ok(read.and_then(|bytes| bytes.text().map_err(Refusal::said)))
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+        answers.read(&self.0).and_then(|bytes| bytes.text().map_err(Refusal::said))
     }
 }
 
 impl Request for ReadFrom {
     type Answer = Result<Bytes, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.read_from(&self.0, self.1)
     }
 }
 
-impl Request for Tail {
-    type Answer = Result<Tailed, Refusal>;
+impl Request for Idle {
+    type Answer = Result<Elapsed, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        answers.tailed(&self.0, self.1, self.2)
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+        answers.idled(&self.0)
     }
 }
 
 impl Request for List {
     type Answer = Result<Vec<Location>, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.listed(&Location::from(&self.0))
     }
 }
@@ -298,7 +236,7 @@ impl Request for List {
 impl Request for Make {
     type Answer = Result<Written, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.made(&self.0)
     }
 }
@@ -306,27 +244,7 @@ impl Request for Make {
 impl Request for Write {
     type Answer = Result<Written, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.wrote(&self.0, &self.1)
-    }
-}
-
-impl Request for Append {
-    type Answer = Result<Written, Refusal>;
-
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        answers.appended(&self.0, &self.1)
-    }
-}
-
-impl Called for Call {
-    type Answer = Result<Spawned, Refusal>;
-
-    fn call(&self) -> Call {
-        self.clone()
-    }
-
-    fn read(answer: Result<Ran, Refusal>, began: Wall, ended: Wall) -> Result<Spawned, Refusal> {
-        answer.map(|ran| Spawned { ran, began, ended })
     }
 }

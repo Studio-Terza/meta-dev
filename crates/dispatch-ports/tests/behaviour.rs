@@ -1,13 +1,12 @@
 use std::convert::Infallible;
 use std::process::ExitCode;
 
-use dispatch_ports::{Call, Complained, DispatchFailure, Fan, Output, Printed, Ran, SystemShell};
+use dispatch_ports::{Call, Complained, Output, Printed, Ran, SystemShell};
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::Listing;
 use newtype::Newtype;
 use newtype_derive::Newtype;
-use port_core::{Op, Run};
 use test_failure::{Failed, Passed};
 use timer_ports::Timeout;
 
@@ -69,42 +68,14 @@ impl Spoken {
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
 -> Result<ExitCode, Failed> {
     let cases: Fixture = test_failure::cases!("tests/calls.toml")?;
-    let run = Run::root();
-    let shown = {
-        let shell = run.port(SystemShell);
-        let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
-        let first = calls.first().cloned().ok_or("no calls")?;
-        let fanned: Vec<Result<Ran, DispatchFailure>> = shell.ask(Fan::new(calls));
-        let alone = shell.ask(first)?;
-        let ran: Vec<String> = fanned
-            .iter()
-            .zip(&cases.call)
-            .map(|(answered, spoken)| {
-                let told = answered.as_ref().map_err(ToString::to_string);
-                format!("{:?} {:?} -> {told:?}\n", spoken.arguments, spoken.fed)
-            })
-            .collect();
-        let complained: Vec<String> = fanned
-            .iter()
-            .filter_map(|answered| match answered {
-                Ok(Ran::Failed(_printed, complained)) => Some(complained.to_string()),
-                Ok(Ran::Succeeded(..) | Ran::Overdue) | Err(..) => None,
-            })
-            .collect();
-        let handed = fanned.iter().filter_map(|answered| answered.as_ref().into_iter().next());
-        let read: Vec<Option<String>> = handed
-            .map(|answered| match answered {
-                Ran::Succeeded(printed) => Some(printed.to_string()),
-                Ran::Failed(..) | Ran::Overdue => None,
-            })
-            .collect();
-        let wanted = [Some("a prompt handed on standard input"), None, Some("read nothing"), Some(""), None];
-        assert_eq!(complained, ["complained"]);
-        assert_eq!(read, wanted.map(|printed| printed.map(str::to_owned)));
-        format!("{}alone {alone:?}\n", ran.concat())
-    };
-    assert_eq!(run.finish().to_string(), format!("{} 1, {} 1", Call::NAME, Fan::NAME));
-    test_failure::golden!("tests/ran.txt").checked(shown)
+    let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
+    let alone = SystemShell::ran(calls.first().ok_or("no calls")?)?;
+    let fanned = SystemShell::every(&calls);
+    let ran = fanned.iter().zip(&cases.call).map(|(answered, spoken)| {
+        let told = answered.as_ref().map_err(ToString::to_string);
+        format!("{:?} {:?} -> {told:?}\n", spoken.arguments, spoken.fed)
+    });
+    test_failure::golden!("tests/ran.txt").checked(format!("{}alone {alone:?}\n", ran.collect::<String>()))
 }
 
 #[test]
@@ -125,20 +96,19 @@ fn what_a_call_printed_lists_the_items_a_listing_reads_in_it() {
 
 #[test]
 fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() -> Result<ExitCode, Failed> {
-    let run = Run::root();
-    let shell = run.port(SystemShell);
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let words = |said: &[&str]| said.iter().map(|word| (*word).to_owned()).collect();
     let making = words(&["-c", "printf %s \"$(mktemp -d)\""]);
-    let Ran::Succeeded(made) = shell.ask(Call::new("sh", making, here.clone(), Timeout::new(3)))? else {
+    let Ran::Succeeded(made) = SystemShell::ran(&Call::new("sh", making, here.clone(), Timeout::new(3)))? else {
         return Err("a scratch directory to run in".into());
     };
     let scratch = Location::from(made.to_string());
     let going = words(&["-c", "sleep 0.2; printf 'went on' > went-on"]);
-    let overdue = shell.ask(Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
+    let overdue = SystemShell::ran(&Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
     let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
-    let looked = shell.ask(Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
-    let swept = shell.ask(Call::new("rm", words(&["-r", &scratch.display().to_string()]), here, Timeout::new(3)))?;
+    let looked = SystemShell::ran(&Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
+    let sweeping = words(&["-r", &scratch.display().to_string()]);
+    let swept = SystemShell::ran(&Call::new("rm", sweeping, here, Timeout::new(3)))?;
     let found = [looked, swept].map(|ran| matches!(ran, Ran::Succeeded(_)));
     Passed::equal(&(overdue, found), &(Ran::Overdue, [false, true]))
 }

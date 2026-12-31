@@ -7,15 +7,15 @@ use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
-use newtype_derive::{Arbitrary, Deserialize, Newtype, Parsed};
+use newtype_derive::{Deserialize, Newtype, Parsed};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
 
-#[derive(Newtype, Arbitrary, Parsed, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Parsed, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Wall(i64);
 
-#[derive(Newtype, Arbitrary, Deserialize, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Deserialize, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Timeout(u32);
 
 #[derive(Logos, Foreign, Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,15 +33,7 @@ pub struct Deadline(Wall);
 #[error("not an RFC 3339 time")]
 pub struct Unstamped;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Due {
-    Pending,
-    Passed,
-}
-
 impl Timeout {
-    pub const LONGEST: Timeout = Timeout(u32::MAX);
-
     fn counted(slice: &str, unit: u32) -> Option<Timeout> {
         let digits = slice.get(..slice.len().saturating_sub(1))?;
         digits.parse::<u32>().ignoring(Ignored::Unbounded)?.checked_mul(unit).map(Timeout)
@@ -76,13 +68,6 @@ impl Wall {
         let delta = TimeDelta::try_from(span).ignoring(Ignored::Unbounded);
         let later = delta.and_then(|ahead| self.at().checked_add_signed(ahead));
         later.map_or(Wall(i64::MAX), Wall::from)
-    }
-
-    #[must_use]
-    pub fn before(self, span: Elapsed) -> Wall {
-        let delta = TimeDelta::try_from(span).ignoring(Ignored::Unbounded);
-        let earlier = delta.and_then(|behind| self.at().checked_sub_signed(behind));
-        earlier.map_or(Wall(i64::MIN), Wall::from)
     }
 
     #[must_use]
@@ -121,12 +106,6 @@ impl From<SystemTime> for Wall {
     }
 }
 
-impl From<Wall> for SystemTime {
-    fn from(wall: Wall) -> SystemTime {
-        SystemTime::from(wall.at())
-    }
-}
-
 impl From<u32> for Timeout {
     fn from(seconds: u32) -> Timeout {
         Timeout(seconds)
@@ -146,20 +125,12 @@ impl Deadline {
     }
 
     #[must_use]
-    pub fn due(self, now: Wall) -> Due {
-        if now < self.0 { Due::Pending } else { Due::Passed }
-    }
-
-    #[must_use]
     pub fn left(self, now: Wall) -> Elapsed {
         self.0.since(now)
     }
 
     #[must_use]
     pub fn slice(self, now: Wall, slice: Timeout) -> Option<Elapsed> {
-        match self.due(now) {
-            Due::Pending => Some(self.left(now).min(Elapsed::from(slice))),
-            Due::Passed => None,
-        }
+        (now < self.0).then(|| self.left(now).min(Elapsed::from(slice)))
     }
 }

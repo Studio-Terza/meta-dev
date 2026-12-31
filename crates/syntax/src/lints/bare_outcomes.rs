@@ -16,7 +16,7 @@ lint!(
 impl BareOutcomes<'_> {
     const RETURNED: &'static str = "returns a bare outcome; return what the check established or the effect did";
     const WITNESS: &'static str = "an Option<()> is a bool in disguise; carry the thing that was found";
-    const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
+    const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, always or all";
 
     fn returning(signature: &Signature) -> Option<&Ident> {
         let ReturnType::Type(_, output) = &signature.output else { return None };

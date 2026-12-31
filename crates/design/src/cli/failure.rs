@@ -2,7 +2,7 @@ use std::io;
 
 use design_ports::Unlisted;
 use json_ports::JsonFailure;
-use machine::{Exhausted, Refusal};
+use machine::Refusal;
 use timer_ports::{Seconds, Timeout};
 
 #[derive(Debug, thiserror::Error)]
@@ -35,8 +35,6 @@ pub enum Failure {
     Unlisted(#[source] Unlisted),
     #[error("launchctl did not load every launch agent")]
     Unlaunched,
-    #[error(transparent)]
-    Unanswered(#[from] Exhausted),
     #[error("the workspace local.toml names no checkout and repository for the launch agents")]
     Uncheckedout,
     #[error(

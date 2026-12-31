@@ -47,7 +47,7 @@ impl ToTokens for Asking {
             [Asked { field, request }] => (
                 TokenStream::new(),
                 quote!(<#request as ::machine::Request>::Answer),
-                quote!(::machine::Request::answer(&self.#field, answers, now)),
+                quote!(::machine::Request::answer(&self.#field, answers)),
             ),
             several => {
                 let name = format_ident!("{ident}Asks");
@@ -60,9 +60,7 @@ impl ToTokens for Asking {
                     },
                     name.to_token_stream(),
                     quote! {
-                        ::core::result::Result::Ok(#name {
-                            #(#fields: ::machine::Request::answer(&self.#fields, answers, now)?),*
-                        })
+                        #name { #(#fields: ::machine::Request::answer(&self.#fields, answers)),* }
                     },
                 )
             }
@@ -74,11 +72,7 @@ impl ToTokens for Asking {
             impl #implemented ::machine::Request for #ident #arguments #bounds {
                 type Answer = #answer;
 
-                fn answer<A: ::machine::Answerer>(
-                    &self,
-                    answers: &A,
-                    now: &mut ::timer_ports::Wall,
-                ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
+                fn answer(&self, answers: &impl ::machine::Answerer) -> Self::Answer {
                     #answered
                 }
             }

@@ -1,6 +1,5 @@
-use file_ports::{Line, Text};
+use file_ports::Text;
 use json_ports::{Decode, Encode, Format};
-use toml::Spanned;
 
 #[derive(Debug)]
 pub struct Toml;
@@ -24,10 +23,5 @@ impl Format for Toml {
 impl Toml {
     pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<Text, TomlFailure> {
         Ok(Text::new(toml::to_string(value)?))
-    }
-
-    #[must_use]
-    pub fn line<Read>(placed: &Spanned<Read>, text: &str) -> Line {
-        text.get(..placed.span().start).map_or(Line::FIRST, Line::after)
     }
 }

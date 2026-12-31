@@ -4,11 +4,12 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Location, Text};
 use json_ports::{Format, Json};
-use machine::{Called, Driven, Ended, Played, Read, Recordings, Refusal, State, Tape};
+use machine::{Called, Driven, Read, Refusal, State};
 use machine_derive::{Asking, Next, Request};
 use newtype::Newtype;
+use recordings::Recordings;
 use test_failure::{Failed, Passed};
-use timer_ports::{Timeout, Wall};
+use timer_ports::Timeout;
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "echo", words("said", said), timeout = 30, answer = ran)]
@@ -48,7 +49,7 @@ struct Echoing {
 #[derive(Next, Debug)]
 enum Stepped {
     Echoing(Echoing),
-    Ended(Ended<Result<Option<Ran>, Refusal>>),
+    Ended(Result<Option<Ran>, Refusal>),
 }
 
 impl State for Reading {
@@ -57,7 +58,7 @@ impl State for Reading {
     fn next(self, ReadingAsks { first, second }: Self::Answer) -> Stepped {
         match [first].into_iter().chain(second).collect::<Result<Vec<Text>, Refusal>>() {
             Ok(_read) => Stepped::Echoing(Echoing { echoed: self.then }),
-            Err(refused) => Stepped::Ended(Ended::new(Err(refused))),
+            Err(refused) => Stepped::Ended(Err(refused)),
         }
     }
 }
@@ -66,7 +67,7 @@ impl State for Echoing {
     type Next = Stepped;
 
     fn next(self, ran: Self::Answer) -> Stepped {
-        Stepped::Ended(Ended::new(Ok(ran)))
+        Stepped::Ended(Ok(ran))
     }
 }
 
@@ -78,8 +79,8 @@ fn a_state_asks_the_fields_it_marks_and_steps_on_their_answers_into_the_request_
         let then = Echoed { said: Text::new(String::from("hello")), directory: Location::from("/w") };
         let file = |path: &str| Read::new(Location::from(path));
         let reading = Reading { first: file("/a"), second: second.map(file), then };
-        let shown = match reading.driven(Tape::new("2026-12-12T00:00:00Z".parse::<Wall>()?, &recordings)) {
-            Played::Out(Ok(Some(Ran::Succeeded(printed)))) => printed.to_string(),
+        let shown = match reading.driven(&recordings) {
+            Ok(Some(Ran::Succeeded(printed))) => printed.to_string(),
             other => format!("{other:?}"),
         };
         Ok((shown, recordings.told()))
@@ -89,14 +90,14 @@ fn a_state_asks_the_fields_it_marks_and_steps_on_their_answers_into_the_request_
     let ran = r#"[{"Read":"one"},{"Read":"two"},{"Succeeded":"heard"}]"#;
     Passed::all([
         Passed::equal(&played(Some("/b"), ran)?, &told("heard", asked)),
-        Passed::equal(&played(None, r#"["Missing"]"#)?, &told("Out(Err(Missing))", "read /a\n")),
-        Passed::equal(&played(None, r#"[{"Read":"one"}]"#)?.0, &String::from("Short(Exhausted)")),
+        Passed::equal(&played(None, r#"["Missing"]"#)?, &told("Err(Missing)", "read /a\n")),
+        Passed::equal(&played(None, r#"[{"Read":"one"}]"#)?.0, &String::from("Ok(None)")),
     ])
 }
 
 #[test]
 fn a_request_hands_its_settings_to_its_call_and_reads_its_answer_from_what_was_printed() -> Result<ExitCode, Failed> {
-    let (at, minute) = ("2026-12-12T00:00:00Z".parse::<Wall>()?, Timeout::from(60));
+    let minute = Timeout::from(60);
     let directory = Location::from("/w");
     let called = |program: &str, word: &str| Call::new(program, vec![word.to_owned()], directory.clone(), minute);
     let heard = Heard { said: Text::new(String::from("a prompt")), directory: directory.clone() };
@@ -106,8 +107,8 @@ fn a_request_hands_its_settings_to_its_call_and_reads_its_answer_from_what_was_p
     Passed::all([
         Passed::equal(&heard.call(), &fed),
         Passed::equal(&Viewed { directory: directory.clone() }.call(), &called("viewed", "-j")),
-        Passed::equal(&Heard::read(failed("60s"), at, at)?, &minute),
-        Passed::equal(&Viewed::read(succeeded("60s"), at, at)?, &minute),
-        Passed::equal(&Viewed::read(failed("60s"), at, at).is_err(), &true),
+        Passed::equal(&Heard::read(failed("60s"))?, &minute),
+        Passed::equal(&Viewed::read(succeeded("60s"))?, &minute),
+        Passed::equal(&Viewed::read(failed("60s")).is_err(), &true),
     ])
 }

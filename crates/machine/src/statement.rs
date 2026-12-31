@@ -1,19 +1,16 @@
-use newtype::{Count, Newtype};
 use pipeline::Measure;
-use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
-use timer_ports::Wall;
 
 use crate::asked::{Refusal, Request};
-use crate::state::{Answerer, Exhausted};
+use crate::state::Answerer;
 
-#[derive(Clone, Debug, PartialEq, Eq, Op)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Statement {
     sql: Sql,
     arguments: Vec<Argument>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Op)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Commit(Vec<Statement>);
 
 #[derive(Debug, Default)]
@@ -31,16 +28,12 @@ impl Commit {
         let _captured = batch.written(&mut capture);
         Commit(capture.0)
     }
-
-    pub fn counted(&self) -> Written {
-        Written::new(Count::of(&self.0))
-    }
 }
 
 impl Request for Commit {
     type Answer = Result<Written, Refusal>;
 
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.committed(&self.0)
     }
 }

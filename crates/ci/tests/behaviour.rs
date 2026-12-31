@@ -5,11 +5,10 @@ use std::process::ExitCode;
 use ci::Cli;
 use console_ports::{Argument, Shown};
 use file_ports::Location;
-use machine::{Answered, Recordings};
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
+use recordings::{Answered, Recordings};
 use test_failure::{Failed, Passed};
-use timer_ports::Wall;
 
 use ports::Word;
 
@@ -38,8 +37,7 @@ struct Code(u8);
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
     let cases: Fixture = test_failure::cases!("tests/cases.toml")?;
-    let start = Wall::now();
-    let judged = cases.case.iter().map(|case| case.drifted(start)).collect::<Result<Vec<Option<Shown>>, Failed>>()?;
+    let judged = cases.case.iter().map(Case::drifted).collect::<Result<Vec<Option<Shown>>, Failed>>()?;
     let drifted: Vec<Shown> = judged.into_iter().flatten().collect();
     Passed::equal(&drifted, &Vec::new())
 }
@@ -71,11 +69,11 @@ mod ports {
 }
 
 impl Case {
-    fn drifted(&self, start: Wall) -> Result<Option<Shown>, Failed> {
+    fn drifted(&self) -> Result<Option<Shown>, Failed> {
         let arguments: Vec<Argument> =
             self.arguments.iter().map(|word| Argument::new(OsString::from(word.to_string()))).collect();
         let recordings = Recordings::new(self.heard.clone());
-        let answer = Cli::from_args(&arguments).recorded(start, &recordings);
+        let answer = Cli::answer(&arguments, &recordings);
         let told = recordings.told().to_string();
         let [mut shown, mut complained] = [Vec::new(), Vec::new()];
         let code = answer.written(&mut shown, &mut complained);

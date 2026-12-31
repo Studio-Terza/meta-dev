@@ -10,13 +10,6 @@ pub enum Json {
 #[error(transparent)]
 pub struct JsonFailure(#[from] serde_json::Error);
 
-impl JsonFailure {
-    #[must_use]
-    pub fn unread(said: &'static str) -> JsonFailure {
-        JsonFailure(<serde_json::Error as serde::de::Error>::custom(said))
-    }
-}
-
 impl Format for Json {
     type Failure = JsonFailure;
 

@@ -27,7 +27,6 @@ invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype= { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
-proptest.workspace = true
 serde.workspace = true
 strum.workspace = true
 

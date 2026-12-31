@@ -16,19 +16,18 @@ bench = false
 console-ports = { path = "../console-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
-json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
-newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
-port-core = { path = "../port-core" }
-port-derive = { path = "../port-derive" }
-serde.workspace = true
 store-ports = { path = "../store-ports" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
+json-derive = { path = "../json-derive" }
+newtype = { path = "../newtype" }
+recordings = { path = "../recordings" }
+serde.workspace = true
+tempfile.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]

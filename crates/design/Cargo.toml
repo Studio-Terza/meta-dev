@@ -28,11 +28,10 @@ logos.workspace = true
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
-port-core = { path = "../port-core" }
 remember = { path = "../remember" }
 serde.workspace = true
 spec = { path = "../spec" }
-store-ports = { path = "../store-ports" }
+sqlite-ports = { path = "../sqlite-ports" }
 strum.workspace = true
 thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
@@ -40,6 +39,7 @@ transcript-ports = { path = "../transcript-ports" }
 worktrees = { path = "../worktrees" }
 
 [dev-dependencies]
+recordings = { path = "../recordings" }
 test-failure = { path = "../test-failure" }
 
 [lints]

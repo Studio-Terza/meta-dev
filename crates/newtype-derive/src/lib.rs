@@ -1,7 +1,7 @@
 mod newtype;
 mod parsed;
 
-use newtype::{Arbitrary, Deserialize, Display, Newtype, Serialize};
+use newtype::{Deserialize, Display, Newtype, Serialize};
 use parsed::Parsed;
 use proc_macro::TokenStream;
 use quote::ToTokens;
@@ -11,12 +11,6 @@ use syn::parse_macro_input;
 pub fn derive_newtype(input: TokenStream) -> TokenStream {
     let newtype = parse_macro_input!(input as Newtype);
     newtype.into_token_stream().into()
-}
-
-#[proc_macro_derive(Arbitrary)]
-pub fn derive_arbitrary(input: TokenStream) -> TokenStream {
-    let arbitrary = parse_macro_input!(input as Arbitrary);
-    arbitrary.into_token_stream().into()
 }
 
 #[proc_macro_derive(Display)]

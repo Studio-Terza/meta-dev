@@ -28,15 +28,14 @@ invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
-port-core = { path = "../port-core" }
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
 syntax = { path = "../syntax" }
 thiserror.workspace = true
-timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 test-failure = { path = "../test-failure" }
+timer-ports = { path = "../timer-ports" }
 
 [lints]
 workspace = true

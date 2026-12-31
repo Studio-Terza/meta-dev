@@ -65,7 +65,11 @@ impl Entry {
                 Storage::Text => Ok(quote!(::store_ports::Textual)),
                 Storage::Unmapped => Err(Unexpanded::Unmapped(name.clone())),
             }?;
-            let taken = if null == Some(false) { quote!(taken::<#storage>()) } else { quote!(possible::<#storage>()) };
+            let taken = if null == Some(false) {
+                quote!(values.taken::<#storage>())
+            } else {
+                quote!(values.possible::<#storage>())
+            };
             let ident = syn::parse_str(&name).map_err(|failed| Unexpanded::Unnamed { name, source: failed })?;
             Ok(Selected { ident, taken })
         });
@@ -80,6 +84,6 @@ impl Provenance for Entry {
 impl ToTokens for Selected {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Selected { ident, taken } = self;
-        quote!(#ident: ::core::convert::Into::into(values.#taken?)).to_tokens(tokens);
+        quote!(#ident: ::core::convert::Into::into(#taken?)).to_tokens(tokens);
     }
 }

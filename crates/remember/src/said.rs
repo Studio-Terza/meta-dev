@@ -8,12 +8,11 @@ use json_derive::{Ours, Shaped};
 use logos::Logos;
 use newtype_derive::{Deserialize, Serialize};
 use pipeline::{Count, Stepping, Walk};
-use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use transcript_ports::{Authorship, Body, Instant, SessionId, Stop, Uuid};
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug)]
 pub struct OwnerHistory;
 
 #[derive(Debug, Columns)]

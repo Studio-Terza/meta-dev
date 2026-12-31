@@ -1,43 +1,17 @@
 use std::time::Duration;
 
 use grammar::Spelt;
-use json_ports::{Format, Json, JsonFailure};
 use newtype::Newtype;
-use pipeline::Measure;
-use timer_ports::{Deadline, Elapsed, ExactSeconds, Milliseconds, Seconds, Timeout, Wall};
+use timer_ports::{Deadline, Elapsed, Seconds, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
 #[test]
-fn walls_measure_never_negative_spans_that_add() {
+fn walls_measure_never_negative_spans_counted_in_whole_seconds() {
     let [early, late] = [2, 5].map(|seconds| Wall::new(seconds * SECOND));
-    let spans =
-        [late.since(early), early.since(late), late.since(early).joined(Elapsed::from(Duration::from_millis(40)))];
-    assert_eq!(spans, [3000, 0, 3040].map(|millis| Elapsed::from(Duration::from_millis(millis))));
-    let began = ["2.5\n", "-1", "soon"].map(|text| text.parse::<ExactSeconds>().map(ExactSeconds::began));
-    let shown = began.map(|read| read.map_err(|unread| unread.to_string()));
-    let unread = "expected value at line 1 column 1".to_owned();
-    assert_eq!(shown, [Ok(Some(Wall::new(5 * SECOND / 2))), Ok(None), Err(unread)]);
-}
-
-#[test]
-fn a_span_counts_itself_in_seconds_whole_or_exact_and_is_written_in_microseconds() {
-    let span = Elapsed::from(Duration::from_millis(2500));
-    assert_eq!(Seconds::from(span).to_string(), "2");
-    assert!(Json::Compact.written(&span).is_ok_and(|text| text.to_string() == "2500000"));
-    assert_eq!(ExactSeconds::from(span).to_string(), "2.5");
-    assert_eq!(Elapsed::try_from(ExactSeconds::from(span)), Ok(span));
-}
-
-#[test]
-fn milliseconds_read_back_as_they_are_written_and_never_fall_below_none() {
-    let less = |from: &str, taken: &str| -> Result<String, JsonFailure> {
-        let left = Json::read::<Milliseconds>(from)?.less(Json::read(taken)?);
-        Json::Compact.written(&left).map(|text| text.to_string())
-    };
-    let left = [("2500", "0"), ("2500", "40"), ("40", "2500")].map(|(from, taken)| less(from, taken));
-    assert_eq!(left.map(|read| read.map_err(|unread| unread.to_string())), ["2500", "2460", "0"].map(|n| Ok(n.into())));
-    assert!(less("-1", "0").is_err());
+    let spans = [late.since(early), early.since(late)];
+    assert_eq!(spans, [3, 0].map(|seconds| Elapsed::from(Duration::from_secs(seconds))));
+    assert_eq!(Seconds::from(Elapsed::from(Duration::from_millis(2500))).to_string(), "2");
 }
 
 #[test]
@@ -46,10 +20,6 @@ fn a_wall_reads_from_rfc_3339_in_any_offset_and_shows_back_in_utc() {
     assert_eq!(
         read.map(|wall| wall.map(|at| at.to_string())),
         [Some("2026-12-01T18:00:00Z".to_owned()), Some("2026-12-01T18:00:00.500Z".to_owned()), None, None]
-    );
-    assert_eq!(
-        read[1].map(|half| half.since(Wall::new(0))),
-        read[0].map(|whole| whole.since(Wall::new(0)).joined(Elapsed::from(Duration::from_millis(500))))
     );
 }
 

@@ -1,15 +1,14 @@
 use claude_ports::{Opened, Session};
+use console_ports::Shown;
 use dispatch_ports::Ran;
 use file_ports::Location;
-use machine::{Edge, Ended, State};
+use machine::{Edge, State};
 use machine_derive::Asking;
 use timer_ports::Timeout;
 use transcript_ports::Body;
 
 use super::super::Ground;
-use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::uttered::Uttered;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spawning {
@@ -43,13 +42,13 @@ impl Edge<&Ground> for Spawning {
 }
 
 impl State for Sitting {
-    type Next = Ended<Result<Uttered, Failure>>;
+    type Next = Result<Shown, Failure>;
 
-    fn next(self, ran: Self::Answer) -> Ended<Result<Uttered, Failure>> {
-        Ended::new(match ran {
-            Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Spawned))),
+    fn next(self, ran: Self::Answer) -> Result<Shown, Failure> {
+        match ran {
+            Some(Ran::Succeeded(_printed)) => Ok(Shown::default()),
             Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),
             Some(Ran::Failed(..)) | None => Err(Failure::Unspawned),
-        })
+        }
     }
 }

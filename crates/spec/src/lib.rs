@@ -8,3 +8,4 @@ mod spec;
 mod typed;
 
 pub use edit::{Edit, Misread};
+pub use typed::Typed;

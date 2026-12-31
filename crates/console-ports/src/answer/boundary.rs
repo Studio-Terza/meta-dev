@@ -30,8 +30,8 @@ impl Answer {
     }
 
     #[must_use]
-    pub fn reported<Outcome, Failure: Display>(result: Result<Outcome, Failure>) -> Answer {
-        Answer::answered(result.map(|_outcome| Answer::new(Code::Passed)))
+    pub fn reported<Failure: Display>(result: Result<Shown, Failure>) -> Answer {
+        Answer::answered(result.map(|shown| Answer::new(Code::Passed).showing(shown)))
     }
 
     #[must_use]

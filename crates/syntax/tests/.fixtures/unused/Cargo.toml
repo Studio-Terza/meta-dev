@@ -1,0 +1,17 @@
+[package]
+name = "unused"
+edition = "2024"
+
+[workspace]
+members = ["helper", "writer"]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+writer = { path = "writer" }
+
+[dev-dependencies]
+helper = { path = "helper" }

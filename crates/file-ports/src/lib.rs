@@ -1,4 +1,3 @@
-mod absent;
 mod bytes;
 mod file_failure;
 mod filed;
@@ -7,11 +6,8 @@ mod ignored;
 mod kind;
 mod line;
 mod location;
-mod locked;
-mod real;
 mod size;
 
-pub use absent::Absent;
 pub use bytes::Bytes;
 pub use file_failure::FileFailure;
 pub use filed::{Directory, Filed};
@@ -20,6 +16,4 @@ pub use json_ports::Text;
 pub use kind::Kind;
 pub use line::Line;
 pub use location::{Disk, Location, Naming, Outside, Part, Placed, Renaming, Root};
-pub use locked::{LockFailure, Locked, Unlocked};
-pub use real::Real;
 pub use size::Size;

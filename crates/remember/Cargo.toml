@@ -28,8 +28,6 @@ machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
-port-core = { path = "../port-core" }
-port-derive = { path = "../port-derive" }
 serde.workspace = true
 store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }
@@ -40,6 +38,7 @@ toml-ports = { path = "../toml-ports" }
 transcript-ports = { path = "../transcript-ports" }
 
 [dev-dependencies]
+recordings = { path = "../recordings" }
 test-failure = { path = "../test-failure" }
 
 [lints]

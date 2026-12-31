@@ -2,8 +2,7 @@ use design_ports::Agent;
 use file_ports::{Location, Root, Text};
 use git_ports::Repository;
 use invariants::Ignoring;
-use machine::{Answerer, Exhausted, Read, Refusal, Request};
-use timer_ports::Wall;
+use machine::{Answerer, Read, Refusal, Request};
 use toml_ports::Toml;
 
 use super::ignored::Ignored;
@@ -47,8 +46,8 @@ impl Locals {
 impl Request for Locals {
     type Answer = Local;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Local, Exhausted> {
-        self.read.answer(answers, now).map(|read| self.local(read))
+    fn answer(&self, answers: &impl Answerer) -> Local {
+        self.local(self.read.answer(answers))
     }
 }
 

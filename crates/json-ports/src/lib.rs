@@ -8,7 +8,7 @@ mod switch;
 mod text;
 
 pub use codec::{Decode, Encode, Format};
-pub use fields::{Fields, Lenient, Raw};
+pub use fields::Fields;
 pub use grammar::{Grammar, Listing, Unread};
 pub use json::{Json, JsonFailure};
 pub use provenance::{Foreign, Ours, Provenance};

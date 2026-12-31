@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use json_derive::{Foreign, Ours};
-use machine::{Answerer, Driven, Ended, Played, Read, State, Tape};
+use machine::{Answerer, Driven, Read, State};
 use machine_derive::Asking;
 
 use crate::typed::{Configured, Typed};
@@ -35,25 +35,20 @@ struct Rereading {
 }
 
 impl Edit {
-    #[must_use]
-    pub fn answered<A: Answerer>(self, home: Root, local: Location, tape: Tape<'_, A>) -> Played<Option<Misread>> {
+    pub fn answered(self, home: Root, local: Location, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
         let file = home.joined(&self.tool_input.file_path);
         let (configured, edited) = (Read::new(local.clone()), Read::new(file.clone()));
-        Rereading { configured, edited, local, file, home }.driven(tape)
+        Rereading { configured, edited, local, file, home }.driven(answers)
     }
 }
 
 impl State for Rereading {
-    type Next = Ended<Option<Misread>>;
+    type Next = Result<Option<Typed>, Misread>;
 
-    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Ended<Option<Misread>> {
+    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Result<Option<Typed>, Misread> {
         let Rereading { local, file, home, .. } = self;
         let typed = if file == local { Some(Typed::Local) } else { Configured::read(configured).typed(&home, &file) };
-        Ended::new(match typed.map(|kind| (kind, kind.reread(edited))) {
-            Some((kind, Err(unread))) => {
-                Some(Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) })
-            }
-            Some((_, Ok(_))) | None => None,
-        })
+        let misread = |kind, unread| Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) };
+        typed.map(|kind| kind.reread(edited).map_err(|unread| misread(kind, unread))).transpose()
     }
 }

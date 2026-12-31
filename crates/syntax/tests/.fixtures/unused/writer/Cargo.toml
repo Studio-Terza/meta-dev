@@ -1,0 +1,9 @@
+[package]
+name = "writer"
+edition = "2024"
+
+[lib]
+proc-macro = true
+test = false
+doctest = false
+bench = false

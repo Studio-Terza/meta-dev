@@ -1,8 +1,6 @@
-mod clock;
 mod elapsed;
 mod ignored;
 mod wall;
 
-pub use clock::{Now, SystemClock};
-pub use elapsed::{Elapsed, ExactSeconds, Milliseconds, Seconds};
-pub use wall::{Deadline, Due, Timeout, Unstamped, Wall};
+pub use elapsed::{Elapsed, Seconds};
+pub use wall::{Deadline, Timeout, Unstamped, Wall};

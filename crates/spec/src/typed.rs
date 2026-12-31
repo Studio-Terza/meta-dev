@@ -17,7 +17,7 @@ pub(crate) struct Configured {
 
 #[derive(Ours, serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-pub(crate) enum Typed {
+pub enum Typed {
     Local,
     Spec,
 }

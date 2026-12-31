@@ -25,6 +25,7 @@ file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
 newtype = { path = "../newtype" }
+recordings = { path = "../recordings" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 

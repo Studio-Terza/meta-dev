@@ -12,8 +12,6 @@ use crate::{Size, Text};
 pub struct Bytes(Vec<u8>);
 
 impl Bytes {
-    const FOLLOWER: u8 = 0b1000_0000;
-    const FOLLOWED: u8 = 0b1011_1111;
     const REPLACEMENT: &'static str = "\u{FFFD}";
 
     #[must_use]
@@ -28,12 +26,6 @@ impl Bytes {
     #[must_use]
     pub fn legible(&self) -> Text {
         Text::new(self.to_string())
-    }
-
-    #[must_use]
-    pub fn from_a_whole_letter(self) -> Bytes {
-        let follows = |byte: &u8| matches!(byte, Bytes::FOLLOWER..=Bytes::FOLLOWED);
-        Bytes(self.0.into_iter().skip_while(follows).collect())
     }
 
     #[must_use]

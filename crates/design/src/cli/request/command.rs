@@ -3,13 +3,11 @@ mod session;
 
 use console_ports::{Argument, Environment, Heard, Shown};
 use logos::Logos;
-use machine::{Answerer, Driven, Edge, Played, Tape};
+use machine::{Answerer, Driven, Edge};
 use timer_ports::Timeout;
 
 use super::{Ground, Kept};
-use crate::Outcome;
 use crate::cli::failure::Failure;
-use crate::cli::uttered::Uttered;
 use file_ports::Location;
 use hook::Hooked;
 use remember::Recall;
@@ -83,34 +81,12 @@ impl Command {
         }
     }
 
-    pub fn written<A: Answerer>(
-        self,
-        heard: Option<&Heard>,
-        ground: &Ground,
-        tape: Tape<'_, A>,
-    ) -> Result<Uttered, Failure> {
-        let played = match self {
-            Command::Recall(recall) => {
-                let scored = Command::ended(recall.answered(&ground.places(), ground.kept(Kept::Record), tape));
-                Played::Out(scored.map(|shown| Uttered::new(shown, Ok(Outcome::Recalled))))
-            }
-            Command::Hook(hook) => Played::Out(hook.answered(heard, ground, tape)),
-            Command::Session(spawning) => spawning.take(ground).driven(tape),
-            Command::Worktrees(checkout) => match Clearing::new(ground.resolved(&checkout)).driven(tape) {
-                Played::Out(cleared) => Played::Out(Ok(Uttered::new(Shown::said(cleared), Ok(Outcome::Cleared)))),
-                Played::Short(exhausted) => Played::Short(exhausted),
-            },
-        };
-        Command::ended(played)
-    }
-
-    fn ended<Out, Failed>(played: Played<Result<Out, Failed>>) -> Result<Out, Failure>
-    where
-        Failure: From<Failed>,
-    {
-        match played {
-            Played::Out(ended) => ended.map_err(Failure::from),
-            Played::Short(exhausted) => Err(Failure::Unanswered(exhausted)),
+    pub fn told(self, heard: Option<&Heard>, ground: &Ground, answers: &impl Answerer) -> Result<Shown, Failure> {
+        match self {
+            Command::Recall(recall) => Ok(recall.answered(&ground.places(), ground.kept(Kept::Record), answers)?),
+            Command::Hook(hook) => hook.answered(heard, ground, answers),
+            Command::Session(spawning) => spawning.take(ground).driven(answers),
+            Command::Worktrees(checkout) => Ok(Shown::said(Clearing::new(ground.resolved(&checkout)).driven(answers))),
         }
     }
 }

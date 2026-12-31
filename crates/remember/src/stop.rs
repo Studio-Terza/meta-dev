@@ -1,15 +1,14 @@
+use std::fmt;
+
 use claude_ports::Prompt;
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Switch;
-use machine::{
-    Answerer, Both, Commit, Driven, Ended, Fetch, List, Make, Played, Read, ReadFrom, Refusal, State, Step, Tail,
-    Tailed, Tape, Write,
-};
+use machine::{Answerer, Both, Commit, Driven, Fetch, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write};
 use machine_derive::Asking;
-use timer_ports::{Due, Timeout};
+use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
 
 use crate::failure::Failure;
@@ -39,9 +38,15 @@ struct Running {
 struct Scheduled {}
 
 #[derive(Debug)]
+enum Warning {
+    Stalled,
+    Overran(Running),
+}
+
+#[derive(Debug)]
 struct Turn {
     said: Option<Body>,
-    lines: Vec<Shown>,
+    lines: Vec<Warning>,
     places: Places,
 }
 
@@ -52,8 +57,8 @@ struct Listing {
     #[asks]
     transcripts: List,
     #[asks]
-    outputs: Vec<Tail>,
-    stalled: Option<Shown>,
+    outputs: Vec<Idle>,
+    stalled: Option<Warning>,
     running: Vec<Running>,
     said: Option<Body>,
     places: Places,
@@ -85,7 +90,7 @@ struct Gathering {
     #[asks]
     memories: List,
     said: Body,
-    lines: Vec<Shown>,
+    lines: Vec<Warning>,
     places: Places,
 }
 
@@ -100,7 +105,7 @@ struct Searching {
     history: Vec<Said>,
     fresh: Vec<Said>,
     said: Body,
-    lines: Vec<Shown>,
+    lines: Vec<Warning>,
     places: Places,
 }
 
@@ -112,19 +117,14 @@ struct Quoting {
     selecting: Option<Prompt<Picked>>,
     passages: Passages,
     picks: Picks,
-    lines: Vec<Shown>,
+    lines: Vec<Warning>,
 }
 
 impl Stopping {
     const QUIET: u32 = 20 * 60;
-    const STALLED: &'static str =
-        "Nothing is running: no background shell or agent will wake you, so the turn has stalled.";
-    const OVERRUN: &'static str =
-        "OVERRUN: this background task has written nothing for 20 minutes; check it and stop it:";
 
-    #[must_use]
-    pub fn answered<A: Answerer>(self, places: Places, tape: Tape<'_, A>) -> Played<Result<Option<Shown>, Failure>> {
-        self.listing(places).driven(tape)
+    pub fn answered(self, places: Places, answers: &impl Answerer) -> Result<Option<Shown>, Failure> {
+        self.listing(places).driven(answers)
     }
 
     fn listing(self, places: Places) -> Listing {
@@ -143,12 +143,8 @@ impl Stopping {
             Switch::Off => Listing {
                 cursors,
                 transcripts,
-                outputs: background_tasks
-                    .iter()
-                    .filter_map(|task| places.output(&session_id, &task.id, Timeout::from(Stopping::QUIET)))
-                    .collect(),
-                stalled: (background_tasks.is_empty() && session_crons.is_empty())
-                    .then(|| Shown::said(Stopping::STALLED)),
+                outputs: background_tasks.iter().filter_map(|task| places.output(&session_id, &task.id)).collect(),
+                stalled: (background_tasks.is_empty() && session_crons.is_empty()).then_some(Warning::Stalled),
                 running: background_tasks,
                 said: last_assistant_message,
                 places,
@@ -158,26 +154,44 @@ impl Stopping {
 }
 
 impl Running {
-    fn overran(&self, output: Result<Tailed, Refusal>) -> Option<Shown> {
-        let quiet = output.ignoring(Ignored::Unwritten)?.due(Timeout::from(Stopping::QUIET));
-        (quiet == Due::Passed)
-            .then(|| Shown::said(format_args!("{} {} ({})", Stopping::OVERRUN, self.id.display(), self.description)))
+    fn overran(self, output: Result<Elapsed, Refusal>) -> Option<Warning> {
+        (output.ignoring(Ignored::Unwritten)? >= Elapsed::from(Timeout::from(Stopping::QUIET)))
+            .then_some(Warning::Overran(self))
+    }
+}
+
+impl Warning {
+    const STALLED: &'static str =
+        "Nothing is running: no background shell or agent will wake you, so the turn has stalled.";
+    const OVERRUN: &'static str =
+        "OVERRUN: this background task has written nothing for 20 minutes; check it and stop it:";
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Warning::Stalled => formatter.write_str(Warning::STALLED),
+            Warning::Overran(Running { id, description }) => {
+                write!(formatter, "{} {} ({description})", Warning::OVERRUN, id.display())
+            }
+        }
     }
 }
 
 impl Turn {
-    fn told(lines: impl IntoIterator<Item = Shown>) -> Option<Shown> {
-        let text: Vec<String> = lines.into_iter().map(|line| line.to_string()).collect();
+    fn told(lines: &[Warning], quoted: Option<Shown>) -> Option<Shown> {
+        let text: Vec<String> =
+            lines.iter().map(ToString::to_string).chain(quoted.map(|passage| passage.to_string())).collect();
         text.first().map(|_first| Shown::said(text.join("\n")))
     }
 }
 
 impl State for Listing {
-    type Next = Step<Reading, Result<Option<Shown>, Failure>>;
+    type Next = Step<Reading>;
 
     fn next(self, ListingAsks { cursors, transcripts, outputs }: Self::Answer) -> Self::Next {
         let Listing { stalled, running, said, places, .. } = self;
-        let overran = running.iter().zip(outputs).filter_map(|(task, output)| task.overran(output));
+        let overran = running.into_iter().zip(outputs).filter_map(|(task, output)| task.overran(output));
         let lines = stalled.into_iter().chain(overran).collect();
         match cursors.and_then(|known| Ok((known, transcripts?))) {
             Ok((known, files)) => {
@@ -188,13 +202,13 @@ impl State for Listing {
                 let (reads, reached) = resumed.unzip();
                 Step::Next(Reading { reads, cursors: reached, turn: Turn { said, lines, places } })
             }
-            Err(refused) => Step::Ended(Ended::new(Err(Failure::Refused(refused)))),
+            Err(refused) => Step::Ended(Err(Failure::Refused(refused))),
         }
     }
 }
 
 impl State for Reading {
-    type Next = Step<Storing, Result<Option<Shown>, Failure>>;
+    type Next = Step<Storing>;
 
     fn next(self, read: Self::Answer) -> Self::Next {
         let Reading { cursors, turn, .. } = self;
@@ -208,20 +222,20 @@ impl State for Reading {
         });
         match grown.collect::<Result<Vec<Commit>, Refusal>>() {
             Ok(stored) => Step::Next(Storing { commits: stored, turn }),
-            Err(refused) => Step::Ended(Ended::new(Err(Failure::Refused(refused)))),
+            Err(refused) => Step::Ended(Err(Failure::Refused(refused))),
         }
     }
 }
 
 impl State for Storing {
-    type Next = Step<Gathering, Result<Option<Shown>, Failure>>;
+    type Next = Step<Gathering>;
 
     fn next(self, committed: Self::Answer) -> Self::Next {
         let Turn { said, lines, places } = self.turn;
         let stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>();
         match (stored, said) {
-            (Err(refused), _) => Step::Ended(Ended::new(Err(Failure::Refused(refused)))),
-            (Ok(_stored), None) => Step::Ended(Ended::new(Ok(Turn::told(lines)))),
+            (Err(refused), _) => Step::Ended(Err(Failure::Refused(refused))),
+            (Ok(_stored), None) => Step::Ended(Ok(Turn::told(&lines, None))),
             (Ok(_stored), Some(last)) => Step::Next(Gathering {
                 made: places.made(),
                 owners: Fetch::new(OwnerHistory),
@@ -236,7 +250,7 @@ impl State for Storing {
 }
 
 impl State for Gathering {
-    type Next = Step<Searching, Result<Option<Shown>, Failure>>;
+    type Next = Step<Searching>;
 
     fn next(self, GatheringAsks { made, owners, tree, memories }: Self::Answer) -> Self::Next {
         let Gathering { said, lines, places, .. } = self;
@@ -259,7 +273,7 @@ impl State for Gathering {
                     places,
                 })
             }
-            Err(failure) => Step::Ended(Ended::new(Err(failure))),
+            Err(failure) => Step::Ended(Err(failure)),
         }
     }
 }
@@ -290,13 +304,12 @@ impl State for Searching {
 }
 
 impl State for Quoting {
-    type Next = Ended<Result<Option<Shown>, Failure>>;
+    type Next = Result<Option<Shown>, Failure>;
 
-    fn next(self, QuotingAsks { kept, selecting }: Self::Answer) -> Ended<Result<Option<Shown>, Failure>> {
+    fn next(self, QuotingAsks { kept, selecting }: Self::Answer) -> Result<Option<Shown>, Failure> {
         let Quoting { passages, picks, lines, .. } = self;
         let _kept: Vec<_> = kept.into_iter().filter_map(|written| written.ignoring(Ignored::Ungrafted)).collect();
         let picked = selecting.and_then(|reply| reply.ignoring(Ignored::Unreplied)).unwrap_or_default();
-        let shown = picks.shown(&passages.quoted(&picked));
-        Ended::new(Ok(Turn::told(lines.into_iter().chain(shown))))
+        Ok(Turn::told(&lines, picks.shown(&passages.quoted(&picked))))
     }
 }

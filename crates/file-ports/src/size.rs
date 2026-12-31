@@ -18,10 +18,6 @@ impl Size {
     pub fn past(self, other: Size) -> Size {
         Size(self.0.saturating_add(other.0))
     }
-
-    pub(crate) fn less(self, other: Size) -> Size {
-        Size(self.0.saturating_sub(other.0))
-    }
 }
 
 impl Provenance for Size {

@@ -8,7 +8,7 @@ use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use pipeline::{Frontier, Walk, Walked};
 use syntax::{Judged, Metadata};
-use test_failure::{Drawn, Embedded, Failed, Passed, Trials};
+use test_failure::{Drawn, Failed, Passed, Trials};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {
@@ -82,7 +82,7 @@ impl Corpus {
     fn judged(source: &Text) -> Result<ExitCode, Failed> {
         let metadata = Text::new(WORKSPACE.to_owned()).decoded::<Json, Metadata>()?;
         let sources = BTreeMap::from(PLACES.map(|path| (Location::from(path), source.clone())));
-        let judged = || match Judged::of(&metadata, &sources) {
+        let judged = || match Judged::of(&metadata, &sources, None) {
             Ok(told) => told.to_string(),
             Err(refused) => refused.to_string(),
         };

@@ -96,7 +96,6 @@ name = "ci"
 version = "0.1.0"
 dependencies = [
  "console-ports",
- "dispatch-ports",
  "file-ports",
  "grammar",
  "json-derive",
@@ -107,11 +106,10 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
- "port-core",
+ "recordings",
  "serde",
  "test-failure",
  "thiserror",
- "timer-ports",
 ]
 
 [[package]]
@@ -161,7 +159,6 @@ dependencies = [
  "logos",
  "newtype",
  "newtype-derive",
- "proptest",
  "serde",
  "strum",
  "timer-ports",
@@ -233,11 +230,11 @@ dependencies = [
  "machine",
  "machine-derive",
  "newtype",
- "port-core",
+ "recordings",
  "remember",
  "serde",
  "spec",
- "store-ports",
+ "sqlite-ports",
  "strum",
  "test-failure",
  "thiserror",
@@ -300,9 +297,6 @@ dependencies = [
  "json-ports",
  "newtype",
  "newtype-derive",
- "pipeline",
- "port-core",
- "port-derive",
  "serde",
  "test-failure",
  "thiserror",
@@ -333,7 +327,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
- "test-failure",
 ]
 
 [[package]]
@@ -361,7 +354,6 @@ dependencies = [
  "invariants",
  "json-ports",
  "pipeline",
- "proptest",
  "serde",
  "tempfile",
  "test-failure",
@@ -604,12 +596,6 @@ dependencies = [
 [[package]]
 name = "invariants"
 version = "0.1.0"
-dependencies = [
- "console-ports",
- "newtype",
- "newtype-derive",
- "pipeline",
-]
 
 [[package]]
 name = "itoa"
@@ -681,7 +667,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "logos",
- "port-core",
  "sqlite-ports",
  "store-ports",
  "syntax",
@@ -744,12 +729,11 @@ dependencies = [
  "json-derive",
  "json-ports",
  "newtype",
- "newtype-derive",
  "pipeline",
- "port-core",
- "port-derive",
+ "recordings",
  "serde",
  "store-ports",
+ "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -767,6 +751,7 @@ dependencies = [
  "newtype",
  "proc-macro2",
  "quote",
+ "recordings",
  "syn 2.0.119",
  "test-failure",
  "timer-ports",
@@ -793,7 +778,6 @@ dependencies = [
  "json-ports",
  "newtype",
  "proc-macro2",
- "proptest",
  "quote",
  "serde",
  "syn 2.0.119",
@@ -866,30 +850,6 @@ dependencies = [
  "quick-xml",
  "serde",
  "time",
-]
-
-[[package]]
-name = "port-core"
-version = "0.1.0"
-dependencies = [
- "file-ports",
- "invariants",
- "newtype",
- "newtype-derive",
- "pipeline",
- "port-derive",
- "test-failure",
- "thiserror",
-]
-
-[[package]]
-name = "port-derive"
-version = "0.1.0"
-dependencies = [
- "port-core",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -984,6 +944,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "recordings"
+version = "0.1.0"
+dependencies = [
+ "console-ports",
+ "dispatch-ports",
+ "file-ports",
+ "json-derive",
+ "json-ports",
+ "machine",
+ "newtype",
+ "newtype-derive",
+ "serde",
+ "store-ports",
+ "test-failure",
+ "timer-ports",
+]
+
+[[package]]
 name = "regex-automata"
 version = "0.4.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1019,8 +997,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
- "port-core",
- "port-derive",
+ "recordings",
  "serde",
  "store-derive",
  "store-ports",
@@ -1172,10 +1149,10 @@ dependencies = [
  "machine-derive",
  "newtype",
  "newtype-derive",
+ "recordings",
  "serde",
  "test-failure",
  "thiserror",
- "timer-ports",
  "toml-ports",
 ]
 
@@ -1186,14 +1163,11 @@ dependencies = [
  "design-messages",
  "digest-ports",
  "file-ports",
- "invariants",
  "json-derive",
  "json-ports",
  "machine",
  "newtype",
  "newtype-derive",
- "port-core",
- "port-derive",
  "rusqlite",
  "serde",
  "store-derive",
@@ -1226,18 +1200,14 @@ name = "store-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
- "invariants",
  "json-ports",
  "newtype",
  "newtype-derive",
  "pipeline",
- "port-core",
- "port-derive",
  "serde",
  "store-derive",
  "strum",
  "thiserror",
- "timer-ports",
 ]
 
 [[package]]
@@ -1294,7 +1264,6 @@ dependencies = [
  "json-ports",
  "newtype",
  "pipeline",
- "port-core",
  "proc-macro2",
  "ra-ap-rustc_lexer",
  "serde",
@@ -1392,12 +1361,7 @@ dependencies = [
  "logos",
  "newtype",
  "newtype-derive",
- "pipeline",
- "port-core",
- "port-derive",
- "proptest",
  "serde",
- "test-failure",
  "thiserror",
 ]
 
@@ -1422,7 +1386,6 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "json-ports",
- "serde",
  "thiserror",
  "toml",
 ]
@@ -1465,15 +1428,13 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "pipeline",
- "port-core",
- "port-derive",
+ "recordings",
  "serde",
  "store-derive",
  "store-ports",
  "strum",
  "test-failure",
  "thiserror",
- "timer-ports",
 ]
 
 [[package]]
@@ -1641,6 +1602,7 @@ checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
 name = "worktrees"
 version = "0.1.0"
 dependencies = [
+ "console-ports",
  "dispatch-ports",
  "file-ports",
  "git-ports",
@@ -1648,11 +1610,9 @@ dependencies = [
  "json-ports",
  "machine",
  "machine-derive",
- "newtype",
- "newtype-derive",
+ "recordings",
  "serde",
  "test-failure",
- "timer-ports",
 ]
 
 [[package]]

@@ -7,10 +7,8 @@ use newtype::{Count, Newtype};
 use newtype_derive::{Deserialize, Newtype, Parsed, Serialize};
 use store_derive::{Column, Columns, Spelled};
 use store_ports::{
-    Argument, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure, Value, Values, Write,
-    Written,
+    Argument, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure, Value, Values, Written,
 };
-use timer_ports::Milliseconds;
 
 const SELECT: &str = "SELECT name, tally, slots, area, gate, spare FROM held";
 const INSERT: &str = "INSERT INTO held (name, tally, slots, area, gate, spare) VALUES (?1, ?2, ?3, ?4, ?5, ?6)";
@@ -121,7 +119,7 @@ impl Fetches for Store {
 impl Execute for Store {
     fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
         self.heard(sql, arguments);
-        Ok(Written::new(Count::ONE))
+        Ok(Written::new(Count::of([()])))
     }
 }
 
@@ -181,15 +179,10 @@ fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
 }
 
 #[test]
-fn a_count_a_size_and_a_time_read_back_as_the_ones_that_were_stored() {
-    let checked = || -> Result<(), ColumnFailure> {
-        let stored = |integer: i64| Values::from(vec![Value::Integer(integer)]).possible();
-        assert_eq!(Option::<Count>::from_raw(stored(2)?)?, Some(Count::of(["one", "two"])));
-        assert_eq!(Option::<Size>::from_raw(stored(494)?)?, Some(Size::new(494)));
-        assert_eq!(Option::<Milliseconds>::from_raw(stored(1500)?)?.argument()?, Argument::Integer(1500));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
+fn a_size_reads_back_as_the_one_that_was_stored() {
+    let stored = Values::from(vec![Value::Integer(494)]).possible();
+    let read = stored.and_then(Option::<Size>::from_raw);
+    assert_eq!(read.map_err(|why| why.to_string()), Ok(Some(Size::new(494))));
 }
 
 #[test]
@@ -197,8 +190,7 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;
         let mut store = Store::holding(Vec::new());
-        let batches =
-            [held.arguments()?, Vec::new()].map(|row| Write::new(Prepared::written(INSERT, row.into_iter().map(Ok))));
+        let batches = [held.arguments()?, Vec::new()].map(|row| Prepared::written(INSERT, row.into_iter().map(Ok)));
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
         let asked = [Asked::said(INSERT, held.arguments()?), Asked::said(INSERT, Vec::new())];
         assert_eq!(written, Written::changed(2).map_err(|refused| refused.to_string()));

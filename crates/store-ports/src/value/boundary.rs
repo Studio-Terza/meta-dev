@@ -1,12 +1,11 @@
 use std::fmt;
 
 use newtype::Enumerated;
-use port_derive::Protocol;
 use serde::de::{DeserializeOwned, IntoDeserializer};
 
 use crate::{Cause, Column, ColumnFailure};
 
-#[derive(Protocol, Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Null,
     Integer(i64),
@@ -15,7 +14,7 @@ pub enum Value {
     Blob(Vec<u8>),
 }
 
-#[derive(Protocol, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Argument {
     Null,
     Integer(i64),

@@ -12,11 +12,5 @@ test = false
 doctest = false
 bench = false
 
-[dev-dependencies]
-console-ports = { path = "../console-ports" }
-newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
-pipeline = { path = "../pipeline" }
-
 [lints]
 workspace = true

@@ -19,9 +19,9 @@ src/lib.rs:32: returns a bare outcome; return what the check established or the 
 src/lib.rs:36: an Option<()> is a bool in disguise; carry the thing that was found
 src/lib.rs:44: returns a bare outcome; return what the check established or the effect did
 src/lib.rs:48: returns a bare outcome; return what the check established or the effect did
-tests/forged.rs:6: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests/forged.rs:11: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests/forged.rs:16: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:6: a test's exit code comes only from a check: Passed::equal, always or all
+tests/forged.rs:11: a test's exit code comes only from a check: Passed::equal, always or all
+tests/forged.rs:16: a test's exit code comes only from a check: Passed::equal, always or all
 shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
 src/lib.rs:47: a condition on tests; test through the API every build has
 $ broken
@@ -391,6 +391,17 @@ shipped code has no test-only API: no build knows of tests, and nothing public i
 src/fine.rs:4: a condition on tests; test through the API every build has
 src/real.rs:1: a condition on tests; test through the API every build has
 $ type_shape_ports
+$ unused
+the source of some crate uses every public item; delete it, or move what only tests use to a crate of tests:
+helper/src/lib.rs:11: unasked
+src/lib.rs:8: unheld
+src/parts.rs:5: Exported
+src/parts.rs:8: Looped
+src/parts.rs:13: LOST
+src/parts.rs:17: missed
+src/parts.rs:29: SPARED
+src/parts.rs:42: tested
+src/parts.rs:54: again
 $ vec_out_params
 free functions are not allowed; make them associated functions or methods:
 src/fine.rs:1: fn read

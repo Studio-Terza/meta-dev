@@ -5,6 +5,8 @@ use pipeline::{Count, Measure};
 use crate::file::{File, Place};
 use crate::lint::Found;
 use crate::metadata::Metadata;
+use crate::unused::Unused;
+use crate::uses::Uses;
 
 #[derive(Debug)]
 pub(crate) struct Told {
@@ -64,8 +66,9 @@ impl Told {
         Told { headline, found }
     }
 
-    pub(crate) fn all(metadata: &Metadata, files: &[File<'_>]) -> Vec<Told> {
+    pub(crate) fn all(metadata: &Metadata, files: &[File<'_>], uses: Option<&Uses>) -> Vec<Told> {
         let whole = [
+            Told::new(Unused::HEADLINE, uses.map_or_default(|read| Unused::all(metadata, files, read))),
             Told::new(Told::COMMENTS, files.iter().flat_map(File::comments).collect()),
             Told::new(Told::OPTOUTS, metadata.untested()),
             Told::new(Told::EDGES, metadata.beside()),

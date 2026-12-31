@@ -5,7 +5,7 @@ use std::fmt;
 use dispatch_ports::{Ran, Unanswered};
 use file_ports::Location;
 use git_ports::{BranchDelete, Fetch, Moving, Quiet, QuietDay, Worktree, WorktreeList, WorktreeRemove};
-use machine::{Ended, State};
+use machine::{Answerer, Driven, State};
 use machine_derive::Asking;
 
 #[derive(Asking, Debug)]
@@ -71,12 +71,20 @@ impl State for Judging {
 }
 
 impl State for Deleting {
-    type Next = Ended<Cleared>;
+    type Next = Cleared;
 
-    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Ended<Cleared> {
+    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Cleared {
         let removed = self.dead.into_iter().zip(removals);
         let cleared = removed.filter(|(_worktree, ran)| matches!(ran, Some(Ran::Succeeded(_))));
-        Ended::new(Cleared(cleared.map(|(worktree, _ran)| worktree).collect()))
+        Cleared(cleared.map(|(worktree, _ran)| worktree).collect())
+    }
+}
+
+impl Driven for Cleared {
+    type Ended = Cleared;
+
+    fn driven(self, _: &impl Answerer) -> Cleared {
+        self
     }
 }
 

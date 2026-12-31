@@ -1,7 +1,5 @@
-use std::collections::BTreeMap;
 use std::fmt;
 use std::process::ExitCode;
-use std::str::FromStr;
 
 use console_ports::Shown;
 pub use file_ports::{Location, Text};
@@ -10,10 +8,8 @@ use json_ports::{Decode, Format};
 pub use newtype::Newtype;
 use proptest::arbitrary::{Arbitrary, any};
 use proptest::collection::{SizeRange, vec};
-use proptest::option;
 use proptest::sample::select;
 use proptest::strategy::{BoxedStrategy, NewTree, Strategy, Union};
-use proptest::string::{Error as Unpatterned, string_regex};
 use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 use toml_ports::Toml;
 
@@ -41,23 +37,6 @@ enum Fault {
 pub struct Passed;
 
 #[derive(Debug)]
-pub struct Tree {
-    base: Location,
-    files: BTreeMap<Location, Text>,
-}
-
-pub trait Embedded {
-    fn base() -> Location;
-
-    fn files() -> BTreeMap<Location, Text>;
-
-    #[must_use]
-    fn tree() -> Tree {
-        Tree::new(Self::base(), Self::files())
-    }
-}
-
-#[derive(Debug)]
 pub struct Golden {
     held: Shown,
     path: Location,
@@ -65,14 +44,6 @@ pub struct Golden {
 
 #[derive(Debug)]
 pub struct Cases;
-
-impl FromStr for Drawn<Text> {
-    type Err = Unpatterned;
-
-    fn from_str(pattern: &str) -> Result<Drawn<Text>, Unpatterned> {
-        string_regex(pattern).map(|texts| Drawn::of(texts).mapped(Text::new))
-    }
-}
 
 #[derive(Debug)]
 struct Machine;
@@ -97,28 +68,6 @@ macro_rules! cases {
     };
 }
 
-#[macro_export]
-macro_rules! round_trips {
-    ($($kind:ident $spelled:ty => $strategy:expr;)+) => {
-        #[test]
-        fn every_rendered_value_reads_back_as_it_was_rendered()
-        -> ::std::result::Result<::std::process::ExitCode, $crate::Failed> {
-            $crate::Passed::all([$($crate::round_trips!(@ $kind $spelled, $strategy)),+])
-        }
-    };
-    (@ parsed $spelled:ty, $strategy:expr) => {
-        $crate::Passed::parsed::<$spelled>(&$strategy)
-    };
-    (@ spelled $spelled:ty, $strategy:expr) => {
-        $crate::Passed::spelled::<$spelled>(&$strategy.parse()?)
-    };
-    (@ read $spelled:ty, $strategy:expr) => {
-        $crate::Passed::read(&$strategy.parse()?, |text: &$crate::Text| {
-            <$spelled as ::grammar::Spelt>::spelled(&text.to_string()).map(|read| $crate::Text::new(read.to_string()))
-        })
-    };
-}
-
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
         Failed::said(failure)
@@ -139,19 +88,6 @@ impl fmt::Debug for Failed {
             Fault::Recorded(record) => writeln!(formatter, "{record}"),
         });
         written.collect()
-    }
-}
-
-impl Tree {
-    #[must_use]
-    pub fn new(base: Location, files: BTreeMap<Location, Text>) -> Tree {
-        Tree { base, files }
-    }
-
-    #[must_use]
-    pub fn golden(&self, relative: &Location) -> Golden {
-        let held = self.files.get(relative).map_or_default(Shown::said);
-        Golden { held, path: self.base.join(relative.clone()) }
     }
 }
 
@@ -219,41 +155,6 @@ impl Passed {
             .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
     }
 
-    pub fn found<Value>(evidence: Option<Value>) -> Result<ExitCode, Failed> {
-        evidence.map(|_value| ExitCode::SUCCESS).ok_or_else(|| Failed::said(Passed::MISSING))
-    }
-
-    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
-        outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
-    }
-
-    pub fn parsed<Spelled>(values: &Drawn<Spelled>) -> Result<ExitCode, Failed>
-    where
-        Spelled: fmt::Display + FromStr + PartialEq + fmt::Debug + 'static,
-        Spelled::Err: fmt::Display,
-    {
-        Passed::always(values, |value| {
-            let read = value.to_string().parse::<Spelled>().map_err(|unread| unread.to_string());
-            Passed::equal(&read, &Ok(value))
-        })
-    }
-
-    pub fn spelled<Spelled>(texts: &Drawn<Text>) -> Result<ExitCode, Failed>
-    where
-        Spelled: fmt::Display + FromStr,
-        Spelled::Err: fmt::Display,
-    {
-        Passed::always(texts, |text| {
-            let parsed = text.to_string().parse::<Spelled>();
-            let reread = parsed.map(|read| Text::new(read.to_string())).map_err(|unread| unread.to_string());
-            Passed::equal(&reread, &Ok(text))
-        })
-    }
-
-    pub fn read(texts: &Drawn<Text>, reread: impl Fn(&Text) -> Option<Text>) -> Result<ExitCode, Failed> {
-        Passed::always(texts, |text| Passed::equal(&reread(&text), &Some(text)))
-    }
-
     pub fn always<Value: fmt::Debug + 'static>(
         values: &Drawn<Value>,
         holds: impl Fn(Value) -> Result<ExitCode, Failed>,
@@ -279,7 +180,6 @@ impl Passed {
     }
 
     const NONE: &'static str = "no check ran, so nothing passed";
-    const MISSING: &'static str = "the evidence the check looked for was not found";
 }
 
 impl<Value: fmt::Debug + 'static> Drawn<Value> {
@@ -316,20 +216,9 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
         Drawn::of(vec(self.0, sizes))
     }
 
-    #[must_use]
-    pub fn maybe(self) -> Drawn<Option<Value>> {
-        Drawn::of(option::of(self.0))
-    }
-
-    #[must_use]
-    pub fn nested(self, grown: impl Fn(Drawn<Value>) -> Drawn<Value> + 'static) -> Drawn<Value> {
-        let grow = move |inner| grown(Drawn(inner)).0;
-        Drawn::of(self.0.prop_recursive(Drawn::DEEPEST, Drawn::LARGEST, Drawn::WIDEST, grow))
-    }
-
     pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<ExitCode, Failed>) -> Result<ExitCode, Failed> {
         let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
-        Passed::succeeded(trials.runner().run(&self.0, held))
+        trials.runner().run(&self.0, held).map(|()| ExitCode::SUCCESS).map_err(Failed::from)
     }
 }
 
@@ -341,12 +230,6 @@ impl Trials {
             Trials::Fresh => config,
         })
     }
-}
-
-impl Drawn<Text> {
-    const DEEPEST: u32 = 4;
-    const LARGEST: u32 = 48;
-    const WIDEST: u32 = 4;
 }
 
 impl<Value> Clone for Drawn<Value> {

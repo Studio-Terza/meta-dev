@@ -9,7 +9,7 @@ use newtype::Newtype;
 use timer_ports::Timeout;
 
 use crate::failure::Failure;
-use crate::file::File;
+use crate::file::{File, Place};
 use crate::ignored::Ignored;
 use crate::lint::Found;
 use crate::words::Words;
@@ -149,6 +149,13 @@ impl Metadata {
             own.is_some_and(|package| matches!(package.charter(), Charter::Feature | Charter::Plain))
         });
         astray.map(|(package, needed)| self.found(package, format_args!("depends on {}", needed.name))).collect()
+    }
+
+    pub(crate) fn users(&self, package: &Package) -> Place {
+        let edges = self.packages.iter().flat_map(|each| &each.dependencies);
+        let kinds: BTreeSet<Option<&str>> =
+            edges.filter(|needed| needed.name == package.name).map(|needed| needed.kind.as_deref()).collect();
+        if kinds == BTreeSet::from([Some("dev")]) { Place::Tests } else { Place::Shipped }
     }
 
     pub(crate) fn tested(&self) -> Vec<Found> {
