@@ -14,8 +14,8 @@ pub(crate) struct Told {
 
 impl fmt::Display for Told {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(formatter, "{}:", self.headline)?;
-        self.found.iter().map(|found| writeln!(formatter, "{found}")).collect()
+        let found: String = self.found.iter().map(ToString::to_string).collect();
+        write!(formatter, "{}:\n{found}", self.headline)
     }
 }
 

@@ -13,8 +13,8 @@ impl NoTestOnlyApi<'_> {
 
     fn conditional(&mut self, path: &Path, tokens: &impl ToString) {
         let condition = NoTestOnlyApi::CONDITIONS.iter().any(|name| path.is_ident(name));
-        let tested = Some(path).filter(|_| condition && Words::among(tokens, &Words::TESTING).is_some());
-        self.note(tested, "a condition on tests; test through the API every build has");
+        let tested = condition && Words::among(tokens, &Words::TESTING).is_some();
+        self.note(tested.then_some(path),"a condition on tests; test through the API every build has");
     }
 }
 

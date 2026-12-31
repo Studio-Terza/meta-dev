@@ -73,10 +73,11 @@ impl Cache<'_> {
         });
         let wanted = rendered.collect::<Result<BTreeMap<Location, Text>, JsonFailure>>()?;
         let kept = files.entries(&directory).ignoring(Ignored::Uncached).unwrap_or_default();
-        let orphans: Vec<Drift> = kept.into_iter().filter(|path| !wanted.contains_key(path)).map(Drift::Orphan).collect();
-        let stale = wanted.into_iter().filter(|(path, text)| {
-            files.read_text(path).ignoring(Ignored::Uncached).as_ref() != Some(text)
-        });
+        let orphans: Vec<Drift> =
+            kept.into_iter().filter(|path| !wanted.contains_key(path)).map(Drift::Orphan).collect();
+        let stale = wanted
+            .into_iter()
+            .filter(|(path, text)| files.read_text(path).ignoring(Ignored::Uncached).as_ref() != Some(text));
         Ok(stale.map(|(path, text)| Drift::Stale(Filing { path, text })).chain(orphans).collect())
     }
 }

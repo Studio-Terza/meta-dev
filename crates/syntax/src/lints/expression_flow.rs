@@ -65,9 +65,8 @@ impl<'ast> Visit<'ast> for ExpressionFlow<'_> {
 
     fn visit_expr_binary(&mut self, binary: &'ast ExprBinary) {
         let assigning = match binary.op {
-            BinOp::AddAssign(_) | BinOp::SubAssign(_) | BinOp::MulAssign(_) | BinOp::DivAssign(_) => Some(&binary.op),
-            BinOp::RemAssign(_) | BinOp::BitXorAssign(_) | BinOp::BitAndAssign(_) => Some(&binary.op),
-            BinOp::BitOrAssign(_) | BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => Some(&binary.op),
+            BinOp::AddAssign(_) | BinOp::SubAssign(_) | BinOp::MulAssign(_) | BinOp::DivAssign(_)
+            | BinOp::RemAssign(_) | BinOp::BitXorAssign(_) | BinOp::BitAndAssign(_) | BinOp::BitOrAssign(_) | BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => Some(&binary.op),
             _ => None,
         };
         self.assigned(&binary.left, assigning);

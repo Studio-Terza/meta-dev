@@ -51,7 +51,7 @@ impl Frontier for Batches {
             Some(Err(failed)) => Walked::Reached(Err(failed)),
             _ if Wall::now() >= deadline => Walked::Reached(Passed::all(ran)),
             Some(Ok(_)) | None => {
-                let batch = sources.tried(Trials::Fresh, Corpus::judged);
+                let batch = sources.tried(Trials::Fresh, |source| Corpus::judged(&source));
                 Walked::Going(Batches { deadline, sources, ran: Some(batch) })
             }
         }
@@ -61,25 +61,25 @@ impl Frontier for Batches {
 impl Corpus {
     fn sources() -> Drawn<Text> {
         let known = Drawn::chosen(Corpus::files().into_values().collect());
-        let swaps = Drawn::of((Drawn::<usize>::any(), Drawn::<usize>::any())).many(0..SWAPS);
+        let swaps = Drawn::<usize>::any().many(0..SWAPS);
         let bytes = Drawn::<u8>::any().many(0..BYTES);
         Drawn::either(vec![
             bytes.mapped(|raw| Text::new(raw.into_iter().map(char::from).collect::<String>())),
-            Drawn::of((known, swaps)).mapped(|(text, swaps)| Corpus::swapped(&text, &swaps)),
+            Drawn::of((known, swaps)).mapped(|(text, drawn)| Corpus::swapped(&text, &drawn)),
         ])
     }
 
-    fn swapped(text: &Text, swaps: &[(usize, usize)]) -> Text {
+    fn swapped(text: &Text, swaps: &[usize]) -> Text {
         let letters: Vec<char> = text.to_string().chars().collect();
         let words = letters.chunk_by(|left, right| left.is_alphanumeric() == right.is_alphanumeric());
         let pieces: Vec<String> = words.map(String::from_iter).collect();
-        let from: BTreeMap<usize, usize> =
-            swaps.iter().map(|(at, other)| (at % pieces.len(), other % pieces.len())).collect();
+        let pairs = swaps.as_chunks().0.iter();
+        let from: BTreeMap<usize, usize> = pairs.map(|[at, other]| (at % pieces.len(), other % pieces.len())).collect();
         let read = (0..pieces.len()).filter_map(|at| pieces.get(*from.get(&at).unwrap_or(&at)));
         Text::new(read.map(String::as_str).collect::<String>())
     }
 
-    fn judged(source: Text) -> Result<ExitCode, Failed> {
+    fn judged(source: &Text) -> Result<ExitCode, Failed> {
         let metadata = Text::new(WORKSPACE.to_owned()).decoded::<Json, Metadata>()?;
         let sources = BTreeMap::from(PLACES.map(|path| (Location::from(path), source.clone())));
         let judged = || match Judged::of(&metadata, &sources) {

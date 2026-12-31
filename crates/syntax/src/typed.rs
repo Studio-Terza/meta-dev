@@ -7,6 +7,7 @@ use syn::visit::{self, Visit};
 use syn::{Attribute, GenericArgument, Generics, Path, PathArguments, PathSegment, Token, Type};
 
 use crate::ignored::Ignored;
+use crate::words::Words;
 
 #[derive(Debug, Default)]
 pub(crate) struct Typed<'node>(Vec<&'node Type>);
@@ -49,19 +50,19 @@ impl<'node> Typed<'node> {
         })
     }
 
-    pub(crate) fn peeled(ty: &'node Type, wrappers: &[&str]) -> &'node Type {
+    pub(crate) fn peeled(ty: &'node Type) -> &'node Type {
         let layers = iter::successors(Some(ty), |layer| {
-            let wrapper = Typed::last(layer).filter(|last| wrappers.iter().any(|known| last.ident == known))?;
+            let wrapper = Typed::last(layer).filter(|last| last.ident == "Option" || last.ident == "Result")?;
             Typed::arguments(wrapper).next()
         });
         layers.last().unwrap_or(ty)
     }
 
-    pub(crate) fn derived(attributes: &[Attribute], names: &[&str]) -> Option<Path> {
+    pub(crate) fn derived(attributes: &[Attribute], names: &[&str]) -> Option<Words> {
         let derives = attributes.iter().filter(|attribute| attribute.path().is_ident("derive"));
         let listed = derives.filter_map(|derive| {
             derive.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
         });
-        listed.flatten().find(|path| names.iter().any(|name| path.is_ident(name)))
+        listed.flatten().find(|path| names.iter().any(|name| path.is_ident(name))).map(|_named| Words)
     }
 }

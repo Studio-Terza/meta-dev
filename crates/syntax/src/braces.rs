@@ -13,12 +13,10 @@ pub(crate) struct Braces(Vec<Stmt>);
 impl Braces {
     pub(crate) fn walk<'ast>(invocation: &'ast Macro, lint: &mut impl for<'node> Visit<'node>) {
         let tokens = &invocation.tokens;
-        let bodies = if invocation.path.is_ident("macro_rules") {
-            Braces::transcribers(tokens)
-        } else {
-            vec![tokens.clone()]
-        };
-        let _walked = bodies.into_iter().flat_map(|body| Braces::read(body).0).map(|held| lint.visit_stmt(&held)).count();
+        let bodies =
+            if invocation.path.is_ident("macro_rules") { Braces::transcribers(tokens) } else { vec![tokens.clone()] };
+        let _walked =
+            bodies.into_iter().flat_map(|body| Braces::read(body).0).map(|held| lint.visit_stmt(&held)).count();
     }
 
     fn transcribers(rules: &TokenStream) -> Vec<TokenStream> {

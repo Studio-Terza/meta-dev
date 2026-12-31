@@ -17,7 +17,7 @@ impl Found {
 
 impl fmt::Display for Found {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}:{}: {}", self.path.display(), self.line, self.said)
+        writeln!(formatter, "{}:{}: {}", self.path.display(), self.line, self.said)
     }
 }
 

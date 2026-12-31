@@ -12,7 +12,7 @@ lint!(
 
 impl VecOutParams<'_> {
     fn out(taken: &PatType) -> Option<&PatType> {
-        let Type::Reference(reference) = Typed::peeled(&taken.ty, &["Option"]) else { return None };
+        let Type::Reference(reference) = Typed::peeled(&taken.ty) else { return None };
         reference.mutability?;
         Typed::last(&reference.elem).filter(|last| last.ident == "Vec").map(|_| taken)
     }

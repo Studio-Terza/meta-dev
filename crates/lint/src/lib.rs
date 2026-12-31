@@ -62,7 +62,8 @@ impl Lint {
             Ok(judged) => judged.to_string(),
             Err(refusal) => format!("{refusal}\n"),
         };
-        let said: String = [judged].into_iter().chain(homed.iter().map(|home| format!("{home}\n"))).collect();
+        let leaked = homed.iter().flat_map(|home| [home.to_string(), "\n".to_owned()]);
+        let said: String = [judged].into_iter().chain(leaked).collect();
         match (said.as_str(), write!(err, "{said}").ignoring(Ignored::Unwritable)) {
             ("", Some(())) => Verdict::Clean,
             _ => Verdict::Refused,
@@ -80,7 +81,7 @@ impl Lint {
                 Recording::Checked => Some(drift),
                 Recording::Recorded => drift.settled(files),
             })
-            .map(|drift| format!("{drift}\n"))
+            .flat_map(|drift| [drift.to_string(), "\n".to_owned()])
             .collect();
         Ok(Text::new(format!("{judged}{left}")))
     }

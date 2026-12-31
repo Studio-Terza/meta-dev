@@ -10,7 +10,7 @@ use syn::visit::Visit;
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::lint::Found;
-use crate::metadata::{Charter, Metadata, Package};
+use crate::metadata::{Charter, Package};
 
 #[derive(Debug)]
 pub(crate) struct File<'run> {
@@ -28,11 +28,13 @@ pub(crate) enum Place {
 }
 
 impl<'run> File<'run> {
-    pub(crate) fn read(metadata: &'run Metadata, path: &Location, text: &Text) -> Result<File<'run>, Failure> {
-        let shown = metadata.shown(path);
-        let package = metadata.holding(path).ok_or_else(|| Failure::Homeless(shown.clone()))?;
-        let within = package.within(path).unwrap_or_default();
-        let text = text.to_string();
+    pub(crate) fn read(
+        package: &'run Package,
+        within: Location,
+        shown: Location,
+        held: &Text,
+    ) -> Result<File<'run>, Failure> {
+        let text = held.to_string();
         let syntax = syn::parse_file(&text).map_err(|refused| Failure::Parse {
             path: shown.clone(),
             line: Line::from(refused.span().start().line),
@@ -71,9 +73,8 @@ impl<'run> File<'run> {
             *end += usize::try_from(token.len).ignoring(Ignored::BeyondRange)?;
             Some((start, token.kind))
         });
-        let comments = tokens.filter(|(_, kind)| {
-            matches!(kind, TokenKind::LineComment { .. } | TokenKind::BlockComment { .. })
-        });
+        let comments =
+            tokens.filter(|(_, kind)| matches!(kind, TokenKind::LineComment { .. } | TokenKind::BlockComment { .. }));
         let starts = comments.filter_map(|(start, _)| self.text.get(..start));
         starts.map(|before| Found::at(&self.shown, Line::after(before), "a comment")).collect()
     }

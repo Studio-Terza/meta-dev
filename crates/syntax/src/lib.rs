@@ -23,7 +23,7 @@ pub struct Judged(Vec<Told>);
 
 impl Judged {
     pub fn of(metadata: &Metadata, sources: &BTreeMap<Location, Text>) -> Result<Judged, Failure> {
-        let read = sources.iter().map(|(path, text)| File::read(metadata, path, text));
+        let read = sources.iter().map(|(path, text)| metadata.file(path, text));
         let files = read.collect::<Result<Vec<File<'_>>, Failure>>()?;
         Ok(Judged(Told::all(metadata, &files)))
     }
@@ -31,6 +31,6 @@ impl Judged {
 
 impl fmt::Display for Judged {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.iter().map(|told| told.fmt(formatter)).collect()
+        formatter.write_str(&self.0.iter().map(ToString::to_string).collect::<String>())
     }
 }

@@ -20,7 +20,7 @@ impl BareOutcomes<'_> {
 
     fn returning(signature: &Signature) -> Option<&Ident> {
         let ReturnType::Type(_, output) = &signature.output else { return None };
-        let bare = match Typed::peeled(output, &["Option", "Result"]) {
+        let bare = match Typed::peeled(output) {
             Type::Path(path) => path.path.is_ident("bool"),
             Type::Tuple(tuple) => tuple.elems.is_empty(),
             _ => false,

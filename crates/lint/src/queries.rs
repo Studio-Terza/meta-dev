@@ -43,7 +43,7 @@ impl FromStr for Statements {
 
 impl Queries {
     pub(crate) fn asked(sources: &BTreeMap<Location, Text>) -> Queries {
-        Queries(sources.values().flat_map(|text| text.parsed::<Statements>()).flat_map(|asked| asked.0).collect())
+        Queries(sources.values().flat_map(Text::parsed::<Statements>).flat_map(|asked| asked.0).collect())
     }
 
     pub(crate) fn compared(&self, cache: &Cache<'_>, files: &impl Files) -> Vec<Drift> {
