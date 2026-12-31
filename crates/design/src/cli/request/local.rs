@@ -1,19 +1,15 @@
 use std::collections::BTreeSet;
 
+use design_ports::Agent;
 use file_ports::{Location, Naming, Root, Text};
-use gh_ports::{
-    BodyEdit, BranchUpdate, CheckedOutPull, ChecksList, ClosedPulls, CommitSha, Compare, Diff, MainHead,
-    MutantsDispatch, OpenPulls, PullBody, PullDiff, PullFiles, PullList, PullMerge, PullNumber, RecentRuns, Repository,
-    RunCancel, RunId,
-};
-use git_ports::{Blame, Branch, BranchDelete, Checkout, Fetch, Log, WorktreeAdd, WorktreeList, WorktreeRemove};
+use gh_ports::{PullList, RecentRuns, Repository};
 use invariants::Ignoring;
 use json_ports::Decode;
 use machine::{Answerer, Exhausted, Read, Refusal, Request};
 use timer_ports::Wall;
 use toml_ports::Toml;
 
-use super::command::{Filing, Seizing};
+use super::command::Seizing;
 use super::ignored::Ignored;
 use super::typed::Typed;
 
@@ -68,11 +64,7 @@ impl Local {
 
     pub fn origin(&self) -> Option<Origin> {
         let repository = self.configured.repository.clone()?;
-        self.configured.checkout.as_ref().map(|checkout| Origin::new(self.home.joined(checkout), repository))
-    }
-
-    pub fn filing(&self, checkout: &Location) -> Filing {
-        Filing::new(self.seizing(), self.home.relative(checkout))
+        self.configured.checkout.as_ref().map(|checkout| Origin { checkout: self.home.joined(checkout), repository })
     }
 
     pub fn typed(&self, file: &Location) -> Option<Typed> {
@@ -90,14 +82,6 @@ impl Local {
         self.queue().map(Seizing::new)
     }
 
-    pub fn reading(&self) -> Option<Read> {
-        self.queue().map(Read::new)
-    }
-
-    pub fn specced(&self) -> Option<&Local> {
-        self.configured.specs.as_ref().map(|_specs| self)
-    }
-
     pub fn reads(&self, specs: &BTreeSet<Location>) -> Vec<Read> {
         let folder = self.configured.specs.as_ref().map(|configured| self.home.below(configured));
         folder.map_or_default(|at| specs.iter().map(|spec| Read::new(at.joined(spec))).collect())
@@ -109,25 +93,8 @@ impl Local {
 }
 
 impl Origin {
-    #[must_use]
-    pub fn new(checkout: Location, repository: Repository) -> Origin {
-        Origin { checkout, repository }
-    }
-
-    pub fn filing(&self, local: &Local) -> Filing {
-        local.filing(&self.checkout)
-    }
-
-    pub fn main(&self) -> MainHead {
-        MainHead::new(self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn open<Listed: Decode>(&self) -> OpenPulls<Listed> {
-        OpenPulls::new(self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn closed<Listed: Decode>(&self) -> ClosedPulls<Listed> {
-        ClosedPulls::new(self.repository.clone(), self.checkout.clone())
+    pub fn agents(&self, workspace: &Location, path: &Location) -> [Agent; 2] {
+        [Agent::installing(&self.repository, path.clone()), Agent::clearing(workspace, &self.checkout, path.clone())]
     }
 
     pub fn listed<Listed: Decode>(&self) -> PullList<Listed> {
@@ -136,77 +103,5 @@ impl Origin {
 
     pub fn recent<Listed: Decode>(&self) -> RecentRuns<Listed> {
         RecentRuns::new(self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn files<Viewed: Decode>(&self, pull: PullNumber) -> PullFiles<Viewed> {
-        PullFiles::new(pull, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn checks(&self, pull: PullNumber) -> ChecksList {
-        ChecksList::new(pull, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn diff(&self, pull: PullNumber) -> PullDiff {
-        PullDiff::new(pull, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn updating(&self, pull: PullNumber) -> BranchUpdate {
-        BranchUpdate::new(pull, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn cancelling(&self, run: RunId) -> RunCancel {
-        RunCancel::new(run, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn merging(&self, pull: PullNumber, head: CommitSha) -> PullMerge {
-        PullMerge::new(pull, head, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn dispatching(&self, branch: Branch, pull: PullNumber) -> MutantsDispatch {
-        MutantsDispatch::new(branch, pull, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn behind(&self, head: CommitSha) -> Compare {
-        Compare::Behind { head, repository: self.repository.clone(), directory: self.checkout.clone() }
-    }
-
-    pub fn ahead(&self, head: CommitSha) -> Compare {
-        Compare::Ahead { head, repository: self.repository.clone(), directory: self.checkout.clone() }
-    }
-
-    pub fn checked_out<Viewed: Decode>(&self, branch: Branch) -> CheckedOutPull<Viewed> {
-        CheckedOutPull::new(branch, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn editing(&self, pull: PullNumber, body: PullBody) -> BodyEdit {
-        BodyEdit::new(pull, body, self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn fetch(&self) -> Fetch {
-        Fetch::new(self.checkout.clone())
-    }
-
-    pub fn worktrees(&self) -> WorktreeList {
-        WorktreeList::new(self.checkout.clone())
-    }
-
-    pub fn adding(&self, checkout: Location) -> WorktreeAdd {
-        WorktreeAdd::new(checkout, self.checkout.clone())
-    }
-
-    pub fn removing(&self, checkout: Location) -> WorktreeRemove {
-        WorktreeRemove::Forced { checkout, directory: self.checkout.clone() }
-    }
-
-    pub fn deleting(&self, checkout: &Checkout) -> BranchDelete {
-        checkout.deletion(self.checkout.clone())
-    }
-
-    pub fn log(&self, commit: CommitSha) -> Log {
-        Log::new(commit, self.checkout.clone())
-    }
-
-    pub fn blames(&self, diff: Diff, base: CommitSha) -> Vec<Blame> {
-        diff.blames(base, &self.checkout).collect()
     }
 }

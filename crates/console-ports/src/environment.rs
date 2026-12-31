@@ -3,7 +3,6 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 
 use file_ports::Location;
-use grammar::shell::{Assigned, Assignments};
 use newtype::Newtype;
 
 use crate::Heard;
@@ -37,13 +36,6 @@ impl Variables {
     #[must_use]
     pub fn located(&self, known: Known) -> Option<Location> {
         self.named.get(OsStr::new(&known.to_string())).map(Location::new)
-    }
-}
-
-impl From<&Variables> for Assignments {
-    fn from(variables: &Variables) -> Assignments {
-        let spelled = variables.named.iter().filter_map(|(name, value)| name.to_str().zip(value.to_str()));
-        spelled.map(|(name, value)| Assigned::new(name.to_owned(), value.to_owned())).collect()
     }
 }
 

@@ -16,7 +16,7 @@ pub use asked::{
 };
 pub use crew::{Crew, Unstored};
 pub use file_of::{FileOf, Unparsed};
-pub use keyed::{Absent, Edge, Enters, Keyed, Patch};
+pub use keyed::{Edge, Enters, Keyed};
 pub use recorded::{Answered, Recordings};
 pub use state::{Answerer, Boxed, Driven, Ended, Exhausted, Played, State, Step, Tape};
 pub use statement::{Commit, Statement};

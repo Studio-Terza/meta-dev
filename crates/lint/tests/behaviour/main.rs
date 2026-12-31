@@ -66,7 +66,7 @@ struct Design;
 fn the_design_binary_wires_the_real_ports_reads_its_event_from_standard_input_and_lints() -> Result<ExitCode, Failed> {
     let manifest = Spot(PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     let home = Spot(manifest.0.join("tests/.home"));
-    let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"sed -i x y"},"tool_name":"Bash"}"#;
+    let edit = r#"{"cwd":"work","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm $x"},"tool_name":"Bash"}"#;
     let words = |said: &[&str]| said.iter().map(|word| Text((*word).to_owned())).collect::<Vec<Text>>();
     let ran = words(&["--workspace", WORKSPACE, "hook", "pre-tool-use"]);
     let [fed_edit, fed_garbage] =

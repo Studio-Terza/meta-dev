@@ -1,23 +1,18 @@
 use claude_ports::{Opened, Session};
 use console_ports::{Known, Variables};
-use design_ports::{Agent, AgentLoad, AgentUnload};
-use file_ports::{Location, Naming, Root, Text};
-use grammar::shell::{self, Assignments, Target};
+use design_ports::Agent;
+use file_ports::{Location, Naming, Root};
 use id_ports::UserId;
 use machine::{List, Refusal, Stat};
-use pipeline::{Stepping, Walk};
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug, SessionId};
 
-use super::command::{Config, Harness, Ledger, Outputs, Site, Spent, Watcher};
-use super::local::{Local, Locals};
+use super::command::{Config, Harness, Ledger, Outputs, Spent, Watcher};
+use super::local::{Local, Locals, Origin};
 use super::queue::Queue;
 use super::spec::Spec;
 use super::typed::Typed;
 use crate::cli::failure::Failure;
-
-#[derive(Debug)]
-struct Joining(Location);
 
 #[derive(Debug)]
 pub struct Ground {
@@ -36,12 +31,6 @@ pub enum Transcripts {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Homed {
-    Memory,
-    Agent,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kept {
     Store,
     Agents,
@@ -49,7 +38,6 @@ pub enum Kept {
     Settings,
     Tree,
     Sapling,
-    Reconcile,
     Record,
 }
 
@@ -60,7 +48,6 @@ impl Ground {
     const LOCAL: &'static str = "local.toml";
     const TREE: &'static str = "rulings.json";
     const SAPLING: &'static str = "agents/recall-rulings.json";
-    const RECONCILE: &'static str = "reconcile.lock";
     const CRATE: &'static str = "crates/design";
     const RECORD: &'static str = "recall.toml";
     const CLAUDE: &'static str = ".claude";
@@ -69,8 +56,7 @@ impl Ground {
     const TRANSCRIPT: &'static str = "jsonl";
     const SUBAGENTS: &'static str = "subagents";
     const MEMORY: &'static str = "memory";
-    const AGENTS_FOLDER: &'static str = "Library/LaunchAgents";
-    const LISTED: &'static str = "plist";
+    const LAUNCHED: &'static str = "Library/LaunchAgents";
 
     pub fn new(
         variables: Variables,
@@ -108,17 +94,13 @@ impl Ground {
         self.config.ledger(spent, specs)
     }
 
-    pub fn agent(&self) -> Result<Text, Failure> {
+    pub fn agents(&self, origin: &Origin) -> Result<[Agent; 2], Failure> {
         let path = self.variables.located(Known::Path).ok_or(Failure::Pathless)?;
-        Agent::reconciling(Location::from(&self.workspace), path).listed().map_err(Failure::Unlisted)
+        Ok(origin.agents(&Location::from(&self.workspace), &path))
     }
 
-    pub fn unload(&self) -> AgentUnload {
-        AgentUnload::new(self.homed(Homed::Agent), Location::from(&self.workspace))
-    }
-
-    pub fn load(&self) -> AgentLoad {
-        AgentLoad::new(self.homed(Homed::Agent), Location::from(&self.workspace))
+    pub fn launched(&self) -> Location {
+        self.home.joined(&Location::from(Ground::LAUNCHED))
     }
 
     pub fn typed(&self, given: &Location, local: &Local) -> Option<Typed> {
@@ -132,10 +114,6 @@ impl Ground {
 
     pub fn stats(&self, queue: &Queue) -> Vec<Stat> {
         queue.stats(&self.home)
-    }
-
-    pub fn site(&self) -> Site {
-        Site::new(self.workspace.below(&Kept::Agents.within()), self.workspace.clone())
     }
 
     pub fn user(&self) -> UserId {
@@ -170,14 +148,8 @@ impl Ground {
         self.transcripts.joined(&Location::from(format!("{session}.{}", Ground::TRANSCRIPT)))
     }
 
-    pub fn homed(&self, homed: Homed) -> Location {
-        match homed {
-            Homed::Memory => self.transcripts.joined(&Location::from(Ground::MEMORY)),
-            Homed::Agent => {
-                let file = format!("{}.{}", Agent::LABEL, Ground::LISTED);
-                self.home.joined(&Location::from(Ground::AGENTS_FOLDER).join(file))
-            }
-        }
+    pub fn memory(&self) -> Location {
+        self.transcripts.joined(&Location::from(Ground::MEMORY))
     }
 
     pub fn kept(&self, kept: Kept) -> Location {
@@ -192,31 +164,8 @@ impl Ground {
         self.home.relative(place)
     }
 
-    fn expanded(&self, target: &Target) -> Option<Location> {
-        target.resolved(&Assignments::from(&self.variables))
-    }
-
-    pub fn directed(&self, cwd: &Location, directory: &shell::Directory) -> Option<Location> {
-        match directory {
-            shell::Directory::Started => Some(cwd.clone()),
-            shell::Directory::Changed(steps) => {
-                let expanded: Option<Vec<Location>> = steps.iter().map(|step| self.expanded(step)).collect();
-                expanded.map(|parts| Walk::stepped(Joining(cwd.clone()), parts).0)
-            }
-            shell::Directory::Unknown => None,
-        }
-    }
-
     fn projects() -> Location {
         Location::from(Ground::CLAUDE).join(Ground::PROJECTS)
-    }
-}
-
-impl Stepping for Joining {
-    type Item = Location;
-
-    fn stepped(self, step: Location) -> Joining {
-        Joining(self.0.join(step))
     }
 }
 
@@ -229,7 +178,6 @@ impl Kept {
             Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
             Kept::Tree => (Ground::META, Ground::TREE),
             Kept::Sapling => (Ground::META, Ground::SAPLING),
-            Kept::Reconcile => (Ground::META, Ground::RECONCILE),
             Kept::Record => (Ground::CRATE, Ground::RECORD),
         };
         Location::from(folder).join(name)

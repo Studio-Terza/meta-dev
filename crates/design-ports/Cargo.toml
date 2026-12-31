@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-programs = ["design", "launchctl"]
+programs = ["launchctl"]
 crates = ["plist"]
 
 [lib]
@@ -16,18 +16,17 @@ bench = false
 
 [dependencies]
 dispatch-ports = { path = "../dispatch-ports" }
-json-derive = { path = "../json-derive" }
-json-ports = { path = "../json-ports" }
 file-ports = { path = "../file-ports" }
-gh-ports = { path = "../gh-ports" }
-grammar = { path = "../grammar" }
+git-ports = { path = "../git-ports" }
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
-newtype = { path = "../newtype" }
 plist = { version = "1.10.1", default-features = false, features = ["serde"] }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
+
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
 
 [lints]
 workspace = true

@@ -15,7 +15,7 @@ use super::request::Unread;
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | reconcile [--dry-run] | version) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ingest [--dry-run] | ledger [--day <YYYY-MM-DD>] | recall [--check] | tree [--measured] | memory | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the config design was built with does not read as its typed TOML: {0}")]
@@ -60,24 +60,16 @@ pub enum Failure {
     Unsettled(#[source] JsonFailure),
     #[error("cannot read or write the workspace settings: {0}")]
     Unsaved(#[source] Refusal),
-    #[error("the environment does not name \"PATH\", so the launch agent could not find design")]
+    #[error("the environment does not name \"PATH\", so the launch agents could not find their programs")]
     Pathless,
-    #[error("cannot render the launch agent: {0}")]
+    #[error("cannot render a launch agent: {0}")]
     Unlisted(#[source] Unlisted),
-    #[error("launchctl did not load the launch agent")]
+    #[error("launchctl did not load every launch agent")]
     Unlaunched,
     #[error(transparent)]
     Unanswered(#[from] Exhausted),
-    #[error("cannot reconcile: the workspace local.toml names no checkout and the repository it pushes to")]
+    #[error("the workspace local.toml names no checkout and repository for the launch agents")]
     Uncheckedout,
-    #[error("cannot reconcile: the open pull requests or the recent runs cannot be read")]
-    Unobserved,
-    #[error("cannot reconcile: the reconcile lock cannot be taken: {0}")]
-    Unlockable(#[source] Refusal),
-    #[error("reconcile planned actions that it could not carry out")]
-    Unemitted,
-    #[error("this design was not built by an install, so it names no head")]
-    Unversioned,
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
     #[error(

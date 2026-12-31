@@ -12,7 +12,7 @@ use port_derive::Real;
 use timer_ports::{Deadline, Elapsed, Timeout, Wall};
 
 use crate::ignored::Ignored;
-use crate::started::Pid;
+use crate::pid::Pid;
 use crate::{Call, Complained, DispatchFailure, Fan, Printed, Ran};
 
 #[derive(Real, Clone, Copy, Debug, Default)]
@@ -27,12 +27,6 @@ pub(crate) struct Running {
     complaining: Option<JoinHandle<io::Result<Printed>>>,
 }
 
-#[derive(Debug)]
-pub(crate) enum Launched {
-    Running(Running),
-    Detached(Pid),
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Waited {
     Exited(ExitStatus),
@@ -44,25 +38,8 @@ impl SystemShell {
     const SIGNAL: [&'static str; 2] = ["-KILL", "--"];
     const SLICE: u32 = 60;
 
-    pub(crate) fn launched(call: &Call) -> Result<Launched, DispatchFailure> {
-        match call.streams() {
-            Some(streams) => SystemShell::started(call, streams).map(Launched::Running),
-            None => SystemShell::detached(call).map(Launched::Detached),
-        }
-    }
-
-    fn detached(call: &Call) -> Result<Pid, DispatchFailure> {
-        let child = call
-            .command()
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(DispatchFailure::Spawn)?;
-        Pid::try_from(&child)
-    }
-
-    fn started(call: &Call, [stdout, stderr]: [Stdio; 2]) -> Result<Running, DispatchFailure> {
+    pub(crate) fn started(call: &Call) -> Result<Running, DispatchFailure> {
+        let [stdout, stderr] = call.streams();
         let mut child =
             call.command().stdin(call.input()).stdout(stdout).stderr(stderr).spawn().map_err(DispatchFailure::Spawn)?;
         child.stdin.take().map_or_default(|stdin| call.feed(stdin));
@@ -82,15 +59,8 @@ impl SystemShell {
         })
     }
 
-    fn awaited(launched: Vec<Result<Launched, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
-        launched.into_iter().map(|started| started.and_then(SystemShell::finished)).collect()
-    }
-
-    fn finished(launched: Launched) -> Result<Ran, DispatchFailure> {
-        match launched {
-            Launched::Running(running) => SystemShell::exited(running),
-            Launched::Detached(pid) => Ok(Ran::Succeeded(Printed::new(pid.to_string()))),
-        }
+    fn awaited(fan: Vec<Result<Running, DispatchFailure>>) -> Vec<Result<Ran, DispatchFailure>> {
+        fan.into_iter().map(|started| started.and_then(SystemShell::exited)).collect()
     }
 
     fn exited(mut running: Running) -> Result<Ran, DispatchFailure> {
@@ -156,12 +126,12 @@ impl Drop for Running {
 
 impl Serve<Call> for SystemShell {
     fn served(&self, _pass: Pass<'_, Call>, call: Call) -> Result<Ran, DispatchFailure> {
-        SystemShell::launched(&call).and_then(SystemShell::finished)
+        SystemShell::started(&call).and_then(SystemShell::exited)
     }
 }
 
 impl Serve<Fan> for SystemShell {
     fn served(&self, _pass: Pass<'_, Fan>, fan: Fan) -> Vec<Result<Ran, DispatchFailure>> {
-        SystemShell::awaited(fan.launched())
+        SystemShell::awaited(fan.started())
     }
 }

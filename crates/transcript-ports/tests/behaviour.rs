@@ -6,7 +6,7 @@ use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
-use grammar::shell::{Act, Directory, Reach};
+use grammar::shell::{Act, Directory};
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
 use newtype::Newtype;
@@ -133,10 +133,10 @@ fn a_command_is_read_for_what_it_runs_where_it_ends_and_how_it_opens() -> Result
     let empty = "".parse::<Body>()?;
     let text = said.to_string();
     Passed::all([
-        Passed::equal(&said.acts(Reach::Compound), &Act::read(&text, Reach::Compound)),
-        Passed::equal(&said.acts(Reach::Compound).is_ok_and(|acts| acts.is_empty()), &false),
-        Passed::equal(&said.directory(Reach::Compound), &Directory::after(&text, Reach::Compound)),
-        Passed::equal(&said.directory(Reach::Compound).is_ok_and(|ended| ended != Directory::Started), &true),
+        Passed::equal(&said.acts(), &Act::read(&text)),
+        Passed::equal(&said.acts().is_ok_and(|acts| acts.is_empty()), &false),
+        Passed::equal(&said.directory(), &Directory::after(&text)),
+        Passed::equal(&said.directory().is_ok_and(|ended| ended != Directory::Started), &true),
         Passed::equal(&said.opening(), &Some(Text::new(String::from("cd /w")))),
         Passed::equal(&empty.opening(), &None),
         Passed::equal(&Location::from(&"/w/a.rs".parse::<Body>()?), &Location::from("/w/a.rs")),

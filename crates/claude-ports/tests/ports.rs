@@ -1,5 +1,4 @@
 use claude_ports::{Listed, Opened, Session};
-use dispatch_ports::Started;
 use file_ports::Location;
 use json_ports::Listing;
 use machine::Called;
@@ -55,11 +54,4 @@ fn a_session_opens_afresh_or_resumes_under_the_id_it_is_given() {
     let words = |said: [&str; 3]| Some(said.map(String::from).to_vec());
     assert_eq!(opening(Opened::fresh), words(["-p", "--session-id", "s1"]));
     assert_eq!(opening(Opened::resumed), words(["-p", "--resume", "s1"]));
-}
-
-#[test]
-fn a_process_id_reads_back_from_the_line_a_started_process_printed() {
-    let read = |printed: &str| printed.parse::<Started>().map(|started| started.to_string()).map_err(|_unread| ());
-    assert_eq!(read("11"), Ok(String::from("11")));
-    assert_eq!(read("0"), Err(()));
 }

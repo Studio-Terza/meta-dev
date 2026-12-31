@@ -1,15 +1,13 @@
 use file_ports::Location;
 use invariants::Ignoring;
-use machine::{
-    Answerer, Commit, Driven, Edge, Exhausted, Lock, Patch, Read, Refusal, Request, State, Unlock, Write, Written,
-};
-use machine_derive::{Asking, Next};
+use machine::{Answerer, Commit, Driven, Edge, Exhausted, Lock, Read, Refusal, Request, State, Unlock, Write, Written};
+use machine_derive::Asking;
 use timer_ports::Wall;
 use toml_ports::Toml;
 
 use crate::cli::failure::Failure;
+use crate::cli::request::Queue;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Churned, Queue, QueuePatch, Raising};
 
 #[derive(Debug, Default)]
 pub struct Emitted {
@@ -21,7 +19,7 @@ pub struct Emitted {
 struct Rewrite {
     write: Option<Write>,
     unlock: Option<Unlock>,
-    patched: Result<Written, Failure>,
+    written: Result<Written, Failure>,
 }
 
 #[derive(Debug)]
@@ -37,18 +35,6 @@ pub struct Seizing(Location);
 pub enum Seized {
     Read(Locked, Queue),
     Unread(Locked, Failure),
-}
-
-#[derive(Debug)]
-pub struct Patched {
-    seizing: Seizing,
-    patch: QueuePatch,
-}
-
-#[derive(Clone, Debug)]
-pub struct Filing {
-    queue: Option<Seizing>,
-    from: Location,
 }
 
 impl Seizing {
@@ -80,48 +66,18 @@ impl Request for Seizing {
     }
 }
 
-#[derive(Next, Debug)]
-pub enum Applying<K: Edge<Result<Written, Failure>>>
-where
-    K::Next: Driven,
-{
-    Rereading(Rereading<K>),
-    Rewriting(Rewriting<K>),
-}
-
-impl Filing {
-    pub fn new(queue: Option<Seizing>, from: Location) -> Filing {
-        Filing { queue, from }
-    }
-
-    pub fn queued(&self) -> Option<&Filing> {
-        self.queue.as_ref().map(|_file| self)
-    }
-
-    pub fn raised(&self, queue: &Queue, raised: Vec<Raising>, churned: &[Churned]) -> Option<Patched> {
-        let patch = queue.raising(raised, churned, &self.from);
-        self.queue.clone().map(|seizing| Patched { seizing, patch })
-    }
-}
-
 impl Locked {
     pub fn rewritten(self, before: &Queue, after: &Queue) -> Emitted {
-        let written = (after != before).then(|| Toml::written(after)).transpose();
-        match written {
-            Ok(text) => {
-                let write = text.map(|toml| Write::new(self.file.clone(), toml));
-                Emitted::from(Rewrite { write, unlock: self.unlock, patched: Ok(Written) })
-            }
-            Err(failure) => self.failed(Failure::Unwritten(failure)),
-        }
+        let text = (after != before).then(|| Toml::written(after)).transpose();
+        let (write, written) = match text {
+            Ok(toml) => (toml.map(|queued| Write::new(self.file, queued)), Ok(Written)),
+            Err(failure) => (None, Err(Failure::Unwritten(failure))),
+        };
+        Emitted::from(Rewrite { write, unlock: self.unlock, written })
     }
 
     pub fn released(self) -> Emitted {
-        Emitted::from(Rewrite { write: None, unlock: self.unlock, patched: Ok(Written) })
-    }
-
-    fn failed(self, failure: Failure) -> Emitted {
-        Emitted::from(Rewrite { write: None, unlock: self.unlock, patched: Err(failure) })
+        Emitted::from(Rewrite { write: None, unlock: self.unlock, written: Ok(Written) })
     }
 }
 
@@ -129,17 +85,6 @@ impl From<Rewrite> for Emitted {
     fn from(rewrite: Rewrite) -> Emitted {
         Emitted { rewrite: Some(rewrite), commits: Vec::new() }
     }
-}
-
-#[derive(Asking, Debug)]
-pub struct Rereading<K: Edge<Result<Written, Failure>>>
-where
-    K::Next: Driven,
-{
-    #[asks]
-    seizing: Seizing,
-    patch: QueuePatch,
-    then: K,
 }
 
 #[derive(Asking, Debug)]
@@ -153,7 +98,7 @@ where
     unlock: Option<Unlock>,
     #[asks]
     commits: Vec<Commit>,
-    patched: Result<Written, Failure>,
+    written: Result<Written, Failure>,
     then: K,
 }
 
@@ -161,22 +106,6 @@ impl Emitted {
     pub fn committed(self, commits: Vec<Commit>) -> Emitted {
         let filled = commits.into_iter().filter(|commit| commit.counted() != store_ports::Written::default());
         Emitted { commits: filled.collect(), ..self }
-    }
-}
-
-impl<K: Edge<Result<Written, Failure>>> Edge<K> for Patched
-where
-    K::Next: Driven,
-{
-    type Next = Applying<K>;
-
-    fn take(self, then: K) -> Applying<K> {
-        let Patched { seizing, patch } = self;
-        if patch == QueuePatch::default() {
-            Applying::Rewriting(Emitted::default().take(then))
-        } else {
-            Applying::Rereading(Rereading { seizing, patch, then })
-        }
     }
 }
 
@@ -189,25 +118,9 @@ where
     fn take(self, then: K) -> Rewriting<K> {
         let Emitted { rewrite, commits } = self;
         match rewrite {
-            Some(Rewrite { write, unlock, patched }) => Rewriting { write, unlock, commits, patched, then },
-            None => Rewriting { write: None, unlock: None, commits, patched: Ok(Written), then },
+            Some(Rewrite { write, unlock, written }) => Rewriting { write, unlock, commits, written, then },
+            None => Rewriting { write: None, unlock: None, commits, written: Ok(Written), then },
         }
-    }
-}
-
-impl<K: Edge<Result<Written, Failure>>> State for Rereading<K>
-where
-    K::Next: Driven,
-{
-    type Next = Rewriting<K>;
-
-    fn next(self, seized: Self::Answer) -> Rewriting<K> {
-        let Rereading { patch, then, .. } = self;
-        let emitted = match seized {
-            Seized::Read(held, before) => held.rewritten(&before, &before.clone().acted(patch)),
-            Seized::Unread(held, failure) => held.failed(failure),
-        };
-        emitted.take(then)
     }
 }
 
@@ -218,9 +131,9 @@ where
     type Next = K::Next;
 
     fn next(self, RewritingAsks { write: wrote, unlock: unlocked, commits: committed }: Self::Answer) -> K::Next {
-        let Rewriting { patched, then, .. } = self;
+        let Rewriting { written, then, .. } = self;
         let released = wrote.into_iter().chain(unlocked).collect::<Result<Vec<Written>, Refusal>>();
         let _stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>().ignoring(Ignored::Unremembered);
-        then.take(patched.and(released.map(|_released| Written).map_err(Failure::Unqueued)))
+        then.take(written.and(released.map(|_released| Written).map_err(Failure::Unqueued)))
     }
 }

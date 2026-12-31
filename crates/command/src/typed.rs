@@ -28,6 +28,6 @@ impl TryFrom<Typed> for Commands {
     type Error = Unreadable;
 
     fn try_from(typed: Typed) -> Result<Commands, Unreadable> {
-        typed.input.command.commands().map(|commands| commands.into_iter().collect())
+        typed.input.command.commands().map(Commands::from)
     }
 }

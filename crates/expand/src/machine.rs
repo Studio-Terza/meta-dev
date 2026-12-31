@@ -84,22 +84,6 @@ impl Expansion for Keyed {
                     fn placed(self, key: #key, state: #state) -> #name {
                         #name { #field: self.#field.into_iter().chain([(key, state)]).collect(), ..self }
                     }
-
-                    fn moved<Input>(self, key: #key, input: Input) -> #name
-                    where
-                        #state: ::machine::Edge<Input>,
-                        #name: ::machine::Keyed<<#state as ::machine::Edge<Input>>::Next, #key>,
-                    {
-                        let mut #field = self.#field;
-                        let held = #field.remove(&key);
-                        let rest = #name { #field, ..self };
-                        match held {
-                            ::core::option::Option::Some(state) => {
-                                ::machine::Keyed::placed(rest, key, ::machine::Edge::take(state, input))
-                            }
-                            ::core::option::Option::None => rest,
-                        }
-                    }
                 }
             }
         });

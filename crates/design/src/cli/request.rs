@@ -1,5 +1,3 @@
-mod bars;
-mod churn;
 mod cited;
 mod command;
 mod findings;
@@ -17,22 +15,17 @@ use file_ports::Location;
 use logos::Logos;
 use machine::{Answerer, Tape};
 
-use super::built::Built;
 use super::failure::Failure;
 use super::uttered::Uttered;
-pub(crate) use bars::{Barred, Judgment, Viewed};
-pub(crate) use churn::{Diffed, Measuring, Traced};
 pub use command::Unread;
 use command::{Command, Config};
 pub(crate) use findings::Findings;
-pub use ground::{Ground, Homed, Kept, Transcripts};
+pub use ground::{Ground, Kept, Transcripts};
 pub use local::{Local, Locals, Origin};
-pub(crate) use queue::{
-    Cause, Churned, Detail, InstallStep, Listed, MessageRef, Named, Queue, QueuePatch, Raising, Scheduled,
-};
+pub(crate) use queue::{Detail, Listed, MessageRef, Named, Queue, Scheduled};
 pub(crate) use spec::Spec;
 pub use typed::Typed;
-pub use words::{Encoded, ShellLine};
+pub use words::Encoded;
 
 #[derive(Debug)]
 pub struct Request {
@@ -76,10 +69,9 @@ impl Request {
         &self,
         heard: Option<&Heard>,
         ground: &Ground,
-        built: Built,
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
-        self.command.clone().written(heard, ground, built, tape)
+        self.command.clone().written(heard, ground, tape)
     }
 }
 

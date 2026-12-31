@@ -1,7 +1,24 @@
 name: ci
 
+# Mutants start once every other job of the same run is green (linear D3). A plan that selects no
+# mutant plans no shard, and the head passes on the plan alone. Every job that main requires fails
+# at once on a rerun, so a red one is answered by a new commit.
+#
+# A crate's own tests kill its own mutants, so a mutant builds and tests its own crate and no other
+# (architecture D10): a mutant only a dependent's test kills is a survivor of its own crate, and that
+# crate gains the test. A plan is incremental (ci-followups D15): it tests the mutants whose code
+# changed since the pull request's last head that passed mutants, those of a crate whose own tests
+# changed, and those in a crate whose resolved dependency closure moved since that head, and carries
+# the rest forward as killed. The whole workspace is swept on main weekly by kill-matrix, fix-forward
+# (architecture D9). A shard tests one mutant at a time, because a cargo build already fills the
+# runner's cores.
+
 on:
   pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 env:
   CARGO_INCREMENTAL: "0"
@@ -22,6 +39,8 @@ jobs:
     env:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
     steps:
+      - name: the first attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
@@ -62,6 +81,8 @@ jobs:
     env:
       TIMER: ${{ github.workspace }}/../timer/debug/ci
     steps:
+      - name: the first attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
@@ -122,6 +143,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      - name: the first attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@v4
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
@@ -135,3 +158,105 @@ jobs:
       - name: no method gives back a part its type holds
         run: target/debug/graph target/doc-json/doc > /dev/null
       - run: target/debug/design recall --check
+
+  mutants-plan:
+    needs: [clippy, test, lint]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    env:
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/toolchain
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: the last head of this pull request that passed mutants, else where it left main
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          BASE=$(git merge-base origin/main HEAD)
+          for SHA in $(gh api "repos/$REPOSITORY/pulls/$PULL/commits" --paginate -q '.[].sha' | tac | tail -n +2); do
+            PASSED=$(gh api "repos/$REPOSITORY/commits/$SHA/check-runs?check_name=mutants" -q '[.check_runs[] | select(.conclusion == "success")] | length')
+            if [ "$PASSED" != 0 ]; then BASE=$SHA; break; fi
+          done
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+      - name: plan
+        id: plan
+        env:
+          BASE: ${{ steps.base.outputs.base }}
+        run: |
+          PLAN=$RUNNER_TEMP/plan
+          mkdir -p "$PLAN"
+          git diff "$BASE" HEAD > "$PLAN/changed.diff"
+          git diff --numstat --no-renames "$BASE" HEAD > "$PLAN/changed"
+          cargo mutants --list --json > "$PLAN/workspace.json"
+          cargo mutants --list --json --in-diff "$PLAN/changed.diff" > "$PLAN/diff.json"
+          cargo metadata --locked --format-version 1 > "$PLAN/head.json"
+          mkdir -p "$PLAN/base" && git archive "$BASE" | tar -x -C "$PLAN/base"
+          cargo metadata --locked --format-version 1 --manifest-path "$PLAN/base/Cargo.toml" > "$PLAN/base.json" || true
+          cargo run --locked -q --bin ci -- mutants-plan "$PLAN/workspace.json" "$PLAN/diff.json" "$PLAN/changed" "$PLAN/base.json" "$PLAN/head.json" "$PLAN/unselected.txt" "$PLAN/shards.json" "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutants-plan
+          path: |
+            ${{ runner.temp }}/plan/unselected.txt
+            ${{ runner.temp }}/plan/shards.json
+
+  mutants-shard:
+    name: mutants-shard (${{ matrix.shard }})
+    needs: mutants-plan
+    if: ${{ needs.mutants-plan.outputs.shards != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_INCREMENTAL: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.mutants-plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/toolchain
+      - uses: rui314/setup-mold@v1
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: mutants-plan
+          path: ${{ runner.temp }}/plan
+      - name: the runner, which leaves the shard's dependencies built for the mutants to reuse
+        run: cargo build --locked -q --bin ci
+      - name: every selected mutant of each crate the shard holds, the unselected carried as caught
+        run: target/debug/ci mutants-shard gate "$RUNNER_TEMP/plan/shards.json" "${{ matrix.shard }}" "$RUNNER_TEMP/plan/unselected.txt" "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: ${{ runner.temp }}/out/*/mutants.out/outcomes.json
+          if-no-files-found: ignore
+
+  mutants:
+    if: always()
+    needs: [mutants-plan, mutants-shard]
+    runs-on: ubuntu-latest
+    env:
+      PLAN: ${{ needs.mutants-plan.result }}
+      SHARDS: ${{ needs.mutants-shard.result }}
+      NONE: skipped
+    steps:
+      - name: the first attempt
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - name: every other job let the plan run, and every shard it planned succeeded, a plan of none included
+        run: test "$PLAN" = success && { test "$SHARDS" = success || test "$SHARDS" = "$NONE"; }

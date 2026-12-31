@@ -1,13 +1,16 @@
 use std::num::NonZeroU32;
 
 use console_ports::Shown;
-use file_ports::Location;
-use gh_ports::{Check, CheckName};
+use file_ports::{Location, Text};
+use gh_ports::CheckName;
+use invariants::Ignoring;
 use json_derive::Ours;
+use machine::Refusal;
 use newtype_derive::{Deserialize, Display, Serialize};
+use toml_ports::Toml;
 
-use super::bars::Viewed;
 use super::cited::{Detail, DetailNumber, MessageRef, Project};
+use super::ignored::Ignored;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -108,34 +111,6 @@ pub(crate) enum Bar {
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Delta(i64);
 
-#[derive(Deserialize, Clone, Copy, Debug)]
-pub(crate) struct Lines(u32);
-
-impl Delta {
-    pub fn net(added: impl Iterator<Item = Lines>, deleted: impl Iterator<Item = Lines>) -> Delta {
-        let gained: i64 = added.map(|lines| i64::from(lines.0)).sum();
-        Delta(gained - deleted.map(|lines| i64::from(lines.0)).sum::<i64>())
-    }
-}
-
-#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum Missed {
-    Unpassed {
-        detail: Detail,
-        check: CheckName,
-    },
-    NetLines {
-        detail: Detail,
-        measured: Delta,
-        #[serde(rename = "at-most")]
-        at_most: Delta,
-    },
-    Unjudged {
-        detail: Detail,
-    },
-}
-
 #[derive(serde::Deserialize, serde::Serialize, Ours, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Tier {
@@ -198,6 +173,11 @@ pub(crate) enum Lane {
 }
 
 impl Spec {
+    pub fn read(files: Vec<Result<Text, Refusal>>) -> Vec<Spec> {
+        let texts = files.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
+        texts.filter_map(|text| text.decoded::<Toml, Spec>().ignoring(Ignored::Untitled)).collect()
+    }
+
     pub fn lane(&self, detail: &Detail) -> Option<Lane> {
         self.details.iter().find_map(|entry| entry.cited(&self.project, detail)).map(Entry::lane)
     }
@@ -218,11 +198,6 @@ impl Spec {
     pub fn title(&self, detail: &Detail) -> Option<Shown> {
         let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
         cited.map(|entry| entry.title.clone())
-    }
-
-    pub fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {
-        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
-        cited.map_or_default(|entry| entry.missed(detail, viewed, checks))
     }
 }
 
@@ -250,32 +225,6 @@ impl Entry {
             Kind::Feature(Feature { tier: Tier::Core, .. }) => Lane::Core,
             Kind::Feature(Feature { tier: Tier::Secondary, .. }) => Lane::Secondary,
             Kind::Thesis(_) => Lane::Thesis,
-        }
-    }
-
-    fn missed(&self, detail: &Detail, viewed: &Viewed, checks: &[Check]) -> Vec<Missed> {
-        let bars = match &self.kind {
-            Kind::Thesis(thesis) => thesis.bars.as_slice(),
-            Kind::Feature(_) => &[],
-        };
-        bars.iter().filter_map(|bar| bar.missed(detail, viewed, checks)).collect()
-    }
-}
-
-impl Bar {
-    fn missed(&self, cited: &Detail, viewed: &Viewed, checks: &[Check]) -> Option<Missed> {
-        let detail = cited.clone();
-        match self {
-            Bar::Passes { check } => {
-                let passed = checks.iter().any(|ran| ran.passed(check).is_some());
-                (!passed).then(|| Missed::Unpassed { detail, check: check.clone() })
-            }
-            Bar::NetLines { ruled: Some(_ruling), .. } | Bar::Judged { ruled: Some(_ruling), .. } => None,
-            Bar::NetLines { under, at_most, ruled: None } => {
-                let measured = viewed.net(under);
-                (!(..=*at_most).contains(&measured)).then_some(Missed::NetLines { detail, measured, at_most: *at_most })
-            }
-            Bar::Judged { ruled: None, .. } => Some(Missed::Unjudged { detail }),
         }
     }
 }

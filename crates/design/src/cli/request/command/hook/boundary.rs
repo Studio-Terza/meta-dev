@@ -3,7 +3,7 @@ use std::iter;
 
 use console_ports::Shown;
 use design_messages::{LastSaid, Overran, Overruns, OwnerHistory, Said};
-use design_ports::{AgentLoad, AgentUnload};
+use design_ports::{Agent, AgentLoad, AgentUnload, Unlisted};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
 use gh_ports::PullList;
@@ -15,7 +15,6 @@ use machine::{Boxed, Commit, Edge, Ended, Fetch, List, Make, Read, Refusal, Stat
 use machine_derive::{Asking, Next};
 use newtype::Enumerated;
 use timer_ports::{Seconds, Timeout};
-use toml_ports::Toml;
 use transcript_ports::{Body, EndedTasks, SessionId};
 
 use super::super::Ground;
@@ -29,7 +28,7 @@ use super::tree::{Inquiry, Looked, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Homed, Kept, Listed, Local, Locals, MessageRef, Named, Queue, Scheduled, Spec};
+use crate::cli::request::{Detail, Kept, Listed, Local, Locals, MessageRef, Named, Queue, Scheduled, Spec};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -38,7 +37,7 @@ pub struct Installing;
 
 #[derive(Debug, serde::Serialize, Ours)]
 struct Settings {
-    hooks: BTreeMap<HookEvent, Vec<Matcher>>,
+    hooks: BTreeMap<HookEvent, [Matcher; 1]>,
     #[serde(flatten)]
     rest: Fields,
 }
@@ -146,44 +145,30 @@ struct Naming<'shown> {
 #[derive(Next, Debug)]
 pub enum Identified<'ground> {
     Identifying(Identifying<'ground>),
-    Locating(Locating<'ground>),
+    Reading(Reading<'ground>),
+    Ended(Ended<Result<Uttered, Failure>>),
+}
+
+#[derive(Next, Debug)]
+pub enum Rendered {
+    Saving(Saving),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
 #[derive(Next, Debug)]
 pub enum Saved {
-    Saving(Saving),
-    Rewriting(Rewriting<Clearing>),
-}
-
-#[derive(Debug)]
-pub struct Clearing {
-    saved: Result<Launch, Failure>,
-}
-
-#[derive(Debug)]
-struct Launch {
-    unload: AgentUnload,
-    load: AgentLoad,
-}
-
-#[derive(Next, Debug)]
-pub enum Cleared {
+    Loading(Loading),
     Ended(Ended<Result<Uttered, Failure>>),
-    Unloading(Unloading),
-}
-
-#[derive(Asking, Debug)]
-pub struct Unloading {
-    #[asks]
-    unload: AgentUnload,
-    load: AgentLoad,
 }
 
 #[derive(Asking, Debug)]
 pub struct Loading {
     #[asks]
-    load: AgentLoad,
+    stopped: Vec<AgentUnload>,
+    #[asks]
+    started: Vec<AgentLoad>,
+    #[asks]
+    retired: AgentUnload,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,26 +185,16 @@ pub struct Saving {
     #[asks]
     settings: Write,
     #[asks]
-    agents: Option<Make>,
+    agents: Make,
     #[asks]
-    agent: Write,
-    launch: Launch,
-    held: Option<Locked>,
-    before: Option<Queue>,
-}
-
-#[derive(Asking, Debug)]
-pub struct Locating<'ground> {
-    #[asks]
-    local: Locals,
-    ground: &'ground Ground,
-    harness: Location,
+    jobs: Vec<Write>,
+    loading: Loading,
 }
 
 #[derive(Asking, Debug)]
 pub struct Reading<'ground> {
     #[asks]
-    queue: Option<Seizing>,
+    local: Locals,
     #[asks]
     read: Read,
     ground: &'ground Ground,
@@ -298,8 +273,22 @@ impl<'ground> Edge<&'ground Ground> for Installing {
 
     fn take(self, ground: &'ground Ground) -> Identified<'ground> {
         match ground.harnessed() {
-            Some(harness) => Identified::Locating(Locating { local: ground.locals(), ground, harness }),
+            Some(harness) => Identified::Reading(Reading::new(ground, harness)),
             None => Identified::Identifying(Identifying { user: ground.user(), ground }),
+        }
+    }
+}
+
+impl<'ground> Reading<'ground> {
+    fn new(ground: &'ground Ground, harness: Location) -> Reading<'ground> {
+        Reading { local: ground.locals(), read: Read::new(ground.kept(Kept::Settings)), ground, harness }
+    }
+
+    fn configured(read: Result<Text, Refusal>) -> Result<Fields, Failure> {
+        match read {
+            Ok(text) => text.decoded::<Json, Fields>().map_err(Failure::Unsettled),
+            Err(Refusal::Missing) => Ok(Fields::default()),
+            Err(refused) => Err(Failure::Unsaved(refused)),
         }
     }
 }
@@ -315,144 +304,80 @@ impl Settings {
             hooks: events
                 .iter()
                 .map(|event| {
-                    let matchers = Settings::matchers(*event)
-                        .iter()
-                        .map(|matcher| Matcher {
-                            matcher: *matcher,
-                            hooks: [Settings::handler(*event, *matcher, harness)],
-                        })
-                        .collect();
-                    (*event, matchers)
+                    let command = Shown::said(format_args!(
+                        "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
+                        harness.display()
+                    ));
+                    let matcher = match event {
+                        HookEvent::Stop => Matcher::running(None, command, 3600),
+                        HookEvent::PreToolUse => Matcher::running(Some(Tool::Bash), command, 30),
+                        HookEvent::PostToolUse => Matcher::running(Some(Tool::Edits), command, 30),
+                    };
+                    (*event, [matcher])
                 })
                 .collect(),
         }
     }
+}
 
-    fn matchers(event: HookEvent) -> &'static [Option<Tool>] {
-        match event {
-            HookEvent::Stop => &[None],
-            HookEvent::PreToolUse => &[Some(Tool::Bash)],
-            HookEvent::PostToolUse => &[Some(Tool::Bash), Some(Tool::Edits)],
-        }
-    }
-
-    fn handler(event: HookEvent, matcher: Option<Tool>, harness: &Location) -> Handler {
-        Handler {
-            kind: Handling::Command,
-            command: Shown::said(format_args!(
-                "design --workspace \"$CLAUDE_PROJECT_DIR\" --harness \"{}\" hook {event}",
-                harness.display()
-            )),
-            timeout: Settings::seconds(event, matcher),
-        }
-    }
-
-    fn seconds(event: HookEvent, matcher: Option<Tool>) -> Seconds {
-        Seconds::from(Timeout::from(match event {
-            HookEvent::Stop => 3600,
-            HookEvent::PreToolUse => 30,
-            HookEvent::PostToolUse => match matcher {
-                Some(Tool::Edits) => 30,
-                Some(Tool::Bash) | None => 1800,
-            },
-        }))
+impl Matcher {
+    fn running(matcher: Option<Tool>, command: Shown, within: impl Into<Timeout>) -> Matcher {
+        let timeout = Seconds::from(within.into());
+        Matcher { matcher, hooks: [Handler { kind: Handling::Command, command, timeout }] }
     }
 }
 
 impl State for Saving {
-    type Next = Rewriting<Clearing>;
+    type Next = Saved;
 
-    fn next(
-        self,
-        SavingAsks { folder: made, settings: wrote, agents: folded, agent: listed }: Self::Answer,
-    ) -> Self::Next {
-        let Saving { held, before, launch, .. } = self;
-        let settled = made.unwrap_or(Ok(Written)).and(wrote);
-        let listing = folded.unwrap_or(Ok(Written)).and(listed);
-        let saved = settled.and(listing).map(|_saved| launch).map_err(Failure::Unsaved);
-        let emitted = match (held, before.filter(|_queue| saved.is_ok())) {
-            (Some(locked), Some(queue)) => locked.rewritten(&queue, &queue.clone().installed()),
-            (locked, _queue) => locked.map_or_default(Locked::released),
-        };
-        emitted.take(Clearing { saved })
-    }
-}
-
-impl State for Unloading {
-    type Next = Loading;
-
-    fn next(self, _unloaded: Self::Answer) -> Loading {
-        Loading { load: self.load }
+    fn next(self, SavingAsks { folder: made, settings: wrote, agents: folded, jobs: listed }: Self::Answer) -> Saved {
+        let answered = made.into_iter().chain([wrote, folded]).chain(listed);
+        match answered.collect::<Result<Vec<Written>, Refusal>>() {
+            Ok(_written) => Saved::Loading(self.loading),
+            Err(refused) => Saved::Ended(Ended::new(Err(Failure::Unsaved(refused)))),
+        }
     }
 }
 
 impl State for Loading {
     type Next = Ended<Result<Uttered, Failure>>;
 
-    fn next(self, loaded: Self::Answer) -> Ended<Result<Uttered, Failure>> {
-        Ended::new(match loaded {
-            Some(Ran::Succeeded(_printed)) => Ok(Uttered::silent(Ok(Outcome::Settings))),
-            Some(Ran::Failed(..) | Ran::Overdue) | None => Err(Failure::Unlaunched),
+    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Ended<Result<Uttered, Failure>> {
+        let loaded = started.iter().all(|ran| matches!(ran, Some(Ran::Succeeded(_))));
+        Ended::new(loaded.then(|| Uttered::silent(Ok(Outcome::Settings))).ok_or(Failure::Unlaunched))
+    }
+}
+
+impl Saving {
+    fn rendered(ground: &Ground, harness: &Location, local: &Local, fields: Fields) -> Result<Saving, Failure> {
+        let listed = Settings::listed(HookEvent::VARIANTS, harness, fields.without(Settings::HOOKS));
+        let written = Json::Pretty.written(&listed).map_err(Failure::Render)?;
+        let file = ground.kept(Kept::Settings);
+        let (agents, folder) = (ground.agents(&local.origin().ok_or(Failure::Uncheckedout)?)?, ground.launched());
+        let place = |agent: &Agent| (agent.file(&folder), folder.clone());
+        let jobs = agents.iter().map(|agent| Ok(Write::new(agent.file(&folder), agent.listed()?)));
+        Ok(Saving {
+            folder: file.parent().map(Make::new),
+            settings: Write::new(file, Text::new(format!("{written}\n"))),
+            agents: Make::new(folder.clone()),
+            jobs: jobs.collect::<Result<Vec<Write>, Unlisted>>().map_err(Failure::Unlisted)?,
+            loading: Loading {
+                stopped: agents.iter().map(place).map(|(job, at)| AgentUnload::new(job, at)).collect(),
+                started: agents.iter().map(place).map(|(job, at)| AgentLoad::new(job, at)).collect(),
+                retired: AgentUnload::new(Agent::retired(&folder), folder),
+            },
         })
     }
 }
 
-impl Edge<Result<Written, Failure>> for Clearing {
-    type Next = Cleared;
-
-    fn take(self, queued: Result<Written, Failure>) -> Cleared {
-        match self.saved.and_then(|launch| queued.map(|_written| launch)) {
-            Ok(Launch { unload, load }) => Cleared::Unloading(Unloading { unload, load }),
-            Err(failure) => Cleared::Ended(Ended::new(Err(failure))),
-        }
-    }
-}
-
-impl<'ground> State for Locating<'ground> {
-    type Next = Reading<'ground>;
-
-    fn next(self, local: Self::Answer) -> Reading<'ground> {
-        let Locating { ground, harness, .. } = self;
-        let read = Read::new(ground.kept(Kept::Settings));
-        Reading { queue: local.seizing(), read, ground, harness }
-    }
-}
-
 impl State for Reading<'_> {
-    type Next = Saved;
+    type Next = Rendered;
 
-    fn next(self, ReadingAsks { queue: seized, read }: Self::Answer) -> Saved {
+    fn next(self, ReadingAsks { local, read }: Self::Answer) -> Rendered {
         let Reading { ground, harness, .. } = self;
-        let file = ground.kept(Kept::Settings);
-        let (held, before) = match seized {
-            Some(Seized::Read(locked, queue)) => (Some(locked), Ok(Some(queue))),
-            Some(Seized::Unread(locked, failure)) => (Some(locked), Err(failure)),
-            None => (None, Ok(None)),
-        };
-        let configured = match read {
-            Ok(text) => text.decoded::<Json, Fields>().map_err(Failure::Unsettled),
-            Err(Refusal::Missing) => Ok(Fields::default()),
-            Err(refused) => Err(Failure::Unsaved(refused)),
-        };
-        let rendered = before.and_then(|queue| {
-            let fields = configured?;
-            let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
-            let agent = ground.agent()?;
-            Ok((queue, Json::Pretty.written(&listed).map_err(Failure::Render)?, agent))
-        });
-        match rendered {
-            Ok((queue, written, listed)) => {
-                let folder = file.parent().map(Make::new);
-                let settings = Write::new(file, Text::new(format!("{written}\n")));
-                let place = ground.homed(Homed::Agent);
-                let agents = place.parent().map(Make::new);
-                let agent = Write::new(place, listed);
-                let launch = Launch { unload: ground.unload(), load: ground.load() };
-                Saved::Saving(Saving { folder, settings, agents, agent, launch, held, before: queue })
-            }
-            Err(failure) => {
-                Saved::Rewriting(held.map_or_default(Locked::released).take(Clearing { saved: Err(failure) }))
-            }
+        match Reading::configured(read).and_then(|fields| Saving::rendered(ground, &harness, &local, fields)) {
+            Ok(saving) => Rendered::Saving(saving),
+            Err(failure) => Rendered::Ended(Ended::new(Err(failure))),
         }
     }
 }
@@ -467,7 +392,7 @@ impl<'ground> State for Identifying<'ground> {
             .ok_or(Failure::Unidentified)
             .map(|named| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
         match harness {
-            Ok(path) => Identified::Locating(Locating { local: ground.locals(), ground, harness: path }),
+            Ok(path) => Identified::Reading(Reading::new(ground, path)),
             Err(failure) => Identified::Ended(Ended::new(Err(failure))),
         }
     }
@@ -639,9 +564,7 @@ impl State for Settling<'_> {
     fn next(self, SettlingAsks { stats: kinds, specs }: Self::Answer) -> Rewriting<Finishing> {
         let Settling { stop, held, queue, landed, .. } = self;
         let drained = queue.clone().drained(&landed, kinds);
-        let read = specs.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
-        let typed = read.filter_map(|text| text.decoded::<Toml, Spec>().ignoring(Ignored::Untitled));
-        let naming = Naming { specs: typed.collect(), owners: &stop.owners };
+        let naming = Naming { specs: Spec::read(specs), owners: &stop.owners };
         let next = drained.scheduled(&naming.specs, &landed);
         let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
         stop.finished(shown, held.rewritten(&queue, &drained))

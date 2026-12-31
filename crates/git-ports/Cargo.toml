@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [package.metadata.port.owns]
-programs = ["git"]
+programs = ["git", "find"]
 
 [lib]
 test = false
@@ -14,10 +14,7 @@ doctest = false
 bench = false
 
 [dependencies]
-cites = { path = "../cites" }
-digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
-invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 file-ports = { path = "../file-ports" }
@@ -27,7 +24,6 @@ machine ={ path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
-pipeline = { path = "../pipeline" }
 serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }

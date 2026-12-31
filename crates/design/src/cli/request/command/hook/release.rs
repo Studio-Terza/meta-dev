@@ -1,23 +1,22 @@
-mod boundary;
-mod follow;
-
 use console_ports::Shown;
 use file_ports::Location;
-use machine::{Boxed, Ended, Read, State};
-use machine_derive::{Asking, Next};
+use machine::{Edge, Ended, Read, State};
+use machine_derive::Asking;
 
 use super::super::Ground;
 use super::reply::Reply;
 use crate::cli::failure::Failure;
-use crate::cli::request::{Encoded, Locals, Typed};
+use crate::cli::request::{Encoded, Kept, Locals, Typed};
 use crate::{HookEvent, Outcome};
-pub use boundary::Used;
-use follow::{Pushes, Pushing, Respelled};
 
-#[derive(Next, Debug)]
-pub enum Using<'ground> {
-    Pushing(Boxed<Pushing>),
-    Rereading(Rereading<'ground>),
+#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
+pub struct Used {
+    tool_input: Edited,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct Edited {
+    file_path: Location,
 }
 
 #[derive(json_derive::Ours, serde::Serialize, Debug)]
@@ -36,6 +35,17 @@ pub struct Rereading<'ground> {
     locals: Locals,
     ground: &'ground Ground,
     path: Location,
+}
+
+impl<'ground> Edge<&'ground Ground> for Used {
+    type Next = Rereading<'ground>;
+
+    fn take(self, ground: &'ground Ground) -> Rereading<'ground> {
+        let path = self.tool_input.file_path;
+        let kept = ground.kept(Kept::Local);
+        let edited = Some(ground.resolved(&path)).filter(|file| *file != kept).map(Read::new);
+        Rereading { local: Read::new(kept), edited, locals: ground.locals(), ground, path }
+    }
 }
 
 impl State for Rereading<'_> {

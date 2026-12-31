@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use file_ports::Location;
-use grammar::shell::{Act, Directory, Reach, Unreadable};
+use grammar::shell::{Act, Directory, Unreadable};
 use grammar::{Grammar, Spelt, Whole};
 use json_derive::Shaped;
 use json_ports::Text;
@@ -95,12 +95,12 @@ impl Body {
         Some(line)
     }
 
-    pub fn acts(&self, reach: Reach) -> Result<Vec<Act>, Unreadable> {
-        Act::read(&self.0, reach)
+    pub fn acts(&self) -> Result<Vec<Act>, Unreadable> {
+        Act::read(&self.0)
     }
 
-    pub fn directory(&self, reach: Reach) -> Result<Directory, Unreadable> {
-        Directory::after(&self.0, reach)
+    pub fn directory(&self) -> Result<Directory, Unreadable> {
+        Directory::after(&self.0)
     }
 
     #[must_use]

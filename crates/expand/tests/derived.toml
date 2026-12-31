@@ -77,13 +77,6 @@ protocol = [
     "#[protocol(name = Constant)] struct Spoken;",
     "struct Unmarked;",
 ]
-edge = [
-    "#[edge(from = Absent, on = Opened, by = Absent::opened)] #[edge(on = Cleared, to = Absent, by = Absent::closed)] struct Opened { pull: u8 }",
-    "#[edge(on = Option<Answers>, to = Ended<Reply<'brief>>, by = Rewriting::rewritten)] struct Rewriting<'brief> { body: &'brief str }",
-    "#[edge(on = Cleared, by = Open::closed)] struct Open;",
-    "#[edge(on = Cleared, to = Absent)] struct Unstepped;",
-    "#[edge(at = Cleared, by = Open::closed)] struct Misnamed;",
-]
 keyed = [
     "#[keyed(list = \"item\")] struct Queue { #[keyed(tag = \"pull\")] pulls: BTreeMap<PullNumber, Watched> }",
     "#[keyed(list = \"item\")] struct Untagged { pulls: BTreeMap<PullNumber, Watched> }",
@@ -100,12 +93,6 @@ asking = [
     "struct Tupled(#[asks] PullHead);",
     "enum Branches { One }",
 ]
-patch = [
-    "struct Queue { pulls: BTreeMap<PullNumber, Watched>, read: Option<Cursor> }",
-    "struct Plain { read: Cursor }",
-    "enum Branches { One }",
-    "struct Tupled(BTreeMap<PullNumber, Watched>);",
-]
 next = [
     "enum Watched { Passed(Ended<Reply>), Telling(Telling), Pausing(Pausing) }",
     "enum Begun<'ground, F: Files> { Heading(Heading<'ground, F>), Remote(Remote<'ground, F>) }",
@@ -121,9 +108,7 @@ request = [
     "#[request(program = \"gh\", words(\"pr\", \"view\", pull), timeout = 60, answer = json(Head))] struct PullHead { pull: u8, directory: PathBuf }",
     "#[request(program = \"git\", answer = ran)] enum Remove { #[request(words(\"worktree\", \"remove\", \".\"), timeout = 60)] Here { directory: PathBuf }, #[request(words(\"worktree\", \"remove\", checkout), timeout = 120, failed)] Forced { checkout: String, directory: PathBuf } }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, timeout = 120, answer = heard(Reply), failed)] struct Prompt { said: String, directory: PathBuf }",
-    "#[request(program = \"claude\", words(\"-p\", said), detached, answer = heard(Started))] struct Resume { said: String, directory: PathBuf }",
     "#[request(program = \"git\", words(\"worktree\", \"list\"), timeout = 60, answer = listed(Checkouts))] struct Worktrees { directory: PathBuf }",
-    "#[request(program = \"claude\", words(\"-p\"), fed = said, detached, answer = ran)] struct Overfed { said: String, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), fed = said, inherited, timeout = *cap.inner(), answer = ran)] struct Sat { said: String, cap: Timeout, directory: PathBuf }",
     "#[request(program = \"claude\", words(\"-p\"), inherited, answer = ran)] struct Uncapped { directory: PathBuf }",
     "#[request(program = \"gh\", words(\"pr\", \"list\"), answer = ran)] struct Untimed { directory: PathBuf }",

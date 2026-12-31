@@ -1,29 +1,18 @@
-use design_ports::{Agent, Versioned};
-use file_ports::{Location, Text};
-use gh_ports::CommitSha;
+use std::process::ExitCode;
 
-const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
-
-#[test]
-fn the_reconcile_agent_lists_itself_as_the_property_list_launchctl_loads() {
-    let agent = Agent::reconciling(Location::from("/w"), Location::from("/usr/bin:/bin"));
-    let listed = agent.listed().map(|text: Text| text.to_string()).map_err(|unlisted| unlisted.to_string());
-    let held = |fragment: &str| listed.as_ref().map(|shown| shown.contains(fragment)).map_err(ToString::to_string);
-    assert_eq!(held("<key>Label</key>\n\t<string>design.reconcile</string>"), Ok(true));
-    assert_eq!(held("<key>StartInterval</key>\n\t<integer>60</integer>"), Ok(true));
-    assert_eq!(held("<key>WorkingDirectory</key>\n\t<string>/w</string>"), Ok(true));
-    assert_eq!(held("<key>PATH</key>\n\t\t<string>/usr/bin:/bin</string>"), Ok(true));
-    assert_eq!(held("<string>/usr/bin/env</string>\n\t\t<string>design</string>"), Ok(true));
-    assert_eq!(held("<string>--workspace</string>\n\t\t<string>/w</string>\n\t\t<string>reconcile</string>"), Ok(true));
-    assert_eq!(Agent::LABEL, "design.reconcile");
-}
+use design_ports::Agent;
+use file_ports::Location;
+use test_failure::Failed;
 
 #[test]
-fn the_installed_head_is_the_commit_sha_design_version_printed_on_its_first_line() {
-    let read = |printed: &str| printed.parse::<Versioned>().map_err(|unversioned| unversioned.to_string());
-    let head = HEAD.parse::<CommitSha>().map(Versioned::from).map_err(|unhexed| unhexed.to_string());
-    assert_eq!(read(&format!("{HEAD}\n")), head);
-    assert_eq!(read(&format!("{HEAD}\nand more\n")), head);
-    assert_eq!(read(""), Err(String::from("design version printed nothing")));
-    assert_eq!(read("not a sha\n"), Err(String::from("design version printed no commit sha")));
+fn the_two_jobs_are_the_property_lists_launchctl_loads() -> Result<ExitCode, Failed> {
+    let folder = Location::from("agents");
+    let path = || Location::from("bin:other");
+    let agents = [
+        Agent::installing(&"o/r".parse()?, path()),
+        Agent::clearing(&Location::from("work"), &Location::from("main"), path()),
+    ];
+    let shown = agents.iter().map(|agent| Ok(format!("{}\n{}\n", agent.file(&folder).display(), agent.listed()?)));
+    let jobs = shown.collect::<Result<String, Failed>>()?;
+    test_failure::golden!("tests/agents.txt").checked(format!("{jobs}{}\n", Agent::retired(&folder).display()))
 }

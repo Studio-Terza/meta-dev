@@ -42,7 +42,7 @@ heard = [
 ]
 
 [[story]]
-name = 'words the cli does not know are refused with the usage, and the hooks install into new workspace settings beside a launch agent that runs reconcile every minute, loaded after unloading any earlier one, where none loaded is no failure'
+name = 'words the cli does not know are refused with the usage, and a hook input that is not JSON is refused'
 
 [[story.step]]
 words = ['frobnicate']
@@ -60,383 +60,27 @@ words = ['ingest', '--wet']
 words = []
 
 [[story.step]]
-words = ['hook', '--install']
-heard = [
-  'Missing',
-  { All = ['Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written'] },
-  { Failed = 'Unload failed: 5: Input/output error' },
-  { Succeeded = '' },
-]
-
-[[story.step]]
 words = ['hook', 'stop']
 input = 'not json'
 
 [[story]]
-name = 'a reconcile dry run plans from what gh shows now: a mutants run for a head with green ci and none yet, a cancel for a superseded run, an update for a pull behind main, a merge for a green pull, nothing for a pull held on an open question, and an escalation for a red or conflicting one, or one green only from a rerun'
+name = 'worktrees clears the named checkout: a worktree whose upstream is gone or whose day was quiet goes with its branch, and the main checkout and one that changed today stay'
 
 [[story.step]]
-words = ['reconcile', '--dry-run']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work"
-
-[item.escalation.at]
-pull = 3
-
-[item.escalation.cause.blocker.question]
-project = "architecture"
-detail = 1
-''' },
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE","body":"spec: graph#D6 (part)"},
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":""},
-{"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"design/held","mergeable":"MERGEABLE","body":"spec: architecture#D1 (part)\n\nmore"},
-{"number":4,"headRefOid":"4444444444444444444444444444444444444444","headRefName":"design/free","mergeable":"UNKNOWN","body":"spec: architecture#D2"},
-{"number":5,"headRefOid":"5555555555555555555555555555555555555555","headRefName":"design/red","mergeable":"CONFLICTING"},
-{"number":6,"headRefOid":"7777777777777777777777777777777777777777","headRefName":"design/rerun","mergeable":"MERGEABLE"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":12,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"seed","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":30,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":31,"headBranch":"design/held","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":40,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":41,"headBranch":"design/free","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":50,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"ci","attempt":1,"status":"completed","conclusion":"skipped","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":51,"headBranch":"design/red","headSha":"5555555555555555555555555555555555555555","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"cancelled","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":60,"headBranch":"main","headSha":"6666666666666666666666666666666666666666","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":70,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":71,"headBranch":"design/rerun","headSha":"7777777777777777777777777777777777777777","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #9"}}]}' }, { Succeeded = '{"commits":[]}' }, 'Unrun', { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
-]
+words = ['worktrees']
 
 [[story.step]]
-words = ['reconcile', '--dry-run']
+words = ['worktrees', 'work/main']
 heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { All = [{ Failed = 'gh: not logged in' }, 'Unrun', 'Unrun', 'Unrun', 'Unrun'] },
-]
-
-[[story.step]]
-words = ['reconcile', '--dry-run']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-queue = "placed/queue.toml"
-''' },
-  { Read = 'not = [a queue' },
-]
-
-[[story.step]]
-words = ['reconcile', '--dry-run']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-''' },
-]
-
-[[story]]
-name = 'a wet reconcile carries out its plan through gh, a mutants dispatch, a run cancel, a branch update and a merge pinned to the judged head, and fails when gh refuses any of them'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"},
-{"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"graph/three","mergeable":"MERGEABLE"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[{"commit":{"message":"x"}}]}' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }] },
-  { Succeeded = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":12,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":13,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [{ Failed = 'the head branch was modified' }, { Succeeded = '' }] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Failed = 'HTTP 502' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Failed = 'cannot write the settings' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '''[
-{"number":7,"headRefName":"graph/seven","headRefOid":"7777777777777777777777777777777777777777"},
-{"number":8,"headRefName":"graph/eight","headRefOid":"8888888888888888888888888888888888888888"},
-{"number":9,"headRefName":"graph/nine","headRefOid":"9999999999999999999999999999999999999999"},
-{"number":10,"headRefName":"dependabot","headRefOid":"1010101010101010101010101010101010101010"}
-]''' }, { Succeeded = '''worktree work/main
-HEAD a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
-branch refs/heads/main
-
-worktree work/wt-seven
-HEAD 7777777777777777777777777777777777777777
-branch refs/heads/graph/seven
-
-worktree work/wt-eight
-HEAD 8888888888888888888888888888888888888888
-branch refs/heads/graph/eight
-
-worktree work/wt-nine
-HEAD 0000000000000000000000000000000000000009
-branch refs/heads/graph/nine
+  { All = [{ Succeeded = '' }, { Succeeded = '''
+{"path":"/h/work/main","branch":"main","upstream":""}
+{"path":"/h/work/wt-merged","branch":"area/merged","upstream":"[gone]"}
+{"path":"/h/work/wt-quiet","branch":"area/quiet","upstream":""}
+{"path":"/h/work/wt-busy","branch":"area/busy","upstream":""}
 ''' }] },
-  { All = [{ Succeeded = '' }, { Failed = "fatal: 'work/wt-eight' contains modified or untracked files, use --force to delete it" }] },
-  { Succeeded = '' },
-  'Written',
+  { All = [{ Succeeded = "/h/work/wt-merged/a.rs\n" }, { Succeeded = '' }, { Succeeded = "/h/work/wt-busy/a.rs\n" }] },
+  { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }] },
 ]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"graph/two","headSha":"0000000000000000000000000000000000000002","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [{ Failed = 'run 20 cannot be cancelled' }] },
-  'Written',
-]
-
-[[story]]
-name = 'a wet reconcile takes the workspace reconcile lock before it observes anything: a lock another pass holds ends this pass acting on nothing and saying nothing, a lock file that cannot be opened fails naming it, and a lock that cannot be released leaves the pass as it was'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Taken',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Taken',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Unwritable = 'Permission denied (os error 13)' },
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { Unwritable = 'Bad file descriptor (os error 9)' },
-]
-
-[[story]]
-name = 'a wet reconcile writes its escalations into the queue, one per pull, for a check failing on this head and the one before or a conflict, raises nothing for a pull the queue already escalates or a first failure, and fails when the queue cannot be locked'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work"
-
-[item.escalation.at]
-pull = 3
-
-[item.escalation.cause.blocker.question]
-project = "architecture"
-detail = 1
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE"},
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"},
-{"number":3,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"graph/three","mergeable":"MERGEABLE"},
-{"number":4,"headRefOid":"4444444444444444444444444444444444444444","headRefName":"graph/four","mergeable":"MERGEABLE"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"0000000000000000000000000000000000000001","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":12,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":30,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":2,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":31,"headBranch":"graph/three","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":40,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"ci","attempt":1,"status":"completed","conclusion":"failure","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":41,"headBranch":"graph/four","headSha":"4444444444444444444444444444444444444444","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.escalation]
-from = "work"
-
-[item.escalation.at]
-pull = 3
-
-[item.escalation.cause.blocker.question]
-project = "architecture"
-detail = 1
-''' }] },
-  { All = ['Written', 'Written'] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"CONFLICTING"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [{ Refused = 'the queue is locked by another writer' }, { Read = '' }] },
-  'Written',
-]
-
-[[story]]
-name = 'design version names the main head its install was built from, and a build that no install made, or one given no full sha, names none'
-
-[[story.step]]
-words = ['version']
-built = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1'
-
-[[story.step]]
-words = ['version']
-
-[[story.step]]
-words = ['version']
-built = 'main'
 
 [[story]]
 name = 'a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read'
@@ -1221,10 +865,7 @@ escalation = { at = { pull = 43 }, cause = { blocker = { question = { project = 
 escalation = { cause = "blocked", from = "placed/gone" }
 
 [[item]]
-worktree = { path = "placed/gone", held = "dirty", merged = 40 }
-
-[[item]]
-worktree = { path = "placed", held = "unpushed", merged = 41 }
+escalation = { cause = "blocked", from = "placed" }
 
 [[item]]
 ruling = { asked = "4c371128" }
@@ -1330,10 +971,9 @@ branch = "design/queue"
 
 [[item]]
 
-[item.worktree]
-path = "placed"
-held = "unpushed"
-merged = 41
+[item.escalation]
+cause = "blocked"
+from = "placed"
 
 [[item]]
 
@@ -1521,7 +1161,7 @@ spec = { project = "Tools Retirement", detail = 1 }
 ]
 
 [[story]]
-name = 'pull requests that cannot be listed still let worktrees and rulings close, while two questions raised from one departed directory are each kept under its own detail'
+name = 'pull requests that cannot be listed still let what a departed directory raised and rulings close, while two questions raised from one departed directory are each kept under its own detail'
 
 [[story.step]]
 words = ['hook', 'stop']
@@ -1546,7 +1186,7 @@ repository = "Studio-Terza/meta-dev"
 pull = 43
 
 [[item]]
-worktree = { path = "placed/gone", held = "dirty", merged = 40 }
+escalation = { cause = "conflicting", from = "placed/gone" }
 
 [[item]]
 ruling = { asked = "4c371128", ruled = "f6484f7e" }
@@ -1563,772 +1203,46 @@ escalation = { cause = { blocker = { question = { project = "architecture", deta
 ]
 
 [[story]]
-name = 'a wet reconcile judges the bars of the theses each green pull cites before merging it: a failed structural bar withholds the merge and is escalated, a missed signal merges and is escalated with its numbers, and a ruled one is not missed'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE","body":"spec: bars#D1"},
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":"spec: bars#D2"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"1111111111111111111111111111111111111111","body":"spec: bars#D1\n","files":[{"path":"crates/a/src/lib.rs","additions":1,"deletions":4}]}' },
-    { Succeeded = '{"headRefOid":"2222222222222222222222222222222222222222","body":"spec: bars#D2\n","files":[{"path":"crates/a/src/lib.rs","additions":30,"deletions":4}]}' },
-    { Succeeded = '[{"name":"lint","bucket":"fail","link":"https://github.com/o/r/actions/runs/1/job/2"}]' },
-    { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/2/job/3"}]' },
-    'Unrun', 'Unrun', 'Unrun',
-  ] },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 1
-title = "A linted thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }] }
-
-[[detail]]
-id = 2
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ passes = { check = "lint" } }, { net-lines = { under = ["crates/a"], at-most = 0 } }, { net-lines = { under = ["crates"], at-most = -9, ruled = "2c400d6d" } }, { judged = { bar = "Reads well." } }] }
-''' }] },
-  { All = [{ Succeeded = '' }] },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written'] },
-  'Written',
-]
-
-[[story]]
-name = 'a wet reconcile merges no green pull whose files gh numbers below zero, since its bars cannot be measured'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":2,"headRefOid":"2222222222222222222222222222222222222222","headRefName":"graph/two","mergeable":"MERGEABLE","body":"spec: bars#D2"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":21,"headBranch":"graph/two","headSha":"2222222222222222222222222222222222222222","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"2222222222222222222222222222222222222222","body":"spec: bars#D2\n","files":[{"path":"crates/a/src/lib.rs","additions":-1,"deletions":4}]}' },
-    { Succeeded = '[{"name":"lint","bucket":"pass","link":"https://github.com/o/r/actions/runs/2/job/3"}]' },
-    'Unrun', 'Unrun',
-  ] },
-  { All = [{ Read = '''
-project = "bars"
-about = "Bars judged at merge."
-
-[[detail]]
-id = 2
-title = "A measured thesis"
-status = "open"
-thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ net-lines = { under = ["crates/a"], at-most = 0 } }] }
-''' }] },
-]
-
-[[story]]
-name = 'a wet reconcile measures churn before each merge, replaying architecture D6 on 2026-12-08: a pull is churn when a line it changes was last changed by a commit citing the same open detail, the queue records each churn pull on that detail, and the second escalates an architecture discussion that holds no merge'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-
-[item.spec]
-project = "architecture"
-detail = 6
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":831,"headRefOid":"3131313131313131313131313131313131313131","headRefName":"architecture/tending","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"architecture/tending","headSha":"3131313131313131313131313131313131313131","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T09:55:00Z"},
-{"databaseId":11,"headBranch":"architecture/tending","headSha":"3131313131313131313131313131313131313131","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T09:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"3131313131313131313131313131313131313131","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":4,"deletions":2}]}' },
-    { Succeeded = '[]' },
-    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -10,2 +10,4 @@\n-was\n-was\n+is\n+is\n+is\n+is\n" },
-    { Succeeded = '' },
-  ] },
-  { All = [{ Read = '''
-project = "architecture"
-about = "Churn."
-
-[[detail]]
-id = 6
-title = "Tend the work session"
-status = "open"
-feature = { tier = "core", text = "Tend." }
-''' }, { Succeeded = "d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5 10) was\nd5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5 11) was\n" }] },
-  { All = [{ Succeeded = "Restart the work session\n\nSpec: architecture#D5 (part)\n" }] },
-  { All = [{ Succeeded = '' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-
-[item.spec]
-project = "architecture"
-detail = 6
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":833,"headRefOid":"3333333333333333333333333333333333333333","headRefName":"architecture/tending-quiet","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"}}}}}' }, { Succeeded = 'a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":20,"headBranch":"architecture/tending-quiet","headSha":"3333333333333333333333333333333333333333","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T11:55:00Z"},
-{"databaseId":21,"headBranch":"architecture/tending-quiet","headSha":"3333333333333333333333333333333333333333","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T11:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"3333333333333333333333333333333333333333","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":1,"deletions":1}]}' },
-    { Succeeded = '[]' },
-    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -12 +12 @@\n-is\n+quiet\n" },
-    { Succeeded = '' },
-  ] },
-  { All = [{ Read = '''
-project = "architecture"
-about = "Churn."
-
-[[detail]]
-id = 6
-title = "Tend the work session"
-status = "open"
-feature = { tier = "core", text = "Tend." }
-''' }, { Succeeded = "^d831d831d831d831d831d831d831d831d831d831 12) is\n" }] },
-  { All = [{ Succeeded = "Tend the work session\n\nSpec: architecture#D6 (part)\n" }] },
-  { All = [{ Succeeded = '' }] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.spec]
-project = "architecture"
-detail = 6
-''' }] },
-  { All = ['Written', 'Written'] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-
-[item.spec]
-project = "architecture"
-detail = 6
-churn = [833]
-''' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":837,"headRefOid":"3737373737373737373737373737373737373737","headRefName":"architecture/tending-idle","mergeable":"MERGEABLE","body":"spec: architecture#D6 (part)"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"}}}}}' }, { Succeeded = 'a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":30,"headBranch":"architecture/tending-idle","headSha":"3737373737373737373737373737373737373737","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T13:55:00Z"},
-{"databaseId":31,"headBranch":"architecture/tending-idle","headSha":"3737373737373737373737373737373737373737","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-08T13:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"3737373737373737373737373737373737373737","body":"spec: architecture#D6 (part)\n","files":[{"path":"crates/design/src/tending.rs","additions":2,"deletions":1}]}' },
-    { Succeeded = '[]' },
-    { Succeeded = "--- a/crates/design/src/tending.rs\n+++ b/crates/design/src/tending.rs\n@@ -12 +12,2 @@\n-quiet\n+idle\n+quiet\n" },
-    { Succeeded = '' },
-  ] },
-  { All = [{ Read = '''
-project = "architecture"
-about = "Churn."
-
-[[detail]]
-id = 6
-title = "Tend the work session"
-status = "open"
-feature = { tier = "core", text = "Tend." }
-''' }, { Succeeded = "d833d833d833d833d833d833d833d833d833d833 12) quiet\n" }] },
-  { All = [{ Succeeded = "Quiet the work session\n\nSpec: architecture#D6 (part)\n" }] },
-  { All = [{ Succeeded = '' }] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.spec]
-project = "architecture"
-detail = 6
-churn = [833]
-''' }] },
-  { All = ['Written', 'Written'] },
-  'Written',
-]
-
-[[story]]
-name = '''
-a wet reconcile removes a closed pull request's clean worktree at its head with its local branch, and keeps one that is dirty, at another head or on another branch; a worktree whose branch cannot be deleted counts as refused'''
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-
-worktree work/wt-open-pr
-HEAD 0123456789abcdef0123456789abcdef01234567
-branch refs/heads/design/open-pr
-
-worktree work/detached
-HEAD 0123456789abcdef0123456789abcdef01234567
-detached
-''' }] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/other","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
-worktree work/wt-open-pr
-HEAD 0123456789abcdef0123456789abcdef01234567
-branch refs/heads/design/open-pr
-''' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
-worktree work/wt-open-pr
-HEAD 0123456789abcdef0123456789abcdef01234567
-branch refs/heads/design/open-pr
-''' }] },
-  { Failed = "fatal: 'work/wt-open-pr' contains modified or untracked files, use --force to delete it" },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"fedcba9876543210fedcba9876543210fedcba98"}]' }, { Succeeded = '''
-worktree work/wt-open-pr
-HEAD 0123456789abcdef0123456789abcdef01234567
-branch refs/heads/design/open-pr
-''' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[{"number":12,"headRefName":"design/open-pr","headRefOid":"0123456789abcdef0123456789abcdef01234567"}]' }, { Succeeded = '''
-worktree work/wt-open-pr
-HEAD 0123456789abcdef0123456789abcdef01234567
-branch refs/heads/design/open-pr
-''' }] },
-  { Succeeded = '' },
-  { Failed = "error: cannot delete branch 'design/open-pr' used by worktree" },
-  'Written',
-]
-
-[[story]]
-name = 'a wet reconcile installs design from merged main and runs its hook install, the install writes only the hooks of the workspace settings, a failed install step fails naming it, and an install by hand clears an install escalation still queued'
+name = 'the hook install writes only the hooks of the workspace settings and a launch agent for each job, loads each after unloading any earlier one, and unloads the retired reconcile job last, where none loaded is no failure'
 
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
+  { All = [{ Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' },
-  { All = ['Written', { Read = '' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
-  { All = ['Written', 'Written', 'Written', 'Written'] },
-  { All = ['Written'] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Refused = '''
-fatal: cannot lock ref 'refs/remotes/origin/main'
-''' }] },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Failed = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Failed = 'error: unrecognized subcommand version' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Succeeded = '' },
-  { Refused = 'error: could not compile `design`' },
-  { Succeeded = '' },
-  'Written',
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'fedcba9876543210fedcba9876543210fedcba98' }, 'Unrun', 'Unrun'] },
-  { All = ['Written', { Succeeded = '' }] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Succeeded = '' },
-  { Refused = 'the workspace settings do not read as JSON, so they are left as they are' },
-  'Written',
-]
-
-[[story.step]]
-words = ['hook', 'stop']
-input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false}'
-heard = [
-  { All = [{ Rows = [] }, { Listed = ['/h/.claude/projects/-h-work/s.jsonl'] }] },
-  { All = [{ Read = '' }] },
-  { All = [{ Rows = [] }, { Rows = [] }, { Rows = [] }, { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' }, 'Missing', 'Missing'] },
-  { All = [{ Rows = [] }, 'Written', 'Unrun'] },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "hooks"
-said = "the workspace settings do not read as JSON, so they are left as they are"
-''' }] },
-  'Unrun',
-  { All = ['Written'] },
+''' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
+  { All = [{ Failed = 'Unload failed: 5: Input/output error' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Unload failed: 5: Input/output error' }] },
 ]
 
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
+  { All = [{ Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' },
-  { All = ['Written', { Read = '''
-[[item]]
-
-[item.uninstalled]
-merged = 12
-step = "hooks"
-said = "the workspace settings do not read as JSON, so they are left as they are"
-''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
-  { All = ['Written', 'Written', 'Written', 'Written'] },
-  { All = ['Written', 'Written'] },
-  { Succeeded = '' },
-  { Succeeded = '' },
-]
-
-[[story]]
-name = 'a hand hook install closes the failed installs in the queue and keeps its other items, and fails when launchctl does not load the launch agent'
-
-[[story.step]]
-words = ['hook', '--install']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-''' },
-  { All = ['Written', { Read = '''
-[[item]]
-uninstalled = { merged = 11, step = "build" }
-
-[[item]]
-ruling = { asked = "0123abcd" }
 ''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written'] },
-  { All = ['Written', 'Written'] },
-  { Succeeded = '' },
-  { Failed = 'Load failed: 5: Input/output error' },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
+  { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Load failed: 5: Input/output error' }, { Succeeded = '' }] },
 ]
-
-[[story]]
-name = 'a hook install whose queue holds a step spelling it no longer reads fails loudly and writes neither the settings nor the queue'
 
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-''' },
-  { All = ['Written', { Read = '''
-[[item]]
-uninstalled = { merged = 11, step = "fetched" }
-''' }, { Read = '{"hooks":{"Stop":"old"}}' }] },
-  { All = ['Written'] },
-]
-
-[[story]]
-name = 'a wet reconcile fails naming a pull request that update-branch cannot update and leaves alone one whose comparison cannot be read, and an open list that cannot be read fails it'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
+  { All = [{ Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '[{"number":20,"headRefOid":"2020202020202020202020202020202020202020","headRefName":"process/twenty","mergeable":"MERGEABLE"},{"number":23,"headRefOid":"2323232323232323232323232323232323232323","headRefName":"process/twenty-three","mergeable":"MERGEABLE"}]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  { All = [
-    { Succeeded = '[{"databaseId":23,"headBranch":"process/twenty-three","headSha":"2323232323232323232323232323232323232323","workflowName":"mutants","attempt":1,"status":"in_progress","conclusion":"","updatedAt":"2026-12-01T23:55:00Z"}]' },
-    { Succeeded = '{"commits":[{"commit":{"message":"Merge pull request #12 from o/design/other"}}]}' },
-    { Failed = '' },
-  ] },
-  { Refused = 'X Cannot update PR branch due to conflicts' },
-  'Written',
+''' }, 'Missing'] },
+  { All = ['Written', 'Written', 'Written', 'Written', { Unwritable = 'Permission denied (os error 13)' }] },
 ]
 
 [[story.step]]
-words = ['reconcile']
+words = ['hook', '--install']
 heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
+  { All = [{ Read = '''
 checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Failed = '' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  'Written',
-]
-
-[[story]]
-name = 'a push whose commits cite one detail whole and then as a part respells the spec line to the part, so the detail stays open for its later pull requests'
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "graph/one\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-  { Succeeded = '{"number":34,"headRefOid":"3434343434343434343434343434343434343434","body":"spec: graph#D6\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
-  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: graph#D6\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: graph#D6 (part)\nCo-Authored-By: A"}}]}' },
-  { Succeeded = '' },
-]
-
-[[story]]
-name = '''
-a push regenerates the pull request body, its spec line from the union of every commit's Spec trailers and nothing else kept from what the body said, a detail any commit cites as a part kept as a part even where another cites it whole, and leaves it when it already reads so, when no commit cites a detail, or when the pull request or its commits cannot be read'''
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/thirty\n" }, { Succeeded = "https://github.com/Studio-Terza/basho.git\n" }] },
-  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
-  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
-  { Succeeded = '' },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git -C ../wt push -u origin HEAD"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/thirty\n" }, { Succeeded = "https://github.com/Studio-Terza/basho\n" }] },
-  { Succeeded = '{"number":30,"headRefOid":"3030303030303030303030303030303030303030","body":"spec: a#D1, b#D2 (part), c#D3 (part)\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"}' },
-  { Succeeded = '{"commits":[{"commit":{"message":"First\n\nSpec: a#D1\nSpec: b#D2 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Second\n\nSpec: b#D2 (part)\nSpec: c#D3 (part)\nCo-Authored-By: A"}},{"commit":{"message":"Third\n\nSpec: c#D3\nCo-Authored-By: A"}}]}' },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/thirty-one\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-  { Succeeded = '{"number":31,"headRefOid":"3131313131313131313131313131313131313131","body":"Written by hand."}' },
-  { Succeeded = '{"commits":[{"commit":{"message":"Only\n\nSpec: a#D1\nCo-Authored-By: A"}}]}' },
-  { Succeeded = '' },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/thirty-two\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-  { Succeeded = '{"number":32,"headRefOid":"3232323232323232323232323232323232323232","body":"spec: a#D1"}' },
-  { Succeeded = '{"commits":[{"commit":{"message":"Untrailed\n\nCo-Authored-By: A"}}]}' },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/thirty-three\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-  { Succeeded = '{"number":33,"headRefOid":"3333333333333333333333333333333333333333","body":"spec: a#D1"}' },
-  { Failed = '' },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push; git -C $(pwd) push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "process/none\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-  { Refused = 'no pull requests found for branch "process/none"' },
-]
-
-[[story]]
-name = 'a push from a checkout on no branch, or whose origin is not a GitHub repository, or whose origin cannot be read, respells nothing and runs no gh'
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "\n" }, { Succeeded = "git@github.com:Studio-Terza/meta-dev.git\n" }] },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/elsewhere\n" }, { Succeeded = "https://gitlab.com/Studio-Terza/meta-dev.git\n" }] },
-]
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"git push"},"tool_name":"Bash","tool_response":{"stdout":""}}'
-heard = [
-  { All = [{ Succeeded = "design/elsewhere\n" }, { Failed = "error: No such remote 'origin'" }] },
-]
-
-[[story]]
-name = '''
-local settings naming no checkout, or a checkout but not the repository it pushes to, fail a wet reconcile before it runs gh or git'''
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-''' },
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-''' },
-]
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-checkout = "work/main"
-repository = "Studio-Terza"
-''' },
-]
-
-[[story]]
-name = 'a wet reconcile whose queue does not parse fails naming it, before it runs gh or git'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '''
-[[item]]
-spec = "unify#D13b"
-''' },
-]
-
-[[story]]
-name = 'a wet reconcile with no queue named has nothing to escalate to, and passes when every pull request and the install are current'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  'Written',
-  { All = [{ Succeeded = '[]' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, { Succeeded = '[]' }, { Succeeded = '''
-worktree work/main
-HEAD fedcba9876543210fedcba9876543210fedcba98
-branch refs/heads/main
-''' }] },
-  'Written',
+''' }, 'Missing'] },
 ]
 
 [[story]]
@@ -2337,8 +1251,7 @@ name = 'workspace settings that do not parse are left as they are and the hook i
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  'Missing',
-  { All = [{ Read = '''
+  { All = ['Missing', { Read = '''
 not json
 ''' }] },
 ]
@@ -2348,7 +1261,7 @@ name = 'a command before it runs is refused or allowed by its text alone, and on
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > src/x.rs"},"tool_name":"Bash"}'
+input = '{"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm $x"},"tool_name":"Bash"}'
 
 [[story.step]]
 words = ['hook', 'pre-tool-use']
@@ -2388,13 +1301,6 @@ ruling = { asked = "not-a-message-id" }
 ''' }] },
   { All = ['Written'] },
 ]
-
-[[story]]
-name = 'a command that pushes nothing is followed by nothing'
-
-[[story.step]]
-words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/main","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"command":"gh pr ready 14; echo git push"},"tool_name":"Bash","tool_response":{}}'
 
 [[story]]
 name = '''
@@ -2925,37 +1831,6 @@ gold = 247
 kept = 80
 unread = { unrun = 0, malformed = 0, errored = 0, unsucceeded = 0, unlisted = 0 }
 ''' }]
-
-[[story]]
-name = 'a wet reconcile bars the merge of a pull whose view or checks it cannot read, so no merge is pinned to a head it never judged'
-
-[[story.step]]
-words = ['reconcile']
-heard = [
-  { Read = '''
-queue = "placed/queue.toml"
-specs = "placed/specs"
-checkout = "work/main"
-repository = "Studio-Terza/meta-dev"
-''' },
-  { Read = '' },
-  'Written',
-  { All = [{ Succeeded = '''[
-{"number":1,"headRefOid":"1111111111111111111111111111111111111111","headRefName":"graph/one","mergeable":"MERGEABLE","body":"spec: bars#D1"}
-]''' }, { Succeeded = '{"data":{"repository":{"ref":{"target":{"oid":"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"}}}}}' }, { Succeeded = 'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1' }, 'Unrun', 'Unrun'] },
-  { All = [{ Succeeded = '''[
-{"databaseId":10,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"ci","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"},
-{"databaseId":11,"headBranch":"graph/one","headSha":"1111111111111111111111111111111111111111","workflowName":"mutants","attempt":1,"status":"completed","conclusion":"success","updatedAt":"2026-12-01T23:55:00Z"}
-]''' }, { Succeeded = '{"commits":[]}' }] },
-  { All = [
-    { Succeeded = '{"headRefOid":"1111111111111111111111111111111111111111","body":"spec: bars#D1\n","files":[]}' },
-    { Failed = 'HTTP 502' },
-  ] },
-  { All = [] },
-  { All = ['Written', { Read = '' }] },
-  { All = ['Written', 'Written'] },
-  'Written',
-]
 
 [[story]]
 name = '''

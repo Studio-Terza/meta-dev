@@ -9,7 +9,7 @@ use super::{Act, Assigned, Changed, Commands, Directory, Part, Ran, Reach, Simpl
 use crate::Whole;
 
 #[derive(Debug)]
-struct Pushing<'words, 'word, 'walk> {
+struct Directing<'words, 'word, 'walk> {
     remaining: &'words [&'word Word],
     at: Directory,
     assigned: &'walk [Assigned],
@@ -36,15 +36,15 @@ struct Found {
     changed: Option<Changed>,
 }
 
-impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
+impl<'words, 'word, 'walk> Frontier for Directing<'words, 'word, 'walk> {
     type Reached = Option<Commanded<'words, 'word>>;
 
-    fn stepped(self) -> Walked<Pushing<'words, 'word, 'walk>, Option<Commanded<'words, 'word>>> {
-        let Pushing { remaining, at, assigned } = self;
+    fn stepped(self) -> Walked<Directing<'words, 'word, 'walk>, Option<Commanded<'words, 'word>>> {
+        let Directing { remaining, at, assigned } = self;
         let Some((first, rest)) = remaining.split_first() else { return Walked::Reached(None) };
-        let going = |left, place| Walked::Going(Pushing { remaining: left, at: place, assigned });
+        let going = |left, place| Walked::Going(Directing { remaining: left, at: place, assigned });
         match Gitting::of(&first.text) {
-            None | Some(Gitting::Push) => Walked::Reached(Some(Commanded { at, verb: first, rest })),
+            None => Walked::Reached(Some(Commanded { at, verb: first, rest })),
             Some(Gitting::Directed) => match rest.split_first() {
                 None => Walked::Reached(None),
                 Some((target, after)) => going(after, at.changed(Changed::from(Target::of(target, assigned)))),
@@ -56,14 +56,14 @@ impl<'words, 'word, 'walk> Frontier for Pushing<'words, 'word, 'walk> {
 }
 
 impl Act {
-    pub fn read(command: &str, reach: Reach) -> Result<Vec<Act>, Unreadable> {
-        Walk::read(command, reach).map(|walk| walk.acts)
+    pub fn read(command: &str) -> Result<Vec<Act>, Unreadable> {
+        Walk::read(command, Reach::Compound).map(|walk| walk.acts)
     }
 }
 
 impl Directory {
-    pub fn after(command: &str, reach: Reach) -> Result<Directory, Unreadable> {
-        Walk::read(command, reach).map(|walk| walk.directory)
+    pub fn after(command: &str) -> Result<Directory, Unreadable> {
+        Walk::read(command, Reach::Compound).map(|walk| walk.directory)
     }
 }
 
@@ -81,9 +81,8 @@ impl Word {
 }
 
 impl Commands {
-    fn walked(self, assigned: &[Assigned]) -> Walk {
-        let first = Walk { assigned: assigned.to_vec(), ..Walk::default() };
-        pipeline::Walk::stepped(first, self.0)
+    fn walked(self) -> Walk {
+        pipeline::Walk::stepped(Walk::default(), self.0)
     }
 }
 
@@ -92,7 +91,8 @@ impl Ran {
         let keyword = |word: &&&Word| Spelling::of(&word.text) == Some(Spelling::Keyword);
         let run: Vec<&Word> = words.iter().skip_while(keyword).copied().collect();
         let (head, arguments) = run.split_first()?;
-        let named = Target::of(head, assigned).settled(&[]).map_or_else(|| head.text.clone(), |settled| settled.text);
+        let target = Target::of(head, assigned);
+        let named = target.settled().unwrap_or(target).text;
         let pieces = Pathed::lexed(&named);
         let program = match pieces.as_deref() {
             Some([Pathed::Directory, .., Pathed::Base(base)]) => (*base).to_owned(),
@@ -116,7 +116,7 @@ impl Target {
 
 impl Walk {
     fn read(command: &str, reach: Reach) -> Result<Walk, Unreadable> {
-        Reading::commands(command, reach).map(|commands| commands.walked(&[]))
+        Reading::commands(command, reach).map(Commands::walked)
     }
 }
 
@@ -125,18 +125,15 @@ impl Stepping for Walk {
 
     fn stepped(self, simple: Simple) -> Walk {
         let Walk { directory: here, assigned, acts, commands } = self;
-        let Simple { words, written, scripts } = simple;
+        let Simple { words, scripts } = simple;
         let spoken: Vec<&Word> = words.iter().collect();
         let run = Found::unassigned(&spoken);
         let found = Found::command(&run, &assigned);
         let ran = Ran::of(&run, &assigned).map(Act::Ran);
-        let own = run.into_iter().chain(&written).map(|word| word.clone().known(&assigned));
+        let own = run.into_iter().map(|word| word.clone().known(&assigned));
         let command = Some(own.collect::<Vec<Word>>()).filter(|typed| !typed.is_empty());
-        let (said, deeper): (Vec<Vec<Act>>, Vec<Vec<Vec<Word>>>) = scripts
-            .into_iter()
-            .map(|script| script.walked(&assigned))
-            .map(|inner| (inner.acts, inner.commands))
-            .unzip();
+        let (said, deeper): (Vec<Vec<Act>>, Vec<Vec<Vec<Word>>>) =
+            scripts.into_iter().map(Commands::walked).map(|inner| (inner.acts, inner.commands)).unzip();
         let placed = ran.into_iter().chain(found.acts).chain(said.into_iter().flatten()).map(|act| act.beneath(&here));
         let recorded = Assigned::recorded(&spoken, &assigned);
         Walk {
@@ -179,10 +176,8 @@ impl Found {
         let Some((head, arguments)) = run.split_first() else { return Found::default() };
         match Spelling::of(&head.text) {
             Some(Spelling::Git) => {
-                let commanded = Found::commanded(arguments, assigned);
-                let pushed = Found::pushed(commanded.as_ref());
-                let branched = Found::branched(commanded.as_ref(), assigned);
-                Found { acts: pushed.into_iter().chain(branched).collect(), changed: None }
+                let branched = Found::commanded(arguments, assigned).and_then(|git| Found::branched(&git, assigned));
+                Found { acts: branched.into_iter().collect(), changed: None }
             }
             Some(Spelling::Cd) => {
                 let target = arguments.iter().find(|word| Dashed::of(&word.text).is_none());
@@ -212,16 +207,10 @@ impl Found {
         arguments: &'words [&'word Word],
         assigned: &[Assigned],
     ) -> Option<Commanded<'words, 'word>> {
-        pipeline::Walk::walked(Pushing { remaining: arguments, at: Directory::Started, assigned })
+        pipeline::Walk::walked(Directing { remaining: arguments, at: Directory::Started, assigned })
     }
 
-    fn pushed(commanded: Option<&Commanded<'_, '_>>) -> Option<Act> {
-        let pushing = commanded.filter(|git| Gitting::of(&git.verb.text) == Some(Gitting::Push))?;
-        Some(Act::Pushed { directory: pushing.at.clone() })
-    }
-
-    fn branched(commanded: Option<&Commanded<'_, '_>>, assigned: &[Assigned]) -> Option<Act> {
-        let git = commanded?;
+    fn branched(git: &Commanded<'_, '_>, assigned: &[Assigned]) -> Option<Act> {
         let named = git.rest.iter().zip(git.rest.iter().skip(1)).find_map(|(flag, branch)| {
             (Branching::of(&flag.text) == Some(Branching::Named)).then(|| branch.text.clone())
         })?;
