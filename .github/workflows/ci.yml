@@ -2,6 +2,8 @@ name: ci
 
 # cargo, cargo-mutants and GitHub check a pull (linear D10). Every job builds from nothing, and
 # every job that main requires fails at once on a rerun, so a red one is answered by a new commit.
+# The time limit of clippy, test and lint is twice the slowest measured when it was set, rounded up
+# to a minute: a job that meets it is a question about the architecture, never a limit to raise.
 #
 # Mutants start once the other jobs are green (linear D3): twelve shards share the mutants in the
 # lines the pull changes, and each mutant is tested by its own crate's tests. The rest are swept on
@@ -29,6 +31,7 @@ defaults:
 jobs:
   clippy:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: the first attempt
         run: test "$GITHUB_RUN_ATTEMPT" = 1
@@ -40,6 +43,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: the first attempt
         run: test "$GITHUB_RUN_ATTEMPT" = 1
@@ -50,6 +54,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: the first attempt
         run: test "$GITHUB_RUN_ATTEMPT" = 1
