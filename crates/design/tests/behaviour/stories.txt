@@ -42,7 +42,7 @@ run 1 at once
 run 1 at once
 +60 git branch -D area/quiet in /h/work/main
 
-## a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git, gh and the queue
+## a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git and gh
 $ session --for 90m --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
 Ok(Spawned) ExitCode(unix_exit_status(0)) ""
 run 1 at once
@@ -54,7 +54,7 @@ run 1 at once
 +5400 claude -p --resume s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Usage has reset; go on.
 $ session --for 30m --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
-Err("the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git, gh and the queue") ExitCode(unix_exit_status(1)) "the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git, gh and the queue\n"
+Err("the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git and gh") ExitCode(unix_exit_status(1)) "the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git and gh\n"
 run 1 at once
 +1800 claude -p --session-id s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Do architecture D14 in one pull.
@@ -70,13 +70,12 @@ Err("usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM
 $ session --for 90m --brief .meta/work-session.md --log s Do architecture D14 in one pull. < 
 Err("usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]\n"
 
-## a stop is told what remember tells it: a stall blocks and names the queue in the workspace settings, a running shell is looked for in the harness folder of the workspace and passes, and an unreachable store fails
+## a stop is told what remember tells it: a stall blocks, a running shell is looked for in the harness folder of the workspace and passes, and an unreachable store fails
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[],"session_crons":[]}
-{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled. What is open is in /h/placed/queue.toml."}
+{"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/.claude/projects/-h-work
-read /h/work/.meta/local.toml
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"sleep 1"}],"session_crons":[]}
 Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
@@ -508,11 +507,11 @@ $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","sessio
 Err("cannot read the hook input: missing field `command` at line 1 column 83") ExitCode(unix_exit_status(1)) "cannot read the hook input: missing field `command` at line 1 column 83\n"
 
 ## an edit spec refuses is blocked with what it says, one it accepts passes, and one that is not typed is an input that cannot be read
-$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}
-{"decision":"block","reason":"{\"path\":\"placed/queue.toml\",\"typed\":\"queue\",\"read\":\"TOML parse error at line 2, column 8\\n  |\\n2 | spec = \\\"unify#D13b\\\"\\n  |        ^^^^^^^^^^^^\\ninvalid type: string \\\"unify#D13b\\\", expected struct Awaited\\n\"}"}
+$ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"project = \"Unify It\"\n","file_path":"placed/specs/unify.toml"},"tool_name":"Write","tool_response":{}}
+{"decision":"block","reason":"{\"path\":\"placed/specs/unify.toml\",\"typed\":\"spec\",\"read\":\"TOML parse error at line 1, column 11\\n  |\\n1 | project = \\\"Unify It\\\"\\n  |           ^^^^^^^^^^\\na project is named in lowercase letters, digits and hyphens\\n\"}"}
 Ok(Blocked) ExitCode(unix_exit_status(0)) ""
 read /h/work/.meta/local.toml
-read /h/placed/queue.toml
+read /h/placed/specs/unify.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}
 Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
 read /h/work/.meta/local.toml

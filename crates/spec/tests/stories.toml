@@ -1,76 +1,19 @@
 # One edit each: the workspace's local.toml as it reads, then the file just written.
 
 [[story]]
-name = "a queue of every kind of item is accepted"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-spec = { project = "unify", detail = 13 }
-
-[[item]]
-spec = { project = "unify", detail = 14, landed = [7] }
-
-[[item]]
-pull = 12
-
-[[item]]
-escalation = { from = "work", at = { pull = 12 }, cause = { repeated = "ci" } }
-
-[[item]]
-escalation = { from = "work", at = { branch = "area/topic" }, cause = "conflicting" }
-
-[[item]]
-escalation = { from = "work", cause = { blocker = { question = { project = "unify", detail = 13 } } } }
-
-[[item]]
-escalation = { from = "work", cause = { blocker = { design = ["a segment"] } } }
-
-[[item]]
-ruling = { asked = "4c37d06e" }
-
-[[item]]
-ruling = { asked = "4c37d06e", ruled = "5cac85ba" }
-''' }]
-
-[[story]]
-name = "a queue item that is prose is refused where it stands"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-spec = "unify#D13b"
-''' }]
-
-[[story]]
-name = "a queue item of no known kind is refused"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-note = "remember the ferry"
-''' }]
-
-[[story]]
 name = "a project that is not lowercase letters, digits and hyphens is refused"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-spec = { project = "Unify It", detail = 13 }
-''' }]
+edit.tool_input.file_path = "placed/specs/unify.toml"
+heard = [{ Read = 'specs = "placed/specs"' }, { Read = 'project = "Unify It"' }]
 
 [[story]]
 name = "a message id of seven digits is refused"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-ruling = { asked = "4c37d06" }
-''' }]
+edit.tool_input.file_path = "placed/specs/unify.toml"
+heard = [{ Read = 'specs = "placed/specs"' }, { Read = 'said = [{ at = "4c37d06" }]' }]
 
 [[story]]
 name = "a message id that is not hexadecimal is refused"
-edit.tool_input.file_path = "placed/queue.toml"
-heard = [{ Read = 'queue = "placed/queue.toml"' }, { Read = '''
-[[item]]
-ruling = { asked = "not-a-message-id" }
-''' }]
+edit.tool_input.file_path = "placed/specs/unify.toml"
+heard = [{ Read = 'specs = "placed/specs"' }, { Read = 'said = [{ at = "not-a-message-id" }]' }]
 
 [[story]]
 name = "a spec of a feature and a thesis is accepted"
@@ -162,20 +105,18 @@ heard = [{ Read = 'specs = "placed/specs"' }, { Read = "D13b" }]
 name = "a file of any other place is accepted, whether or not it can be read"
 edit.tool_input.file_path = "w/agent/src/lib.rs"
 heard = [{ Read = '''
-queue = "placed/queue.toml"
 specs = "placed/specs"
 ''' }, "Missing"]
 
 [[story]]
-name = "without a local.toml no file is the queue or a spec"
-edit.tool_input.file_path = "placed/queue.toml"
+name = "without a local.toml no file is a spec"
+edit.tool_input.file_path = "placed/specs/tools.toml"
 heard = ["Missing", { Read = "D13b" }]
 
 [[story]]
 name = "local settings that read are accepted"
 edit.tool_input.file_path = "w/.meta/local.toml"
 heard = [{ Read = "" }, { Read = '''
-queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "w/main"
 repository = "Studio-Terza/meta-dev"
@@ -185,6 +126,5 @@ repository = "Studio-Terza/meta-dev"
 name = "local settings whose checkout is not a path are refused"
 edit.tool_input.file_path = "w/.meta/local.toml"
 heard = [{ Read = "" }, { Read = '''
-queue = "placed/queue.toml"
 checkout = 7
 ''' }]

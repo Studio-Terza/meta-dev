@@ -1,32 +1,17 @@
-## a queue of every kind of item is accepted
-read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-accepted
-
-## a queue item that is prose is refused where it stands
-read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-refused {"path":"placed/queue.toml","typed":"queue","read":"TOML parse error at line 2, column 8\n  |\n2 | spec = \"unify#D13b\"\n  |        ^^^^^^^^^^^^\ninvalid type: string \"unify#D13b\", expected struct Awaited\n"}
-
-## a queue item of no known kind is refused
-read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-refused {"path":"placed/queue.toml","typed":"queue","read":"TOML parse error at line 2, column 1\n  |\n2 | note = \"remember the ferry\"\n  | ^^^^\nunknown variant `note`, expected one of `spec`, `pull`, `escalation`, `ruling`\n"}
-
 ## a project that is not lowercase letters, digits and hyphens is refused
 read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-refused {"path":"placed/queue.toml","typed":"queue","read":"TOML parse error at line 2, column 20\n  |\n2 | spec = { project = \"Unify It\", detail = 13 }\n  |                    ^^^^^^^^^^\na project is named in lowercase letters, digits and hyphens\n"}
+read /h/placed/specs/unify.toml
+refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 11\n  |\n1 | project = \"Unify It\"\n  |           ^^^^^^^^^^\na project is named in lowercase letters, digits and hyphens\n"}
 
 ## a message id of seven digits is refused
 read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-refused {"path":"placed/queue.toml","typed":"queue","read":"TOML parse error at line 2, column 20\n  |\n2 | ruling = { asked = \"4c37d06\" }\n  |                    ^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
+read /h/placed/specs/unify.toml
+refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 16\n  |\n1 | said = [{ at = \"4c37d06\" }]\n  |                ^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
 
 ## a message id that is not hexadecimal is refused
 read /h/w/.meta/local.toml
-read /h/placed/queue.toml
-refused {"path":"placed/queue.toml","typed":"queue","read":"TOML parse error at line 2, column 20\n  |\n2 | ruling = { asked = \"not-a-message-id\" }\n  |                    ^^^^^^^^^^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
+read /h/placed/specs/unify.toml
+refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 16\n  |\n1 | said = [{ at = \"not-a-message-id\" }]\n  |                ^^^^^^^^^^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
 
 ## a spec of a feature and a thesis is accepted
 read /h/w/.meta/local.toml
@@ -68,9 +53,9 @@ read /h/w/.meta/local.toml
 read /h/w/agent/src/lib.rs
 accepted
 
-## without a local.toml no file is the queue or a spec
+## without a local.toml no file is a spec
 read /h/w/.meta/local.toml
-read /h/placed/queue.toml
+read /h/placed/specs/tools.toml
 accepted
 
 ## local settings that read are accepted
@@ -81,5 +66,5 @@ accepted
 ## local settings whose checkout is not a path are refused
 read /h/w/.meta/local.toml
 read /h/w/.meta/local.toml
-refused {"path":"w/.meta/local.toml","typed":"local","read":"TOML parse error at line 2, column 12\n  |\n2 | checkout = 7\n  |            ^\ninvalid type: integer `7`, expected path string\n"}
+refused {"path":"w/.meta/local.toml","typed":"local","read":"TOML parse error at line 1, column 12\n  |\n1 | checkout = 7\n  |            ^\ninvalid type: integer `7`, expected path string\n"}
 

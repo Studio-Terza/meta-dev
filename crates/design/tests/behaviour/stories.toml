@@ -47,7 +47,7 @@ heard = [
 
 [[story]]
 name = '''
-a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git, gh and the queue'''
+a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git and gh'''
 
 [[story.step]]
 words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', '--fresh', 's', 'Do architecture D14 in one pull.']
@@ -75,15 +75,13 @@ words = ['session', '--for', 'soon', '--brief', '.meta/work-session.md', '--fres
 words = ['session', '--for', '90m', '--brief', '.meta/work-session.md', '--log', 's', 'Do architecture D14 in one pull.']
 
 [[story]]
-name = 'a stop is told what remember tells it: a stall blocks and names the queue in the workspace settings, a running shell is looked for in the harness folder of the workspace and passes, and an unreachable store fails'
+name = 'a stop is told what remember tells it: a stall blocks, a running shell is looked for in the harness folder of the workspace and passes, and an unreachable store fails'
 
 [[story.step]]
 words = ['hook', 'stop']
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[],"session_crons":[]}'
 heard = [
-  { All = [{ Rows = [] }, { Listed = [] }, { Read = '''
-queue = "placed/queue.toml"
-''' }] },
+  { All = [{ Rows = [] }, { Listed = [] }] },
 ]
 
 [[story.step]]
@@ -174,16 +172,14 @@ name = 'an edit spec refuses is blocked with what it says, one it accepts passes
 
 [[story.step]]
 words = ['hook', 'post-tool-use']
-input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"[[item]]\nspec = \"unify#D13b\"\n","file_path":"placed/queue.toml"},"tool_name":"Write","tool_response":{}}'
+input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"project = \"Unify It\"\n","file_path":"placed/specs/unify.toml"},"tool_name":"Write","tool_response":{}}'
 heard = [
   { All = [{ Read = '''
-queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '''
-[[item]]
-spec = "unify#D13b"
+project = "Unify It"
 ''' }] },
 ]
 
@@ -192,7 +188,6 @@ words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}'
 heard = [
   { All = [{ Read = '''
-queue = "placed/queue.toml"
 specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"

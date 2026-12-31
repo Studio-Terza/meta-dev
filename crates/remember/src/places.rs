@@ -1,26 +1,17 @@
 use file_ports::{Location, Root, Size};
-use json_derive::Foreign;
 use machine::{List, Make, Read, Tail};
 use timer_ports::Timeout;
-use toml_ports::Toml;
 use transcript_ports::SessionId;
 
 #[derive(Clone, Debug)]
 pub struct Places {
-    home: Root,
     transcripts: Root,
     tasks: Option<Root>,
     meta: Root,
 }
 
-#[derive(Foreign, Debug, serde::Deserialize)]
-struct Configured {
-    queue: Option<Location>,
-}
-
 impl Places {
     const AGENTS: &'static str = "agents";
-    const LOCAL: &'static str = "local.toml";
     const MEMORY: &'static str = "memory";
     const OUTPUT: &'static str = "output";
     const TASKS: &'static str = "tasks";
@@ -28,8 +19,8 @@ impl Places {
     const TREE: &'static str = "rulings.json";
 
     #[must_use]
-    pub fn new(home: Root, transcripts: Root, tasks: Option<Root>, meta: Root) -> Places {
-        Places { home, transcripts, tasks, meta }
+    pub fn new(transcripts: Root, tasks: Option<Root>, meta: Root) -> Places {
+        Places { transcripts, tasks, meta }
     }
 
     pub(crate) fn listing(&self) -> List {
@@ -60,14 +51,5 @@ impl Places {
 
     pub(crate) fn made(&self) -> Vec<Make> {
         [self.scratch(), self.memory()].map(Make::new).into()
-    }
-
-    pub(crate) fn local(&self) -> Read {
-        Read::new(self.meta.joined(&Location::from(Places::LOCAL)))
-    }
-
-    pub(crate) fn queue(&self, local: &file_ports::Text) -> Option<Location> {
-        let read = local.decoded::<Toml, Configured>();
-        read.into_iter().find_map(|configured| configured.queue).map(|queue| self.home.joined(&queue))
     }
 }

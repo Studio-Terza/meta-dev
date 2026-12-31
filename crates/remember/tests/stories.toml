@@ -5,9 +5,7 @@
 name = "a stop with nothing running stores the new lines, picks and files at once, writes the tree and the index, and tells the stall, then the quotes by level and ruling"
 ran = { stop = '{"hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Shall I merge the branch now?","session_id":"s","background_tasks":[],"session_crons":[]}' }
 heard = [
-  [{ Rows = [["s", 7]] }, { Listed = ["/h/t/s.jsonl", "/h/t/new.jsonl", "/h/t/memory"] }, { Read = '''
-queue = "placed/queue.toml"
-''' }],
+  [{ Rows = [["s", 7]] }, { Listed = ["/h/t/s.jsonl", "/h/t/new.jsonl", "/h/t/memory"] }],
   [{ Read = '''
 {"type":"user","uuid":"n1","parentUuid":null,"sessionId":"s","timestamp":"2026-01-03T00:00:00Z","origin":{"kind":"human"},"message":{"content":"Wait for mutants."}}
 {"type":"assistant","uuid":"a1","parentUuid":"n1","sessionId":"s","timestamp":"2026-01-03T00:00:01Z","message":{"model":"claude","content":[{"type":"text","text":"Understood."}]}}
@@ -68,16 +66,6 @@ ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session
 heard = [[{ Rows = [] }, { Listed = [] }]]
 
 [[story]]
-name = "a stall names no queue when the local settings are missing"
-ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
-heard = [[{ Rows = [] }, { Listed = [] }, "Missing"]]
-
-[[story]]
-name = "a stall names no queue when the local settings name none"
-ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
-heard = [[{ Rows = [] }, { Listed = [] }, { Read = 'specs = "placed/specs"' }]]
-
-[[story]]
 name = "a missing tree is an empty tree, so every word is new, is read and is filed"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Build"}],"session_crons":[]}' }
 heard = [
@@ -110,7 +98,7 @@ heard = [
 name = "a tree that does not read is left as it is and fails the stop"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[],"session_crons":[]}' }
 heard = [
-  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  [{ Rows = [] }, { Listed = [] }],
   ["Written", "Written", { Rows = [] }, { Read = '{"nodes":"none"}' }, { Listed = [] }],
 ]
 
@@ -118,7 +106,7 @@ heard = [
 name = "a tree that cannot be read is not an empty one"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[],"session_crons":[]}' }
 heard = [
-  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  [{ Rows = [] }, { Listed = [] }],
   ["Written", "Written", { Rows = [] }, { Unreadable = "Permission denied" }, { Listed = [] }],
 ]
 
