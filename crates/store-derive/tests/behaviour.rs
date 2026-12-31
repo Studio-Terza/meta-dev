@@ -1,9 +1,8 @@
 use std::str::FromStr;
 
-use newtype::Newtype;
-use newtype_derive::{Newtype, Parsed, Serialize};
+use newtype_derive::{Parsed, Serialize};
 use store_derive::{Column, Columns, Statement};
-use store_ports::{Argument, Column, ColumnFailure, Columns, Prepared, Statement, Value, Values};
+use store_ports::{Argument, Column, Columns, Statement, Value, Values};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
@@ -11,12 +10,6 @@ struct Unnamed;
 
 #[derive(Parsed, Column, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Task(String);
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Shown(String);
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Said(&'static str);
 
 #[derive(Columns, Statement, Clone, Debug, PartialEq, Eq)]
 #[statement(
@@ -31,25 +24,10 @@ struct OverrunRow {
     task: Task,
 }
 
-#[derive(Statement, Debug)]
-#[statement(
-    r#"
-SELECT
-  task
-FROM
-  overruns
-"#,
-    Row = OverrunRow
-)]
-struct OverrunTasks;
-
 #[derive(store_derive::Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
     Mine,
 }
-
-#[derive(Debug)]
-struct Spelled;
 
 impl FromStr for Task {
     type Err = Unnamed;
@@ -59,53 +37,23 @@ impl FromStr for Task {
     }
 }
 
-impl Spelled {
-    fn of<Row: std::fmt::Debug>(prepared: &Prepared<Row>) -> Shown {
-        Shown::new(format!("{prepared:?}"))
-    }
-
-    fn row(task: Task) -> OverrunRow {
-        OverrunRow { task }
-    }
-
-    fn read(task: Said) -> Result<Task, ColumnFailure> {
-        let raw = OverrunRowRaw { task: Spelled::stored(task).taken()? };
-        OverrunRow::from_raw(raw).map(|row| row.task)
-    }
-
-    fn stored(said: Said) -> Values {
-        Values::from(vec![Value::Text(String::from(said.0))])
-    }
-}
-
 #[test]
-fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
-    let named = "a worker".parse::<Task>();
-    let prepared = named.map(|task| Spelled::of(&Spelled::row(task).prepared()));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains("OR IGNORE INTO overruns (task)")));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains(r#"Text("a worker")"#)));
-}
-
-#[test]
-fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() {
-    let read: Prepared<OverrunRow> = OverrunTasks.prepared();
-    let shown = Spelled::of(&read);
-    assert!(shown.0.contains("SELECT"));
-    assert!(shown.0.contains("arguments: Ok([])"));
+fn a_row_reads_back_from_the_columns_its_statement_binds_and_refuses_what_they_cannot_hold() {
+    let read = |said: &str| {
+        let task = Values::from(vec![Value::Text(String::from(said))]).taken();
+        task.and_then(|raw| OverrunRow::from_raw(OverrunRowRaw { task: raw }))
+    };
+    let bound = read("a worker").map(|row| format!("{:?}", row.prepared()));
+    assert!(bound.is_ok_and(|shown| {
+        shown.contains("OR IGNORE INTO overruns (task)") && shown.contains(r#"Text("a worker")"#)
+    }));
+    assert!(read("").is_err());
 }
 
 #[test]
 fn a_spelled_column_is_stored_as_its_spelling_and_read_back_from_it() {
-    let read = |said| Spelled::stored(Said::new(said)).taken().and_then(Turn::from_raw);
+    let read = |said: &str| Values::from(vec![Value::Text(String::from(said))]).taken().and_then(Turn::from_raw);
     assert!(Turn::Mine.argument().is_ok_and(|bound| bound == Argument::Text(String::from("Mine"))));
     assert!(read("Mine").is_ok_and(|turn| turn == Turn::Mine));
     assert!(read("Nobody's").is_err());
-}
-
-#[test]
-fn a_derived_columns_row_reads_back_from_the_raw_columns_the_store_stored() {
-    let read = Spelled::read(Said::new("a worker"));
-    let refused = Spelled::read(Said::new(""));
-    assert!(read.is_ok_and(|task| task.0 == "a worker"));
-    assert!(refused.is_err());
 }

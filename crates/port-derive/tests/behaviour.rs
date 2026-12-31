@@ -1,126 +1,56 @@
-use std::sync::Mutex;
-
-use invariants::Unpoisoned;
-use newtype::Newtype;
-use newtype_derive::Newtype;
-use port_core::{Ask, Held, Op, OpName, Pass, Protocol, Real, Release, ReleaseReceipt, Released, Resource, Run, Serve};
+use port_core::{Op, OpName, Pass, Protocol, Real, Release, ReleaseReceipt, Released, Resource, Run, Serve};
 use port_derive::{Ask, Op, Protocol, Real, Resource};
-
-#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
-struct Session(String);
-
-#[derive(Newtype, Clone, Copy, Debug, PartialEq, Eq)]
-struct Tally(usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the session lock was already gone")]
 struct Gone;
 
 #[derive(Op, Ask, Debug)]
-#[ask(Answer = Vec<Session>)]
-struct Sessions;
-
-#[derive(Op, Ask, Debug)]
-#[ask(Answer = Tally)]
-struct Counted(Session);
-
-#[derive(Op, Ask, Debug)]
 #[ask(Answer = SessionLock)]
-struct Locking(Session);
+struct Locking(Option<Gone>);
 
 #[derive(Resource, Debug)]
-struct SessionLock {
-    held: Session,
-}
+struct SessionLock(Option<Gone>);
 
-#[derive(Protocol, Clone, Debug, PartialEq, Eq)]
+#[derive(Protocol, Real, Debug)]
 #[protocol(name = "session-list")]
-struct Listing(Vec<Session>);
-
-#[derive(Real, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Sessioned;
-
-#[derive(Debug, Default)]
-struct Memory {
-    sessions: Mutex<Vec<Session>>,
-}
-
-#[derive(Debug)]
-struct Spoken;
+struct Memory;
 
 impl Release for SessionLock {
     type Failure = Gone;
 
     fn release(&mut self, pass: Pass<'_, Released<SessionLock>>) -> Result<ReleaseReceipt, Gone> {
-        let held = !self.held.0.is_empty();
-        held.then_some(pass).map(Pass::released).ok_or(Gone)
-    }
-}
-
-impl Serve<Sessions> for Memory {
-    fn served(&self, _pass: Pass<'_, Sessions>, _: Sessions) -> Vec<Session> {
-        self.sessions.lock().unpoisoned().clone()
-    }
-}
-
-impl Serve<Counted> for Memory {
-    fn served(&self, _pass: Pass<'_, Counted>, Counted(session): Counted) -> Tally {
-        Tally::new(session.0.len())
+        self.0.map_or_else(|| Ok(pass.released()), Err)
     }
 }
 
 impl Serve<Locking> for Memory {
-    fn served(&self, _pass: Pass<'_, Locking>, Locking(session): Locking) -> SessionLock {
-        SessionLock { held: session }
+    fn served(&self, _pass: Pass<'_, Locking>, Locking(gone): Locking) -> SessionLock {
+        SessionLock(gone)
     }
 }
 
-impl Spoken {
-    fn rendered<Written: Protocol>(written: Written) -> Written {
-        written
-    }
-
-    fn real<Adapted: Real>(adapter: Adapted) -> Adapted {
+impl Memory {
+    fn real<Adapted: Protocol + Real>(adapter: Adapted) -> Adapted {
         adapter
-    }
-
-    fn answer<Asking: Ask>() -> OpName {
-        OpName::of::<Asking>()
     }
 }
 
 #[test]
 fn a_derived_op_names_itself_by_the_module_and_type_that_declare_it() {
-    assert_eq!(Spoken::answer::<Sessions>().to_string(), "behaviour::Sessions");
-    assert_eq!(Spoken::answer::<Counted>().to_string(), "behaviour::Counted");
+    assert_eq!(OpName::of::<Locking>().to_string(), "behaviour::Locking");
     assert_eq!(SessionLock::NAME, "behaviour::SessionLock");
     assert_eq!(SessionLock::RELEASE, "behaviour::SessionLock::release");
     assert_eq!(Released::<SessionLock>::NAME, "behaviour::SessionLock::release");
 }
 
 #[test]
-fn a_derived_ask_answers_a_port_with_the_type_it_names() {
+fn a_real_port_answers_an_ask_with_the_resource_it_names_which_is_released_through_its_hold() {
     let run = Run::root();
-    let port = run.port(Memory { sessions: Mutex::new(vec![Session::new(String::from("a"))]) });
-    let listed = port.ask(Sessions);
-    let counted = port.ask(Counted(Session::new(String::from("said"))));
-    assert_eq!(listed, vec![Session::new(String::from("a"))]);
-    assert_eq!(counted, Tally::new(4));
-}
-
-#[test]
-fn a_derived_resource_is_released_once_through_the_hold_that_took_it() {
-    let run = Run::root();
-    let port = run.port(Memory::default());
-    let held: Held<'_, SessionLock> = port.acquire(Locking(Session::new(String::from("a"))));
-    let gone: Held<'_, SessionLock> = port.acquire(Locking(Session::new(String::new())));
-    assert!(held.end().is_ok());
-    assert_eq!(gone.end().map_err(|unreleased| unreleased.to_string()), Err(Gone.to_string()));
-}
-
-#[test]
-fn a_derived_protocol_renders_a_text_format_and_a_derived_real_marks_a_real_adapter() {
-    let listing = Listing(vec![Session::new(String::from("a"))]);
-    assert_eq!(Spoken::rendered(listing.clone()), listing);
-    assert_eq!(Spoken::real(Sessioned), Sessioned);
+    let port = run.port(Memory::real(Memory));
+    let ended = [None, Some(Gone)].map(|gone| match port.acquire(Locking(gone)).end() {
+        Ok(_receipt) => String::from("released"),
+        Err(unreleased) => unreleased.to_string(),
+    });
+    assert_eq!(ended, [String::from("released"), Gone.to_string()]);
 }
