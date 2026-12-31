@@ -1,14 +1,14 @@
 use std::cell::RefCell;
 use std::time::Duration;
-use std::vec;
+use std::{fmt, vec};
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Text};
+use file_ports::{Bytes, Location, Size, Text};
 use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
 use store_ports::Value;
-use timer_ports::{Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Elapsed, Pause, Seconds, Timeout, Wall};
 
 use crate::asked::{Refusal, Tailed, Written};
 use crate::state::{Answerer, Exhausted};
@@ -34,18 +34,19 @@ enum Recorded {
     Written,
     Unwritable(Recording),
     Missing,
-    Taken,
     Tailed { text: Recording, touched: Minutes },
-    Kind(Kinded),
     Listed(Vec<Recording>),
     Rows(Vec<Vec<Cell>>),
     Committed(Count),
 }
 
 #[derive(Debug)]
-pub struct Recordings(RefCell<vec::IntoIter<Answered>>);
+pub struct Recordings {
+    answers: RefCell<vec::IntoIter<Answered>>,
+    asked: RefCell<Recording>,
+}
 
-#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 struct Recording(String);
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,15 +54,6 @@ struct Minutes(u64);
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Whole(i64);
-
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Kinded {
-    File,
-    Directory,
-    Link,
-    Missing,
-}
 
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(untagged)]
@@ -79,75 +71,82 @@ struct Timed {
 impl Recordings {
     #[must_use]
     pub fn new(answers: Vec<Answered>) -> Recordings {
-        Recordings(RefCell::new(answers.into_iter()))
+        Recordings { answers: RefCell::new(answers.into_iter()), asked: RefCell::default() }
     }
 
-    fn heard<Told: From<Recorded>>(&self) -> Result<Told, Exhausted> {
-        self.0.borrow_mut().next().map(|Answered(recorded)| Told::from(recorded)).ok_or(Exhausted)
+    #[must_use]
+    pub fn told(self) -> Shown {
+        Shown::said(self.asked.into_inner().0)
+    }
+
+    fn noted(&self, asked: fmt::Arguments<'_>) {
+        self.asked.replace_with(|told| Recording(format!("{}{asked}\n", told.0)));
+    }
+
+    fn next<Told: From<Recorded>>(&self) -> Result<Told, Exhausted> {
+        self.answers.borrow_mut().next().map(|Answered(recorded)| Told::from(recorded)).ok_or(Exhausted)
+    }
+
+    fn heard<Told: From<Recorded>>(&self, asked: fmt::Arguments<'_>) -> Result<Told, Exhausted> {
+        self.noted(asked);
+        self.next()
     }
 }
 
 impl Answerer for Recordings {
     fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted> {
-        let timed = calls.iter().map(|_call| self.heard()).collect::<Result<Vec<Timed>, Exhausted>>()?;
+        let within = |call: &Call| Seconds::from(call.deadline(*now).left(*now));
+        let told: Vec<String> = calls.iter().map(|call| format!("\n+{} {call}", within(call))).collect();
+        self.noted(format_args!("run {} at once{}", calls.len(), told.concat()));
+        let timed = calls.iter().map(|_call| self.next()).collect::<Result<Vec<Timed>, Exhausted>>()?;
         *now = now.after(timed.iter().map(|one| one.took).max().unwrap_or_default());
         Ok(timed.into_iter().map(|one| one.ran).collect())
     }
 
-    fn paused(&self, _pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
-        Ok(now.after(self.heard()?))
+    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
+        let rest = Seconds::from(Elapsed::from(Duration::from(pause)));
+        Ok(now.after(self.heard(format_args!("pause {rest}"))?))
     }
 
-    fn said(&self, _line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
-        Ok(now.after(self.heard()?))
+    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
+        Ok(now.after(self.heard(format_args!("say {line}"))?))
     }
 
-    fn read(&self, _file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
-        self.heard()
+    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.heard(format_args!("read {}", file.display()))
     }
 
-    fn read_from(&self, _file: &Location, _from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
-        self.heard()
+    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted> {
+        self.heard(format_args!("read {} from {from}", file.display()))
     }
 
-    fn tailed(&self, _file: &Location, _length: Size, _bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
-        self.heard()
+    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted> {
+        self.heard(format_args!("tail {} last {length} within {}", file.display(), Seconds::from(bound)))
     }
 
-    fn kind(&self, _file: &Location) -> Result<Kind, Exhausted> {
-        self.heard()
+    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
+        self.heard(format_args!("list {}", directory.display()))
     }
 
-    fn listed(&self, _directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
-        self.heard()
+    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard(format_args!("make {}", directory.display()))
     }
 
-    fn made(&self, _directory: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
-        self.heard()
+    fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard(format_args!("write {}:\n{text}", file.display()))
     }
 
-    fn wrote(&self, _file: &Location, _text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
-        self.heard()
+    fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
+        self.heard(format_args!("append {}:\n{text}", file.display()))
     }
 
-    fn appended(&self, _file: &Location, _text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
-        self.heard()
+    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {
+        self.heard(format_args!("fetch {statement:?}"))
     }
 
-    fn locked(&self, _file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
-        self.heard()
-    }
-
-    fn unlocked(&self, _file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
-        self.heard()
-    }
-
-    fn fetched(&self, _statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {
-        self.heard()
-    }
-
-    fn committed(&self, _statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted> {
-        self.heard()
+    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted> {
+        let told: Vec<String> = statements.iter().map(|statement| format!("commit {statement:?}")).collect();
+        self.heard(format_args!("{}", told.join("\n")))
     }
 }
 
@@ -158,7 +157,6 @@ impl From<Recorded> for Refusal {
                 Refusal::said(said.0)
             }
             Recorded::Missing => Refusal::Missing,
-            Recorded::Taken => Refusal::Taken,
             _ => Refusal::Unrecorded,
         }
     }
@@ -204,17 +202,6 @@ impl From<Recorded> for Result<Tailed, Refusal> {
                 Ok(Tailed::new(Bytes::new(text.0.into_bytes()), quiet))
             }
             other => Err(Refusal::from(other)),
-        }
-    }
-}
-
-impl From<Recorded> for Kind {
-    fn from(recorded: Recorded) -> Kind {
-        match recorded {
-            Recorded::Kind(Kinded::File) => Kind::File,
-            Recorded::Kind(Kinded::Directory) => Kind::Directory,
-            Recorded::Kind(Kinded::Link) => Kind::Link,
-            _ => Kind::Missing,
         }
     }
 }

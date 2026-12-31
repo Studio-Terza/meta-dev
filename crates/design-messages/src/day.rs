@@ -9,15 +9,9 @@ use store_derive::Column;
 pub struct Day(String);
 
 #[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
-#[logos(subpattern day = "[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")]
-pub(crate) enum Dated {
-    #[regex("(?&day)")]
+enum Dated {
+    #[regex("[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")]
     Day,
-    #[regex(
-        r"(?&day)T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})?",
-        |stamp| stamp.slice().get(.."YYYY-MM-DD".len()).map(|day| Day(day.to_owned()))
-    )]
-    Timed(Day),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -28,9 +22,6 @@ impl FromStr for Day {
     type Err = Undated;
 
     fn from_str(text: &str) -> Result<Day, Undated> {
-        match Whole::of(text) {
-            Some(Dated::Day) => Ok(Day(text.to_owned())),
-            Some(Dated::Timed(_)) | None => Err(Undated),
-        }
+        Whole::of(text).map(|Dated::Day| Day(text.to_owned())).ok_or(Undated)
     }
 }

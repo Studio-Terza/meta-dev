@@ -1,13 +1,7 @@
 mod config;
-mod emit;
 mod finding;
-mod harness;
 mod hook;
-mod ingest;
 mod ledger;
-mod memory;
-mod planting;
-mod recall;
 mod session;
 mod wait;
 
@@ -16,25 +10,18 @@ use logos::Logos;
 use machine::{Answerer, Driven, Edge, Played, Tape};
 use timer_ports::{Timeout, Wall};
 
-use super::Ground;
-use super::persistence::Persistence;
+use super::{Ground, Kept};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 pub use config::Config;
 use design_messages::Day;
-pub use emit::Seizing;
 use file_ports::Location;
 use finding::Found;
-pub use harness::{Harness, Outputs};
 use hook::Hooked;
-pub use hook::answers::Unread;
-use ingest::{Ingest, Told};
 use ledger::Spending;
 pub use ledger::{Ledger, Spent};
-use memory::Remember;
-use planting::Rooting;
-use recall::Recall;
+use remember::Recall;
 
 use claude_ports::Opened;
 use session::Spawning;
@@ -45,11 +32,8 @@ use worktrees::Clearing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
-    Ingest(Persistence),
     Ledger(Option<Day>),
     Recall(Recall),
-    Plant(Rooting),
-    Remember,
     Hook(Hooked),
     Findings(Location),
     Wait(Waiting),
@@ -59,8 +43,6 @@ pub enum Command {
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
-    #[token("ingest")]
-    Ingest,
     #[token("ledger")]
     Ledger,
     #[token("--day")]
@@ -69,12 +51,6 @@ enum Word {
     Recall,
     #[token("--check")]
     Check,
-    #[token("--measured")]
-    Measured,
-    #[token("tree")]
-    Tree,
-    #[token("memory")]
-    Memory,
     #[token("hook")]
     Hook,
     #[token("findings")]
@@ -91,8 +67,6 @@ enum Word {
     Resume,
     #[token("worktrees")]
     Worktrees,
-    #[token("--dry-run")]
-    DryRun,
     #[token("--install")]
     Install,
     #[token("--until")]
@@ -107,17 +81,12 @@ impl Command {
     pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
         let heard: Vec<Option<Word>> = words.iter().map(Argument::word).collect();
         match (heard.as_slice(), words) {
-            ([Some(Word::Ingest)], _) => Ok(Command::Ingest(Persistence::File)),
-            ([Some(Word::Ingest), Some(Word::DryRun)], _) => Ok(Command::Ingest(Persistence::DryRun)),
             ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
             ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
                 day.spelled::<Day>().map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
             }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
-            ([Some(Word::Tree)], _) => Ok(Command::Plant(Rooting::Live)),
-            ([Some(Word::Tree), Some(Word::Measured)], _) => Ok(Command::Plant(Rooting::Measured)),
-            ([Some(Word::Memory)], _) => Ok(Command::Remember),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Worktrees), None], [_, checkout]) => Ok(Command::Worktrees(Location::from(checkout))),
             ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
@@ -149,11 +118,8 @@ impl Command {
     pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ingest(_)
-            | Command::Ledger(_)
+            Command::Ledger(_)
             | Command::Recall(_)
-            | Command::Plant(_)
-            | Command::Remember
             | Command::Hook(Hooked::Install)
             | Command::Findings(_)
             | Command::Wait(_)
@@ -169,13 +135,11 @@ impl Command {
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
         let played = match self {
-            Command::Ingest(persistence) => {
-                Ingest::new(persistence, Told::new(Outcome::Ingested)).take(ground).driven(tape)
-            }
             Command::Ledger(day) => Spending::new(day).take(ground).driven(tape),
-            Command::Recall(recall) => recall.take(ground).driven(tape),
-            Command::Plant(rooting) => rooting.take(ground).driven(tape),
-            Command::Remember => Remember.take(ground).driven(tape),
+            Command::Recall(recall) => {
+                let scored = Command::ended(recall.answered(&ground.places(), ground.kept(Kept::Record), tape));
+                Played::Out(scored.map(|shown| Uttered::new(shown, Ok(Outcome::Recalled))))
+            }
             Command::Hook(hook) => Played::Out(hook.answered(heard, ground, tape)),
             Command::Findings(given) => Found::new(given).take(ground).driven(tape),
             Command::Wait(waiting) => waiting.take(ground).driven(tape),
@@ -188,9 +152,12 @@ impl Command {
         Command::ended(played)
     }
 
-    fn ended<Out>(played: Played<Result<Out, Failure>>) -> Result<Out, Failure> {
+    fn ended<Out, Failed>(played: Played<Result<Out, Failed>>) -> Result<Out, Failure>
+    where
+        Failure: From<Failed>,
+    {
         match played {
-            Played::Out(ended) => ended,
+            Played::Out(ended) => ended.map_err(Failure::from),
             Played::Short(exhausted) => Err(Failure::Unanswered(exhausted)),
         }
     }
@@ -202,21 +169,16 @@ impl Word {
         match opening {
             Word::Fresh => Some(Opened::fresh(named)),
             Word::Resume => Some(Opened::resumed(named)),
-            Word::Ingest
-            | Word::Ledger
+            Word::Ledger
             | Word::Day
             | Word::Recall
             | Word::Check
-            | Word::Measured
-            | Word::Tree
-            | Word::Memory
             | Word::Hook
             | Word::Findings
             | Word::Wait
             | Word::Session
             | Word::Brief
             | Word::Worktrees
-            | Word::DryRun
             | Word::Install
             | Word::Until
             | Word::For

@@ -77,14 +77,6 @@ protocol = [
     "#[protocol(name = Constant)] struct Spoken;",
     "struct Unmarked;",
 ]
-keyed = [
-    "#[keyed(list = \"item\")] struct Queue { #[keyed(tag = \"pull\")] pulls: BTreeMap<PullNumber, Watched> }",
-    "#[keyed(list = \"item\")] struct Untagged { pulls: BTreeMap<PullNumber, Watched> }",
-    "#[keyed(list = \"item\")] struct Unmapped { #[keyed(tag = \"pull\")] pulls: Vec<Watched> }",
-    "struct Unlisted { #[keyed(tag = \"pull\")] pulls: BTreeMap<PullNumber, Watched> }",
-    "#[keyed(list = \"item\")] enum Branches { One }",
-    "#[keyed(list = \"item\")] struct Tupled(#[keyed(tag = \"pull\")] BTreeMap<PullNumber, Watched>);",
-]
 asking = [
     "struct Viewing { #[asks] head: PullHead, kept: Kept }",
     "pub(super) struct Polling<'ground, K: Edge<Reply>> where K::Next: Driven { #[asks] checks: ChecksList, ground: &'ground Files, then: K }",

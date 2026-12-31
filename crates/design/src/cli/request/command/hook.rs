@@ -1,20 +1,18 @@
-pub(super) mod answers;
 mod boundary;
-pub(super) mod plot;
 mod release;
 mod reply;
-pub(super) mod tree;
 
 use command::{Ruled, Typed};
 use console_ports::Heard;
-use json_ports::{Decode, Json};
+use json_ports::Json;
 use machine::{Answerer, Driven, Edge, Tape};
+use remember::Stopping;
 
 use super::{Command, Ground};
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
-use boundary::{Installing, Stopping};
+use boundary::Installing;
 use release::Used;
 use reply::Reply;
 
@@ -31,12 +29,20 @@ impl Hooked {
         ground: &Ground,
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
-        let input = heard.cloned().ok_or(Failure::Usage);
+        let input = heard.ok_or(Failure::Usage);
         match self {
             Hooked::Install => Command::ended(Installing.take(ground).driven(tape)),
-            Hooked::On(HookEvent::Stop) => Hooked::replied::<Stopping, A>(input, ground, tape),
-            Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(&input?),
-            Hooked::On(HookEvent::PostToolUse) => Hooked::replied::<Used, A>(input, ground, tape),
+            Hooked::On(HookEvent::Stop) => {
+                let stopping = input?.decoded::<Json, Stopping>().map_err(Failure::Unheard)?;
+                let told = Command::ended(stopping.answered(ground.places(), tape))?;
+                let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
+                told.map_or(passed, |reason| Reply::Block { reason }).uttered()
+            }
+            Hooked::On(HookEvent::PreToolUse) => Hooked::ruled(input?),
+            Hooked::On(HookEvent::PostToolUse) => {
+                let used = input?.decoded::<Json, Used>().map_err(Failure::Unheard)?;
+                Command::ended(used.take(ground).driven(tape))?.uttered()
+            }
         }
     }
 
@@ -47,17 +53,5 @@ impl Hooked {
             Ruled::Refused(_) => Outcome::Blocked,
         };
         Ok(Uttered::new(ruled.shown().map_err(Failure::Render)?, Ok(outcome)))
-    }
-
-    fn replied<'ground, H, A: Answerer>(
-        input: Result<Heard, Failure>,
-        ground: &'ground Ground,
-        tape: Tape<'_, A>,
-    ) -> Result<Uttered, Failure>
-    where
-        H: Decode + Edge<&'ground Ground, Next: Driven<Ended = Result<Reply, Failure>>>,
-    {
-        let hook = input?.decoded::<Json, H>().map_err(Failure::Unheard)?;
-        Command::ended(hook.take(ground).driven(tape))?.uttered()
     }
 }

@@ -3,10 +3,6 @@
 [watch]
 progress = 1200
 
-[tasks]
-quiet = 1200
-gone = 3600
-
 [ledger.unclassified]
 by_trigger = 0
 by_activity = 7

@@ -1,22 +1,23 @@
 mod activity;
+mod ingest;
 mod turns;
 mod value;
 
 use cites::PullDetails;
-use design_messages::{Day, Reach};
+use design_messages::Day;
 use file_ports::Root;
 use gh_ports::{PullList, RecentRuns};
 use machine::{Commit, Edge, Ended, Fetch, List, Read, Refusal, State};
 use machine_derive::{Asking, Next};
 use store_ports::Written;
+use transcript_ports::Reach;
 
-use super::super::persistence::Persistence;
 use super::super::{Ground, Local, Locals, Origin, Spec, Transcripts};
-use super::ingest::{Ingest, Listing, Nesting, Survey, Tally};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::uttered::Uttered;
 use activity::{DayTools, Tooled};
+use ingest::{Listing, Survey};
 use invariants::Ignoring;
 pub use turns::{Budget, Ledger};
 use turns::{CallSpent, DayCalls};
@@ -49,13 +50,7 @@ pub struct Spent {
 
 #[derive(Next, Debug)]
 pub enum Surveyed<'ground> {
-    Listing(Listing<Tallying<'ground>>),
-    Ended(Ended<Result<Uttered, Failure>>),
-}
-
-#[derive(Next, Debug)]
-pub enum Tallied<'ground> {
-    Pulling(Pulling<'ground>),
+    Listing(Listing<'ground>),
     Ended(Ended<Result<Uttered, Failure>>),
 }
 
@@ -155,31 +150,26 @@ impl<'ground> State for Surveying<'ground> {
                     .map(|project| {
                         let list = List::new(Root::from(project));
                         let reach = if list == workspace { Reach::Workspace } else { Reach::Foreign };
-                        Survey::new(list, reach, Nesting::Subagents)
+                        Survey::new(list, reach)
                     })
                     .collect();
-                Surveyed::Listing(Ingest::new(Persistence::File, then).take(surveys))
+                Surveyed::Listing(Listing::new(surveys, then))
             }
             Err(refused) => Surveyed::Ended(Ended::new(Err(Failure::Refused(refused)))),
         }
     }
 }
 
-impl<'ground> Edge<Result<Tally, Failure>> for Tallying<'ground> {
-    type Next = Tallied<'ground>;
-
-    fn take(self, tally: Result<Tally, Failure>) -> Tallied<'ground> {
+impl<'ground> Tallying<'ground> {
+    fn pulling(self) -> Pulling<'ground> {
         let Tallying { ground, day, local } = self;
         let origin = local.origin();
-        match tally {
-            Ok(_tally) => Tallied::Pulling(Pulling {
-                listed: origin.as_ref().map(Origin::listed),
-                runs: origin.as_ref().map(Origin::recent),
-                ground,
-                day,
-                local,
-            }),
-            Err(failure) => Tallied::Ended(Ended::new(Err(failure))),
+        Pulling {
+            listed: origin.as_ref().map(Origin::listed),
+            runs: origin.as_ref().map(Origin::recent),
+            ground,
+            day,
+            local,
         }
     }
 }

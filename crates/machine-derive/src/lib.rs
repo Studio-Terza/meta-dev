@@ -1,14 +1,8 @@
 use expand::Expansion;
 use expand::asking::Asking;
-use expand::machine::Keyed;
 use expand::port::Request;
 use expand::state::Next;
 use proc_macro::TokenStream;
-
-#[proc_macro_derive(Keyed, attributes(keyed))]
-pub fn derive_keyed(input: TokenStream) -> TokenStream {
-    Keyed::derived(input.into()).into()
-}
 
 #[proc_macro_derive(Asking, attributes(asks))]
 pub fn derive_asking(input: TokenStream) -> TokenStream {

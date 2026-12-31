@@ -44,18 +44,6 @@ protocol #[protocol(name = Constant)] struct Spoken;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
 protocol struct Unmarked;
   :: core :: compile_error ! { "a protocol names the text format it parses or renders: #[protocol(name = \"...\")]" }
-keyed #[keyed(list = "item")] struct Queue { #[keyed(tag = "pull")] pulls: BTreeMap<PullNumber, Watched> }
-  impl :: machine :: Keyed < Watched , PullNumber > for Queue { fn placed (self , key : PullNumber , state : Watched) -> Queue { Queue { pulls : self . pulls . into_iter () . chain ([(key , state)]) . collect () , .. self } } } const _ : () = { # [derive (:: serde :: Serialize , :: serde :: Deserialize)] enum Entry { # [serde (rename = "pull")] Held0 (Watched) , } # [derive (:: serde :: Serialize , :: serde :: Deserialize)] struct Listed { # [serde (default , rename = "item" , skip_serializing_if = "Vec::is_empty")] entries : :: std :: vec :: Vec < Entry > , } impl :: serde :: Serialize for Queue { fn serialize < Writing : :: serde :: Serializer > (& self , writing : Writing) -> :: core :: result :: Result < Writing :: Ok , Writing :: Error > { let entries = :: core :: iter :: empty () . chain (self . pulls . values () . cloned () . map (Entry :: Held0)) . collect () ; :: serde :: Serialize :: serialize (& Listed { entries } , writing) } } impl < 'arriving > :: serde :: Deserialize < 'arriving > for Queue { fn deserialize < Reading : :: serde :: Deserializer < 'arriving >> (reading : Reading) -> :: core :: result :: Result < Queue , Reading :: Error > { let listed = < Listed as :: serde :: Deserialize > :: deserialize (reading) ? ; let empty = Filled (< Queue as :: core :: default :: Default > :: default ()) ; :: core :: result :: Result :: Ok (:: pipeline :: Walk :: stepped (empty , listed . entries) . 0) } } struct Filled (Queue) ; impl :: pipeline :: Stepping for Filled { type Item = Entry ; fn stepped (self , entry : Entry) -> Filled { let Filled (held) = self ; Filled (match entry { Entry :: Held0 (state) => :: machine :: Enters :: entered (state , held) , }) } } } ;
-keyed #[keyed(list = "item")] struct Untagged { pulls: BTreeMap<PullNumber, Watched> }
-  :: core :: compile_error ! { "each Keyed map names its tag: #[keyed(tag = \"...\")]" }
-keyed #[keyed(list = "item")] struct Unmapped { #[keyed(tag = "pull")] pulls: Vec<Watched> }
-  :: core :: compile_error ! { "a Keyed field is a BTreeMap<Key, State>" }
-keyed struct Unlisted { #[keyed(tag = "pull")] pulls: BTreeMap<PullNumber, Watched> }
-  :: core :: compile_error ! { "a Keyed collection names its list: #[keyed(list = \"...\")]" }
-keyed #[keyed(list = "item")] enum Branches { One }
-  :: core :: compile_error ! { "Keyed derives on a struct of BTreeMaps, one per state" }
-keyed #[keyed(list = "item")] struct Tupled(#[keyed(tag = "pull")] BTreeMap<PullNumber, Watched>);
-  :: core :: compile_error ! { "Keyed maps are named fields" }
 asking struct Viewing { #[asks] head: PullHead, kept: Kept }
   impl :: machine :: Request for Viewing { type Answer = < PullHead as :: machine :: Request > :: Answer ; fn answer < A : :: machine :: Answerer > (& self , answers : & A , now : & mut :: timer_ports :: Wall ,) -> :: core :: result :: Result < Self :: Answer , :: machine :: Exhausted > { :: machine :: Request :: answer (& self . head , answers , now) } }
 asking pub(super) struct Polling<'ground, K: Edge<Reply>> where K::Next: Driven { #[asks] checks: ChecksList, ground: &'ground Files, then: K }

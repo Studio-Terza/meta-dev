@@ -33,25 +33,6 @@ pub struct Prompt<Item: Decode + Shaped> {
 #[request(
     program = "claude",
     words(
-        "-p", "--output-format", "json", "--json-schema", Listed::<Item>::schema(), "--setting-sources", "user",
-        "--strict-mcp-config", "--tools", "", "--effort", "low", "--model", model,
-    ),
-    fed = said,
-    timeout = 900,
-    answer = listed(Listed<Item>),
-    failed,
-)]
-pub struct Long<Item: Decode + Shaped> {
-    said: String,
-    model: Model,
-    directory: Location,
-    listing: PhantomData<Item>,
-}
-
-#[derive(Request, Clone, Debug, PartialEq, Eq)]
-#[request(
-    program = "claude",
-    words(
         "-p", opened.opening, opened.session, "--model", model,
         "--permission-mode", "bypassPermissions",
         "--disallowed-tools", "SendMessage", "Agent", "Workflow",
@@ -90,7 +71,6 @@ enum Opening {
 #[strum(serialize_all = "lowercase")]
 pub enum Model {
     Haiku,
-    Sonnet,
     Opus,
 }
 
@@ -144,12 +124,6 @@ enum Subtype {
 impl<Item: Decode + Shaped> Prompt<Item> {
     pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Prompt<Item> {
         Prompt { said: shown.to_string(), model, directory: directory.clone(), listing: PhantomData }
-    }
-}
-
-impl<Item: Decode + Shaped> Long<Item> {
-    pub fn new(shown: &impl fmt::Display, model: Model, directory: &Location) -> Long<Item> {
-        Long { said: shown.to_string(), model, directory: directory.clone(), listing: PhantomData }
     }
 }
 

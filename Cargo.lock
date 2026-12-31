@@ -278,7 +278,6 @@ dependencies = [
  "console-ports",
  "design-messages",
  "design-ports",
- "digest-ports",
  "dispatch-ports",
  "file-ports",
  "gh-ports",
@@ -296,6 +295,7 @@ dependencies = [
  "port-core",
  "port-derive",
  "proptest",
+ "remember",
  "serde",
  "store-derive",
  "store-ports",
@@ -312,22 +312,15 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
- "file-ports",
  "grammar",
  "json-derive",
  "json-ports",
  "logos",
- "newtype",
  "newtype-derive",
- "pipeline",
- "port-core",
- "port-derive",
  "serde",
  "store-derive",
  "store-ports",
- "strum",
  "thiserror",
- "transcript-ports",
 ]
 
 [[package]]
@@ -896,7 +889,6 @@ dependencies = [
  "port-derive",
  "serde",
  "store-ports",
- "tempfile",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -1165,6 +1157,38 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+
+[[package]]
+name = "remember"
+version = "0.1.0"
+dependencies = [
+ "claude-ports",
+ "console-ports",
+ "digest-ports",
+ "dispatch-ports",
+ "file-ports",
+ "grammar",
+ "invariants",
+ "json-derive",
+ "json-ports",
+ "logos",
+ "machine",
+ "machine-derive",
+ "newtype",
+ "newtype-derive",
+ "pipeline",
+ "port-core",
+ "port-derive",
+ "serde",
+ "store-derive",
+ "store-ports",
+ "strum",
+ "test-failure",
+ "thiserror",
+ "timer-ports",
+ "toml-ports",
+ "transcript-ports",
+]
 
 [[package]]
 name = "rusqlite"

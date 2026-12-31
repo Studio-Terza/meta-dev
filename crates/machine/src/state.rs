@@ -2,7 +2,7 @@ use std::fmt;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Ran};
-use file_ports::{Bytes, Kind, Location, Size, Text};
+use file_ports::{Bytes, Location, Size, Text};
 use store_ports::Value;
 use timer_ports::{Pause, Timeout, Wall};
 
@@ -34,8 +34,6 @@ pub trait Answerer: fmt::Debug {
 
     fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted>;
 
-    fn kind(&self, file: &Location) -> Result<Kind, Exhausted>;
-
     fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted>;
 
     fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
@@ -43,10 +41,6 @@ pub trait Answerer: fmt::Debug {
     fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
 
     fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
-
-    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
-
-    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
 
     fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted>;
 

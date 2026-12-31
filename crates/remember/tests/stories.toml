@@ -1,0 +1,248 @@
+# One run each of the stop or the backtest, one list of answers for each step; tests/stories.txt
+# holds what each asked and told.
+
+[[story]]
+name = "a stop with nothing running stores the new lines, picks and files at once, writes the tree and the index, and tells the stall, then the quotes by level and ruling"
+ran = { stop = '{"hook_event_name":"Stop","stop_hook_active":false,"last_assistant_message":"Shall I merge the branch now?","session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [
+  [{ Rows = [["s", 7]] }, { Listed = ["/h/t/s.jsonl", "/h/t/new.jsonl", "/h/t/memory"] }, { Read = '''
+queue = "placed/queue.toml"
+''' }],
+  [{ Read = '''
+{"type":"user","uuid":"n1","parentUuid":null,"sessionId":"s","timestamp":"2026-01-03T00:00:00Z","origin":{"kind":"human"},"message":{"content":"Wait for mutants."}}
+{"type":"assistant","uuid":"a1","parentUuid":"n1","sessionId":"s","timestamp":"2026-01-03T00:00:01Z","message":{"model":"claude","content":[{"type":"text","text":"Understood."}]}}
+{"type":"queue-operation","sessionId":"s"}
+''' }, { Read = "" }],
+  [{ Committed = 3 }],
+  ["Written", "Written", { Rows = [
+    ["s", "n2", "2026-01-04T00:00:00Z", "owner", "thanks for that, it is a great deal better than before"],
+    ["s", "n1", "2026-01-03T00:00:00Z", "owner", "Wait for mutants."],
+    ["s", "q0", "2026-01-01T04:00:00Z", "lead", "It is green. Shall I use a merge queue?"],
+    ["t", "q1", "2026-01-01T04:30:00Z", "lead", "Shall I delete the cache?"],
+    ["s", "o3", "2026-01-01T05:00:00Z", "owner", "no"],
+    ["s", "o1", "2026-01-01T00:00:00Z", "owner", "Merge only when CI is green."],
+    ["s", "o1b", "2026-01-01T00:00:00Z", "owner", "Never merge a red pull, and that includes the ones that only fail lint."],
+    ["s", "5cac85ba-9070-4428-8bf1-c7b62215cee6", "2026-01-01T06:00:00Z", "owner", "Land pulls through GitHub, one at a time, and never by hand."],
+    ["s", "o6", "2026-01-02T00:00:00Z", "owner", "Book the ferry before the train, since the ferry sells out first."],
+  ] }, { Read = '''{"through":"2026-01-02T00:00:00Z","nodes":[
+{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o1b"]},
+{"id":2,"level":"high","under":null,"label":"Merging","quotes":[]},
+{"id":4,"level":"impl","under":3,"label":"Through GitHub","quotes":["5cac85ba-9070-4428-8bf1-c7b62215cee6"]},
+{"id":3,"level":"feature","under":2,"label":"Merge queue","quotes":["o3"]},
+{"id":5,"level":"high","under":6,"label":"Trips","quotes":["o6"]},
+{"id":6,"level":"ideal","under":5,"label":"A loop","quotes":[]}]}''' }, { Listed = ["/h/t/memory/MEMORY.md", "/h/t/memory/named.md", "/h/t/memory/bare.md", "/h/t/memory/notes.txt"] }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[2,1,3,5,2,99]}}' }, { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":1,"level":"high","under":2,"label":"renamed","quotes":[1]},{"id":7,"level":"impl","under":3,"label":"wait for mutants","quotes":[1,9,0,1]},{"id":8,"level":"high","under":42,"label":"Thanks","quotes":[2]}]}}' }, { Read = '''
+---
+name: named-memory
+description: "What it is: a memory"
+metadata:
+  type: user
+---
+
+Words.
+''' }, { Read = "no front matter" }],
+  ["Written", "Written", { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"n1","quote":"Wait for mutants."},{"uuid":"5cac85ba-9070-4428-8bf1-c7b62215cee6","quote":"one at a time"},{"uuid":"o3","quote":"no"},{"uuid":"o1","quote":"Merge only when CI is green."},{"uuid":"o6","quote":"Book the ferry"},{"uuid":"o1","quote":"Never merge a red pull"},{"uuid":"o1b","quote":""},{"uuid":"absent","quote":"no"}]}}' }],
+]
+
+[[story]]
+name = "a stop the hook itself went on from stores the new lines, asks no model and tells nothing"
+ran = { stop = '{"hook_event_name":"Stop","stop_hook_active":true,"last_assistant_message":"Done.","session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }],
+  [{ Read = '''
+{"type":"user","uuid":"n1","parentUuid":null,"sessionId":"s","timestamp":"2026-01-03T00:00:00Z","origin":{"kind":"human"},"message":{"content":"Wait for mutants."}}
+''' }],
+  [{ Committed = 2 }],
+]
+
+[[story]]
+name = "each running task whose output was not written for twenty minutes is named, one written since or without an output is not, and with something running nothing stalled"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"cargo mutants"},{"id":"b2","type":"shell","status":"running","description":"Build","command":"cargo build"},{"id":"a3","type":"subagent","status":"running","description":"Audit","agent_type":"general-purpose"},{"id":"b4","type":"shell","status":"running","description":"Wait for ci","command":"design wait"}],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, { Tailed = { text = "", touched = 20 } }, { Tailed = { text = "", touched = 19 } }, "Missing", { Tailed = { text = "", touched = 90 } }],
+]
+
+[[story]]
+name = "a session with only a scheduled prompt has not stalled"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[{"id":"c1","schedule":"0 9 * * *","recurring":true,"prompt":"check"}]}' }
+heard = [[{ Rows = [] }, { Listed = [] }]]
+
+[[story]]
+name = "a stall names no queue when the local settings are missing"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [[{ Rows = [] }, { Listed = [] }, "Missing"]]
+
+[[story]]
+name = "a stall names no queue when the local settings name none"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [[{ Rows = [] }, { Listed = [] }, { Read = 'specs = "placed/specs"' }]]
+
+[[story]]
+name = "a missing tree is an empty tree, so every word is new, is read and is filed"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Build"}],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, { Tailed = { text = "", touched = 0 } }],
+  ["Written", "Written", { Rows = [["s", "o1", "2026-01-01T00:00:00Z", "owner", "Merge only when CI is green."]] }, "Missing", { Listed = [] }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' }, { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[1]}]}}' }],
+  [{ Unwritable = "Permission denied" }, "Written", { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."}]}}' }],
+]
+
+[[story]]
+name = "a pick, a filing and a reading that give no list pick, write and quote nothing, and the new words are still read"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Build"}],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  ["Written", "Written", { Rows = [["s", "o1", "2026-01-01T00:00:00Z", "owner", "Merge only when CI is green."]] }, { Read = '{"nodes":[]}' }, { Listed = [] }],
+  ["Overdue", { Failed = '{"subtype":"error_during_execution","is_error":true}' }],
+  [{ Succeeded = "not json" }],
+]
+
+[[story]]
+name = "with every word filed one call is made, and with nothing picked nothing is read or told"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Build"}],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  ["Written", "Written", { Rows = [["s", "o1", "2026-01-01T00:00:00Z", "owner", "Merge only when CI is green."]] }, { Read = '{"through":"2026-01-01T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }, { Listed = [] }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' }],
+]
+
+[[story]]
+name = "a tree that does not read is left as it is and fails the stop"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  ["Written", "Written", { Rows = [] }, { Read = '{"nodes":"none"}' }, { Listed = [] }],
+]
+
+[[story]]
+name = "a tree that cannot be read is not an empty one"
+ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [
+  [{ Rows = [] }, { Listed = [] }, "Missing"],
+  ["Written", "Written", { Rows = [] }, { Unreadable = "Permission denied" }, { Listed = [] }],
+]
+
+[[story]]
+name = "transcripts that cannot be listed fail the stop"
+ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [[{ Rows = [] }, { Unreadable = "Permission denied" }]]
+
+[[story]]
+name = "a transcript that cannot be read fails the stop"
+ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Unreadable = "Permission denied" }]]
+
+[[story]]
+name = "lines that cannot be stored fail the stop"
+ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
+heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Read = "{}\n" }], [{ Unwritable = "database is locked" }]]
+
+[[story]]
+name = "the backtest searches every twentieth held-out stop from the second, over the words said before it, and counts what it showed, what of it bears and what the old hook had shown"
+ran = "measured"
+heard = [
+  [{ Read = '''
+{"type":"assistant","uuid":"a1","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T07:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"At the cutoff, so not held out."}]}}
+{"type":"user","uuid":"f1","parentUuid":"a1","sessionId":"s1","timestamp":"2026-11-28T08:27:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"assistant","uuid":"a3","parentUuid":"f1","sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"user","uuid":"f4","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:00:10Z","message":{"content":"Stop hook feedback:\nSTALLED, with no owner words.\n"}}
+{"type":"assistant","uuid":"a4","parentUuid":"f4","sessionId":"s1","timestamp":"2026-11-29T00:00:30Z","message":{"model":"claude","content":[{"type":"text","text":"Shall I merge now?"}]}}
+{"type":"user","uuid":"f5","parentUuid":"a4","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\no2 Wait for mutants.\n"}}
+''' }, { Rows = [
+    ["s", "o1", "2026-11-28T08:00:00Z", "owner", "Merge only when CI is green."],
+    ["s", "o2", "2026-11-28T10:00:00Z", "owner", "Wait for mutants."],
+    ["s", "o4", "2026-11-29T00:01:00Z", "owner", "Said at the stop, so not before it."],
+  ] }, { Read = '{"through":"2026-11-28T08:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}' }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o2","quote":"Wait for mutants."}]}}' }],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":["o2","o1"]}}' }],
+]
+
+[[story]]
+name = "the backtest counts every reply it could not read"
+ran = "measured"
+heard = [
+  [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"user","uuid":"f5","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [["s", "o2", "2026-11-28T10:00:00Z", "owner", "Wait for mutants."]] }, "Missing"],
+  ["Overdue"],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o2","quote":"Wait for mutants."}]}}' }],
+  [{ Succeeded = '{"subtype":"success","result":"It bears."}' }],
+]
+
+[[story]]
+name = "a backtest that quotes nothing has nothing to judge"
+ran = "measured"
+heard = [
+  [{ Read = '''
+{"type":"assistant","uuid":"a3","parentUuid":null,"sessionId":"s1","timestamp":"2026-11-28T23:59:00Z","message":{"model":"claude","content":[{"type":"text","text":"First held-out stop."}]}}
+{"type":"user","uuid":"f3","parentUuid":"a3","sessionId":"s1","timestamp":"2026-11-29T00:00:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no1 Merge only when CI is green.\n"}}
+{"type":"user","uuid":"f5","parentUuid":"f3","sessionId":"s1","timestamp":"2026-11-29T00:01:00Z","message":{"content":"Stop hook feedback:\nEarlier owner words bearing on this:\no2 Wait for mutants.\n"}}
+''' }, { Rows = [["s", "o2", "2026-11-28T10:00:00Z", "owner", "Wait for mutants."]] }, "Missing"],
+  [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' }],
+  ["Overdue"],
+  [],
+]
+
+[[story]]
+name = "a backtest whose session cannot be read fails"
+ran = "measured"
+heard = [["Missing", { Rows = [] }, "Missing"]]
+
+[[story]]
+name = "a missing record fails the check"
+ran = "checked"
+heard = [["Missing"]]
+
+[[story]]
+name = "a record that does not parse fails the check"
+ran = "checked"
+heard = [[{ Read = 'search = 7' }]]
+
+[[story]]
+name = "a record of this search with every reply read passes the check"
+ran = "checked"
+heard = [[{ Read = '''
+search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+
+[scored]
+cases = 31
+injected = 153
+bearing = 61
+gold = 247
+kept = 80
+unread = 0
+''' }]]
+
+[[story]]
+name = "a record of this search with a reply unread fails the check"
+ran = "checked"
+heard = [[{ Read = '''
+search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+
+[scored]
+cases = 1
+injected = 2
+bearing = 2
+gold = 2
+kept = 2
+unread = 1
+''' }]]
+
+[[story]]
+name = "a record of another search fails the check"
+ran = "checked"
+heard = [[{ Read = '''
+search = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[scored]
+cases = 1
+injected = 2
+bearing = 2
+gold = 2
+kept = 2
+unread = 0
+''' }]]

@@ -1,6 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use std::collections::BTreeSet;
 use std::process::ExitCode;
 use test_failure::{Drawn, Failed, Passed};
 
@@ -10,11 +9,11 @@ use grammar::shell::{Act, Directory};
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
 use newtype::Newtype;
-use store_ports::{Column, Prepared, Query, Value, Values, Written};
+use store_ports::{Column, Query, Value, Values};
 use timer_ports::Wall;
 use transcript_ports::{
-    AgentId, Authorship, Body, EndedTasks, Instant, Kind, ProjectSlug, Read, ReadTo, SessionCursors, SessionId,
-    TaskFile, TaskId, ToolName, Turn, Uuid, WorkingDirectory,
+    Authorship, Body, Instant, ProjectSlug, Reach, Read, ReadTo, SessionCursors, SessionId, SessionRecords, ToolName,
+    Uuid, WorkingDirectory,
 };
 
 const FIXTURE: &str = include_str!("lines.jsonl");
@@ -71,28 +70,6 @@ fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<Exit
 }
 
 #[test]
-fn a_tail_ends_its_turn_when_the_last_entry_that_is_not_a_prompt_snapshot_ended_it() -> Result<ExitCode, Failed> {
-    let head = "\"uuid\":\"9\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:09Z\"";
-    let ended = format!(
-        "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"end_turn\"}}}}\n"
-    );
-    let going = format!(
-        "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[],\"stop_reason\":\"tool_use\"}}}}\n"
-    );
-    let trailing = format!("{{\"type\":\"attachment\",{head},\"attachment\":{{\"type\":\"prompt_snapshot\"}}}}\n");
-    let asked = format!("{{\"type\":\"user\",{head},\"message\":{{\"content\":\"and again\"}}}}\n");
-    let read = Turn::spelled;
-    Passed::all([
-        Passed::equal(&read(&ended), &Some(Turn::Ended)),
-        Passed::equal(&read(&format!("{ended}{trailing}{trailing}")), &Some(Turn::Ended)),
-        Passed::equal(&read(&going), &Some(Turn::Open)),
-        Passed::equal(&read(&format!("{ended}{asked}")), &Some(Turn::Open)),
-        Passed::equal(&read(&trailing), &Some(Turn::Open)),
-        Passed::equal(&read(""), &Some(Turn::Open)),
-    ])
-}
-
-#[test]
 fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
     let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
     Passed::all([
@@ -104,41 +81,14 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
 }
 
 #[test]
-fn a_task_id_reads_back_as_the_text_it_names() -> Result<ExitCode, Failed> {
-    let named = |text: &str| text.parse::<TaskId>().map(|task| task.to_string());
-    Passed::all([
-        Passed::equal(&named("t1").map_err(|why| why.to_string()), &Ok(String::from("t1"))),
-        Passed::equal(
-            &named("a task that ran long").map_err(|why| why.to_string()),
-            &Ok(String::from("a task that ran long")),
-        ),
-        Passed::equal(&named("").is_err(), &true),
-    ])
-}
-
-#[test]
-fn a_notice_names_the_first_task_id_it_tags() -> Result<ExitCode, Failed> {
-    let task = |notice: &str| Body::spelled(notice)?.noticed().map(|read| read.to_string());
-    let notice = "<task-notification>\n<task-id>bhyzfnpyp</task-id>\n<status>killed</status>\n</task-notification>";
-    Passed::all([
-        Passed::equal(&task(notice), &Some(String::from("bhyzfnpyp"))),
-        Passed::equal(&task("<task-id>first</task-id><task-id>second</task-id>"), &Some(String::from("first"))),
-        Passed::equal(&["<task-id></task-id>", "<task-id>open", "no notice here", ""].map(task), &[const { None }; 4]),
-    ])
-}
-
-#[test]
-fn a_command_is_read_for_what_it_runs_where_it_ends_and_how_it_opens() -> Result<ExitCode, Failed> {
+fn a_command_is_read_for_what_it_runs_and_where_it_ends() -> Result<ExitCode, Failed> {
     let said = "cd /w\ngit switch -c graph/next".parse::<Body>()?;
-    let empty = "".parse::<Body>()?;
     let text = said.to_string();
     Passed::all([
         Passed::equal(&said.acts(), &Act::read(&text)),
         Passed::equal(&said.acts().is_ok_and(|acts| acts.is_empty()), &false),
         Passed::equal(&said.directory(), &Directory::after(&text)),
         Passed::equal(&said.directory().is_ok_and(|ended| ended != Directory::Started), &true),
-        Passed::equal(&said.opening(), &Some(Text::new(String::from("cd /w")))),
-        Passed::equal(&empty.opening(), &None),
         Passed::equal(&Location::from(&"/w/a.rs".parse::<Body>()?), &Location::from("/w/a.rs")),
     ])
 }
@@ -149,30 +99,7 @@ fn a_tool_s_name_reads_as_the_grammar_it_is_asked_for_and_a_working_directory_is
     let place = WorkingDirectory::new(String::from("/w"));
     Passed::all([
         Passed::equal(&name.read(), &Some(Text::new(String::from("Bash")))),
-        Passed::equal(&name.read::<TaskFile>().is_some(), &true),
-        Passed::equal(&ToolName::new(String::new()).read::<TaskFile>(), &None),
         Passed::equal(&Location::from(&place), &Location::from("/w")),
-    ])
-}
-
-#[test]
-fn a_task_file_s_stem_names_the_ids_its_task_may_be_stopped_by() -> Result<ExitCode, Failed> {
-    let stops = |stem: &str, task: &str| -> Result<bool, Failed> {
-        let tasks = BTreeSet::from([task.parse::<TaskId>()?]);
-        Ok(TaskFile::spelled(stem).and_then(|file| file.stopped(&tasks)).is_some())
-    };
-    Passed::all([
-        Passed::equal(&stops("bjjcy92fd", "bjjcy92fd")?, &true),
-        Passed::equal(&stops("bjjcy92fd", "another")?, &false),
-        Passed::equal(&stops("a26ca09f4c3ef4cfd", "a26ca09f4c3ef4cfd")?, &true),
-        Passed::equal(&stops("agent-a26ca09f4c3ef4cfd", "a26ca09f4c3ef4cfd")?, &true),
-        Passed::equal(&stops("agent-a26ca09f4c3ef4cfd", "agent-a26ca09f4c3ef4cfd")?, &false),
-        Passed::equal(&stops("agent-anoskip-0bb9aacb9e503d6c", "anoskip-0bb9aacb9e503d6c")?, &true),
-        Passed::equal(&stops("agent-anoskip-0bb9aacb9e503d6c", "noskip")?, &true),
-        Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "ab0-sample-83f6552a698d193e")?, &true),
-        Passed::equal(&stops("agent-ab0-sample-83f6552a698d193e", "b0-sample")?, &true),
-        Passed::equal(&stops("agent-abusy", "agent-abusy")?, &true),
-        Passed::equal(&["a/b", ""].map(TaskFile::spelled), &[None, None]),
     ])
 }
 
@@ -212,13 +139,9 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
     let Ok(lines) = Text::lined(FIXTURE);
     let text = lines.into_iter().take(4).map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
     let bytes = |part: Option<&[u8]>| Bytes::new(part.unwrap_or_default().to_vec());
-    let said = |read: &Read| -> Vec<String> {
-        [Authorship::Owner, Authorship::Lead]
-            .iter()
-            .flat_map(|author| read.by(*author))
-            .map(ToString::to_string)
-            .collect()
-    };
+    let said =
+        |read: &Read| -> Vec<String> { read.said().into_iter().map(|row| format!("{:?}", Commit::of(row))).collect() };
+    let whole = said(&Read::complete(&Bytes::from(&text), Size::new(0)));
     let start = ReadTo::from("s1".parse::<SessionId>()?);
     Passed::all((0..=text.len()).map(|cut| {
         let given = bytes(text.as_bytes().get(..cut));
@@ -227,10 +150,7 @@ fn resuming_from_the_cursor_yields_every_record_exactly_once() -> Result<ExitCod
         let resumed = given.whole_lines().to_string().len();
         let second = reached.complete(&bytes(text.as_bytes().get(resumed..)));
         let together: Vec<String> = said(&first).into_iter().chain(said(&second)).collect();
-        Passed::equal(
-            &(cut, together.as_slice()),
-            &(cut, ["typed words", "first second"].map(str::to_owned).as_slice()),
-        )
+        Passed::equal(&(cut, together.len(), &together), &(cut, 2, &whole))
     }))
 }
 
@@ -249,29 +169,21 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Ex
 }
 
 #[test]
-fn the_tasks_the_store_holds_are_the_ones_that_ended() -> Result<ExitCode, Failed> {
-    let ended = Stored::read(EndedTasks, r#"[{"Rows":[["t1"],["t2"]]}]"#)?;
-    let named: Vec<String> = ended.iter().map(ToString::to_string).collect();
-    Passed::all([
-        Passed::equal(&named, &["t1", "t2"].map(str::to_owned).to_vec()),
-        Passed::equal(&Stored::read(EndedTasks, r#"[{"Rows":[]}]"#)?, &Vec::new()),
-    ])
-}
-
-#[test]
-fn a_read_is_filed_as_its_messages_its_steps_and_where_it_ended() -> Result<ExitCode, Failed> {
+fn a_read_is_stored_as_its_messages_its_steps_and_where_it_ended_and_a_foreign_one_without_its_messages()
+-> Result<ExitCode, Failed> {
     let start = ReadTo::from("s9".parse::<SessionId>()?);
-    let read = start.complete(&Bytes::from(STEPS));
-    let shown = |rows: Vec<Prepared<Written>>| -> String {
-        rows.into_iter().map(|row| format!("{:?}", Commit::of(row))).collect::<Vec<String>>().join("\n")
+    let stored = |reach: Reach| -> Result<String, Failed> {
+        let read = start.complete(&Bytes::from(STEPS));
+        let to = read.reached(&start).ok_or("the read moved the cursor on")?;
+        Ok(format!("{:?}", Commit::of(SessionRecords::new(read, to, reach))))
     };
-    let said = shown(read.said());
-    let filed = shown(read.reached(&start).ok_or("the read moved the cursor on")?.filed(&read));
+    let ended = format!(r#"[Text("s9"), Integer({})]"#, STEPS.len());
+    let named = |told: &str| {
+        ["INTO messages", r#"Text("sure")"#, "INTO openings", "INTO tool_uses", &ended].map(|part| told.contains(part))
+    };
     Passed::all([
-        Passed::equal(&(said.contains("INTO messages"), said.contains(r#"Text("sure")"#)), &(true, true)),
-        Passed::equal(&said.contains("cursors"), &false),
-        Passed::equal(&(filed.contains("INTO openings"), filed.contains("INTO tool_uses")), &(true, true)),
-        Passed::equal(&filed.contains(&format!(r#"[Text("s9"), Integer({})]"#, STEPS.len())), &true),
+        Passed::equal(&named(&stored(Reach::Workspace)?), &[true; 5]),
+        Passed::equal(&named(&stored(Reach::Foreign)?), &[false, false, true, true, true]),
     ])
 }
 
@@ -313,33 +225,11 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
 }
 
 #[test]
-fn unknown_kinds_and_blocks_are_unrecognised_and_values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
-    let cases = Drawn::of((
-        Drawn::of("[a-z]{1,8}-unheard"),
-        Drawn::of("[a-z]{1,8}_unheard"),
-        Drawn::<Instant>::any(),
-        Drawn::<Kind>::any(),
-        Drawn::<SessionId>::any(),
-    ));
-    Passed::always(&cases, |(kind, block, instant, known, session)| {
-        let head = "\"uuid\":\"8\",\"parentUuid\":\"1\",\"sessionId\":\"s1\",\"timestamp\":\"2026-01-01T00:00:08Z\"";
-        let unknown = format!("{{\"type\":\"{kind}\",{head},\"message\":{{\"content\":\"hi\"}}}}\n");
-        let blocked = format!(
-            "{{\"type\":\"assistant\",{head},\"message\":{{\"model\":\"claude\",\"content\":[{{\"type\":\"{block}\"}}]}}}}\n"
-        );
-        let shown = |text: String| -> Vec<String> {
-            let read = Read::complete(&Bytes::from(&text), Size::new(0));
-            read.unrecognised().map(|unread| format!("{unread} {unread:?}")).collect()
-        };
-        let named = |tag: &str| {
-            let placed = "uuid: Some(Uuid(\"8\")), parent: Some(Uuid(\"1\"))";
-            vec![format!("{tag} Unrecognised {{ kind: Kind({tag:?}), {placed} }}")]
-        };
+fn values_rebuild_from_their_display() -> Result<ExitCode, Failed> {
+    let cases = Drawn::of((Drawn::<Instant>::any(), Drawn::<SessionId>::any()));
+    Passed::always(&cases, |(instant, session)| {
         Passed::all([
-            Passed::equal(&shown(unknown), &named(&kind)),
-            Passed::equal(&shown(blocked), &named(&block)),
             Passed::equal(&Instant::spelled(&instant.to_string()), &Some(instant)),
-            Passed::equal(&Kind::spelled(&known.to_string()), &Some(known)),
             Passed::equal(&SessionId::spelled(&session.to_string()), &Some(session)),
         ])
     })
@@ -350,7 +240,6 @@ fn values_are_built_only_from_the_texts_they_admit() {
     let built = |text: &str| {
         [
             Instant::spelled(text).map(|made| made.to_string()),
-            Kind::spelled(text).map(|made| made.to_string()),
             SessionId::spelled(text).map(|made| made.to_string()),
             Body::spelled(text).map(|made| made.to_string()),
             Values::from(vec![Value::Text(text.to_owned())])
@@ -359,12 +248,11 @@ fn values_are_built_only_from_the_texts_they_admit() {
                 .into_iter()
                 .next()
                 .map(|made| made.to_string()),
-            AgentId::spelled(text).map(|made| made.to_string()),
         ]
     };
-    let all = |text: &str, admitted: [u8; 6]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
-    assert_eq!(built(""), all("", [0, 0, 0, 1, 0, 0]));
-    assert_eq!(built("s1"), all("s1", [1, 1, 1, 1, 0, 1]));
-    assert_eq!(built("said\0plainly"), all("said\0plainly", [1, 1, 1, 0, 0, 1]));
-    assert_eq!([built("owner"), built("lead")], [all("owner", [1; 6]), all("lead", [1; 6])]);
+    let all = |text: &str, admitted: [u8; 4]| admitted.map(|admits| (admits == 1).then(|| text.to_owned()));
+    assert_eq!(built(""), all("", [0, 0, 1, 0]));
+    assert_eq!(built("s1"), all("s1", [1, 1, 1, 0]));
+    assert_eq!(built("said\0plainly"), all("said\0plainly", [1, 1, 0, 0]));
+    assert_eq!([built("owner"), built("lead")], [all("owner", [1; 4]), all("lead", [1; 4])]);
 }

@@ -1,6 +1,5 @@
 pub mod asking;
 mod expanded;
-pub mod machine;
 pub mod newtype;
 pub mod port;
 pub mod provenance;

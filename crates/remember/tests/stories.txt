@@ -1,0 +1,417 @@
+## a stop with nothing running stores the new lines, picks and files at once, writes the tree and the index, and tells the stall, then the quotes by level and ruling
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/w/.meta/local.toml
+read /h/t/s.jsonl from 7
+read /h/t/new.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a1"), Text("s"), Text("n1"), Text("2026-01-03T00:00:01Z"), Text("lead"), Text("Understood.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("n1"), Text("s"), Text("2026-01-03T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(395)] }
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+run 2 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"high","under":null,"label":"Merging"},{"id":4,"level":"impl","under":3,"label":"Through GitHub"},{"id":3,"level":"feature","under":2,"label":"Merge queue"},{"id":5,"level":"high","under":6,"label":"Trips"},{"id":6,"level":"ideal","under":5,"label":"A loop"}]
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
+
+{"tree":[{"id":1,"level":"ideal","under":null,"label":"CI before merging"},{"id":2,"level":"high","under":null,"label":"Merging"},{"id":4,"level":"impl","under":3,"label":"Through GitHub"},{"id":3,"level":"feature","under":2,"label":"Merge queue"},{"id":5,"level":"high","under":6,"label":"Trips"},{"id":6,"level":"ideal","under":5,"label":"A loop"}],"messages":[{"n":1,"body":"Wait for mutants."},{"n":2,"body":"thanks for that, it is a great deal better than before"}]}
+read /h/t/memory/named.md
+read /h/t/memory/bare.md
+write /h/w/.meta/rulings.json:
+{"through":"2026-01-04T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1","o1b","n1"]},{"id":2,"level":"high","under":null,"label":"Merging","quotes":[]},{"id":4,"level":"impl","under":3,"label":"Through GitHub","quotes":["5cac85ba-9070-4428-8bf1-c7b62215cee6"]},{"id":3,"level":"feature","under":2,"label":"Merge queue","quotes":["o3"]},{"id":5,"level":"high","under":6,"label":"Trips","quotes":["o6"]},{"id":6,"level":"ideal","under":5,"label":"A loop","quotes":[]},{"id":7,"level":"impl","under":3,"label":"wait for mutants","quotes":["n1"]},{"id":8,"level":"high","under":null,"label":"Thanks","quotes":["n2"]}]}
+write /h/t/memory/MEMORY.md:
+# Memory
+
+Written by the stop hook whenever the ruling tree in .meta/rulings.json grows; an edit here is overwritten.
+
+The owner's rulings, ideals first, each with the short uuid and day of the newest message filed under it; the stop hook quotes the words:
+- ideal: CI before merging (n1, 2026-01-03)
+- ideal: A loop (o6, 2026-01-02)
+- high: Merging (n1, 2026-01-03)
+- high: Trips (o6, 2026-01-02)
+- high: Thanks (n2, 2026-01-04)
+
+Memory files:
+- [named-memory](named.md) — "What it is: a memory"
+- [bare.md](bare.md)
+
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge the branch now?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o1b","at":"2026-01-01T00:00:00Z","body":"Never merge a red pull, and that includes the ones that only fail lint."},{"uuid":"o3","at":"2026-01-01T05:00:00Z","body":"no","asked":"Shall I use a merge queue?"},{"uuid":"5cac85ba-9070-4428-8bf1-c7b62215cee6","at":"2026-01-01T06:00:00Z","body":"Land pulls through GitHub, one at a time, and never by hand."},{"uuid":"o6","at":"2026-01-02T00:00:00Z","body":"Book the ferry before the train, since the ferry sells out first."},{"uuid":"n1","at":"2026-01-03T00:00:00Z","body":"Wait for mutants.","asked":"Shall I use a merge queue?"},{"uuid":"n2","at":"2026-01-04T00:00:00Z","body":"thanks for that, it is a great deal better than before"}]
+told:
+Nothing is running: no background shell or agent will wake you, so the turn has stalled. What is open is in /h/placed/queue.toml.
+Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:
+ideal: CI before merging
+  o1 2026-01-01 Merge only when CI is green.
+high: Trips
+  o6 2026-01-02 Book the ferry
+feature: Merge queue
+  o3 2026-01-01 no (answering: Shall I use a merge queue?)
+impl: Through GitHub
+  5cac85ba 2026-01-01 one at a time
+unfiled
+  n1 2026-01-03 Wait for mutants. (answering: Shall I use a merge queue?)
+
+
+## a stop the hook itself went on from stores the new lines, asks no model and tells nothing
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/t/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")] }
+commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO openings (uuid, session, at, trigger)\nVALUES\n  (?1, ?2, ?3, ?4)\n"), arguments: [Text("n1"), Text("s"), Text("2026-01-03T00:00:00Z"), Text("owner")] }
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(165)] }
+told nothing
+
+## each running task whose output was not written for twenty minutes is named, one written since or without an output is not, and with something running nothing stalled
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+tail /h/tasks/s/tasks/b1.output last 0 within 1200
+tail /h/tasks/s/tasks/b2.output last 0 within 1200
+tail /h/tasks/s/tasks/a3.output last 0 within 1200
+tail /h/tasks/s/tasks/b4.output last 0 within 1200
+told:
+OVERRUN: this background task has written nothing for 20 minutes; check it and stop it: b1 (Run the sweep)
+OVERRUN: this background task has written nothing for 20 minutes; check it and stop it: b4 (Wait for ci)
+
+## a session with only a scheduled prompt has not stalled
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+told nothing
+
+## a stall names no queue when the local settings are missing
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/w/.meta/local.toml
+told:
+Nothing is running: no background shell or agent will wake you, so the turn has stalled.
+
+## a stall names no queue when the local settings name none
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/w/.meta/local.toml
+told:
+Nothing is running: no background shell or agent will wake you, so the turn has stalled.
+
+## a missing tree is an empty tree, so every word is new, is read and is filed
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+tail /h/tasks/s/tasks/b1.output last 0 within 1200
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+run 2 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[]
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
+
+{"tree":[],"messages":[{"n":1,"body":"Merge only when CI is green."}]}
+write /h/w/.meta/rulings.json:
+{"through":"2026-01-01T00:00:00Z","nodes":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":["o1"]}]}
+write /h/t/memory/MEMORY.md:
+# Memory
+
+Written by the stop hook whenever the ruling tree in .meta/rulings.json grows; an edit here is overwritten.
+
+The owner's rulings, ideals first, each with the short uuid and day of the newest message filed under it; the stop hook quotes the words:
+- ideal: CI before merging (o1, 2026-01-01)
+
+Memory files:
+
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+told:
+Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:
+unfiled
+  o1 2026-01-01 Merge only when CI is green.
+
+
+## a pick, a filing and a reading that give no list pick, write and quote nothing, and the new words are still read
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+tail /h/tasks/s/tasks/b1.output last 0 within 1200
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+run 2 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[]
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"label":{"type":"string"},"level":{"enum":["ideal","high","feature","impl"]},"quotes":{"type":"array","items":{"type":"integer"}},"under":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["id","label","level","quotes","under"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+Below is JSON holding a tree of the owner's rulings, each node with its id, level, parent and label, and the owner's new messages, each with its number n and its body.
+File each new message that states a ruling: a decision, rule, preference, instruction or answer that later work should follow. A message restating or refining a node's ruling goes into that node; a message stating a new ruling makes a new node, under the node it belongs to, with an id above every id in the tree. Levels are ideal (standing, for all work), high (a project or broad area), feature (a spec detail or feature, under a high node) and impl (how a feature is built, under its feature). Chatter, thanks and one-off replies are filed nowhere.
+List only the nodes that gain messages, each quoting its new messages by their numbers, and give an existing node's level, parent and label as they are.
+
+{"tree":[],"messages":[{"n":1,"body":"Merge only when CI is green."}]}
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
+told nothing
+
+## with every word filed one call is made, and with nothing picked nothing is read or told
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+tail /h/tasks/s/tasks/b1.output last 0 within 1200
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+told nothing
+
+## a tree that does not read is left as it is and fails the stop
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/w/.meta/local.toml
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+failed: the ruling tree in .meta/rulings.json does not read as its typed JSON, so it is left as it is: invalid type: string "none", expected a sequence at line 1 column 15
+
+## a tree that cannot be read is not an empty one
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/w/.meta/local.toml
+make /h/w/.meta/agents
+make /h/t/memory
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+list /h/t/memory
+failed: cannot reach the transcripts, the design store or the files beside them: Permission denied
+
+## transcripts that cannot be listed fail the stop
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+failed: cannot reach the transcripts, the design store or the files beside them: Permission denied
+
+## a transcript that cannot be read fails the stop
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/t/s.jsonl from 0
+failed: cannot reach the transcripts, the design store or the files beside them: Permission denied
+
+## lines that cannot be stored fail the stop
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+list /h/t
+read /h/t/s.jsonl from 0
+commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(3)] }
+failed: cannot reach the transcripts, the design store or the files beside them: database is locked
+
+## the backtest searches every twentieth held-out stop from the second, over the words said before it, and counts what it showed, what of it bears and what the old hook had shown
+read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[{"id":1,"level":"ideal","under":null,"label":"CI before merging"}]
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"string"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model opus in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+Shall I merge now?
+
+Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
+Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
+List the uuids of the excerpts that bear on it.
+
+{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
+
+told:
+search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+
+[scored]
+cases = 1
+injected = 1
+bearing = 1
+gold = 2
+kept = 1
+unread = 0
+
+
+## the backtest counts every reply it could not read
+read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+First held-out stop.
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[]
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+First held-out stop.
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"string"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model opus in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+First held-out stop.
+
+Below, as JSON lines, are excerpts of the owner's earlier messages that a search showed the agent beside its message.
+Judge each excerpt on its own: does it bear on the message, as an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set?
+List the uuids of the excerpts that bear on it.
+
+{"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
+
+told:
+search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+
+[scored]
+cases = 1
+injected = 1
+bearing = 0
+gold = 1
+kept = 1
+unread = 2
+
+
+## a backtest that quotes nothing has nothing to judge
+read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+First held-out stop.
+
+Below is a JSON tree of the owner's earlier rulings, each node with its id, level (ideal, high, feature or impl), parent and label.
+List the nodes whose rulings bear on the message above: an earlier answer to anything it asks, or a decision, rule, preference or instruction that governs what it says it did or will do. Prefer the deepest node that bears on it over its parent, and list at most eight, most bearing first.
+
+[]
+run 1 at once
++300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"object","properties":{"quote":{"type":"string"},"uuid":{"type":"string"}},"required":["quote","uuid"]}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
+An AI agent just ended its turn with this message to its owner:
+First held-out stop.
+
+Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+
+[{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
+run 0 at once
+told:
+search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+
+[scored]
+cases = 1
+injected = 0
+bearing = 0
+gold = 1
+kept = 0
+unread = 1
+
+
+## a backtest whose session cannot be read fails
+read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/w/.meta/rulings.json
+failed: cannot reach the transcripts, the design store or the files beside them: it does not exist
+
+## a missing record fails the check
+read /h/w/recall.toml
+failed: cannot read the recall record crates/remember/recall.toml: it does not exist
+
+## a record that does not parse fails the check
+read /h/w/recall.toml
+failed: the recall record does not read as its typed TOML: TOML parse error at line 1, column 10
+  |
+1 | search = 7
+  |          ^
+invalid type: integer `7`, expected a string
+
+
+## a record of this search with every reply read passes the check
+read /h/w/recall.toml
+told:
+61 of 153 passages shown over 31 stops bear on their stop, by a judge; 80 of the 247 passages the old hook injected are among them, heuristic evidence only
+
+
+## a record of this search with a reply unread fails the check
+read /h/w/recall.toml
+failed: the recall record could not read 1 of its model replies, so it measures nothing; run design recall again
+
+## a record of another search fails the check
+read /h/w/recall.toml
+failed: the recall record measured search 0000000000000000000000000000000000000000000000000000000000000000, but the search now digests to e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0; run design recall on the held-out slice and commit its record
+

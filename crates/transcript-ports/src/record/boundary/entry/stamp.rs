@@ -1,5 +1,5 @@
 use crate::step::{Call, MessageId, ModelName, Opening, Tool, Trigger, Usage, WorkingDirectory};
-use crate::{Authorship, Body, Fed, Instant, Line, Record, SessionId, Skipped, Unrecognised, Uuid};
+use crate::{Authorship, Body, Fed, Instant, Line, Record, SessionId, Uuid};
 
 #[derive(Clone, Copy, Debug)]
 struct Side;
@@ -29,45 +29,25 @@ pub(crate) enum Rooted {
 #[derive(Debug)]
 struct Main(Stamp);
 
-#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
-pub(crate) struct Passing {
-    uuid: Option<Uuid>,
-    #[serde(rename = "parentUuid")]
-    parent: Option<Uuid>,
-}
-
 impl From<bool> for Chain {
     fn from(side: bool) -> Chain {
         Chain(side.then_some(Side))
     }
 }
 
-impl From<Stamp> for Skipped {
-    fn from(stamp: Stamp) -> Skipped {
-        Skipped::new(stamp.uuid, stamp.parent)
-    }
-}
-
 impl Stamp {
-    pub fn said(self, author: Authorship, text: Body) -> Line {
+    pub fn said(self, author: Authorship, text: Body) -> Option<Line> {
         match self.chain.0 {
-            None => Line::Said(Main(self).voiced(author, text)),
-            Some(Side) => Line::Skipped(Skipped::from(self)),
+            None => Some(Line::Said(Main(self).voiced(author, text))),
+            Some(Side) => None,
         }
     }
 
-    pub fn fed(self, text: Body) -> Line {
+    pub fn fed(self, text: Body) -> Option<Line> {
         match self.chain.0 {
-            None => {
-                let at = self.timestamp.clone();
-                Line::Fed(Fed::new(Skipped::from(self), at, text))
-            }
-            Some(Side) => Line::Skipped(Skipped::from(self)),
+            None => Some(Line::Fed(Fed::new(self.timestamp, text))),
+            Some(Side) => None,
         }
-    }
-
-    pub fn unrecognised(self, unrecognised: Unrecognised) -> Line {
-        Line::Unrecognised(unrecognised.within(self.uuid, self.parent))
     }
 
     pub fn called(
@@ -98,11 +78,5 @@ impl Main {
     fn voiced(self, author: Authorship, text: Body) -> Record {
         let Main(Stamp { uuid, parent, session, timestamp, .. }) = self;
         Record { uuid, parent, session, at: timestamp, author, text }
-    }
-}
-
-impl Passing {
-    pub fn line(self) -> Option<Line> {
-        self.uuid.map(|uuid| Line::Skipped(Skipped::new(uuid, self.parent)))
     }
 }
