@@ -20,6 +20,11 @@ impl Count {
     }
 
     #[must_use]
+    pub fn halved(self) -> Count {
+        Count(self.0 / 2)
+    }
+
+    #[must_use]
     pub fn over(self, shares: Count) -> Count {
         Count(self.0.div_ceil(shares.0.max(1)))
     }
