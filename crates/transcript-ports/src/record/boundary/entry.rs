@@ -8,7 +8,6 @@ mod voice;
 use json_ports::{Json, JsonFailure, Text};
 
 use crate::Line;
-use crate::step::Step;
 use assistant::Assistant;
 use attachment::Attached;
 use user::User;
@@ -45,14 +44,6 @@ impl Entry {
             Tag::Assistant => Assistant::read(line).map(Entry::Assistant),
             Tag::Attachment => Attached::read(line).map(Entry::Attachment),
             Tag::Other => Ok(Entry::Passed),
-        }
-    }
-
-    pub fn steps(&self) -> Vec<Step> {
-        match self {
-            Entry::User(user) => user.step().into_iter().collect(),
-            Entry::Assistant(assistant) => assistant.steps(),
-            Entry::Attachment(_) | Entry::Passed => Vec::new(),
         }
     }
 }

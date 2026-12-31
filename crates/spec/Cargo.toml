@@ -13,13 +13,14 @@ doctest = false
 bench = false
 
 [dependencies]
-cites = { path = "../cites" }
 console-ports = { path = "../console-ports" }
 file-ports = { path = "../file-ports" }
-gh-ports = { path = "../gh-ports" }
+git-ports = { path = "../git-ports" }
+grammar = { path = "../grammar" }
 invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
+logos.workspace = true
 machine = { path = "../machine" }
 machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }

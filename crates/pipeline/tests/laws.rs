@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use pipeline::{Count, Limit, Measure, Stepping, Verdict, Walk};
+use pipeline::{Count, Limit, Measure, Verdict};
 use test_failure::{Drawn, Failed, Passed};
 
 #[test]
@@ -58,27 +58,6 @@ fn a_later_choice_joins_over_an_earlier_one() -> Result<ExitCode, Failed> {
         let joined = earlier.joined(later);
         Passed::equal(&joined, &later.or(earlier))
     })
-}
-
-#[test]
-fn a_walk_steps_its_state_over_every_item_in_order() -> Result<ExitCode, Failed> {
-    Passed::always(&Drawn::<Vec<Duration>>::any(), |items| {
-        let walked = Walk::stepped(Reading::default(), items.clone());
-        Passed::equal(&walked.read, &items)
-    })
-}
-
-#[derive(Debug, Default, PartialEq)]
-struct Reading {
-    read: Vec<Duration>,
-}
-
-impl Stepping for Reading {
-    type Item = Duration;
-
-    fn stepped(self, item: Duration) -> Reading {
-        Reading { read: self.read.into_iter().chain([item]).collect() }
-    }
 }
 
 #[derive(Debug)]

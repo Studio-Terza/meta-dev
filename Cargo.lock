@@ -115,30 +115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cites"
-version = "0.1.0"
-dependencies = [
- "file-ports",
- "grammar",
- "json-derive",
- "json-ports",
- "logos",
- "machine",
- "newtype",
- "newtype-derive",
- "pipeline",
- "port-core",
- "port-derive",
- "serde",
- "store-derive",
- "store-ports",
- "strum",
- "test-failure",
- "thiserror",
- "timer-ports",
-]
-
-[[package]]
 name = "claude-ports"
 version = "0.1.0"
 dependencies = [
@@ -266,7 +242,6 @@ checksum = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c"
 name = "design"
 version = "0.1.0"
 dependencies = [
- "cites",
  "claude-ports",
  "command",
  "console-ports",
@@ -274,8 +249,7 @@ dependencies = [
  "design-ports",
  "dispatch-ports",
  "file-ports",
- "gh-ports",
- "grammar",
+ "git-ports",
  "id-ports",
  "invariants",
  "json-derive",
@@ -284,14 +258,10 @@ dependencies = [
  "machine",
  "machine-derive",
  "newtype",
- "newtype-derive",
- "pipeline",
  "port-core",
- "port-derive",
  "remember",
  "serde",
  "spec",
- "store-derive",
  "store-ports",
  "strum",
  "test-failure",
@@ -306,15 +276,7 @@ dependencies = [
 name = "design-messages"
 version = "0.1.0"
 dependencies = [
- "grammar",
- "json-derive",
- "json-ports",
- "logos",
- "newtype-derive",
- "serde",
- "store-derive",
  "store-ports",
- "thiserror",
 ]
 
 [[package]]
@@ -531,29 +493,6 @@ dependencies = [
  "libc",
  "r-efi",
  "rand_core",
-]
-
-[[package]]
-name = "gh-ports"
-version = "0.1.0"
-dependencies = [
- "cites",
- "dispatch-ports",
- "file-ports",
- "git-ports",
- "json-derive",
- "json-ports",
- "machine",
- "machine-derive",
- "newtype",
- "newtype-derive",
- "serde",
- "store-derive",
- "store-ports",
- "strum",
- "test-failure",
- "thiserror",
- "timer-ports",
 ]
 
 [[package]]
@@ -1298,13 +1237,14 @@ checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 name = "spec"
 version = "0.1.0"
 dependencies = [
- "cites",
  "console-ports",
  "file-ports",
- "gh-ports",
+ "git-ports",
+ "grammar",
  "invariants",
  "json-derive",
  "json-ports",
+ "logos",
  "machine",
  "machine-derive",
  "newtype",
@@ -1323,7 +1263,6 @@ dependencies = [
  "design-messages",
  "digest-ports",
  "file-ports",
- "gh-ports",
  "invariants",
  "json-derive",
  "json-ports",
@@ -1332,14 +1271,12 @@ dependencies = [
  "newtype-derive",
  "port-core",
  "port-derive",
- "proptest",
  "rusqlite",
  "serde",
  "store-derive",
  "store-ports",
  "tempfile",
  "test-failure",
- "timer-ports",
  "transcript-ports",
 ]
 
@@ -1617,7 +1554,6 @@ dependencies = [
  "pipeline",
  "port-core",
  "port-derive",
- "proptest",
  "serde",
  "store-derive",
  "store-ports",

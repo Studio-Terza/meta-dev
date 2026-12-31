@@ -15,13 +15,13 @@ struct Task(String);
 #[statement(
     r#"
 INSERT
-  OR IGNORE INTO overruns (task)
+  OR IGNORE INTO cursors (session)
 VALUES
   (?1)
 "#
 )]
-struct OverrunRow {
-    task: Task,
+struct CursorRow {
+    session: Task,
 }
 
 #[derive(Columns, Debug, PartialEq, Eq)]
@@ -76,11 +76,11 @@ impl Fetches for Table {
 fn a_row_reads_back_from_the_columns_its_statement_binds_and_refuses_what_they_cannot_hold() {
     let read = |said: &str| {
         let task = Values::from(vec![Value::Text(String::from(said))]).taken();
-        task.and_then(|raw| OverrunRow::from_raw(OverrunRowRaw { task: raw }))
+        task.and_then(|raw| CursorRow::from_raw(CursorRowRaw { session: raw }))
     };
     let bound = read("a worker").map(|row| format!("{:?}", row.prepared()));
     assert!(bound.is_ok_and(|shown| {
-        shown.contains("OR IGNORE INTO overruns (task)") && shown.contains(r#"Text("a worker")"#)
+        shown.contains("OR IGNORE INTO cursors (session)") && shown.contains(r#"Text("a worker")"#)
     }));
     assert!(read("").is_err());
 }

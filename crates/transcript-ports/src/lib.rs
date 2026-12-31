@@ -11,7 +11,6 @@ mod read_to;
 mod record;
 mod session_id;
 mod session_records;
-mod step;
 mod uuid;
 
 pub use authorship::Authorship;
@@ -25,10 +24,7 @@ pub use read::Read;
 pub use read_to::{ReadTo, SessionCursors};
 pub use record::Record;
 pub use session_id::SessionId;
-pub use session_records::{Reach, SessionRecords};
-pub use step::{
-    Call, MessageId, ModelName, Opening, Step, Tokens, Tool, ToolName, ToolUseId, Trigger, Usage, WorkingDirectory,
-};
+pub use session_records::SessionRecords;
 pub use uuid::{Unbare, Uuid};
 
 invariants::ignored! {

@@ -1,5 +1,5 @@
 {
-  "query": "\nINSERT\n  OR IGNORE INTO overruns (task)\nVALUES\n  (?1)\n",
+  "query": "\nINSERT\n  OR IGNORE INTO cursors (session)\nVALUES\n  (?1)\n",
   "describe": {
     "columns": [],
     "parameters": {

@@ -8,18 +8,15 @@ use grammar::Spelt;
 use invariants::Ignoring;
 use json_ports::Text;
 
-use crate::{Ignored, Line, Read, Step};
+use crate::{Ignored, Line, Read};
 use entry::Entry;
 
 #[derive(json_derive::Foreign)]
-pub(crate) struct Parsed {
-    lines: Vec<Line>,
-    steps: Vec<Step>,
-}
+pub(crate) struct Parsed(Vec<Line>);
 
 impl Parsed {
     pub(crate) fn read(self, cursor: Size) -> Read {
-        Read::new(self.lines, self.steps, cursor)
+        Read::new(self.0, cursor)
     }
 }
 
@@ -28,9 +25,7 @@ impl FromStr for Parsed {
 
     fn from_str(complete: &str) -> Result<Parsed, Infallible> {
         let read = Text::lined(complete)?;
-        let entries: Vec<Entry> =
-            read.iter().filter_map(|line| Entry::read(line).ignoring(Ignored::Unparsed)).collect();
-        let steps = entries.iter().flat_map(Entry::steps).collect();
-        Ok(Parsed { lines: entries.into_iter().filter_map(Option::<Line>::from).collect(), steps })
+        let entries = read.iter().filter_map(|line| Entry::read(line).ignoring(Ignored::Unparsed));
+        Ok(Parsed(entries.filter_map(Option::<Line>::from).collect()))
     }
 }

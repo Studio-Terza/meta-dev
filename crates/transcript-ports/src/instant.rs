@@ -1,11 +1,11 @@
 use std::str::FromStr;
 
-use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
+use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::blank::Blank;
 
-#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[newtype(checked)]
 pub struct Instant(String);
 

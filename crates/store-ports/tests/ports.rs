@@ -1,4 +1,3 @@
-use std::marker::PhantomData;
 use std::mem;
 use std::num::NonZeroU32;
 use std::str::FromStr;
@@ -9,8 +8,8 @@ use newtype::{Count, Newtype};
 use newtype_derive::{Deserialize, Newtype, Parsed, Serialize};
 use store_derive::{Column, Columns, Spelled};
 use store_ports::{
-    Argument, Busy, Cause, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Integral, Prepared, Sql,
-    StoreFailure, StoreLock, Textual, Value, Values, Write, Written,
+    Argument, Busy, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure, StoreLock,
+    Value, Values, Write, Written,
 };
 use timer_ports::Milliseconds;
 
@@ -168,30 +167,6 @@ impl Held {
 }
 
 #[test]
-fn every_column_is_bound_as_the_storage_type_its_newtype_is_stored_as() {
-    let checked = || -> Result<(), Unheld> {
-        let held = Held::said()?;
-        let bare = Held { spare: None, ..held.clone() };
-        let bound = vec![
-            Argument::Text(String::from("the gate of a pull")),
-            Argument::Integer(7),
-            Argument::Integer(3),
-            Argument::Text(String::from("architecture")),
-            Argument::Text(String::from("Structural")),
-            Argument::Text(String::from("a spare name")),
-        ];
-        let unspared: Vec<Argument> = bound.iter().take(5).cloned().chain([Argument::Null]).collect::<Vec<Argument>>();
-        assert_eq!(held.arguments()?, bound);
-        assert_eq!(bare.arguments()?, unspared);
-        assert_eq!(Binding::values(bound), Binding::values(held.arguments()?));
-        assert_eq!(Count::of(["one", "two"]).argument()?, Argument::Integer(2));
-        assert_eq!(Spare(Tally::new(-7)).argument()?, Argument::Integer(-7));
-        Ok(())
-    };
-    assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
 fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;
@@ -276,47 +251,6 @@ fn a_count_a_size_and_a_time_read_back_as_the_ones_that_were_stored() {
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
 }
 
-#[derive(Debug)]
-struct Filling<Described, Field> {
-    described: PhantomData<Described>,
-    field: PhantomData<Field>,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum Compiles {
-    Accepted,
-    Refused,
-}
-
-trait Unconverted {
-    const COMPILES: Compiles = Compiles::Refused;
-}
-
-impl<Described, Field> Unconverted for Filling<Described, Field> {}
-
-impl<Described: Into<Field>, Field> Filling<Described, Field> {
-    const COMPILES: Compiles = Compiles::Accepted;
-}
-
-#[test]
-fn a_query_compiles_only_where_each_described_column_becomes_its_fields_raw_type() {
-    let accepted = [
-        Filling::<Integral, <Tally as Column>::Raw>::COMPILES,
-        Filling::<Integral, <Option<Spare> as Column>::Raw>::COMPILES,
-        Filling::<Option<Textual>, <Option<Name> as Column>::Raw>::COMPILES,
-        Filling::<Textual, <Gate as Column>::Raw>::COMPILES,
-    ];
-    let refused = [
-        Filling::<Integral, <Name as Column>::Raw>::COMPILES,
-        Filling::<Textual, <Slots as Column>::Raw>::COMPILES,
-        Filling::<Integral, <Gate as Column>::Raw>::COMPILES,
-        Filling::<Option<Integral>, <Tally as Column>::Raw>::COMPILES,
-        Filling::<Option<Integral>, <Option<Name> as Column>::Raw>::COMPILES,
-    ];
-    assert_eq!(accepted, [const { Compiles::Accepted }; 4]);
-    assert_eq!(refused, [const { Compiles::Refused }; 5]);
-}
-
 #[test]
 fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
@@ -331,14 +265,6 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn a_failure_the_store_told_is_shown_as_the_store_told_it() {
-    let told = Cause::told(&Unareaed);
-    let failure = StoreFailure::Statement(Cause::told(&Unareaed));
-    assert_eq!(told.to_string(), "an area is one word of letters");
-    assert_eq!(failure.to_string(), "a store statement failed: an area is one word of letters");
 }
 
 #[test]

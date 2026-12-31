@@ -1,11 +1,7 @@
-use claude_ports::{Listed, Opened, Session};
-use file_ports::Location;
+use claude_ports::Listed;
 use json_ports::Listing;
-use machine::Called;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype, Serialize};
-use timer_ports::Timeout;
-use transcript_ports::SessionId;
 
 const LISTED: &str = r#"{"subtype":"success","structured_output":{"listed":["o1","o2"]}}"#;
 
@@ -40,18 +36,4 @@ fn a_run_that_errored_said_nothing_or_printed_no_list_replies_with_why() {
     assert_eq!(heard(r#"{"subtype":"success","result":"[\"o1\"]"}"#), unlisted);
     assert_eq!(heard(r#"{"subtype":"success","structured_output":{"listed":[1]}}"#), malformed);
     assert_eq!(heard("not the result json"), malformed);
-}
-
-#[test]
-fn a_session_opens_afresh_or_resumes_under_the_id_it_is_given() {
-    let opening = |open: fn(SessionId) -> Opened| -> Option<Vec<String>> {
-        let session = "s1".parse::<SessionId>().into_iter().next()?;
-        let here = Location::from("/w");
-        let asking = Session::new(&"go on", open(session), &Location::from("brief.md"), Timeout::new(60), &here);
-        let command = asking.call().command();
-        Some(command.get_args().take(3).map(|word| word.to_string_lossy().into_owned()).collect())
-    };
-    let words = |said: [&str; 3]| Some(said.map(String::from).to_vec());
-    assert_eq!(opening(Opened::fresh), words(["-p", "--session-id", "s1"]));
-    assert_eq!(opening(Opened::resumed), words(["-p", "--resume", "s1"]));
 }

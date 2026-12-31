@@ -1,21 +1,16 @@
 use std::num::NonZeroU32;
 
-use cites::{Detail, DetailNumber, Project};
 use console_ports::Shown;
-use file_ports::{Location, Text};
-use gh_ports::CheckName;
-use invariants::Ignoring;
+use file_ports::Location;
 use json_derive::Ours;
-use machine::Refusal;
 use newtype_derive::{Deserialize, Display, Serialize};
-use toml_ports::Toml;
 
-use crate::ignored::Ignored;
 use crate::message::MessageRef;
+use crate::names::{CheckName, DetailNumber, Project};
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Spec {
+pub(crate) struct Spec {
     project: Project,
     about: Prose,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -166,31 +161,6 @@ pub(crate) struct Choice(NonZeroU32);
 #[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Prose(String);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Lane {
-    Core,
-    Thesis,
-    Secondary,
-}
-
-impl Spec {
-    #[must_use]
-    pub fn read(files: Vec<Result<Text, Refusal>>) -> Vec<Spec> {
-        let texts = files.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
-        texts.filter_map(|text| text.decoded::<Toml, Spec>().ignoring(Ignored::Untitled)).collect()
-    }
-
-    pub fn lane(&self, detail: &Detail) -> Option<Lane> {
-        self.details.iter().find_map(|entry| entry.cited(&self.project, detail)).map(Entry::lane)
-    }
-
-    #[must_use]
-    pub fn finishing(&self, detail: &Detail) -> Option<&Spec> {
-        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
-        cited.filter(|entry| entry.status == Status::Done).map(|_done| self)
-    }
-}
-
 impl TryFrom<Spelled> for Entry {
     type Error = Unkinded;
 
@@ -202,19 +172,5 @@ impl TryFrom<Spelled> for Entry {
             (Some(_), Some(_)) | (None, None) => Err(Unkinded),
         }?;
         Ok(Entry { id, title, status, after, said, kind, record, question })
-    }
-}
-
-impl Entry {
-    fn cited(&self, project: &Project, detail: &Detail) -> Option<&Entry> {
-        Some(self).filter(|entry| Detail::new(project.clone(), entry.id) == *detail)
-    }
-
-    fn lane(&self) -> Lane {
-        match &self.kind {
-            Kind::Feature(Feature { tier: Tier::Core, .. }) => Lane::Core,
-            Kind::Feature(Feature { tier: Tier::Secondary, .. }) => Lane::Secondary,
-            Kind::Thesis(_) => Lane::Thesis,
-        }
     }
 }

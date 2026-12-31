@@ -1,4 +1,3 @@
-use crate::step::{Call, MessageId, ModelName, Opening, Tool, Trigger, Usage, WorkingDirectory};
 use crate::{Authorship, Body, Fed, Instant, Line, Record, SessionId, Uuid};
 
 #[derive(Clone, Copy, Debug)]
@@ -18,12 +17,6 @@ pub(crate) struct Stamp {
     timestamp: Instant,
     #[serde(rename = "isSidechain", default)]
     chain: Chain,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Rooted {
-    First,
-    Later,
 }
 
 #[derive(Debug)]
@@ -48,29 +41,6 @@ impl Stamp {
             None => Some(Line::Fed(Fed::new(self.timestamp, text))),
             Some(Side) => None,
         }
-    }
-
-    pub fn called(
-        &self,
-        message: MessageId,
-        model: ModelName,
-        usage: Usage,
-        tools: Vec<Tool>,
-        place: Option<WorkingDirectory>,
-    ) -> Call {
-        Call::new(message, self.session.clone(), self.timestamp.clone(), model, usage, tools, place)
-    }
-
-    pub fn opened(&self, trigger: Trigger) -> Opening {
-        let delegated = match (self.chain.0, trigger) {
-            (Some(Side), Trigger::Spawned) => Trigger::Delegated,
-            (Some(Side) | None, other) => other,
-        };
-        Opening::new(self.uuid.clone(), self.session.clone(), self.timestamp.clone(), delegated)
-    }
-
-    pub fn rooted(&self) -> Rooted {
-        self.parent.as_ref().map_or(Rooted::First, |_parent| Rooted::Later)
     }
 }
 

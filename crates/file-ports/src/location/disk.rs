@@ -5,9 +5,7 @@ use std::time::SystemTime;
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
-use crate::{
-    Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Removed, Size, Text,
-};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Size, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
@@ -76,20 +74,6 @@ impl Files for Disk {
 
     fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure> {
         Ok(fs::metadata(&path.0)?.modified()?)
-    }
-
-    fn retouch(&self, path: &Location, at: SystemTime) -> Result<Filed, FileFailure> {
-        File::options().write(true).open(&path.0)?.set_modified(at)?;
-        Ok(Filed::at(path))
-    }
-
-    fn remove(&self, path: &Location) -> Result<Removed, FileFailure> {
-        let removed = match self.kind(path) {
-            Kind::Directory => fs::remove_dir_all(&path.0),
-            Kind::File | Kind::Link | Kind::Missing => fs::remove_file(&path.0),
-        };
-        removed?;
-        Ok(Removed::at(path))
     }
 
     fn lock(&self, path: &Location) -> Result<Locked, LockFailure> {
