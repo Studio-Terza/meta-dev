@@ -102,11 +102,14 @@ impl Metadata {
             let folders = level.iter().filter(|path| files.kind(path) == Kind::Directory);
             let listed =
                 folders.flat_map(|folder| files.entries(folder).ignoring(Ignored::Unlisted).unwrap_or_default());
-            let next: Vec<Location> = listed.filter(|path| path.hidden().is_none()).collect();
-            (!next.is_empty()).then_some(next)
+            Some(listed.filter(|path| path.hidden().is_none()).collect())
         });
         let rust = Some(Location::from("rs"));
-        levels.flatten().filter(|path| path.name(Naming::Extension) == rust).collect()
+        levels
+            .take_while(|level| !level.is_empty())
+            .flatten()
+            .filter(|path| path.name(Naming::Extension) == rust)
+            .collect()
     }
 
     pub(crate) fn file(&self, path: &Location, text: &Text) -> Result<File<'_>, Failure> {

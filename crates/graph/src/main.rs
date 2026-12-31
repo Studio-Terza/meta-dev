@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Code, Process};
@@ -17,8 +18,9 @@ enum Failure {
 impl Failure {
     fn answered(arguments: &[Argument]) -> Result<Answer, Failure> {
         let directory = Location::from(arguments.first().ok_or(Failure::Unasked)?);
-        let printed = Disk.entries(&directory)?.into_iter();
+        let printed: BTreeSet<Location> = Disk.entries(&directory)?.into_iter().collect();
         let docs = printed
+            .into_iter()
             .filter(|path| path.name(Naming::Extension) == Some(Location::from("json")))
             .map(|path| Documented::read(&path))
             .collect::<Result<Vec<Documented>, Undocumented>>()?;
