@@ -1,20 +1,20 @@
 use std::process::ExitCode;
 use std::time::Duration;
 
-use console_ports::{Process, Shown};
+use console_ports::Shown;
 use dispatch_ports::{Call, Output, SystemShell};
 use file_ports::{Bytes, Location, Root, Size, Text};
 use machine::{
     Answered, Answerer, Append, Both, Commit, Crew, Driven, Ended, Exhausted, Exit, Fanned, Fetch, FileOf, List, Make,
-    Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawned, State, Statement, Tail, Tape, Unparsed,
-    Unstored, Write, Written,
+    Played, Read, ReadFrom, Recordings, Refusal, Request, Spawned, State, Statement, Tail, Tape, Unparsed, Unstored,
+    Write, Written,
 };
 use newtype::{Count, Newtype};
 use port_core::{Pass, Run, Serve};
 use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Prepared, Query, Sql, StoreFailure, Value};
 use test_failure::{Failed, Passed};
-use timer_ports::{Due, Elapsed, Pause, SystemClock, Timeout, Wall};
+use timer_ports::{Due, Elapsed, SystemClock, Timeout, Wall};
 
 const START: &str = "2026-12-02T00:00:00Z";
 const TASK: &str = "worker";
@@ -31,8 +31,6 @@ struct Answers {
     written: Vec<Answered>,
     after: Vec<Answered>,
     mixed: Vec<Answered>,
-    paused: Vec<Answered>,
-    said: Vec<Answered>,
     rows: Vec<Answered>,
     emptied: Vec<Answered>,
     committed: Vec<Answered>,
@@ -54,9 +52,6 @@ struct Single(Read);
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
-
-#[derive(Debug)]
-struct Resting(Pause);
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
@@ -164,29 +159,12 @@ impl State for Reading {
     }
 }
 
-impl Request for Resting {
-    type Answer = Wall;
-
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Wall, Exhausted> {
-        self.0.answer(answers, now)
-    }
-}
-
-impl State for Resting {
-    type Next = Ended<Wall>;
-
-    fn next(self, rested: Wall) -> Ended<Wall> {
-        Ended::new(rested)
-    }
-}
-
 #[test]
 fn a_crew_answers_each_thing_a_state_asks_from_the_port_it_is_asked_of() -> Result<ExitCode, Failed> {
     let run = Run::root();
     let played = {
-        let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
-        let (console, store) = (run.port(Process), run.port(Unstored));
-        let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+        let (clock, shell, store) = (run.port(SystemClock), run.port(SystemShell), run.port(Unstored));
+        let crew = Crew::new(&clock, &shell, &file_ports::Absent, &store);
         let one = crew.played(|tape| Single(Read::new(Location::from("/w/a.txt"))).driven(tape));
         let two = crew.played(|tape| Reading(Vec::from(Answers::reads())).driven(tape));
         (one, two)
@@ -200,11 +178,10 @@ fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Resul
     let at = Answers::at()?;
     let absent = Location::from("/w/a.txt");
     let run = Run::root();
-    let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
-    let (console, store) = (run.port(Process), run.port(Unstored));
-    let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+    let (clock, shell, store) = (run.port(SystemClock), run.port(SystemShell), run.port(Unstored));
+    let crew = Crew::new(&clock, &shell, &file_ports::Absent, &store);
     let echoing = run.port(Echoing);
-    let stored = Crew::new(&clock, &shell, &console, &file_ports::Absent, &echoing);
+    let stored = Crew::new(&clock, &shell, &file_ports::Absent, &echoing);
     let echoed = vec![vec![Value::Text(format!("{:?}", Sql::new(READS)))]];
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let spawn = Call::new("true", Vec::new(), here, Timeout::LONGEST).printing(Output::Inherited);
@@ -230,20 +207,6 @@ fn a_recorded_refusal_says_why_and_an_answer_to_something_else_is_no_answer() ->
     let reads: Vec<Read> = refused.iter().map(|_answer| read.clone()).collect();
     let torn = || Err(Refusal::said("torn"));
     Passed::equal(&Recorder::heard(&reads, &refused)?, &vec![torn(), torn(), torn(), Err(Refusal::Unrecorded)])
-}
-
-#[test]
-fn a_tape_s_clock_moves_on_by_the_time_each_answer_took() -> Result<ExitCode, Failed> {
-    let answers = Answers::of()?;
-    let at = Answers::at()?;
-    let recordings = Recordings::new(answers.paused.clone());
-    let rested = Resting(Pause::new(3)).driven(Tape::new(at, &recordings));
-    let line = Say::new(Shown::said("a line"));
-    Passed::all([
-        Passed::equal(&rested, &Played::Out(at.after(Elapsed::from(Duration::from_secs(3))))),
-        Passed::equal(&Recorder::told(&Pause::new(3), &answers.paused)?, &Shown::said("pause 3\n")),
-        Passed::equal(&Recorder::told(&line, &answers.said)?, &Shown::said("say a line\n")),
-    ])
 }
 
 #[test]

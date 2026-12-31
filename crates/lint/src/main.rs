@@ -20,7 +20,7 @@ fn main() -> ExitCode {
                 Verdict::Violations | Verdict::Refused => ExitCode::FAILURE,
             }
         } else {
-            let agents = Agents::new(SystemClock, SystemShell, Process, Disk, SqliteOpener::new(Disk));
+            let agents = Agents::new(SystemClock, SystemShell, Disk, SqliteOpener::new(Disk));
             Cli::new(&Process).rooted(agents, arguments.into_iter()).answered().written(out, err)
         }
     })

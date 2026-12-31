@@ -8,7 +8,6 @@ use file_ports::Location;
 use json_derive::Foreign;
 use logos::Logos;
 use newtype::Newtype;
-use port_core::Run;
 use timer_ports::Timeout;
 
 #[test]
@@ -61,15 +60,6 @@ fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
     let [mut out, mut err] = [Vec::new(), Vec::new()];
     assert_eq!(answer.written(&mut out, &mut err), ExitCode::FAILURE);
     assert_eq!([out, err], [b"ab".to_vec(), b"c".to_vec()]);
-}
-
-#[test]
-fn the_process_says_a_line_on_standard_output_as_it_goes() {
-    let run = Run::root();
-    let said = run.port(Process).ask(Shown::said("a progress line"));
-    let snapshot = run.finish();
-    assert!(said.is_ok());
-    assert_eq!(snapshot.to_string(), "console_ports::answer::boundary::Shown 1");
 }
 
 #[test]

@@ -51,4 +51,27 @@ agents/design.worktrees.plist
 	</dict>
 </dict>
 </plist>
+agents/design.silent.plist
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>design.silent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/env</string>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>/usr/bin/find /tmp/harness/*/*/tasks/ -name &apos;*.output&apos; -mmin +20 | xargs lsof -a -d 1 -F g | sed -n &apos;s/^g/-/p&apos; | sort -u | xargs kill -TERM --</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>60</integer>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>bin:other</string>
+	</dict>
+</dict>
+</plist>
 agents/design.reconcile.plist

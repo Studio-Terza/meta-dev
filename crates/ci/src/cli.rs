@@ -1,12 +1,12 @@
 use std::fmt::Debug;
 
-use console_ports::{Answer, Argument, Shown};
+use console_ports::{Answer, Argument};
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answerer, Crew, Driven, Ended, Played, Tape, Unstored};
 use machine_derive::Next;
 use port_core::{Run, Serve};
-use timer_ports::{Now, Pause, Wall};
+use timer_ports::{Now, Wall};
 
 use crate::budgets::Budgets;
 use crate::cone::Cone;
@@ -76,16 +76,14 @@ impl Cli {
     pub fn answer(
         self,
         files: &(impl Files + Debug),
-        clock: impl Serve<Now> + Serve<Pause> + Debug,
+        clock: impl Serve<Now> + Debug,
         shell: impl Serve<Call> + Serve<Fan> + Debug,
-        console: impl Serve<Shown> + Debug,
     ) -> Answer {
         let run = Run::root();
         let wall = run.port(clock);
         let programs = run.port(shell);
-        let said = run.port(console);
         let unstored = run.port(Unstored);
-        let crew = Crew::new(&wall, &programs, &said, files, &unstored);
+        let crew = Crew::new(&wall, &programs, files, &unstored);
         Cli::answered(crew.played(|tape| self.0.driven(tape)))
     }
 

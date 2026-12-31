@@ -72,6 +72,14 @@ impl Agent {
         Agent::running("design.worktrees", &["design", "--workspace", &placed, "worktrees", &cleared], path)
     }
 
+    #[must_use]
+    pub fn ending(harness: &Location, path: Location) -> Agent {
+        let silent = format!("/usr/bin/find {}/*/*/tasks/ -name '*.output' -mmin +20", harness.display());
+        let grouped = "xargs lsof -a -d 1 -F g | sed -n 's/^g/-/p' | sort -u";
+        let line = format!("{silent} | {grouped} | xargs kill -TERM --");
+        Agent::running("design.silent", &["/bin/sh", "-c", &line], path)
+    }
+
     pub fn listed(&self) -> Result<Text, Unlisted> {
         let mut written = Vec::new();
         plist::to_writer_xml(&mut written, self)?;

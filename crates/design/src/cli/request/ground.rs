@@ -8,7 +8,7 @@ use remember::Places;
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 
-use super::command::{Config, Ledger, Spent, Watcher};
+use super::command::{Config, Ledger, Spent};
 use super::local::{Local, Locals, Origin};
 use super::spec::Spec;
 use super::typed::Typed;
@@ -78,10 +78,6 @@ impl Ground {
         })
     }
 
-    pub fn watcher(&self, log: Option<&Location>) -> Watcher {
-        self.config.watcher(log.map(|given| self.resolved(given)))
-    }
-
     pub fn places(&self) -> Places {
         let meta = self.workspace.below(&Location::from(Ground::META));
         Places::new(self.home.clone(), self.transcripts.clone(), self.tasks.clone(), meta)
@@ -91,9 +87,9 @@ impl Ground {
         self.config.ledger(spent, specs)
     }
 
-    pub fn agents(&self, origin: &Origin) -> Result<[Agent; 2], Failure> {
+    pub fn agents(&self, origin: &Origin, harness: &Location) -> Result<[Agent; 3], Failure> {
         let path = self.variables.located(Known::Path).ok_or(Failure::Pathless)?;
-        Ok(origin.agents(&Location::from(&self.workspace), &path))
+        Ok(origin.agents(&Location::from(&self.workspace), &self.resolved(harness), &path))
     }
 
     pub fn launched(&self) -> Location {

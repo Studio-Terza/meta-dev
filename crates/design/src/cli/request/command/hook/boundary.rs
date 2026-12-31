@@ -202,7 +202,8 @@ impl Saving {
         let listed = Settings::listed(HookEvent::VARIANTS, harness, fields.without(Settings::HOOKS));
         let written = Json::Pretty.written(&listed).map_err(Failure::Render)?;
         let file = ground.kept(Kept::Settings);
-        let (agents, folder) = (ground.agents(&local.origin().ok_or(Failure::Uncheckedout)?)?, ground.launched());
+        let origin = local.origin().ok_or(Failure::Uncheckedout)?;
+        let (agents, folder) = (ground.agents(&origin, harness)?, ground.launched());
         let place = |agent: &Agent| (agent.file(&folder), folder.clone());
         let jobs = agents.iter().map(|agent| Ok(Write::new(agent.file(&folder), agent.listed()?)));
         Ok(Saving {

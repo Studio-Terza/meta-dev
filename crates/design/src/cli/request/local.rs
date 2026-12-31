@@ -88,8 +88,12 @@ impl Local {
 }
 
 impl Origin {
-    pub fn agents(&self, workspace: &Location, path: &Location) -> [Agent; 2] {
-        [Agent::installing(&self.repository, path.clone()), Agent::clearing(workspace, &self.checkout, path.clone())]
+    pub fn agents(&self, workspace: &Location, harness: &Location, path: &Location) -> [Agent; 3] {
+        [
+            Agent::installing(&self.repository, path.clone()),
+            Agent::clearing(workspace, &self.checkout, path.clone()),
+            Agent::ending(harness, path.clone()),
+        ]
     }
 
     pub fn listed<Listed: Decode>(&self) -> PullList<Listed> {

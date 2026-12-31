@@ -1,23 +1,19 @@
 use std::fmt::Debug;
 
-use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan, Ran};
 use file_ports::{Bytes, Files, Location, Size, Text};
-use invariants::Ignoring;
 use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write};
-use timer_ports::{Deadline, Due, Now, Pause, Timeout, Wall};
+use timer_ports::{Deadline, Due, Now, Timeout, Wall};
 
 use crate::asked::{Refusal, Tailed, Written};
-use crate::ignored::Ignored;
 use crate::state::{Answerer, Exhausted, Tape};
 use crate::statement::{Commit, Statement};
 
 #[derive(Debug)]
-pub struct Crew<'ports, C, G, T, F, D> {
+pub struct Crew<'ports, C, G, F, D> {
     clock: &'ports Port<'ports, C>,
     shell: &'ports Port<'ports, G>,
-    console: &'ports Port<'ports, T>,
     files: &'ports F,
     store: &'ports Port<'ports, D>,
 }
@@ -25,15 +21,14 @@ pub struct Crew<'ports, C, G, T, F, D> {
 #[derive(Clone, Copy, Debug)]
 pub struct Unstored;
 
-impl<'ports, C, G, T, F: Files, D> Crew<'ports, C, G, T, F, D> {
+impl<'ports, C, G, F: Files, D> Crew<'ports, C, G, F, D> {
     pub fn new(
         clock: &'ports Port<'ports, C>,
         shell: &'ports Port<'ports, G>,
-        console: &'ports Port<'ports, T>,
         files: &'ports F,
         store: &'ports Port<'ports, D>,
-    ) -> Crew<'ports, C, G, T, F, D> {
-        Crew { clock, shell, console, files, store }
+    ) -> Crew<'ports, C, G, F, D> {
+        Crew { clock, shell, files, store }
     }
 }
 
@@ -65,7 +60,7 @@ impl Serve<Write<Commit>> for Unstored {
     }
 }
 
-impl<C, G, T, F, D> Crew<'_, C, G, T, F, D>
+impl<C, G, F, D> Crew<'_, C, G, F, D>
 where
     C: Serve<Now>,
 {
@@ -86,11 +81,10 @@ impl From<DispatchFailure> for Refusal {
     }
 }
 
-impl<C, G, T, F, D> Answerer for Crew<'_, C, G, T, F, D>
+impl<C, G, F, D> Answerer for Crew<'_, C, G, F, D>
 where
-    C: Serve<Now> + Serve<Pause> + Debug,
+    C: Serve<Now> + Debug,
     G: Serve<Call> + Serve<Fan> + Debug,
-    T: Serve<Shown> + Debug,
     F: Files + Debug,
     D: Serve<Read<Statement>> + Serve<Write<Commit>> + Debug,
 {
@@ -98,15 +92,6 @@ where
         let ran = self.shell.ask(Fan::new(calls)).into_iter().map(|ran| ran.map_err(Refusal::from)).collect();
         *now = self.clock.ask(Now);
         Ok(ran)
-    }
-
-    fn paused(&self, pause: Pause, _now: Wall) -> Result<Wall, Exhausted> {
-        Ok(self.clock.ask(pause))
-    }
-
-    fn said(&self, line: &Shown, _now: Wall) -> Result<Wall, Exhausted> {
-        let _said = self.console.ask(line.clone()).ignoring(Ignored::Unsaid);
-        Ok(self.clock.ask(Now))
     }
 
     fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {

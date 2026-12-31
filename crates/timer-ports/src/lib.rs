@@ -5,4 +5,4 @@ mod wall;
 
 pub use clock::{Now, SystemClock};
 pub use elapsed::{Elapsed, ExactSeconds, Milliseconds, Seconds};
-pub use wall::{Deadline, Due, Pause, Timeout, Unstamped, Wall};
+pub use wall::{Deadline, Due, Timeout, Unstamped, Wall};

@@ -38,8 +38,8 @@ pub enum Task {
                      body and, when it replied to the lead, the lead's message it answered.\nList every passage that \
                      bears on the message: an earlier answer to anything it asks, a decision, rule, preference or \
                      instruction it should follow, or the next step the owner set. A missed passage costs far more \
-                     than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, \
-                     copied exactly, character for character."
+                     than an extra one, so when unsure, include it. Quote one or two sentences of the owner's \
+                     message, copied exactly, character for character."
     )]
     Selecting,
 }

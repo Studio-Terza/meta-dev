@@ -1,10 +1,9 @@
 use std::fmt;
 
-use console_ports::Shown;
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Location, Size, Text};
 use store_ports::Value;
-use timer_ports::{Pause, Timeout, Wall};
+use timer_ports::{Timeout, Wall};
 
 use crate::asked::{Refusal, Request, Tailed, Written};
 use crate::statement::Statement;
@@ -23,10 +22,6 @@ pub trait Driven: Sized {
 
 pub trait Answerer: fmt::Debug {
     fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted>;
-
-    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted>;
-
-    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted>;
 
     fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted>;
 

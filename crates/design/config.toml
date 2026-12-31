@@ -1,7 +1,4 @@
-# Spans are in seconds and shares are per mille.
-
-[watch]
-progress = 1200
+# Shares are per mille.
 
 [ledger.unclassified]
 by_trigger = 0
