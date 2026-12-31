@@ -1,9 +1,9 @@
 {
-  "query": "\nSELECT\n  task\nFROM\n  overruns\n",
+  "query": "\nSELECT\n  session\nFROM\n  cursors\n",
   "describe": {
     "columns": [
       {
-        "name": "task",
+        "name": "session",
         "type_info": "Text"
       }
     ],

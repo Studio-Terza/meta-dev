@@ -4,26 +4,19 @@ use design_ports::Unlisted;
 use json_ports::JsonFailure;
 use machine::{Exhausted, Refusal};
 use timer_ports::{Seconds, Timeout};
-use toml_ports::TomlFailure;
-
-use super::count::{Axis, Permille};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
     )]
     Usage,
-    #[error("the config design was built with does not read as its typed TOML: {0}")]
-    Unconfigured(#[source] TomlFailure),
     #[error("the environment does not name \"HOME\"")]
     Homeless,
     #[error("the environment does not name \"PWD\"")]
     Unwhere,
     #[error("the workspace path is not text")]
     Unreadable,
-    #[error("cannot reach the transcripts or the design store: {0}")]
-    Refused(#[source] Refusal),
     #[error("cannot hear the hook input: {0}")]
     Deaf(#[source] io::Error),
     #[error("cannot read the hook input: {0}")]
@@ -46,8 +39,6 @@ pub enum Failure {
     Unanswered(#[from] Exhausted),
     #[error("the workspace local.toml names no checkout and repository for the launch agents")]
     Uncheckedout,
-    #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
-    Unclassified { axis: Axis, measured: Permille, at_most: Permille },
     #[error(
         "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git and gh", Seconds::from(*.0)
     )]

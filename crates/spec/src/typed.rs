@@ -1,5 +1,5 @@
 use file_ports::{Location, Naming, Root, Text};
-use gh_ports::Repository;
+use git_ports::Repository;
 use invariants::Ignoring;
 use json_derive::{Foreign, Ours};
 use machine::Refusal;

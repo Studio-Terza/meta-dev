@@ -11,9 +11,9 @@ use machine::{Answerer, Tape};
 
 use super::failure::Failure;
 use super::uttered::Uttered;
-use command::{Command, Config};
-pub use ground::{Ground, Kept, Transcripts};
-pub use local::{Local, Locals, Origin};
+use command::Command;
+pub use ground::{Ground, Kept};
+pub use local::{Local, Locals};
 pub use words::Encoded;
 
 #[derive(Debug)]
@@ -46,8 +46,7 @@ impl Request {
     }
 
     pub fn ground(&self, variables: Variables) -> Result<Ground, Failure> {
-        let config = Config::WRITTEN.parse().map_err(Failure::Unconfigured)?;
-        Ground::new(variables, config, self.workspace.as_ref(), self.harness.as_ref())
+        Ground::new(variables, self.workspace.as_ref(), self.harness.as_ref())
     }
 
     pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {

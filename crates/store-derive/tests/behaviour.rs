@@ -22,26 +22,26 @@ struct Said(&'static str);
 #[statement(
     r#"
 INSERT
-  OR IGNORE INTO overruns (task)
+  OR IGNORE INTO cursors (session)
 VALUES
   (?1)
 "#
 )]
-struct OverrunRow {
-    task: Task,
+struct CursorRow {
+    session: Task,
 }
 
 #[derive(Statement, Debug)]
 #[statement(
     r#"
 SELECT
-  task
+  session
 FROM
-  overruns
+  cursors
 "#,
-    Row = OverrunRow
+    Row = CursorRow
 )]
-struct OverrunTasks;
+struct CursorSessions;
 
 #[derive(store_derive::Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
@@ -64,13 +64,13 @@ impl Spelled {
         Shown::new(format!("{prepared:?}"))
     }
 
-    fn row(task: Task) -> OverrunRow {
-        OverrunRow { task }
+    fn row(session: Task) -> CursorRow {
+        CursorRow { session }
     }
 
-    fn read(task: Said) -> Result<Task, ColumnFailure> {
-        let raw = OverrunRowRaw { task: Spelled::stored(task).taken()? };
-        OverrunRow::from_raw(raw).map(|row| row.task)
+    fn read(session: Said) -> Result<Task, ColumnFailure> {
+        let raw = CursorRowRaw { session: Spelled::stored(session).taken()? };
+        CursorRow::from_raw(raw).map(|row| row.session)
     }
 
     fn stored(said: Said) -> Values {
@@ -82,13 +82,13 @@ impl Spelled {
 fn a_derived_statement_spells_the_sql_it_names_and_binds_its_fields_in_order() {
     let named = "a worker".parse::<Task>();
     let prepared = named.map(|task| Spelled::of(&Spelled::row(task).prepared()));
-    assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains("OR IGNORE INTO overruns (task)")));
+    assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains("OR IGNORE INTO cursors (session)")));
     assert!(prepared.as_ref().is_ok_and(|shown| shown.0.contains(r#"Text("a worker")"#)));
 }
 
 #[test]
 fn a_derived_statement_that_names_a_row_reads_the_columns_the_cache_describes() {
-    let read: Prepared<OverrunRow> = OverrunTasks.prepared();
+    let read: Prepared<CursorRow> = CursorSessions.prepared();
     let shown = Spelled::of(&read);
     assert!(shown.0.contains("SELECT"));
     assert!(shown.0.contains("arguments: Ok([])"));

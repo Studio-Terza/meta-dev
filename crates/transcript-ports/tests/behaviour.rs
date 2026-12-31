@@ -5,19 +5,15 @@ use test_failure::{Drawn, Failed, Passed};
 
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
-use grammar::shell::{Act, Directory};
 use json_ports::{Format, Json, Text};
 use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
-use newtype::Newtype;
 use store_ports::{Column, Query, Value, Values};
 use timer_ports::Wall;
 use transcript_ports::{
-    Authorship, Body, Instant, ProjectSlug, Reach, Read, ReadTo, SessionCursors, SessionId, SessionRecords, ToolName,
-    Uuid, WorkingDirectory,
+    Authorship, Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid,
 };
 
 const FIXTURE: &str = include_str!("lines.jsonl");
-const STEPS: &str = include_str!("steps.jsonl");
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Slugs {
@@ -65,11 +61,6 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 }
 
 #[test]
-fn every_turn_opening_and_counted_call_reads_as_its_golden_step() -> Result<ExitCode, Failed> {
-    test_failure::golden!("tests/steps.txt").checked(Shown::by_line(STEPS))
-}
-
-#[test]
 fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
     let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
     Passed::all([
@@ -77,29 +68,6 @@ fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> R
         Passed::equal(&named("/p/-h-work/a-session.txt"), &None),
         Passed::equal(&named("/p/-h-work/a-session"), &None),
         Passed::equal(&named("/p/-h-work/.jsonl"), &None),
-    ])
-}
-
-#[test]
-fn a_command_is_read_for_what_it_runs_and_where_it_ends() -> Result<ExitCode, Failed> {
-    let said = "cd /w\ngit switch -c graph/next".parse::<Body>()?;
-    let text = said.to_string();
-    Passed::all([
-        Passed::equal(&said.acts(), &Act::read(&text)),
-        Passed::equal(&said.acts().is_ok_and(|acts| acts.is_empty()), &false),
-        Passed::equal(&said.directory(), &Directory::after(&text)),
-        Passed::equal(&said.directory().is_ok_and(|ended| ended != Directory::Started), &true),
-        Passed::equal(&Location::from(&"/w/a.rs".parse::<Body>()?), &Location::from("/w/a.rs")),
-    ])
-}
-
-#[test]
-fn a_tool_s_name_reads_as_the_grammar_it_is_asked_for_and_a_working_directory_is_a_place() -> Result<ExitCode, Failed> {
-    let name = ToolName::new(String::from("Bash"));
-    let place = WorkingDirectory::new(String::from("/w"));
-    Passed::all([
-        Passed::equal(&name.read(), &Some(Text::new(String::from("Bash")))),
-        Passed::equal(&Location::from(&place), &Location::from("/w")),
     ])
 }
 
@@ -169,22 +137,14 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Ex
 }
 
 #[test]
-fn a_read_is_stored_as_its_messages_its_steps_and_where_it_ended_and_a_foreign_one_without_its_messages()
--> Result<ExitCode, Failed> {
+fn a_read_is_stored_as_its_messages_and_where_it_ended() -> Result<ExitCode, Failed> {
     let start = ReadTo::from("s9".parse::<SessionId>()?);
-    let stored = |reach: Reach| -> Result<String, Failed> {
-        let read = start.complete(&Bytes::from(STEPS));
-        let to = read.reached(&start).ok_or("the read moved the cursor on")?;
-        Ok(format!("{:?}", Commit::of(SessionRecords::new(read, to, reach))))
-    };
-    let ended = format!(r#"[Text("s9"), Integer({})]"#, STEPS.len());
-    let named = |told: &str| {
-        ["INTO messages", r#"Text("sure")"#, "INTO openings", "INTO tool_uses", &ended].map(|part| told.contains(part))
-    };
-    Passed::all([
-        Passed::equal(&named(&stored(Reach::Workspace)?), &[true; 5]),
-        Passed::equal(&named(&stored(Reach::Foreign)?), &[false, false, true, true, true]),
-    ])
+    let read = start.complete(&Bytes::from(FIXTURE));
+    let to = read.reached(&start).ok_or("the read moved the cursor on")?;
+    let stored = format!("{:?}", Commit::of(SessionRecords::new(read, to)));
+    let ended = format!(r#"[Text("s9"), Integer({})]"#, FIXTURE.len());
+    let named = ["INTO messages", r#"Text("typed words")"#, &ended].map(|part| stored.contains(part));
+    Passed::equal(&named, &[true; 3])
 }
 
 #[test]

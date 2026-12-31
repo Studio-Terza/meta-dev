@@ -1,6 +1,4 @@
-mod config;
 mod hook;
-mod ledger;
 mod session;
 
 use console_ports::{Argument, Environment, Heard, Shown};
@@ -12,12 +10,8 @@ use super::{Ground, Kept};
 use crate::Outcome;
 use crate::cli::failure::Failure;
 use crate::cli::uttered::Uttered;
-pub use config::Config;
-use design_messages::Day;
 use file_ports::Location;
 use hook::Hooked;
-use ledger::Spending;
-pub use ledger::{Ledger, Spent};
 use remember::Recall;
 
 use claude_ports::Opened;
@@ -27,7 +21,6 @@ use worktrees::Clearing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
-    Ledger(Option<Day>),
     Recall(Recall),
     Hook(Hooked),
     Session(Spawning),
@@ -36,10 +29,6 @@ pub enum Command {
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
 enum Word {
-    #[token("ledger")]
-    Ledger,
-    #[token("--day")]
-    Day,
     #[token("recall")]
     Recall,
     #[token("--check")]
@@ -66,10 +55,6 @@ impl Command {
     pub fn spoken(words: &[Argument]) -> Result<Command, Failure> {
         let heard: Vec<Option<Word>> = words.iter().map(Argument::word).collect();
         match (heard.as_slice(), words) {
-            ([Some(Word::Ledger)], _) => Ok(Command::Ledger(None)),
-            ([Some(Word::Ledger), Some(Word::Day), None], [_, _, day]) => {
-                day.spelled::<Day>().map(|read| Command::Ledger(Some(read))).ok_or(Failure::Usage)
-            }
             ([Some(Word::Recall)], _) => Ok(Command::Recall(Recall::Measured)),
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
@@ -92,11 +77,9 @@ impl Command {
     pub fn heard(&self, environment: &impl Environment) -> Result<Option<Heard>, Failure> {
         match self {
             Command::Hook(Hooked::On(_)) => environment.input().map(Some).map_err(Failure::Deaf),
-            Command::Ledger(_)
-            | Command::Recall(_)
-            | Command::Hook(Hooked::Install)
-            | Command::Session(_)
-            | Command::Worktrees(_) => Ok(None),
+            Command::Recall(_) | Command::Hook(Hooked::Install) | Command::Session(_) | Command::Worktrees(_) => {
+                Ok(None)
+            }
         }
     }
 
@@ -107,7 +90,6 @@ impl Command {
         tape: Tape<'_, A>,
     ) -> Result<Uttered, Failure> {
         let played = match self {
-            Command::Ledger(day) => Spending::new(day).take(ground).driven(tape),
             Command::Recall(recall) => {
                 let scored = Command::ended(recall.answered(&ground.places(), ground.kept(Kept::Record), tape));
                 Played::Out(scored.map(|shown| Uttered::new(shown, Ok(Outcome::Recalled))))
@@ -139,9 +121,7 @@ impl Word {
         match opening {
             Word::Fresh => Some(Opened::fresh(named)),
             Word::Resume => Some(Opened::resumed(named)),
-            Word::Ledger
-            | Word::Day
-            | Word::Recall
+            Word::Recall
             | Word::Check
             | Word::Hook
             | Word::Session

@@ -3,7 +3,7 @@ use json_derive::Ours;
 use machine::ReadFrom;
 use port_derive::Op;
 use store_derive::{Columns, Statement};
-use store_ports::{Fetches, Prepared, Query, Statement, StoreFailure, Written};
+use store_ports::{Fetches, Query, Statement, StoreFailure};
 
 use crate::{Read, SessionId};
 
@@ -80,11 +80,6 @@ impl ReadTo {
     #[must_use]
     pub fn moved(&self, read_to: Size) -> Option<ReadTo> {
         (self.read_to != read_to).then(|| ReadTo { session: self.session.clone(), read_to })
-    }
-
-    #[must_use]
-    pub fn filed(&self, read: &Read) -> Vec<Prepared<Written>> {
-        read.stepped(&self.session).into_iter().chain([self.prepared()]).collect()
     }
 }
 
