@@ -14,6 +14,9 @@ bench = false
 [dependencies]
 expand = { path = "../expand" }
 file-ports = { path = "../file-ports" }
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
 
 [dev-dependencies]
 test-failure = { path = "../test-failure" }

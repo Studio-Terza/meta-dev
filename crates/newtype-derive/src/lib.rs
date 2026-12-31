@@ -1,33 +1,40 @@
-use expand::Expansion;
-use expand::newtype::{Constructors, Deserializing, Formatting, Generating, Parsed, Serializing};
+mod generated;
+mod parsed;
+mod settings;
+mod wrapped;
+
+use expand::derived;
+use generated::Generating;
+use parsed::Parsed;
 use proc_macro::TokenStream;
+use wrapped::{Constructors, Deserializing, Formatting, Serializing};
 
 #[proc_macro_derive(Newtype, attributes(newtype))]
 pub fn derive_newtype(input: TokenStream) -> TokenStream {
-    Constructors::derived(input.into()).into()
+    derived!(Constructors, input)
 }
 
 #[proc_macro_derive(Arbitrary, attributes(newtype))]
 pub fn derive_arbitrary(input: TokenStream) -> TokenStream {
-    Generating::derived(input.into()).into()
+    derived!(Generating, input)
 }
 
 #[proc_macro_derive(Display, attributes(newtype))]
 pub fn derive_display(input: TokenStream) -> TokenStream {
-    Formatting::derived(input.into()).into()
+    derived!(Formatting, input)
 }
 
 #[proc_macro_derive(Deserialize, attributes(newtype))]
 pub fn derive_deserialize(input: TokenStream) -> TokenStream {
-    Deserializing::derived(input.into()).into()
+    derived!(Deserializing, input)
 }
 
 #[proc_macro_derive(Serialize, attributes(newtype))]
 pub fn derive_serialize(input: TokenStream) -> TokenStream {
-    Serializing::derived(input.into()).into()
+    derived!(Serializing, input)
 }
 
 #[proc_macro_derive(Parsed)]
 pub fn derive_parsed(input: TokenStream) -> TokenStream {
-    Parsed::derived(input.into()).into()
+    derived!(Parsed, input)
 }

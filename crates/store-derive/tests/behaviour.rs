@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use newtype_derive::{Parsed, Serialize};
 use store_derive::{Column, Columns, Statement};
-use store_ports::{Argument, Column, Columns, Statement, Value, Values};
+use store_ports::{Argument, Column, Columns, Fetches, Sql, Statement, StoreFailure, Value, Values};
 
 #[derive(Debug, thiserror::Error)]
 #[error("a task is named by at least one letter")]
@@ -24,16 +24,48 @@ struct CursorRow {
     session: Task,
 }
 
+#[derive(Columns, Debug, PartialEq, Eq)]
+struct ParentRow {
+    session: Task,
+    parent: Option<Task>,
+}
+
+#[derive(Statement, Debug)]
+#[statement(
+    r#"
+SELECT
+  session,
+  parent
+FROM
+  messages
+WHERE
+  uuid = ?1
+"#,
+    Row = ParentRow
+)]
+struct ParentOf {
+    uuid: Task,
+}
+
 #[derive(store_derive::Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
 enum Turn {
     Mine,
 }
+
+#[derive(Debug)]
+struct Table(Vec<Value>);
 
 impl FromStr for Task {
     type Err = Unnamed;
 
     fn from_str(name: &str) -> Result<Task, Unnamed> {
         name.chars().next().map(|_first| Task(name.to_owned())).ok_or(Unnamed)
+    }
+}
+
+impl Fetches for Table {
+    fn fetched(&mut self, _: Sql, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        Ok(vec![self.0.clone()])
     }
 }
 
@@ -48,6 +80,13 @@ fn a_row_reads_back_from_the_columns_its_statement_binds_and_refuses_what_they_c
         shown.contains("OR IGNORE INTO cursors (session)") && shown.contains(r#"Text("a worker")"#)
     }));
     assert!(read("").is_err());
+}
+
+#[test]
+fn a_statement_reads_each_column_it_selects_into_the_field_of_its_name_and_a_null_as_nothing() {
+    let [session, uuid] = ["s", "u"].map(|said| Task(String::from(said)));
+    let read = Table(vec![Value::Text(session.0.clone()), Value::Null]).rows(ParentOf { uuid }.prepared());
+    assert!(read.is_ok_and(|rows| rows == [ParentRow { session, parent: None }]));
 }
 
 #[test]

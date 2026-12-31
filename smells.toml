@@ -368,25 +368,25 @@ item = "SystemShell"
 [[smell]]
 owner = "459f00e4-b292-4b16-a257-29737a6be778"
 words = "the keyword thing is exactly the same pattern that has been hurting us"
-path = "crates/expand/src/newtype/settings/setting.rs"
+path = "crates/newtype-derive/src/settings/setting.rs"
 item = "keyword"
 
 [[smell]]
 owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
 words = "blanket ban of tryfrom<primitive>"
-path = "crates/expand/src/newtype/wrapped/expansion.rs"
+path = "crates/newtype-derive/src/wrapped/expansion.rs"
 item = "TryFrom"
 
 [[smell]]
 owner = "f041d0f9-ab4f-412b-af7d-b40db2571ab0"
 words = "sqlx column types are primitives and we don't want our code to touch those"
-path = "crates/expand/src/store/cache/boundary/declared.rs"
+path = "crates/store-derive/src/cache/boundary/declared.rs"
 item = "Column"
 
 [[smell]]
 owner = "5804030e-9144-4e9f-8853-8c7989c967a1"
 words = "blanket ban of tryfrom<primitive>"
-path = "crates/expand/src/store/query/typed.rs"
+path = "crates/store-derive/src/query/typed.rs"
 item = "TryFrom"
 
 [[smell]]
