@@ -14,4 +14,8 @@ pub enum Unexpanded {
     Unparsed { path: Location, source: JsonFailure },
     #[error("the query takes {wanted} parameters but {given} are bound")]
     Unbound { wanted: usize, given: usize },
+    #[error("column {0} is described with a type no column is stored as")]
+    Unmapped(String),
+    #[error("column {name} is not named as a field is; name it with AS: {source}")]
+    Unnamed { name: String, source: syn::Error },
 }

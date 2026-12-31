@@ -14,14 +14,12 @@ doctest = false
 bench = false
 
 [dependencies]
-expand = { path = "../expand" }
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
 
 [dev-dependencies]
 port-core = { path = "../port-core" }
-thiserror.workspace = true
 
 [lints]
 workspace = true

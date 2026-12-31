@@ -45,7 +45,6 @@ pub trait Execute: Fetches {
 pub struct Sql(&'static str);
 
 #[derive(Debug, Op, Protocol)]
-#[protocol(name = "sql")]
 pub struct Prepared<Row> {
     sql: Sql,
     arguments: Result<Vec<Argument>, ColumnFailure>,

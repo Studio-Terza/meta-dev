@@ -1,41 +1,48 @@
-use expand::Expansion;
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::parse::{Parse, ParseStream};
-use syn::{DeriveInput, Error, Ident, Token, Type};
+use syn::{DeriveInput, Error, Generics, Ident, Token, Type};
+
+mod keyword {
+    syn::custom_keyword!(Answer);
+}
 
 #[derive(Debug)]
-pub struct Ask;
-
-#[derive(Debug)]
-struct Answer(Type);
+pub struct Ask {
+    ident: Ident,
+    generics: Generics,
+    answer: Type,
+}
 
 impl Ask {
     const ATTRIBUTE: &'static str = "ask";
-    const ANSWER: &'static str = "Answer";
     const UNMARKED: &'static str = "an op names its answer: #[ask(Answer = Type)]";
 }
 
-impl Parse for Answer {
-    fn parse(input: ParseStream<'_>) -> syn::Result<Answer> {
-        let key = input.parse::<Ident>()?;
-        input.parse::<Token![=]>()?;
-        let answer = Answer(input.parse::<Type>()?);
-        (key == Ask::ANSWER).then_some(answer).ok_or_else(|| Error::new(key.span(), Ask::UNMARKED))
+impl Parse for Ask {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Ask> {
+        let DeriveInput { attrs, ident, generics, .. } = input.parse()?;
+        let marked = attrs.iter().find(|attribute| attribute.path().is_ident(Ask::ATTRIBUTE));
+        let answer = marked.ok_or_else(|| Error::new_spanned(&ident, Ask::UNMARKED))?.parse_args_with(
+            |said: ParseStream<'_>| {
+                said.parse::<keyword::Answer>()?;
+                said.parse::<Token![=]>()?;
+                said.parse()
+            },
+        )?;
+        Ok(Ask { ident, generics, answer })
     }
 }
 
-impl Expansion for Ask {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Ask::ATTRIBUTE));
-        let unmarked = || Error::new_spanned(&input.ident, Ask::UNMARKED);
-        let Answer(answer) = marked.ok_or_else(unmarked)?.parse_args::<Answer>()?;
-        let name = &input.ident;
-        let (implemented, arguments, bounds) = input.generics.split_for_impl();
-        Ok(quote! {
-            impl #implemented ::port_core::Ask for #name #arguments #bounds {
+impl ToTokens for Ask {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Ask { ident, generics, answer } = self;
+        let (implemented, arguments, bounds) = generics.split_for_impl();
+        quote! {
+            impl #implemented ::port_core::Ask for #ident #arguments #bounds {
                 type Answer = #answer;
             }
-        })
+        }
+        .to_tokens(tokens);
     }
 }

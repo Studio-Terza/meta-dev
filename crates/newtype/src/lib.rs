@@ -1,7 +1,3 @@
-mod ignored;
-
-pub use ignored::Ignored;
-pub use invariants::Ignoring;
 pub use pipeline::Count;
 pub use variant_ports::Enumerated;
 
