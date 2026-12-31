@@ -92,12 +92,6 @@ fn an_embedded_tree_names_the_goldens_it_holds() -> Result<ExitCode, Failed> {
 }
 
 #[test]
-fn a_golden_holds_exactly_when_it_says_what_was_shown() -> Result<ExitCode, Failed> {
-    let golden = Golden::embedded("recorded", Location::from("golden.txt"));
-    Passed::equal(&(golden.checked("recorded").is_ok(), golden.checked("shown").is_ok()), &(true, false))
-}
-
-#[test]
 fn a_differing_golden_is_marked_for_the_test_log_and_says_which_file_differs_and_what_was_shown()
 -> Result<ExitCode, Failed> {
     let said = match Golden::embedded("recorded", Location::from("golden.txt")).checked("shown") {

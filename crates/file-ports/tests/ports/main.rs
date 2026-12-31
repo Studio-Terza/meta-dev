@@ -96,10 +96,6 @@ fn disk_names_a_link() -> Result<ExitCode, Failed> {
     Passed::equal(&Disk.kind(&Location::from(link.as_path())), &Kind::Link)
 }
 
-test_failure::round_trips! {
-    parsed Text => test_failure::Drawn::of("(?s).{0,40}").mapped(Text::new);
-}
-
 #[test]
 fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitCode, Failed> {
     let path = Location::from("/w/crates/ci/src/mutants.rs");

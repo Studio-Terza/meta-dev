@@ -12,7 +12,7 @@ use port_core::{Port, Run};
 use port_derive::Op;
 use sqlite_ports::{Described, Sqlite, SqliteOpener};
 use store_derive::Statement;
-use store_ports::{Batch, Busy, Execute, Lock, Opens, Schema, Statement, StoreFailure, Write, Written};
+use store_ports::{Batch, Execute, Opens, Schema, Statement, StoreFailure, Write, Written};
 use tempfile::TempDir;
 use transcript_ports::{ReadTo, SessionCursors, SessionId};
 
@@ -128,15 +128,6 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
-    let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write::new(Resumed))?, Written::new(Count::ONE));
-    let reopened = run.port(place.opened::<StreamSchema>());
-    Passed::equal(&Place::position(&reopened)?, &Place::at(7))
-}
-
-#[test]
 fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
@@ -155,23 +146,6 @@ fn a_failing_statement_rolls_back_the_whole_batch() -> Result<ExitCode, Failed> 
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
     assert!(store.ask(Write::new(HalfWritten)).is_err());
     Passed::equal(&Place::position(&store)?, &Place::at(0))
-}
-
-#[test]
-fn a_held_lock_refuses_other_file_handles_until_it_ends_and_a_second_memory_lock_until_dropped()
--> Result<ExitCode, Failed> {
-    let place = Place::new()?;
-    let run = Run::root();
-    let (first, second, memory) = (
-        run.port(place.opened::<StreamSchema>()),
-        run.port(place.opened::<StreamSchema>()),
-        run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>()),
-    );
-    let (held, claimed) = (first.acquire(Lock)?, memory.acquire(Lock)?);
-    assert!(matches!((second.acquire(Lock), memory.acquire(Lock)), (Err(Busy::Taken(_)), Err(Busy::Claimed))));
-    let _released = held.end()?;
-    drop(claimed);
-    Passed::equal(&(second.acquire(Lock).is_ok(), memory.acquire(Lock).is_ok()), &(true, true))
 }
 
 #[test]

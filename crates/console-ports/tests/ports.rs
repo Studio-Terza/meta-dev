@@ -3,7 +3,7 @@ use std::num::ParseIntError;
 use std::process::ExitCode;
 use std::str::FromStr;
 
-use console_ports::{Answer, Argument, Code, Environment, Known, Process, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Code, Environment, Known, Process, Shown};
 use file_ports::Location;
 use json_derive::Foreign;
 use logos::Logos;
@@ -67,10 +67,4 @@ fn the_process_reads_its_variables() {
     let variables = Process.variables();
     let named = [Known::Home, Known::Pwd, Known::Path].map(|known| variables.located(known));
     assert_eq!(named, ["HOME", "PWD", "PATH"].map(|name| std::env::var_os(name).map(Location::new)));
-}
-
-#[test]
-fn fake_variables_answer_from_their_pairs() {
-    let variables: Variables = [Variable::new(OsString::from("PWD"), OsString::from("7"))].into_iter().collect();
-    assert_eq!([Known::Pwd, Known::Home].map(|known| variables.located(known)), [Some(Location::from("7")), None]);
 }

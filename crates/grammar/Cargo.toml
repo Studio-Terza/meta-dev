@@ -17,17 +17,14 @@ doctest = false
 bench = false
 
 [dependencies]
-file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
 pipeline = { path = "../pipeline" }
 serde.workspace = true
-thiserror.workspace = true
 
 [dev-dependencies]
-proptest.workspace = true
 test-failure = { path = "../test-failure" }
 
 [lints]
