@@ -1,19 +1,26 @@
-use expand::Expansion;
-use expand::provenance::{Foreign, Ours};
-use expand::shaped::Shaped;
+mod provenance;
+mod shaped;
+
 use proc_macro::TokenStream;
+use provenance::{Foreign, Ours};
+use quote::ToTokens;
+use shaped::Shaped;
+use syn::parse_macro_input;
 
 #[proc_macro_derive(Ours)]
 pub fn derive_ours(input: TokenStream) -> TokenStream {
-    Ours::derived(input.into()).into()
+    let ours = parse_macro_input!(input as Ours);
+    ours.into_token_stream().into()
 }
 
 #[proc_macro_derive(Foreign)]
 pub fn derive_foreign(input: TokenStream) -> TokenStream {
-    Foreign::derived(input.into()).into()
+    let foreign = parse_macro_input!(input as Foreign);
+    foreign.into_token_stream().into()
 }
 
 #[proc_macro_derive(Shaped)]
 pub fn derive_shaped(input: TokenStream) -> TokenStream {
-    Shaped::derived(input.into()).into()
+    let shaped = parse_macro_input!(input as Shaped);
+    shaped.into_token_stream().into()
 }

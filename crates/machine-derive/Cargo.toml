@@ -14,7 +14,9 @@ doctest = false
 bench = false
 
 [dependencies]
-expand = { path = "../expand" }
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
 
 [dev-dependencies]
 console-ports = { path = "../console-ports" }
@@ -22,6 +24,7 @@ dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 machine = { path = "../machine" }
+newtype = { path = "../newtype" }
 test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 

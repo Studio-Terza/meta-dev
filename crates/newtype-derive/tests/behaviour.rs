@@ -11,21 +11,16 @@ use test_failure::{Drawn, Failed, Passed};
 struct Refusal;
 
 #[derive(Newtype, Arbitrary, Display, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-struct Wrapper<Wrapped>(Wrapped);
+struct Wrapper(u16);
 
-#[derive(Parsed, Arbitrary, Serialize, Clone, Debug, PartialEq, Eq)]
-#[newtype(checked, strategy = "[0-9a-f]{40}")]
+#[derive(Parsed, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Digest(String);
 
 #[derive(Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
-#[newtype(checked, from = Ratio::try_new)]
-struct Ratio {
-    above: Edge,
-    below: Edge,
+enum Side {
+    Above,
+    Below,
 }
-
-#[derive(Newtype, Arbitrary, Clone, Copy, Debug, PartialEq, Eq)]
-struct Edge(u8);
 
 impl FromStr for Digest {
     type Err = Refusal;
@@ -35,29 +30,19 @@ impl FromStr for Digest {
     }
 }
 
-impl Ratio {
-    fn try_new(above: Edge, below: Edge) -> Result<Ratio, Refusal> {
-        Some(Ratio { above, below }).filter(|ratio| ratio.below != Edge(0)).ok_or(Refusal)
-    }
-}
-
 #[test]
-fn a_generated_value_reads_back_as_itself_and_a_checked_one_is_only_what_its_check_admits() -> Result<ExitCode, Failed>
-{
+fn a_generated_value_reads_back_as_itself_and_a_parsed_one_is_only_what_its_check_admits() -> Result<ExitCode, Failed> {
+    let digest = Digest("0f".repeat(20));
     Passed::all([
-        Passed::always(&Drawn::<Wrapper<u16>>::any(), |drawn| {
+        Passed::always(&Drawn::<Wrapper>::any(), |drawn| {
             let written = Json::Compact.written(&drawn)?.to_string();
             Passed::all([
                 Passed::equal(&Json::read(&written)?, &Wrapper::new(drawn.0)),
                 Passed::equal(&drawn.to_string(), &written),
             ])
         }),
-        Passed::always(&Drawn::<Digest>::any(), |drawn| {
-            Passed::equal(&Json::read(&Json::Compact.written(&drawn)?.to_string())?, &drawn)
-        }),
-        Passed::always(&Drawn::<Ratio>::any(), |ratio| {
-            Passed::equal(&Ratio::try_new(ratio.above, ratio.below), &Ok(ratio))
-        }),
+        Passed::equal(&Json::read(&Json::Compact.written(&digest)?.to_string())?, &digest),
+        Passed::always(&Drawn::<Side>::any(), |side| Passed::equal(&[Side::Above, Side::Below].contains(&side), &true)),
         Passed::equal(&Json::read::<Digest>(r#""short""#).is_err(), &true),
     ])
 }

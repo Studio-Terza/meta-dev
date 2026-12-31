@@ -6,7 +6,6 @@ use store_derive::Column;
 use crate::blank::Blank;
 
 #[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
 pub struct Instant(String);
 
 impl FromStr for Instant {

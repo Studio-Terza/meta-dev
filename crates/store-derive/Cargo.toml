@@ -5,7 +5,8 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[package.metadata.shape]
+[package.metadata.port.owns]
+protocols = ["sqlx-query-cache"]
 
 [lib]
 proc-macro = true
@@ -14,17 +15,20 @@ doctest = false
 bench = false
 
 [dependencies]
-expand = { path = "../expand" }
+digest-ports = { path = "../digest-ports" }
 file-ports = { path = "../file-ports" }
+json-ports = { path = "../json-ports" }
+proc-macro2.workspace = true
+quote.workspace = true
+serde.workspace = true
+syn.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
-json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
-serde.workspace = true
 store-ports = { path = "../store-ports" }
 strum.workspace = true
-thiserror.workspace = true
 
 [lints]
 workspace = true
