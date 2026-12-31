@@ -31,9 +31,9 @@ enum Running {
 
 impl Story {
     fn played(&self, tape: Tape<'_, Recordings>) -> Result<Played<Result<Option<Shown>, Failure>>, Failed> {
-        let [home, transcripts, tasks, meta] =
-            ["/h", "/h/t", "/h/tasks", "/h/w/.meta"].map(|place| Root::from(Location::from(place)));
-        let places = Places::new(home, transcripts, Some(tasks), meta);
+        let [transcripts, tasks, meta] =
+            ["/h/t", "/h/tasks", "/h/w/.meta"].map(|place| Root::from(Location::from(place)));
+        let places = Places::new(transcripts, Some(tasks), meta);
         let recalled = |recall: Recall, on: Tape<'_, Recordings>| {
             let played = recall.answered(&places, Location::from("/h/w/recall.toml"), on);
             match played {

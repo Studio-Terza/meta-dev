@@ -79,7 +79,7 @@ impl Ground {
 
     pub fn places(&self) -> Places {
         let meta = self.workspace.below(&Location::from(Ground::META));
-        Places::new(self.home.clone(), self.transcripts.clone(), self.tasks.clone(), meta)
+        Places::new(self.transcripts.clone(), self.tasks.clone(), meta)
     }
 
     pub fn ledger(&self, spent: &Spent, specs: &[Spec]) -> Ledger {

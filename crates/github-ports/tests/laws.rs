@@ -1,7 +1,6 @@
 use std::process::ExitCode;
 
 use github_ports::{Annotation, Level, Message, OutputName, OutputValue, StepOutput};
-use port_core::Protocol;
 use test_failure::{Drawn, Failed, Passed};
 
 test_failure::round_trips! {
@@ -39,14 +38,3 @@ fn an_annotation_s_message_says_what_it_is_shown() {
     let annotation = Annotation::new(Level::Notice, Message::said(&format_args!("{} of {}", "1", "2")));
     assert_eq!(annotation.to_string(), "::notice::1 of 2\n");
 }
-
-#[test]
-fn every_github_actions_reading_is_marked_with_its_protocol() -> Result<ExitCode, Failed> {
-    Passed::always(&Drawn::of((Drawn::<Annotation>::any(), Drawn::<StepOutput>::any())), |(annotation, output)| {
-        let marked = Marked(annotation.clone(), output.clone());
-        Passed::equal(&(marked.0, marked.1), &(annotation, output))
-    })
-}
-
-#[derive(Debug)]
-struct Marked<A: Protocol, S: Protocol>(A, S);

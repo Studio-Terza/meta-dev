@@ -25,15 +25,15 @@ struct Case {
     heard: Vec<Turn>,
     code: Code,
     #[serde(default)]
-    out: Contents,
+    out: Shown,
     #[serde(default)]
-    err: Contents,
+    err: Shown,
     #[serde(default)]
-    written: BTreeMap<Named, Contents>,
+    written: BTreeMap<Location, Shown>,
     #[serde(default)]
-    appended: BTreeMap<Named, Contents>,
+    appended: BTreeMap<Location, Shown>,
     #[serde(default)]
-    ran: Vec<Spoken>,
+    ran: Vec<Vec<Word>>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -45,15 +45,6 @@ enum Turn {
     },
     One(Answered),
 }
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq)]
-struct Spoken(Vec<Word>);
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(Location);
-
-#[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-struct Contents(String);
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Code(u8);
@@ -70,9 +61,9 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
     let ran = ports::Binary::ran(&[Word::new(String::from("unknown"))])?;
-    let err = Contents(String::from_utf8(ran.stderr)?);
+    let err = String::from_utf8(ran.stderr)?;
     let usage = "usage: ci timed <limits> <stage> [--since <mark>] <program> [<argument>...]\n";
-    Passed::equal(&(ran.status.code(), err.0.get(..usage.len())), &(Some(1), Some(usage)))
+    Passed::equal(&(ran.status.code(), err.get(..usage.len())), &(Some(1), Some(usage)))
 }
 
 mod ports {
@@ -113,13 +104,14 @@ impl Case {
         let [mut shown, mut complained] = [Vec::new(), Vec::new()];
         let code = answer.written(&mut shown, &mut complained);
         let (out, err) = (String::from_utf8(shown)?, String::from_utf8(complained)?);
-        let kept = |verb: &str, expected: &BTreeMap<Named, Contents>| {
-            expected.iter().all(|(path, text)| told.contains(&format!("{verb} {}:\n{}\n", path.0.display(), text.0)))
+        let kept = |verb: &str, expected: &BTreeMap<Location, Shown>| {
+            expected.iter().all(|(path, text)| told.contains(&format!("{verb} {}:\n{text}\n", path.display())))
         };
-        let said = |Spoken(words): &Spoken| words.iter().map(|word| format!("{word} ")).collect::<Vec<_>>().concat();
+        let said = |words: &Vec<Word>| words.iter().map(|word| format!("{word} ")).collect::<Vec<_>>().concat();
+        let [begun, warned] = [&self.out, &self.err].map(Shown::to_string);
         let held = code == ExitCode::from(self.code.0)
-            && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
-            && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
+            && out.get(..begun.len()) == Some(begun.as_str())
+            && err.get(..warned.len()) == Some(warned.as_str())
             && kept("write", &self.written)
             && kept("append", &self.appended)
             && self.ran.iter().map(said).all(|spoken| told.contains(&format!(" {spoken}in ")));

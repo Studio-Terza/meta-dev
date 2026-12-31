@@ -7,7 +7,6 @@ use test_failure::{Failed, Passed};
 use console_ports::{Argument, Shown, Variable, Variables};
 use design::Cli;
 use machine::{Answered, Recordings};
-use newtype_derive::{Deserialize, Display, Newtype};
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
@@ -15,9 +14,6 @@ const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
 const START: &str = "2026-12-02T00:00:00Z";
 const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
-
-#[derive(Newtype, Deserialize, Display, Clone, Debug, Default, PartialEq, Eq)]
-struct Text(String);
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
@@ -36,15 +32,15 @@ struct Stories {
 
 #[derive(Debug, serde::Deserialize)]
 struct Story {
-    name: Text,
+    name: Shown,
     step: Vec<Step>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 struct Step {
-    words: Vec<Text>,
+    words: Vec<Shown>,
     #[serde(default)]
-    input: Text,
+    input: Shown,
     #[serde(default)]
     heard: Vec<Turn>,
 }
@@ -59,7 +55,7 @@ impl Turn {
 }
 
 impl Step {
-    fn told(&self) -> Result<Text, Failed> {
+    fn told(&self) -> Result<Shown, Failed> {
         let Ok(slug) = format!("{HOME}/{WORKSPACE}").parse::<ProjectSlug>();
         let named = [
             ("HOME", OsString::from(HOME)),
@@ -72,35 +68,35 @@ impl Step {
             .map(|(name, value)| Variable::new(OsString::from(name), value))
             .into_iter()
             .collect::<Variables>()
-            .hearing(self.input.0.clone());
+            .hearing(self.input.to_string());
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
         let spoken = rooted
             .into_iter()
-            .chain(self.words.iter().map(|word| word.0.clone()))
+            .chain(self.words.iter().map(Shown::to_string))
             .map(|word| Argument::new(OsString::from(word)));
         let recordings = Recordings::new(self.heard.iter().flat_map(Turn::flat).collect());
         let uttered = Cli::new(&environment).recorded(spoken, START.parse()?, &recordings);
         let said = uttered.to_string();
         let mut complained = Vec::new();
         let code = uttered.answered().written(&mut io::sink(), &mut complained);
-        Ok(Text(format!("{said} {code:?} {:?}\n{}", String::from_utf8(complained)?, recordings.told())))
+        Ok(Shown::said(format_args!("{said} {code:?} {:?}\n{}", String::from_utf8(complained)?, recordings.told())))
     }
 }
 
 impl Story {
-    fn shown(&self) -> Result<Text, Failed> {
+    fn shown(&self) -> Result<Shown, Failed> {
         let stepped = self.step.iter().map(|step| {
-            let words: Vec<&str> = step.words.iter().map(|word| word.0.as_str()).collect();
+            let words: Vec<String> = step.words.iter().map(Shown::to_string).collect();
             Ok(format!("$ {} < {}\n{}", words.join(" "), step.input, step.told()?))
         });
-        Ok(Text(format!("## {}\n{}\n", self.name, stepped.collect::<Result<String, Failed>>()?)))
+        Ok(Shown::said(format_args!("## {}\n{}\n", self.name, stepped.collect::<Result<String, Failed>>()?)))
     }
 }
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
     let stories: Stories = test_failure::cases!("tests/behaviour/stories.toml")?;
-    let shown = stories.story.iter().map(|story| Ok(story.shown()?.0)).collect::<Result<String, Failed>>()?;
+    let shown = stories.story.iter().map(|story| Ok(story.shown()?.to_string())).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
 }
 
