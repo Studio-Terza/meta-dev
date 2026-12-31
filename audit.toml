@@ -8,7 +8,7 @@ over = ["token usage", "wall time", "counts", "findings", "unread tallies"]
 name = "Pipeline"
 home = { path = "crates/pipeline/src/stages.rs", item = "Pipeline" }
 covers = ["parse each unit, join the parses, judge the whole, act on the judgement"]
-over = ["lint sources", "transcript calls", "recall stops", "CI timings", "mutant kills"]
+over = ["lint sources", "transcript calls", "recall stops"]
 
 [[abstraction]]
 name = "Request"

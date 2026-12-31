@@ -1,4 +1,3 @@
-use std::convert::Infallible;
 use std::str::FromStr;
 
 use file_ports::Location;
@@ -12,14 +11,6 @@ use crate::kills::report::Matrix;
 
 #[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
-
-impl FromStr for Mutant {
-    type Err = Infallible;
-
-    fn from_str(line: &str) -> Result<Mutant, Infallible> {
-        line.parse().map(Mutant)
-    }
-}
 
 #[derive(Debug)]
 pub(crate) struct Ran {
@@ -77,6 +68,12 @@ impl FromStr for Outcomes {
     }
 }
 
+impl FromIterator<Outcomes> for Outcomes {
+    fn from_iter<Listed: IntoIterator<Item = Outcomes>>(listed: Listed) -> Outcomes {
+        Outcomes { outcomes: listed.into_iter().flat_map(|one| one.outcomes).collect() }
+    }
+}
+
 impl Outcomes {
     const LISTING: &'static str = "outcomes.json";
 
@@ -84,8 +81,13 @@ impl Outcomes {
         FileOf::from(directory.join(Outcomes::LISTING))
     }
 
-    pub(crate) fn logs(&self, directory: &Location) -> Vec<FileOf<Log>> {
-        self.outcomes.iter().map(|outcome| FileOf::from(directory.join(outcome.log_path.clone()))).collect()
+    pub(crate) fn under(self, directory: &Location) -> Outcomes {
+        let placed = |outcome: Outcome| Outcome { log_path: directory.join(outcome.log_path), ..outcome };
+        Outcomes { outcomes: self.outcomes.into_iter().map(placed).collect() }
+    }
+
+    pub(crate) fn logs(&self) -> Vec<FileOf<Log>> {
+        self.outcomes.iter().map(|outcome| FileOf::from(outcome.log_path.clone())).collect()
     }
 
     pub(crate) fn ran(self, logs: Vec<Log>) -> Vec<Ran> {

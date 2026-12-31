@@ -98,7 +98,6 @@ dependencies = [
  "console-ports",
  "dispatch-ports",
  "file-ports",
- "github-ports",
  "grammar",
  "json-derive",
  "json-ports",
@@ -110,12 +109,9 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
- "store-ports",
- "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
- "toml-ports",
 ]
 
 [[package]]
@@ -585,20 +581,6 @@ dependencies = [
  "serde",
  "thiserror",
  "timer-ports",
-]
-
-[[package]]
-name = "github-ports"
-version = "0.1.0"
-dependencies = [
- "newtype",
- "newtype-derive",
- "port-core",
- "port-derive",
- "proptest",
- "strum",
- "test-failure",
- "thiserror",
 ]
 
 [[package]]
