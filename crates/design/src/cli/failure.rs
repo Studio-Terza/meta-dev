@@ -8,7 +8,7 @@ use timer_ports::{Seconds, Timeout};
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]"
     )]
     Usage,
     #[error("the environment does not name \"HOME\"")]
