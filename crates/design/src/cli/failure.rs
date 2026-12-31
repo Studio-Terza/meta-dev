@@ -49,7 +49,7 @@ pub enum Failure {
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
     #[error(
-        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", Seconds::from(*.0)
+        "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git and gh", Seconds::from(*.0)
     )]
     Capped(Timeout),
     #[error("the session could not be started, or ended without finishing its turn")]

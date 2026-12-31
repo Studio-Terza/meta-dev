@@ -6,14 +6,12 @@ use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
 use crate::ignored::Ignored;
-use crate::queue::Queue;
 use crate::spec::Spec;
 
 #[derive(Foreign, Debug, Default, serde::Deserialize, PartialEq, Eq)]
 pub(crate) struct Configured {
     checkout: Option<Location>,
     repository: Option<Repository>,
-    queue: Option<Location>,
     specs: Option<Location>,
 }
 
@@ -21,7 +19,6 @@ pub(crate) struct Configured {
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Typed {
     Local,
-    Queue,
     Spec,
 }
 
@@ -43,14 +40,9 @@ impl Configured {
     }
 
     pub(crate) fn typed(&self, home: &Root, file: &Location) -> Option<Typed> {
-        let named = |place: &Option<Location>| place.as_ref().map(|given| home.joined(given));
-        let beside = named(&self.specs).is_some_and(|specs| file.parent() == Some(specs));
-        if named(&self.queue).as_ref() == Some(file) {
-            Some(Typed::Queue)
-        } else {
-            let spec = beside && file.name(Naming::Extension) == Some(Location::from(Configured::SPEC));
-            spec.then_some(Typed::Spec)
-        }
+        let beside = self.specs.as_ref().is_some_and(|specs| file.parent() == Some(home.joined(specs)));
+        let spec = beside && file.name(Naming::Extension) == Some(Location::from(Configured::SPEC));
+        spec.then_some(Typed::Spec)
     }
 }
 
@@ -59,7 +51,6 @@ impl Typed {
         let text = read.map_err(Unread::Unreadable)?;
         match self {
             Typed::Local => text.decoded::<Toml, Configured>().map(|_local| self).map_err(Unread::Toml),
-            Typed::Queue => text.decoded::<Toml, Queue>().map(|_queue| self).map_err(Unread::Toml),
             Typed::Spec => text.decoded::<Toml, Spec>().map(|_spec| self).map_err(Unread::Toml),
         }
     }

@@ -25,18 +25,12 @@ struct Case {
     heard: Vec<Answered>,
     code: Code,
     #[serde(default)]
-    out: Contents,
+    out: Shown,
     #[serde(default)]
-    err: Contents,
+    err: Shown,
     #[serde(default)]
-    written: BTreeMap<Named, Contents>,
+    written: BTreeMap<Location, Shown>,
 }
-
-#[derive(Newtype, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Named(Location);
-
-#[derive(Newtype, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-struct Contents(String);
 
 #[derive(Newtype, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Code(u8);
@@ -53,9 +47,8 @@ fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> 
 #[test]
 fn the_ci_binary_wires_the_real_ports_and_refuses_arguments_it_cannot_read() -> Result<ExitCode, Failed> {
     let ran = ports::Binary::ran(&[Word::new(String::from("report.json"))])?;
-    let err = Contents(String::from_utf8(ran.stderr)?);
-    let usage = Contents(String::from("usage: ci <report> <shard>...\n"));
-    Passed::equal(&(ran.status.code(), err), &(Some(1), usage))
+    let err = String::from_utf8(ran.stderr)?;
+    Passed::equal(&(ran.status.code(), err.as_str()), &(Some(1), "usage: ci <report> <shard>...\n"))
 }
 
 mod ports {
@@ -87,10 +80,11 @@ impl Case {
         let [mut shown, mut complained] = [Vec::new(), Vec::new()];
         let code = answer.written(&mut shown, &mut complained);
         let (out, err) = (String::from_utf8(shown)?, String::from_utf8(complained)?);
-        let wrote = |(path, text): (&Named, &Contents)| format!("write {}:\n{}\n", path.0.display(), text.0);
+        let wrote = |(path, text): (&Location, &Shown)| format!("write {}:\n{text}\n", path.display());
+        let [begun, warned] = [&self.out, &self.err].map(Shown::to_string);
         let held = code == ExitCode::from(self.code.0)
-            && out.get(..self.out.0.len()) == Some(self.out.0.as_str())
-            && err.get(..self.err.0.len()) == Some(self.err.0.as_str())
+            && out.get(..begun.len()) == Some(begun.as_str())
+            && err.get(..warned.len()) == Some(warned.as_str())
             && self.written.iter().map(wrote).all(|filed| told.contains(&filed));
         let drift = || Shown::said(format_args!("{:?}: exit {code:?}\n{out}{err}{told}", self.arguments));
         Ok((!held).then(drift))

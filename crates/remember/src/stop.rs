@@ -1,6 +1,6 @@
 use claude_ports::Prompt;
 use console_ports::Shown;
-use file_ports::{Location, Root, Text};
+use file_ports::{Location, Root};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Switch;
@@ -53,8 +53,7 @@ struct Listing {
     transcripts: List,
     #[asks]
     outputs: Vec<Tail>,
-    #[asks]
-    stalled: Option<Read>,
+    stalled: Option<Shown>,
     running: Vec<Running>,
     said: Option<Body>,
     places: Places,
@@ -148,18 +147,13 @@ impl Stopping {
                     .iter()
                     .filter_map(|task| places.output(&session_id, &task.id, Timeout::from(Stopping::QUIET)))
                     .collect(),
-                stalled: (background_tasks.is_empty() && session_crons.is_empty()).then(|| places.local()),
+                stalled: (background_tasks.is_empty() && session_crons.is_empty())
+                    .then(|| Shown::said(Stopping::STALLED)),
                 running: background_tasks,
                 said: last_assistant_message,
                 places,
             },
         }
-    }
-
-    fn stalled(places: &Places, local: Result<Text, Refusal>) -> Shown {
-        let queue = local.ignoring(Ignored::Unconfigured).and_then(|text| places.queue(&text));
-        let named = queue.map_or_default(|file| format!(" What is open is in {}.", file.display()));
-        Shown::said(format_args!("{}{named}", Stopping::STALLED))
     }
 }
 
@@ -181,10 +175,10 @@ impl Turn {
 impl State for Listing {
     type Next = Step<Reading, Result<Option<Shown>, Failure>>;
 
-    fn next(self, ListingAsks { cursors, transcripts, outputs, stalled }: Self::Answer) -> Self::Next {
-        let Listing { running, said, places, .. } = self;
+    fn next(self, ListingAsks { cursors, transcripts, outputs }: Self::Answer) -> Self::Next {
+        let Listing { stalled, running, said, places, .. } = self;
         let overran = running.iter().zip(outputs).filter_map(|(task, output)| task.overran(output));
-        let lines = stalled.map(|local| Stopping::stalled(&places, local)).into_iter().chain(overran).collect();
+        let lines = stalled.into_iter().chain(overran).collect();
         match cursors.and_then(|known| Ok((known, transcripts?))) {
             Ok((known, files)) => {
                 let resumed = files.into_iter().filter_map(|file| {

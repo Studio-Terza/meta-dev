@@ -3,7 +3,6 @@
 mod edit;
 mod ignored;
 mod message;
-mod queue;
 mod spec;
 mod typed;
 

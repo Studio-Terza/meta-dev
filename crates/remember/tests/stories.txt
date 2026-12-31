@@ -1,7 +1,6 @@
 ## a stop with nothing running stores the new lines, picks and files at once, writes the tree and the index, and tells the stall, then the quotes by level and ruling
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-read /h/w/.meta/local.toml
 read /h/t/s.jsonl from 7
 read /h/t/new.jsonl from 0
 commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")] }
@@ -58,7 +57,7 @@ List every passage that bears on the message: an earlier answer to anything it a
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o1b","at":"2026-01-01T00:00:00Z","body":"Never merge a red pull, and that includes the ones that only fail lint."},{"uuid":"o3","at":"2026-01-01T05:00:00Z","body":"no","asked":"Shall I use a merge queue?"},{"uuid":"5cac85ba-9070-4428-8bf1-c7b62215cee6","at":"2026-01-01T06:00:00Z","body":"Land pulls through GitHub, one at a time, and never by hand."},{"uuid":"o6","at":"2026-01-02T00:00:00Z","body":"Book the ferry before the train, since the ferry sells out first."},{"uuid":"n1","at":"2026-01-03T00:00:00Z","body":"Wait for mutants.","asked":"Shall I use a merge queue?"},{"uuid":"n2","at":"2026-01-04T00:00:00Z","body":"thanks for that, it is a great deal better than before"}]
 told:
-Nothing is running: no background shell or agent will wake you, so the turn has stalled. What is open is in /h/placed/queue.toml.
+Nothing is running: no background shell or agent will wake you, so the turn has stalled.
 Earlier owner words bearing on this, by level, then by ruling; each is its message's short uuid, the day it was said and the words verbatim:
 ideal: CI before merging
   o1 2026-01-01 Merge only when CI is green.
@@ -96,20 +95,6 @@ OVERRUN: this background task has written nothing for 20 minutes; check it and s
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
 told nothing
-
-## a stall names no queue when the local settings are missing
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
-list /h/t
-read /h/w/.meta/local.toml
-told:
-Nothing is running: no background shell or agent will wake you, so the turn has stalled.
-
-## a stall names no queue when the local settings name none
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
-list /h/t
-read /h/w/.meta/local.toml
-told:
-Nothing is running: no background shell or agent will wake you, so the turn has stalled.
 
 ## a missing tree is an empty tree, so every word is new, is read and is filed
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
@@ -220,7 +205,6 @@ told nothing
 ## a tree that does not read is left as it is and fails the stop
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-read /h/w/.meta/local.toml
 make /h/w/.meta/agents
 make /h/t/memory
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -231,7 +215,6 @@ failed: the ruling tree in .meta/rulings.json does not read as its typed JSON, s
 ## a tree that cannot be read is not an empty one
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-read /h/w/.meta/local.toml
 make /h/w/.meta/agents
 make /h/t/memory
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
