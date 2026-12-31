@@ -3,7 +3,7 @@ use std::fmt;
 
 use file_ports::Location;
 use json_ports::JsonFailure;
-use machine::{Exhausted, Refusal, Unparsed, Write};
+use machine::{Refusal, Unparsed, Write};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Failure {
@@ -19,8 +19,6 @@ pub(crate) enum Failure {
     Unserialized(JsonFailure),
     #[error("cannot write what a file holds as text: {0}")]
     Unspelled(#[from] fmt::Error),
-    #[error(transparent)]
-    Unanswered(#[from] Exhausted),
 }
 
 impl From<Unparsed<JsonFailure>> for Failure {

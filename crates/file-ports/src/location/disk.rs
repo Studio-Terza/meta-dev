@@ -1,16 +1,14 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::{self, Seek, SeekFrom};
 use std::time::SystemTime;
 
 use invariants::Ignoring;
 
 use crate::ignored::Ignored;
-use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, LockFailure, Locked, Real, Size, Text};
+use crate::{Bytes, Directory, FileFailure, Filed, Files, Kind, Location, Size, Text};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Disk;
-
-impl Real for Disk {}
 
 impl Files for Disk {
     fn read(&self, path: &Location) -> Result<Bytes, FileFailure> {
@@ -29,17 +27,8 @@ impl Files for Disk {
         Ok(Bytes::new(bytes))
     }
 
-    fn tail(&self, path: &Location, length: Size) -> Result<Bytes, FileFailure> {
-        self.read_from(path, Size::new(fs::metadata(&path.0)?.len()).less(length))
-    }
-
     fn write(&self, path: &Location, bytes: Bytes) -> Result<Filed, FileFailure> {
         bytes.written(File::create(&path.0)?)?;
-        Ok(Filed::at(path))
-    }
-
-    fn append(&self, path: &Location, bytes: &Bytes) -> Result<Filed, FileFailure> {
-        bytes.written(OpenOptions::new().append(true).create(true).open(&path.0)?)?;
         Ok(Filed::at(path))
     }
 
@@ -48,18 +37,9 @@ impl Files for Disk {
         Ok(Directory::at(path))
     }
 
-    fn copy(&self, from: &Location, to: &Location) -> Result<Filed, FileFailure> {
-        fs::copy(&from.0, &to.0)?;
-        Ok(Filed::at(to))
-    }
-
     fn entries(&self, directory: &Location) -> Result<Vec<Location>, FileFailure> {
         let entries = fs::read_dir(&directory.0)?.map(|entry| entry.map(|found| Location::from(found.path())));
         Ok(entries.collect::<Result<_, _>>()?)
-    }
-
-    fn canonical(&self, path: &Location) -> Result<Location, FileFailure> {
-        Ok(Location::from(fs::canonicalize(&path.0)?))
     }
 
     fn kind(&self, path: &Location) -> Kind {
@@ -68,18 +48,7 @@ impl Files for Disk {
             .map_or(Kind::Missing, |metadata| Kind::from(metadata.file_type()))
     }
 
-    fn size(&self, path: &Location) -> Result<Size, FileFailure> {
-        Ok(Size::new(fs::symlink_metadata(&path.0)?.len()))
-    }
-
     fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure> {
         Ok(fs::metadata(&path.0)?.modified()?)
-    }
-
-    fn lock(&self, path: &Location) -> Result<Locked, LockFailure> {
-        let opened = OpenOptions::new().create(true).truncate(false).write(true).open(&path.0);
-        let file = opened.map_err(FileFailure::from)?;
-        file.try_lock()?;
-        Ok(Locked::holding(file, path))
     }
 }

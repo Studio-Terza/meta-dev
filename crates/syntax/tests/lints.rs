@@ -3,7 +3,6 @@ use std::process::ExitCode;
 
 use dispatch_ports::SystemShell;
 use file_ports::{Disk, Files, Kind, Location, Naming};
-use port_core::Run;
 use syntax::{Failure, Judged, Metadata, Uses};
 use test_failure::Failed;
 
@@ -11,10 +10,8 @@ const FIXTURES: &str = "tests/.fixtures";
 
 #[test]
 fn every_fixture_is_told_what_its_lints_find() -> Result<ExitCode, Failed> {
-    let run = Run::root();
-    let shell = run.port(SystemShell);
     let judged = |fixture: &Location| -> Result<Judged, Failure> {
-        let metadata = Metadata::told(shell.ask(Metadata::asked(fixture.clone())))?;
+        let metadata = Metadata::told(SystemShell::ran(&Metadata::asked(fixture.clone())))?;
         let sources = metadata.sources(&Disk)?;
         let printed = Some(fixture.join("uses.json")).filter(|path| Disk.kind(path) == Kind::File);
         let uses = printed.map(|path| Uses::read(&Disk, &path)).transpose()?;

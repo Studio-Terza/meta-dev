@@ -5,11 +5,10 @@ use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Switch;
 use machine::{
-    Answerer, Both, Commit, Driven, Ended, Fetch, List, Make, Played, Read, ReadFrom, Refusal, State, Step, Tail,
-    Tailed, Tape, Write,
+    Answerer, Both, Commit, Driven, Ended, Fetch, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write,
 };
 use machine_derive::Asking;
-use timer_ports::{Due, Timeout};
+use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
 
 use crate::failure::Failure;
@@ -52,7 +51,7 @@ struct Listing {
     #[asks]
     transcripts: List,
     #[asks]
-    outputs: Vec<Tail>,
+    outputs: Vec<Idle>,
     stalled: Option<Shown>,
     running: Vec<Running>,
     said: Option<Body>,
@@ -122,9 +121,8 @@ impl Stopping {
     const OVERRUN: &'static str =
         "OVERRUN: this background task has written nothing for 20 minutes; check it and stop it:";
 
-    #[must_use]
-    pub fn answered<A: Answerer>(self, places: Places, tape: Tape<'_, A>) -> Played<Result<Option<Shown>, Failure>> {
-        self.listing(places).driven(tape)
+    pub fn answered(self, places: Places, answers: &impl Answerer) -> Result<Option<Shown>, Failure> {
+        self.listing(places).driven(answers)
     }
 
     fn listing(self, places: Places) -> Listing {
@@ -143,10 +141,7 @@ impl Stopping {
             Switch::Off => Listing {
                 cursors,
                 transcripts,
-                outputs: background_tasks
-                    .iter()
-                    .filter_map(|task| places.output(&session_id, &task.id, Timeout::from(Stopping::QUIET)))
-                    .collect(),
+                outputs: background_tasks.iter().filter_map(|task| places.output(&session_id, &task.id)).collect(),
                 stalled: (background_tasks.is_empty() && session_crons.is_empty())
                     .then(|| Shown::said(Stopping::STALLED)),
                 running: background_tasks,
@@ -158,9 +153,8 @@ impl Stopping {
 }
 
 impl Running {
-    fn overran(&self, output: Result<Tailed, Refusal>) -> Option<Shown> {
-        let quiet = output.ignoring(Ignored::Unwritten)?.due(Timeout::from(Stopping::QUIET));
-        (quiet == Due::Passed)
+    fn overran(&self, output: Result<Elapsed, Refusal>) -> Option<Shown> {
+        (output.ignoring(Ignored::Unwritten)? >= Elapsed::from(Timeout::from(Stopping::QUIET)))
             .then(|| Shown::said(format_args!("{} {} ({})", Stopping::OVERRUN, self.id.display(), self.description)))
     }
 }

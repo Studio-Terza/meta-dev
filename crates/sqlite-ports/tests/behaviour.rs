@@ -7,18 +7,14 @@ use file_ports::{Disk, Files, Location, Renaming, Size};
 use json_ports::Json;
 use machine::ReadFrom;
 use newtype::{Count, Newtype};
-use port_core::{Port, Run};
-use port_derive::Op;
-use sqlite_ports::{Described, Sqlite, SqliteOpener};
+use sqlite_ports::{Described, Sqlite};
 use store_derive::Statement;
-use store_ports::{Batch, Execute, Opens, Schema, Statement, StoreFailure, Write, Written};
+use store_ports::{Batch, Execute, Schema, Statement, Store, StoreFailure, Written};
 use tempfile::TempDir;
 use transcript_ports::{ReadTo, SessionCursors, SessionId};
 
-#[derive(Op)]
 struct Resumed;
 
-#[derive(Op)]
 struct HalfWritten;
 
 #[derive(Statement)]
@@ -71,13 +67,13 @@ impl Place {
         Location::from(self.directory.path()).join(".meta").join("design.sqlite")
     }
 
-    fn opened<S: Schema>(&self) -> <SqliteOpener<Disk> as Opens>::Store {
-        SqliteOpener::new(Disk).file::<S>(self.store())
+    fn opened<S: Schema>(&self) -> Sqlite {
+        Sqlite::file::<S>(&self.store())
     }
 
-    fn position(store: &Port<'_, Sqlite<Disk>>) -> Result<ReadFrom, Failed> {
+    fn position(store: &Sqlite) -> Result<ReadFrom, Failed> {
         let from = ReadTo::from("s".parse::<SessionId>()?);
-        Ok(from.resumed(&store.ask(store_ports::Read::new(SessionCursors))?).reading(Location::default()))
+        Ok(from.resumed(&store.read(SessionCursors)?).reading(Location::default()))
     }
 
     fn at(position: u64) -> ReadFrom {
@@ -89,13 +85,12 @@ impl Place {
 fn a_store_for_another_schema_has_its_own_file_and_a_failing_batch_leaves_both_as_they_were() -> Result<ExitCode, Failed>
 {
     let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write::new(Resumed))?, Written::new(Count::ONE));
-    let altered = run.port(place.opened::<Altered>());
-    assert!(altered.ask(Write::new(HalfWritten)).is_err());
+    assert_eq!(place.opened::<StreamSchema>().written(Resumed)?, Written::new(Count::of([Resumed])));
+    let altered = place.opened::<Altered>();
+    assert!(altered.written(HalfWritten).is_err());
     assert_eq!(Place::position(&altered)?, Place::at(0));
-    assert_eq!(altered.ask(Write::new(Resumed))?, Written::new(Count::ONE));
-    let restored = run.port(place.opened::<StreamSchema>());
+    assert_eq!(altered.written(Resumed)?, Written::new(Count::of([Resumed])));
+    let restored = place.opened::<StreamSchema>();
     assert_eq!(Place::position(&restored)?, Place::at(7));
     Passed::equal(&Disk.entries(&place.store().renamed(Renaming::Extension("")))?.len(), &2)
 }

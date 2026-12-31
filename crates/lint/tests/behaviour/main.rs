@@ -4,7 +4,6 @@ use std::process::{Command, ExitCode, Stdio};
 
 use dispatch_ports::{Call, Ran, SystemShell};
 use file_ports::Location;
-use port_core::Run;
 use test_failure::{Failed, Newtype, Passed};
 use timer_ports::Timeout;
 
@@ -64,7 +63,7 @@ impl Scratch {
 
     fn told(script: impl fmt::Display, directory: Location) -> Result<Ran, Failed> {
         let words = vec!["-c".to_owned(), script.to_string()];
-        Ok(Run::root().port(SystemShell).ask(Call::new("sh", words, directory, Timeout::new(10)))?)
+        Ok(SystemShell::ran(&Call::new("sh", words, directory, Timeout::new(10)))?)
     }
 
     fn changed(&self, script: impl fmt::Display) -> Result<Ran, Failed> {

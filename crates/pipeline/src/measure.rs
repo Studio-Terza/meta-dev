@@ -1,6 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
-use std::time::Duration;
 
 pub trait Measure: Default {
     #[must_use]
@@ -28,18 +27,6 @@ pub trait Measure: Default {
 
     fn joining(&mut self, other: Self) {
         *self = mem::take(self).joined(other);
-    }
-}
-
-impl Measure for Duration {
-    fn joined(self, other: Duration) -> Duration {
-        self.saturating_add(other)
-    }
-}
-
-impl<Held> Measure for Option<Held> {
-    fn joined(self, other: Option<Held>) -> Option<Held> {
-        other.or(self)
     }
 }
 

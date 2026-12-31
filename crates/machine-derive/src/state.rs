@@ -52,11 +52,8 @@ impl ToTokens for Next {
             impl #implemented ::machine::Driven for #ident #arguments #bounds {
                 type Ended = <#ended as ::machine::Driven>::Ended;
 
-                fn driven<Answers: ::machine::Answerer>(
-                    self,
-                    tape: ::machine::Tape<'_, Answers>,
-                ) -> ::machine::Played<<Self as ::machine::Driven>::Ended> {
-                    match self { #(Self::#branches(next) => ::machine::Driven::driven(next, tape),)* }
+                fn driven(self, answers: &impl ::machine::Answerer) -> <Self as ::machine::Driven>::Ended {
+                    match self { #(Self::#branches(next) => ::machine::Driven::driven(next, answers),)* }
                 }
             }
         }

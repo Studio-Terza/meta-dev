@@ -1,22 +1,28 @@
 ## words the cli does not know are refused with the usage, and a hook input that is not JSON is refused
 $ frobnicate < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ hook < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ hook stop --install < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $  < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ hook stop < not json
-Err("cannot read the hook input: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "cannot read the hook input: expected ident at line 1 column 2\n"
+cannot read the hook input: expected ident at line 1 column 2
+ExitCode(unix_exit_status(1))
 
 ## worktrees clears the named checkout: a worktree whose upstream is gone or whose day was quiet goes with its branch, and the main checkout and one that changed today stay
 $ worktrees < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ worktrees work/main < 
 deleted /h/work/wt-merged on area/merged
 deleted /h/work/wt-quiet on area/quiet
-Ok(Cleared) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 run 1 at once
 +120 git fetch --prune origin in /h/work/main
 run 1 at once
@@ -38,51 +44,57 @@ run 1 at once
 
 ## a headless session is spawned fresh or resumed with the cap it is given, streaming its own output as it goes, and a session whose cap fires is stopped and the spawn says to read where it got to from git and gh
 $ session --for 90m --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
-Ok(Spawned) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 run 1 at once
 +5400 claude -p --session-id s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Do architecture D14 in one pull.
 $ session --for 90m --brief .meta/work-session.md --resume s Usage has reset; go on. < 
-Ok(Spawned) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 run 1 at once
 +5400 claude -p --resume s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Usage has reset; go on.
 $ session --for 30m --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
-Err("the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git and gh") ExitCode(unix_exit_status(1)) "the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git and gh\n"
+the session ran past the cap of 1800 seconds it was spawned with and was stopped; read where it got to from git and gh
+ExitCode(unix_exit_status(1))
 run 1 at once
 +1800 claude -p --session-id s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Do architecture D14 in one pull.
 $ session --for 30m --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
-Err("the session could not be started, or ended without finishing its turn") ExitCode(unix_exit_status(1)) "the session could not be started, or ended without finishing its turn\n"
+the session could not be started, or ended without finishing its turn
+ExitCode(unix_exit_status(1))
 run 1 at once
 +1800 claude -p --session-id s --model opus --permission-mode bypassPermissions --disallowed-tools SendMessage Agent Workflow --append-system-prompt-file /h/.meta/work-session.md --output-format stream-json --verbose in /h/work fed:
 Do architecture D14 in one pull.
 $ session --for 90m --fresh s Do architecture D14 in one pull. < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ session --for soon --brief .meta/work-session.md --fresh s Do architecture D14 in one pull. < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 $ session --for 90m --brief .meta/work-session.md --log s Do architecture D14 in one pull. < 
-Err("usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]") ExitCode(unix_exit_status(1)) "usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]\n"
+usage: design [--workspace <dir>] [--harness <dir>] (recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--record-queries] [<root>]
+ExitCode(unix_exit_status(1))
 
 ## a stop is told what remember tells it: a stall blocks, a running shell is looked for in the harness folder of the workspace and passes, and an unreachable store fails
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[],"session_crons":[]}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/.claude/projects/-h-work
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"sleep 1"}],"session_crons":[]}
-Ok(Hooked(Stop)) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/.claude/projects/-h-work
-tail /h/tmp/-h-work/s/tasks/b1.output last 0 within 1200
+idle /h/tmp/-h-work/s/tasks/b1.output
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true,"background_tasks":[],"session_crons":[]}
-Err("cannot reach the transcripts, the design store or the files beside them: database is locked") ExitCode(unix_exit_status(1)) "cannot reach the transcripts, the design store or the files beside them: database is locked\n"
+cannot reach the transcripts, the design store or the files beside them: database is locked
+ExitCode(unix_exit_status(1))
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/.claude/projects/-h-work
 
 ## the hook install writes only the hooks of the workspace settings and a launch agent for each job, loads each after unloading any earlier one, and unloads the retired reconcile job last, where none loaded is no failure
 $ hook --install < 
-Ok(Settings) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
 make /h/work/.claude
@@ -221,7 +233,8 @@ run 1 at once
 run 1 at once
 +30 launchctl unload -w /h/Library/LaunchAgents/design.reconcile.plist in /h/Library/LaunchAgents
 $ hook --install < 
-Err("launchctl did not load every launch agent") ExitCode(unix_exit_status(1)) "launchctl did not load every launch agent\n"
+launchctl did not load every launch agent
+ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
 make /h/work/.claude
@@ -358,7 +371,8 @@ run 1 at once
 run 1 at once
 +30 launchctl unload -w /h/Library/LaunchAgents/design.reconcile.plist in /h/Library/LaunchAgents
 $ hook --install < 
-Err("cannot read or write the workspace settings: Permission denied (os error 13)") ExitCode(unix_exit_status(1)) "cannot read or write the workspace settings: Permission denied (os error 13)\n"
+cannot read or write the workspace settings: Permission denied (os error 13)
+ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
 make /h/work/.claude
@@ -481,49 +495,55 @@ write /h/Library/LaunchAgents/design.silent.plist:
 </dict>
 </plist>
 $ hook --install < 
-Err("the workspace local.toml names no checkout and repository for the launch agents") ExitCode(unix_exit_status(1)) "the workspace local.toml names no checkout and repository for the launch agents\n"
+the workspace local.toml names no checkout and repository for the launch agents
+ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
 
 ## workspace settings that do not parse are left as they are and the hook install fails
 $ hook --install < 
-Err("the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2") ExitCode(unix_exit_status(1)) "the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2\n"
+the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2
+ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
 
 ## a command before it runs is refused or allowed by its text alone, and one that is not typed is an input that cannot be read
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm $x"},"tool_name":"Bash"}
 {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Refused: the program below deletes targets the command does not spell out (a variable, a glob or command output), so the harness stalls the call. List the targets first, then delete them by literal paths.\n{\"unlisted\":\"rm\"}"}}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"echo a > /tmp/x.rs"},"tool_name":"Bash"}
-Ok(Hooked(PreToolUse)) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{},"tool_name":"Bash"}
-Err("cannot read the hook input: missing field `command` at line 1 column 83") ExitCode(unix_exit_status(1)) "cannot read the hook input: missing field `command` at line 1 column 83\n"
+cannot read the hook input: missing field `command` at line 1 column 83
+ExitCode(unix_exit_status(1))
 
 ## an edit spec refuses is blocked with what it says, one it accepts passes, and one that is not typed is an input that cannot be read
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"content":"project = \"Unify It\"\n","file_path":"placed/specs/unify.toml"},"tool_name":"Write","tool_response":{}}
 {"decision":"block","reason":"{\"path\":\"placed/specs/unify.toml\",\"typed\":\"spec\",\"read\":\"TOML parse error at line 1, column 11\\n  |\\n1 | project = \\\"Unify It\\\"\\n  |           ^^^^^^^^^^\\na project is named in lowercase letters, digits and hyphens\\n\"}"}
-Ok(Blocked) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 read /h/work/.meta/local.toml
 read /h/placed/specs/unify.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}
-Ok(Hooked(PostToolUse)) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 read /h/work/.meta/local.toml
 read /h/work/agent/src/lib.rs
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{},"tool_name":"Edit","tool_response":{}}
-Err("cannot read the hook input: missing field `file_path` at line 1 column 84") ExitCode(unix_exit_status(1)) "cannot read the hook input: missing field `file_path` at line 1 column 84\n"
+cannot read the hook input: missing field `file_path` at line 1 column 84
+ExitCode(unix_exit_status(1))
 
 ## recall searches the log, the owner history and the tree, and --check reads the record beside the source
 $ recall < 
-Err("cannot reach the transcripts, the design store or the files beside them: it does not exist") ExitCode(unix_exit_status(1)) "cannot reach the transcripts, the design store or the files beside them: it does not exist\n"
+cannot reach the transcripts, the design store or the files beside them: it does not exist
+ExitCode(unix_exit_status(1))
 read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
 read /h/work/.meta/rulings.json
 $ recall --check < 
-Err("cannot read the recall record crates/remember/recall.toml: it does not exist") ExitCode(unix_exit_status(1)) "cannot read the recall record crates/remember/recall.toml: it does not exist\n"
+cannot read the recall record crates/remember/recall.toml: it does not exist
+ExitCode(unix_exit_status(1))
 read /h/work/crates/remember/recall.toml
 $ recall --check < 
 61 of 153 passages shown over 31 stops bear on their stop, by a judge; 80 of the 247 passages the old hook injected are among them, heuristic evidence only
-Ok(Recalled) ExitCode(unix_exit_status(0)) ""
+ExitCode(unix_exit_status(0))
 read /h/work/crates/remember/recall.toml
 

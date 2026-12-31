@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use json_ports::Json;
-use machine::{Answered, Played, Recordings, Tape};
+use recordings::{Answered, Recordings};
 use spec::Edit;
 use test_failure::Failed;
 
@@ -23,11 +23,9 @@ impl Story {
     fn shown(self) -> Result<Shown, Failed> {
         let recordings = Recordings::new(self.heard);
         let [home, local] = ["/h", "/h/w/.meta/local.toml"].map(Location::from);
-        let tape = Tape::new("2026-12-12T00:00:00Z".parse()?, &recordings);
-        let ruled = match self.edit.answered(Root::from(home), local, tape) {
-            Played::Out(Some(misread)) => format!("refused {}", Json::Compact.written(&misread)?),
-            Played::Out(None) => String::from("accepted"),
-            Played::Short(exhausted) => exhausted.to_string(),
+        let ruled = match self.edit.answered(Root::from(home), local, &recordings) {
+            Some(misread) => format!("refused {}", Json::Compact.written(&misread)?),
+            None => String::from("accepted"),
         };
         Ok(Shown::said(format_args!("## {}\n{}{ruled}\n\n", self.name, recordings.told())))
     }

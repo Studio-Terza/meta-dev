@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use json_derive::{Foreign, Ours};
-use machine::{Answerer, Driven, Ended, Played, Read, State, Tape};
+use machine::{Answerer, Driven, Ended, Read, State};
 use machine_derive::Asking;
 
 use crate::typed::{Configured, Typed};
@@ -36,10 +36,10 @@ struct Rereading {
 
 impl Edit {
     #[must_use]
-    pub fn answered<A: Answerer>(self, home: Root, local: Location, tape: Tape<'_, A>) -> Played<Option<Misread>> {
+    pub fn answered(self, home: Root, local: Location, answers: &impl Answerer) -> Option<Misread> {
         let file = home.joined(&self.tool_input.file_path);
         let (configured, edited) = (Read::new(local.clone()), Read::new(file.clone()));
-        Rereading { configured, edited, local, file, home }.driven(tape)
+        Rereading { configured, edited, local, file, home }.driven(answers)
     }
 }
 

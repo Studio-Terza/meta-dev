@@ -1,6 +1,5 @@
-use file_ports::{Location, Root, Size};
-use machine::{List, Make, Read, Tail};
-use timer_ports::Timeout;
+use file_ports::{Location, Root};
+use machine::{Idle, List, Make, Read};
 use transcript_ports::SessionId;
 
 #[derive(Clone, Debug)]
@@ -31,10 +30,10 @@ impl Places {
         Read::new(self.transcripts.joined(&Location::from(format!("{session}.{}", Places::TRANSCRIPT))))
     }
 
-    pub(crate) fn output(&self, session: &SessionId, task: &Location, quiet: Timeout) -> Option<Tail> {
+    pub(crate) fn output(&self, session: &SessionId, task: &Location) -> Option<Idle> {
         let folder = Location::from(session.to_string()).join(Places::TASKS);
         let file = folder.join(format!("{}.{}", task.display(), Places::OUTPUT));
-        self.tasks.as_ref().map(|tasks| Tail::new(tasks.joined(&file), Size::new(0), quiet))
+        self.tasks.as_ref().map(|tasks| Idle::new(tasks.joined(&file)))
     }
 
     pub(crate) fn scratch(&self) -> Location {

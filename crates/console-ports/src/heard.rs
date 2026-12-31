@@ -1,7 +1,7 @@
 use json_ports::{Decode, Format, Grammar};
-use newtype_derive::{Arbitrary, Newtype};
+use newtype_derive::Newtype;
 
-#[derive(Newtype, Arbitrary, Clone, Debug, PartialEq, Eq)]
+#[derive(Newtype, Clone, Debug, PartialEq, Eq)]
 pub struct Heard(String);
 
 impl Heard {

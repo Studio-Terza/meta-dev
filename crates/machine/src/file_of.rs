@@ -4,10 +4,9 @@ use std::marker::PhantomData;
 use console_ports::Argument;
 use file_ports::{Location, Text};
 use json_ports::Grammar;
-use timer_ports::Wall;
 
-use crate::asked::{Append, Read, Refusal, Request, Write};
-use crate::state::{Answerer, Exhausted};
+use crate::asked::{Read, Refusal, Request, Write};
+use crate::state::Answerer;
 
 #[derive(Debug)]
 pub struct FileOf<Held>(Location, PhantomData<fn() -> Held>);
@@ -44,27 +43,19 @@ impl<Held> Display for FileOf<Held> {
 
 impl<Held: Display> FileOf<Held> {
     pub fn write(&self, held: &Held) -> Result<Write, fmt::Error> {
-        Ok(Write::new(self.0.clone(), FileOf::text(held)?))
-    }
-
-    pub fn append(&self, held: &Held) -> Result<Append, fmt::Error> {
-        Ok(Append::new(self.0.clone(), FileOf::text(held)?))
-    }
-
-    fn text(held: &Held) -> Result<Text, fmt::Error> {
         let mut text = String::new();
         fmt::write(&mut text, format_args!("{held}"))?;
-        Ok(Text::new(text))
+        Ok(Write::new(self.0.clone(), Text::new(text)))
     }
 }
 
 impl<Held: Grammar> Request for FileOf<Held> {
     type Answer = Result<Held, Unparsed<Held::Err>>;
 
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
+    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         let FileOf(file, _) = self;
-        let read = Read::new(file.clone()).answer(answers, now)?;
+        let read = Read::new(file.clone()).answer(answers);
         let refused = read.map_err(|said| Unparsed::Refused { file: file.clone(), said });
-        Ok(refused.and_then(|text| text.parsed::<Held>().map_err(|said| Unparsed::Unread { file: file.clone(), said })))
+        refused.and_then(|text| text.parsed::<Held>().map_err(|said| Unparsed::Unread { file: file.clone(), said }))
     }
 }

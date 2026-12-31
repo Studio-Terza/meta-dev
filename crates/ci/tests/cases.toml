@@ -245,13 +245,8 @@ code = 1
 err = "usage: ci <report> <shard>...\n"
 
 [[case]]
-arguments = ["report.json", "."]
-code = 1
-err = "no answer is recorded for the call it made next"
-
-[[case]]
 arguments = ["report.json", "shard"]
-heard = [{ Unreadable = "No such file or directory (os error 2)" }]
+heard = [{ Refused = "No such file or directory (os error 2)" }]
 code = 1
 err = "cannot read shard/outcomes.json: No such file or directory"
 
@@ -265,7 +260,7 @@ err = "cannot read the outcomes in shard/outcomes.json: "
 arguments = ["report.json", "shard"]
 heard = [
   { Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" }] }' },
-  { Unreadable = "No such file or directory (os error 2)" },
+  { Refused = "No such file or directory (os error 2)" },
 ]
 code = 1
 err = "cannot read shard/baseline.log: No such file or directory"
@@ -322,6 +317,6 @@ written = { "report.json" = '''
 
 [[case]]
 arguments = ["absent/report.json", "."]
-heard = [{ Read = '{ "outcomes": [] }' }, { Unwritable = "No such file or directory (os error 2)" }]
+heard = [{ Read = '{ "outcomes": [] }' }, { Refused = "No such file or directory (os error 2)" }]
 code = 1
 err = "cannot write absent/report.json: No such file or directory"

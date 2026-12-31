@@ -2,26 +2,23 @@
 
 use std::process::ExitCode;
 
-use console_ports::Process;
-use design::{Agents, Cli};
-use dispatch_ports::SystemShell;
-use file_ports::Disk;
+use console_ports::{Answer, Process};
+use design::Cli;
 use lint::{Lint, Verdict};
-use port_core::Run;
-use sqlite_ports::SqliteOpener;
-use timer_ports::SystemClock;
 
 fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
-            let run = Run::root();
-            match lint.run(&Disk, &run.port(SystemShell), err) {
+            match lint.run(err) {
                 Verdict::Clean => ExitCode::SUCCESS,
                 Verdict::Refused => ExitCode::FAILURE,
             }
         } else {
-            let agents = Agents::new(SystemClock, SystemShell, Disk, SqliteOpener::new(Disk));
-            Cli::new(&Process).rooted(agents, arguments.into_iter()).answered().written(out, err)
+            let told = Cli::parsed(&Process, &arguments).and_then(|cli| {
+                let crew = cli.crew();
+                cli.told(&crew)
+            });
+            Answer::reported(told).written(out, err)
         }
     })
 }

@@ -16,7 +16,6 @@ bench = false
 [dependencies]
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
-serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 

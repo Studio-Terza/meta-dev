@@ -8,7 +8,7 @@ use invariants::{Ignoring, ignored};
 use json_ports::Json;
 use pipeline::{Frontier, Walk, Walked};
 use syntax::{Judged, Metadata};
-use test_failure::{Drawn, Embedded, Failed, Passed, Trials};
+use test_failure::{Drawn, Failed, Passed, Trials};
 use timer_ports::{Elapsed, Wall};
 
 ignored! {

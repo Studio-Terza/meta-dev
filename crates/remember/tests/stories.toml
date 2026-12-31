@@ -57,7 +57,7 @@ heard = [
 name = "each running task whose output was not written for twenty minutes is named, one written since or without an output is not, and with something running nothing stalled"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":null,"session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"cargo mutants"},{"id":"b2","type":"shell","status":"running","description":"Build","command":"cargo build"},{"id":"a3","type":"subagent","status":"running","description":"Audit","agent_type":"general-purpose"},{"id":"b4","type":"shell","status":"running","description":"Wait for ci","command":"design wait"}],"session_crons":[]}' }
 heard = [
-  [{ Rows = [] }, { Listed = [] }, { Tailed = { text = "", touched = 20 } }, { Tailed = { text = "", touched = 19 } }, "Missing", { Tailed = { text = "", touched = 90 } }],
+  [{ Rows = [] }, { Listed = [] }, { Idled = 1200 }, { Idled = 1199 }, "Missing", { Idled = 5400 }],
 ]
 
 [[story]]
@@ -69,10 +69,10 @@ heard = [[{ Rows = [] }, { Listed = [] }]]
 name = "a missing tree is an empty tree, so every word is new, is read and is filed"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Build"}],"session_crons":[]}' }
 heard = [
-  [{ Rows = [] }, { Listed = [] }, { Tailed = { text = "", touched = 0 } }],
+  [{ Rows = [] }, { Listed = [] }, { Idled = 0 }],
   ["Written", "Written", { Rows = [["s", "o1", "2026-01-01T00:00:00Z", "owner", "Merge only when CI is green."]] }, "Missing", { Listed = [] }],
   [{ Succeeded = '{"subtype":"success","structured_output":{"listed":[]}}' }, { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"id":1,"level":"ideal","under":null,"label":"CI before merging","quotes":[1]}]}}' }],
-  [{ Unwritable = "Permission denied" }, "Written", { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."}]}}' }],
+  [{ Refused = "Permission denied" }, "Written", { Succeeded = '{"subtype":"success","structured_output":{"listed":[{"uuid":"o1","quote":"Merge only when CI is green."}]}}' }],
 ]
 
 [[story]]
@@ -107,23 +107,23 @@ name = "a tree that cannot be read is not an empty one"
 ran = { stop = '{"stop_hook_active":false,"last_assistant_message":"Shall I merge?","session_id":"s","background_tasks":[],"session_crons":[]}' }
 heard = [
   [{ Rows = [] }, { Listed = [] }],
-  ["Written", "Written", { Rows = [] }, { Unreadable = "Permission denied" }, { Listed = [] }],
+  ["Written", "Written", { Rows = [] }, { Refused = "Permission denied" }, { Listed = [] }],
 ]
 
 [[story]]
 name = "transcripts that cannot be listed fail the stop"
 ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
-heard = [[{ Rows = [] }, { Unreadable = "Permission denied" }]]
+heard = [[{ Rows = [] }, { Refused = "Permission denied" }]]
 
 [[story]]
 name = "a transcript that cannot be read fails the stop"
 ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
-heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Unreadable = "Permission denied" }]]
+heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Refused = "Permission denied" }]]
 
 [[story]]
 name = "lines that cannot be stored fail the stop"
 ran = { stop = '{"stop_hook_active":true,"last_assistant_message":null,"session_id":"s","background_tasks":[],"session_crons":[]}' }
-heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Read = "{}\n" }], [{ Unwritable = "database is locked" }]]
+heard = [[{ Rows = [] }, { Listed = ["/h/t/s.jsonl"] }], [{ Read = "{}\n" }], [{ Refused = "database is locked" }]]
 
 [[story]]
 name = "the backtest searches every twentieth held-out stop from the second, over the words said before it, and counts what it showed, what of it bears and what the old hook had shown"

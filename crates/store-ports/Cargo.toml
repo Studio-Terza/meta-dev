@@ -15,16 +15,12 @@ bench = false
 
 [dependencies]
 file-ports = { path = "../file-ports" }
-invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
-port-core = { path = "../port-core" }
-port-derive = { path = "../port-derive" }
 serde.workspace = true
 thiserror.workspace = true
-timer-ports = { path = "../timer-ports" }
 
 [dev-dependencies]
 store-derive = { path = "../store-derive" }

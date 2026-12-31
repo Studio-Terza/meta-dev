@@ -6,9 +6,9 @@ use test_failure::{Failed, Passed};
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
 use json_ports::{Format, Json, Text};
-use machine::{Answered, Commit, Fetch, ReadFrom, Recordings, Request};
+use machine::{Commit, Fetch, ReadFrom, Request};
+use recordings::{Answered, Recordings};
 use store_ports::Query;
-use timer_ports::Wall;
 use transcript_ports::{Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid};
 
 const FIXTURE: &str = include_str!("lines.jsonl");
@@ -36,9 +36,7 @@ struct Stored;
 
 impl Stored {
     fn read<Asking: Query + Clone>(query: Asking, answers: &str) -> Result<Asking::Rows, Failed> {
-        let mut at = Wall::spelled("2026-12-11T00:00:00Z").ok_or("the start is not a time")?;
-        let recorded = Recordings::new(Json::read::<Vec<Answered>>(answers)?);
-        Ok(Fetch::new(query).answer(&recorded, &mut at)??)
+        Ok(Fetch::new(query).answer(&Recordings::new(Json::read::<Vec<Answered>>(answers)?))?)
     }
 }
 

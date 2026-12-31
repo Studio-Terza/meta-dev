@@ -178,11 +178,7 @@ impl ToTokens for Request {
                         #printing
                 }
 
-                fn read(
-                    ran: ::core::result::Result<::dispatch_ports::Ran, ::machine::Refusal>,
-                    _: ::timer_ports::Wall,
-                    _: ::timer_ports::Wall,
-                ) -> Self::Answer {
+                fn read(ran: ::core::result::Result<::dispatch_ports::Ran, ::machine::Refusal>) -> Self::Answer {
                     #read
                 }
             }

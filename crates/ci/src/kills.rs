@@ -2,7 +2,7 @@ mod log;
 mod outcomes;
 mod report;
 
-use console_ports::{Answer, Argument, Code, Shown};
+use console_ports::{Argument, Shown};
 use file_ports::Location;
 use json_ports::Json;
 use machine::{Ended, FileOf, State, Step, Write};
@@ -48,7 +48,7 @@ impl TryFrom<&[Argument]> for Kills {
 }
 
 impl State for Kills {
-    type Next = Step<Logging, Result<Answer, Failure>>;
+    type Next = Step<Logging, Result<Shown, Failure>>;
 
     fn next(self, read: Self::Answer) -> Self::Next {
         let Kills { shards, report, .. } = self;
@@ -64,7 +64,7 @@ impl State for Kills {
 }
 
 impl State for Logging {
-    type Next = Step<Reporting, Result<Answer, Failure>>;
+    type Next = Step<Reporting, Result<Shown, Failure>>;
 
     fn next(self, read: Self::Answer) -> Self::Next {
         let Logging { outcomes, report, .. } = self;
@@ -85,12 +85,12 @@ impl Reporting {
 }
 
 impl State for Reporting {
-    type Next = Ended<Result<Answer, Failure>>;
+    type Next = Ended<Result<Shown, Failure>>;
 
     fn next(self, wrote: Self::Answer) -> Self::Next {
         let Reporting { write, summary } = self;
         Ended::new(match wrote {
-            Ok(_written) => Ok(Answer::new(Code::Passed).showing(summary)),
+            Ok(_written) => Ok(summary),
             Err(said) => Err(Failure::Unwritten(write, said)),
         })
     }

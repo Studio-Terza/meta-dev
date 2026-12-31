@@ -3,7 +3,6 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 
 use file_ports::Location;
-use newtype::Newtype;
 
 use crate::Heard;
 
@@ -14,10 +13,7 @@ pub trait Environment {
 }
 
 #[derive(Clone, Debug)]
-pub struct Variables {
-    named: BTreeMap<OsString, OsString>,
-    input: Vec<u8>,
-}
+pub struct Variables(BTreeMap<OsString, OsString>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "UPPERCASE")]
@@ -29,13 +25,8 @@ pub enum Known {
 
 impl Variables {
     #[must_use]
-    pub fn hearing(self, input: String) -> Variables {
-        Variables { named: self.named, input: input.into_bytes() }
-    }
-
-    #[must_use]
     pub fn located(&self, known: Known) -> Option<Location> {
-        self.named.get(OsStr::new(&known.to_string())).map(Location::new)
+        self.0.get(OsStr::new(&known.to_string())).map(Location::new)
     }
 }
 
@@ -54,17 +45,6 @@ impl Variable {
 
 impl FromIterator<Variable> for Variables {
     fn from_iter<Named: IntoIterator<Item = Variable>>(variables: Named) -> Variables {
-        let named = variables.into_iter().map(|Variable { name, value }| (name, value)).collect();
-        Variables { named, input: Vec::new() }
-    }
-}
-
-impl Environment for Variables {
-    fn variables(&self) -> Variables {
-        self.clone()
-    }
-
-    fn input(&self) -> io::Result<Heard> {
-        io::read_to_string(self.input.as_slice()).map(Heard::new)
+        Variables(variables.into_iter().map(|Variable { name, value }| (name, value)).collect())
     }
 }

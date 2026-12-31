@@ -45,11 +45,6 @@ pub trait Spelt: FromStr + Provenance {
     fn lined(text: &str) -> Result<Vec<Self>, Self::Err> {
         Whole::known(text).into_iter().map(|Piece::Line(line)| line.parse()).collect()
     }
-
-    #[must_use]
-    fn first(text: &str) -> Option<Result<Self, Self::Err>> {
-        Whole::known(text).into_iter().next().map(|Piece::Line(line)| line.parse())
-    }
 }
 
 impl<Named: FromStr + Provenance> Spelt for Named {}

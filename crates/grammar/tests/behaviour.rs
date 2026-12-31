@@ -39,12 +39,9 @@ fn a_slice_is_spelled_as_the_value_it_names_and_as_nothing_when_that_type_refuse
 }
 
 #[test]
-fn a_text_is_read_a_line_at_a_time_and_its_first_line_without_those_after_it() {
+fn a_text_is_read_a_line_at_a_time() {
     assert_eq!(Numbered::lined("7\n8"), Ok(vec![Numbered(7), Numbered(8)]));
     assert!(Numbered::lined("7\n\n8").is_err());
-    assert_eq!(Numbered::first("7\n300\n"), Some(Ok(Numbered(7))));
-    assert_eq!(Numbered::first("300\n7\n").map(|read| read.is_err()), Some(true));
-    assert_eq!(Numbered::first(""), None);
 }
 
 #[test]

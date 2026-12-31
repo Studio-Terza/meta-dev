@@ -27,10 +27,10 @@ newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 serde.workspace = true
 thiserror.workspace = true
-timer-ports = { path = "../timer-ports" }
 toml-ports = { path = "../toml-ports" }
 
 [dev-dependencies]
+recordings = { path = "../recordings" }
 test-failure = { path = "../test-failure" }
 
 [lints]

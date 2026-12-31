@@ -79,14 +79,14 @@ heard = [
 words = ['hook', 'stop']
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"sleep 1"}],"session_crons":[]}'
 heard = [
-  { All = [{ Rows = [] }, { Listed = [] }, { Tailed = { text = '', touched = 0 } }] },
+  { All = [{ Rows = [] }, { Listed = [] }, { Idled = 0 }] },
 ]
 
 [[story.step]]
 words = ['hook', 'stop']
 input = '{"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true,"background_tasks":[],"session_crons":[]}'
 heard = [
-  { All = [{ Unreadable = 'database is locked' }, { Listed = [] }] },
+  { All = [{ Refused = 'database is locked' }, { Listed = [] }] },
 ]
 
 [[story]]
@@ -121,7 +121,7 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written', { Unwritable = 'Permission denied (os error 13)' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written', { Refused = 'Permission denied (os error 13)' }] },
 ]
 
 [[story.step]]

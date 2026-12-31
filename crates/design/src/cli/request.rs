@@ -4,13 +4,12 @@ pub(crate) mod ignored;
 mod local;
 mod words;
 
-use console_ports::{Argument, Environment, Heard, Variables};
+use console_ports::{Argument, Environment, Heard, Shown, Variables};
 use file_ports::Location;
 use logos::Logos;
-use machine::{Answerer, Tape};
+use machine::Answerer;
 
 use super::failure::Failure;
-use super::uttered::Uttered;
 use command::Command;
 pub use ground::{Ground, Kept};
 pub use local::{Local, Locals};
@@ -38,8 +37,8 @@ enum Flag {
 }
 
 impl Request {
-    pub fn parsed(arguments: impl Iterator<Item = Argument>) -> Result<Request, Failure> {
-        let workspace = Words::heard(&arguments.collect::<Vec<Argument>>(), Flag::Workspace)?;
+    pub fn parsed(arguments: &[Argument]) -> Result<Request, Failure> {
+        let workspace = Words::heard(arguments, Flag::Workspace)?;
         let harness = Words::heard(&workspace.spoken, Flag::Harness)?;
         let command = Command::spoken(&harness.spoken)?;
         Ok(Request { command, workspace: workspace.flagged, harness: harness.flagged })
@@ -53,13 +52,8 @@ impl Request {
         self.command.heard(environment)
     }
 
-    pub fn written<A: Answerer>(
-        &self,
-        heard: Option<&Heard>,
-        ground: &Ground,
-        tape: Tape<'_, A>,
-    ) -> Result<Uttered, Failure> {
-        self.command.clone().written(heard, ground, tape)
+    pub fn told(self, heard: Option<&Heard>, ground: &Ground, answers: &impl Answerer) -> Result<Shown, Failure> {
+        self.command.told(heard, ground, answers)
     }
 }
 

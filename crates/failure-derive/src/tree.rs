@@ -7,7 +7,6 @@ use syn::{DeriveInput, Error, Ident, LitStr};
 #[derive(Debug)]
 pub struct Embedded {
     ident: Ident,
-    base: Location,
     files: Vec<Location>,
 }
 
@@ -35,21 +34,16 @@ impl Parse for Embedded {
             Embedded::below(&base.join(folder.value())).map_err(|failure| Error::new(folder.span(), failure))?;
         let beside = found.iter().map(|path| path.strip_prefix(&base));
         let files = beside.collect::<Result<_, _>>().map_err(|outside| Error::new(folder.span(), outside))?;
-        Ok(Embedded { ident, base, files })
+        Ok(Embedded { ident, files })
     }
 }
 
 impl ToTokens for Embedded {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        let Embedded { ident, base, files } = self;
-        let beside = base.display().to_string();
+        let Embedded { ident, files } = self;
         let paths: Vec<String> = files.iter().map(|path| path.display().to_string()).collect();
         quote! {
-            impl ::test_failure::Embedded for #ident {
-                fn base() -> ::file_ports::Location {
-                    ::file_ports::Location::from(#beside)
-                }
-
+            impl #ident {
                 fn files() -> ::std::collections::BTreeMap<::file_ports::Location, ::file_ports::Text> {
                     ::std::collections::BTreeMap::from([#((
                         ::file_ports::Location::from(#paths),

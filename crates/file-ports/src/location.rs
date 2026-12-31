@@ -52,7 +52,6 @@ pub enum Naming {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Renaming<'part> {
     Extension(&'part str),
-    AddedExtension(&'part str),
     Suffix(&'part str),
 }
 
@@ -103,7 +102,6 @@ impl Location {
     pub fn renamed(&self, renaming: Renaming<'_>) -> Location {
         match renaming {
             Renaming::Extension(extension) => Location(self.0.with_extension(extension)),
-            Renaming::AddedExtension(extension) => Location(self.0.with_added_extension(extension)),
             Renaming::Suffix(suffix) => {
                 let named: OsString = [self.0.as_os_str(), OsStr::new(suffix)].into_iter().collect();
                 Location::from(named)
@@ -115,22 +113,8 @@ impl Location {
         self.0.components().map(Part::from)
     }
 
-    pub fn ancestors(&self) -> impl Iterator<Item = Location> {
-        self.0.ancestors().map(Location::from)
-    }
-
     pub fn strip_prefix(&self, base: &Location) -> Result<Location, Outside> {
         self.0.strip_prefix(&base.0).map(Location::from).map_err(Outside::from)
-    }
-
-    #[must_use]
-    pub fn under(&self, base: &Location) -> Option<&Location> {
-        Some(self).filter(|path| path.0.starts_with(&base.0))
-    }
-
-    #[must_use]
-    pub fn absolute(&self) -> Option<&Location> {
-        Some(self).filter(|path| path.0.is_absolute())
     }
 
     #[must_use]

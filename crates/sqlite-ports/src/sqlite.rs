@@ -3,95 +3,42 @@ mod failed;
 mod opened;
 mod place;
 
-use std::sync::{Arc, Mutex};
-
-use file_ports::{Files, Location};
-
-use port_core::{Pass, Real, Serve};
-use port_derive::Real;
+use std::cell::RefCell;
 
 pub use described::Described;
-
-use invariants::Unpoisoned;
+use file_ports::Location;
 use opened::{Opened, Stamped};
-use place::{Filed, Place};
-use store_ports::{Batch, Busy, Claim, Lock, Opens, Query, Read, Schema, StoreFailure, StoreLock, Write};
-
-#[derive(Debug)]
-pub struct Sqlite<F> {
-    shared: Arc<Shared<F>>,
-}
-
-#[derive(Real, Clone, Copy, Debug)]
-pub struct SqliteOpener<F> {
-    files: F,
-}
+use place::Filed;
+use store_ports::{Batch, Query, Schema, Store, StoreFailure};
 
 #[must_use]
 #[derive(Debug)]
-struct Shared<F> {
-    place: Place<F>,
-    schema: Stamped,
-    opened: Mutex<Option<Opened>>,
-    claim: Arc<Mutex<Claim>>,
+pub struct Sqlite {
+    filed: Filed,
+    opened: RefCell<Option<Opened>>,
 }
 
-impl<F> Clone for Sqlite<F> {
-    fn clone(&self) -> Sqlite<F> {
-        Sqlite { shared: Arc::clone(&self.shared) }
+impl Sqlite {
+    pub fn file<S: Schema>(path: &Location) -> Sqlite {
+        Sqlite { filed: Filed::new(path, Stamped::of::<S>()), opened: RefCell::default() }
     }
-}
 
-impl<F: Files> Sqlite<F> {
-    fn placed<S: Schema>(place: Place<F>) -> Sqlite<F> {
-        let shared = Shared { place, schema: Stamped::of::<S>(), opened: Mutex::default(), claim: Arc::default() };
-        Sqlite { shared: Arc::new(shared) }
-    }
-}
-
-impl<F: Files + Real> SqliteOpener<F> {
-    pub fn new(files: F) -> SqliteOpener<F> {
-        SqliteOpener { files }
-    }
-}
-
-impl<F: Files> Shared<F> {
     fn opened<T, Failure: From<StoreFailure>>(
         &self,
         body: impl FnOnce(&mut Opened) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
-        let mut slot = self.opened.lock().unpoisoned();
-        let opened = slot.take().map_or_else(|| self.place.opened(self.schema), Ok)?;
+        let mut slot = self.opened.borrow_mut();
+        let opened = slot.take().map_or_else(|| self.filed.opened(), Ok)?;
         body(slot.insert(opened))
     }
 }
 
-impl<F: Files, Q: Query> Serve<Read<Q>> for Sqlite<F> {
-    fn served(&self, _pass: Pass<'_, Read<Q>>, read: Read<Q>) -> Result<Q::Rows, StoreFailure> {
-        self.shared.opened(|opened| opened.read(read))
-    }
-}
-
-impl<F: Files, B: Batch> Serve<Write<B>> for Sqlite<F> {
-    fn served(&self, _pass: Pass<'_, Write<B>>, write: Write<B>) -> Result<B::Done, B::Failure> {
-        self.shared.opened(|opened| opened.transacted(write))
-    }
-}
-
-impl<F: Files> Serve<Lock> for Sqlite<F> {
-    fn served(&self, _pass: Pass<'_, Lock>, _: Lock) -> Result<StoreLock, Busy> {
-        self.shared.place.locked(&self.shared.claim)
-    }
-}
-
-impl<F: Files + Clone> Opens for SqliteOpener<F> {
-    type Store = Sqlite<F>;
-
-    fn file<S: Schema>(&self, path: Location) -> Sqlite<F> {
-        Sqlite::placed::<S>(Place::File(Filed::new(&path, Stamped::of::<S>(), self.files.clone())))
+impl Store for Sqlite {
+    fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure> {
+        self.opened(|opened| opened.read(query))
     }
 
-    fn in_memory<S: Schema>(&self) -> Sqlite<F> {
-        Sqlite::placed::<S>(Place::Memory)
+    fn written<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
+        self.opened(|opened| opened.transacted(batch))
     }
 }

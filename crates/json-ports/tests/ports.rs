@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use json_ports::{Fields, Foreign, Format, Json, Lenient, Ours, Provenance, Raw, Schema, Shaped, Switch};
+use json_ports::{Fields, Foreign, Format, Json, Ours, Provenance, Schema, Shaped, Switch};
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, PartialEq, Eq)]
 struct Line {
@@ -10,8 +10,6 @@ struct Line {
 
 #[derive(serde::Deserialize, Debug, PartialEq, Eq)]
 struct Loose {
-    #[serde(default, deserialize_with = "Lenient::known")]
-    line: Option<Line>,
     #[serde(default)]
     held: Switch,
 }
@@ -69,26 +67,11 @@ fn a_stream_of_json_values_is_read_one_value_at_a_time() {
 }
 
 #[test]
-fn raw_fields_keep_their_json_until_a_reader_decodes_the_field_it_wants() {
+fn fields_are_written_back_as_they_were_read_without_the_one_left_out() {
     let read = Json::read::<Fields>(r#"{"line":{"name":"a line","at":7},"spare":2}"#);
     let written = read.and_then(|fields| Json::Compact.written(&fields.without("spare")));
     let kept = String::from(r#"{"line":{"name":"a line","at":7}}"#);
     assert_eq!(written.map(|text| text.to_string()).map_err(|unwritten| unwritten.to_string()), Ok(kept));
-    let raw = Json::read::<Raw>(Line::WRITTEN);
-    let decoded = raw.and_then(|held| held.decoded::<Line>()).map_err(|unread| unread.to_string());
-    assert_eq!(decoded, Ok(Line::said()));
-    assert!(Json::read::<Raw>("7").is_ok_and(|held| held.decoded::<Line>().is_err()));
-}
-
-#[test]
-fn a_lenient_reading_keeps_the_value_it_knows_and_forgets_the_json_it_does_not() {
-    let read = |text: &str| Json::read::<Loose>(text).map_err(|unread| unread.to_string());
-    assert_eq!(
-        read(&format!(r#"{{"line":{}}}"#, Line::WRITTEN)),
-        Ok(Loose { line: Some(Line::said()), held: Switch::Off })
-    );
-    assert_eq!(read(r#"{"line":[1, 2]}"#), Ok(Loose { line: None, held: Switch::Off }));
-    assert_eq!(read("{}"), Ok(Loose { line: None, held: Switch::Off }));
 }
 
 #[test]
@@ -97,5 +80,5 @@ fn a_switch_is_on_when_the_json_said_true_and_off_when_it_said_false() {
     assert_eq!(Switch::from(true), Switch::On);
     assert_eq!(Switch::from(false), Switch::Off);
     assert_eq!(read(r#"{"held":true}"#), Ok(Switch::On));
-    assert_eq!(read(r#"{"held":false}"#), Ok(Switch::Off));
+    assert_eq!(["{\"held\":false}", "{}"].map(read), [Ok(Switch::Off), Ok(Switch::Off)]);
 }

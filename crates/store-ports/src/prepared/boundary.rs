@@ -3,12 +3,10 @@ use std::vec;
 
 use newtype_derive::{Display, Newtype};
 use pipeline::Measure;
-use port_core::Op;
-use port_derive::{Op, Protocol};
 
 use crate::{Argument, ColumnFailure, Columns, StorageClass, StoreFailure, Value, Written};
 
-pub trait Batch: Op {
+pub trait Batch {
     type Failure: From<StoreFailure>;
 
     type Done: Measure;
@@ -44,7 +42,7 @@ pub trait Execute: Fetches {
 #[derive(Newtype, Display, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sql(&'static str);
 
-#[derive(Debug, Op, Protocol)]
+#[derive(Debug)]
 pub struct Prepared<Row> {
     sql: Sql,
     arguments: Result<Vec<Argument>, ColumnFailure>,

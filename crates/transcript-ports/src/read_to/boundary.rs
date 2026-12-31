@@ -1,13 +1,12 @@
 use file_ports::{Bytes, Location, Size};
 use json_derive::Ours;
 use machine::ReadFrom;
-use port_derive::Op;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 
 use crate::{Read, SessionId};
 
-#[derive(Clone, Copy, Debug, Op)]
+#[derive(Clone, Copy, Debug)]
 pub struct SessionCursors;
 
 #[derive(Debug, Statement)]

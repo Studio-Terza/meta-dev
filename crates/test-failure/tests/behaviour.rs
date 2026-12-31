@@ -5,20 +5,9 @@ use std::process::ExitCode;
 
 use json_ports::Fields;
 use proptest::strategy::Strategy;
-use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Text, Trials};
+use test_failure::{Cases, Drawn, Failed, Golden, Location, Passed, Trials};
 
 const HOME: Option<&str> = option_env!("HOME");
-
-#[test]
-fn a_spelling_holds_its_law_exactly_when_what_it_reads_is_written_back_as_it_was() -> Result<ExitCode, Failed> {
-    let padded = Passed::spelled::<u8>(&"0[1-9]".parse()?).is_ok();
-    let plain = Passed::spelled::<u8>(&"[1-9]".parse()?).is_ok();
-    let unread = Passed::read(&"[a-z]{1,4}".parse()?, |_text| None).is_ok();
-    let reread = Passed::read(&"[a-z]{1,4}".parse()?, |text| Some(text.clone())).is_ok();
-    let numbers = Passed::parsed(&Drawn::of(0..=u8::MAX)).is_ok();
-    let unequal = Passed::parsed(&Drawn::chosen(vec![f32::NAN])).is_ok();
-    Passed::equal(&(padded, plain, unread, reread, numbers, unequal), &(false, true, false, true, true, false))
-}
 
 #[test]
 fn a_law_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_draws() -> Result<ExitCode, Failed> {
@@ -35,9 +24,9 @@ fn a_law_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_d
 
 #[test]
 fn a_law_checks_the_same_varied_cases_on_every_run() -> Result<ExitCode, Failed> {
-    let texts: Drawn<Text> = "[a-z]{1,8}".parse()?;
-    let [first, again] = [Seen::by(&texts)?, Seen::by(&texts)?];
-    let varied = first.iter().collect::<BTreeSet<&Text>>().len() > 1;
+    let numbers = Drawn::<u8>::any();
+    let [first, again] = [Seen::by(&numbers)?, Seen::by(&numbers)?];
+    let varied = first.iter().collect::<BTreeSet<&u8>>().len() > 1;
     Passed::equal(&(varied, first == again), &(true, true))
 }
 

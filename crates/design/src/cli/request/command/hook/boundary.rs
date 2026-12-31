@@ -17,8 +17,7 @@ use super::super::Ground;
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
 use crate::cli::request::{Kept, Local, Locals};
-use crate::cli::uttered::Uttered;
-use crate::{HookEvent, Outcome};
+use crate::hook_event::HookEvent;
 
 #[derive(Debug)]
 pub struct Installing;
@@ -62,19 +61,19 @@ enum Handling {
 pub enum Identified<'ground> {
     Identifying(Identifying<'ground>),
     Reading(Reading<'ground>),
-    Ended(Ended<Result<Uttered, Failure>>),
+    Ended(Ended<Result<Shown, Failure>>),
 }
 
 #[derive(Next, Debug)]
 pub enum Rendered {
     Saving(Saving),
-    Ended(Ended<Result<Uttered, Failure>>),
+    Ended(Ended<Result<Shown, Failure>>),
 }
 
 #[derive(Next, Debug)]
 pub enum Saved {
     Loading(Loading),
-    Ended(Ended<Result<Uttered, Failure>>),
+    Ended(Ended<Result<Shown, Failure>>),
 }
 
 #[derive(Asking, Debug)]
@@ -189,11 +188,11 @@ impl State for Saving {
 }
 
 impl State for Loading {
-    type Next = Ended<Result<Uttered, Failure>>;
+    type Next = Ended<Result<Shown, Failure>>;
 
-    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Ended<Result<Uttered, Failure>> {
+    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Ended<Result<Shown, Failure>> {
         let loaded = started.iter().all(|ran| matches!(ran, Some(Ran::Succeeded(_))));
-        Ended::new(loaded.then(|| Uttered::silent(Ok(Outcome::Settings))).ok_or(Failure::Unlaunched))
+        Ended::new(loaded.then(Shown::default).ok_or(Failure::Unlaunched))
     }
 }
 

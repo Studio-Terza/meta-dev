@@ -4,9 +4,7 @@ use git_ports::{Homed, Repository, Worktree, WorktreeList};
 use grammar::Spelt;
 use machine::Called;
 use newtype::Newtype;
-use timer_ports::Wall;
 
-const NOW: &str = "2026-12-12T00:00:00Z";
 const CHECKOUT: &str = "/w/main";
 const LISTED: &str = r#"{"path":"/w/main","branch":"main","upstream":""}
 {"path":"/w/wt-merged","branch":"area/merged","upstream":"[gone]"}
@@ -49,14 +47,12 @@ fn a_repository_is_read_from_the_github_url_git_printed_for_a_remote() {
 struct Git;
 
 impl Git {
-    fn heard<Asking: Called>(_asking: &Asking, printed: &str) -> Option<Asking::Answer> {
-        let now = Wall::spelled(NOW)?;
-        Some(Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), now, now))
+    fn listed(printed: &str) -> <WorktreeList as Called>::Answer {
+        WorktreeList::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))))
     }
 
     fn worktrees() -> Vec<Worktree> {
-        let listed = Git::heard(&WorktreeList::new(Location::from(CHECKOUT)), LISTED);
-        listed.into_iter().flatten().flatten().collect()
+        Git::listed(LISTED).into_iter().flatten().collect()
     }
 }
 
@@ -67,8 +63,7 @@ fn a_worktree_is_a_branch_checked_out_somewhere_beside_the_main_checkout() {
         beside.map(|worktree| worktree.to_string()).collect::<Vec<String>>(),
         ["/w/wt-merged on area/merged", "/w/wt-ahead on area/ahead"]
     );
-    let unread = Git::heard(&WorktreeList::new(Location::from(CHECKOUT)), "not json");
-    assert!(unread.is_some_and(|listed| listed.is_err()));
+    assert!(Git::listed("not json").is_err());
 }
 
 #[test]

@@ -3,15 +3,15 @@ use std::io;
 use std::process::ExitCode;
 use test_failure::Failed;
 
-use console_ports::{Argument, Shown, Variable, Variables};
+use console_ports::{Answer, Argument, Environment, Heard, Shown, Variable, Variables};
 use design::Cli;
-use machine::{Answered, Recordings};
+use newtype::Newtype;
+use recordings::{Answered, Recordings};
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
 const WORKSPACE: &str = "work";
 const HARNESS: &str = "tmp";
-const START: &str = "2026-12-02T00:00:00Z";
 const SEARCHED: &str = "/h/.cargo/bin:/usr/bin";
 
 #[derive(Debug, serde::Deserialize)]
@@ -44,6 +44,12 @@ struct Step {
     heard: Vec<Turn>,
 }
 
+#[derive(Debug)]
+struct Given {
+    variables: Variables,
+    input: Shown,
+}
+
 impl Turn {
     fn flat(&self) -> Vec<Answered> {
         match self {
@@ -63,22 +69,27 @@ impl Step {
             ("HARNESS", OsString::from(HARNESS)),
             ("PATH", OsString::from(SEARCHED)),
         ];
-        let environment: Variables = named
-            .map(|(name, value)| Variable::new(OsString::from(name), value))
-            .into_iter()
-            .collect::<Variables>()
-            .hearing(self.input.to_string());
+        let given = named.map(|(name, value)| Variable::new(OsString::from(name), value)).into_iter().collect();
+        let environment = Given { variables: given, input: self.input.clone() };
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
-        let spoken = rooted
-            .into_iter()
-            .chain(self.words.iter().map(Shown::to_string))
-            .map(|word| Argument::new(OsString::from(word)));
+        let words = rooted.into_iter().chain(self.words.iter().map(Shown::to_string));
+        let spoken: Vec<Argument> = words.map(|word| Argument::new(OsString::from(word))).collect();
         let recordings = Recordings::new(self.heard.iter().flat_map(Turn::flat).collect());
-        let uttered = Cli::new(&environment).recorded(spoken, START.parse()?, &recordings);
-        let said = uttered.to_string();
-        let mut complained = Vec::new();
-        let code = uttered.answered().written(&mut io::sink(), &mut complained);
-        Ok(Shown::said(format_args!("{said} {code:?} {:?}\n{}", String::from_utf8(complained)?, recordings.told())))
+        let answer = Answer::reported(Cli::parsed(&environment, &spoken).and_then(|cli| cli.told(&recordings)));
+        let [mut said, mut complained] = [Vec::new(), Vec::new()];
+        let code = answer.written(&mut said, &mut complained);
+        let [out, err] = [said, complained].map(String::from_utf8);
+        Ok(Shown::said(format_args!("{}{}{code:?}\n{}", out?, err?, recordings.told())))
+    }
+}
+
+impl Environment for Given {
+    fn variables(&self) -> Variables {
+        self.variables.clone()
+    }
+
+    fn input(&self) -> io::Result<Heard> {
+        Ok(Heard::new(self.input.to_string()))
     }
 }
 

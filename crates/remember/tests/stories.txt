@@ -81,10 +81,10 @@ told nothing
 ## each running task whose output was not written for twenty minutes is named, one written since or without an output is not, and with something running nothing stalled
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-tail /h/tasks/s/tasks/b1.output last 0 within 1200
-tail /h/tasks/s/tasks/b2.output last 0 within 1200
-tail /h/tasks/s/tasks/a3.output last 0 within 1200
-tail /h/tasks/s/tasks/b4.output last 0 within 1200
+idle /h/tasks/s/tasks/b1.output
+idle /h/tasks/s/tasks/b2.output
+idle /h/tasks/s/tasks/a3.output
+idle /h/tasks/s/tasks/b4.output
 told:
 OVERRUN: this background task has written nothing for 20 minutes; check it and stop it: b1 (Run the sweep)
 OVERRUN: this background task has written nothing for 20 minutes; check it and stop it: b4 (Wait for ci)
@@ -97,7 +97,7 @@ told nothing
 ## a missing tree is an empty tree, so every word is new, is read and is filed
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-tail /h/tasks/s/tasks/b1.output last 0 within 1200
+idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -148,7 +148,7 @@ unfiled
 ## a pick, a filing and a reading that give no list pick, write and quote nothing, and the new words are still read
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-tail /h/tasks/s/tasks/b1.output last 0 within 1200
+idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
@@ -183,7 +183,7 @@ told nothing
 ## with every word filed one call is made, and with nothing picked nothing is read or told
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 list /h/t
-tail /h/tasks/s/tasks/b1.output last 0 within 1200
+idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }

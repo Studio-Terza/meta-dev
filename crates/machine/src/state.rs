@@ -3,9 +3,9 @@ use std::fmt;
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Location, Size, Text};
 use store_ports::Value;
-use timer_ports::{Timeout, Wall};
+use timer_ports::Elapsed;
 
-use crate::asked::{Refusal, Request, Tailed, Written};
+use crate::asked::{Refusal, Request, Written};
 use crate::statement::Statement;
 
 pub trait State: Request + Sized {
@@ -17,45 +17,27 @@ pub trait State: Request + Sized {
 pub trait Driven: Sized {
     type Ended;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<Self::Ended>;
+    fn driven(self, answers: &impl Answerer) -> Self::Ended;
 }
 
 pub trait Answerer: fmt::Debug {
-    fn ran(&self, calls: Vec<Call>, now: &mut Wall) -> Result<Vec<Result<Ran, Refusal>>, Exhausted>;
+    fn ran(&self, calls: &[Call]) -> Vec<Result<Ran, Refusal>>;
 
-    fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted>;
+    fn read(&self, file: &Location) -> Result<Bytes, Refusal>;
 
-    fn read_from(&self, file: &Location, from: Size) -> Result<Result<Bytes, Refusal>, Exhausted>;
+    fn read_from(&self, file: &Location, from: Size) -> Result<Bytes, Refusal>;
 
-    fn tailed(&self, file: &Location, length: Size, bound: Timeout) -> Result<Result<Tailed, Refusal>, Exhausted>;
+    fn idled(&self, file: &Location) -> Result<Elapsed, Refusal>;
 
-    fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted>;
+    fn listed(&self, directory: &Location) -> Result<Vec<Location>, Refusal>;
 
-    fn made(&self, directory: &Location) -> Result<Result<Written, Refusal>, Exhausted>;
+    fn made(&self, directory: &Location) -> Result<Written, Refusal>;
 
-    fn wrote(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
+    fn wrote(&self, file: &Location, text: &Text) -> Result<Written, Refusal>;
 
-    fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted>;
+    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, Refusal>;
 
-    fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted>;
-
-    fn committed(&self, statements: &[Statement]) -> Result<Result<store_ports::Written, Refusal>, Exhausted>;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("no answer is recorded for the call it made next")]
-pub struct Exhausted;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Played<O> {
-    Out(O),
-    Short(Exhausted),
-}
-
-#[derive(Debug)]
-pub struct Tape<'answers, A> {
-    now: Wall,
-    answers: &'answers A,
+    fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal>;
 }
 
 #[derive(Debug)]
@@ -70,30 +52,20 @@ pub enum Step<S: Driven<Ended = O>, O> {
 impl<S: Driven<Ended = O>, O> Driven for Step<S, O> {
     type Ended = O;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<O> {
+    fn driven(self, answers: &impl Answerer) -> O {
         match self {
-            Step::Next(next) => Driven::driven(next, tape),
-            Step::Ended(next) => Driven::driven(next, tape),
+            Step::Next(next) => next.driven(answers),
+            Step::Ended(ended) => ended.driven(answers),
         }
-    }
-}
-
-impl<'answers, A: Answerer> Tape<'answers, A> {
-    #[must_use]
-    pub fn new(start: Wall, answers: &'answers A) -> Tape<'answers, A> {
-        Tape { now: start, answers }
     }
 }
 
 impl<S: State> Driven for S {
     type Ended = <S::Next as Driven>::Ended;
 
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<Self::Ended> {
-        let Tape { mut now, answers } = tape;
-        match self.answer(answers, &mut now) {
-            Ok(answer) => self.next(answer).driven(Tape { now, answers }),
-            Err(exhausted) => Played::Short(exhausted),
-        }
+    fn driven(self, answers: &impl Answerer) -> Self::Ended {
+        let answer = self.answer(answers);
+        self.next(answer).driven(answers)
     }
 }
 
@@ -104,27 +76,10 @@ impl<O> Ended<O> {
     }
 }
 
-#[derive(Debug)]
-pub struct Boxed<D>(Box<D>);
-
-impl<D> Boxed<D> {
-    pub fn new(driven: D) -> Boxed<D> {
-        Boxed(Box::new(driven))
-    }
-}
-
-impl<D: Driven> Driven for Boxed<D> {
-    type Ended = D::Ended;
-
-    fn driven<A: Answerer>(self, tape: Tape<'_, A>) -> Played<D::Ended> {
-        (*self.0).driven(tape)
-    }
-}
-
 impl<O> Driven for Ended<O> {
     type Ended = O;
 
-    fn driven<A: Answerer>(self, _tape: Tape<'_, A>) -> Played<O> {
-        Played::Out(self.0)
+    fn driven(self, _: &impl Answerer) -> O {
+        self.0
     }
 }

@@ -6,7 +6,7 @@ use file_ports::{Bytes, Location, Size, Text};
 use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Fanned, Fetch, Played, Read, State, Step, Tape};
+use machine::{Answerer, Driven, Ended, Fanned, Fetch, Read, State, Step};
 use machine_derive::Asking;
 use pipeline::{Count, Measure};
 use toml_ports::Toml;
@@ -108,16 +108,10 @@ impl Recall {
                                    preference or instruction it should follow, or the next step the owner set?\nList \
                                    the uuids of the excerpts that bear on it.";
 
-    #[must_use]
-    pub fn answered<A: Answerer>(
-        self,
-        places: &Places,
-        record: Location,
-        tape: Tape<'_, A>,
-    ) -> Played<Result<Shown, Failure>> {
+    pub fn answered(self, places: &Places, record: Location, answers: &impl Answerer) -> Result<Shown, Failure> {
         match self {
-            Recall::Checked => Checking { record: Read::new(record) }.driven(tape),
-            Recall::Measured => Recall::measured(places).driven(tape),
+            Recall::Checked => Checking { record: Read::new(record) }.driven(answers),
+            Recall::Measured => Recall::measured(places).driven(answers),
         }
     }
 

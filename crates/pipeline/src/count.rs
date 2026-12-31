@@ -12,20 +12,9 @@ use crate::Measure;
 pub struct Count(usize);
 
 impl Count {
-    pub const ONE: Count = Count(1);
-
     #[must_use]
     pub fn of(things: impl IntoIterator) -> Count {
         Count(things.into_iter().count())
-    }
-
-    #[must_use]
-    pub fn over(self, shares: Count) -> Count {
-        Count(self.0.div_ceil(shares.0.max(1)))
-    }
-
-    pub fn below(self) -> impl Iterator<Item = Count> {
-        (0..self.0).map(Count)
     }
 }
 

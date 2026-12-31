@@ -1,9 +1,8 @@
-use port_derive::Op;
 use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 
 use crate::{Read, ReadTo};
 
-#[derive(Debug, Op)]
+#[derive(Debug)]
 pub struct SessionRecords {
     read: Read,
     to: ReadTo,
