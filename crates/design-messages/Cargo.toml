@@ -15,20 +15,11 @@ grammar = { path = "../grammar" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 logos.workspace = true
-newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
-pipeline = { path = "../pipeline" }
-port-core = { path = "../port-core" }
-port-derive = { path = "../port-derive" }
 serde.workspace = true
 store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }
-strum.workspace = true
 thiserror.workspace = true
-transcript-ports = { path = "../transcript-ports" }
-
-[dev-dependencies]
-file-ports = { path = "../file-ports" }
 
 [lints]
 workspace = true

@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use test_failure::{Drawn, Failed, Passed};
 
-use design_messages::{Overran, Overruns, Reach, SessionRecords, StreamSchema};
+use design_messages::StreamSchema;
 use digest_ports::Digested;
 use file_ports::{Bytes, Disk, Filed, Files, Kind, Location, Naming, Renaming, Size};
 use gh_ports::PullNumber;
@@ -22,7 +22,9 @@ use store_ports::{
 };
 use tempfile::TempDir;
 use timer_ports::Wall;
-use transcript_ports::{Authorship, Body, Instant, ReadTo, SessionCursors, SessionId, TaskId, Trigger, Uuid};
+use transcript_ports::{
+    Authorship, Body, Instant, Reach, ReadTo, SessionCursors, SessionId, SessionRecords, Trigger, Uuid,
+};
 
 ignored! {
     enum Ignored {
@@ -278,9 +280,8 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
         Drawn::<Body>::any(),
         Drawn::<u32>::any(),
         Drawn::<Body>::any().maybe(),
-        Drawn::<TaskId>::any(),
     ));
-    let read = Passed::always(&held, |(uuid, session, instant, body, position, optional, task)| {
+    let read = Passed::always(&held, |(uuid, session, instant, body, position, optional)| {
         Passed::all([
             Stored::kept(Some(uuid)),
             Stored::kept(Some(session)),
@@ -288,7 +289,6 @@ fn every_column_reads_back_and_refuses_what_it_cannot_hold() -> Result<ExitCode,
             Stored::kept(Some(body)),
             Stored::kept(Some(Size::new(u64::from(position)))),
             Stored::kept(optional),
-            Stored::kept(Some(task)),
         ])
     });
     let unfit = Drawn::of((Drawn::of("[a-z]{0,3}[A-Z ]{1,3}"), i64::MIN..0));
@@ -379,9 +379,6 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
 fn a_committed_batch_lands_in_the_store_and_a_query_reads_it_back() -> Result<ExitCode, Failed> {
     let run = Run::root();
     let store = run.port(SqliteOpener::new(Disk).in_memory::<StreamSchema>());
-    let task = "worker".parse::<Body>()?;
-    let overran: Overran = [task.clone()].into_iter().collect();
-    let written = store.ask(Write::new(Commit::of(overran))).map_err(Refusal::said);
-    let read = store.ask(store_ports::Read::new(Overruns))?;
-    Passed::equal(&(written, read), &(Ok(Written::new(Count::ONE)), vec![task]))
+    let written = store.ask(Write::new(Commit::of(Resumed))).map_err(Refusal::said);
+    Passed::equal(&(written, Place::position(&store)?), &(Ok(Written::new(Count::ONE)), Place::at(7)))
 }

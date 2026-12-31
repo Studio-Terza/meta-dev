@@ -1,40 +1,40 @@
 use super::harnessed::Harnessed;
-use super::said::{Block, Hears};
 use super::stamp::Stamp;
 use crate::step::Trigger;
-use crate::{Authorship, Body, Line, Skipped, Unrecognised};
+use crate::{Authorship, Body, Line};
 
 #[derive(serde::Deserialize, Clone, Copy, Debug)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Source {
     Human,
     TaskNotification,
-    Unclassified,
     Coordinator,
     Peer,
     AutoContinuation,
-}
-
-#[derive(Debug)]
-pub struct Listener {
-    stamp: Stamp,
-    origin: Option<Block<Source>>,
+    #[serde(other)]
+    Unclassified,
 }
 
 impl Source {
-    fn spoke(self, stamp: Stamp, text: Body) -> Line {
-        match self {
-            Source::Human => stamp.said(Authorship::Owner, text),
-            Source::TaskNotification => text.noticed().map_or_else(|| Line::Skipped(Skipped::from(stamp)), Line::Ended),
-            Source::Unclassified | Source::Coordinator | Source::Peer | Source::AutoContinuation => {
-                Line::Skipped(Skipped::from(stamp))
-            }
+    pub fn heard(origin: Option<Source>, stamp: Stamp, text: Body) -> Option<Line> {
+        match (origin, text.read::<Harnessed>()) {
+            (Some(Source::Human), _) => stamp.said(Authorship::Owner, text),
+            (None, Some(Harnessed::HookFeedback)) => stamp.fed(text),
+            (None, Some(Harnessed::PeerMessage | Harnessed::Continuation) | None)
+            | (
+                Some(
+                    Source::TaskNotification
+                    | Source::Coordinator
+                    | Source::Peer
+                    | Source::AutoContinuation
+                    | Source::Unclassified,
+                ),
+                _,
+            ) => None,
         }
     }
-}
 
-impl Source {
-    fn trigger(self) -> Trigger {
+    pub fn trigger(self) -> Trigger {
         match self {
             Source::Human => Trigger::Owner,
             Source::TaskNotification => Trigger::Notification,
@@ -42,57 +42,5 @@ impl Source {
             Source::AutoContinuation => Trigger::Continued,
             Source::Unclassified => Trigger::Unclassified,
         }
-    }
-}
-
-impl Block<Source> {
-    pub fn trigger(&self) -> Trigger {
-        match self {
-            Block::Known(source) => source.trigger(),
-            Block::Unknown(_) => Trigger::Unclassified,
-        }
-    }
-
-    fn spoke(self, stamp: Stamp, text: Body) -> Line {
-        match self {
-            Block::Known(source) => source.spoke(stamp, text),
-            Block::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
-        }
-    }
-
-    fn silent(self, stamp: Stamp) -> Line {
-        match self {
-            Block::Known(_) => Line::Skipped(Skipped::from(stamp)),
-            Block::Unknown(unrecognised) => stamp.unrecognised(unrecognised),
-        }
-    }
-}
-
-impl Listener {
-    pub fn new(stamp: Stamp, origin: Option<Block<Source>>) -> Listener {
-        Listener { stamp, origin }
-    }
-}
-
-impl Hears for Listener {
-    fn text(self, text: Body) -> Line {
-        match (self.origin, text.read::<Harnessed>()) {
-            (Some(origin), _) => origin.spoke(self.stamp, text),
-            (None, Some(Harnessed::HookFeedback)) => self.stamp.fed(text),
-            (None, Some(Harnessed::PeerMessage | Harnessed::Continuation) | None) => {
-                Line::Skipped(Skipped::from(self.stamp))
-            }
-        }
-    }
-
-    fn silence(self) -> Line {
-        match self.origin {
-            Some(origin) => origin.silent(self.stamp),
-            None => Line::Skipped(Skipped::from(self.stamp)),
-        }
-    }
-
-    fn unrecognised(self, unrecognised: Unrecognised) -> Line {
-        self.stamp.unrecognised(unrecognised)
     }
 }

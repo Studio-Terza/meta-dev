@@ -186,19 +186,6 @@ impl Spec {
         let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
         cited.filter(|entry| entry.status == Status::Done).map(|_done| self)
     }
-
-    pub fn ready(&self, detail: &Detail) -> Option<Lane> {
-        let settled = |before: &DetailNumber| {
-            self.details.iter().any(|entry| entry.id == *before && entry.status != Status::Open)
-        };
-        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
-        cited.filter(|entry| entry.status == Status::Open && entry.after.iter().all(settled)).map(Entry::lane)
-    }
-
-    pub fn title(&self, detail: &Detail) -> Option<Shown> {
-        let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
-        cited.map(|entry| entry.title.clone())
-    }
 }
 
 impl TryFrom<Spelled> for Entry {
@@ -225,19 +212,6 @@ impl Entry {
             Kind::Feature(Feature { tier: Tier::Core, .. }) => Lane::Core,
             Kind::Feature(Feature { tier: Tier::Secondary, .. }) => Lane::Secondary,
             Kind::Thesis(_) => Lane::Thesis,
-        }
-    }
-}
-
-impl Lane {
-    #[must_use]
-    pub fn turn(last: Option<Lane>, ready: &[Lane]) -> Option<Lane> {
-        let core = ready.contains(&Lane::Core);
-        let thesis = ready.contains(&Lane::Thesis);
-        match (last, core, thesis) {
-            (Some(Lane::Core), _, true) | (_, false, true) => Some(Lane::Thesis),
-            (_, true, _) => Some(Lane::Core),
-            (_, false, false) => ready.contains(&Lane::Secondary).then_some(Lane::Secondary),
         }
     }
 }

@@ -3,7 +3,7 @@ use std::string::FromUtf8Error;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Ran};
-use file_ports::{Bytes, Kind, Location, Root, Size, Text};
+use file_ports::{Bytes, Location, Root, Size, Text};
 use timer_ports::{Due, Elapsed, Pause, Timeout, Wall};
 
 use crate::state::{Answerer, Exhausted};
@@ -36,8 +36,6 @@ pub enum Refusal {
     Unrecorded,
     #[error("it does not exist")]
     Missing,
-    #[error("another holder has the lock")]
-    Taken,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +45,9 @@ pub struct Say(Shown);
 pub struct Fanned<R>(Vec<R>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Both<First, Second>(First, Option<Second>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,9 +55,6 @@ pub struct ReadFrom(Location, Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tail(Location, Size, Timeout);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Stat(Location);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct List(Root);
@@ -69,12 +67,6 @@ pub struct Write(Location, Text);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Append(Location, Text);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Lock(Location);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Unlock(Location);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Written;
@@ -137,6 +129,17 @@ impl<R> Fanned<R> {
     }
 }
 
+impl<First, Second> Both<First, Second> {
+    #[must_use]
+    pub fn new(first: First, second: Option<Second>) -> Both<First, Second> {
+        Both(first, second)
+    }
+
+    pub fn heard<Next>(self, hear: impl FnOnce(First, Option<Second>) -> Next) -> Next {
+        hear(self.0, self.1)
+    }
+}
+
 impl Read {
     #[must_use]
     pub fn new(file: Location) -> Read {
@@ -155,13 +158,6 @@ impl Tail {
     #[must_use]
     pub fn new(file: Location, length: Size, bound: Timeout) -> Tail {
         Tail(file, length, bound)
-    }
-}
-
-impl Stat {
-    #[must_use]
-    pub fn new(file: Location) -> Stat {
-        Stat(file)
     }
 }
 
@@ -205,25 +201,6 @@ impl fmt::Display for Append {
     }
 }
 
-impl Lock {
-    #[must_use]
-    pub fn new(file: Location) -> Lock {
-        Lock(file)
-    }
-
-    #[must_use]
-    pub fn unlock(&self) -> Unlock {
-        Unlock(self.0.clone())
-    }
-}
-
-impl Unlock {
-    #[must_use]
-    pub fn new(file: Location) -> Unlock {
-        Unlock(file)
-    }
-}
-
 impl Refusal {
     #[must_use]
     pub fn said(reason: impl fmt::Display) -> Refusal {
@@ -236,15 +213,6 @@ impl From<file_ports::FileFailure> for Refusal {
         match failure {
             file_ports::FileFailure::Missing(_) => Refusal::Missing,
             file_ports::FileFailure::Failed(source) => Refusal::said(source),
-        }
-    }
-}
-
-impl From<file_ports::LockFailure> for Refusal {
-    fn from(failure: file_ports::LockFailure) -> Refusal {
-        match failure {
-            file_ports::LockFailure::Taken => Refusal::Taken,
-            file_ports::LockFailure::Failed(failed) => Refusal::from(failed),
         }
     }
 }
@@ -293,6 +261,20 @@ impl<C: Called> Request for Fanned<C> {
     }
 }
 
+impl<First: Called, Second: Called> Request for Both<First, Second> {
+    type Answer = Both<First::Answer, Second::Answer>;
+
+    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Self::Answer, Exhausted> {
+        let Both(first, second) = self;
+        let began = *now;
+        let calls = [first.call()].into_iter().chain(second.as_ref().map(Called::call));
+        let mut ran = answers.ran(calls.collect(), now)?;
+        let other = ran.split_off(ran.len().min(1)).into_iter().next();
+        let heard = First::read(ran.into_iter().next().unwrap_or(Err(Refusal::Unrecorded)), began, *now);
+        Ok(Both(heard, other.map(|one| Second::read(one, began, *now))))
+    }
+}
+
 impl<R: Request> Request for Vec<R> {
     type Answer = Vec<R::Answer>;
 
@@ -334,14 +316,6 @@ impl Request for Tail {
     }
 }
 
-impl Request for Stat {
-    type Answer = Kind;
-
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Kind, Exhausted> {
-        answers.kind(&self.0)
-    }
-}
-
 impl Request for List {
     type Answer = Result<Vec<Location>, Refusal>;
 
@@ -371,22 +345,6 @@ impl Request for Append {
 
     fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
         answers.appended(&self.0, &self.1)
-    }
-}
-
-impl Request for Lock {
-    type Answer = Result<Written, Refusal>;
-
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        answers.locked(&self.0)
-    }
-}
-
-impl Request for Unlock {
-    type Answer = Result<Written, Refusal>;
-
-    fn answer<A: Answerer>(&self, answers: &A, _: &mut Wall) -> Result<Self::Answer, Exhausted> {
-        answers.unlocked(&self.0)
     }
 }
 

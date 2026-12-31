@@ -1,48 +1,22 @@
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 
 use dispatch_ports::{Printed, Ran};
 use file_ports::{Location, Text};
-use json_derive::Ours;
 use json_ports::{Format, Json};
-use machine::{
-    Answered, Called, Driven, Ended, Enters, Exhausted, Keyed, Played, Read, Recordings, Refusal, State, Tape,
-};
-use machine_derive::{Asking, Keyed, Next, Request};
+use machine::{Answered, Called, Driven, Ended, Exhausted, Played, Read, Recordings, Refusal, State, Tape};
+use machine_derive::{Asking, Next, Request};
 use newtype::Newtype;
-use newtype_derive::{Deserialize, Display, Newtype, Serialize};
+use newtype_derive::{Display, Newtype};
 use timer_ports::Wall;
 
-#[derive(Newtype, Display, Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Newtype, Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Named(String);
-
-#[derive(Newtype, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Turns(u8);
 
 #[derive(Request, Clone, Debug, PartialEq, Eq)]
 #[request(program = "echo", words("said", said), timeout = 30, answer = ran)]
 struct Echoed {
     said: Named,
     directory: Location,
-}
-
-#[derive(Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-struct Opened {
-    turns: Turns,
-}
-
-#[derive(Ours, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-struct Shut {
-    turns: Turns,
-}
-
-#[derive(Keyed, Ours, Clone, Debug, Default, PartialEq, Eq)]
-#[keyed(list = "held")]
-struct Opening {
-    #[keyed(tag = "opened")]
-    opened: BTreeMap<Named, Opened>,
-    #[keyed(tag = "shut")]
-    shut: BTreeMap<Named, Shut>,
 }
 
 #[derive(Asking, Debug)]
@@ -74,18 +48,6 @@ struct Paired {
 
 #[derive(Debug)]
 struct Said;
-
-impl Enters<Opening> for Opened {
-    fn entered(self, opening: Opening) -> Opening {
-        opening.placed(Named::new(String::from("a worker")), self)
-    }
-}
-
-impl Enters<Opening> for Shut {
-    fn entered(self, opening: Opening) -> Opening {
-        opening.placed(Named::new(String::from("a worker")), self)
-    }
-}
 
 impl State for Reading {
     type Next = Stepped;
@@ -168,22 +130,4 @@ fn a_state_that_asks_two_things_at_once_hears_each_answer_under_the_name_it_aske
     let alone = Said::played(paired(None), &single);
     assert_eq!(both, Some(Played::Out(vec![Ok(one.clone()), Ok(two)])));
     assert_eq!(alone, Some(Played::Out(vec![Ok(one)])));
-}
-
-#[test]
-fn a_derived_keyed_collection_holds_each_state_under_its_key() {
-    let key = Named::new(String::from("a worker"));
-    let placed = Opening::default().placed(key.clone(), Opened { turns: Turns::new(2) });
-    let opened = Opening { opened: BTreeMap::from([(key, Opened { turns: Turns::new(2) })]), ..Opening::default() };
-    assert_eq!(placed, opened);
-}
-
-#[test]
-fn a_derived_keyed_collection_reads_back_from_the_list_it_writes() {
-    let key = Named::new(String::from("a worker"));
-    let opening = Opening::default().placed(key, Shut { turns: Turns::new(4) });
-    let written = Json::Compact.written(&opening).map(|text| text.to_string()).map_err(|refused| refused.to_string());
-    let read = written.as_deref().map(|text| Json::read::<Opening>(text).map_err(|unread| unread.to_string()));
-    assert_eq!(written.as_deref(), Ok(r#"{"held":[{"shut":{"turns":4}}]}"#));
-    assert_eq!(read, Ok(Ok(opening)));
 }

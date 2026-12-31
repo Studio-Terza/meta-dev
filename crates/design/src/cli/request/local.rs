@@ -9,7 +9,6 @@ use machine::{Answerer, Exhausted, Read, Refusal, Request};
 use timer_ports::Wall;
 use toml_ports::Toml;
 
-use super::command::Seizing;
 use super::ignored::Ignored;
 use super::typed::Typed;
 
@@ -76,10 +75,6 @@ impl Local {
             let spec = beside && file.name(Naming::Extension) == Some(Location::from(Local::SPEC));
             spec.then_some(Typed::Spec)
         }
-    }
-
-    pub fn seizing(&self) -> Option<Seizing> {
-        self.queue().map(Seizing::new)
     }
 
     pub fn reads(&self, specs: &BTreeSet<Location>) -> Vec<Read> {

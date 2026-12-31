@@ -2,7 +2,6 @@ use crate::HookEvent;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    Ingested,
     Ledgered,
     Settings,
     Hooked(HookEvent),
@@ -12,6 +11,4 @@ pub enum Outcome {
     Spawned,
     Cleared,
     Recalled,
-    Planted,
-    Remembered,
 }

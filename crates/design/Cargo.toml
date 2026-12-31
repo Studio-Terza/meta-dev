@@ -18,7 +18,6 @@ command = { path = "../command" }
 console-ports = { path = "../console-ports" }
 design-messages = { path = "../design-messages" }
 design-ports = { path = "../design-ports" }
-digest-ports = { path = "../digest-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 gh-ports = { path = "../gh-ports" }
 id-ports = { path = "../id-ports" }
@@ -36,6 +35,7 @@ pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
 proptest.workspace = true
+remember = { path = "../remember" }
 serde.workspace = true
 store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }

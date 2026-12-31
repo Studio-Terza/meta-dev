@@ -3,10 +3,8 @@ use std::str::FromStr;
 use file_ports::Location;
 use json_derive::Foreign;
 use json_ports::Format;
-use machine::Refusal;
 use toml_ports::{Toml, TomlFailure};
 
-use super::harness::{Aging, Outputs};
 use super::ledger::{Budget, Ledger, Spent};
 use super::wait::{Watcher, Watching};
 use crate::cli::request::Spec;
@@ -15,7 +13,6 @@ use crate::cli::request::Spec;
 #[serde(deny_unknown_fields)]
 pub struct Config {
     watch: Watching,
-    tasks: Aging,
     ledger: Budget,
 }
 
@@ -32,10 +29,6 @@ impl Config {
 
     pub fn watcher(&self, log: Option<Location>) -> Watcher {
         self.watch.over(log)
-    }
-
-    pub fn outputs(&self, listed: Vec<Result<Vec<Location>, Refusal>>) -> Outputs {
-        self.tasks.over(listed)
     }
 
     pub fn ledger(&self, spent: &Spent, specs: &[Spec]) -> Ledger {

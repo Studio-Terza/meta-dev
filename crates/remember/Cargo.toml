@@ -1,0 +1,46 @@
+[package]
+name = "remember"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.feature]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+claude-ports = { path = "../claude-ports" }
+console-ports = { path = "../console-ports" }
+digest-ports = { path = "../digest-ports" }
+dispatch-ports = { path = "../dispatch-ports" }
+file-ports = { path = "../file-ports" }
+grammar = { path = "../grammar" }
+invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+logos.workspace = true
+machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+pipeline = { path = "../pipeline" }
+port-core = { path = "../port-core" }
+port-derive = { path = "../port-derive" }
+serde.workspace = true
+store-derive = { path = "../store-derive" }
+store-ports = { path = "../store-ports" }
+strum.workspace = true
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+toml-ports = { path = "../toml-ports" }
+transcript-ports = { path = "../transcript-ports" }
+
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

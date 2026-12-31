@@ -1,34 +1,22 @@
 use std::collections::BTreeMap;
-use std::iter;
 
 use console_ports::Shown;
-use design_messages::{LastSaid, Overran, Overruns, OwnerHistory, Said};
 use design_ports::{Agent, AgentLoad, AgentUnload, Unlisted};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
-use gh_ports::PullList;
 use id_ports::UserId;
 use invariants::Ignoring;
 use json_derive::Ours;
-use json_ports::{Fields, Json, Switch};
-use machine::{Boxed, Commit, Edge, Ended, Fetch, List, Make, Read, Refusal, Stat, State, Tail, Write, Written};
+use json_ports::{Fields, Json};
+use machine::{Edge, Ended, Make, Read, Refusal, State, Write, Written};
 use machine_derive::{Asking, Next};
 use newtype::Enumerated;
 use timer_ports::{Seconds, Timeout};
-use transcript_ports::{Body, EndedTasks, SessionId};
 
 use super::super::Ground;
-use super::super::emit::{Emitted, Locked, Rewriting, Seized, Seizing};
-use super::super::harness::{Halt, Outputs, Stopped, Tasks};
-use super::super::ingest::{Ingest, Listing, Tally};
-use super::answers::Answers;
-use super::plot::Plot;
-use super::reply::Reply;
-use super::tree::{Inquiry, Looked, Tree};
 use crate::cli::failure::Failure;
 use crate::cli::request::ignored::Ignored;
-use crate::cli::request::persistence::Persistence;
-use crate::cli::request::{Detail, Kept, Listed, Local, Locals, MessageRef, Named, Queue, Scheduled, Spec};
+use crate::cli::request::{Kept, Local, Locals};
 use crate::cli::uttered::Uttered;
 use crate::{HookEvent, Outcome};
 
@@ -70,78 +58,6 @@ enum Handling {
     Command,
 }
 
-#[derive(json_derive::Foreign, Debug, serde::Deserialize)]
-pub struct Stopping {
-    #[serde(rename = "stop_hook_active")]
-    continuation: Continuation,
-    #[serde(rename = "last_assistant_message", default)]
-    said: Option<Body>,
-    #[serde(rename = "session_id", default)]
-    session: Option<SessionId>,
-}
-
-#[derive(Debug)]
-pub struct Opening<'ground> {
-    stopping: Stopping,
-    ground: &'ground Ground,
-}
-
-#[derive(Next, Debug)]
-pub enum Ingested<'ground> {
-    Gathering(Gathering<'ground>),
-    Ended(Ended<Result<Reply, Failure>>),
-}
-
-#[derive(Next, Debug)]
-pub enum Gathered<'ground> {
-    Tailing(Boxed<Tailing<'ground>>),
-    Ended(Ended<Result<Reply, Failure>>),
-}
-
-#[derive(Debug)]
-struct Stop<'ground> {
-    ground: &'ground Ground,
-    local: Local,
-    owners: Vec<Said>,
-    said: Option<Body>,
-    fresh: Overran,
-    lines: Vec<Shown>,
-}
-
-#[derive(Debug)]
-pub struct Measuring<'ground> {
-    stop: Stop<'ground>,
-    halt: Halt,
-}
-
-#[derive(Next, Debug)]
-pub enum Measured<'ground> {
-    Ended(Ended<Result<Reply, Failure>>),
-    Locking(Locking<'ground>),
-    Draining(Draining<'ground>),
-    Settling(Settling<'ground>),
-    Rewriting(Rewriting<Finishing>),
-}
-
-#[derive(Debug)]
-pub struct Finishing {
-    lines: Vec<Shown>,
-}
-
-#[derive(Debug)]
-struct Queued<'shown> {
-    queue: &'shown Queue,
-    landed: &'shown [Listed],
-    naming: &'shown Naming<'shown>,
-    next: Option<Scheduled>,
-}
-
-#[derive(Debug)]
-struct Naming<'shown> {
-    specs: Vec<Spec>,
-    owners: &'shown [Said],
-}
-
 #[derive(Next, Debug)]
 pub enum Identified<'ground> {
     Identifying(Identifying<'ground>),
@@ -171,13 +87,6 @@ pub struct Loading {
     retired: AgentUnload,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Continuing;
-
-#[derive(serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "Switch")]
-struct Continuation(Option<Continuing>);
-
 #[derive(Asking, Debug)]
 pub struct Saving {
     #[asks]
@@ -206,66 +115,6 @@ pub struct Identifying<'ground> {
     #[asks]
     user: UserId,
     ground: &'ground Ground,
-}
-
-#[derive(Asking, Debug)]
-pub struct Gathering<'ground> {
-    #[asks]
-    ended: Fetch<EndedTasks>,
-    #[asks]
-    last: Option<Fetch<LastSaid>>,
-    #[asks]
-    owners: Fetch<OwnerHistory>,
-    #[asks]
-    local: Locals,
-    #[asks]
-    folders: Vec<List>,
-    stopping: Stopping,
-    ground: &'ground Ground,
-}
-
-#[derive(Asking, Debug)]
-pub struct Tailing<'ground> {
-    #[asks]
-    tails: Vec<Tail>,
-    #[asks]
-    overruns: Fetch<Overruns>,
-    #[asks]
-    scratch: Make,
-    #[asks]
-    tree: Read,
-    plot: Plot,
-    outputs: Option<Outputs>,
-    stopped: Stopped,
-    stop: Stop<'ground>,
-}
-
-#[derive(Asking, Debug)]
-pub struct Locking<'ground> {
-    #[asks]
-    seizing: Seizing,
-    stop: Stop<'ground>,
-}
-
-#[derive(Asking, Debug)]
-pub struct Draining<'ground> {
-    #[asks]
-    listed: PullList<Listed>,
-    stop: Stop<'ground>,
-    held: Locked,
-    queue: Queue,
-}
-
-#[derive(Asking, Debug)]
-pub struct Settling<'ground> {
-    #[asks]
-    stats: Vec<Stat>,
-    #[asks]
-    specs: Vec<Read>,
-    stop: Stop<'ground>,
-    held: Locked,
-    queue: Queue,
-    landed: Vec<Listed>,
 }
 
 impl<'ground> Edge<&'ground Ground> for Installing {
@@ -395,220 +244,5 @@ impl<'ground> State for Identifying<'ground> {
             Ok(path) => Identified::Reading(Reading::new(ground, path)),
             Err(failure) => Identified::Ended(Ended::new(Err(failure))),
         }
-    }
-}
-
-impl<'ground> Edge<&'ground Ground> for Stopping {
-    type Next = Listing<Opening<'ground>>;
-
-    fn take(self, ground: &'ground Ground) -> Listing<Opening<'ground>> {
-        Ingest::new(Persistence::File, Opening { stopping: self, ground }).take(ground)
-    }
-}
-
-impl Stopping {
-    const STALLED: &'static str =
-        "Nothing is running: no background shell or agent will wake you, so the turn has stalled.";
-    const OVERRUN: &'static str =
-        "OVERRUN: these background tasks ran 20 minutes without finishing or writing output; check and stop them:";
-
-    fn decided(lines: &[Shown]) -> Reply {
-        let passed = Reply::Pass(Outcome::Hooked(HookEvent::Stop));
-        let joined = || lines.iter().map(Shown::to_string).collect::<Vec<String>>().join("\n");
-        lines.first().map_or(passed, |_first| Reply::Block { reason: Shown::said(joined()) })
-    }
-
-    fn lead(halt: Halt, fresh: &Overran) -> Option<Shown> {
-        match halt {
-            Halt::Overrun => Some(Shown::said(format_args!("{} {fresh}", Self::OVERRUN))),
-            Halt::Stalled => Some(Shown::said(Self::STALLED)),
-            Halt::Live => None,
-        }
-    }
-}
-
-impl<'ground> Edge<Result<Tally, Failure>> for Opening<'ground> {
-    type Next = Ingested<'ground>;
-
-    fn take(self, ingested: Result<Tally, Failure>) -> Ingested<'ground> {
-        let Opening { stopping, ground } = self;
-        match (ingested, stopping.continuation.0) {
-            (Err(failure), _continuing) => Ingested::Ended(Ended::new(Err(failure))),
-            (Ok(_tally), Some(Continuing)) => {
-                Ingested::Ended(Ended::new(Ok(Reply::Pass(Outcome::Hooked(HookEvent::Stop)))))
-            }
-            (Ok(_tally), None) => {
-                let last = stopping
-                    .said
-                    .is_none()
-                    .then(|| stopping.session.clone().map(|session| Fetch::new(LastSaid::from(session))))
-                    .flatten();
-                let folders = stopping.session.as_ref().map_or_default(|session| ground.folders(session));
-                let ended = Fetch::new(EndedTasks);
-                let (owners, local) = (Fetch::new(OwnerHistory), ground.locals());
-                Ingested::Gathering(Gathering { ended, last, owners, local, folders, stopping, ground })
-            }
-        }
-    }
-}
-
-impl<'ground> State for Gathering<'ground> {
-    type Next = Gathered<'ground>;
-
-    fn next(
-        self,
-        GatheringAsks { ended: finished, last: stored, owners: history, local, folders: listed }: Self::Answer,
-    ) -> Gathered<'ground> {
-        let Gathering { stopping, ground, .. } = self;
-        match finished.map_err(Failure::Refused) {
-            Ok(ended) => {
-                let outputs = stopping.session.as_ref().map(|_session| ground.outputs(listed));
-                let last = stored.and_then(|read| read.ignoring(Ignored::Unanswered)).flatten();
-                let owners = history.ignoring(Ignored::Unanswered).unwrap_or_default();
-                let said = stopping.said.or(last);
-                let stop = Stop { ground, local, owners, said, fresh: Overran::default(), lines: Vec::new() };
-                let plot = Plot::live(ground);
-                Gathered::Tailing(Boxed::new(Tailing {
-                    tails: outputs.as_ref().map_or_default(Outputs::tails),
-                    overruns: Fetch::new(Overruns),
-                    scratch: plot.make(),
-                    tree: plot.read(),
-                    plot,
-                    outputs,
-                    stopped: Stopped::from(ended),
-                    stop,
-                }))
-            }
-            Err(failure) => Gathered::Ended(Ended::new(Err(failure))),
-        }
-    }
-}
-
-impl<'ground> State for Tailing<'ground> {
-    type Next = Looked<Measuring<'ground>>;
-
-    fn next(self, TailingAsks { tails, overruns: overran, scratch: made, tree: planted }: Self::Answer) -> Self::Next {
-        let Tailing { plot, outputs, stopped, stop, .. } = self;
-        let reported = overran.ignoring(Ignored::Unanswered).unwrap_or_default();
-        let tasks = outputs.map(|listed| listed.tasks(tails).unstopped(&stopped).unreported(&reported));
-        let halt = tasks.as_ref().map_or(Halt::Live, Halt::from);
-        let fresh = tasks.map_or_default(Tasks::overran);
-        let inquiry = stop.said.as_ref().map(|said| Inquiry::new(said, stop.owners.clone(), plot));
-        let measuring = Measuring { stop: Stop { fresh, ..stop }, halt };
-        match (made, inquiry) {
-            (Err(refused), _asked) => Looked::Found(Measured::Ended(Ended::new(Err(Failure::Refused(refused))))),
-            (Ok(_made), Some(asked)) => asked.looked(Tree::read(planted), measuring),
-            (Ok(_made), None) => Looked::Found(measuring.take(Answers::none())),
-        }
-    }
-}
-
-impl<'ground> Edge<Answers> for Measuring<'ground> {
-    type Next = Measured<'ground>;
-
-    fn take(self, answers: Answers) -> Measured<'ground> {
-        let Measuring { stop: Stop { ground, local, owners, said, fresh, .. }, halt } = self;
-        let lines = Stopping::lead(halt, &fresh).into_iter().chain(answers.shown()).collect();
-        let queued = local.seizing().filter(|_queued| halt == Halt::Stalled);
-        let stop = Stop { ground, local, owners, said, fresh, lines };
-        match queued {
-            Some(seizing) => Measured::Locking(Locking { seizing, stop }),
-            None => Measured::Rewriting(stop.finished(None, Emitted::default())),
-        }
-    }
-}
-
-impl<'ground> State for Locking<'ground> {
-    type Next = Measured<'ground>;
-
-    fn next(self, seized: Self::Answer) -> Measured<'ground> {
-        let stop = self.stop;
-        match (seized, stop.local.origin()) {
-            (Seized::Read(held, queue), Some(origin)) if queue.open().is_some() => {
-                Measured::Draining(Draining { listed: origin.listed(), stop, held, queue })
-            }
-            (Seized::Read(held, queue), None) => Measured::Settling(stop.settling(held, queue, Vec::new())),
-            (Seized::Unread(held, unread), _) => {
-                Measured::Rewriting(stop.finished(Some(Shown::said(unread)), held.released()))
-            }
-            (Seized::Read(held, _queue), Some(_origin)) => Measured::Rewriting(stop.finished(None, held.released())),
-        }
-    }
-}
-
-impl<'ground> Stop<'ground> {
-    fn settling(self, held: Locked, queue: Queue, landed: Vec<Listed>) -> Settling<'ground> {
-        let stats = self.ground.stats(&queue);
-        let specs = queue.reads(&self.local);
-        Settling { stats, specs, stop: self, held, queue, landed }
-    }
-
-    fn finished(self, shown: Option<Shown>, emitted: Emitted) -> Rewriting<Finishing> {
-        let commits = vec![Commit::of(self.fresh)];
-        emitted.committed(commits).take(Finishing { lines: self.lines.into_iter().chain(shown).collect() })
-    }
-}
-
-impl<'ground> State for Draining<'ground> {
-    type Next = Settling<'ground>;
-
-    fn next(self, listed: Self::Answer) -> Settling<'ground> {
-        let Draining { stop, held, queue, .. } = self;
-        stop.settling(held, queue, listed.ignoring(Ignored::Undrained).unwrap_or_default())
-    }
-}
-
-impl State for Settling<'_> {
-    type Next = Rewriting<Finishing>;
-
-    fn next(self, SettlingAsks { stats: kinds, specs }: Self::Answer) -> Rewriting<Finishing> {
-        let Settling { stop, held, queue, landed, .. } = self;
-        let drained = queue.clone().drained(&landed, kinds);
-        let naming = Naming { specs: Spec::read(specs), owners: &stop.owners };
-        let next = drained.scheduled(&naming.specs, &landed);
-        let shown = drained.open().map(|open| Queued { queue: open, landed: &landed, naming: &naming, next }.shown());
-        stop.finished(shown, held.rewritten(&queue, &drained))
-    }
-}
-
-impl Edge<Result<Written, Failure>> for Finishing {
-    type Next = Ended<Result<Reply, Failure>>;
-
-    fn take(self, queued: Result<Written, Failure>) -> Ended<Result<Reply, Failure>> {
-        let _rewritten = queued.ignoring(Ignored::Unrewritten);
-        Ended::new(Ok(Stopping::decided(&self.lines)))
-    }
-}
-
-impl Named for Naming<'_> {
-    fn spec(&self, cited: &Detail) -> Option<Shown> {
-        self.specs.iter().find_map(|spec| spec.title(cited))
-    }
-
-    fn owner(&self, message: &MessageRef) -> Option<Shown> {
-        let said = self.owners.iter().find_map(|said| said.referred(message))?;
-        said.opening().map(Shown::said)
-    }
-}
-
-impl Queued<'_> {
-    const HEADER: &'static str = "Open items in the queue, then the scheduler's next detail, as JSON lines:";
-
-    fn shown(&self) -> Shown {
-        let open = self.queue.listed(self.landed, self.naming);
-        let items = open.iter().filter_map(|item| Json::Compact.written(item).ignoring(Ignored::Unencoded));
-        let next = self.next.iter().filter_map(|next| Json::Compact.written(next).ignoring(Ignored::Unencoded));
-        let headed = iter::once(format!("{}\n", Queued::HEADER));
-        let lines = headed.chain(items.chain(next).map(|line| format!("{line}\n")));
-        Shown::said(lines.collect::<Vec<String>>().concat())
-    }
-}
-
-impl From<Switch> for Continuation {
-    fn from(active: Switch) -> Continuation {
-        Continuation(match active {
-            Switch::On => Some(Continuing),
-            Switch::Off => None,
-        })
     }
 }

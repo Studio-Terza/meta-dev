@@ -1,11 +1,9 @@
 use std::fmt::Debug;
-use std::sync::Mutex;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, DispatchFailure, Fan, Ran};
-use file_ports::{Bytes, Files, Kind, Location, Locked, Size, Text};
-use invariants::{Ignoring, Unpoisoned};
-use pipeline::Measure;
+use file_ports::{Bytes, Files, Location, Size, Text};
+use invariants::Ignoring;
 use port_core::{Pass, Port, Serve};
 use store_ports::{Cause, Read, StoreFailure, Value, Write};
 use timer_ports::{Deadline, Due, Now, Pause, Timeout, Wall};
@@ -22,7 +20,6 @@ pub struct Crew<'ports, C, G, T, F, D> {
     console: &'ports Port<'ports, T>,
     files: &'ports F,
     store: &'ports Port<'ports, D>,
-    held: Mutex<Vec<Locked>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -36,7 +33,7 @@ impl<'ports, C, G, T, F: Files, D> Crew<'ports, C, G, T, F, D> {
         files: &'ports F,
         store: &'ports Port<'ports, D>,
     ) -> Crew<'ports, C, G, T, F, D> {
-        Crew { clock, shell, console, files, store, held: Mutex::default() }
+        Crew { clock, shell, console, files, store }
     }
 }
 
@@ -132,10 +129,6 @@ where
         Ok(read.map_err(Refusal::from))
     }
 
-    fn kind(&self, file: &Location) -> Result<Kind, Exhausted> {
-        Ok(self.files.kind(file))
-    }
-
     fn listed(&self, directory: &Location) -> Result<Result<Vec<Location>, Refusal>, Exhausted> {
         Ok(self.files.entries(directory).map_err(Refusal::from))
     }
@@ -150,22 +143,6 @@ where
 
     fn appended(&self, file: &Location, text: &Text) -> Result<Result<Written, Refusal>, Exhausted> {
         Ok(self.files.append(file, &Bytes::from(text)).map(|_filed| Written).map_err(Refusal::from))
-    }
-
-    fn locked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
-        let locked = self.files.lock(file).map_err(Refusal::from);
-        Ok(locked.map(|held| {
-            self.held.lock().unpoisoned().joining(vec![held]);
-            Written
-        }))
-    }
-
-    fn unlocked(&self, file: &Location) -> Result<Result<Written, Refusal>, Exhausted> {
-        let held = self.held.lock().unpoisoned().extract_if(.., |locked| *locked == *file).last();
-        Ok(match held.map(|locked| locked.unlock()) {
-            Some(unlocked) => unlocked.map(|_unlocked| Written).map_err(Refusal::said),
-            None => Err(Refusal::Unrecorded),
-        })
     }
 
     fn fetched(&self, statement: &Statement) -> Result<Result<Vec<Vec<Value>>, Refusal>, Exhausted> {

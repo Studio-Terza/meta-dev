@@ -3,13 +3,13 @@ use std::str::FromStr;
 use file_ports::Location;
 use grammar::shell::{Act, Directory, Unreadable};
 use grammar::{Grammar, Spelt, Whole};
+use invariants::Ignoring;
 use json_derive::Shaped;
-use json_ports::Text;
 use logos::Logos;
 use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
 use store_derive::Column;
 
-use crate::TaskId;
+use crate::Ignored;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Malformed {
@@ -61,8 +61,10 @@ impl From<&Body> for Location {
 impl Body {
     const SHORT: usize = 8;
 
-    pub fn joined(&self, after: &Body) -> Result<Body, Malformed> {
-        format!("{self} {after}").parse()
+    pub(crate) fn whole(pieces: impl Iterator<Item = Body>) -> Option<Body> {
+        let said: Vec<String> = pieces.map(|piece| piece.0).collect();
+        said.first()?;
+        said.join(" ").parse().ignoring(Ignored::Oversized)
     }
 
     #[must_use]
@@ -82,17 +84,6 @@ impl Body {
     #[must_use]
     pub fn read<Held: Grammar>(&self) -> Option<Held> {
         Held::spelled(&self.0)
-    }
-
-    #[must_use]
-    pub fn noticed(&self) -> Option<TaskId> {
-        TaskId::noticed(&self.0)
-    }
-
-    #[must_use]
-    pub fn opening(&self) -> Option<Text> {
-        let Ok(line) = Text::first(&self.0)?;
-        Some(line)
     }
 
     pub fn acts(&self) -> Result<Vec<Act>, Unreadable> {

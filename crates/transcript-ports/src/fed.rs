@@ -2,11 +2,10 @@ use std::fmt;
 
 use pipeline::{Stepping, Walk};
 
-use crate::{Authorship, Body, Instant, Line, Record, Skipped, Uuid};
+use crate::{Authorship, Body, Instant, Line, Record, Uuid};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fed {
-    placed: Skipped,
     at: Instant,
     text: Body,
 }
@@ -24,8 +23,8 @@ struct Stops {
 }
 
 impl Fed {
-    pub(crate) fn new(placed: Skipped, at: Instant, text: Body) -> Fed {
-        Fed { placed, at, text }
+    pub(crate) fn new(at: Instant, text: Body) -> Fed {
+        Fed { at, text }
     }
 }
 
@@ -39,7 +38,6 @@ impl Stepping for Stops {
                 let stop = self.last.clone().map(|said| Stop { said, fed });
                 Stops { stops: self.stops.into_iter().chain(stop).collect(), ..self }
             }
-            Line::Ended(_) | Line::Skipped(_) | Line::Unrecognised(_) => self,
         }
     }
 }
