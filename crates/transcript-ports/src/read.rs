@@ -3,18 +3,17 @@ mod boundary;
 use file_ports::Size;
 use store_ports::{Prepared, Statement, Written};
 
-use crate::{Line, ReadTo, SessionId, Step, Stop};
+use crate::{Line, ReadTo, Stop};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
     lines: Vec<Line>,
-    steps: Vec<Step>,
     cursor: Size,
 }
 
 impl Read {
-    pub(crate) fn new(lines: Vec<Line>, steps: Vec<Step>, cursor: Size) -> Read {
-        Read { lines, steps, cursor }
+    pub(crate) fn new(lines: Vec<Line>, cursor: Size) -> Read {
+        Read { lines, cursor }
     }
 
     #[must_use]
@@ -34,9 +33,5 @@ impl Read {
             Line::Fed(_) => None,
         });
         messages.collect()
-    }
-
-    pub(crate) fn stepped(&self, session: &SessionId) -> Vec<Prepared<Written>> {
-        Step::stored(&self.steps, session)
     }
 }

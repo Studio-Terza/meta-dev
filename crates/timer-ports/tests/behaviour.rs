@@ -4,8 +4,7 @@ use grammar::Spelt;
 use json_ports::{Format, Json, JsonFailure};
 use newtype::Newtype;
 use pipeline::Measure;
-use port_core::Run;
-use timer_ports::{Deadline, Due, Elapsed, ExactSeconds, Milliseconds, Now, Seconds, SystemClock, Timeout, Wall};
+use timer_ports::{Deadline, Due, Elapsed, ExactSeconds, Milliseconds, Seconds, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -86,16 +85,4 @@ fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_p
         [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), Timeout::new(60)));
     let expected = [Some(60), Some(60), Some(59), Some(1), None, None];
     assert_eq!(cut, expected.map(|slice| slice.map(|seconds| Elapsed::from(Duration::from_secs(seconds)))));
-}
-
-#[test]
-fn the_system_clock_never_moves_back() {
-    let run = Run::root();
-    let forward = {
-        let clock = run.port(SystemClock);
-        let first = clock.ask(Now);
-        clock.ask(Now) >= first
-    };
-    assert!(forward);
-    assert_eq!(run.finish().to_string(), "timer_ports::clock::Now 2");
 }

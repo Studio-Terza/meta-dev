@@ -1,12 +1,12 @@
 use std::str::FromStr;
 
 use file_ports::{Location, Naming};
-use newtype_derive::{Arbitrary, Display, Parsed, Serialize};
+use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
 use crate::blank::Blank;
 
-#[derive(Parsed, Arbitrary, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[newtype(checked)]
 pub struct SessionId(String);
 

@@ -1,4 +1,3 @@
-mod count;
 mod failure;
 pub(crate) mod outcome;
 mod request;
@@ -15,7 +14,6 @@ use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
 use timer_ports::{Now, Wall};
 
-pub use count::{Axis, Permille};
 pub use failure::Failure;
 use request::{Ground, Kept, Request};
 use uttered::{Settled, Uttered};

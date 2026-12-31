@@ -1,10 +1,7 @@
-use std::collections::BTreeSet;
-
 use design_ports::Agent;
 use file_ports::{Location, Root, Text};
-use gh_ports::{PullList, RecentRuns, Repository};
+use git_ports::Repository;
 use invariants::Ignoring;
-use json_ports::Decode;
 use machine::{Answerer, Exhausted, Read, Refusal, Request};
 use timer_ports::Wall;
 use toml_ports::Toml;
@@ -15,7 +12,6 @@ use super::ignored::Ignored;
 struct Configured {
     checkout: Option<Location>,
     repository: Option<Repository>,
-    specs: Option<Location>,
 }
 
 #[derive(Debug)]
@@ -61,11 +57,6 @@ impl Local {
         let repository = self.configured.repository.clone()?;
         self.configured.checkout.as_ref().map(|checkout| Origin { checkout: self.home.joined(checkout), repository })
     }
-
-    pub fn reads(&self, specs: &BTreeSet<Location>) -> Vec<Read> {
-        let folder = self.configured.specs.as_ref().map(|configured| self.home.below(configured));
-        folder.map_or_default(|at| specs.iter().map(|spec| Read::new(at.joined(spec))).collect())
-    }
 }
 
 impl Origin {
@@ -75,13 +66,5 @@ impl Origin {
             Agent::clearing(workspace, &self.checkout, path.clone()),
             Agent::ending(harness, path.clone()),
         ]
-    }
-
-    pub fn listed<Listed: Decode>(&self) -> PullList<Listed> {
-        PullList::new(self.repository.clone(), self.checkout.clone())
-    }
-
-    pub fn recent<Listed: Decode>(&self) -> RecentRuns<Listed> {
-        RecentRuns::new(self.repository.clone(), self.checkout.clone())
     }
 }

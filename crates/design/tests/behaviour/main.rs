@@ -105,7 +105,7 @@ fn a_workspace_whose_path_is_not_text_is_refused_before_anything_is_asked() -> R
     let environment: Variables =
         [Variable::new(OsString::from("HOME"), OsString::from(HOME))].into_iter().collect::<Variables>();
     let unread = OsString::from_vec(vec![b'/', 0xff]);
-    let spoken = [OsString::from("--workspace"), unread, OsString::from("ledger")].map(Argument::new);
+    let spoken = [OsString::from("--workspace"), unread, OsString::from("recall")].map(Argument::new);
     let recordings = Recordings::new(Vec::new());
     let uttered = Cli::new(&environment).recorded(spoken.into_iter(), START.parse()?, &recordings);
     let mut complained = Vec::new();

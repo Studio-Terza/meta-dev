@@ -10,7 +10,7 @@ use machine::{
 };
 use machine_derive::Asking;
 use timer_ports::{Due, Timeout};
-use transcript_ports::{Body, Reach, ReadTo, SessionCursors, SessionId, SessionRecords};
+use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
@@ -202,7 +202,7 @@ impl State for Reading {
             let complete = bytes.map(|text| from.complete(&text));
             let records = |lines: transcript_ports::Read| {
                 let to = lines.reached(&from)?;
-                Some(Commit::of(SessionRecords::new(lines, to, Reach::Workspace)))
+                Some(Commit::of(SessionRecords::new(lines, to)))
             };
             complete.map(records).transpose()
         });

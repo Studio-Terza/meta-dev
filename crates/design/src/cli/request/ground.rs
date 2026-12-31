@@ -3,13 +3,12 @@ use console_ports::{Known, Variables};
 use design_ports::Agent;
 use file_ports::{Location, Naming, Root};
 use id_ports::UserId;
-use machine::{Answerer, List, Played, Tape};
+use machine::{Answerer, Played, Tape};
 use remember::Places;
-use spec::{Edit, Misread, Spec};
+use spec::{Edit, Misread};
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 
-use super::command::{Config, Ledger, Spent};
 use super::local::{Locals, Origin};
 use crate::cli::failure::Failure;
 
@@ -21,13 +20,6 @@ pub struct Ground {
     harness: Option<Root>,
     tasks: Option<Root>,
     variables: Variables,
-    config: Config,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Transcripts {
-    Workspace,
-    Every,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,12 +39,10 @@ impl Ground {
     const CLAUDE: &'static str = ".claude";
     const PROJECTS: &'static str = "projects";
     const SETTINGS: &'static str = "settings.local.json";
-    const SUBAGENTS: &'static str = "subagents";
     const LAUNCHED: &'static str = "Library/LaunchAgents";
 
     pub fn new(
         variables: Variables,
-        config: Config,
         workspace: Option<&Location>,
         harness: Option<&Location>,
     ) -> Result<Ground, Failure> {
@@ -73,17 +63,12 @@ impl Ground {
             harness: harnessed,
             home,
             variables,
-            config,
         })
     }
 
     pub fn places(&self) -> Places {
         let meta = self.workspace.below(&Location::from(Ground::META));
         Places::new(self.transcripts.clone(), self.tasks.clone(), meta)
-    }
-
-    pub fn ledger(&self, spent: &Spent, specs: &[Spec]) -> Ledger {
-        self.config.ledger(spent, specs)
     }
 
     pub fn agents(&self, origin: &Origin, harness: &Location) -> Result<[Agent; 3], Failure> {
@@ -113,18 +98,6 @@ impl Ground {
 
     pub fn session(&self, said: &Body, opened: Opened, brief: &Location, cap: Timeout) -> Session {
         Session::new(said, opened, &self.resolved(brief), cap, &Location::from(&self.workspace))
-    }
-
-    pub fn listing(&self, transcripts: Transcripts) -> List {
-        List::new(match transcripts {
-            Transcripts::Workspace => self.transcripts.clone(),
-            Transcripts::Every => self.home.below(&Ground::projects()),
-        })
-    }
-
-    pub fn subagents(session: &Location) -> Option<List> {
-        let folder = || List::new(Root::from(session.join(Ground::SUBAGENTS)));
-        session.name(Naming::Extension).is_none().then(folder)
     }
 
     pub fn kept(&self, kept: Kept) -> Location {

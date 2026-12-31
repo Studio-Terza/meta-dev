@@ -1,5 +1,5 @@
 use port_derive::Op;
-use store_ports::{Batch, Execute, StoreFailure, Written};
+use store_ports::{Batch, Execute, Statement, StoreFailure, Written};
 
 use crate::{Read, ReadTo};
 
@@ -7,19 +7,12 @@ use crate::{Read, ReadTo};
 pub struct SessionRecords {
     read: Read,
     to: ReadTo,
-    reach: Reach,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reach {
-    Workspace,
-    Foreign,
 }
 
 impl SessionRecords {
     #[must_use]
-    pub fn new(read: Read, to: ReadTo, reach: Reach) -> SessionRecords {
-        SessionRecords { read, to, reach }
+    pub fn new(read: Read, to: ReadTo) -> SessionRecords {
+        SessionRecords { read, to }
     }
 }
 
@@ -29,7 +22,6 @@ impl Batch for SessionRecords {
     type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        let said = self.read.said().into_iter().filter(|_said| self.reach == Reach::Workspace);
-        statements.written(said.chain(self.to.filed(&self.read)))
+        statements.written(self.read.said().into_iter().chain([self.to.prepared()]))
     }
 }

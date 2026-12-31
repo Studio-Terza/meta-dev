@@ -11,15 +11,7 @@ doctest = false
 bench = false
 
 [dependencies]
-grammar = { path = "../grammar" }
-json-derive = { path = "../json-derive" }
-json-ports = { path = "../json-ports" }
-logos.workspace = true
-newtype-derive = { path = "../newtype-derive" }
-serde.workspace = true
-store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }
-thiserror.workspace = true
 
 [lints]
 workspace = true

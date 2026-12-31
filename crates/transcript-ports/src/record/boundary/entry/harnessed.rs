@@ -8,10 +8,6 @@ use logos::Logos;
 pub enum Harnessed {
     #[regex("Stop hook feedback:(.|\n)*", allow_greedy = true)]
     HookFeedback,
-    #[regex("Another Claude session sent(.|\n)*", allow_greedy = true)]
-    PeerMessage,
-    #[regex("This session is being continued(.|\n)*", allow_greedy = true)]
-    Continuation,
 }
 
 impl FromStr for Harnessed {

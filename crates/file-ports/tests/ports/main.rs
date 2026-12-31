@@ -211,17 +211,6 @@ fn bytes_are_measured_cut_and_read_as_text_only_when_they_are_text() {
 }
 
 #[test]
-fn a_failure_says_the_kind_and_the_words_of_its_error() {
-    let missing = FileFailure::from(io::Error::from(io::ErrorKind::NotFound));
-    let denied = FileFailure::from(io::Error::from(io::ErrorKind::PermissionDenied));
-    assert_eq!((missing.kind(), denied.kind()), (io::ErrorKind::NotFound, io::ErrorKind::PermissionDenied));
-    assert_eq!(
-        FileFailure::from(io::Error::from(io::ErrorKind::NotFound)).to_string(),
-        io::Error::from(io::ErrorKind::NotFound).to_string()
-    );
-}
-
-#[test]
 fn absent_holds_nothing_and_takes_nothing() {
     let path = &Location::from("a.txt");
     assert!(matches!(Absent.read(path), Err(FileFailure::Missing(_))));
@@ -236,26 +225,8 @@ fn absent_holds_nothing_and_takes_nothing() {
     assert!(matches!(Absent.canonical(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.size(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.touched(path), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.retouch(path, SystemTime::UNIX_EPOCH), Err(FileFailure::Missing(_))));
-    assert!(matches!(Absent.remove(path), Err(FileFailure::Missing(_))));
     assert!(matches!(Absent.lock(path), Err(LockFailure::Failed(FileFailure::Missing(_)))));
     assert_eq!(Absent.kind(path), Kind::Missing);
-}
-
-#[test]
-fn disk_removes_a_file_a_link_or_a_whole_tree_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let at = |name: &str| Location::from(scratch.path()).join(name);
-    Disk.create_directories(&at("tree/inner"))?;
-    Disk.write(&at("tree/inner/leaf.txt"), Bytes::from("leaf"))?;
-    Disk.write(&at("file.txt"), Bytes::from("file"))?;
-    std::os::unix::fs::symlink(scratch.path().join("tree"), scratch.path().join("link"))?;
-    let removed = ["link", "tree", "file.txt", "absent.txt"].map(|name| Checks::named(&Disk.remove(&at(name))));
-    let left = ["link", "tree", "file.txt"].map(|name| Disk.kind(&at(name)));
-    Passed::equal(
-        &(removed, left, Disk.entries(&Location::from(scratch.path()))?),
-        &(["ok", "ok", "ok", "missing"].map(str::to_owned), [Kind::Missing; 3], Vec::new()),
-    )
 }
 
 #[test]
@@ -266,17 +237,6 @@ fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<Exit
     let touched = Disk.touched(&written)?;
     let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
     Passed::equal(&(touched > Written::after(), absent.as_str()), &(true, "missing"))
-}
-
-#[test]
-fn disk_retouches_a_file_to_the_time_given_and_keeps_its_size() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let written = Location::from(scratch.path()).join("aged.txt");
-    Disk.write(&written, Bytes::from("aged"))?;
-    let then = SystemTime::UNIX_EPOCH + Duration::from_hours(24);
-    Disk.retouch(&written, then)?;
-    let absent = Checks::named(&Disk.retouch(&Location::from(scratch.path()).join("absent.txt"), then));
-    Passed::equal(&(Disk.size(&written)?, Disk.touched(&written)?, absent.as_str()), &(Size::new(4), then, "missing"))
 }
 
 #[test]

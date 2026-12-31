@@ -1,6 +1,5 @@
 mod described;
 mod failed;
-mod ignored;
 mod opened;
 mod place;
 
@@ -89,7 +88,7 @@ impl<F: Files + Clone> Opens for SqliteOpener<F> {
     type Store = Sqlite<F>;
 
     fn file<S: Schema>(&self, path: Location) -> Sqlite<F> {
-        Sqlite::placed::<S>(Place::File(Filed::new(path, Stamped::of::<S>(), self.files.clone())))
+        Sqlite::placed::<S>(Place::File(Filed::new(&path, Stamped::of::<S>(), self.files.clone())))
     }
 
     fn in_memory<S: Schema>(&self) -> Sqlite<F> {
