@@ -29,6 +29,6 @@ impl Story {
 
 #[test]
 fn every_clearing_deletes_what_its_golden_says() -> Result<ExitCode, Failed> {
-    let stories: Stories = test_failure::cases!("tests/stories.toml")?;
-    test_failure::golden!("tests/stories.txt").checked(stories.story.iter().map(Story::shown).collect::<String>())
+    let stories: Stories = test_failure::Cases::read("tests/stories.toml")?;
+    test_failure::Golden::read("tests/stories.txt")?.checked(stories.story.iter().map(Story::shown).collect::<String>())
 }

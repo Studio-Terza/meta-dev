@@ -26,16 +26,14 @@ pub enum Recall {
     Checked,
 }
 
-pipeline::measured! {
-    #[derive(Ours, Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
-    struct Scored {
-        cases: Count,
-        injected: Count,
-        bearing: Count,
-        gold: Count,
-        kept: Count,
-        unread: Count,
-    }
+#[derive(Ours, Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
+struct Scored {
+    cases: Count,
+    injected: Count,
+    bearing: Count,
+    gold: Count,
+    kept: Count,
+    unread: Count,
 }
 
 #[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
@@ -141,10 +139,6 @@ impl Recall {
         let asked = format!("{}\n\n{}\n\n{excerpts}", Stopped::new(stop), Recall::JUDGING);
         Prompt::new(&asked, Model::Opus, scratch)
     }
-
-    fn unread<Item>(replies: &[Result<Vec<Item>, Unanswered<Unreplied>>]) -> Scored {
-        Scored { unread: Count::of(replies.iter().filter(|reply| reply.is_err())), ..Scored::default() }
-    }
 }
 
 impl State for Checking {
@@ -180,7 +174,7 @@ impl State for Searching {
     fn next(self, searched: Self::Answer) -> Quoting {
         let Searching { stops, history, tree, scratch, .. } = self;
         let gold = Count::total(stops.iter().map(|stop| Messages::shown_in(stop, &history).count()));
-        let begun = Scored { cases: Count::of(&stops), gold, ..Recall::unread(&searched) };
+        let begun = Scored { cases: Count::of(&stops), gold, ..Scored::default() }.hearing(&searched);
         let read = stops.into_iter().zip(searched).map(|(stop, reply)| {
             let picks = tree.picked(reply.ignoring(Ignored::Unreplied).unwrap_or_default());
             let before = Said::before(&stop, &history);
@@ -197,7 +191,7 @@ impl State for Quoting {
 
     fn next(self, selected: Self::Answer) -> Judging {
         let Quoting { cases, history, scored, scratch, .. } = self;
-        let unread = Recall::unread(&selected);
+        let heard = scored.hearing(&selected);
         let quoted = cases.into_iter().zip(selected).map(|(Case { stop, passages }, reply)| {
             let quotes = passages.quoted(&reply.ignoring(Ignored::Unreplied).unwrap_or_default());
             let shown = Messages::quoted(&quotes);
@@ -208,8 +202,7 @@ impl State for Quoting {
         let (judging, held): (Vec<Prompt<Uuid>>, Vec<(Messages, Count)>) = quoted.flatten().unzip();
         let (shown, kept): (Vec<Messages>, Vec<Count>) = held.into_iter().unzip();
         let injected = Count::total(shown.iter().map(Messages::count));
-        let found = Scored { injected, kept: Count::total(kept), ..unread };
-        Judging { asked: Fanned::new(judging), shown, scored: scored.joined(found) }
+        Judging { asked: Fanned::new(judging), shown, scored: Scored { injected, kept: Count::total(kept), ..heard } }
     }
 }
 
@@ -218,13 +211,12 @@ impl State for Judging {
 
     fn next(self, judged: Self::Answer) -> Result<Shown, Failure> {
         let Judging { shown, scored, .. } = self;
-        let unread = Recall::unread(&judged);
+        let heard = scored.hearing(&judged);
         let bearing = shown.iter().zip(judged).map(|(injected, reply)| {
             let listed: Messages = reply.ignoring(Ignored::Unreplied).into_iter().flatten().collect();
             listed.shared(injected).count()
         });
-        let judging = Scored { bearing: Count::total(bearing), ..unread };
-        let record = Record { search: Task::digest(), scored: scored.joined(judging) };
+        let record = Record { search: Task::digest(), scored: Scored { bearing: Count::total(bearing), ..heard } };
         Toml::written(&record).map(Shown::said).map_err(Failure::Unwritten)
     }
 }
@@ -240,6 +232,11 @@ impl Record {
 }
 
 impl Scored {
+    fn hearing<Item>(self, replies: &[Result<Vec<Item>, Unanswered<Unreplied>>]) -> Scored {
+        let unread = Count::of(replies.iter().filter(|reply| reply.is_err()));
+        Scored { unread: self.unread.joined(unread), ..self }
+    }
+
     fn shown(self) -> Shown {
         let Scored { cases, injected, bearing, gold, kept, .. } = self;
         Shown::said(format_args!(

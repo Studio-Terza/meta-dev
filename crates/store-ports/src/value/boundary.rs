@@ -1,5 +1,7 @@
 use std::fmt;
 
+use json_derive::Foreign;
+use json_ports::{Encode, Json};
 use newtype::Enumerated;
 use serde::de::{DeserializeOwned, IntoDeserializer};
 
@@ -14,11 +16,19 @@ pub enum Value {
     Blob(Vec<u8>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Foreign, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(untagged)]
 pub enum Argument {
     Null,
     Integer(i64),
     Text(String),
+}
+
+impl Argument {
+    pub fn written(column: &(impl Column + Encode)) -> Result<Argument, ColumnFailure> {
+        let read = Json::Compact.written(column).and_then(|spelled| spelled.decoded::<Json, Argument>());
+        read.map_err(|refused| ColumnFailure::Refused(Cause::told(&refused)))
+    }
 }
 
 pub trait StorageClass: Sized {

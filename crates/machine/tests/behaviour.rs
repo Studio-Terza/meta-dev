@@ -38,7 +38,7 @@ struct Reading(Vec<Read>);
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
-        test_failure::cases!("tests/answers.toml")
+        test_failure::Cases::read("tests/answers.toml")
     }
 
     fn written() -> Commit {

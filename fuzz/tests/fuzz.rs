@@ -4,18 +4,20 @@ use std::time::Duration;
 
 use failure_derive::Embedded;
 use file_ports::{Location, Text};
-use invariants::{Ignoring, ignored};
+use invariants::{Ignore, Ignoring};
 use json_ports::Json;
 use pipeline::{Frontier, Walk, Walked};
 use syntax::{Judged, Metadata};
 use test_failure::{Drawn, Failed, Passed, Trials};
 use timer_ports::{Elapsed, Wall};
 
-ignored! {
-    enum Ignored {
-        Unset => "an unset or unreadable FUZZ_SECONDS is the default budget",
-    }
+#[derive(strum::Display, Clone, Copy, Debug)]
+enum Ignored {
+    #[strum(serialize = "an unset or unreadable FUZZ_SECONDS is the default budget")]
+    Unset,
 }
+
+impl Ignore for Ignored {}
 
 const WORKSPACE: &str = r#"{"workspace_root":"/w","packages":[{"name":"w","manifest_path":"/w/Cargo.toml","targets":[],"dependencies":[],"features":{},"metadata":null}]}"#;
 const PLACES: [&str; 2] = ["/w/src/lib.rs", "/w/tests/t.rs"];

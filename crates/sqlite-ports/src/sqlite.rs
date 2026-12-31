@@ -9,7 +9,7 @@ pub use described::Described;
 use file_ports::Location;
 use opened::{Opened, Stamped};
 use place::Filed;
-use store_ports::{Batch, Query, Schema, Store, StoreFailure};
+use store_ports::{Argument, Batch, Schema, Sql, Store, StoreFailure, Value, Written};
 
 #[must_use]
 #[derive(Debug)]
@@ -34,11 +34,11 @@ impl Sqlite {
 }
 
 impl Store for Sqlite {
-    fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure> {
-        self.opened(|opened| opened.read(query))
+    fn fetched(&self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        self.opened(|opened| opened.fetched(sql, arguments))
     }
 
-    fn written<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
+    fn written<B: Batch>(&self, batch: B) -> Result<Written, B::Failure> {
         self.opened(|opened| opened.transacted(batch))
     }
 }

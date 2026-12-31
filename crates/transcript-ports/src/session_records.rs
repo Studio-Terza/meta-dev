@@ -18,8 +18,6 @@ impl SessionRecords {
 impl Batch for SessionRecords {
     type Failure = StoreFailure;
 
-    type Done = Written;
-
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.written(self.read.said().into_iter().chain([self.to.prepared()]))
     }

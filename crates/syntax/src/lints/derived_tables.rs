@@ -1,17 +1,18 @@
 use std::collections::BTreeSet;
 
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprArray, ExprLit, ExprMatch, Ident, ImplItemConst, ItemConst, Lit, Macro, Pat, Path};
+use syn::{Expr, ExprArray, ExprLit, ExprMatch, Ident, ImplItemConst, ItemConst, Lit, Pat, Path};
 
-use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 
-lint!(
-    DerivedTables,
-    "a list or map of one enum's variants is derived, never kept by hand beside the enum: strum's VariantArray, Display, EnumString or IntoStaticStr"
-);
+#[derive(Debug)]
+pub(crate) struct DerivedTables;
 
-impl DerivedTables<'_> {
+impl Lint for DerivedTables {
+    const HEADLINE: &'static str = "a list or map of one enum's variants is derived, never kept by hand beside the enum: strum's VariantArray, Display, EnumString or IntoStaticStr";
+}
+
+impl DerivedTables {
     fn variant(path: &Path) -> Option<&Path> {
         let last = path.segments.last().filter(|_| path.segments.len() > 1)?;
         last.ident.to_string().chars().next().filter(char::is_ascii_uppercase).map(|_| path)
@@ -40,7 +41,9 @@ impl DerivedTables<'_> {
     fn matched(pattern: &Pat) -> Option<Vec<&Path>> {
         match pattern {
             Pat::Path(path) => Some(vec![DerivedTables::variant(&path.path)?]),
-            Pat::Or(either) => Some(either.cases.iter().map(DerivedTables::matched).collect::<Option<Vec<_>>>()?.concat()),
+            Pat::Or(either) => {
+                Some(either.cases.iter().map(DerivedTables::matched).collect::<Option<Vec<_>>>()?.concat())
+            }
             _ => None,
         }
     }
@@ -52,7 +55,9 @@ impl DerivedTables<'_> {
         let distinct: BTreeSet<&Vec<&Ident>> = names.iter().collect();
         (names.len() > 1 && owners.len() == 1 && distinct.len() == names.len()).then_some(at)
     }
+}
 
+impl Search<'_, DerivedTables> {
     fn listed(&mut self, value: &Expr) {
         let Expr::Array(ExprArray { elems, .. }) = value else { return };
         let listed = DerivedTables::table(value, elems.iter().map(DerivedTables::named).collect());
@@ -60,7 +65,7 @@ impl DerivedTables<'_> {
     }
 }
 
-impl<'ast> Visit<'ast> for DerivedTables<'_> {
+impl<'ast> Visit<'ast> for Search<'_, DerivedTables> {
     fn visit_expr(&mut self, value: &'ast Expr) {
         let variants = match value {
             Expr::Array(array) => array.elems.iter().map(DerivedTables::paired).collect(),
@@ -85,9 +90,5 @@ impl<'ast> Visit<'ast> for DerivedTables<'_> {
     fn visit_impl_item_const(&mut self, constant: &'ast ImplItemConst) {
         self.listed(&constant.expr);
         visit::visit_impl_item_const(self, constant);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

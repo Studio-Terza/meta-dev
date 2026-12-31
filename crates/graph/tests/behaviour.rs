@@ -32,5 +32,5 @@ fn the_program_shows_the_arrows_the_compiler_printed_for_the_sample_crate() -> R
         let [out, err] = said;
         Ok(format!("$ graph {}\n{:?}\n{}{}", asked.join(" "), ran.status.code(), out?, err?))
     });
-    test_failure::golden!("tests/shown.txt").checked(shown.collect::<Result<String, Failed>>()?)
+    test_failure::Golden::read("tests/shown.txt")?.checked(shown.collect::<Result<String, Failed>>()?)
 }

@@ -27,7 +27,7 @@ fn the_design_binary_reads_its_event_from_standard_input_and_lints() -> Result<E
     let queries = shown.into_iter().collect::<Result<String, Failed>>()?;
     let nowhere = scratch.design(&["lint", "nowhere"], "")?;
     Passed::all([
-        test_failure::golden!("tests/behaviour/ran.txt").checked([denied, unread, queries].concat()),
+        test_failure::Golden::read("tests/behaviour/ran.txt")?.checked([denied, unread, queries].concat()),
         Passed::equal(&nowhere.contains("lint nowhere\nSome(1)\n"), &true),
     ])
 }

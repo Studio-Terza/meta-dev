@@ -5,7 +5,7 @@ use design_messages::StreamSchema;
 use digest_ports::Digested;
 use file_ports::{Disk, Files, Location, Renaming, Size};
 use json_ports::Json;
-use machine::ReadFrom;
+use machine::{Crew, Fetch, ReadFrom, Request};
 use newtype::{Count, Newtype};
 use sqlite_ports::{Described, Sqlite};
 use store_derive::Statement;
@@ -31,8 +31,6 @@ struct Seventh;
 impl Batch for Resumed {
     type Failure = StoreFailure;
 
-    type Done = Written;
-
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.written([Seventh.prepared()])
     }
@@ -40,8 +38,6 @@ impl Batch for Resumed {
 
 impl Batch for HalfWritten {
     type Failure = StoreFailure;
-
-    type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.written([Seventh.prepared(), Seventh.prepared()])
@@ -71,9 +67,10 @@ impl Place {
         Sqlite::file::<S>(&self.store())
     }
 
-    fn position(store: &Sqlite) -> Result<ReadFrom, Failed> {
+    fn position(store: Sqlite) -> Result<ReadFrom, Failed> {
         let from = ReadTo::from("s".parse::<SessionId>()?);
-        Ok(from.resumed(&store.read(SessionCursors)?).reading(Location::default()))
+        let held = Fetch::new(SessionCursors).answer(&Crew::new(store))?;
+        Ok(from.resumed(&held).reading(Location::default()))
     }
 
     fn at(position: u64) -> ReadFrom {
@@ -88,10 +85,9 @@ fn a_store_for_another_schema_has_its_own_file_and_a_failing_batch_leaves_both_a
     assert_eq!(place.opened::<StreamSchema>().written(Resumed)?, Written::new(Count::of([Resumed])));
     let altered = place.opened::<Altered>();
     assert!(altered.written(HalfWritten).is_err());
-    assert_eq!(Place::position(&altered)?, Place::at(0));
-    assert_eq!(altered.written(Resumed)?, Written::new(Count::of([Resumed])));
-    let restored = place.opened::<StreamSchema>();
-    assert_eq!(Place::position(&restored)?, Place::at(7));
+    assert_eq!(Place::position(altered)?, Place::at(0));
+    assert_eq!(place.opened::<Altered>().written(Resumed)?, Written::new(Count::of([Resumed])));
+    assert_eq!(Place::position(place.opened::<StreamSchema>())?, Place::at(7));
     Passed::equal(&Disk.entries(&place.store().renamed(Renaming::Extension("")))?.len(), &2)
 }
 
@@ -109,6 +105,6 @@ fn every_query_is_described_with_the_storage_and_nullability_its_schema_declares
     let named = queries.map(|query| Location::from(format!("query-{}.json", Digested::of(query.as_bytes()))));
     Passed::all([
         Passed::equal(&cached, &Vec::from(named)),
-        test_failure::golden!("tests/described.json").checked(shown),
+        test_failure::Golden::read("tests/described.json")?.checked(shown),
     ])
 }

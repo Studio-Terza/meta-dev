@@ -1,7 +1,5 @@
 #![no_std]
 
-measured::measured!(Generated);
-
 pub struct Hand;
 
 impl measured::Measure for Hand {

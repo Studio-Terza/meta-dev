@@ -1,16 +1,18 @@
 use syn::visit::{self, Visit};
-use syn::{FnArg, ItemImpl, Macro, PatType, Signature, Type};
+use syn::{FnArg, ItemImpl, PatType, Signature, Type};
 
-use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 use crate::typed::Typed;
 
-lint!(
-    VecOutParams,
-    "a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules"
-);
+#[derive(Debug)]
+pub(crate) struct VecOutParams;
 
-impl VecOutParams<'_> {
+impl Lint for VecOutParams {
+    const HEADLINE: &'static str =
+        "a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules";
+}
+
+impl VecOutParams {
     fn out(taken: &PatType) -> Option<&PatType> {
         let Type::Reference(reference) = Typed::peeled(&taken.ty) else { return None };
         reference.mutability?;
@@ -18,7 +20,7 @@ impl VecOutParams<'_> {
     }
 }
 
-impl<'ast> Visit<'ast> for VecOutParams<'_> {
+impl<'ast> Visit<'ast> for Search<'_, VecOutParams> {
     fn visit_signature(&mut self, signature: &'ast Signature) {
         let out = signature.inputs.iter().filter_map(|taken| match taken {
             FnArg::Typed(typed) => VecOutParams::out(typed),
@@ -32,9 +34,5 @@ impl<'ast> Visit<'ast> for VecOutParams<'_> {
             Some(_) => {}
             None => visit::visit_item_impl(self, block),
         }
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

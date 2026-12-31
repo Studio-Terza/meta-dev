@@ -6,10 +6,10 @@ use grammar::{Spelt, Unread, Whole};
 use json_derive::{Foreign, Ours};
 use logos::Logos;
 use newtype_derive::{Deserialize, Display, Serialize};
-use pipeline::{Measure, Stepping, Walk};
+use pipeline::{Stepping, Walk};
 
-use crate::kills::outcomes::Fate;
-use crate::kills::report::Matrix;
+use crate::kills::outcomes::{Fate, Mutant};
+use crate::kills::report::Run;
 
 #[derive(Ours, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Test {
@@ -93,14 +93,8 @@ impl FromStr for Log {
 }
 
 impl Log {
-    pub(crate) fn matrix(self, fate: Fate) -> Matrix {
-        let seen = Matrix::seen(self.ran);
-        match fate {
-            Fate::Inventory => seen,
-            Fate::Caught(mutant) => seen.joined(Matrix::caught(&mutant, self.failed, self.differed)),
-            Fate::Missed(mutant) => seen.joined(Matrix::missed(mutant)),
-            Fate::Unviable(mutant) => seen.joined(Matrix::unviable(mutant)),
-        }
+    pub(crate) fn run(self, fate: Fate, mutant: Option<Mutant>) -> Run {
+        Run::new(fate, mutant, self.ran, self.failed, self.differed)
     }
 }
 

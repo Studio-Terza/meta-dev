@@ -25,7 +25,7 @@ fn reads() {
     let inside = manifest.join(INSIDE);
     let sibling = manifest.join(&SIBLING);
     let root = PathBuf::from(ROOT);
-    let absolute = Path::new("/etc/hosts");
+    let absolute = Path::new("/etc/hosts").join("../../../hosts");
     let above = manifest.join(Fixture::ABOVE);
     let read = fs::read_to_string("../notes.txt");
     let golden = Golden::at(manifest, "../shown.txt");

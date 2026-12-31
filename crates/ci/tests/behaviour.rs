@@ -36,7 +36,7 @@ struct Code(u8);
 
 #[test]
 fn every_case_exits_prints_and_writes_as_expected() -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!("tests/cases.toml")?;
+    let cases: Fixture = test_failure::Cases::read("tests/cases.toml")?;
     let judged = cases.case.iter().map(Case::drifted).collect::<Result<Vec<Option<Shown>>, Failed>>()?;
     let drifted: Vec<Shown> = judged.into_iter().flatten().collect();
     Passed::equal(&drifted, &Vec::new())

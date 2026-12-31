@@ -7,7 +7,7 @@ use machine::FileOf;
 use newtype_derive::{Deserialize, Display, Serialize};
 
 use crate::kills::log::Log;
-use crate::kills::report::Matrix;
+use crate::kills::report::Run;
 
 #[derive(Deserialize, Serialize, Display, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Mutant(String);
@@ -19,12 +19,12 @@ pub(crate) struct Ran {
     log: Log,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fate {
     Inventory,
-    Caught(Mutant),
-    Missed(Mutant),
-    Unviable(Mutant),
+    Caught,
+    Missed,
+    Unviable,
 }
 
 #[derive(Foreign, Debug, serde::Deserialize)]
@@ -97,16 +97,17 @@ impl Outcomes {
 }
 
 impl Ran {
-    pub(crate) fn matrix(self) -> Matrix {
-        let Ran { scenario, summary, log } = self;
-        log.matrix(match scenario {
-            Scenario::Baseline => Fate::Inventory,
-            Scenario::Mutant(Named { name }) => match summary {
-                Summary::CaughtMutant | Summary::Timeout => Fate::Caught(name),
-                Summary::MissedMutant => Fate::Missed(name),
-                Summary::Unviable => Fate::Unviable(name),
-                Summary::Success | Summary::Failure => Fate::Inventory,
-            },
-        })
+    pub(crate) fn run(self) -> Run {
+        let fate = match self.summary {
+            Summary::CaughtMutant | Summary::Timeout => Fate::Caught,
+            Summary::MissedMutant => Fate::Missed,
+            Summary::Unviable => Fate::Unviable,
+            Summary::Success | Summary::Failure => Fate::Inventory,
+        };
+        let mutant = match self.scenario {
+            Scenario::Baseline => None,
+            Scenario::Mutant(Named { name }) => Some(name),
+        };
+        self.log.run(fate, mutant)
     }
 }
