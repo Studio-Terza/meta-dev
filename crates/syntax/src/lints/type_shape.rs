@@ -2,35 +2,69 @@ use syn::visit::{self, Visit};
 use syn::{FnArg, Generics, ImplItem, ItemEnum, ItemImpl, ItemStruct, ItemType, Macro, ReturnType, Signature, Type};
 
 use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 use crate::metadata::Charter;
 use crate::typed::Typed;
 
-lint!(
-    TypeShape,
-    "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors"
-);
+#[derive(Debug)]
+pub(crate) struct TypeShape;
 
-impl TypeShape<'_> {
+impl Lint for TypeShape {
+    const HEADLINE: &'static str = "types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors";
+}
+
+impl TypeShape {
     const LEAVES: [&'static str; 24] = [
-        "bool", "char", "str", "String", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128",
-        "isize", "f32", "f64", "Path", "PathBuf", "OsStr", "OsString", "NonZeroU32", "NonZeroU64",
+        "bool",
+        "char",
+        "str",
+        "String",
+        "u8",
+        "u16",
+        "u32",
+        "u64",
+        "u128",
+        "usize",
+        "i8",
+        "i16",
+        "i32",
+        "i64",
+        "i128",
+        "isize",
+        "f32",
+        "f64",
+        "Path",
+        "PathBuf",
+        "OsStr",
+        "OsString",
+        "NonZeroU32",
+        "NonZeroU64",
     ];
     const NEWTYPES: [&'static str; 5] = ["Column", "Deserialize", "Newtype", "Parsed", "Spelled"];
+}
 
+impl Search<'_, TypeShape> {
     fn shaped(&mut self, roots: &[&Type]) {
         let tuple = |ty: &&Type| matches!(ty, Type::Tuple(tuple) if !tuple.elems.is_empty());
         let textual = |ty: &&Type| {
-            let error = Typed::last(ty).filter(|last| last.ident == "Result").and_then(|last| Typed::arguments(last).nth(1));
+            let error =
+                Typed::last(ty).filter(|last| last.ident == "Result").and_then(|last| Typed::arguments(last).nth(1));
             error.and_then(Typed::last).is_some_and(|last| last.ident == "String")
         };
-        self.note(roots.iter().copied().filter(|root| Typed::within(root).iter().any(tuple)), "a tuple; make it a struct");
-        self.note(roots.iter().copied().filter(|root| Typed::within(root).iter().any(textual)), "a String error; make it an enum");
+        self.note(
+            roots.iter().copied().filter(|root| Typed::within(root).iter().any(tuple)),
+            "a tuple; make it a struct",
+        );
+        self.note(
+            roots.iter().copied().filter(|root| Typed::within(root).iter().any(textual)),
+            "a String error; make it an enum",
+        );
     }
 
     fn stored(&mut self, roots: &[&Type]) {
         let ported = self.file.charter() == Charter::Port;
-        let leaf = |ty: &&Type| Typed::last(ty).is_some_and(|last| TypeShape::LEAVES.iter().any(|leaf| last.ident == leaf));
+        let leaf =
+            |ty: &&Type| Typed::last(ty).is_some_and(|last| TypeShape::LEAVES.iter().any(|leaf| last.ident == leaf));
         let bare = roots.iter().copied().filter(|root| !ported && Typed::within(root).iter().any(leaf));
         self.note(bare, "a primitive leaf; wrap it in a newtype");
         self.shaped(roots);
@@ -43,7 +77,7 @@ impl TypeShape<'_> {
     }
 }
 
-impl<'ast> Visit<'ast> for TypeShape<'_> {
+impl<'ast> Visit<'ast> for Search<'_, TypeShape> {
     fn visit_item_struct(&mut self, item: &'ast ItemStruct) {
         let fields: Vec<&Type> = item.fields.iter().map(|field| &field.ty).collect();
         let newtype = Typed::derived(&item.attrs, &TypeShape::NEWTYPES);

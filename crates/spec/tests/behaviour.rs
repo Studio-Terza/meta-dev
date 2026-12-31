@@ -34,7 +34,7 @@ impl Story {
 
 #[test]
 fn every_edit_is_accepted_or_refused_as_its_golden_says() -> Result<ExitCode, Failed> {
-    let stories: Stories = test_failure::cases!("tests/stories.toml")?;
+    let stories: Stories = test_failure::Cases::read("tests/stories.toml")?;
     let shown = stories.story.into_iter().map(|story| Ok(story.shown()?.to_string()));
-    test_failure::golden!("tests/stories.txt").checked(shown.collect::<Result<String, Failed>>()?)
+    test_failure::Golden::read("tests/stories.txt")?.checked(shown.collect::<Result<String, Failed>>()?)
 }

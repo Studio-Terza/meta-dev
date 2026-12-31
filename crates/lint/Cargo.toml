@@ -30,6 +30,7 @@ json-ports = { path = "../json-ports" }
 logos.workspace = true
 sqlite-ports = { path = "../sqlite-ports" }
 store-ports = { path = "../store-ports" }
+strum.workspace = true
 syntax = { path = "../syntax" }
 thiserror.workspace = true
 

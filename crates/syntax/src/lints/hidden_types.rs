@@ -2,11 +2,16 @@ use syn::visit::Visit;
 use syn::{ItemType, Macro};
 
 use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 
-lint!(HiddenTypes, "no hidden types: name the type itself, or make the alias a newtype");
+#[derive(Debug)]
+pub(crate) struct HiddenTypes;
 
-impl<'ast> Visit<'ast> for HiddenTypes<'_> {
+impl Lint for HiddenTypes {
+    const HEADLINE: &'static str = "no hidden types: name the type itself, or make the alias a newtype";
+}
+
+impl<'ast> Visit<'ast> for Search<'_, HiddenTypes> {
     fn visit_item_type(&mut self, alias: &'ast ItemType) {
         self.note([&alias.ident], format_args!("type {} renames a type", alias.ident));
     }

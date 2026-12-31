@@ -1,5 +1,5 @@
 use pipeline::Measure;
-use store_ports::{Argument, Batch, Execute, Fetches, Query, Sql, StoreFailure, Value, Written};
+use store_ports::{Argument, Batch, Execute, Sql, Store, StoreFailure, Value, Written};
 
 use crate::asked::{Refusal, Request};
 use crate::state::Answerer;
@@ -19,6 +19,10 @@ struct Capture(Vec<Statement>);
 impl Statement {
     pub(crate) fn new(sql: Sql, arguments: Vec<Argument>) -> Statement {
         Statement { sql, arguments }
+    }
+
+    pub(crate) fn fetched(&self, store: &impl Store) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        store.fetched(self.sql, self.arguments.clone())
     }
 }
 
@@ -44,29 +48,11 @@ impl From<Vec<Statement>> for Commit {
     }
 }
 
-impl Query for Statement {
-    type Rows = Vec<Vec<Value>>;
-
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        statements.fetched(self.sql, self.arguments)
-    }
-}
-
 impl Batch for Commit {
     type Failure = StoreFailure;
 
-    type Done = Written;
-
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        let done = self.0.into_iter().map(|statement| statements.executed(statement.sql, statement.arguments));
-        Ok(<Written as pipeline::Measure>::total(done.collect::<Result<Vec<Written>, StoreFailure>>()?))
-    }
-}
-
-impl Fetches for Capture {
-    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.joining(vec![Statement::new(sql, arguments)]);
-        Ok(Vec::new())
+        self.0.into_iter().map(|statement| statements.executed(statement.sql, statement.arguments)).sum()
     }
 }
 

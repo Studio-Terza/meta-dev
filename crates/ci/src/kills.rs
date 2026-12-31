@@ -7,12 +7,11 @@ use file_ports::Location;
 use json_ports::Json;
 use machine::{FileOf, State, Step, Write};
 use machine_derive::Asking;
-use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
 use crate::kills::outcomes::{Outcomes, Ran};
-use crate::kills::report::{Matrix, Report, Summary};
+use crate::kills::report::{Report, Run, Summary};
 
 #[derive(Asking, Debug)]
 pub(crate) struct Kills {
@@ -78,7 +77,7 @@ impl State for Logging {
 
 impl Reporting {
     fn of(ran: Vec<Ran>, file: &FileOf<Report>) -> Result<Reporting, Failure> {
-        let report = Report::from(Matrix::total(ran.into_iter().map(Ran::matrix)));
+        let report = Report::from(ran.into_iter().map(Ran::run).collect::<Vec<Run>>());
         Ok(Reporting { write: file.write(&report)?, summary: report.summary() })
     }
 }

@@ -105,7 +105,7 @@ impl Story {
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
-    let stories: Stories = test_failure::cases!("tests/behaviour/stories.toml")?;
+    let stories: Stories = test_failure::Cases::read("tests/behaviour/stories.toml")?;
     let shown = stories.story.iter().map(|story| Ok(story.shown()?.to_string())).collect::<Result<String, Failed>>()?;
-    test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
+    test_failure::Golden::read("tests/behaviour/stories.txt")?.checked(shown)
 }

@@ -7,17 +7,15 @@ use newtype::Count;
 use pipeline::Measure;
 
 use crate::kills::log::Test;
-use crate::kills::outcomes::Mutant;
+use crate::kills::outcomes::{Fate, Mutant};
 
-pipeline::measured! {
-    #[derive(Debug)]
-    pub(crate) struct Matrix {
-        kills: BTreeMap<Test, BTreeSet<Mutant>>,
-        caught: BTreeSet<Mutant>,
-        missed: BTreeSet<Mutant>,
-        unviable: BTreeSet<Mutant>,
-        golden: BTreeSet<Test>,
-    }
+#[derive(Debug)]
+pub(crate) struct Run {
+    fate: Fate,
+    mutant: Option<Mutant>,
+    ran: BTreeSet<Test>,
+    failed: BTreeSet<Test>,
+    differed: BTreeSet<Test>,
 }
 
 #[derive(Ours, Debug, serde::Serialize)]
@@ -53,45 +51,46 @@ struct Row {
     killed: Vec<Mutant>,
 }
 
-impl Matrix {
-    pub(crate) fn seen(tests: BTreeSet<Test>) -> Matrix {
-        Matrix { kills: tests.into_iter().map(|test| (test, BTreeSet::new())).collect(), ..Matrix::default() }
-    }
-
-    pub(crate) fn caught(mutant: &Mutant, failed: BTreeSet<Test>, golden: BTreeSet<Test>) -> Matrix {
-        let kills = failed.into_iter().map(|test| (test, BTreeSet::from([mutant.clone()]))).collect();
-        Matrix { kills, caught: BTreeSet::from([mutant.clone()]), golden, ..Matrix::default() }
-    }
-
-    pub(crate) fn missed(mutant: Mutant) -> Matrix {
-        Matrix { missed: BTreeSet::from([mutant]), ..Matrix::default() }
-    }
-
-    pub(crate) fn unviable(mutant: Mutant) -> Matrix {
-        Matrix { unviable: BTreeSet::from([mutant]), ..Matrix::default() }
+impl Run {
+    pub(crate) fn new(
+        fate: Fate,
+        mutant: Option<Mutant>,
+        ran: BTreeSet<Test>,
+        failed: BTreeSet<Test>,
+        differed: BTreeSet<Test>,
+    ) -> Run {
+        Run { fate, mutant, ran, failed, differed }
     }
 }
 
-impl From<Matrix> for Report {
-    fn from(matrix: Matrix) -> Report {
-        let kills = &matrix.kills;
+impl From<Vec<Run>> for Report {
+    fn from(runs: Vec<Run>) -> Report {
+        let ended = |fate: Fate| runs.iter().filter(move |run| run.fate == fate);
+        let [caught, missed, unviable] = [Fate::Caught, Fate::Missed, Fate::Unviable]
+            .map(|fate| ended(fate).filter_map(|run| run.mutant.clone()).collect::<BTreeSet<Mutant>>());
+        let differed: BTreeSet<&Test> = ended(Fate::Caught).flat_map(|run| &run.differed).collect();
+        let seen = runs.iter().flat_map(|run| &run.ran).map(|test| (test.clone(), BTreeSet::new()));
+        let failed = ended(Fate::Caught).flat_map(|run| {
+            run.failed.iter().map(|test| (test.clone(), run.mutant.iter().cloned().collect::<BTreeSet<Mutant>>()))
+        });
+        let kills = &BTreeMap::total(seen.chain(failed).map(|killed| BTreeMap::from([killed])));
         let attributed: BTreeSet<&Mutant> = kills.values().flatten().collect();
-        let golden = kills.iter().filter(|(test, _)| matrix.golden.contains(*test));
+        let golden = kills.iter().filter(|(test, _)| differed.contains(test));
         let noticed: BTreeSet<Mutant> = golden.clone().flat_map(|(_, killed)| killed).cloned().collect();
         let killing = kills.iter().filter(|(_, killed)| killed.first().is_some());
         let twins = BTreeMap::total(
             killing.clone().map(|(test, killed)| BTreeMap::from([(killed.clone(), vec![test.clone()])])),
         );
         Report {
-            caught: Count::of(&matrix.caught),
-            unviable: Count::of(&matrix.unviable),
-            missed: matrix.missed.iter().cloned().collect(),
-            unattributed: matrix.caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
+            caught: Count::of(&caught),
+            unviable: Count::of(unviable),
+            missed: missed.into_iter().collect(),
+            unattributed: caught.iter().filter(|mutant| !attributed.contains(mutant)).cloned().collect(),
             golden: golden.map(|(test, _)| test.clone()).collect(),
             tautological: kills.iter().filter(|(_, killed)| killed.is_empty()).map(|(test, _)| test.clone()).collect(),
             redundant: twins.into_values().filter(|tests| tests.len() > 1).collect(),
             pinning: killing
-                .filter(|(test, killed)| !matrix.golden.contains(*test) && killed.is_disjoint(&noticed))
+                .filter(|(test, killed)| !differed.contains(test) && killed.is_disjoint(&noticed))
                 .map(|(test, _)| test.clone())
                 .collect(),
             kills: kills

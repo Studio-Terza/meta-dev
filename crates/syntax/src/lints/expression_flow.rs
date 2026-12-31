@@ -5,13 +5,20 @@ use syn::visit::{self, Visit};
 use syn::{BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprWhile, Ident, Macro, Stmt};
 
 use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 
-lint!(ExpressionFlow, "control flow is an expression; every branch yields the value the function returns");
+#[derive(Debug)]
+pub(crate) struct ExpressionFlow;
 
-impl ExpressionFlow<'_> {
+impl Lint for ExpressionFlow {
+    const HEADLINE: &'static str = "control flow is an expression; every branch yields the value the function returns";
+}
+
+impl ExpressionFlow {
     const LOOPED: &'static str = "a loop; drive an iterator with combinators";
+}
 
+impl Search<'_, ExpressionFlow> {
     fn assigned(&mut self, place: &Expr, operator: Option<&impl Spanned>) {
         let peeled = iter::successors(Some(place), |layer| match layer {
             Expr::Field(field) => Some(&*field.base),
@@ -23,11 +30,11 @@ impl ExpressionFlow<'_> {
             Some(Expr::Path(path)) => path.path.get_ident().filter(|name| *name != "self"),
             _ => None,
         };
-        self.note(local.and(operator),"assignment to a local; build the value in one expression");
+        self.note(local.and(operator), "assignment to a local; build the value in one expression");
     }
 }
 
-impl<'ast> Visit<'ast> for ExpressionFlow<'_> {
+impl<'ast> Visit<'ast> for Search<'_, ExpressionFlow> {
     fn visit_block(&mut self, block: &'ast Block) {
         let last = block.stmts.len().saturating_sub(1);
         let dropped = block.stmts.iter().enumerate().filter(|(at, statement)| match statement {
@@ -65,8 +72,16 @@ impl<'ast> Visit<'ast> for ExpressionFlow<'_> {
 
     fn visit_expr_binary(&mut self, binary: &'ast ExprBinary) {
         let assigning = match binary.op {
-            BinOp::AddAssign(_) | BinOp::SubAssign(_) | BinOp::MulAssign(_) | BinOp::DivAssign(_)
-            | BinOp::RemAssign(_) | BinOp::BitXorAssign(_) | BinOp::BitAndAssign(_) | BinOp::BitOrAssign(_) | BinOp::ShlAssign(_) | BinOp::ShrAssign(_) => Some(&binary.op),
+            BinOp::AddAssign(_)
+            | BinOp::SubAssign(_)
+            | BinOp::MulAssign(_)
+            | BinOp::DivAssign(_)
+            | BinOp::RemAssign(_)
+            | BinOp::BitXorAssign(_)
+            | BinOp::BitAndAssign(_)
+            | BinOp::BitOrAssign(_)
+            | BinOp::ShlAssign(_)
+            | BinOp::ShrAssign(_) => Some(&binary.op),
             _ => None,
         };
         self.assigned(&binary.left, assigning);

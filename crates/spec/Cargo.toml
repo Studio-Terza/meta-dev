@@ -26,6 +26,7 @@ machine-derive = { path = "../machine-derive" }
 newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 toml-ports = { path = "../toml-ports" }
 

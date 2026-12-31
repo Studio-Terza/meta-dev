@@ -1,6 +1,6 @@
 use dispatch_ports::{Call, Ran, SystemShell};
 use file_ports::{Bytes, Disk, Files, Location, Size, Text};
-use store_ports::{Batch, Cause, Query, Store, StoreFailure, Value};
+use store_ports::{Argument, Batch, Cause, Sql, Store, StoreFailure, Value};
 use timer_ports::{Elapsed, Wall};
 
 use crate::asked::{Refusal, Written};
@@ -29,11 +29,11 @@ impl Unstored {
 }
 
 impl Store for Unstored {
-    fn read<Q: Query>(&self, _: Q) -> Result<Q::Rows, StoreFailure> {
+    fn fetched(&self, _: Sql, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
         Err(Unstored::unopened())
     }
 
-    fn written<B: Batch>(&self, _: B) -> Result<B::Done, B::Failure> {
+    fn written<B: Batch>(&self, _: B) -> Result<store_ports::Written, B::Failure> {
         Err(B::Failure::from(Unstored::unopened()))
     }
 }
@@ -70,7 +70,7 @@ impl<D: Store> Answerer for Crew<D> {
     }
 
     fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        Ok(self.0.read(statement.clone())?)
+        Ok(statement.fetched(&self.0)?)
     }
 
     fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal> {

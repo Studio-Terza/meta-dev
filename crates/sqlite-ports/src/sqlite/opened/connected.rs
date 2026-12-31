@@ -1,6 +1,6 @@
 use rusqlite::types::{Value as Stored, ValueRef};
 use rusqlite::{Connection, Row, params_from_iter};
-use store_ports::{Argument, ColumnFailure, Execute, Fetches, Sql, StoreFailure, Value, Written};
+use store_ports::{Argument, ColumnFailure, Execute, Sql, StoreFailure, Value, Written};
 
 use super::super::failed::Unexecuted;
 
@@ -15,6 +15,14 @@ struct Bound;
 impl<'run> Connected<'run> {
     pub(super) fn over(connection: &'run Connection) -> Connected<'run> {
         Connected { connection }
+    }
+
+    pub(super) fn fetched(&self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        let mut statement = self.connection.prepare_cached(&sql.to_string()).map_err(Unexecuted::from)?;
+        let rows = statement
+            .query_map(params_from_iter(arguments.into_iter().map(Bound::argument)), Connected::row)
+            .map_err(Unexecuted::from)?;
+        rows.map(|row| row.map_err(Unexecuted::from).map_err(StoreFailure::from).and_then(|values| values)).collect()
     }
 
     fn row(row: &Row<'_>) -> rusqlite::Result<Result<Vec<Value>, StoreFailure>> {
@@ -44,16 +52,6 @@ impl Bound {
                 .map_err(|_unreadable| StoreFailure::from(ColumnFailure::Mistyped)),
             ValueRef::Blob(blob) => Ok(Value::Blob(blob.to_vec())),
         }
-    }
-}
-
-impl Fetches for Connected<'_> {
-    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        let mut statement = self.connection.prepare_cached(&sql.to_string()).map_err(Unexecuted::from)?;
-        let rows = statement
-            .query_map(params_from_iter(arguments.into_iter().map(Bound::argument)), Connected::row)
-            .map_err(Unexecuted::from)?;
-        rows.map(|row| row.map_err(Unexecuted::from).map_err(StoreFailure::from).and_then(|values| values)).collect()
     }
 }
 

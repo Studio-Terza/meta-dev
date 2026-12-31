@@ -1,6 +1,5 @@
 mod count;
 mod measure;
-mod measured;
 mod walk;
 
 pub use count::Count;

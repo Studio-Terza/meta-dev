@@ -27,9 +27,12 @@ pub use session_id::SessionId;
 pub use session_records::SessionRecords;
 pub use uuid::{Unbare, Uuid};
 
-invariants::ignored! {
-    pub(crate) enum Ignored {
-        Unparsed => "a line that does not parse as an entry is passed over",
-        Oversized => "text pieces whose join passes u32::MAX bytes say nothing",
-    }
+#[derive(strum::Display, Clone, Copy, Debug)]
+pub(crate) enum Ignored {
+    #[strum(serialize = "a line that does not parse as an entry is passed over")]
+    Unparsed,
+    #[strum(serialize = "text pieces whose join passes u32::MAX bytes say nothing")]
+    Oversized,
 }
+
+impl invariants::Ignore for Ignored {}

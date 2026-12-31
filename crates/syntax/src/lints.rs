@@ -1,6 +1,25 @@
+mod bare_outcomes;
+mod derived_tables;
+mod expression_flow;
+mod hidden_types;
+mod manual_iteration;
+mod no_dyn;
+mod no_free_fns;
+mod no_macros;
+mod no_test_only_api;
+mod private_fields;
+mod process_starters;
+mod public_api_tests;
+mod test_paths;
+mod type_shape;
+mod vec_out_params;
+
 use std::fmt;
+use std::marker::PhantomData;
 
 use pipeline::{Count, Measure};
+use syn::spanned::Spanned;
+use syn::visit::Visit;
 
 use crate::file::{File, Place};
 use crate::lint::Found;
@@ -21,33 +40,26 @@ impl fmt::Display for Told {
     }
 }
 
-macro_rules! lints {
-    ($($module:ident::$lint:ident),* $(,)?) => {
-        $(mod $module;)*
-
-        impl Told {
-            fn walked(files: &[File<'_>]) -> Vec<Told> {
-                vec![$(Told::new($module::$lint::HEADLINE, files.iter().flat_map($module::$lint::found).collect())),*]
-            }
-        }
-    };
+pub(crate) trait Lint {
+    const HEADLINE: &'static str;
 }
 
-lints! {
-    no_free_fns::NoFreeFns,
-    vec_out_params::VecOutParams,
-    type_shape::TypeShape,
-    expression_flow::ExpressionFlow,
-    manual_iteration::ManualIteration,
-    process_starters::ProcessStarters,
-    bare_outcomes::BareOutcomes,
-    no_dyn::NoDyn,
-    private_fields::PrivateFields,
-    derived_tables::DerivedTables,
-    hidden_types::HiddenTypes,
-    no_test_only_api::NoTestOnlyApi,
-    test_paths::TestPaths,
-    public_api_tests::PublicApiTests,
+#[derive(Debug)]
+pub(crate) struct Search<'run, Named> {
+    file: &'run File<'run>,
+    found: Vec<Found>,
+    lint: PhantomData<Named>,
+}
+
+impl<Named> Search<'_, Named> {
+    fn note<'node, Node: Spanned + 'node>(
+        &mut self,
+        nodes: impl IntoIterator<Item = &'node Node>,
+        said: impl fmt::Display,
+    ) {
+        let found = nodes.into_iter().map(|node| self.file.found(node, &said)).collect();
+        self.found.joining(found);
+    }
 }
 
 impl Told {
@@ -64,6 +76,38 @@ impl Told {
         found.sort();
         found.dedup();
         Told { headline, found }
+    }
+
+    fn by<'run, Named: Lint>(files: &'run [File<'run>]) -> Told
+    where
+        Search<'run, Named>: for<'node> Visit<'node>,
+    {
+        let found = files.iter().flat_map(|file| {
+            let mut search = Search { file, found: Vec::new(), lint: PhantomData::<Named> };
+            file.walk(&mut search);
+            search.found
+        });
+        Told::new(Named::HEADLINE, found.collect())
+    }
+
+    fn walked<'run>(files: &'run [File<'run>]) -> Vec<Told> {
+        vec![
+            Told::by::<no_free_fns::NoFreeFns>(files),
+            Told::by::<no_macros::NoMacros>(files),
+            Told::by::<vec_out_params::VecOutParams>(files),
+            Told::by::<type_shape::TypeShape>(files),
+            Told::by::<expression_flow::ExpressionFlow>(files),
+            Told::by::<manual_iteration::ManualIteration>(files),
+            Told::by::<process_starters::ProcessStarters>(files),
+            Told::by::<bare_outcomes::BareOutcomes>(files),
+            Told::by::<no_dyn::NoDyn>(files),
+            Told::by::<private_fields::PrivateFields>(files),
+            Told::by::<derived_tables::DerivedTables>(files),
+            Told::by::<hidden_types::HiddenTypes>(files),
+            Told::by::<no_test_only_api::NoTestOnlyApi>(files),
+            Told::by::<test_paths::TestPaths>(files),
+            Told::by::<public_api_tests::PublicApiTests>(files),
+        ]
     }
 
     pub(crate) fn all(metadata: &Metadata, files: &[File<'_>], uses: Option<&Uses>) -> Vec<Told> {

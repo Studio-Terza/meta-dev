@@ -1,7 +1,7 @@
 use std::fmt;
 
 use file_ports::Size;
-use serde::{de, ser};
+use serde::de;
 
 use crate::{Argument, Cause, Integral};
 
@@ -26,12 +26,6 @@ pub trait Column: Sized {
 }
 
 impl de::Error for ColumnFailure {
-    fn custom<Told: fmt::Display>(told: Told) -> ColumnFailure {
-        ColumnFailure::Refused(Cause::told(&told))
-    }
-}
-
-impl ser::Error for ColumnFailure {
     fn custom<Told: fmt::Display>(told: Told) -> ColumnFailure {
         ColumnFailure::Refused(Cause::told(&told))
     }

@@ -46,7 +46,7 @@ fn a_text_is_read_a_line_at_a_time() {
 
 #[test]
 fn every_command_reads_as_the_words_its_golden_says() -> Result<ExitCode, Failed> {
-    let texts: Texts = test_failure::cases!("tests/texts.toml")?;
+    let texts: Texts = test_failure::Cases::read("tests/texts.toml")?;
     let worded = |word: &Word| format!("  {word:?} {:?} {:?}\n", word.literal().is_some(), word.read::<Spoken>());
     let shown = texts.shell.iter().map(|text| {
         let read = match text.commands() {
@@ -55,5 +55,5 @@ fn every_command_reads_as_the_words_its_golden_says() -> Result<ExitCode, Failed
         };
         format!("{text:?}\n{}", read.join("  ;\n"))
     });
-    test_failure::golden!("tests/lexed.txt").checked(shown.collect::<String>())
+    test_failure::Golden::read("tests/lexed.txt")?.checked(shown.collect::<String>())
 }

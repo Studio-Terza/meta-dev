@@ -82,6 +82,9 @@ src/lib.rs:119: fn boxed
 src/lib.rs:123: fn inner_flag
 src/lib.rs:132: fn gathered
 src/lib.rs:142: fn short
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/lib.rs:95: a macro_rules! definition
+src/lib.rs:140: a macro_rules! definition
 a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
 src/lib.rs:123: fn inner_flag
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
@@ -182,6 +185,13 @@ src/required.rs:3: a condition on tests; test through the API every build has
 tests go through public APIs: they live in the tests directory and reach no file of src:
 src/allowed.rs:2: a test in src
 src/required.rs:5: a test in src
+$ no_macros
+free functions are not allowed; make them associated functions or methods:
+src/lib.rs:8: fn listed
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/lib.rs:7: a function-like proc macro
+src/lib.rs:11: a macro_rules! definition
+src/lib.rs:17: a macro_rules! definition
 $ no_test_only_api
 no feature is there for tests; test through the API every build has:
 Cargo.toml:1: test feature test-utils
@@ -198,6 +208,8 @@ src/gated.rs:1: a condition on tests; test through the API every build has
 src/gated.rs:3: a condition on tests; test through the API every build has
 src/hidden.rs:1: #[doc(hidden)]; document it, or make it private
 $ private_fields
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/lib.rs:30: a macro_rules! definition
 every field is private: build the type from whole values, and give it the work its readers did with the field:
 src/lib.rs:15: a field that is not private
 src/lib.rs:16: a field that is not private
@@ -278,6 +290,10 @@ src/lib.rs:46: fn hidden_inside
 src/lib.rs:50: fn emitted
 src/lib.rs:91: fn probe
 tests/reach.rs:12: fn listed
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/lib.rs:1: a macro_rules! definition
+src/lib.rs:47: a macro_rules! definition
+tests/reach.rs:9: a macro_rules! definition
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 src/lib.rs:10: a primitive leaf; wrap it in a newtype
 src/lib.rs:12: a primitive leaf; wrap it in a newtype
@@ -354,6 +370,8 @@ src/macros.rs:1: fn f
 src/spellings.rs:1: fn f
 src/tuples.rs:1: fn f
 src/tuples.rs:2: fn g
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/macros.rs:1: a macro_rules! definition
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 src/errors.rs:1: a String error; make it an enum
 src/fields.rs:4: a bool field; a stored flag is a stored mode, make it an enum or a type parameter
@@ -402,6 +420,9 @@ src/parts.rs:17: missed
 src/parts.rs:29: SPARED
 src/parts.rs:42: tested
 src/parts.rs:54: again
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/lib.rs:8: a macro_rules! definition
+writer/src/lib.rs:3: a macro_rules! definition
 $ vec_out_params
 free functions are not allowed; make them associated functions or methods:
 src/fine.rs:1: fn read
@@ -410,6 +431,8 @@ src/fine.rs:5: fn fill
 src/in_macro.rs:1: fn free
 src/optional.rs:1: fn g
 src/out.rs:1: fn fill
+our macros are derives and attributes only; a trait or a plainer structure removes what any other would repeat:
+src/in_macro.rs:1: a macro_rules! definition
 a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules:
 src/fine.rs:5: fn fill
 src/in_macro.rs:1: fn free

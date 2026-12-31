@@ -4,14 +4,33 @@ use syn::visit::{self, Visit};
 use syn::{Expr, Local, Macro, Pat};
 
 use crate::braces::Braces;
-use crate::lint::lint;
+use crate::lints::{Lint, Search};
 
-lint!(ManualIteration, "iterators are driven by combinators such as format, collect or sum, not by hand");
+#[derive(Debug)]
+pub(crate) struct ManualIteration;
 
-impl ManualIteration<'_> {
+impl Lint for ManualIteration {
+    const HEADLINE: &'static str = "iterators are driven by combinators such as format, collect or sum, not by hand";
+}
+
+impl ManualIteration {
     const ITERATING: [&'static str; 16] = [
-        "iter", "iter_mut", "into_iter", "chars", "bytes", "lines", "split", "split_whitespace", "rev", "skip", "take",
-        "zip", "enumerate", "map", "filter", "peekable",
+        "iter",
+        "iter_mut",
+        "into_iter",
+        "chars",
+        "bytes",
+        "lines",
+        "split",
+        "split_whitespace",
+        "rev",
+        "skip",
+        "take",
+        "zip",
+        "enumerate",
+        "map",
+        "filter",
+        "peekable",
     ];
 
     fn iterator(made: &Expr) -> Option<&Expr> {
@@ -27,7 +46,7 @@ impl ManualIteration<'_> {
     }
 }
 
-impl<'ast> Visit<'ast> for ManualIteration<'_> {
+impl<'ast> Visit<'ast> for Search<'_, ManualIteration> {
     fn visit_local(&mut self, local: &'ast Local) {
         let changing = matches!(&local.pat, Pat::Ident(name) if name.mutability.is_some());
         let made = local.init.as_ref().filter(|_| changing).and_then(|init| ManualIteration::iterator(&init.expr));

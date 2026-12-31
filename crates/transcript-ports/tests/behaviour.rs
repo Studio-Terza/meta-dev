@@ -20,14 +20,14 @@ struct Slugs {
 
 #[test]
 fn a_workspace_slugs_to_the_harness_project_directory_it_names() -> Result<ExitCode, Failed> {
-    let slugs: Slugs = test_failure::cases!("tests/slugs.toml")?;
+    let slugs: Slugs = test_failure::Cases::read("tests/slugs.toml")?;
     let named = slugs.workspaces.iter();
     let slugged = |workspace: &Location| {
         let slug = workspace.called::<ProjectSlug>(Naming::Path)?;
         Some(format!("{:?}: {slug}\n", workspace.display().to_string()))
     };
     let shown: Vec<String> = named.filter_map(slugged).collect();
-    test_failure::golden!("tests/slugs.txt").checked(shown.concat())
+    test_failure::Golden::read("tests/slugs.txt")?.checked(shown.concat())
 }
 
 struct Shown;
@@ -53,7 +53,7 @@ impl Shown {
 
 #[test]
 fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, Failed> {
-    test_failure::golden!("tests/lines.txt").checked(Shown::by_line(FIXTURE))
+    test_failure::Golden::read("tests/lines.txt")?.checked(Shown::by_line(FIXTURE))
 }
 
 #[test]

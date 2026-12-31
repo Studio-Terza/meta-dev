@@ -67,7 +67,7 @@ impl Spoken {
 #[test]
 fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_past_its_deadline()
 -> Result<ExitCode, Failed> {
-    let cases: Fixture = test_failure::cases!("tests/calls.toml")?;
+    let cases: Fixture = test_failure::Cases::read("tests/calls.toml")?;
     let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
     let alone = SystemShell::ran(calls.first().ok_or("no calls")?)?;
     let fanned = SystemShell::every(&calls);
@@ -75,7 +75,7 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
         let told = answered.as_ref().map_err(ToString::to_string);
         format!("{:?} {:?} -> {told:?}\n", spoken.arguments, spoken.fed)
     });
-    test_failure::golden!("tests/ran.txt").checked(format!("{}alone {alone:?}\n", ran.collect::<String>()))
+    test_failure::Golden::read("tests/ran.txt")?.checked(format!("{}alone {alone:?}\n", ran.collect::<String>()))
 }
 
 #[test]

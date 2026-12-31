@@ -1,7 +1,8 @@
-use std::fmt;
 use std::process::ExitCode;
+use std::{env, fmt};
 
 use console_ports::Shown;
+use file_ports::{Disk, Files};
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
 use json_ports::{Decode, Format};
@@ -47,26 +48,6 @@ pub struct Cases;
 
 #[derive(Debug)]
 struct Machine;
-
-#[macro_export]
-macro_rules! golden {
-    ($relative:literal) => {
-        $crate::Golden::embedded(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            $crate::Location::from(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-        )
-    };
-}
-
-#[macro_export]
-macro_rules! cases {
-    ($relative:literal) => {
-        $crate::Cases::parsed(
-            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $relative)),
-            &$crate::Location::from($relative),
-        )
-    };
-}
 
 impl<Failure: fmt::Display> From<Failure> for Failed {
     fn from(failure: Failure) -> Failed {
@@ -123,8 +104,13 @@ impl Machine {
 
 impl Golden {
     #[must_use]
-    pub fn embedded(held: impl fmt::Display, path: Location) -> Golden {
+    pub fn new(held: impl fmt::Display, path: Location) -> Golden {
         Golden { held: Shown::said(held), path }
+    }
+
+    pub fn read(relative: impl Into<Location>) -> Result<Golden, Failed> {
+        let path = Location::from(env::current_dir()?).join(relative);
+        Ok(Golden::new(Disk.read_text(&path)?, path))
     }
 
     pub fn checked(&self, shown: impl fmt::Display) -> Result<ExitCode, Failed> {
@@ -145,6 +131,11 @@ impl Cases {
     pub fn parsed<Read: Decode>(text: impl fmt::Display, named: &Location) -> Result<Read, Failed> {
         let shown = Shown::said(text);
         Ok(Toml::read(&Machine::unleaked(named, &shown)?.to_string())?)
+    }
+
+    pub fn read<Read: Decode>(relative: impl Into<Location>) -> Result<Read, Failed> {
+        let path = relative.into();
+        Cases::parsed(Disk.read_text(&path)?, &path)
     }
 }
 

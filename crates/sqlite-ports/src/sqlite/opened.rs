@@ -6,7 +6,7 @@ use digest_ports::Stamp;
 use file_ports::{Location, Placed};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
-use store_ports::{Batch, Query, Schema, StoreFailure};
+use store_ports::{Argument, Batch, Schema, Sql, StoreFailure, Value, Written};
 
 use super::failed::{Unbuilt, Unexecuted, Unopened};
 pub(super) use connected::Connected;
@@ -64,11 +64,11 @@ impl Opened {
         }
     }
 
-    pub(super) fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure> {
-        query.rows(&mut Connected::over(&self.connection))
+    pub(super) fn fetched(&self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        Connected::over(&self.connection).fetched(sql, arguments)
     }
 
-    pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure> {
+    pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<Written, B::Failure> {
         self.settled(|connection| batch.written(&mut Connected::over(connection)))
     }
 

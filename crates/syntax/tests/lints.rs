@@ -26,5 +26,5 @@ fn every_fixture_is_told_what_its_lints_find() -> Result<ExitCode, Failed> {
         };
         format!("$ {}\n{said}", name.display())
     });
-    test_failure::golden!("tests/lints.txt").checked(shown.collect::<String>())
+    test_failure::Golden::read("tests/lints.txt")?.checked(shown.collect::<String>())
 }

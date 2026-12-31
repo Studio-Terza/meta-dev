@@ -298,6 +298,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "serde",
+ "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -355,6 +356,7 @@ dependencies = [
  "json-ports",
  "pipeline",
  "serde",
+ "strum",
  "tempfile",
  "test-failure",
  "thiserror",
@@ -417,6 +419,7 @@ dependencies = [
  "invariants",
  "json-ports",
  "pipeline",
+ "strum",
  "syntax",
  "test-failure",
  "timer-ports",
@@ -487,6 +490,7 @@ dependencies = [
  "logos",
  "pipeline",
  "serde",
+ "strum",
  "test-failure",
 ]
 
@@ -596,6 +600,9 @@ dependencies = [
 [[package]]
 name = "invariants"
 version = "0.1.0"
+dependencies = [
+ "strum",
+]
 
 [[package]]
 name = "itoa"
@@ -669,6 +676,7 @@ dependencies = [
  "logos",
  "sqlite-ports",
  "store-ports",
+ "strum",
  "syntax",
  "test-failure",
  "thiserror",
@@ -1151,6 +1159,7 @@ dependencies = [
  "newtype-derive",
  "recordings",
  "serde",
+ "strum",
  "test-failure",
  "thiserror",
  "toml-ports",
@@ -1200,6 +1209,7 @@ name = "store-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
+ "json-derive",
  "json-ports",
  "newtype",
  "newtype-derive",
@@ -1267,6 +1277,7 @@ dependencies = [
  "proc-macro2",
  "ra-ap-rustc_lexer",
  "serde",
+ "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
@@ -1362,6 +1373,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "serde",
+ "strum",
  "thiserror",
 ]
 

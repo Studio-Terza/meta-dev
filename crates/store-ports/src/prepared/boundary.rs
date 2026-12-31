@@ -2,16 +2,13 @@ use std::fmt::Debug;
 use std::vec;
 
 use newtype_derive::{Display, Newtype};
-use pipeline::Measure;
 
 use crate::{Argument, ColumnFailure, Columns, StorageClass, StoreFailure, Value, Written};
 
 pub trait Batch {
     type Failure: From<StoreFailure>;
 
-    type Done: Measure;
-
-    fn written(self, statements: &mut impl Execute) -> Result<Self::Done, Self::Failure>;
+    fn written(self, statements: &mut impl Execute) -> Result<Written, Self::Failure>;
 }
 
 pub trait Fetches: Debug {
@@ -26,16 +23,14 @@ pub trait Fetches: Debug {
     }
 }
 
-pub trait Execute: Fetches {
+pub trait Execute: Debug {
     fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
 
-    fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<B::Done, B::Failure>
+    fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<Written, B::Failure>
     where
         Self: Sized,
     {
-        let done =
-            batches.into_iter().map(|batch| batch.written(self)).collect::<Result<Vec<B::Done>, B::Failure>>()?;
-        Ok(B::Done::total(done))
+        batches.into_iter().map(|batch| batch.written(self)).sum()
     }
 }
 
@@ -79,8 +74,6 @@ impl<Row: Columns> Prepared<Row> {
 
 impl Batch for Prepared<Written> {
     type Failure = StoreFailure;
-
-    type Done = Written;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.executed(self.sql, self.arguments?)

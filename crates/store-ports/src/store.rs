@@ -1,9 +1,9 @@
 use std::fmt::Debug;
 
-use crate::{Batch, Query, StoreFailure};
+use crate::{Argument, Batch, Sql, StoreFailure, Value, Written};
 
 pub trait Store: Debug {
-    fn read<Q: Query>(&self, query: Q) -> Result<Q::Rows, StoreFailure>;
+    fn fetched(&self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure>;
 
-    fn written<B: Batch>(&self, batch: B) -> Result<B::Done, B::Failure>;
+    fn written<B: Batch>(&self, batch: B) -> Result<Written, B::Failure>;
 }

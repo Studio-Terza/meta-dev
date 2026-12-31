@@ -15,5 +15,5 @@ fn the_jobs_are_the_property_lists_launchctl_loads() -> Result<ExitCode, Failed>
     ];
     let shown = agents.iter().map(|agent| Ok(format!("{}\n{}\n", agent.file(&folder).display(), agent.listed()?)));
     let jobs = shown.collect::<Result<String, Failed>>()?;
-    test_failure::golden!("tests/agents.txt").checked(format!("{jobs}{}\n", Agent::retired(&folder).display()))
+    test_failure::Golden::read("tests/agents.txt")?.checked(format!("{jobs}{}\n", Agent::retired(&folder).display()))
 }
