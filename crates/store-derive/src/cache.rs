@@ -1,3 +1,4 @@
 mod boundary;
+mod unexpanded;
 
-pub use boundary::{Described, Entry, Unexpanded};
+pub use boundary::{Entry, Selected};

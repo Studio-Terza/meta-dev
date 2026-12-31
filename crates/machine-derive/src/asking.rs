@@ -1,109 +1,88 @@
-use expand::Expansion;
-use proc_macro2::{Ident, TokenStream};
-use quote::{format_ident, quote};
-use syn::{Data, DeriveInput, Error, Field, Fields, Type};
+use proc_macro2::TokenStream;
+use quote::{ToTokens, format_ident, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::{Error, Field, Generics, Ident, ItemStruct, Type, Visibility};
 
 #[derive(Debug)]
-pub struct Asking;
+pub struct Asking {
+    visible: Visibility,
+    ident: Ident,
+    generics: Generics,
+    asked: Vec<Asked>,
+}
 
 #[derive(Debug)]
-struct Asked<'input> {
-    field: &'input Ident,
-    request: &'input Type,
+struct Asked {
+    field: Ident,
+    request: Type,
 }
 
 impl Asking {
     const ASKS: &'static str = "asks";
-    const UNASKED: &'static str = "a state marks the fields it asks with #[asks], one at least";
-    const UNNAMED: &'static str = "a state is a struct with named fields";
+    const UNASKED: &'static str = "a state marks the named fields it asks with #[asks], one at least";
+}
 
-    fn asked(field: &Field) -> Option<Asked<'_>> {
-        field.attrs.iter().find(|attribute| attribute.path().is_ident(Asking::ASKS))?;
-        Some(Asked { field: field.ident.as_ref()?, request: &field.ty })
+impl Asked {
+    fn marked(Field { attrs, ident, ty, .. }: Field) -> Option<Asked> {
+        attrs.iter().find(|attribute| attribute.path().is_ident(Asking::ASKS))?;
+        ident.map(|field| Asked { field, request: ty })
     }
 }
 
-#[derive(Debug)]
-struct Gathered<'input> {
-    state: &'input DeriveInput,
-    asked: Vec<Asked<'input>>,
-}
-
-impl Gathered<'_> {
-    fn name(&self) -> Ident {
-        format_ident!("{}Asks", self.state.ident)
-    }
-
-    fn declared(&self) -> TokenStream {
-        let (name, visible) = (self.name(), &self.state.vis);
-        let fields = self.asked.iter().map(|asked| asked.field);
-        let held: Vec<Ident> = (0..self.asked.len()).map(|at| format_ident!("Answer{at}")).collect();
-        quote! {
-            #[derive(::core::fmt::Debug)]
-            #visible struct #name<#(#held),*> { #(#fields: #held),* }
+impl Parse for Asking {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Asking> {
+        let ItemStruct { vis, ident, generics, fields, .. } = input.parse()?;
+        let asked: Vec<Asked> = fields.into_iter().filter_map(Asked::marked).collect();
+        match asked.as_slice() {
+            [] => Err(Error::new_spanned(ident, Asking::UNASKED)),
+            [_, ..] => Ok(Asking { visible: vis, ident, generics, asked }),
         }
     }
+}
 
-    fn joined(&self) -> TokenStream {
-        let name = self.name();
-        let fields: Vec<&Ident> = self.asked.iter().map(|asked| asked.field).collect();
-        let requests = self.asked.iter().map(|asked| asked.request);
-        quote! {
-            type Answer = #name<#(<#requests as ::machine::Request>::Answer),*>;
-
-            fn answer<A: ::machine::Answerer>(
-                &self,
-                answers: &A,
-                now: &mut ::timer_ports::Wall,
-            ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
-                ::core::result::Result::Ok(#name {
-                    #(#fields: ::machine::Request::answer(&self.#fields, answers, now)?),*
-                })
+impl ToTokens for Asking {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Asking { visible, ident, generics, asked } = self;
+        let (declared, answer, answered) = match asked.as_slice() {
+            [Asked { field, request }] => (
+                TokenStream::new(),
+                quote!(<#request as ::machine::Request>::Answer),
+                quote!(::machine::Request::answer(&self.#field, answers, now)),
+            ),
+            several => {
+                let name = format_ident!("{ident}Asks");
+                let fields: Vec<&Ident> = several.iter().map(|each| &each.field).collect();
+                let requests = several.iter().map(|each| &each.request);
+                (
+                    quote! {
+                        #[derive(::core::fmt::Debug)]
+                        #visible struct #name { #(#fields: <#requests as ::machine::Request>::Answer),* }
+                    },
+                    name.to_token_stream(),
+                    quote! {
+                        ::core::result::Result::Ok(#name {
+                            #(#fields: ::machine::Request::answer(&self.#fields, answers, now)?),*
+                        })
+                    },
+                )
             }
-        }
-    }
-}
-
-impl Asked<'_> {
-    fn passed(&self) -> TokenStream {
-        let Asked { field, request } = self;
-        quote! {
-            type Answer = <#request as ::machine::Request>::Answer;
-
-            fn answer<A: ::machine::Answerer>(
-                &self,
-                answers: &A,
-                now: &mut ::timer_ports::Wall,
-            ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
-                ::machine::Request::answer(&self.#field, answers, now)
-            }
-        }
-    }
-}
-
-impl Expansion for Asking {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let named = match &input.data {
-            Data::Struct(data) => match &data.fields {
-                Fields::Named(named) => Ok(named),
-                Fields::Unnamed(_) | Fields::Unit => Err(Error::new_spanned(&input.ident, Asking::UNNAMED)),
-            },
-            Data::Enum(_) | Data::Union(_) => Err(Error::new_spanned(&input.ident, Asking::UNNAMED)),
-        }?;
-        let gathered = Gathered { state: &input, asked: named.named.iter().filter_map(Asking::asked).collect() };
-        let (declared, requesting) = match gathered.asked.as_slice() {
-            [] => return Err(Error::new_spanned(&input.ident, Asking::UNASKED)),
-            [asked] => (TokenStream::new(), asked.passed()),
-            [_, ..] => (gathered.declared(), gathered.joined()),
         };
-        let name = &input.ident;
-        let (implemented, arguments, bounds) = input.generics.split_for_impl();
-        Ok(quote! {
+        let (implemented, arguments, bounds) = generics.split_for_impl();
+        quote! {
             #declared
 
-            impl #implemented ::machine::Request for #name #arguments #bounds {
-                #requesting
+            impl #implemented ::machine::Request for #ident #arguments #bounds {
+                type Answer = #answer;
+
+                fn answer<A: ::machine::Answerer>(
+                    &self,
+                    answers: &A,
+                    now: &mut ::timer_ports::Wall,
+                ) -> ::core::result::Result<Self::Answer, ::machine::Exhausted> {
+                    #answered
+                }
             }
-        })
+        }
+        .to_tokens(tokens);
     }
 }

@@ -1,34 +1,35 @@
-use expand::Expansion;
 use proc_macro2::TokenStream;
-use quote::quote;
-use syn::{Data, DeriveInput, Error};
+use quote::{ToTokens, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::{Ident, ItemEnum};
 
 #[derive(Debug)]
-pub struct Spelled;
-
-impl Spelled {
-    const UNNAMED: &'static str = "a spelled column is an enum, stored as the name of its variant";
+pub struct Spelled {
+    ident: Ident,
 }
 
-impl Expansion for Spelled {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let name = &input.ident;
-        let (implemented, arguments, bounds) = input.generics.split_for_impl();
-        match &input.data {
-            Data::Struct(_) | Data::Union(_) => Err(Error::new_spanned(name, Spelled::UNNAMED)),
-            Data::Enum(_) => Ok(quote! {
-                impl #implemented ::store_ports::Column for #name #arguments #bounds {
-                    type Raw = ::store_ports::Textual;
+impl Parse for Spelled {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Spelled> {
+        input.parse().map(|ItemEnum { ident, .. }| Spelled { ident })
+    }
+}
 
-                    fn argument(&self) -> ::core::result::Result<::store_ports::Argument, ::store_ports::ColumnFailure> {
-                        ::core::result::Result::Ok(::store_ports::Argument::Text(::std::string::ToString::to_string(self)))
-                    }
+impl ToTokens for Spelled {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Spelled { ident } = self;
+        quote! {
+            impl ::store_ports::Column for #ident {
+                type Raw = ::store_ports::Textual;
 
-                    fn from_raw(raw: Self::Raw) -> ::core::result::Result<Self, ::store_ports::ColumnFailure> {
-                        raw.named()
-                    }
+                fn argument(&self) -> ::core::result::Result<::store_ports::Argument, ::store_ports::ColumnFailure> {
+                    ::core::result::Result::Ok(::store_ports::Argument::Text(::std::string::ToString::to_string(self)))
                 }
-            }),
+
+                fn from_raw(raw: Self::Raw) -> ::core::result::Result<Self, ::store_ports::ColumnFailure> {
+                    raw.named()
+                }
+            }
         }
+        .to_tokens(tokens);
     }
 }

@@ -1,63 +1,63 @@
-use std::iter;
-
-use expand::Expansion;
-use file_ports::{Disk, Files, Kind, Location};
+use file_ports::{Disk, FileFailure, Files, Kind, Location};
 use proc_macro2::TokenStream;
-use quote::quote;
-use syn::{DeriveInput, Error, LitStr};
+use quote::{ToTokens, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::{DeriveInput, Error, Ident, LitStr};
 
 #[derive(Debug)]
-pub struct Embedded;
+pub struct Embedded {
+    ident: Ident,
+    base: Location,
+    files: Vec<Location>,
+}
 
 impl Embedded {
     const ATTRIBUTE: &'static str = "embedded";
     const UNMARKED: &'static str = "an embedded tree names its folder: #[embedded(\"folder\")]";
 
-    fn walked(relative: &LitStr, base: &Location) -> syn::Result<Vec<Location>> {
-        let span = relative.span();
-        let listed = |directories: Vec<&Location>| -> syn::Result<Vec<Location>> {
-            let lists = directories.into_iter().map(|directory| Disk.entries(directory));
-            let entries = lists.collect::<Result<Vec<Vec<Location>>, _>>();
-            Ok(entries.map_err(|failure| Error::new(span, failure))?.into_iter().flatten().collect())
-        };
-        let root = base.join(relative.value());
-        let levels = iter::successors(Some(listed(vec![&root])), |level| match level {
-            Ok(entries) => {
-                let directories: Vec<&Location> =
-                    entries.iter().filter(|entry| matches!(Disk.kind(entry), Kind::Directory)).collect();
-                directories.first().map(|_deeper| listed(directories.clone()))
-            }
-            Err(_unlisted) => None,
+    fn below(directory: &Location) -> Result<Vec<Location>, FileFailure> {
+        let listed = Disk.entries(directory)?.into_iter().map(|entry| match Disk.kind(&entry) {
+            Kind::Directory => Embedded::below(&entry),
+            Kind::File | Kind::Link | Kind::Missing => Ok(vec![entry]),
         });
-        let entries: Vec<Vec<Location>> = levels.collect::<syn::Result<_>>()?;
-        let kept = entries.into_iter().flatten().filter(|entry| matches!(Disk.kind(entry), Kind::File | Kind::Link));
-        kept.map(|entry| entry.strip_prefix(base).map_err(|outside| Error::new(span, outside))).collect()
+        listed.collect::<Result<Vec<Vec<Location>>, FileFailure>>().map(|levels| levels.concat())
     }
 }
 
-impl Expansion for Embedded {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let name = &input.ident;
-        let marked = input.attrs.iter().find(|attribute| attribute.path().is_ident(Embedded::ATTRIBUTE));
-        let relative: LitStr = marked.ok_or_else(|| Error::new_spanned(name, Embedded::UNMARKED))?.parse_args()?;
-        let calling = name.span().local_file().map(Location::from);
+impl Parse for Embedded {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Embedded> {
+        let DeriveInput { attrs, ident, .. } = input.parse()?;
+        let marked = attrs.iter().find(|attribute| attribute.path().is_ident(Embedded::ATTRIBUTE));
+        let folder: LitStr = marked.ok_or_else(|| Error::new_spanned(&ident, Embedded::UNMARKED))?.parse_args()?;
+        let calling = ident.span().local_file().map(Location::from);
         let base = calling.and_then(|file| file.parent()).unwrap_or_default();
-        let found = Embedded::walked(&relative, &base)?;
-        let entries = found.iter().map(|path| {
-            let shown = path.display().to_string();
-            quote!((::file_ports::Location::from(#shown), ::file_ports::Text::new(::std::string::String::from(include_str!(#shown)))))
-        });
-        let shown = base.display().to_string();
-        Ok(quote! {
-            impl ::test_failure::Embedded for #name {
+        let found =
+            Embedded::below(&base.join(folder.value())).map_err(|failure| Error::new(folder.span(), failure))?;
+        let beside = found.iter().map(|path| path.strip_prefix(&base));
+        let files = beside.collect::<Result<_, _>>().map_err(|outside| Error::new(folder.span(), outside))?;
+        Ok(Embedded { ident, base, files })
+    }
+}
+
+impl ToTokens for Embedded {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Embedded { ident, base, files } = self;
+        let beside = base.display().to_string();
+        let paths: Vec<String> = files.iter().map(|path| path.display().to_string()).collect();
+        quote! {
+            impl ::test_failure::Embedded for #ident {
                 fn base() -> ::file_ports::Location {
-                    ::file_ports::Location::from(#shown)
+                    ::file_ports::Location::from(#beside)
                 }
 
                 fn files() -> ::std::collections::BTreeMap<::file_ports::Location, ::file_ports::Text> {
-                    ::std::collections::BTreeMap::from([#(#entries),*])
+                    ::std::collections::BTreeMap::from([#((
+                        ::file_ports::Location::from(#paths),
+                        ::file_ports::Text::new(::std::string::String::from(include_str!(#paths))),
+                    )),*])
                 }
             }
-        })
+        }
+        .to_tokens(tokens);
     }
 }
