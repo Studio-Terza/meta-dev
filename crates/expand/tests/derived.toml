@@ -16,6 +16,7 @@ shaped = [
     "union Bits { word: u32, bytes: Bytes }",
 ]
 real = ["struct SystemClock;", "struct Pooled<T: Send>(T);"]
+op = ["struct Now;", "struct Read<Q: Query>(Q);"]
 resource = ["struct Shell;", "struct Held<T>(T);"]
 constructors = [
     "struct Rounds(usize);",

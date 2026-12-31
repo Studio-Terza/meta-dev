@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use expand::Expansion;
 use expand::asking::Asking;
 use expand::newtype::{Constructors, Deserializing, Formatting, Generating, Parsed, Serializing, Storing};
-use expand::port::{Ask, Protocol, Real, Request, Resource};
+use expand::port::{Ask, Op, Protocol, Real, Request, Resource};
 use expand::provenance::{Foreign, Ours};
 use expand::shaped::Shaped;
 use expand::state::Next;
@@ -27,6 +27,7 @@ struct Derived {
     foreign: Vec<String>,
     shaped: Vec<String>,
     real: Vec<String>,
+    op: Vec<String>,
     resource: Vec<String>,
     ask: Vec<String>,
     protocol: Vec<String>,
@@ -92,6 +93,7 @@ fn every_derive_expands_its_items_as_the_golden_says() -> Result<ExitCode, Faile
         .chain(derived.foreign.iter().map(|item| expanded("foreign", item, Foreign::derived)))
         .chain(derived.shaped.iter().map(|item| expanded("shaped", item, Shaped::derived)))
         .chain(derived.real.iter().map(|item| expanded("real", item, Real::derived)))
+        .chain(derived.op.iter().map(|item| expanded("op", item, Op::derived)))
         .chain(derived.ask.iter().map(|item| expanded("ask", item, Ask::derived)))
         .chain(derived.protocol.iter().map(|item| expanded("protocol", item, Protocol::derived)))
         .chain(derived.asking.iter().map(|item| expanded("asking", item, Asking::derived)))
