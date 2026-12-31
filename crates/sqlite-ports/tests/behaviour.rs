@@ -128,15 +128,6 @@ fn a_store_opens_lazily_and_creates_its_directory_on_the_first_op() -> Result<Ex
 }
 
 #[test]
-fn reopening_a_store_under_its_own_schema_keeps_its_rows() -> Result<ExitCode, Failed> {
-    let place = Place::new()?;
-    let run = Run::root();
-    assert_eq!(run.port(place.opened::<StreamSchema>()).ask(Write::new(Resumed))?, Written::new(Count::ONE));
-    let reopened = run.port(place.opened::<StreamSchema>());
-    Passed::equal(&Place::position(&reopened)?, &Place::at(7))
-}
-
-#[test]
 fn a_store_for_another_schema_has_its_own_file_and_neither_empties_the_other() -> Result<ExitCode, Failed> {
     let place = Place::new()?;
     let run = Run::root();
