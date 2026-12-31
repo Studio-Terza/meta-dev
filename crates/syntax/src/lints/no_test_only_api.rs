@@ -1,7 +1,6 @@
 use syn::visit::Visit;
 use syn::{Attribute, Macro, Meta, Path};
 
-use crate::braces::Braces;
 use crate::file::Place;
 use crate::lints::{Lint, Search};
 use crate::words::Words;
@@ -37,6 +36,5 @@ impl<'ast> Visit<'ast> for Search<'_, NoTestOnlyApi> {
 
     fn visit_macro(&mut self, invocation: &'ast Macro) {
         self.conditional(&invocation.path, &invocation.tokens);
-        Braces::walk(invocation, self);
     }
 }

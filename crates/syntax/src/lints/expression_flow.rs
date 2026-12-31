@@ -2,9 +2,8 @@ use std::iter;
 
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprWhile, Ident, Macro, Stmt};
+use syn::{BinOp, Block, Expr, ExprAssign, ExprBinary, ExprForLoop, ExprIf, ExprLoop, ExprWhile, Ident, Stmt};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -86,9 +85,5 @@ impl<'ast> Visit<'ast> for Search<'_, ExpressionFlow> {
         };
         self.assigned(&binary.left, assigning);
         visit::visit_expr_binary(self, binary);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

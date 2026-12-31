@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprArray, ExprLit, ExprMatch, Ident, ImplItemConst, ItemConst, Lit, Macro, Pat, Path};
+use syn::{Expr, ExprArray, ExprLit, ExprMatch, Ident, ImplItemConst, ItemConst, Lit, Pat, Path};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -91,9 +90,5 @@ impl<'ast> Visit<'ast> for Search<'_, DerivedTables> {
     fn visit_impl_item_const(&mut self, constant: &'ast ImplItemConst) {
         self.listed(&constant.expr);
         visit::visit_impl_item_const(self, constant);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

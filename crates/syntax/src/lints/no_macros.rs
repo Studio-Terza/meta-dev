@@ -1,7 +1,6 @@
 use syn::visit::{self, Visit};
 use syn::{ItemFn, Macro};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -20,6 +19,5 @@ impl<'ast> Visit<'ast> for Search<'_, NoMacros> {
 
     fn visit_macro(&mut self, invocation: &'ast Macro) {
         self.note(invocation.path.is_ident("macro_rules").then_some(invocation), "a macro_rules! definition");
-        Braces::walk(invocation, self);
     }
 }

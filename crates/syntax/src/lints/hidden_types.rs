@@ -1,7 +1,6 @@
+use syn::ItemType;
 use syn::visit::Visit;
-use syn::{ItemType, Macro};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -14,9 +13,5 @@ impl Lint for HiddenTypes {
 impl<'ast> Visit<'ast> for Search<'_, HiddenTypes> {
     fn visit_item_type(&mut self, alias: &'ast ItemType) {
         self.note([&alias.ident], format_args!("type {} renames a type", alias.ident));
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

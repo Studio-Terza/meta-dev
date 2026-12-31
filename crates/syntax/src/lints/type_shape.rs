@@ -1,7 +1,6 @@
 use syn::visit::{self, Visit};
-use syn::{FnArg, Generics, ImplItem, ItemEnum, ItemImpl, ItemStruct, ItemType, Macro, ReturnType, Signature, Type};
+use syn::{FnArg, Generics, ImplItem, ItemEnum, ItemImpl, ItemStruct, ItemType, ReturnType, Signature, Type};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 use crate::metadata::Charter;
 use crate::typed::Typed;
@@ -120,9 +119,5 @@ impl<'ast> Visit<'ast> for Search<'_, TypeShape> {
             ReturnType::Default => None,
         };
         self.shaped(&taken.chain(given).collect::<Vec<&Type>>());
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

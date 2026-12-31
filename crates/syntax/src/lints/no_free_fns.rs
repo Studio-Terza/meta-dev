@@ -1,7 +1,6 @@
+use syn::ItemFn;
 use syn::visit::{self, Visit};
-use syn::{ItemFn, Macro};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -22,9 +21,5 @@ impl<'ast> Visit<'ast> for Search<'_, NoFreeFns> {
         let called = marks.chain([name]).any(|word| NoFreeFns::CALLED_BY_NAME.iter().any(|known| word == known));
         self.note((!called).then_some(name), format_args!("fn {name}"));
         visit::visit_item_fn(self, function);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

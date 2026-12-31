@@ -1,7 +1,6 @@
 use syn::visit::Visit;
-use syn::{Field, Macro, Visibility};
+use syn::{Field, Visibility};
 
-use crate::braces::Braces;
 use crate::lints::{Lint, Search};
 
 #[derive(Debug)]
@@ -16,9 +15,5 @@ impl<'ast> Visit<'ast> for Search<'_, PrivateFields> {
     fn visit_field(&mut self, field: &'ast Field) {
         let open = Some(&field.vis).filter(|seen| !matches!(seen, Visibility::Inherited));
         self.note(open, "a field that is not private");
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

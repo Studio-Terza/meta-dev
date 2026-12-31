@@ -1,9 +1,8 @@
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, Macro, ReturnType, Signature, Token};
+use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, ReturnType, Signature, Token};
 use syn::{TraitItemFn, Type, TypePath};
 
-use crate::braces::Braces;
 use crate::file::Place;
 use crate::lints::{Lint, Search};
 use crate::typed::Typed;
@@ -73,10 +72,9 @@ impl<'ast> Visit<'ast> for Search<'_, BareOutcomes> {
     }
 
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
-        let made = |name| matches!(&*call.func, Expr::Path(path) if path.path.is_ident(name));
-        let forged =
-            call.args.first().filter(|_| made("Ok") && self.file.place() == Place::Tests).and_then(BareOutcomes::code);
-        self.note(BareOutcomes::unit(&call.args).filter(|_| made("Some")), BareOutcomes::WITNESS);
+        let made = matches!(&*call.func, Expr::Path(path) if path.path.is_ident("Some"));
+        let forged = call.args.first().filter(|_| self.file.place() == Place::Tests).and_then(BareOutcomes::code);
+        self.note(BareOutcomes::unit(&call.args).filter(|_| made), BareOutcomes::WITNESS);
         self.note(forged, BareOutcomes::FORGED);
         visit::visit_expr_call(self, call);
     }
@@ -85,9 +83,5 @@ impl<'ast> Visit<'ast> for Search<'_, BareOutcomes> {
         let made = call.method == "then_some";
         self.note(BareOutcomes::unit(&call.args).filter(|_| made), BareOutcomes::WITNESS);
         visit::visit_expr_method_call(self, call);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

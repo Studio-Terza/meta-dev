@@ -353,6 +353,7 @@ corpus/tests/reads.rs:6: a test path that leaves its crate
 corpus/tests/reads.rs:8: a test path that leaves its crate
 corpus/tests/reads.rs:14: a test path that leaves its crate
 corpus/tests/reads.rs:19: a test path that leaves its crate
+corpus/tests/reads.rs:28: a test path that leaves its crate
 corpus/tests/reads.rs:30: a test path that leaves its crate
 corpus/tests/reads.rs:31: a test path that leaves its crate
 tests go through public APIs: they live in the tests directory and reach no file of src:

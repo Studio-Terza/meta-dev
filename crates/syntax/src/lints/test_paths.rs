@@ -1,8 +1,7 @@
 use file_ports::{Location, Part};
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, ImplItemConst, ItemConst, Lit, Macro};
+use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, ImplItemConst, ItemConst, Lit};
 
-use crate::braces::Braces;
 use crate::file::Place;
 use crate::lints::{Lint, Search};
 
@@ -58,9 +57,5 @@ impl<'ast> Visit<'ast> for Search<'_, TestPaths> {
     fn visit_impl_item_const(&mut self, item: &'ast ImplItemConst) {
         self.given([&item.expr]);
         visit::visit_impl_item_const(self, item);
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

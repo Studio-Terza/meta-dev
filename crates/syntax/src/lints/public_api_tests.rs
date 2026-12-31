@@ -1,7 +1,6 @@
+use syn::Attribute;
 use syn::visit::Visit;
-use syn::{Attribute, Macro};
 
-use crate::braces::Braces;
 use crate::file::Place;
 use crate::lints::{Lint, Search};
 
@@ -23,9 +22,5 @@ impl<'ast> Visit<'ast> for Search<'_, PublicApiTests> {
         let test = marked.filter(|last| PublicApiTests::TESTS.iter().any(|name| last.ident == name));
         self.note(test, "a test in src");
         self.note(attribute.path().is_ident("path").then_some(attribute), "a module at a #[path]");
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }

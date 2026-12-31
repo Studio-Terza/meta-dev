@@ -7,6 +7,7 @@ use rustc_lexer::{FrontmatterAllowed, TokenKind, tokenize};
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
+use crate::braces::Braces;
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::lint::Found;
@@ -20,6 +21,7 @@ pub(crate) struct File<'run> {
     shown: Location,
     text: String,
     syntax: syn::File,
+    braces: Braces,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,11 +43,13 @@ impl<'run> File<'run> {
             line: Line::from(refused.span().start().line),
             source: refused,
         })?;
-        Ok(File { package, within, shown, text, syntax })
+        let braces = Braces::within(&syntax);
+        Ok(File { package, within, shown, text, syntax, braces })
     }
 
     pub(crate) fn walk(&self, lint: &mut impl for<'node> Visit<'node>) {
         lint.visit_file(&self.syntax);
+        self.braces.walk(lint);
     }
 
     pub(crate) fn found(&self, node: &impl Spanned, said: impl fmt::Display) -> Found {

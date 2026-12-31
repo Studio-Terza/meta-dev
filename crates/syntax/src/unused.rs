@@ -9,7 +9,6 @@ use syn::{
     ItemType, ItemUse, Macro, Signature, TraitItem, TraitItemConst, TraitItemFn, TraitItemType, Visibility,
 };
 
-use crate::braces::Braces;
 use crate::file::{File, Place};
 use crate::lint::Found;
 use crate::metadata::Metadata;
@@ -152,6 +151,5 @@ impl<'ast> Visit<'ast> for Unused<'_> {
     fn visit_macro(&mut self, invocation: &'ast Macro) {
         let writes = Unused::WRITERS.iter().any(|writer| invocation.path.is_ident(writer));
         self.written.joining(if writes { Named::written(self.file, &invocation.tokens) } else { Vec::new() });
-        Braces::walk(invocation, self);
     }
 }

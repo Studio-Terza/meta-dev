@@ -1,7 +1,6 @@
 use syn::visit::{self, Visit};
-use syn::{Expr, ExprCall, Macro, Path, UseRename};
+use syn::{Expr, ExprCall, Path, UseRename};
 
-use crate::braces::Braces;
 use crate::file::Place;
 use crate::lints::{Lint, Search};
 use crate::metadata::Charter;
@@ -42,9 +41,5 @@ impl<'ast> Visit<'ast> for Search<'_, ProcessStarters> {
             Some(_own) => {}
             None => visit::visit_expr_call(self, call),
         }
-    }
-
-    fn visit_macro(&mut self, invocation: &'ast Macro) {
-        Braces::walk(invocation, self);
     }
 }
