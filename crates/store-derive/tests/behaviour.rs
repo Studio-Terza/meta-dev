@@ -25,29 +25,26 @@ struct CursorRow {
 }
 
 #[derive(Columns, Debug, PartialEq, Eq)]
-struct ToolRow {
-    message: Task,
-    name: Task,
-    target: Option<Task>,
+struct ParentRow {
+    session: Task,
+    parent: Option<Task>,
 }
 
 #[derive(Statement, Debug)]
 #[statement(
     r#"
 SELECT
-  t.message,
-  t.name,
-  t.target
+  session,
+  parent
 FROM
-  tool_uses t
-  JOIN calls c ON c.message = t.message
+  messages
 WHERE
-  date(c.at) = coalesce(?1, date(c.at))
+  uuid = ?1
 "#,
-    Row = ToolRow
+    Row = ParentRow
 )]
-struct ToolsOn {
-    day: Task,
+struct ParentOf {
+    uuid: Task,
 }
 
 #[derive(store_derive::Spelled, strum::Display, strum::VariantArray, Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,10 +84,9 @@ fn a_row_reads_back_from_the_columns_its_statement_binds_and_refuses_what_they_c
 
 #[test]
 fn a_statement_reads_each_column_it_selects_into_the_field_of_its_name_and_a_null_as_nothing() {
-    let [message, name, day] = ["m", "Bash", "2026-12-31"].map(|said| Task(String::from(said)));
-    let mut table = Table(vec![Value::Text(message.0.clone()), Value::Text(name.0.clone()), Value::Null]);
-    let read = table.rows(ToolsOn { day }.prepared());
-    assert!(read.is_ok_and(|rows| rows == [ToolRow { message, name, target: None }]));
+    let [session, uuid] = ["s", "u"].map(|said| Task(String::from(said)));
+    let read = Table(vec![Value::Text(session.0.clone()), Value::Null]).rows(ParentOf { uuid }.prepared());
+    assert!(read.is_ok_and(|rows| rows == [ParentRow { session, parent: None }]));
 }
 
 #[test]

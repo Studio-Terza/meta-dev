@@ -1,0 +1,22 @@
+{
+  "query": "\nSELECT\n  session,\n  parent\nFROM\n  messages\nWHERE\n  uuid = ?1\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "session",
+        "type_info": "Text"
+      },
+      {
+        "name": "parent",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  }
+}
