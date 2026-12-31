@@ -2,51 +2,24 @@ mod log;
 mod outcomes;
 mod report;
 
-pub(crate) use outcomes::Mutant;
-
 use console_ports::{Answer, Argument, Code, Shown};
 use file_ports::Location;
 use json_ports::Json;
-use machine::{Ended, FileOf, State, Unparsed};
-use machine_derive::{Asking, Next};
-use pipeline::Pipeline;
+use machine::{Ended, FileOf, State, Step, Write};
+use machine_derive::Asking;
+use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
 use crate::kills::outcomes::{Outcomes, Ran};
 use crate::kills::report::{Matrix, Report};
-use crate::writing::Writing;
 
 #[derive(Asking, Debug)]
 pub(crate) struct Kills {
     #[asks]
-    listed: FileOf<Outcomes>,
-    directory: Location,
-    gathered: Gathered,
-}
-
-#[derive(Debug)]
-struct KillMatrix;
-
-#[derive(Debug)]
-struct Reported {
-    report: Report,
-    summary: Shown,
-}
-
-#[derive(Debug)]
-struct Gathered {
-    report: FileOf<Report>,
+    listed: Vec<FileOf<Outcomes>>,
     shards: Vec<Location>,
-    ran: Vec<Ran>,
-}
-
-#[derive(Next, Debug)]
-pub(crate) enum Followed {
-    Opening(Kills),
-    Logging(Logging),
-    Reporting(Writing),
-    Ended(Ended<Result<Answer, Failure>>),
+    report: FileOf<Report>,
 }
 
 #[derive(Asking, Debug)]
@@ -54,7 +27,14 @@ pub(crate) struct Logging {
     #[asks]
     logs: Vec<FileOf<Log>>,
     outcomes: Outcomes,
-    gathered: Gathered,
+    report: FileOf<Report>,
+}
+
+#[derive(Asking, Debug)]
+pub(crate) struct Reporting {
+    #[asks]
+    write: Write,
+    summary: Shown,
 }
 
 impl TryFrom<&[Argument]> for Kills {
@@ -62,88 +42,56 @@ impl TryFrom<&[Argument]> for Kills {
 
     fn try_from(given: &[Argument]) -> Result<Kills, Failure> {
         let [report, first, rest @ ..] = given else { return Err(Failure::Usage) };
-        let gathered =
-            Gathered { report: report.into(), shards: rest.iter().map(Location::from).collect(), ran: Vec::new() };
-        Ok(Kills::opening(first.into(), gathered))
-    }
-}
-
-impl Kills {
-    fn opening(directory: Location, gathered: Gathered) -> Kills {
-        Kills { listed: Outcomes::within(&directory), directory, gathered }
-    }
-}
-
-impl Gathered {
-    fn following(self) -> Followed {
-        match self.shards.split_first() {
-            Some((directory, left)) => {
-                Followed::Opening(Kills::opening(directory.clone(), Gathered { shards: left.to_vec(), ..self }))
-            }
-            None => self.reported(),
-        }
-    }
-
-    fn reported(self) -> Followed {
-        let Gathered { report, ran, .. } = self;
-        let writing = KillMatrix.run(ran).and_then(|Reported { report: held, summary }| {
-            let answer = Answer::new(Code::Passed).showing(summary);
-            Ok(Writing::answering(answer).writing(report.write(&held)?))
-        });
-        match writing {
-            Ok(reporting) => Followed::Reporting(reporting),
-            Err(failure) => Followed::Ended(Ended::new(Err(failure))),
-        }
+        let shards: Vec<Location> = [first].into_iter().chain(rest).map(Location::from).collect();
+        Ok(Kills { listed: shards.iter().map(Outcomes::within).collect(), shards, report: report.into() })
     }
 }
 
 impl State for Kills {
-    type Next = Followed;
+    type Next = Step<Logging, Result<Answer, Failure>>;
 
-    fn next(self, read: Self::Answer) -> Followed {
-        let Kills { directory, gathered, .. } = self;
-        let failure = match read {
-            Ok(outcomes) => {
-                return Followed::Logging(Logging { logs: outcomes.logs(&directory), outcomes, gathered });
+    fn next(self, read: Self::Answer) -> Self::Next {
+        let Kills { shards, report, .. } = self;
+        match read.into_iter().collect::<Result<Vec<Outcomes>, _>>() {
+            Ok(listed) => {
+                let placed = shards.iter().zip(listed).map(|(shard, outcomes)| outcomes.under(shard));
+                let outcomes: Outcomes = placed.collect();
+                Step::Next(Logging { logs: outcomes.logs(), outcomes, report })
             }
-            Err(Unparsed::Refused { file, said }) => Failure::Unreadable { path: file, said },
-            Err(Unparsed::Unread { file, said }) => Failure::Outcomes { path: file, source: said },
-        };
-        Followed::Ended(Ended::new(Err(failure)))
-    }
-}
-
-impl State for Logging {
-    type Next = Followed;
-
-    fn next(self, read: Self::Answer) -> Followed {
-        let Logging { outcomes, gathered, .. } = self;
-        match read.into_iter().collect::<Result<Vec<Log>, _>>().map_err(Failure::from) {
-            Ok(logs) => {
-                let ran = gathered.ran.into_iter().chain(outcomes.ran(logs)).collect();
-                Gathered { ran, ..gathered }.following()
-            }
-            Err(failure) => Followed::Ended(Ended::new(Err(failure))),
+            Err(unparsed) => Step::Ended(Ended::new(Err(Failure::from(unparsed)))),
         }
     }
 }
 
-impl Pipeline for KillMatrix {
-    type Unit = Ran;
-    type Parsed = Matrix;
-    type Measured = Report;
-    type Act = Result<Reported, Failure>;
+impl State for Logging {
+    type Next = Step<Reporting, Result<Answer, Failure>>;
 
-    fn parsed(&self, ran: Ran) -> Matrix {
-        ran.matrix()
+    fn next(self, read: Self::Answer) -> Self::Next {
+        let Logging { outcomes, report, .. } = self;
+        let logged = read.into_iter().collect::<Result<Vec<Log>, _>>().map_err(Failure::from);
+        match logged.and_then(|logs| Reporting::of(outcomes.ran(logs), &report)) {
+            Ok(reporting) => Step::Next(reporting),
+            Err(failure) => Step::Ended(Ended::new(Err(failure))),
+        }
     }
+}
 
-    fn measured(&self, matrix: Matrix) -> Report {
-        Report::from(matrix)
-    }
-
-    fn act(&self, report: Report) -> Result<Reported, Failure> {
+impl Reporting {
+    fn of(ran: Vec<Ran>, file: &FileOf<Report>) -> Result<Reporting, Failure> {
+        let report = Report::from(Matrix::total(ran.into_iter().map(Ran::matrix)));
         let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
-        Ok(Reported { report, summary: Shown::said(format_args!("{summary}\n")) })
+        Ok(Reporting { write: file.write(&report)?, summary: Shown::said(format_args!("{summary}\n")) })
+    }
+}
+
+impl State for Reporting {
+    type Next = Ended<Result<Answer, Failure>>;
+
+    fn next(self, wrote: Self::Answer) -> Self::Next {
+        let Reporting { write, summary } = self;
+        Ended::new(match wrote {
+            Ok(_written) => Ok(Answer::new(Code::Passed).showing(summary)),
+            Err(said) => Err(Failure::Unwritten(write, said)),
+        })
     }
 }

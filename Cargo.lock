@@ -98,7 +98,6 @@ dependencies = [
  "console-ports",
  "dispatch-ports",
  "file-ports",
- "github-ports",
  "grammar",
  "json-derive",
  "json-ports",
@@ -110,12 +109,9 @@ dependencies = [
  "pipeline",
  "port-core",
  "serde",
- "store-ports",
- "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
- "toml-ports",
 ]
 
 [[package]]
@@ -527,20 +523,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "github-ports"
-version = "0.1.0"
-dependencies = [
- "newtype",
- "newtype-derive",
- "port-core",
- "port-derive",
- "proptest",
- "strum",
- "test-failure",
- "thiserror",
-]
-
-[[package]]
 name = "golden-recorder"
 version = "0.1.0"
 dependencies = [
@@ -834,16 +816,13 @@ dependencies = [
 name = "machine-derive"
 version = "0.1.0"
 dependencies = [
+ "console-ports",
  "dispatch-ports",
  "expand",
  "file-ports",
- "json-derive",
  "json-ports",
  "machine",
- "newtype",
- "newtype-derive",
- "pipeline",
- "serde",
+ "test-failure",
  "timer-ports",
 ]
 
@@ -871,6 +850,7 @@ dependencies = [
  "newtype",
  "proptest",
  "serde",
+ "test-failure",
  "thiserror",
 ]
 
@@ -959,9 +939,6 @@ name = "port-derive"
 version = "0.1.0"
 dependencies = [
  "expand",
- "invariants",
- "newtype",
- "newtype-derive",
  "port-core",
  "thiserror",
 ]

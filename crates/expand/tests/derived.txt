@@ -26,6 +26,10 @@ real struct SystemClock;
   impl :: port_core :: Real for SystemClock { }
 real struct Pooled<T: Send>(T);
   impl < T : Send > :: port_core :: Real for Pooled < T > { }
+op struct Now;
+  impl :: port_core :: Op for Now { const NAME : & 'static str = concat ! (module_path ! () , "::Now") ; }
+op struct Read<Q: Query>(Q);
+  impl < Q : Query > :: port_core :: Op for Read < Q > { const NAME : & 'static str = concat ! (module_path ! () , "::Read") ; }
 ask #[ask(Answer = Wall)] struct Now;
   impl :: port_core :: Ask for Now { type Answer = Wall ; }
 ask #[ask(Answer = Result<Q::Rows, StoreFailure>)] struct Read<Q: Query>(Q);
