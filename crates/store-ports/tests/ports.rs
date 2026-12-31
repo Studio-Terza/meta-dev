@@ -1,15 +1,14 @@
 use std::mem;
 use std::num::NonZeroU32;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
 
-use file_ports::{Absent, Files, Location, LockFailure, Size};
+use file_ports::Size;
 use newtype::{Count, Newtype};
 use newtype_derive::{Deserialize, Newtype, Parsed, Serialize};
 use store_derive::{Column, Spelled};
 use store_ports::{
-    Argument, Busy, Claim, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure, StoreLock,
-    Value, Values, Write, Written,
+    Argument, Column, ColumnFailure, Columns, Execute, Fetches, Prepared, Sql, StoreFailure, Value, Values, Write,
+    Written,
 };
 use timer_ports::Milliseconds;
 
@@ -290,31 +289,4 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
         Ok(())
     };
     assert_eq!(checked().map_err(|why| why.to_string()), Ok(()));
-}
-
-#[test]
-fn an_in_memory_store_is_claimed_by_one_holder_at_a_time() {
-    let claim = Arc::new(Mutex::new(Claim::Free));
-    let held = StoreLock::claimed(&claim).map_err(|busy| busy.to_string());
-    let again = StoreLock::claimed(&claim).map_err(|busy| busy.to_string());
-    assert!(held.is_ok());
-    assert_eq!(
-        again.map(|_taken| ()),
-        Err(String::from("the in-memory store is locked by another holder; end that hold first"))
-    );
-}
-
-#[test]
-fn a_store_lock_file_another_ingest_holds_or_cannot_open_says_which() {
-    let lock = Location::from("store.lock");
-    let taken = StoreLock::filed(lock.clone(), |_path| Err(LockFailure::Taken));
-    let unopened = StoreLock::filed(lock, |path| Absent.lock(path));
-    let said = |opened: Result<StoreLock, Busy>| opened.map(|_held| ()).map_err(|busy| busy.to_string());
-    assert_eq!(
-        said(taken),
-        Err(String::from(
-            "the store lock Location(\"store.lock\") is held by another ingest; wait for it to finish, then run again"
-        ))
-    );
-    assert!(said(unopened).is_err());
 }

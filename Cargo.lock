@@ -540,16 +540,13 @@ dependencies = [
 name = "grammar"
 version = "0.1.0"
 dependencies = [
- "file-ports",
  "invariants",
  "json-derive",
  "json-ports",
  "logos",
  "pipeline",
- "proptest",
  "serde",
  "test-failure",
- "thiserror",
 ]
 
 [[package]]
@@ -1495,10 +1492,7 @@ name = "toml-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
- "json-derive",
  "json-ports",
- "newtype",
- "newtype-derive",
  "serde",
  "thiserror",
  "toml",
