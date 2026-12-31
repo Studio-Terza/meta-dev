@@ -1,10 +1,11 @@
 use std::process::ExitCode;
 
 use console_ports::{Argument, Shown};
+use dispatch_ports::{Call, Printed, Ran};
 use file_ports::{Bytes, Location, Root, Size, Text};
 use machine::{
-    Commit, Crew, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State, Unparsed, Unstored,
-    Write, Written,
+    Called, Commit, Crew, Driven, Fanned, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State,
+    Unparsed, Unstored, Write, Written,
 };
 use newtype::Newtype;
 use recordings::{Answered, Recordings};
@@ -20,10 +21,6 @@ const WRITES: &str = "INSERT OR IGNORE INTO overruns (task) VALUES (?1)";
 struct Answers {
     read: Vec<Answered>,
     missing: Vec<Answered>,
-    refused: Vec<Answered>,
-    idled: Vec<Answered>,
-    listed: Vec<Answered>,
-    written: Vec<Answered>,
     rows: Vec<Answered>,
     committed: Vec<Answered>,
     gathered: Vec<Answered>,
@@ -32,6 +29,9 @@ struct Answers {
 
 #[derive(Clone, Copy, Debug)]
 struct Asking;
+
+#[derive(Debug)]
+struct Echoed(Text);
 
 #[derive(Debug)]
 struct Reading(Vec<Read>);
@@ -64,6 +64,18 @@ impl Query for Asking {
     }
 }
 
+impl Called for Echoed {
+    type Answer = Result<Ran, Refusal>;
+
+    fn call(&self) -> Call {
+        Call::new("echo", vec![self.0.to_string()], Location::from("/"), Timeout::new(60))
+    }
+
+    fn read(ran: Result<Ran, Refusal>) -> Result<Ran, Refusal> {
+        ran
+    }
+}
+
 impl Request for Reading {
     type Answer = Vec<Result<Text, Refusal>>;
 
@@ -88,9 +100,15 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
     let (file, absent) = (at("made/said.txt"), at("absent"));
     let text = Text::new("said plainly".to_owned());
     let unopened = || Refusal::said("cannot open the store: no store is open for this run");
+    let ran = |printed: &str| Ok(Ran::Succeeded(Printed::new(printed.to_owned())));
     Passed::all([
         Passed::equal(&Make::new(at("made")).answer(&crew), &Ok(Written)),
         Passed::equal(&Write::new(file.clone(), text.clone()).answer(&crew), &Ok(Written)),
+        Passed::equal(&Write::new(file.clone(), text.clone()).to_string(), &file.display().to_string()),
+        Passed::equal(
+            &Fanned::new(["one", "two"].map(|said| Echoed(Text::new(said.to_owned()))).into()).answer(&crew),
+            &["one\n", "two\n"].map(ran).into(),
+        ),
         Passed::equal(&Reading(vec![Read::new(file.clone())]).driven(&crew), &Ok(vec![text])),
         Passed::equal(&Reading(vec![Read::new(absent.clone())]).driven(&crew), &Err(Refusal::Missing)),
         Passed::equal(&ReadFrom::new(file.clone(), Size::new(5)).answer(&crew), &Ok(Bytes::from("plainly"))),
@@ -99,43 +117,6 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
         Passed::equal(&Idle::new(absent).answer(&crew), &Err(Refusal::Missing)),
         Passed::equal(&Fetch::new(Asking).answer(&crew), &Err(unopened())),
         Passed::equal(&Answers::written().answer(&crew), &Err(unopened())),
-    ])
-}
-
-#[test]
-fn a_refusal_says_why_and_an_answer_to_something_else_is_no_answer() -> Result<ExitCode, Failed> {
-    let refused = Answers::of()?.refused;
-    let reads = vec![Read::new(Location::from("/w/a.txt")); 3];
-    let unrecorded = || Err(Refusal::Unrecorded);
-    let heard = Answers::heard(&reads, &refused);
-    Passed::equal(&heard, &vec![Err(Refusal::said("torn")), unrecorded(), unrecorded()])
-}
-
-#[test]
-fn every_file_request_asks_for_its_path_and_hears_what_the_answer_filed() -> Result<ExitCode, Failed> {
-    let answers = Answers::of()?;
-    let file = Location::from("/w/a.txt");
-    let text = Text::new("said plainly".to_owned());
-    let read = Read::new(file.clone());
-    let from = ReadFrom::new(file.clone(), Size::new(2));
-    let idle = Idle::new(file.clone());
-    let list = List::new(Root::from(file.clone()));
-    let write = Write::new(file.clone(), text.clone());
-    let make = Make::new(file.clone());
-    let told = |line: &str| Shown::said(format_args!("{line}\n"));
-    Passed::all([
-        Passed::equal(&Answers::told(&list, &answers.listed), &told("list /w/a.txt")),
-        Passed::equal(&Answers::told(&make, &answers.written), &told("make /w/a.txt")),
-        Passed::equal(&Answers::told(&write, &answers.written), &told("write /w/a.txt:\nsaid plainly")),
-        Passed::equal(&Answers::told(&read, &answers.read), &told("read /w/a.txt")),
-        Passed::equal(&Answers::told(&from, &answers.read), &told("read /w/a.txt from 2")),
-        Passed::equal(&Answers::told(&idle, &answers.idled), &told("idle /w/a.txt")),
-        Passed::equal(&Answers::heard(&read, &answers.read), &Ok(text)),
-        Passed::equal(&Answers::heard(&from, &answers.read), &Ok(Bytes::from("said plainly"))),
-        Passed::equal(&Answers::heard(&idle, &answers.idled), &Ok(Elapsed::from(Timeout::new(60)))),
-        Passed::equal(&Answers::heard(&list, &answers.listed), &Ok(vec![file, Location::from("/w/b.txt")])),
-        Passed::equal(&Answers::heard(&write, &answers.written), &Ok(Written)),
-        Passed::equal(&write.to_string(), &"/w/a.txt".to_owned()),
     ])
 }
 

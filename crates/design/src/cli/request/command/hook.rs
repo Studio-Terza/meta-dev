@@ -36,7 +36,10 @@ impl Hooked {
             }
             Hooked::On(HookEvent::PostToolUse) => {
                 let edit = input?.decoded::<Json, Edit>().map_err(Failure::Unheard)?;
-                Reply::blocking(ground.misread(edit, answers).map(|misread| Encoded::lines([&misread])))
+                Reply::blocking(match ground.reread(edit, answers) {
+                    Ok(_typed) => None,
+                    Err(misread) => Some(Encoded::lines([&misread])),
+                })
             }
         }
     }

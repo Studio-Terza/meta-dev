@@ -15,7 +15,7 @@ pub trait Kept {
     fn kept(&self) -> Whole;
 
     fn missed(&self) -> Whole {
-        self.kept()
+        Whole
     }
 }
 

@@ -16,7 +16,7 @@ refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse erro
 ## a spec of a feature and a thesis is accepted
 read /h/w/.meta/local.toml
 read /h/placed/specs/tools.toml
-accepted
+accepted as Spec
 
 ## a thesis without its flaw is refused at the field it does not know
 read /h/w/.meta/local.toml
@@ -61,7 +61,7 @@ accepted
 ## local settings that read are accepted
 read /h/w/.meta/local.toml
 read /h/w/.meta/local.toml
-accepted
+accepted as Local
 
 ## local settings whose checkout is not a path are refused
 read /h/w/.meta/local.toml

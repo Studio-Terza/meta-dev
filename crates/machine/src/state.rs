@@ -73,11 +73,3 @@ impl<Told, Failure> Driven for Result<Told, Failure> {
         self
     }
 }
-
-impl<Told> Driven for Option<Told> {
-    type Ended = Option<Told>;
-
-    fn driven(self, _: &impl Answerer) -> Option<Told> {
-        self
-    }
-}

@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use file_ports::{Files, Location};
 use invariants::Ignoring;
@@ -63,10 +64,7 @@ pub(crate) struct Spot {
 }
 
 #[derive(Debug)]
-pub(crate) struct Extent {
-    from: Spot,
-    to: Spot,
-}
+pub(crate) struct Extent(Range<Spot>);
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Known {
@@ -93,11 +91,11 @@ impl Spot {
 
 impl Extent {
     pub(crate) fn new(from: Spot, to: Spot) -> Extent {
-        Extent { from, to }
+        Extent(from..to)
     }
 
     pub(crate) fn holds(&self, spot: &Spot) -> Option<&Extent> {
-        (self.from <= *spot && *spot < self.to).then_some(self)
+        self.0.contains(spot).then_some(self)
     }
 }
 

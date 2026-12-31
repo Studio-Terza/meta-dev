@@ -24,8 +24,9 @@ impl Story {
         let recordings = Recordings::new(self.heard);
         let [home, local] = ["/h", "/h/w/.meta/local.toml"].map(Location::from);
         let ruled = match self.edit.answered(Root::from(home), local, &recordings) {
-            Some(misread) => format!("refused {}", Json::Compact.written(&misread)?),
-            None => String::from("accepted"),
+            Err(misread) => format!("refused {}", Json::Compact.written(&misread)?),
+            Ok(Some(typed)) => format!("accepted as {typed:?}"),
+            Ok(None) => String::from("accepted"),
         };
         Ok(Shown::said(format_args!("## {}\n{}{ruled}\n\n", self.name, recordings.told())))
     }

@@ -35,8 +35,7 @@ struct Rereading {
 }
 
 impl Edit {
-    #[must_use]
-    pub fn answered(self, home: Root, local: Location, answers: &impl Answerer) -> Option<Misread> {
+    pub fn answered(self, home: Root, local: Location, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
         let file = home.joined(&self.tool_input.file_path);
         let (configured, edited) = (Read::new(local.clone()), Read::new(file.clone()));
         Rereading { configured, edited, local, file, home }.driven(answers)
@@ -44,16 +43,12 @@ impl Edit {
 }
 
 impl State for Rereading {
-    type Next = Option<Misread>;
+    type Next = Result<Option<Typed>, Misread>;
 
-    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Option<Misread> {
+    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Result<Option<Typed>, Misread> {
         let Rereading { local, file, home, .. } = self;
         let typed = if file == local { Some(Typed::Local) } else { Configured::read(configured).typed(&home, &file) };
-        match typed.map(|kind| (kind, kind.reread(edited))) {
-            Some((kind, Err(unread))) => {
-                Some(Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) })
-            }
-            Some((_, Ok(_))) | None => None,
-        }
+        let misread = |kind, unread| Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) };
+        typed.map(|kind| kind.reread(edited).map_err(|unread| misread(kind, unread))).transpose()
     }
 }

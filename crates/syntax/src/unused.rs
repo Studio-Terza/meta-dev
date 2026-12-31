@@ -4,7 +4,10 @@ use pipeline::Measure;
 use proc_macro2::{Spacing, TokenStream, TokenTree};
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Ident, ImplItem, Item, ItemImpl, ItemTrait, ItemUse, Macro, TraitItem, Visibility};
+use syn::{
+    Ident, ImplItem, ImplItemConst, ImplItemFn, Item, ItemConst, ItemEnum, ItemFn, ItemImpl, ItemStruct, ItemTrait,
+    ItemType, ItemUse, Macro, Signature, TraitItem, TraitItemConst, TraitItemFn, TraitItemType, Visibility,
+};
 
 use crate::braces::Braces;
 use crate::file::{File, Place};
@@ -95,12 +98,12 @@ impl Named {
 impl<'ast> Visit<'ast> for Unused<'_> {
     fn visit_item(&mut self, item: &'ast Item) {
         let declared = match item {
-            Item::Const(held) => Named::open(self.file, &held.vis, &held.ident, item),
-            Item::Enum(held) => Named::open(self.file, &held.vis, &held.ident, item),
-            Item::Fn(held) => Named::open(self.file, &held.vis, &held.sig.ident, item),
-            Item::Struct(held) => Named::open(self.file, &held.vis, &held.ident, item),
-            Item::Trait(held) => Named::open(self.file, &held.vis, &held.ident, item),
-            Item::Type(held) => Named::open(self.file, &held.vis, &held.ident, item),
+            Item::Const(ItemConst { vis, ident, .. })
+            | Item::Enum(ItemEnum { vis, ident, .. })
+            | Item::Fn(ItemFn { vis, sig: Signature { ident, .. }, .. })
+            | Item::Struct(ItemStruct { vis, ident, .. })
+            | Item::Trait(ItemTrait { vis, ident, .. })
+            | Item::Type(ItemType { vis, ident, .. }) => Named::open(self.file, vis, ident, item),
             Item::Macro(held) => {
                 let exported = held.attrs.iter().any(|attribute| attribute.path().is_ident("macro_export"));
                 held.ident.iter().filter(|_| exported).map(|name| Named::new(self.file, name, item)).collect()
@@ -113,8 +116,10 @@ impl<'ast> Visit<'ast> for Unused<'_> {
 
     fn visit_impl_item(&mut self, item: &'ast ImplItem) {
         let declared = match item {
-            ImplItem::Const(held) => Named::open(self.file, &held.vis, &held.ident, item),
-            ImplItem::Fn(held) => Named::open(self.file, &held.vis, &held.sig.ident, item),
+            ImplItem::Const(ImplItemConst { vis, ident, .. })
+            | ImplItem::Fn(ImplItemFn { vis, sig: Signature { ident, .. }, .. }) => {
+                Named::open(self.file, vis, ident, item)
+            }
             _ => Vec::new(),
         };
         self.declared.joining(declared);
@@ -123,9 +128,9 @@ impl<'ast> Visit<'ast> for Unused<'_> {
 
     fn visit_item_trait(&mut self, held: &'ast ItemTrait) {
         let declared = held.items.iter().flat_map(|item| match item {
-            TraitItem::Const(each) => Named::open(self.file, &held.vis, &each.ident, item),
-            TraitItem::Fn(each) => Named::open(self.file, &held.vis, &each.sig.ident, item),
-            TraitItem::Type(each) => Named::open(self.file, &held.vis, &each.ident, item),
+            TraitItem::Const(TraitItemConst { ident, .. })
+            | TraitItem::Fn(TraitItemFn { sig: Signature { ident, .. }, .. })
+            | TraitItem::Type(TraitItemType { ident, .. }) => Named::open(self.file, &held.vis, ident, item),
             _ => Vec::new(),
         });
         let named = declared.collect();

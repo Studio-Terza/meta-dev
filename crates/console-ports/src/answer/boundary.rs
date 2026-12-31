@@ -31,7 +31,7 @@ impl Answer {
 
     #[must_use]
     pub fn reported<Failure: Display>(result: Result<Shown, Failure>) -> Answer {
-        Answer::answered(result.map(|shown| Answer { shown, ..Answer::new(Code::Passed) }))
+        Answer::answered(result.map(|shown| Answer::new(Code::Passed).showing(shown)))
     }
 
     #[must_use]
