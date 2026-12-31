@@ -1,62 +1,65 @@
-use expand::Expansion;
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
-use syn::{Data, DeriveInput, Error, Fields, GenericArgument, Ident, PathArguments, Type};
+use syn::parse::{Parse, ParseStream};
+use syn::{Error, Field, Generics, Ident, ItemEnum, Type, Variant};
 
 #[derive(Debug)]
-pub struct Next;
+pub struct Next {
+    ident: Ident,
+    generics: Generics,
+    branches: Vec<Ident>,
+    ended: Type,
+}
+
+#[derive(Debug)]
+struct Branch {
+    ident: Ident,
+    held: Type,
+}
 
 impl Next {
     const ENDED: &'static str = "Ended";
-    const UNBRANCHED: &'static str = "a Next enum holds only states and outcomes, each variant one unnamed field: Variant(State) or Variant(Ended<Outcome>)";
+    const UNENDED: &'static str = "a Next enum ends in its variant Ended(Ended<Outcome>)";
+    const UNBRANCHED: &'static str = "each variant of a Next enum holds one state: Variant(State)";
+}
 
-    fn outcome(written: &Type) -> Option<&Type> {
-        let Type::Path(path) = written else { return None };
-        let last = path.path.segments.last().filter(|segment| segment.ident == Next::ENDED)?;
-        let PathArguments::AngleBracketed(angled) = &last.arguments else { return None };
-        angled.args.iter().find_map(|argument| match argument {
-            GenericArgument::Type(outcome) => Some(outcome),
-            _ => None,
-        })
+impl TryFrom<Variant> for Branch {
+    type Error = Error;
+
+    fn try_from(Variant { ident, fields, .. }: Variant) -> syn::Result<Branch> {
+        match <[Field; 1]>::try_from(Vec::from_iter(fields)) {
+            Ok([Field { ident: None, ty, .. }]) => Ok(Branch { ident, held: ty }),
+            Ok([Field { ident: Some(_), .. }]) | Err(_) => Err(Error::new_spanned(ident, Next::UNBRANCHED)),
+        }
     }
 }
 
-impl Expansion for Next {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        let Data::Enum(shape) = &input.data else {
-            return Err(Error::new_spanned(&input.ident, Next::UNBRANCHED));
-        };
-        let branches = shape
-            .variants
-            .iter()
-            .map(|variant| {
-                let types: Vec<&Type> = variant.fields.iter().map(|field| &field.ty).collect();
-                match (&variant.fields, types.as_slice()) {
-                    (Fields::Unnamed(_), [held]) => Ok((&variant.ident, *held)),
-                    _ => Err(Error::new_spanned(variant, Next::UNBRANCHED)),
-                }
-            })
-            .collect::<syn::Result<Vec<(&Ident, &Type)>>>()?;
-        let (_, first) = branches.first().ok_or_else(|| Error::new_spanned(&input.ident, Next::UNBRANCHED))?;
-        let ended = branches
-            .iter()
-            .find_map(|(_, held)| Next::outcome(held))
-            .map_or_else(|| quote!(<#first as ::machine::Driven>::Ended), ToTokens::to_token_stream);
-        let arms =
-            branches.iter().map(|(variant, _)| quote!(Self::#variant(next) => ::machine::Driven::driven(next, tape)));
-        let name = &input.ident;
-        let (implemented, arguments, bounds) = input.generics.split_for_impl();
-        Ok(quote! {
-            impl #implemented ::machine::Driven for #name #arguments #bounds {
-                type Ended = #ended;
+impl Parse for Next {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Next> {
+        let ItemEnum { ident, generics, variants, .. } = input.parse()?;
+        let branches = variants.into_iter().map(Branch::try_from).collect::<syn::Result<Vec<Branch>>>()?;
+        let ending = branches.iter().find(|branch| branch.ident == Next::ENDED);
+        let ended = ending.ok_or_else(|| Error::new_spanned(&ident, Next::UNENDED))?.held.clone();
+        Ok(Next { ident, generics, branches: branches.into_iter().map(|branch| branch.ident).collect(), ended })
+    }
+}
+
+impl ToTokens for Next {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Next { ident, generics, branches, ended } = self;
+        let (implemented, arguments, bounds) = generics.split_for_impl();
+        quote! {
+            impl #implemented ::machine::Driven for #ident #arguments #bounds {
+                type Ended = <#ended as ::machine::Driven>::Ended;
 
                 fn driven<Answers: ::machine::Answerer>(
                     self,
                     tape: ::machine::Tape<'_, Answers>,
-                ) -> ::machine::Played<#ended> {
-                    match self { #(#arms,)* }
+                ) -> ::machine::Played<<Self as ::machine::Driven>::Ended> {
+                    match self { #(Self::#branches(next) => ::machine::Driven::driven(next, tape),)* }
                 }
             }
-        })
+        }
+        .to_tokens(tokens);
     }
 }

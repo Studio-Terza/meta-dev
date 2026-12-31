@@ -1,54 +1,66 @@
-use std::mem;
-
-use expand::Expansion;
 use proc_macro2::TokenStream;
-use quote::quote;
-use syn::{Data, DeriveInput, Fields, Type, WherePredicate, parse_quote};
+use quote::{ToTokens, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::{Data, DeriveInput, Field, Generics, Ident, Type};
 
 #[derive(Debug)]
-pub struct Ours;
+pub struct Ours {
+    ident: Ident,
+    generics: Generics,
+    held: Vec<Type>,
+}
 
 #[derive(Debug)]
-pub struct Foreign;
+pub struct Foreign {
+    ident: Ident,
+    generics: Generics,
+}
 
-impl Ours {
-    fn fields(fields: &Fields) -> impl Iterator<Item = &Type> {
-        fields.iter().map(|field| &field.ty)
+impl Parse for Ours {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Ours> {
+        let DeriveInput { ident, generics, data, .. } = input.parse()?;
+        let fields: Vec<Field> = match data {
+            Data::Struct(shape) => shape.fields.into_iter().collect(),
+            Data::Enum(shape) => shape.variants.into_iter().flat_map(|variant| variant.fields).collect(),
+            Data::Union(shape) => shape.fields.named.into_iter().collect(),
+        };
+        Ok(Ours { ident, generics, held: fields.into_iter().map(|field| field.ty).collect() })
     }
+}
 
-    fn held(data: &Data) -> Vec<&Type> {
-        match data {
-            Data::Struct(shape) => Ours::fields(&shape.fields).collect(),
-            Data::Enum(shape) => shape.variants.iter().flat_map(|variant| Ours::fields(&variant.fields)).collect(),
-            Data::Union(shape) => shape.fields.named.iter().map(|field| &field.ty).collect(),
-        }
+impl Parse for Foreign {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Foreign> {
+        input.parse().map(|DeriveInput { ident, generics, .. }| Foreign { ident, generics })
     }
+}
 
-    fn origin(input: &DeriveInput, origin: &TokenStream, held: &[&Type]) -> TokenStream {
-        let name = &input.ident;
-        let mut generics = input.generics.clone();
-        let predicates = &mut generics.make_where_clause().predicates;
-        let bounded = held
-            .iter()
-            .map(|field| -> WherePredicate { parse_quote!(#field: ::json_ports::Provenance<Origin = #origin>) });
-        *predicates = mem::take(predicates).into_iter().chain(bounded).collect();
-        let (implemented, arguments, bounds) = generics.split_for_impl();
+impl ToTokens for Ours {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Ours { ident, generics, held } = self;
+        let (implemented, arguments, _) = generics.split_for_impl();
+        let predicates = generics.where_clause.iter().flat_map(|bounds| &bounds.predicates);
         quote! {
-            impl #implemented ::json_ports::Provenance for #name #arguments #bounds {
-                type Origin = #origin;
+            impl #implemented ::json_ports::Provenance for #ident #arguments
+            where
+                #(#predicates,)*
+                #(#held: ::json_ports::Provenance<Origin = ::json_ports::Ours>,)*
+            {
+                type Origin = ::json_ports::Ours;
             }
         }
+        .to_tokens(tokens);
     }
 }
 
-impl Expansion for Ours {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        Ok(Ours::origin(&input, &quote!(::json_ports::Ours), &Ours::held(&input.data)))
-    }
-}
-
-impl Expansion for Foreign {
-    fn expansion(input: DeriveInput) -> syn::Result<TokenStream> {
-        Ok(Ours::origin(&input, &quote!(::json_ports::Foreign), &[]))
+impl ToTokens for Foreign {
+    fn to_tokens(&self, tokens: &mut TokenStream) {
+        let Foreign { ident, generics } = self;
+        let (implemented, arguments, bounds) = generics.split_for_impl();
+        quote! {
+            impl #implemented ::json_ports::Provenance for #ident #arguments #bounds {
+                type Origin = ::json_ports::Foreign;
+            }
+        }
+        .to_tokens(tokens);
     }
 }

@@ -7,7 +7,6 @@ use serde::de::{DeserializeOwned, IntoDeserializer};
 use crate::{Cause, Column, ColumnFailure};
 
 #[derive(Protocol, Clone, Debug, PartialEq)]
-#[protocol(name = "sql")]
 pub enum Value {
     Null,
     Integer(i64),
@@ -17,7 +16,6 @@ pub enum Value {
 }
 
 #[derive(Protocol, Clone, Debug, PartialEq, Eq)]
-#[protocol(name = "sql")]
 pub enum Argument {
     Null,
     Integer(i64),

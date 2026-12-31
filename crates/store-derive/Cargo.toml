@@ -16,7 +16,6 @@ bench = false
 
 [dependencies]
 digest-ports = { path = "../digest-ports" }
-expand = { path = "../expand" }
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
 proc-macro2.workspace = true

@@ -11,7 +11,6 @@ use store_derive::Column;
 pub struct Unbare(String);
 
 #[derive(Parsed, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[newtype(checked)]
 pub struct Uuid(String);
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]

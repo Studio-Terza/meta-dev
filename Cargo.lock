@@ -326,18 +326,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "expand"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "failure-derive"
 version = "0.1.0"
 dependencies = [
- "expand",
  "file-ports",
  "proc-macro2",
  "quote",
@@ -644,7 +635,6 @@ dependencies = [
 name = "json-derive"
 version = "0.1.0"
 dependencies = [
- "expand",
  "json-ports",
  "newtype",
  "newtype-derive",
@@ -774,7 +764,6 @@ version = "0.1.0"
 dependencies = [
  "console-ports",
  "dispatch-ports",
- "expand",
  "file-ports",
  "json-ports",
  "machine",
@@ -796,7 +785,6 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 name = "newtype"
 version = "0.1.0"
 dependencies = [
- "invariants",
  "pipeline",
  "variant-ports",
 ]
@@ -805,7 +793,6 @@ dependencies = [
 name = "newtype-derive"
 version = "0.1.0"
 dependencies = [
- "expand",
  "json-ports",
  "newtype",
  "proc-macro2",
@@ -901,12 +888,10 @@ dependencies = [
 name = "port-derive"
 version = "0.1.0"
 dependencies = [
- "expand",
  "port-core",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
- "thiserror",
 ]
 
 [[package]]
@@ -1225,7 +1210,6 @@ name = "store-derive"
 version = "0.1.0"
 dependencies = [
  "digest-ports",
- "expand",
  "file-ports",
  "json-ports",
  "newtype",

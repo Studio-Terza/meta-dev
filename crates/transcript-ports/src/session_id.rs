@@ -7,7 +7,6 @@ use store_derive::Column;
 use crate::blank::Blank;
 
 #[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[newtype(checked)]
 pub struct SessionId(String);
 
 impl SessionId {

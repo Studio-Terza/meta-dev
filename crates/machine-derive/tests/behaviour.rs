@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Location, Text};
-use json_ports::{Format, Json, Listing};
+use json_ports::{Format, Json};
 use machine::{Called, Driven, Ended, Played, Read, Recordings, Refusal, State, Tape};
 use machine_derive::{Asking, Next, Request};
 use newtype::Newtype;
@@ -25,14 +25,8 @@ struct Heard {
 }
 
 #[derive(Request, Debug)]
-#[request(program = "viewed", words("-j"), timeout = 60, answer = json(Timeout))]
+#[request(program = "viewed", words("-j"), timeout = 60, answer = heard(Timeout))]
 struct Viewed {
-    directory: Location,
-}
-
-#[derive(Request, Debug)]
-#[request(program = "listed", words("-l"), timeout = 60, answer = listed(Listed))]
-struct Listed {
     directory: Location,
 }
 
@@ -76,15 +70,6 @@ impl State for Echoing {
     }
 }
 
-impl Listing for Listed {
-    type Item = Timeout;
-    type Unread = <Timeout as std::str::FromStr>::Err;
-
-    fn listed(text: &str) -> Result<Vec<Timeout>, Self::Unread> {
-        text.parse().map(|timeout| vec![timeout])
-    }
-}
-
 #[test]
 fn a_state_asks_the_fields_it_marks_and_steps_on_their_answers_into_the_request_it_spells() -> Result<ExitCode, Failed>
 {
@@ -121,10 +106,8 @@ fn a_request_hands_its_settings_to_its_call_and_reads_its_answer_from_what_was_p
     Passed::all([
         Passed::equal(&heard.call(), &fed),
         Passed::equal(&Viewed { directory: directory.clone() }.call(), &called("viewed", "-j")),
-        Passed::equal(&Listed { directory: directory.clone() }.call(), &called("listed", "-l")),
         Passed::equal(&Heard::read(failed("60s"), at, at)?, &minute),
-        Passed::equal(&Viewed::read(succeeded("60"), at, at)?, &minute),
-        Passed::equal(&Viewed::read(failed("60"), at, at).is_err(), &true),
-        Passed::equal(&Listed::read(succeeded("60s"), at, at)?, &vec![minute]),
+        Passed::equal(&Viewed::read(succeeded("60s"), at, at)?, &minute),
+        Passed::equal(&Viewed::read(failed("60s"), at, at).is_err(), &true),
     ])
 }

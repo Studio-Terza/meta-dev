@@ -40,8 +40,8 @@ pub struct Prompt<Item: Decode + Shaped> {
         "--output-format", "stream-json", "--verbose",
     ),
     fed = said,
-    timeout = *cap,
     inherited,
+    timeout = *cap,
     answer = ran,
 )]
 pub struct Session {

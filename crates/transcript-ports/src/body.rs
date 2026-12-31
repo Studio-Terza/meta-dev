@@ -18,7 +18,6 @@ pub enum Malformed {
 }
 
 #[derive(Parsed, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[newtype(checked)]
 pub struct Body(String);
 
 #[derive(Logos, json_derive::Foreign, Clone, Copy, Debug, PartialEq, Eq)]
