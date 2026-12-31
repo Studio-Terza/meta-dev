@@ -14,14 +14,8 @@ fn every_std_measure_has_an_identity_and_joins_associatively() -> Result<ExitCod
 }
 
 #[test]
-fn a_count_is_written_and_read_as_the_number_of_things_it_counted() -> Result<ExitCode, Failed> {
-    Passed::always(&Drawn::<u8>::any(), |things| {
-        let held = Count::of(0..things);
-        Passed::all([
-            Passed::equal(&held.to_string(), &things.to_string()),
-            Passed::equal(&things.to_string().parse::<Count>()?, &held),
-        ])
-    })
+fn a_count_is_written_as_the_number_of_things_it_counted() -> Result<ExitCode, Failed> {
+    Passed::always(&Drawn::<u8>::any(), |things| Passed::equal(&Count::of(0..things).to_string(), &things.to_string()))
 }
 
 #[test]

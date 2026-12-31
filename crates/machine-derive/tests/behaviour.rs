@@ -4,7 +4,7 @@ use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Output, Printed, Ran};
 use file_ports::{Location, Text};
 use json_ports::{Format, Json};
-use machine::{Called, Driven, Ended, Read, Refusal, State};
+use machine::{Called, Driven, Read, Refusal, State};
 use machine_derive::{Asking, Next, Request};
 use newtype::Newtype;
 use recordings::Recordings;
@@ -49,7 +49,7 @@ struct Echoing {
 #[derive(Next, Debug)]
 enum Stepped {
     Echoing(Echoing),
-    Ended(Ended<Result<Option<Ran>, Refusal>>),
+    Ended(Result<Option<Ran>, Refusal>),
 }
 
 impl State for Reading {
@@ -58,7 +58,7 @@ impl State for Reading {
     fn next(self, ReadingAsks { first, second }: Self::Answer) -> Stepped {
         match [first].into_iter().chain(second).collect::<Result<Vec<Text>, Refusal>>() {
             Ok(_read) => Stepped::Echoing(Echoing { echoed: self.then }),
-            Err(refused) => Stepped::Ended(Ended::new(Err(refused))),
+            Err(refused) => Stepped::Ended(Err(refused)),
         }
     }
 }
@@ -67,7 +67,7 @@ impl State for Echoing {
     type Next = Stepped;
 
     fn next(self, ran: Self::Answer) -> Stepped {
-        Stepped::Ended(Ended::new(Ok(ran)))
+        Stepped::Ended(Ok(ran))
     }
 }
 

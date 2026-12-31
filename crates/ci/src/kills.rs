@@ -5,14 +5,14 @@ mod report;
 use console_ports::{Argument, Shown};
 use file_ports::Location;
 use json_ports::Json;
-use machine::{Ended, FileOf, State, Step, Write};
+use machine::{FileOf, State, Step, Write};
 use machine_derive::Asking;
 use pipeline::Measure;
 
 use crate::failure::Failure;
 use crate::kills::log::Log;
 use crate::kills::outcomes::{Outcomes, Ran};
-use crate::kills::report::{Matrix, Report};
+use crate::kills::report::{Matrix, Report, Summary};
 
 #[derive(Asking, Debug)]
 pub(crate) struct Kills {
@@ -34,7 +34,7 @@ pub(crate) struct Logging {
 pub(crate) struct Reporting {
     #[asks]
     write: Write,
-    summary: Shown,
+    summary: Summary,
 }
 
 impl TryFrom<&[Argument]> for Kills {
@@ -48,7 +48,7 @@ impl TryFrom<&[Argument]> for Kills {
 }
 
 impl State for Kills {
-    type Next = Step<Logging, Result<Shown, Failure>>;
+    type Next = Step<Logging>;
 
     fn next(self, read: Self::Answer) -> Self::Next {
         let Kills { shards, report, .. } = self;
@@ -58,20 +58,20 @@ impl State for Kills {
                 let outcomes: Outcomes = placed.collect();
                 Step::Next(Logging { logs: outcomes.logs(), outcomes, report })
             }
-            Err(unparsed) => Step::Ended(Ended::new(Err(Failure::from(unparsed)))),
+            Err(unparsed) => Step::Ended(Err(Failure::from(unparsed))),
         }
     }
 }
 
 impl State for Logging {
-    type Next = Step<Reporting, Result<Shown, Failure>>;
+    type Next = Step<Reporting>;
 
     fn next(self, read: Self::Answer) -> Self::Next {
         let Logging { outcomes, report, .. } = self;
         let logged = read.into_iter().collect::<Result<Vec<Log>, _>>().map_err(Failure::from);
         match logged.and_then(|logs| Reporting::of(outcomes.ran(logs), &report)) {
             Ok(reporting) => Step::Next(reporting),
-            Err(failure) => Step::Ended(Ended::new(Err(failure))),
+            Err(failure) => Step::Ended(Err(failure)),
         }
     }
 }
@@ -79,19 +79,21 @@ impl State for Logging {
 impl Reporting {
     fn of(ran: Vec<Ran>, file: &FileOf<Report>) -> Result<Reporting, Failure> {
         let report = Report::from(Matrix::total(ran.into_iter().map(Ran::matrix)));
-        let summary = Json::Compact.written(&report.summary()).map_err(Failure::Unserialized)?;
-        Ok(Reporting { write: file.write(&report)?, summary: Shown::said(format_args!("{summary}\n")) })
+        Ok(Reporting { write: file.write(&report)?, summary: report.summary() })
     }
 }
 
 impl State for Reporting {
-    type Next = Ended<Result<Shown, Failure>>;
+    type Next = Result<Shown, Failure>;
 
     fn next(self, wrote: Self::Answer) -> Self::Next {
         let Reporting { write, summary } = self;
-        Ended::new(match wrote {
-            Ok(_written) => Ok(summary),
+        match wrote {
+            Ok(_written) => {
+                let spelled = Json::Compact.written(&summary).map_err(Failure::Unserialized)?;
+                Ok(Shown::said(format_args!("{spelled}\n")))
+            }
             Err(said) => Err(Failure::Unwritten(write, said)),
-        })
+        }
     }
 }

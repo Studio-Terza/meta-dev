@@ -19,9 +19,9 @@ src/lib.rs:32: returns a bare outcome; return what the check established or the 
 src/lib.rs:36: an Option<()> is a bool in disguise; carry the thing that was found
 src/lib.rs:44: returns a bare outcome; return what the check established or the effect did
 src/lib.rs:48: returns a bare outcome; return what the check established or the effect did
-tests/forged.rs:6: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests/forged.rs:11: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
-tests/forged.rs:16: a test's exit code comes only from a check: Passed::equal, when, succeeded or all
+tests/forged.rs:6: a test's exit code comes only from a check: Passed::equal, always or all
+tests/forged.rs:11: a test's exit code comes only from a check: Passed::equal, always or all
+tests/forged.rs:16: a test's exit code comes only from a check: Passed::equal, always or all
 shipped code has no test-only API: no build knows of tests, and nothing public is hidden:
 src/lib.rs:47: a condition on tests; test through the API every build has
 $ broken

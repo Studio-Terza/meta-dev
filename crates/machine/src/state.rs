@@ -41,21 +41,18 @@ pub trait Answerer: fmt::Debug {
 }
 
 #[derive(Debug)]
-pub struct Ended<O>(O);
-
-#[derive(Debug)]
-pub enum Step<S: Driven<Ended = O>, O> {
+pub enum Step<S: Driven> {
     Next(S),
-    Ended(Ended<O>),
+    Ended(S::Ended),
 }
 
-impl<S: Driven<Ended = O>, O> Driven for Step<S, O> {
-    type Ended = O;
+impl<S: Driven> Driven for Step<S> {
+    type Ended = S::Ended;
 
-    fn driven(self, answers: &impl Answerer) -> O {
+    fn driven(self, answers: &impl Answerer) -> S::Ended {
         match self {
             Step::Next(next) => next.driven(answers),
-            Step::Ended(ended) => ended.driven(answers),
+            Step::Ended(ended) => ended,
         }
     }
 }
@@ -69,17 +66,18 @@ impl<S: State> Driven for S {
     }
 }
 
-impl<O> Ended<O> {
-    #[must_use]
-    pub fn new(outcome: O) -> Ended<O> {
-        Ended(outcome)
+impl<Told, Failure> Driven for Result<Told, Failure> {
+    type Ended = Result<Told, Failure>;
+
+    fn driven(self, _: &impl Answerer) -> Result<Told, Failure> {
+        self
     }
 }
 
-impl<O> Driven for Ended<O> {
-    type Ended = O;
+impl<Told> Driven for Option<Told> {
+    type Ended = Option<Told>;
 
-    fn driven(self, _: &impl Answerer) -> O {
-        self.0
+    fn driven(self, _: &impl Answerer) -> Option<Told> {
+        self
     }
 }

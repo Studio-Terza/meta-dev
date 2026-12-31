@@ -1,7 +1,7 @@
 use console_ports::Shown;
 use file_ports::{Location, Root};
 use json_derive::{Foreign, Ours};
-use machine::{Answerer, Driven, Ended, Read, State};
+use machine::{Answerer, Driven, Read, State};
 use machine_derive::Asking;
 
 use crate::typed::{Configured, Typed};
@@ -44,16 +44,16 @@ impl Edit {
 }
 
 impl State for Rereading {
-    type Next = Ended<Option<Misread>>;
+    type Next = Option<Misread>;
 
-    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Ended<Option<Misread>> {
+    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Option<Misread> {
         let Rereading { local, file, home, .. } = self;
         let typed = if file == local { Some(Typed::Local) } else { Configured::read(configured).typed(&home, &file) };
-        Ended::new(match typed.map(|kind| (kind, kind.reread(edited))) {
+        match typed.map(|kind| (kind, kind.reread(edited))) {
             Some((kind, Err(unread))) => {
                 Some(Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) })
             }
             Some((_, Ok(_))) | None => None,
-        })
+        }
     }
 }

@@ -15,10 +15,10 @@ fn a_law_fails_with_its_first_failing_case_and_refuses_a_generator_that_rarely_d
     let fresh = Drawn::<u8>::any().tried(Trials::Fresh, never).is_err();
     let failing = Passed::always(&Drawn::of(0..10_u8), |drawn| Passed::equal(&(drawn < 5), &true));
     let rare = Drawn::of((0..u32::MAX).prop_filter("one in twenty", |drawn| drawn % 20 == 0));
-    let refused = Passed::always(&rare, |drawn| Passed::found(Some(drawn)));
+    let refused = Passed::always(&rare, |drawn| Passed::equal(&drawn, &drawn));
     Passed::all([
         Passed::equal(&(fresh, failing.is_err(), refused.is_err()), &(true, true, true)),
-        Passed::always(&Drawn::<u8>::any(), |drawn| Passed::found(Some(drawn))),
+        Passed::always(&Drawn::<u8>::any(), |drawn| Passed::equal(&drawn, &drawn)),
     ])
 }
 
@@ -37,9 +37,8 @@ impl Seen {
     fn by<Value: Debug + Clone + 'static>(drawn: &Drawn<Value>) -> Result<Vec<Value>, Failed> {
         let seen = RefCell::new(Vec::new());
         let kept = Passed::always(drawn, |value| {
-            let passed = Passed::found(Some(&value));
-            seen.replace_with(|held| held.iter().cloned().chain([value]).collect());
-            passed
+            let before = seen.replace_with(|held| held.iter().cloned().chain([value]).collect());
+            Passed::equal(&(before.len() + 1), &seen.borrow().len())
         });
         kept.map(|_kept| seen.into_inner())
     }
@@ -76,20 +75,14 @@ fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Re
 }
 
 #[test]
-fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<ExitCode, Failed> {
-    let refused: Result<u8, &str> = Err("refused");
+fn each_check_passes_exactly_what_holds_and_all_needs_one_check() {
     let verdicts = [
         Passed::equal(&1_u8, &1_u8),
         Passed::equal(&1_u8, &2_u8),
-        Passed::succeeded(Ok::<u8, &str>(1)),
-        Passed::succeeded(refused),
         Passed::all([Passed::equal(&1_u8, &1_u8)]),
         Passed::all([Passed::equal(&1_u8, &1_u8), Passed::equal(&1_u8, &2_u8)]),
         Passed::all([]),
-        Passed::found(Some(1_u8)),
-        Passed::found(None::<u8>),
     ]
     .map(|verdict| verdict.is_ok());
-    assert_eq!(verdicts, [true, false, true, false, true, false, false, true, false]);
-    Passed::succeeded(Ok::<[bool; 9], &str>(verdicts))
+    assert_eq!(verdicts, [true, false, true, false, false]);
 }

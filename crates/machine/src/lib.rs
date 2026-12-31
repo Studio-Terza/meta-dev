@@ -10,6 +10,6 @@ pub use asked::{Both, Called, Fanned, Idle, List, Make, Read, ReadFrom, Refusal,
 pub use crew::{Crew, Unstored};
 pub use edge::Edge;
 pub use file_of::{FileOf, Unparsed};
-pub use state::{Answerer, Driven, Ended, State, Step};
+pub use state::{Answerer, Driven, State, Step};
 pub use statement::{Commit, Statement};
 pub use stored::Fetch;

@@ -8,7 +8,7 @@ use id_ports::UserId;
 use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::{Fields, Json};
-use machine::{Edge, Ended, Make, Read, Refusal, State, Write, Written};
+use machine::{Edge, Make, Read, Refusal, State, Write, Written};
 use machine_derive::{Asking, Next};
 use newtype::Enumerated;
 use timer_ports::{Seconds, Timeout};
@@ -61,19 +61,19 @@ enum Handling {
 pub enum Identified<'ground> {
     Identifying(Identifying<'ground>),
     Reading(Reading<'ground>),
-    Ended(Ended<Result<Shown, Failure>>),
+    Ended(Result<Shown, Failure>),
 }
 
 #[derive(Next, Debug)]
 pub enum Rendered {
     Saving(Saving),
-    Ended(Ended<Result<Shown, Failure>>),
+    Ended(Result<Shown, Failure>),
 }
 
 #[derive(Next, Debug)]
 pub enum Saved {
     Loading(Loading),
-    Ended(Ended<Result<Shown, Failure>>),
+    Ended(Result<Shown, Failure>),
 }
 
 #[derive(Asking, Debug)]
@@ -182,17 +182,17 @@ impl State for Saving {
         let answered = made.into_iter().chain([wrote, folded]).chain(listed);
         match answered.collect::<Result<Vec<Written>, Refusal>>() {
             Ok(_written) => Saved::Loading(self.loading),
-            Err(refused) => Saved::Ended(Ended::new(Err(Failure::Unsaved(refused)))),
+            Err(refused) => Saved::Ended(Err(Failure::Unsaved(refused))),
         }
     }
 }
 
 impl State for Loading {
-    type Next = Ended<Result<Shown, Failure>>;
+    type Next = Result<Shown, Failure>;
 
-    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Ended<Result<Shown, Failure>> {
+    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Result<Shown, Failure> {
         let loaded = started.iter().all(|ran| matches!(ran, Some(Ran::Succeeded(_))));
-        Ended::new(loaded.then(Shown::default).ok_or(Failure::Unlaunched))
+        loaded.then(Shown::default).ok_or(Failure::Unlaunched)
     }
 }
 
@@ -226,7 +226,7 @@ impl State for Reading<'_> {
         let Reading { ground, harness, .. } = self;
         match Reading::configured(read).and_then(|fields| Saving::rendered(ground, &harness, &local, fields)) {
             Ok(saving) => Rendered::Saving(saving),
-            Err(failure) => Rendered::Ended(Ended::new(Err(failure))),
+            Err(failure) => Rendered::Ended(Err(failure)),
         }
     }
 }
@@ -242,7 +242,7 @@ impl<'ground> State for Identifying<'ground> {
             .map(|named| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
         match harness {
             Ok(path) => Identified::Reading(Reading::new(ground, path)),
-            Err(failure) => Identified::Ended(Ended::new(Err(failure))),
+            Err(failure) => Identified::Ended(Err(failure)),
         }
     }
 }

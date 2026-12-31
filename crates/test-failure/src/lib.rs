@@ -155,14 +155,6 @@ impl Passed {
             .ok_or_else(|| Failed::said(format_args!("{actual:?} is not {expected:?}")))
     }
 
-    pub fn found<Value>(evidence: Option<Value>) -> Result<ExitCode, Failed> {
-        evidence.map(|_value| ExitCode::SUCCESS).ok_or_else(|| Failed::said(Passed::MISSING))
-    }
-
-    pub fn succeeded<Value, Failure: fmt::Display>(outcome: Result<Value, Failure>) -> Result<ExitCode, Failed> {
-        outcome.map(|_value| ExitCode::SUCCESS).map_err(Failed::from)
-    }
-
     pub fn always<Value: fmt::Debug + 'static>(
         values: &Drawn<Value>,
         holds: impl Fn(Value) -> Result<ExitCode, Failed>,
@@ -188,7 +180,6 @@ impl Passed {
     }
 
     const NONE: &'static str = "no check ran, so nothing passed";
-    const MISSING: &'static str = "the evidence the check looked for was not found";
 }
 
 impl<Value: fmt::Debug + 'static> Drawn<Value> {
@@ -227,7 +218,7 @@ impl<Value: fmt::Debug + 'static> Drawn<Value> {
 
     pub fn tried(&self, trials: Trials, holds: impl Fn(Value) -> Result<ExitCode, Failed>) -> Result<ExitCode, Failed> {
         let held = |value| holds(value).map(drop).map_err(|failed| TestCaseError::fail(format!("{failed:?}")));
-        Passed::succeeded(trials.runner().run(&self.0, held))
+        trials.runner().run(&self.0, held).map(|()| ExitCode::SUCCESS).map_err(Failed::from)
     }
 }
 

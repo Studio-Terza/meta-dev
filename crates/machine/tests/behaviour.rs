@@ -3,8 +3,8 @@ use std::process::ExitCode;
 use console_ports::{Argument, Shown};
 use file_ports::{Bytes, Location, Root, Size, Text};
 use machine::{
-    Commit, Crew, Driven, Ended, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State, Unparsed,
-    Unstored, Write, Written,
+    Commit, Crew, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State, Unparsed, Unstored,
+    Write, Written,
 };
 use newtype::Newtype;
 use recordings::{Answered, Recordings};
@@ -73,10 +73,10 @@ impl Request for Reading {
 }
 
 impl State for Reading {
-    type Next = Ended<Vec<Result<Text, Refusal>>>;
+    type Next = Result<Vec<Text>, Refusal>;
 
     fn next(self, answer: Vec<Result<Text, Refusal>>) -> Self::Next {
-        Ended::new(answer)
+        answer.into_iter().collect()
     }
 }
 
@@ -88,14 +88,11 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
     let (file, absent) = (at("made/said.txt"), at("absent"));
     let text = Text::new("said plainly".to_owned());
     let unopened = || Refusal::said("cannot open the store: no store is open for this run");
-    let missing = Err(Refusal::Missing);
     Passed::all([
         Passed::equal(&Make::new(at("made")).answer(&crew), &Ok(Written)),
         Passed::equal(&Write::new(file.clone(), text.clone()).answer(&crew), &Ok(Written)),
-        Passed::equal(
-            &Reading(vec![Read::new(file.clone()), Read::new(absent.clone())]).driven(&crew),
-            &vec![Ok(text), missing],
-        ),
+        Passed::equal(&Reading(vec![Read::new(file.clone())]).driven(&crew), &Ok(vec![text])),
+        Passed::equal(&Reading(vec![Read::new(absent.clone())]).driven(&crew), &Err(Refusal::Missing)),
         Passed::equal(&ReadFrom::new(file.clone(), Size::new(5)).answer(&crew), &Ok(Bytes::from("plainly"))),
         Passed::equal(&List::new(Root::from(at("made"))).answer(&crew), &Ok(vec![file.clone()])),
         Passed::equal(&Idle::new(file).answer(&crew).map(|quiet| quiet < Elapsed::from(Timeout::new(60))), &Ok(true)),

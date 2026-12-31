@@ -1,6 +1,4 @@
 use std::fmt;
-use std::num::ParseIntError;
-use std::str::FromStr;
 
 use json_ports::{Ours, Provenance};
 use serde::{Deserialize, Serialize};
@@ -31,13 +29,5 @@ impl Measure for Count {
 impl fmt::Display for Count {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
-    }
-}
-
-impl FromStr for Count {
-    type Err = ParseIntError;
-
-    fn from_str(text: &str) -> Result<Count, ParseIntError> {
-        text.parse().map(Count)
     }
 }

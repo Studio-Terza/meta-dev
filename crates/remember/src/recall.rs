@@ -6,7 +6,7 @@ use file_ports::{Bytes, Location, Size, Text};
 use invariants::Ignoring;
 use json_derive::Ours;
 use json_ports::Json;
-use machine::{Answerer, Driven, Ended, Fanned, Fetch, Read, State, Step};
+use machine::{Answerer, Driven, Fanned, Fetch, Read, State, Step};
 use machine_derive::Asking;
 use pipeline::{Count, Measure};
 use toml_ports::Toml;
@@ -115,7 +115,7 @@ impl Recall {
         }
     }
 
-    fn measured(places: &Places) -> Step<Gathering, Result<Shown, Failure>> {
+    fn measured(places: &Places) -> Step<Gathering> {
         match Recall::SESSION.parse::<SessionId>().and_then(|session| Ok((session, Recall::AFTER.parse()?))) {
             Ok((session, after)) => Step::Next(Gathering {
                 log: places.transcript(&session),
@@ -124,7 +124,7 @@ impl Recall {
                 after,
                 scratch: places.scratch(),
             }),
-            Err(blank) => Step::Ended(Ended::new(Err(Failure::Unplaced(blank)))),
+            Err(blank) => Step::Ended(Err(Failure::Unplaced(blank))),
         }
     }
 
@@ -148,17 +148,17 @@ impl Recall {
 }
 
 impl State for Checking {
-    type Next = Ended<Result<Shown, Failure>>;
+    type Next = Result<Shown, Failure>;
 
-    fn next(self, read: Self::Answer) -> Ended<Result<Shown, Failure>> {
+    fn next(self, read: Self::Answer) -> Result<Shown, Failure> {
         let record =
             read.map_err(Failure::Unfiled).and_then(|text| text.decoded::<Toml, Record>().map_err(Failure::Unrecorded));
-        Ended::new(record.and_then(|measured| measured.checked(Task::digest())))
+        record.and_then(|measured| measured.checked(Task::digest()))
     }
 }
 
 impl State for Gathering {
-    type Next = Step<Searching, Result<Shown, Failure>>;
+    type Next = Step<Searching>;
 
     fn next(self, GatheringAsks { log, owners, tree }: Self::Answer) -> Self::Next {
         let Gathering { after, scratch, .. } = self;
@@ -169,7 +169,7 @@ impl State for Gathering {
                 let asked = Fanned::new(stops.iter().map(|stop| planted.searching(stop, &scratch)).collect());
                 Step::Next(Searching { asked, stops, history, tree: planted, scratch })
             }
-            Err(failure) => Step::Ended(Ended::new(Err(failure))),
+            Err(failure) => Step::Ended(Err(failure)),
         }
     }
 }
@@ -214,9 +214,9 @@ impl State for Quoting {
 }
 
 impl State for Judging {
-    type Next = Ended<Result<Shown, Failure>>;
+    type Next = Result<Shown, Failure>;
 
-    fn next(self, judged: Self::Answer) -> Ended<Result<Shown, Failure>> {
+    fn next(self, judged: Self::Answer) -> Result<Shown, Failure> {
         let Judging { shown, scored, .. } = self;
         let unread = Recall::unread(&judged);
         let bearing = shown.iter().zip(judged).map(|(injected, reply)| {
@@ -225,7 +225,7 @@ impl State for Judging {
         });
         let judging = Scored { bearing: Count::total(bearing), ..unread };
         let record = Record { search: Task::digest(), scored: scored.joined(judging) };
-        Ended::new(Toml::written(&record).map(Shown::said).map_err(Failure::Unwritten))
+        Toml::written(&record).map(Shown::said).map_err(Failure::Unwritten)
     }
 }
 

@@ -19,7 +19,7 @@ struct Branch {
 
 impl Next {
     const ENDED: &'static str = "Ended";
-    const UNENDED: &'static str = "a Next enum ends in its variant Ended(Ended<Outcome>)";
+    const UNENDED: &'static str = "a Next enum ends in its variant Ended(Result<Told, Failure>)";
     const UNBRANCHED: &'static str = "each variant of a Next enum holds one state: Variant(State)";
 }
 
