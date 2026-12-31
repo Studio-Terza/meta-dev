@@ -10,7 +10,8 @@ use syn::visit::Visit;
 use crate::failure::Failure;
 use crate::ignored::Ignored;
 use crate::lint::Found;
-use crate::metadata::{Charter, Package};
+use crate::metadata::{Charter, Metadata, Package};
+use crate::uses::{Extent, Spot};
 
 #[derive(Debug)]
 pub(crate) struct File<'run> {
@@ -53,6 +54,23 @@ impl<'run> File<'run> {
 
     pub(crate) fn charter(&self) -> Charter {
         self.package.charter()
+    }
+
+    pub(crate) fn users(&self, metadata: &Metadata) -> Place {
+        metadata.users(self.package)
+    }
+
+    pub(crate) fn spot(&self, node: &impl Spanned) -> Spot {
+        Spot::new(&self.shown, node.span().start())
+    }
+
+    pub(crate) fn whole(&self) -> Extent {
+        self.extent(&self.syntax)
+    }
+
+    pub(crate) fn extent(&self, node: &impl Spanned) -> Extent {
+        let [from, to] = [node.span().start(), node.span().end()].map(|at| Spot::new(&self.shown, at));
+        Extent::new(from, to)
     }
 
     pub(crate) fn place(&self) -> Place {

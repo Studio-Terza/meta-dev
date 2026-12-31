@@ -11,7 +11,7 @@ use git_ports::Homed;
 use invariants::Ignoring;
 use logos::Logos;
 use port_core::{Port, Serve};
-use syntax::{Failure, Judged, Metadata};
+use syntax::{Failure, Judged, Metadata, Uses};
 
 use cache::Cache;
 use ignored::Ignored;
@@ -40,6 +40,7 @@ enum Word {
 #[derive(Debug)]
 pub struct Lint {
     root: Location,
+    uses: Option<Location>,
     recording: Recording,
 }
 
@@ -53,7 +54,8 @@ impl Lint {
             rest.iter().partition(|argument| argument.word() == Some(Word::Record));
         let recording = recorded.first().map_or(Recording::Checked, |_word| Recording::Recorded);
         let root = named.first().map_or(Location::from(Lint::CURRENT), |root| Location::from(*root));
-        Some(Lint { root, recording })
+        let uses = named.get(1).map(|uses| Location::from(*uses));
+        Some(Lint { root, uses, recording })
     }
 
     pub fn run(&self, files: &impl Files, shell: &Port<'_, impl Serve<Call>>, err: &mut impl Write) -> Verdict {
@@ -73,7 +75,9 @@ impl Lint {
     fn judged(&self, files: &impl Files, shell: &Port<'_, impl Serve<Call>>) -> Result<Text, Failure> {
         let metadata = Metadata::told(shell.ask(Metadata::asked(self.root.clone())))?;
         let sources = metadata.sources(files)?;
-        let judged = Judged::of(&metadata, &sources)?;
+        let uses = self.uses.as_ref().map(|path| Uses::read(files, path)).transpose()?;
+        let judged = Judged::of(&metadata, &sources, uses.as_ref())?;
+
         let drifts = Queries::asked(&sources).compared(&Cache::new(&self.root), files);
         let left: String = drifts
             .into_iter()

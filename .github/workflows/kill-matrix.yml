@@ -6,7 +6,8 @@ name: kill-matrix
 # reads the logs into the report.
 #
 # A survivor or a timeout is a finding to fix forward, never a gate (lint-rebuild D4), so a shard
-# carries on past one and files what it reached, and the report covers what the shards filed.
+# passes on the codes cargo mutants ends with for them, 2 and 3. Any other code means that it judged
+# nothing, so the shard and the run fail, and the report is made only from all twenty (linear D12).
 
 on:
   schedule:
@@ -43,19 +44,16 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
-      - run: cargo mutants --shard ${{ matrix.shard }}/20 --sharding round-robin --output "$RUNNER_TEMP" -- --lib --tests --no-fail-fast
-        continue-on-error: true
+      - run: cargo mutants --shard ${{ matrix.shard }}/20 --sharding round-robin --output "$RUNNER_TEMP" -- --lib --tests --no-fail-fast || { code=$?; [ "$code" = 2 ] || [ "$code" = 3 ]; }
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: kill-shard-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/mutants.out/outcomes.json
             ${{ runner.temp }}/mutants.out/log/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   reduce:
-    if: always()
     needs: shard
     runs-on: ubuntu-latest
     steps:

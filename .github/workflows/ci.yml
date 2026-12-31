@@ -62,7 +62,9 @@ jobs:
       - uses: ./.github/actions/toolchain
       - uses: rui314/setup-mold@v1
       - run: cargo build --locked -q --bin design --bin graph
-      - run: target/debug/design lint .
+      - name: every definition of the workspace and its uses, as rust-analyzer reads them
+        run: rust-analyzer lsif --exclude-vendored-libraries . > target/uses.json
+      - run: target/debug/design lint . target/uses.json
       - name: every signature of the workspace as the pinned compiler prints it, whose JSON is still unstable
         env:
           RUSTC_BOOTSTRAP: "1"

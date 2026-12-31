@@ -1,0 +1,8 @@
+[package]
+name = "helper"
+edition = "2024"
+
+[lib]
+test = false
+doctest = false
+bench = false

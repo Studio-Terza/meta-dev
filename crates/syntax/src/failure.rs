@@ -10,7 +10,7 @@ pub enum Failure {
     Refused(Complained),
     #[error("cargo did not name the workspace in time")]
     Overdue,
-    #[error("what cargo says of the workspace does not read: {0}")]
+    #[error("what cargo or rust-analyzer says of the workspace does not read: {0}")]
     Unspoken(#[from] JsonFailure),
     #[error("cannot read {path}: {source}", path = path.display())]
     Unread { path: Location, source: FileFailure },

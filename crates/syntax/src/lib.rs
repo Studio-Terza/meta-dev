@@ -6,6 +6,8 @@ mod lint;
 mod lints;
 mod metadata;
 mod typed;
+mod unused;
+mod uses;
 mod words;
 
 use std::collections::BTreeMap;
@@ -17,15 +19,16 @@ pub use failure::Failure;
 use file::File;
 use lints::Told;
 pub use metadata::Metadata;
+pub use uses::Uses;
 
 #[derive(Debug)]
 pub struct Judged(Vec<Told>);
 
 impl Judged {
-    pub fn of(metadata: &Metadata, sources: &BTreeMap<Location, Text>) -> Result<Judged, Failure> {
+    pub fn of(metadata: &Metadata, sources: &BTreeMap<Location, Text>, uses: Option<&Uses>) -> Result<Judged, Failure> {
         let read = sources.iter().map(|(path, text)| metadata.file(path, text));
         let files = read.collect::<Result<Vec<File<'_>>, Failure>>()?;
-        Ok(Judged(Told::all(metadata, &files)))
+        Ok(Judged(Told::all(metadata, &files, uses)))
     }
 }
 
