@@ -5,12 +5,13 @@ use file_ports::Location;
 use test_failure::Failed;
 
 #[test]
-fn the_two_jobs_are_the_property_lists_launchctl_loads() -> Result<ExitCode, Failed> {
+fn the_jobs_are_the_property_lists_launchctl_loads() -> Result<ExitCode, Failed> {
     let folder = Location::from("agents");
     let path = || Location::from("bin:other");
     let agents = [
         Agent::installing(&"o/r".parse()?, path()),
         Agent::clearing(&Location::from("work"), &Location::from("main"), path()),
+        Agent::ending(&Location::from("/tmp/harness"), path()),
     ];
     let shown = agents.iter().map(|agent| Ok(format!("{}\n{}\n", agent.file(&folder).display(), agent.listed()?)));
     let jobs = shown.collect::<Result<String, Failed>>()?;

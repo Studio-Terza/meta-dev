@@ -6,14 +6,14 @@ pub(crate) mod uttered;
 
 use std::fmt::Debug;
 
-use console_ports::{Argument, Environment, Heard, Shown};
+use console_ports::{Argument, Environment, Heard};
 use design_messages::StreamSchema;
 use dispatch_ports::{Call, Fan};
 use file_ports::Files;
 use machine::{Answerer, Commit, Crew, Statement, Tape};
 use port_core::{Real, Run, Serve};
 use store_ports::{Opens, Read, Write};
-use timer_ports::{Now, Pause, Wall};
+use timer_ports::{Now, Wall};
 
 pub use count::{Axis, Permille};
 pub use failure::Failure;
@@ -21,10 +21,9 @@ use request::{Ground, Kept, Request};
 use uttered::{Settled, Uttered};
 
 #[derive(Debug)]
-pub struct Agents<C, G, T, F, O> {
+pub struct Agents<C, G, F, O> {
     clock: C,
     shell: G,
-    console: T,
     files: F,
     opener: O,
 }
@@ -41,16 +40,15 @@ struct Invoked {
     heard: Option<Heard>,
 }
 
-impl<C, G, T, F, O> Agents<C, G, T, F, O>
+impl<C, G, F, O> Agents<C, G, F, O>
 where
-    C: Serve<Now> + Serve<Pause> + Real,
+    C: Serve<Now> + Real,
     G: Serve<Call> + Serve<Fan> + Real,
-    T: Serve<Shown> + Real,
     F: Files + Real,
     O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>>> + Real,
 {
-    pub fn new(clock: C, shell: G, console: T, files: F, opener: O) -> Agents<C, G, T, F, O> {
-        Agents { clock, shell, console, files, opener }
+    pub fn new(clock: C, shell: G, files: F, opener: O) -> Agents<C, G, F, O> {
+        Agents { clock, shell, files, opener }
     }
 }
 
@@ -59,26 +57,24 @@ impl<'environment, E: Environment> Cli<'environment, E> {
         Cli { environment }
     }
 
-    pub fn rooted<C, G, T, F, O>(
+    pub fn rooted<C, G, F, O>(
         &self,
-        agents: Agents<C, G, T, F, O>,
+        agents: Agents<C, G, F, O>,
         arguments: impl Iterator<Item = Argument>,
     ) -> Uttered<Settled>
     where
-        C: Serve<Now> + Serve<Pause> + Real + Debug,
+        C: Serve<Now> + Real + Debug,
         G: Serve<Call> + Serve<Fan> + Real + Debug,
-        T: Serve<Shown> + Real + Debug,
         F: Files + Real + Debug,
         O: Opens<Store: Serve<Read<Statement>> + Serve<Write<Commit>> + Debug> + Real,
     {
         let run = Run::root();
         let clock = run.port(agents.clock);
         let shell = run.port(agents.shell);
-        let console = run.port(agents.console);
         let played = self.invoked(arguments).and_then(|invoked| {
             let opened = agents.opener.file::<StreamSchema>(invoked.ground.kept(Kept::Store));
             let store = run.port(opened);
-            let crew = Crew::new(&clock, &shell, &console, &agents.files, &store);
+            let crew = Crew::new(&clock, &shell, &agents.files, &store);
             crew.played(|tape| invoked.played(tape))
         });
         Invoked::uttered(played).settled(run.finish())

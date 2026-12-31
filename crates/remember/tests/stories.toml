@@ -206,7 +206,7 @@ heard = [[{ Read = 'search = 7' }]]
 name = "a record of this search with every reply read passes the check"
 ran = "checked"
 heard = [[{ Read = '''
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 31
@@ -221,7 +221,7 @@ unread = 0
 name = "a record of this search with a reply unread fails the check"
 ran = "checked"
 heard = [[{ Read = '''
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 1

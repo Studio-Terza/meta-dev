@@ -4,9 +4,8 @@ use std::process::ExitCode;
 
 use crate::{Answer, Argument, Environment, Heard, Variable, Variables};
 use newtype::Newtype;
-use port_derive::Real;
 
-#[derive(Real, Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Process;
 
 impl Process {

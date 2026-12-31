@@ -54,7 +54,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge the branch now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."},{"uuid":"o1b","at":"2026-01-01T00:00:00Z","body":"Never merge a red pull, and that includes the ones that only fail lint."},{"uuid":"o3","at":"2026-01-01T05:00:00Z","body":"no","asked":"Shall I use a merge queue?"},{"uuid":"5cac85ba-9070-4428-8bf1-c7b62215cee6","at":"2026-01-01T06:00:00Z","body":"Land pulls through GitHub, one at a time, and never by hand."},{"uuid":"o6","at":"2026-01-02T00:00:00Z","body":"Book the ferry before the train, since the ferry sells out first."},{"uuid":"n1","at":"2026-01-03T00:00:00Z","body":"Wait for mutants.","asked":"Shall I use a merge queue?"},{"uuid":"n2","at":"2026-01-04T00:00:00Z","body":"thanks for that, it is a great deal better than before"}]
 told:
@@ -153,7 +153,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 told:
@@ -192,7 +192,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o1","at":"2026-01-01T00:00:00Z","body":"Merge only when CI is green."}]
 told nothing
@@ -276,7 +276,7 @@ An AI agent just ended its turn with this message to its owner:
 Shall I merge now?
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 run 1 at once
@@ -291,7 +291,7 @@ List the uuids of the excerpts that bear on it.
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
 told:
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 1
@@ -321,7 +321,7 @@ An AI agent just ended its turn with this message to its owner:
 First held-out stop.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 run 1 at once
@@ -336,7 +336,7 @@ List the uuids of the excerpts that bear on it.
 {"uuid":"o2","at":"2026-11-28T10:00:00Z","excerpt":"Wait for mutants."}
 
 told:
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 1
@@ -366,12 +366,12 @@ An AI agent just ended its turn with this message to its owner:
 First held-out stop.
 
 Below is a JSON list of earlier messages from the owner, each with its uuid, its timestamp, its body and, when it replied to the lead, the lead's message it answered.
-List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the message's body, copied exactly, character for character.
+List every passage that bears on the message: an earlier answer to anything it asks, a decision, rule, preference or instruction it should follow, or the next step the owner set. A missed passage costs far more than an extra one, so when unsure, include it. Quote one or two sentences of the owner's message, copied exactly, character for character.
 
 [{"uuid":"o2","at":"2026-11-28T10:00:00Z","body":"Wait for mutants."}]
 run 0 at once
 told:
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 1
@@ -413,5 +413,5 @@ failed: the recall record could not read 1 of its model replies, so it measures 
 
 ## a record of another search fails the check
 read /h/w/recall.toml
-failed: the recall record measured search 0000000000000000000000000000000000000000000000000000000000000000, but the search now digests to e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0; run design recall on the held-out slice and commit its record
+failed: the recall record measured search 0000000000000000000000000000000000000000000000000000000000000000, but the search now digests to b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486; run design recall on the held-out slice and commit its record
 

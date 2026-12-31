@@ -4,15 +4,14 @@ mod asked;
 mod crew;
 mod edge;
 mod file_of;
-mod ignored;
 mod recorded;
 mod state;
 mod statement;
 mod stored;
 
 pub use asked::{
-    Append, Both, Called, Exit, Fanned, List, Make, Read, ReadFrom, Refusal, Request, Say, Spawned, Tail, Tailed,
-    Write, Written,
+    Append, Both, Called, Exit, Fanned, List, Make, Read, ReadFrom, Refusal, Request, Spawned, Tail, Tailed, Write,
+    Written,
 };
 pub use crew::{Crew, Unstored};
 pub use edge::Edge;

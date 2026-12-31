@@ -8,7 +8,6 @@ use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::{Arbitrary, Deserialize, Newtype, Parsed};
-use port_derive::{Ask, Op};
 
 use crate::Elapsed;
 use crate::ignored::Ignored;
@@ -26,10 +25,6 @@ enum Span {
     #[regex("[0-9]+h", |span| Timeout::counted(span.slice(), 60 * 60))]
     Seconds(Timeout),
 }
-
-#[derive(Newtype, Arbitrary, Deserialize, Op, Ask, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[ask(Answer = Wall)]
-pub struct Pause(u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Deadline(Wall);
@@ -60,16 +55,6 @@ impl FromStr for Timeout {
         let seconds =
             Whole::lexed(text).ok_or(Unread)?.into_iter().map(|Span::Seconds(Timeout(seconds))| Some(seconds));
         seconds.reduce(|sum, next| sum?.checked_add(next?)).flatten().map(Timeout).ok_or(Unread)
-    }
-}
-
-impl Pause {
-    const LONGEST: u32 = 60;
-
-    #[must_use]
-    pub fn within(left: Elapsed) -> Pause {
-        let fits = |pause: &Pause| Elapsed::from(Duration::from(*pause)) <= left;
-        (1..=Pause::LONGEST).rev().map(Pause).find(fits).unwrap_or(Pause(1))
     }
 }
 
@@ -142,12 +127,6 @@ impl From<Wall> for SystemTime {
     }
 }
 
-impl From<Wall> for Deadline {
-    fn from(at: Wall) -> Deadline {
-        Deadline(at)
-    }
-}
-
 impl From<u32> for Timeout {
     fn from(seconds: u32) -> Timeout {
         Timeout(seconds)
@@ -157,12 +136,6 @@ impl From<u32> for Timeout {
 impl From<Timeout> for Elapsed {
     fn from(timeout: Timeout) -> Elapsed {
         Elapsed::from(Duration::from_secs(u64::from(timeout.0)))
-    }
-}
-
-impl From<Pause> for Duration {
-    fn from(pause: Pause) -> Duration {
-        Duration::from_secs(u64::from(pause.0))
     }
 }
 

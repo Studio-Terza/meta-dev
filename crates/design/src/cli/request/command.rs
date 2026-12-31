@@ -3,12 +3,11 @@ mod finding;
 mod hook;
 mod ledger;
 mod session;
-mod wait;
 
 use console_ports::{Argument, Environment, Heard, Shown};
 use logos::Logos;
 use machine::{Answerer, Driven, Edge, Played, Tape};
-use timer_ports::{Timeout, Wall};
+use timer_ports::Timeout;
 
 use super::{Ground, Kept};
 use crate::Outcome;
@@ -26,8 +25,6 @@ use remember::Recall;
 use claude_ports::Opened;
 use session::Spawning;
 use transcript_ports::{Body, SessionId};
-pub use wait::Watcher;
-use wait::{Growing, Waiting};
 use worktrees::Clearing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,7 +33,6 @@ pub enum Command {
     Recall(Recall),
     Hook(Hooked),
     Findings(Location),
-    Wait(Waiting),
     Session(Spawning),
     Worktrees(Location),
 }
@@ -55,8 +51,6 @@ enum Word {
     Hook,
     #[token("findings")]
     Findings,
-    #[token("wait")]
-    Wait,
     #[token("session")]
     Session,
     #[token("--brief")]
@@ -69,12 +63,8 @@ enum Word {
     Worktrees,
     #[token("--install")]
     Install,
-    #[token("--until")]
-    Until,
     #[token("--for")]
     For,
-    #[token("--log")]
-    Log,
 }
 
 impl Command {
@@ -89,16 +79,6 @@ impl Command {
             ([Some(Word::Recall), Some(Word::Check)], _) => Ok(Command::Recall(Recall::Checked)),
             ([Some(Word::Hook), Some(Word::Install)], _) => Ok(Command::Hook(Hooked::Install)),
             ([Some(Word::Worktrees), None], [_, checkout]) => Ok(Command::Worktrees(Location::from(checkout))),
-            ([Some(Word::Wait), Some(Word::Until), _], [_, _, at]) => {
-                at.spelled::<Wall>().map(Waiting::Until).map(Command::Wait).ok_or(Failure::Usage)
-            }
-            ([Some(Word::Wait), Some(Word::For), _], [_, _, span]) => {
-                span.spelled::<Timeout>().map(Waiting::For).map(Command::Wait).ok_or(Failure::Usage)
-            }
-            ([Some(Word::Wait), Some(Word::For), _, Some(Word::Log), None], [_, _, span, _, log]) => {
-                let watched = span.spelled::<Timeout>().map(|bound| Growing::new(bound, Location::from(log)));
-                watched.map(Waiting::Growing).map(Command::Wait).ok_or(Failure::Usage)
-            }
             (
                 [Some(Word::Session), Some(Word::For), _, Some(Word::Brief), None, Some(opening), None, _],
                 [_, _, span, _, brief, _, session, said],
@@ -122,7 +102,6 @@ impl Command {
             | Command::Recall(_)
             | Command::Hook(Hooked::Install)
             | Command::Findings(_)
-            | Command::Wait(_)
             | Command::Session(_)
             | Command::Worktrees(_) => Ok(None),
         }
@@ -142,7 +121,6 @@ impl Command {
             }
             Command::Hook(hook) => Played::Out(hook.answered(heard, ground, tape)),
             Command::Findings(given) => Found::new(given).take(ground).driven(tape),
-            Command::Wait(waiting) => waiting.take(ground).driven(tape),
             Command::Session(spawning) => spawning.take(ground).driven(tape),
             Command::Worktrees(checkout) => match Clearing::new(ground.resolved(&checkout)).driven(tape) {
                 Played::Out(cleared) => Played::Out(Ok(Uttered::new(Shown::said(cleared), Ok(Outcome::Cleared)))),
@@ -175,14 +153,11 @@ impl Word {
             | Word::Check
             | Word::Hook
             | Word::Findings
-            | Word::Wait
             | Word::Session
             | Word::Brief
             | Word::Worktrees
             | Word::Install
-            | Word::Until
-            | Word::For
-            | Word::Log => None,
+            | Word::For => None,
         }
     }
 }

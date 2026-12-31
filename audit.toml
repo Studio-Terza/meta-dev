@@ -14,7 +14,7 @@ over = ["lint sources", "transcript calls", "recall stops", "CI timings", "mutan
 name = "Request"
 home = { path = "crates/machine/src/asked.rs", item = "Request" }
 covers = ["ask for one effect as data", "answer it from a port in production or a tape in a story"]
-over = ["disk", "shell", "clock", "console", "sqlite"]
+over = ["disk", "shell", "clock", "sqlite"]
 
 [[abstraction]]
 name = "Grammar"

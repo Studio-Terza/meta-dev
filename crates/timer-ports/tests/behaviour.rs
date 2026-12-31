@@ -5,9 +5,7 @@ use json_ports::{Format, Json, JsonFailure};
 use newtype::Newtype;
 use pipeline::Measure;
 use port_core::Run;
-use timer_ports::{
-    Deadline, Due, Elapsed, ExactSeconds, Milliseconds, Now, Pause, Seconds, SystemClock, Timeout, Wall,
-};
+use timer_ports::{Deadline, Due, Elapsed, ExactSeconds, Milliseconds, Now, Seconds, SystemClock, Timeout, Wall};
 
 const SECOND: i64 = 1_000_000_000;
 
@@ -41,12 +39,6 @@ fn milliseconds_read_back_as_they_are_written_and_never_fall_below_none() {
     let left = [("2500", "0"), ("2500", "40"), ("40", "2500")].map(|(from, taken)| less(from, taken));
     assert_eq!(left.map(|read| read.map_err(|unread| unread.to_string())), ["2500", "2460", "0"].map(|n| Ok(n.into())));
     assert!(less("-1", "0").is_err());
-}
-
-#[test]
-fn a_pause_within_a_span_is_its_whole_seconds_from_one_to_sixty() {
-    let within = |millis| Pause::within(Elapsed::from(Duration::from_millis(millis)));
-    assert_eq!([0, 1_999, 2_500, 60_000, 600_000].map(within), [1, 1, 2, 60, 60].map(Pause::new));
 }
 
 test_failure::round_trips! {
@@ -97,16 +89,13 @@ fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_p
 }
 
 #[test]
-fn the_system_clock_moves_forward_across_a_pause_of_whole_seconds() {
-    assert_eq!(Duration::from(Pause::new(3)), Duration::from_secs(3));
+fn the_system_clock_never_moves_back() {
     let run = Run::root();
     let forward = {
         let clock = run.port(SystemClock);
         let first = clock.ask(Now);
-        let paused = clock.ask(Pause::new(0));
-        [paused >= first, clock.ask(Now) >= paused]
+        clock.ask(Now) >= first
     };
-    assert_eq!(forward, [true, true]);
-    let snapshot = run.finish();
-    assert_eq!(snapshot.to_string(), "timer_ports::clock::Now 2, timer_ports::wall::Pause 1");
+    assert!(forward);
+    assert_eq!(run.finish().to_string(), "timer_ports::clock::Now 2");
 }

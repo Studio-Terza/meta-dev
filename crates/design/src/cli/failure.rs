@@ -6,14 +6,12 @@ use machine::{Exhausted, Refusal};
 use timer_ports::{Seconds, Timeout};
 use toml_ports::TomlFailure;
 
-use file_ports::Location;
-
 use super::count::{Axis, Permille};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | wait (--until <RFC 3339 time> | --for <span such as 1h30m> [--log <file the job writes>]) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the config design was built with does not read as its typed TOML: {0}")]
@@ -58,10 +56,6 @@ pub enum Failure {
     Uncheckedout,
     #[error("unclassified by {axis}: {measured} per mille, over the budget of {at_most}")]
     Unclassified { axis: Axis, measured: Permille, at_most: Permille },
-    #[error(
-        "nothing has written {} for twenty minutes, so the job this wait watches is gone; read where it got to from git, gh and the queue", .0.display()
-    )]
-    Stalled(Location),
     #[error(
         "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git, gh and the queue", Seconds::from(*.0)
     )]

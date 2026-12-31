@@ -8,7 +8,7 @@ use file_ports::{Bytes, Location, Size, Text};
 use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
 use store_ports::Value;
-use timer_ports::{Elapsed, Pause, Seconds, Timeout, Wall};
+use timer_ports::{Elapsed, Seconds, Timeout, Wall};
 
 use crate::asked::{Refusal, Tailed, Written};
 use crate::state::{Answerer, Exhausted};
@@ -27,8 +27,6 @@ enum Recorded {
     Overdue,
     Unrun,
     Unstarted(Recording),
-    Paused(Timeout),
-    Said,
     Read(Recording),
     Unreadable(Recording),
     Written,
@@ -103,15 +101,6 @@ impl Answerer for Recordings {
         Ok(timed.into_iter().map(|one| one.ran).collect())
     }
 
-    fn paused(&self, pause: Pause, now: Wall) -> Result<Wall, Exhausted> {
-        let rest = Seconds::from(Elapsed::from(Duration::from(pause)));
-        Ok(now.after(self.heard(format_args!("pause {rest}"))?))
-    }
-
-    fn said(&self, line: &Shown, now: Wall) -> Result<Wall, Exhausted> {
-        Ok(now.after(self.heard(format_args!("say {line}"))?))
-    }
-
     fn read(&self, file: &Location) -> Result<Result<Bytes, Refusal>, Exhausted> {
         self.heard(format_args!("read {}", file.display()))
     }
@@ -165,7 +154,7 @@ impl From<Recorded> for Refusal {
 impl From<Recorded> for Elapsed {
     fn from(recorded: Recorded) -> Elapsed {
         match recorded {
-            Recorded::Paused(took) | Recorded::SucceededAfter(took) => Elapsed::from(took),
+            Recorded::SucceededAfter(took) => Elapsed::from(took),
             _ => Elapsed::default(),
         }
     }

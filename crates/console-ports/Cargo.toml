@@ -28,8 +28,6 @@ json-ports = { path = "../json-ports" }
 newtype= { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 proptest.workspace = true
-port-core = { path = "../port-core" }
-port-derive = { path = "../port-derive" }
 serde.workspace = true
 strum.workspace = true
 

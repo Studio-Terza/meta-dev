@@ -14,6 +14,12 @@ words = ['hook', 'stop', '--install']
 words = ['ledger', '--wet']
 
 [[story.step]]
+words = ['ledger', '--for', '1h']
+
+[[story.step]]
+words = ['ledger', 'stop']
+
+[[story.step]]
 words = []
 
 [[story.step]]
@@ -37,78 +43,6 @@ heard = [
 ''' }] },
   { All = [{ Succeeded = "/h/work/wt-merged/a.rs\n" }, { Succeeded = '' }, { Succeeded = "/h/work/wt-busy/a.rs\n" }] },
   { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }] },
-]
-
-[[story]]
-name = 'a wait pauses on the clock in slices of a minute until the wall passes its deadline, saying how long is left at once and every twenty minutes, and refuses spans and times it cannot read'
-
-[[story.step]]
-words = ['wait', '--for', '2m30s']
-heard = [
-  'Said',
-  { Paused = 60 },
-  { Paused = 60 },
-  { Paused = 30 },
-]
-
-[[story.step]]
-words = ['wait', '--for', '1h']
-heard = [
-  'Said',
-  { Paused = 1230 },
-  'Said',
-  { Paused = 60 },
-  { Paused = 2400 },
-]
-
-[[story.step]]
-words = ['wait', '--until', '2020-01-01T00:00:00Z']
-
-[[story.step]]
-words = ['wait', '--for', '1d']
-
-[[story.step]]
-words = ['wait', '--until', 'tomorrow']
-
-[[story.step]]
-words = ['wait', '--for']
-
-[[story.step]]
-words = ['wait', '--since', '1h']
-
-[[story.step]]
-words = ['wait', '--for', '2m', '--log']
-
-[[story.step]]
-words = ['ledger', '--for', '1h']
-
-[[story.step]]
-words = ['ledger', 'stop']
-
-[[story]]
-name = '''
-a wait on the log of a job pauses while the log is being written and ends as stalled the moment nothing has written it for twenty minutes, so a session cannot keep waiting on a job that died'''
-
-[[story.step]]
-words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
-heard = [
-  'Said',
-  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the first half', touched = 0 } }] },
-  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the second half', touched = 1 } }] },
-]
-
-[[story.step]]
-words = ['wait', '--for', '2m', '--log', '.meta/runs/job.log']
-heard = [
-  'Said',
-  { All = [{ Paused = 60 }, { Tailed = { text = 'reading the first half', touched = 25 } }] },
-]
-
-[[story.step]]
-words = ['wait', '--for', '2m', '--log', '.meta/runs/gone.log']
-heard = [
-  'Said',
-  { All = [{ Paused = 60 }, 'Missing'] },
 ]
 
 [[story]]
@@ -176,8 +110,8 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
-  { All = [{ Failed = 'Unload failed: 5: Input/output error' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Unload failed: 5: Input/output error' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written', 'Written'] },
+  { All = [{ Failed = 'Unload failed: 5: Input/output error' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Unload failed: 5: Input/output error' }] },
 ]
 
 [[story.step]]
@@ -187,8 +121,8 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
-  { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Load failed: 5: Input/output error' }, { Succeeded = '' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written', 'Written'] },
+  { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Load failed: 5: Input/output error' }, { Succeeded = '' }] },
 ]
 
 [[story.step]]
@@ -198,7 +132,7 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written', { Unwritable = 'Permission denied (os error 13)' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written', { Unwritable = 'Permission denied (os error 13)' }] },
 ]
 
 [[story.step]]
@@ -626,7 +560,7 @@ heard = ['Missing']
 [[story.step]]
 words = ['recall', '--check']
 heard = [{ Read = '''
-search = "e6f90a16f2680a10394c1d3ddc9add914a33e8e0ffc02ab7d38344789103bac0"
+search = "b32fe4b919f980e480940add6ab0dc979f82180bdae1e326981d09782732a486"
 
 [scored]
 cases = 31

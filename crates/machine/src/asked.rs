@@ -1,10 +1,9 @@
 use std::fmt;
 use std::string::FromUtf8Error;
 
-use console_ports::Shown;
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Location, Root, Size, Text};
-use timer_ports::{Due, Elapsed, Pause, Timeout, Wall};
+use timer_ports::{Due, Elapsed, Timeout, Wall};
 
 use crate::state::{Answerer, Exhausted};
 
@@ -37,9 +36,6 @@ pub enum Refusal {
     #[error("it does not exist")]
     Missing,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Say(Shown);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fanned<R>(Vec<R>);
@@ -112,13 +108,6 @@ impl Spawned {
     pub fn spent(&self, since: Option<Wall>) -> Option<Elapsed> {
         let began = since.unwrap_or(self.began);
         (began <= self.ended).then(|| self.ended.since(began))
-    }
-}
-
-impl Say {
-    #[must_use]
-    pub fn new(line: Shown) -> Say {
-        Say(line)
     }
 }
 
@@ -220,24 +209,6 @@ impl From<file_ports::FileFailure> for Refusal {
 impl From<store_ports::StoreFailure> for Refusal {
     fn from(failure: store_ports::StoreFailure) -> Refusal {
         Refusal::said(failure)
-    }
-}
-
-impl Request for Pause {
-    type Answer = Wall;
-
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Wall, Exhausted> {
-        *now = answers.paused(*self, *now)?;
-        Ok(*now)
-    }
-}
-
-impl Request for Say {
-    type Answer = Wall;
-
-    fn answer<A: Answerer>(&self, answers: &A, now: &mut Wall) -> Result<Wall, Exhausted> {
-        *now = answers.said(&self.0, *now)?;
-        Ok(*now)
     }
 }
 
