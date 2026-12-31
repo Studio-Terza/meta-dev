@@ -8,7 +8,6 @@ use console_ports::{Argument, Shown, Variable, Variables};
 use design::Cli;
 use machine::{Answered, Recordings};
 use newtype_derive::{Deserialize, Display, Newtype};
-use timer_ports::Wall;
 use transcript_ports::ProjectSlug;
 
 const HOME: &str = "/h";
@@ -50,11 +49,6 @@ struct Step {
     heard: Vec<Turn>,
 }
 
-#[derive(Debug)]
-struct Home {
-    at: Wall,
-}
-
 impl Turn {
     fn flat(&self) -> Vec<Answered> {
         match self {
@@ -64,8 +58,8 @@ impl Turn {
     }
 }
 
-impl Home {
-    fn heard(&self, step: &Step) -> Result<Text, Failed> {
+impl Step {
+    fn told(&self) -> Result<Text, Failed> {
         let Ok(slug) = format!("{HOME}/{WORKSPACE}").parse::<ProjectSlug>();
         let named = [
             ("HOME", OsString::from(HOME)),
@@ -78,14 +72,14 @@ impl Home {
             .map(|(name, value)| Variable::new(OsString::from(name), value))
             .into_iter()
             .collect::<Variables>()
-            .hearing(step.input.0.clone());
+            .hearing(self.input.0.clone());
         let rooted = ["--workspace", WORKSPACE, "--harness", HARNESS].map(str::to_owned);
         let spoken = rooted
             .into_iter()
-            .chain(step.words.iter().map(|word| word.0.clone()))
+            .chain(self.words.iter().map(|word| word.0.clone()))
             .map(|word| Argument::new(OsString::from(word)));
-        let recordings = Recordings::new(step.heard.iter().flat_map(Turn::flat).collect());
-        let uttered = Cli::new(&environment).recorded(spoken, self.at, &recordings);
+        let recordings = Recordings::new(self.heard.iter().flat_map(Turn::flat).collect());
+        let uttered = Cli::new(&environment).recorded(spoken, START.parse()?, &recordings);
         let said = uttered.to_string();
         let mut complained = Vec::new();
         let code = uttered.answered().written(&mut io::sink(), &mut complained);
@@ -94,14 +88,10 @@ impl Home {
 }
 
 impl Story {
-    fn all() -> Result<Vec<Story>, Failed> {
-        Ok(test_failure::cases!("tests/behaviour/stories.toml").map(|stories: Stories| stories)?.story)
-    }
-
-    fn shown(&self, home: &Home) -> Result<Text, Failed> {
+    fn shown(&self) -> Result<Text, Failed> {
         let stepped = self.step.iter().map(|step| {
             let words: Vec<&str> = step.words.iter().map(|word| word.0.as_str()).collect();
-            Ok(format!("$ {} < {}\n{}", words.join(" "), step.input, home.heard(step)?))
+            Ok(format!("$ {} < {}\n{}", words.join(" "), step.input, step.told()?))
         });
         Ok(Text(format!("## {}\n{}\n", self.name, stepped.collect::<Result<String, Failed>>()?)))
     }
@@ -109,8 +99,8 @@ impl Story {
 
 #[test]
 fn every_story_says_what_its_golden_says() -> Result<ExitCode, Failed> {
-    let home = Home { at: START.parse()? };
-    let shown = Story::all()?.iter().map(|story| Ok(story.shown(&home)?.0)).collect::<Result<String, Failed>>()?;
+    let stories: Stories = test_failure::cases!("tests/behaviour/stories.toml")?;
+    let shown = stories.story.iter().map(|story| Ok(story.shown()?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/behaviour/stories.txt").checked(shown)
 }
 

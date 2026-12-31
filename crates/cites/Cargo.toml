@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[package.metadata.port.owns]
+protocols = ["spec-line"]
+
 [lib]
 test = false
 doctest = false

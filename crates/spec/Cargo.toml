@@ -1,0 +1,36 @@
+[package]
+name = "spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.feature]
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+cites = { path = "../cites" }
+console-ports = { path = "../console-ports" }
+file-ports = { path = "../file-ports" }
+gh-ports = { path = "../gh-ports" }
+invariants = { path = "../invariants" }
+json-derive = { path = "../json-derive" }
+json-ports = { path = "../json-ports" }
+machine = { path = "../machine" }
+machine-derive = { path = "../machine-derive" }
+newtype = { path = "../newtype" }
+newtype-derive = { path = "../newtype-derive" }
+serde.workspace = true
+thiserror.workspace = true
+timer-ports = { path = "../timer-ports" }
+toml-ports = { path = "../toml-ports" }
+
+[dev-dependencies]
+test-failure = { path = "../test-failure" }
+
+[lints]
+workspace = true

@@ -8,6 +8,7 @@ use json_derive::Ours;
 use newtype::Count;
 use pipeline::{Measure, Pipeline};
 use port_derive::Op;
+use spec::Spec;
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 use timer_ports::Milliseconds;
@@ -18,7 +19,6 @@ use super::value::{Goal, Laned, Runs, Value, Worktrees};
 use crate::cli::failure::Failure;
 use crate::cli::outcome::Outcome;
 use crate::cli::request::Encoded;
-use crate::cli::request::spec::Spec;
 use crate::cli::uttered::Uttered;
 use crate::cli::{Axis, Permille};
 

@@ -34,9 +34,9 @@ newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 port-core = { path = "../port-core" }
 port-derive = { path = "../port-derive" }
-proptest.workspace = true
 remember = { path = "../remember" }
 serde.workspace = true
+spec = { path = "../spec" }
 store-derive = { path = "../store-derive" }
 store-ports = { path = "../store-ports" }
 strum.workspace = true

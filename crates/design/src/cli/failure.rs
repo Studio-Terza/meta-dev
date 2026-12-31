@@ -11,7 +11,7 @@ use super::count::{Axis, Permille};
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     #[error(
-        "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | findings <file> | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
+        "usage: design [--workspace <dir>] [--harness <dir>] (ledger [--day <YYYY-MM-DD>] | recall [--check] | hook (stop | pre-tool-use | post-tool-use | --install) | session --for <span such as 1h30m> --brief <file appended to the system prompt> (--fresh | --resume) <session id> <what to do> | worktrees <checkout>) | design lint [--timings] [<root>...]"
     )]
     Usage,
     #[error("the config design was built with does not read as its typed TOML: {0}")]
@@ -28,14 +28,6 @@ pub enum Failure {
     Deaf(#[source] io::Error),
     #[error("cannot read the hook input: {0}")]
     Unheard(#[source] JsonFailure),
-    #[error("cannot read the findings file: {0}")]
-    Unfound(#[source] Refusal),
-    #[error(
-        "the findings file is refused: every field is typed, so a findings file reads as a verdict and findings, each \
-         with a kind, the workspace paths and line ranges it is at, and at most a count, a commit, a message id and \
-         a spec detail: {0}"
-    )]
-    Unfindable(#[source] TomlFailure),
     #[error("cannot read the user id that names the harness folder")]
     Unidentified,
     #[error("cannot render the hook settings: {0}")]

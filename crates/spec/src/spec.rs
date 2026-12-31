@@ -1,5 +1,6 @@
 use std::num::NonZeroU32;
 
+use cites::{Detail, DetailNumber, Project};
 use console_ports::Shown;
 use file_ports::{Location, Text};
 use gh_ports::CheckName;
@@ -9,12 +10,12 @@ use machine::Refusal;
 use newtype_derive::{Deserialize, Display, Serialize};
 use toml_ports::Toml;
 
-use super::cited::{Detail, DetailNumber, MessageRef, Project};
-use super::ignored::Ignored;
+use crate::ignored::Ignored;
+use crate::message::MessageRef;
 
 #[derive(Clone, Debug, serde::Deserialize, serde::Serialize, Ours, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Spec {
+pub struct Spec {
     project: Project,
     about: Prose,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -166,13 +167,14 @@ pub(crate) struct Choice(NonZeroU32);
 pub(crate) struct Prose(String);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Lane {
+pub enum Lane {
     Core,
     Thesis,
     Secondary,
 }
 
 impl Spec {
+    #[must_use]
     pub fn read(files: Vec<Result<Text, Refusal>>) -> Vec<Spec> {
         let texts = files.into_iter().filter_map(|text| text.ignoring(Ignored::Untitled));
         texts.filter_map(|text| text.decoded::<Toml, Spec>().ignoring(Ignored::Untitled)).collect()
@@ -182,6 +184,7 @@ impl Spec {
         self.details.iter().find_map(|entry| entry.cited(&self.project, detail)).map(Entry::lane)
     }
 
+    #[must_use]
     pub fn finishing(&self, detail: &Detail) -> Option<&Spec> {
         let cited = self.details.iter().find_map(|entry| entry.cited(&self.project, detail));
         cited.filter(|entry| entry.status == Status::Done).map(|_done| self)

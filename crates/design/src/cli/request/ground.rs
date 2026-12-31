@@ -3,15 +3,14 @@ use console_ports::{Known, Variables};
 use design_ports::Agent;
 use file_ports::{Location, Naming, Root};
 use id_ports::UserId;
-use machine::List;
+use machine::{Answerer, List, Played, Tape};
 use remember::Places;
+use spec::{Edit, Misread, Spec};
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 
 use super::command::{Config, Ledger, Spent};
-use super::local::{Local, Locals, Origin};
-use super::spec::Spec;
-use super::typed::Typed;
+use super::local::{Locals, Origin};
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
@@ -96,9 +95,8 @@ impl Ground {
         self.home.joined(&Location::from(Ground::LAUNCHED))
     }
 
-    pub fn typed(&self, given: &Location, local: &Local) -> Option<Typed> {
-        let file = self.resolved(given);
-        if file == self.kept(Kept::Local) { Some(Typed::Local) } else { local.typed(&file) }
+    pub fn misread<A: Answerer>(&self, edit: Edit, tape: Tape<'_, A>) -> Played<Option<Misread>> {
+        edit.answered(self.home.clone(), self.kept(Kept::Local), tape)
     }
 
     pub fn locals(&self) -> Locals {

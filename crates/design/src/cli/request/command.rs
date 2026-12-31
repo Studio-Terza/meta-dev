@@ -1,5 +1,4 @@
 mod config;
-mod finding;
 mod hook;
 mod ledger;
 mod session;
@@ -16,7 +15,6 @@ use crate::cli::uttered::Uttered;
 pub use config::Config;
 use design_messages::Day;
 use file_ports::Location;
-use finding::Found;
 use hook::Hooked;
 use ledger::Spending;
 pub use ledger::{Ledger, Spent};
@@ -32,7 +30,6 @@ pub enum Command {
     Ledger(Option<Day>),
     Recall(Recall),
     Hook(Hooked),
-    Findings(Location),
     Session(Spawning),
     Worktrees(Location),
 }
@@ -49,8 +46,6 @@ enum Word {
     Check,
     #[token("hook")]
     Hook,
-    #[token("findings")]
-    Findings,
     #[token("session")]
     Session,
     #[token("--brief")]
@@ -90,7 +85,6 @@ impl Command {
                 spawning.map(Command::Session).ok_or(Failure::Usage)
             }
             ([Some(Word::Hook), None], [_, event]) => Hooked::named(event).map(Command::Hook),
-            ([Some(Word::Findings), None], [_, file]) => Ok(Command::Findings(Location::from(file))),
             _ => Err(Failure::Usage),
         }
     }
@@ -101,7 +95,6 @@ impl Command {
             Command::Ledger(_)
             | Command::Recall(_)
             | Command::Hook(Hooked::Install)
-            | Command::Findings(_)
             | Command::Session(_)
             | Command::Worktrees(_) => Ok(None),
         }
@@ -120,7 +113,6 @@ impl Command {
                 Played::Out(scored.map(|shown| Uttered::new(shown, Ok(Outcome::Recalled))))
             }
             Command::Hook(hook) => Played::Out(hook.answered(heard, ground, tape)),
-            Command::Findings(given) => Found::new(given).take(ground).driven(tape),
             Command::Session(spawning) => spawning.take(ground).driven(tape),
             Command::Worktrees(checkout) => match Clearing::new(ground.resolved(&checkout)).driven(tape) {
                 Played::Out(cleared) => Played::Out(Ok(Uttered::new(Shown::said(cleared), Ok(Outcome::Cleared)))),
@@ -152,7 +144,6 @@ impl Word {
             | Word::Recall
             | Word::Check
             | Word::Hook
-            | Word::Findings
             | Word::Session
             | Word::Brief
             | Word::Worktrees
