@@ -706,7 +706,12 @@ fetch Statement { sql: Sql("\nSELECT\n  c.place AS \"place!\",\n  c.at,\n  t.tar
 fetch Statement { sql: Sql("\nSELECT\n  number,\n  branch,\n  state\nFROM\n  pulls\nORDER BY\n  number\n"), arguments: [] }
 fetch Statement { sql: Sql("\nSELECT\n  pull,\n  project,\n  detail\nFROM\n  pull_details\n"), arguments: [] }
 
-## recall --check reads the record remember keeps beside its source, and one that is missing fails
+## recall searches the log, the owner history and the tree, and --check reads the record beside the source
+$ recall < 
+Err("cannot reach the transcripts, the design store or the files beside them: it does not exist") ExitCode(unix_exit_status(1)) "cannot reach the transcripts, the design store or the files beside them: it does not exist\n"
+read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
+fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+read /h/work/.meta/rulings.json
 $ recall --check < 
 Err("cannot read the recall record crates/remember/recall.toml: it does not exist") ExitCode(unix_exit_status(1)) "cannot read the recall record crates/remember/recall.toml: it does not exist\n"
 read /h/work/crates/remember/recall.toml

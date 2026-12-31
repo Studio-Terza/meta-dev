@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::ops::Not;
@@ -143,18 +142,6 @@ impl Said {
     #[must_use]
     pub fn dated(&self) -> Shown {
         Shown::said(format_args!("{}, {}", Shortened::of(&self.uuid), Shortened::of(&self.at)))
-    }
-}
-
-impl Ord for Said {
-    fn cmp(&self, other: &Said) -> Ordering {
-        self.at.cmp(&other.at).then_with(|| self.uuid.cmp(&other.uuid))
-    }
-}
-
-impl PartialOrd for Said {
-    fn partial_cmp(&self, other: &Said) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 

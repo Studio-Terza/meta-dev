@@ -142,7 +142,7 @@ impl Tree {
         let lines = ordered.into_iter().map(|node| {
             let beneath = Node::beneath(&self.nodes, node.id);
             let under: Messages = beneath.into_iter().map(|each| each.quotes.clone()).collect();
-            let newest = history.iter().filter(|said| under.holding(said).is_some()).max();
+            let newest = history.iter().rfind(|said| under.holding(said).is_some());
             format!("- {node}{}\n", newest.map_or_default(|said| format!(" ({})", said.dated())))
         });
         Shown::said(lines.collect::<String>())
@@ -181,11 +181,7 @@ impl Picks {
 
     pub fn among(&self, history: &[Said], fresh: &[Said]) -> Vec<Said> {
         let filed: Messages = self.0.iter().map(|node| node.quotes.clone()).collect();
-        let held = history.iter().filter(|said| filed.holding(said).is_some());
-        let beyond = fresh.iter().filter(|said| filed.holding(said).is_none());
-        let mut read: Vec<Said> = held.chain(beyond).cloned().collect();
-        read.sort();
-        read
+        history.iter().filter(|said| filed.holding(said).is_some() || fresh.contains(said)).cloned().collect()
     }
 
     pub fn shown(&self, quotes: &[Quote]) -> Option<Shown> {

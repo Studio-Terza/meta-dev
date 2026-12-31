@@ -6,11 +6,11 @@ use dispatch_ports::{Call, Output, SystemShell};
 use file_ports::{Bytes, Location, Root, Size, Text};
 use machine::{
     Answered, Answerer, Append, Both, Commit, Crew, Driven, Ended, Exhausted, Exit, Fanned, Fetch, FileOf, List, Make,
-    Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawned, State, Tail, Tape, Unparsed, Unstored, Write,
-    Written,
+    Played, Read, ReadFrom, Recordings, Refusal, Request, Say, Spawned, State, Statement, Tail, Tape, Unparsed,
+    Unstored, Write, Written,
 };
 use newtype::{Count, Newtype};
-use port_core::Run;
+use port_core::{Pass, Run, Serve};
 use port_derive::Op;
 use store_ports::{Argument, Batch, Execute, Fetches, Prepared, Query, Sql, StoreFailure, Value};
 use test_failure::{Failed, Passed};
@@ -45,6 +45,9 @@ struct Recorder;
 
 #[derive(Clone, Copy, Debug, Op)]
 struct Asking;
+
+#[derive(Debug)]
+struct Echoing;
 
 #[derive(Debug)]
 struct Single(Read);
@@ -100,6 +103,32 @@ impl Batch for Asking {
 
     fn written(self, statements: &mut impl Execute) -> Result<store_ports::Written, StoreFailure> {
         Ok(store_ports::Written::new(Count::of(self.rows(statements)?)))
+    }
+}
+
+impl Fetches for Echoing {
+    fn fetched(&mut self, sql: Sql, _arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        Ok(vec![vec![Value::Text(format!("{sql:?}"))]])
+    }
+}
+
+impl Serve<store_ports::Read<Statement>> for Echoing {
+    fn served(
+        &self,
+        _pass: Pass<'_, store_ports::Read<Statement>>,
+        read: store_ports::Read<Statement>,
+    ) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        read.rows(&mut Echoing)
+    }
+}
+
+impl Serve<store_ports::Write<Commit>> for Echoing {
+    fn served(
+        &self,
+        _pass: Pass<'_, store_ports::Write<Commit>>,
+        _write: store_ports::Write<Commit>,
+    ) -> Result<store_ports::Written, StoreFailure> {
+        Ok(store_ports::Written::default())
     }
 }
 
@@ -174,6 +203,9 @@ fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Resul
     let (clock, shell) = (run.port(SystemClock), run.port(SystemShell));
     let (console, store) = (run.port(Process), run.port(Unstored));
     let crew = Crew::new(&clock, &shell, &console, &file_ports::Absent, &store);
+    let echoing = run.port(Echoing);
+    let stored = Crew::new(&clock, &shell, &console, &file_ports::Absent, &echoing);
+    let echoed = vec![vec![Value::Text(format!("{:?}", Sql::new(READS)))]];
     let here = Location::from(env!("CARGO_MANIFEST_DIR"));
     let spawn = Call::new("true", Vec::new(), here, Timeout::LONGEST).printing(Output::Inherited);
     let spawned = spawn.answer(&crew, &mut at.clone())?;
@@ -185,6 +217,7 @@ fn a_crew_hands_each_request_to_its_port_and_hears_what_the_port_said() -> Resul
             &Err(Refusal::Missing),
         ),
         Passed::equal(&List::new(Root::from(absent)).answer(&crew, &mut at.clone())?, &Err(Refusal::Missing)),
+        Passed::equal(&Fetch::new(Asking).answer(&stored, &mut at.clone())?, &Ok(echoed)),
         Passed::equal(&Fetch::new(Asking).answer(&crew, &mut at.clone())?, &Err(unopened())),
         Passed::equal(&Answers::written().answer(&crew, &mut at.clone())?, &Err(unopened())),
     ])

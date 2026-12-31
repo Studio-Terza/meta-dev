@@ -613,7 +613,11 @@ heard = [
 ]
 
 [[story]]
-name = 'recall --check reads the record remember keeps beside its source, and one that is missing fails'
+name = 'recall searches the log, the owner history and the tree, and --check reads the record beside the source'
+
+[[story.step]]
+words = ['recall']
+heard = ['Missing', { Rows = [] }, 'Missing']
 
 [[story.step]]
 words = ['recall', '--check']
