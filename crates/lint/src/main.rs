@@ -15,9 +15,9 @@ fn main() -> ExitCode {
     Process::stream(|arguments, out, err| {
         if let Some(lint) = Lint::asked(&arguments) {
             let run = Run::root();
-            match lint.run(&Disk, &run.port(SystemShell), out, err) {
+            match lint.run(&Disk, &run.port(SystemShell), err) {
                 Verdict::Clean => ExitCode::SUCCESS,
-                Verdict::Violations | Verdict::Refused => ExitCode::FAILURE,
+                Verdict::Refused => ExitCode::FAILURE,
             }
         } else {
             let agents = Agents::new(SystemClock, SystemShell, Disk, SqliteOpener::new(Disk));

@@ -10,6 +10,7 @@ shared = ["proc-macro2"]
 
 [package.metadata.port.owns]
 crates = ["syn"]
+programs = ["cargo"]
 
 [lib]
 test = false
@@ -17,29 +18,22 @@ doctest = false
 bench = false
 
 [dependencies]
+dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 invariants = { path = "../invariants" }
 json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
-newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 proc-macro2.workspace = true
-rayon = "1.12.0"
 rustc_lexer.workspace = true
 serde.workspace = true
-strum.workspace = true
 syn.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
-toml-ports = { path = "../toml-ports" }
-variant-ports = { path = "../variant-ports" }
 
 [dev-dependencies]
-console-ports = { path = "../console-ports" }
-failure-derive = { path = "../failure-derive" }
-file-ports = { path = "../file-ports" }
-lint = { path = "../lint" }
+port-core = { path = "../port-core" }
 test-failure = { path = "../test-failure" }
 
 [lints]

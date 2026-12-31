@@ -1,119 +1,89 @@
-use std::iter;
+use syn::punctuated::Punctuated;
+use syn::visit::{self, Visit};
+use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, Macro, ReturnType, Signature, Token};
+use syn::{TraitItemFn, Type, TypePath};
 
-use pipeline::Measure;
+use crate::braces::Braces;
+use crate::file::Place;
+use crate::lint::lint;
+use crate::typed::Typed;
 
-use crate::finding::{Findings, Found};
-use crate::headline::Headline;
-use crate::hooks::{Descent, Hooks, Node};
-use crate::lint::{Lint, Telling};
-use crate::model::{Function, Held, Impl, Segment, Signature, Type, TypePath};
-use crate::source::Source;
+lint!(
+    BareOutcomes,
+    "a function returns what it found or made, never a bare outcome: no bool, no Result<(), E>, no Option<()>"
+);
 
-#[derive(Debug, Default)]
-pub(crate) struct BareOutcomes {
-    found: Vec<Found>,
-    signed: Option<Signed>,
-}
+impl BareOutcomes<'_> {
+    const RETURNED: &'static str = "returns a bare outcome; return what the check established or the effect did";
+    const WITNESS: &'static str = "an Option<()> is a bool in disguise; carry the thing that was found";
+    const FORGED: &'static str = "a test's exit code comes only from a check: Passed::equal, when, succeeded or all";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Signed {
-    Ours,
-    Theirs,
-}
-
-#[derive(Debug)]
-enum Shape {
-    Flag,
-    Unit,
-    Valued,
-}
-
-#[derive(Debug)]
-struct Read<'signature> {
-    unit: Option<Type<'signature>>,
-    nested: Option<Segment<'signature>>,
-}
-
-impl Shape {
-    const FLAG: &'static str = "bool";
-    const RESULT: &'static str = "Result";
-    const OPTION: &'static str = "Option";
-
-    fn of(output: Option<Type<'_>>) -> Shape {
-        output.and_then(Type::last).map_or(Shape::Valued, Shape::shaped)
+    fn returning(signature: &Signature) -> Option<&Ident> {
+        let ReturnType::Type(_, output) = &signature.output else { return None };
+        let bare = match Typed::peeled(output) {
+            Type::Path(path) => path.path.is_ident("bool"),
+            Type::Tuple(tuple) => tuple.elems.is_empty(),
+            _ => false,
+        };
+        bare.then_some(&signature.ident)
     }
 
-    fn shaped(outer: Segment<'_>) -> Shape {
-        let peeled = iter::successors(Some(outer), |segment| Shape::read(*segment).nested);
-        let last = peeled.last().unwrap_or(outer);
-        match (last.name(), Shape::read(last).unit) {
-            (ident, _) if ident == Shape::FLAG => Shape::Flag,
-            (ident, Some(_)) if ident == Shape::RESULT => Shape::Unit,
-            _ => Shape::Valued,
-        }
+    fn unit(arguments: &Punctuated<Expr, Token![,]>) -> Option<&Expr> {
+        arguments.first().filter(|only| matches!(only, Expr::Tuple(tuple) if tuple.elems.is_empty()))
     }
 
-    fn read(last: Segment<'_>) -> Read<'_> {
-        let first = last.types().next();
-        let unit = first.filter(|argument| argument.tuple().is_some_and(|tuple| tuple.first().is_none()));
-        let wrapping = Some(last.name()).filter(|ident| *ident == Shape::RESULT || *ident == Shape::OPTION);
-        Read { unit, nested: wrapping.and(first).and_then(Type::last) }
+    fn code(value: &Expr) -> Option<&Expr> {
+        let made = match value {
+            Expr::Call(call) => &call.func,
+            _ => value,
+        };
+        let Expr::Path(path) = made else { return None };
+        path.path.segments.iter().rev().nth(1).filter(|owner| owner.ident == "ExitCode").map(|_| value)
     }
 }
 
-impl BareOutcomes {
-    pub(crate) const WITNESS: &'static str =
-        "carry the thing that was found: the matched node, the value that passed, or an enum naming the case";
-    const FIX: &'static str = "return what the check established or a receipt of what the effect did: an enum to match on, a Result carrying the value, or a proof type";
-
-    fn shaped(signature: Signature<'_>) -> Option<Found> {
-        let name = signature.name();
-        match Shape::of(signature.output()) {
-            Shape::Flag => Some(Found::at(name.line(), format_args!("fn {name} -> bool"), BareOutcomes::FIX)),
-            Shape::Unit => Some(Found::at(name.line(), format_args!("fn {name} -> Result<(), _>"), BareOutcomes::FIX)),
-            Shape::Valued => None,
-        }
-    }
-}
-
-impl Hooks for BareOutcomes {
-    const READS: &'static [Node] = &[Node::Impl, Node::Function, Node::TypePath];
-
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        self.signed = Some(item.implemented().map_or(Signed::Ours, |_| Signed::Theirs));
-        Descent::Into
+impl<'ast> Visit<'ast> for BareOutcomes<'_> {
+    fn visit_item_fn(&mut self, function: &'ast ItemFn) {
+        self.note(BareOutcomes::returning(&function.sig), BareOutcomes::RETURNED);
+        visit::visit_item_fn(self, function);
     }
 
-    fn function(&mut self, function: Function<'_>) -> Descent {
-        let enclosing = self.signed.filter(|_| function.held() == Held::Member);
-        let ours = (enclosing.unwrap_or(Signed::Ours) == Signed::Ours).then_some(function.signature());
-        self.found.joining(Vec::from_iter(ours.and_then(BareOutcomes::shaped)));
-        Descent::Into
+    fn visit_trait_item_fn(&mut self, function: &'ast TraitItemFn) {
+        self.note(BareOutcomes::returning(&function.sig), BareOutcomes::RETURNED);
+        visit::visit_trait_item_fn(self, function);
     }
 
-    fn type_path(&mut self, written: TypePath<'_>) -> Descent {
-        let last = written.path().last();
-        let unit = last.and_then(|segment| Shape::read(segment).unit);
-        let option = last.filter(|segment| segment.name() == Shape::OPTION && unit.is_some());
-        let presence = option
-            .map(|segment| Found::at(segment.name().line(), "Option<()>, a bool in disguise", BareOutcomes::WITNESS));
-        self.found.joining(Vec::from_iter(presence));
-        Descent::Into
+    fn visit_item_impl(&mut self, block: &'ast ItemImpl) {
+        let own = block.items.iter().filter(|_| block.trait_.is_none()).filter_map(|item| match item {
+            ImplItem::Fn(function) => BareOutcomes::returning(&function.sig),
+            _ => None,
+        });
+        self.note(own, BareOutcomes::RETURNED);
+        visit::visit_item_impl(self, block);
     }
-}
 
-impl<'file> Lint<'file> for BareOutcomes {
-    const HEADLINE: Headline = Headline::BareOutcomes;
-
-    fn new(_: &'file Source) -> BareOutcomes {
-        BareOutcomes::default()
+    fn visit_type_path(&mut self, path: &'ast TypePath) {
+        let option = path.path.segments.last().filter(|last| last.ident == "Option");
+        let held = option.and_then(|last| Typed::arguments(last).next());
+        self.note(held.filter(|ty| matches!(ty, Type::Tuple(unit) if unit.elems.is_empty())), BareOutcomes::WITNESS);
+        visit::visit_type_path(self, path);
     }
-}
 
-impl<'file> Telling<'file> for BareOutcomes {
-    type Fact = Findings;
+    fn visit_expr_call(&mut self, call: &'ast ExprCall) {
+        let made = |name| matches!(&*call.func, Expr::Path(path) if path.path.is_ident(name));
+        let forged = call.args.first().filter(|_| made("Ok") && self.file.place() == Place::Tests).and_then(BareOutcomes::code);
+        self.note(BareOutcomes::unit(&call.args).filter(|_| made("Some")), BareOutcomes::WITNESS);
+        self.note(forged, BareOutcomes::FORGED);
+        visit::visit_expr_call(self, call);
+    }
 
-    fn fact(self, source: &'file Source) -> Findings {
-        source.findings(BareOutcomes::HEADLINE, self.found)
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        let made = call.method == "then_some";
+        self.note(BareOutcomes::unit(&call.args).filter(|_| made), BareOutcomes::WITNESS);
+        visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }

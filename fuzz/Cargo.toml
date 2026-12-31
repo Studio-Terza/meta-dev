@@ -19,15 +19,12 @@ path = "tests/fuzz.rs"
 required-features = ["campaign"]
 
 [dev-dependencies]
-console-ports = { path = "../crates/console-ports" }
+failure-derive = { path = "../crates/failure-derive" }
 file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }
-lint = { path = "../crates/lint" }
-newtype = { path = "../crates/newtype" }
-newtype-derive = { path = "../crates/newtype-derive" }
+json-ports = { path = "../crates/json-ports" }
 pipeline = { path = "../crates/pipeline" }
-proptest.workspace = true
-strum.workspace = true
+syntax = { path = "../crates/syntax" }
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }
 

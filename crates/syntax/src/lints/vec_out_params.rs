@@ -1,48 +1,40 @@
-use std::iter;
+use syn::visit::{self, Visit};
+use syn::{FnArg, ItemImpl, Macro, PatType, Signature, Type};
 
-use pipeline::Measure;
+use crate::braces::Braces;
+use crate::lint::lint;
+use crate::typed::Typed;
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Impl, Macro, Segment, Signature, Type};
+lint!(
+    VecOutParams,
+    "a &mut Vec parameter lets any caller push without the checks; give the collection a type that owns its rules"
+);
 
-#[derive(Debug, Default)]
-pub(crate) struct VecOutParams {
-    found: Vec<Found>,
+impl VecOutParams<'_> {
+    fn out(taken: &PatType) -> Option<&PatType> {
+        let Type::Reference(reference) = Typed::peeled(&taken.ty) else { return None };
+        reference.mutability?;
+        Typed::last(&reference.elem).filter(|last| last.ident == "Vec").map(|_| taken)
+    }
 }
 
-impl VecOutParams {
-    const FIX: &'static str = "give the collection a type that owns its rules";
-
-    fn vec_out(parameter: Type<'_>) -> Option<Segment<'_>> {
-        let unwrapped = iter::successors(Some(parameter), |layer| {
-            layer.last().filter(|segment| segment.name() == "Option").and_then(|option| option.types().next())
+impl<'ast> Visit<'ast> for VecOutParams<'_> {
+    fn visit_signature(&mut self, signature: &'ast Signature) {
+        let out = signature.inputs.iter().filter_map(|taken| match taken {
+            FnArg::Typed(typed) => VecOutParams::out(typed),
+            FnArg::Receiver(_) => None,
         });
-        let target = unwrapped.last()?.mutable().and_then(Type::last);
-        target.filter(|segment| segment.name() == "Vec")
+        self.note(out, format_args!("fn {}", signature.ident));
+    }
+
+    fn visit_item_impl(&mut self, block: &'ast ItemImpl) {
+        match block.trait_ {
+            Some(_) => {}
+            None => visit::visit_item_impl(self, block),
+        }
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-impl Hooks for VecOutParams {
-    const READS: &'static [Node] = &[Node::Impl, Node::Signature];
-
-    fn implementation(&mut self, item: Impl<'_>) -> Descent {
-        item.implemented().map_or(Descent::Into, |_trait| Descent::Over)
-    }
-
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
-    }
-
-    fn signature(&mut self, signature: Signature<'_>) -> Descent {
-        let name = signature.name();
-        let out = signature.parameters().filter(|parameter| VecOutParams::vec_out(parameter.ty()).is_some());
-        let found: Vec<Found> =
-            out.map(|parameter| Found::at(parameter.line(), format_args!("fn {name}"), VecOutParams::FIX)).collect();
-        self.found.joining(found);
-        Descent::Over
-    }
-}
-
-style!(VecOutParams);

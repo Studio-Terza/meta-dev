@@ -1,37 +1,21 @@
-use pipeline::Measure;
+use syn::visit::Visit;
+use syn::{Field, Macro, Visibility};
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Field, Macro, Visibility};
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Default)]
-pub(crate) struct PrivateFields {
-    found: Vec<Found>,
-}
+lint!(
+    PrivateFields,
+    "every field is private: build the type from whole values, and give it the work its readers did with the field"
+);
 
-impl PrivateFields {
-    const FIX: &'static str =
-        "keep it private: build the type from whole values, and give it the work its readers did with the field";
-}
-
-impl Hooks for PrivateFields {
-    const READS: &'static [Node] = &[Node::Field];
-
-    fn field(&mut self, field: Field<'_>) -> Descent {
-        let opened = match field.visibility() {
-            Visibility::Public(line) | Visibility::Restricted(line) => Some(line),
-            Visibility::Private => None,
-        };
-        self.found.joining(Vec::from_iter(
-            opened.map(|line| Found::at(line, "field that is not private", PrivateFields::FIX)),
-        ));
-        Descent::Into
+impl<'ast> Visit<'ast> for PrivateFields<'_> {
+    fn visit_field(&mut self, field: &'ast Field) {
+        let open = Some(&field.vis).filter(|seen| !matches!(seen, Visibility::Inherited));
+        self.note(open, "a field that is not private");
     }
 
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-style!(PrivateFields);

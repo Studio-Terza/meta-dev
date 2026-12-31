@@ -62,3 +62,7 @@ impl Kind {
         }
     }
 }
+
+impl Other {
+    const BUILT: [Kind; 2] = [Kind::Lib, Kind::Bin];
+}

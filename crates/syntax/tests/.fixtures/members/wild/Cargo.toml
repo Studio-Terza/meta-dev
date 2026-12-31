@@ -1,7 +1,0 @@
-[package]
-name = "wild"
-
-[lib]
-test = false
-doctest = false
-bench = false

@@ -1,0 +1,9 @@
+[package]
+name = "walked"
+
+[workspace]
+
+[lib]
+test = false
+doctest = false
+bench = false

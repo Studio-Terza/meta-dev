@@ -1,127 +1,41 @@
-use std::mem;
+use std::iter;
 
-use pipeline::Measure;
+use syn::visit::{self, Visit};
+use syn::{Expr, Local, Macro, Pat};
 
-use crate::finding::Found;
-use crate::hooks::{Descent, Expanded, Hooks, Node};
-use crate::lint::style;
-use crate::model::{Expr, Identity, Local, Macro, MethodCall, Mutability, PatternKind};
+use crate::braces::Braces;
+use crate::lint::lint;
 
-#[derive(Debug, Default)]
-pub(crate) struct ManualIteration {
-    found: Vec<Found>,
-    counting: Vec<Counting>,
-}
+lint!(ManualIteration, "iterators are driven by combinators such as format, collect or sum, not by hand");
 
-#[derive(Debug)]
-struct Counting {
-    local: Identity,
-    init: Identity,
-    at: usize,
-    calls: usize,
-    reading: Reading,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reading {
-    Waiting,
-    Inside,
-    Read,
-}
-
-impl ManualIteration {
-    const ITERATOR_CONSTRUCTORS: [&'static str; 16] = [
-        "iter",
-        "iter_mut",
-        "into_iter",
-        "chars",
-        "bytes",
-        "lines",
-        "split",
-        "split_whitespace",
-        "rev",
-        "skip",
-        "take",
-        "zip",
-        "enumerate",
-        "map",
-        "filter",
-        "peekable",
+impl ManualIteration<'_> {
+    const ITERATING: [&'static str; 16] = [
+        "iter", "iter_mut", "into_iter", "chars", "bytes", "lines", "split", "split_whitespace", "rev", "skip", "take",
+        "zip", "enumerate", "map", "filter", "peekable",
     ];
-    fn read(&mut self, expr: Expr<'_>, reading: Reading) {
-        let current = self.counting.last_mut().filter(|counting| counting.init == expr.id());
-        current.map_or_default(|counting| counting.reached(reading));
-    }
 
-    fn mutable_init(local: Local<'_>) -> Option<Expr<'_>> {
-        let mutable = match local.pattern().kind() {
-            PatternKind::Binding(binding) => (binding.mutability() == Mutability::Mutable).then_some(local),
-            PatternKind::Path(_) | PatternKind::Or(_) | PatternKind::Other => None,
+    fn iterator(made: &Expr) -> Option<&Expr> {
+        let mut chain = iter::successors(Some(made), |link| match link {
+            Expr::MethodCall(call) => Some(&*call.receiver),
+            _ => None,
+        });
+        let iterating = |link: &Expr| match link {
+            Expr::MethodCall(call) => ManualIteration::ITERATING.iter().any(|name| call.method == name),
+            _ => false,
         };
-        mutable.and_then(Local::init)
+        chain.any(iterating).then_some(made)
     }
 }
 
-impl Hooks for ManualIteration {
-    const READS: &'static [Node] = &[Node::Local, Node::Expr, Node::MethodCall];
-
-    fn macro_called(&mut self, _: Macro<'_>) -> Expanded {
-        Expanded::Statements
+impl<'ast> Visit<'ast> for ManualIteration<'_> {
+    fn visit_local(&mut self, local: &'ast Local) {
+        let changing = matches!(&local.pat, Pat::Ident(name) if name.mutability.is_some());
+        let made = local.init.as_ref().filter(|_| changing).and_then(|init| ManualIteration::iterator(&init.expr));
+        self.note(made.map(|_| local), "a mutable iterator local");
+        visit::visit_local(self, local);
     }
 
-    fn local(&mut self, local: Local<'_>) -> Descent {
-        let at = self.found.len();
-        let counting = ManualIteration::mutable_init(local).map(|init| Counting {
-            local: local.id(),
-            init: init.id(),
-            at,
-            calls: 0,
-            reading: Reading::Waiting,
-        });
-        self.counting.joining(Vec::from_iter(counting));
-        Descent::Into
-    }
-
-    fn left_local(&mut self, local: Local<'_>) {
-        let counted = self.counting.pop_if(|counting| counting.local == local.id()).filter(|ended| ended.calls > 0);
-        counted.map_or_default(|ended| {
-            let found = Found::at(
-                local.line(),
-                "mutable iterator local",
-                "drive it with combinators such as format, collect, or sum",
-            );
-            let mut earlier = mem::take(&mut self.found);
-            let later = earlier.split_off(ended.at);
-            self.found = earlier.into_iter().chain([found]).chain(later).collect();
-        });
-    }
-
-    fn expr(&mut self, expr: Expr<'_>) -> Descent {
-        self.read(expr, Reading::Inside);
-        Descent::Into
-    }
-
-    fn left_expr(&mut self, expr: Expr<'_>) {
-        self.read(expr, Reading::Read);
-    }
-
-    fn method_call(&mut self, call: MethodCall<'_>) -> Descent {
-        let constructs = ManualIteration::ITERATOR_CONSTRUCTORS.iter().any(|name| call.method() == name);
-        let counting = mem::take(&mut self.counting);
-        self.counting = counting.into_iter().map(|each| each.counted(constructs)).collect();
-        Descent::Into
+    fn visit_macro(&mut self, invocation: &'ast Macro) {
+        Braces::walk(invocation, self);
     }
 }
-
-impl Counting {
-    fn reached(&mut self, reading: Reading) {
-        self.reading = reading;
-    }
-
-    fn counted(self, constructs: bool) -> Counting {
-        let counted = usize::from(constructs && self.reading == Reading::Inside);
-        Counting { calls: self.calls.saturating_add(counted), ..self }
-    }
-}
-
-style!(ManualIteration);

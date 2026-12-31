@@ -1,8 +1,0 @@
-Violations
---- out
---- err
-a feature depends only on ports and the shape, never on another crate of the workspace:
-landing/Cargo.toml:12: ledger; two features meet only in stored data, git or GitHub; read what the other one left there through a port
-landing/Cargo.toml:14: plain; two features meet only in stored data, git or GitHub; read what the other one left there through a port
-landing/Cargo.toml:19: ledger; two features meet only in stored data, git or GitHub; read what the other one left there through a port
-ledger/Cargo.toml:14: landing; two features meet only in stored data, git or GitHub; read what the other one left there through a port

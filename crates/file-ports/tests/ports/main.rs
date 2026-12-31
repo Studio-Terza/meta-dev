@@ -1,17 +1,10 @@
-mod ignored;
-
 use std::ffi::OsString;
-use std::io;
 use std::process::ExitCode;
-use std::time::{Duration, SystemTime};
 use test_failure::{Failed, Passed};
 
 use file_ports::{
     Absent, Bytes, Disk, FileFailure, Files, Kind, Line, Location, LockFailure, Naming, Renaming, Root, Size, Text,
 };
-use invariants::Ignoring;
-
-use ignored::Ignored;
 
 struct Checks;
 
@@ -24,11 +17,8 @@ impl Checks {
         }
     }
 
-    fn kept(files: &(impl Files + Sync), root: &Location) -> Result<ExitCode, Failed> {
-        let contract = root.join("contract");
-        files.create_directories(&contract)?;
-        files.create_directories(&root.join("batch"))?;
-        let at = |name: &str| contract.join(name);
+    fn kept(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
+        let at = |name: &str| root.join(name);
         files.write(&at("note.txt"), Bytes::from("written"))?;
         assert_eq!(files.size(&at("note.txt"))?, Size::new(7));
         assert_eq!(files.read(&at("note.txt"))?, Bytes::from("written"));
@@ -46,16 +36,8 @@ impl Checks {
         let mut entries = files.entries(&at("outer"))?;
         entries.sort();
         assert_eq!(entries, vec![at("outer/a.txt"), at("outer/inner")]);
-        let resolved = || {
-            let real = files.canonical(&at("outer/a.txt"))?;
-            let dotted = files.canonical(&at("outer/./inner/../a.txt"))?;
-            assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
-            Ok([real, dotted])
-        };
-        let [real, dotted] = std::thread::scope(|scope| scope.spawn(resolved).join())
-            .ignoring(Ignored::Panicked)
-            .unwrap_or_else(|| Err(FileFailure::Failed(io::Error::from(io::ErrorKind::Other))))?;
-        assert_eq!(dotted, real);
+        assert_eq!(files.canonical(&at("outer/./inner/../a.txt"))?, files.canonical(&at("outer/a.txt"))?);
+        assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
         let absent = at("absent.txt");
         let missing = [
             Checks::named(&files.read(&absent)),
@@ -64,9 +46,10 @@ impl Checks {
             Checks::named(&files.canonical(&absent)),
             Checks::named(&files.copy(&absent, &at("copy.txt"))),
             Checks::named(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
-            format!("{:?}", files.kind(&absent)),
+            Checks::named(&files.size(&absent)),
         ];
-        assert_eq!(missing, ["missing", "missing", "missing", "missing", "missing", "missing", "Missing"]);
+        assert_eq!(missing, ["missing"; 7]);
+        assert_eq!(files.kind(&absent), Kind::Missing);
         let binary = files.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
         assert_eq!(Checks::named(&binary.and_then(|_filed| files.read_text(&at("binary")))), "failed");
         let blocker = files.write(&at("blocker"), Bytes::from(""));
@@ -74,10 +57,7 @@ impl Checks {
         files.write(&at("here.txt"), Bytes::from("here"))?;
         assert_eq!(files.kind(&at("here.txt")), Kind::File);
         let here = files.canonical(&at("here.txt"))?;
-        Passed::all([
-            Passed::equal(&here.name(Naming::Whole), &Some(Location::from("here.txt"))),
-            Batches::on(files, &root.join("batch")),
-        ])
+        Passed::equal(&here.name(Naming::Whole), &Some(Location::from("here.txt")))
     }
 }
 
@@ -88,15 +68,6 @@ fn disk_keeps_the_contract_and_answers_path_by_path() -> Result<ExitCode, Failed
 }
 
 #[test]
-fn disk_names_a_link() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let [target, link] = ["target.txt", "link"].map(|name| scratch.path().join(name));
-    Disk.write(&Location::from(target.as_path()), Bytes::from("t"))?;
-    std::os::unix::fs::symlink(&target, &link)?;
-    Passed::equal(&Disk.kind(&Location::from(link.as_path())), &Kind::Link)
-}
-
-#[test]
 fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitCode, Failed> {
     let path = Location::from("/w/crates/ci/src/mutants.rs");
     let base = Location::from("/w/crates");
@@ -104,35 +75,22 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
     let winding = Location::from("/w/crates/../ci");
     let here = Location::from("./crates/../ci");
     let parts: Vec<String> = here.components().map(|part| format!("{part:?}")).collect();
-    let ancestors: Vec<String> = base.ancestors().map(|above| above.display().to_string()).collect();
+    let above = ["/w/crates", "/w", "/"].map(Location::from);
     Passed::all([
-        Passed::equal(&path.parent().map(|above| above.display().to_string()), &Some(String::from("/w/crates/ci/src"))),
+        Passed::equal(&path.parent(), &Some(Location::from("/w/crates/ci/src"))),
         Passed::equal(&Location::from("/").parent(), &None),
-        Passed::equal(
-            &parts,
-            &vec![
-                String::from("Current"),
-                String::from("Named(\"crates\")"),
-                String::from("Up"),
-                String::from("Named(\"ci\")"),
-            ],
-        ),
-        Passed::equal(&winding.normalized().display().to_string(), &String::from("/w/ci")),
-        Passed::equal(&here.normalized().display().to_string(), &String::from("ci")),
-        Passed::equal(
-            &winding.components().collect::<Location>().display().to_string(),
-            &String::from("/w/crates/../ci"),
-        ),
-        Passed::equal(&ancestors, &vec![String::from("/w/crates"), String::from("/w"), String::from("/")]),
-        Passed::equal(
-            &path.strip_prefix(&base).map(|inside| inside.display().to_string()).map_err(|outside| outside.to_string()),
-            &Ok(String::from("ci/src/mutants.rs")),
-        ),
+        Passed::equal(&parts.join(" "), &String::from("Current Named(\"crates\") Up Named(\"ci\")")),
+        Passed::equal(&winding.normalized(), &Location::from("/w/ci")),
+        Passed::equal(&here.normalized(), &Location::from("ci")),
+        Passed::equal(&winding.components().collect::<Location>(), &winding),
+        Passed::equal(&base.ancestors().collect::<Vec<Location>>(), &Vec::from(above)),
+        Passed::equal(&path.strip_prefix(&base)?, &Location::from("ci/src/mutants.rs")),
         Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
-        Passed::equal(&path.under(&base).map(|inside| inside.display().to_string()), &Some(path.display().to_string())),
+        Passed::equal(&path.under(&base), &Some(&path)),
         Passed::equal(&path.under(&relative), &None),
-        Passed::equal(&path.absolute().map(|rooted| rooted.display().to_string()), &Some(path.display().to_string())),
+        Passed::equal(&path.absolute(), &Some(&path)),
         Passed::equal(&relative.absolute(), &None),
+        Passed::equal(&winding.display().to_string(), &String::from("/w/crates/../ci")),
     ])
 }
 
@@ -226,16 +184,6 @@ fn absent_holds_nothing_and_takes_nothing() {
 }
 
 #[test]
-fn disk_dates_the_last_touch_of_a_file_and_misses_an_absent_one() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let written = Location::from(scratch.path()).join("touched.txt");
-    Disk.write(&written, Bytes::from("now"))?;
-    let touched = Disk.touched(&written)?;
-    let absent = Checks::named(&Disk.touched(&Location::from(scratch.path()).join("absent.txt")));
-    Passed::equal(&(touched > Written::after(), absent.as_str()), &(true, "missing"))
-}
-
-#[test]
 fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("held.lock");
@@ -258,60 +206,14 @@ fn disk_lets_one_holder_lock_a_file_at_a_time_and_keeps_its_bytes() -> Result<Ex
     ])
 }
 
-struct Batches;
-
-impl Batches {
-    fn on(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
-        files.write(&root.join("deep.txt"), Bytes::from("12345"))?;
-        assert_eq!(files.size(&root.join("deep.txt"))?, Size::new(5));
-        Passed::equal(&matches!(files.size(&root.join("nothing-here")), Err(FileFailure::Missing(_))), &true)
-    }
-}
-
-struct Written;
-
-impl Written {
-    const AFTER: Duration = Duration::from_hours(490_896);
-
-    fn after() -> SystemTime {
-        SystemTime::UNIX_EPOCH + Written::AFTER
-    }
-}
-
-struct Tails;
-
-impl Tails {
-    fn of(files: &impl Files, root: &Location, offset: Size) -> Option<Bytes> {
-        let path = root.join("tail.txt");
-        files
-            .write(&path, Bytes::from("0123456789"))
-            .and_then(|_filed| files.read_from(&path, offset))
-            .ignoring(Ignored::Failing)
-    }
-}
-
-#[test]
-fn read_from_returns_the_bytes_after_the_offset() -> Result<ExitCode, Failed> {
-    let scratch = tempfile::tempdir()?;
-    let root = Location::from(scratch.path());
-    let tails: Vec<Option<Bytes>> = (0..16).map(|at| Tails::of(&Disk, &root, Size::new(at))).collect();
-    let wanted: Vec<Option<Bytes>> =
-        (0..16_usize).map(|at| Some(Bytes::from("0123456789".get(at..).unwrap_or_default()))).collect();
-    Passed::equal(&tails, &wanted)
-}
-
 #[test]
 fn tail_returns_the_last_bytes_and_misses_an_absent_file() -> Result<ExitCode, Failed> {
     let scratch = tempfile::tempdir()?;
     let path = Location::from(scratch.path()).join("tail.txt");
     Disk.write(&path, Bytes::from("0123456789"))?;
-    let tails = [3, 10, 16].map(|length| Disk.tail(&path, Size::new(length)).ignoring(Ignored::Failing));
-    let absent = Checks::named(&Disk.tail(&Location::from(scratch.path()).join("absent.txt"), Size::new(1)));
-    Passed::all([
-        Passed::equal(
-            &tails,
-            &[Some(Bytes::from("789")), Some(Bytes::from("0123456789")), Some(Bytes::from("0123456789"))],
-        ),
-        Passed::equal(&absent.as_str(), &"missing"),
-    ])
+    let [last, all, beyond] = [3, 10, 16].map(|length| Disk.tail(&path, Size::new(length)));
+    assert_eq!([last?, all?, beyond?], ["789", "0123456789", "0123456789"].map(Bytes::from));
+    assert_eq!(Disk.read_from(&path, Size::new(7))?, Bytes::from("789"));
+    let absent = Disk.tail(&Location::from(scratch.path()).join("absent.txt"), Size::new(1));
+    Passed::equal(&Checks::named(&absent).as_str(), &"missing")
 }

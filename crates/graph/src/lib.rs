@@ -2,6 +2,7 @@ mod charter;
 mod circled;
 mod raw;
 mod scope;
+mod strays;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::{fmt, slice};
@@ -15,6 +16,7 @@ pub use charter::Undocumented;
 pub use circled::Circled;
 pub use raw::Bared;
 use scope::Scope;
+pub use strays::Stray;
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(from = "Crate")]

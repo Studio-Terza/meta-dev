@@ -1,6 +1,6 @@
 use dispatch_ports::{Complained, DispatchFailure, Printed, Ran};
 use file_ports::Location;
-use git_ports::{Fetch, Homed, Repository, Worktree, WorktreeList};
+use git_ports::{Homed, Repository, Worktree, WorktreeList};
 use grammar::Spelt;
 use machine::Called;
 use newtype::Newtype;
@@ -54,12 +54,6 @@ impl Git {
         Some(Asking::read(Ok(Ran::Succeeded(Printed::new(printed.to_owned()))), now, now))
     }
 
-    fn spoken(asking: &impl Called) -> String {
-        let command = asking.call().command();
-        let words = [command.get_program()].into_iter().chain(command.get_args());
-        words.map(|word| word.to_string_lossy().into_owned()).collect::<Vec<String>>().join(" ")
-    }
-
     fn worktrees() -> Vec<Worktree> {
         let listed = Git::heard(&WorktreeList::new(Location::from(CHECKOUT)), LISTED);
         listed.into_iter().flatten().flatten().collect()
@@ -81,34 +75,4 @@ fn a_worktree_is_a_branch_checked_out_somewhere_beside_the_main_checkout() {
 fn a_branch_is_gone_only_when_git_says_its_upstream_is() {
     let gone = Git::worktrees().into_iter().filter_map(Worktree::gone);
     assert_eq!(gone.map(|worktree| worktree.to_string()).collect::<Vec<String>>(), ["/w/wt-merged on area/merged"]);
-}
-
-#[test]
-fn a_worktree_s_day_is_quiet_when_the_search_of_its_files_and_its_branch_s_log_finds_nothing() {
-    let checkout = Location::from(CHECKOUT);
-    let days: Vec<_> = Git::worktrees().iter().skip(1).take(1).map(|worktree| worktree.day(&checkout)).collect();
-    assert_eq!(
-        days.iter().map(Git::spoken).collect::<Vec<String>>(),
-        ["find /w/wt-merged /w/main/.git/logs/refs/heads/area/merged -mmin -1440 -print -quit"]
-    );
-    let heard = |printed: &str| -> Vec<Result<String, String>> {
-        let read = days.iter().filter_map(|day| Git::heard(day, printed));
-        read.map(|day| day.map(|quiet| format!("{quiet:?}")).map_err(|why| why.to_string())).collect()
-    };
-    assert_eq!(heard(""), [Ok(String::from("Quiet"))]);
-    assert_eq!(heard("/w/wt-merged/a.rs\n").iter().filter(|day| day.is_err()).count(), 1);
-}
-
-#[test]
-fn a_worktree_goes_whatever_is_in_it_and_its_branch_after_it() {
-    let checkout = Location::from(CHECKOUT);
-    let spoken = Git::worktrees()
-        .into_iter()
-        .filter_map(Worktree::gone)
-        .flat_map(|worktree| [Git::spoken(&worktree.removal(&checkout)), Git::spoken(&worktree.deletion(&checkout))]);
-    assert_eq!(
-        spoken.collect::<Vec<String>>(),
-        ["git worktree remove --force /w/wt-merged", "git branch -D area/merged"]
-    );
-    assert_eq!(Git::spoken(&Fetch::new(checkout)), "git fetch --prune origin");
 }

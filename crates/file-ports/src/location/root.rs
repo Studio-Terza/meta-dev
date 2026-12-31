@@ -5,7 +5,8 @@ use invariants::Ignoring;
 use super::Location;
 use crate::ignored::Ignored;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(transparent)]
 pub struct Root(PathBuf);
 
 impl Root {

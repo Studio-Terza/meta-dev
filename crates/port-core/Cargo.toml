@@ -20,6 +20,7 @@ newtype-derive = { path = "../newtype-derive" }
 pipeline = { path = "../pipeline" }
 
 [dev-dependencies]
+port-derive = { path = "../port-derive" }
 test-failure = { path = "../test-failure" }
 thiserror.workspace = true
 

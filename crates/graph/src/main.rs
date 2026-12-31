@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Code, Process};
@@ -17,8 +18,9 @@ enum Failure {
 impl Failure {
     fn answered(arguments: &[Argument]) -> Result<Answer, Failure> {
         let directory = Location::from(arguments.first().ok_or(Failure::Unasked)?);
-        let printed = Disk.entries(&directory)?.into_iter();
+        let printed: BTreeSet<Location> = Disk.entries(&directory)?.into_iter().collect();
         let docs = printed
+            .into_iter()
             .filter(|path| path.name(Naming::Extension) == Some(Location::from("json")))
             .map(|path| Documented::read(&path))
             .collect::<Result<Vec<Documented>, Undocumented>>()?;
@@ -26,7 +28,8 @@ impl Failure {
         let getters = graph.getters().iter().map(ToString::to_string).collect::<Vec<String>>();
         let bared = graph.bared().iter().map(ToString::to_string).collect::<Vec<String>>();
         let circled = graph.circled().iter().map(ToString::to_string).collect::<Vec<String>>();
-        let refused = [getters, bared, circled].concat().concat();
+        let strays = docs.iter().flat_map(Documented::strays).map(|stray| stray.to_string()).collect::<Vec<String>>();
+        let refused = [getters, bared, circled, strays].concat().concat();
         let judged = if refused.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(refused) };
         Ok(judged.showing(graph.shown(arguments.get(1))))
     }
