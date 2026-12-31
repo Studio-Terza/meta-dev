@@ -1,257 +1,289 @@
 mod lexeme;
-mod reading;
-mod spelled;
-mod walk;
 
-use std::fmt;
-
-use file_ports::Location;
 use json_ports::{Ours, Provenance};
-use pipeline::{Stepping, Walk};
-use serde::{Serialize, Serializer};
+use logos::Logos;
+use pipeline::{Frontier, Walk, Walked};
 
 use crate::Whole;
+use lexeme::{Assigning, Keyword, Lexeme, Line, Quoted};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Act {
-    Branched { directory: Directory, branch: String },
-    Ran(Ran),
-}
+#[derive(Debug, serde::Deserialize)]
+pub struct Source(String);
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Ran {
-    program: String,
-    spoken: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(serde::Serialize, Debug)]
+#[serde(transparent)]
 pub struct Unreadable {
     span: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Assigned {
-    name: String,
-    parts: Vec<Part>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Target {
-    text: String,
-    parts: Vec<Part>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Directory {
-    #[default]
-    Started,
-    Changed(Vec<Target>),
-    Unknown,
-}
-
-#[derive(Clone, Debug, serde::Deserialize)]
-pub struct Source(String);
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug)]
+#[serde(transparent)]
 pub struct Word {
     text: String,
+    #[serde(skip)]
+    value: Option<String>,
+    #[serde(skip)]
     quoting: Quoting,
-    expanding: Expanding,
-    parts: Vec<Part>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Part {
-    Text(String),
-    Variable(String),
-    Opaque,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum Changed {
-    To(Target),
-    Unknown,
-}
-
-#[derive(Clone, Debug, Default)]
-struct Simple {
-    words: Vec<Word>,
-    scripts: Vec<Commands>,
-}
-
-#[derive(Clone, Debug, Default)]
-struct Commands(Vec<Simple>);
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Reach {
-    #[default]
-    Plain,
-    Compound,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Quoting {
-    #[default]
     Plain,
     Quoted,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-enum Expanding {
-    #[default]
-    Literal,
-    Expanded,
+#[derive(Debug)]
+struct Assigned {
+    name: String,
+    value: Option<String>,
 }
 
-macro_rules! written_as_shown {
-    ($($shown:ty),+) => {$(
-        impl Provenance for $shown {
-            type Origin = Ours;
-        }
-
-        impl Serialize for $shown {
-            fn serialize<Leaving: Serializer>(&self, leaving: Leaving) -> Result<Leaving::Ok, Leaving::Error> {
-                leaving.collect_str(self)
-            }
-        }
-    )+};
+#[derive(Debug)]
+struct Reading<'text> {
+    rest: &'text str,
+    frame: Frame<'text>,
+    assigned: Vec<Assigned>,
+    read: Vec<Vec<Word>>,
 }
 
-written_as_shown!(Ran, Unreadable, Word);
-
-impl Act {
-    fn beneath(self, outer: &Directory) -> Act {
-        let within = |inner| outer.clone().within(inner);
-        match self {
-            Act::Branched { directory, branch } => Act::Branched { directory: within(directory), branch },
-            Act::Ran(_) => self,
-        }
-    }
+#[derive(Debug)]
+struct Frame<'text> {
+    within: Within<'text>,
+    opened: &'text str,
+    words: Vec<Word>,
+    word: Option<Word>,
+    target: Option<Target>,
+    awaited: Vec<Word>,
 }
 
-impl Ran {
-    #[must_use]
-    pub fn program<Program: for<'text> Whole<'text>>(&self) -> Option<Program> {
-        Program::of(&self.program)
-    }
-
-    #[must_use]
-    pub fn verb<Verb: for<'text> Whole<'text>>(&self) -> Option<Verb> {
-        Verb::of(&self.spoken.join(" ")).or_else(|| self.spoken.first().and_then(|verb| Verb::of(verb)))
-    }
-
-    #[must_use]
-    pub fn shown(&self) -> Ran {
-        Ran { program: self.program.clone(), spoken: self.spoken.iter().take(1).cloned().collect() }
-    }
-
-    #[must_use]
-    pub fn unspoken(&self) -> Ran {
-        Ran { program: self.program.clone(), spoken: Vec::new() }
-    }
+#[derive(Debug)]
+enum Within<'text> {
+    Whole,
+    Paren(Box<Frame<'text>>),
+    Backtick(Box<Frame<'text>>),
+    Quote(Box<Within<'text>>),
+    Body(Box<Frame<'text>>, &'text str),
 }
 
-impl fmt::Display for Ran {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let verb = self.spoken.first().map_or_default(|verb| format!(" {verb}"));
-        write!(formatter, "{}{verb}", self.program)
+#[derive(Clone, Copy, Debug)]
+enum Target {
+    File,
+    Heredoc,
+}
+
+impl Provenance for Unreadable {
+    type Origin = Ours;
+}
+
+impl Provenance for Word {
+    type Origin = Ours;
+}
+
+impl Source {
+    pub fn commands(&self) -> Result<Vec<Vec<Word>>, Unreadable> {
+        let Source(text) = self;
+        Walk::walked(Reading::opened(Within::Whole, text, text, Vec::new(), Vec::new()))
     }
 }
 
-impl fmt::Display for Unreadable {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.span)
-    }
-}
+impl Unreadable {
+    const QUOTE: &'static str = "\"";
+    const UNCLOSED: &'static str = "a `$(` or backtick that is never closed";
+    const UNBODIED: &'static str = "a heredoc whose closing delimiter never comes";
 
-impl From<&str> for Source {
-    fn from(text: &str) -> Source {
-        Source(text.to_owned())
+    fn at(span: &str) -> Unreadable {
+        Unreadable { span: span.to_owned() }
     }
 }
 
 impl Word {
+    fn known(text: &str, quoting: Quoting) -> Word {
+        Word { text: text.to_owned(), value: Some(text.to_owned()), quoting }
+    }
+
+    fn expanded(text: &str, value: Option<String>) -> Word {
+        Word { text: text.to_owned(), value, quoting: Quoting::Plain }
+    }
+
+    fn joined(self, next: &Word) -> Word {
+        Word {
+            text: [self.text.as_str(), &next.text].concat(),
+            value: self.value.zip(next.value.as_ref()).map(|(value, more)| [value.as_str(), more].concat()),
+            quoting: self.quoting.max(next.quoting),
+        }
+    }
+
     #[must_use]
     pub fn read<Token: for<'text> Whole<'text>>(&self) -> Option<Token> {
-        let target = Target::of(self, &[]);
-        Token::of(&target.settled().unwrap_or(target).text)
+        Token::of(self.value.as_ref().unwrap_or(&self.text))
     }
 
     #[must_use]
     pub fn literal(&self) -> Option<&Word> {
-        (self.expanding == Expanding::Literal).then_some(self)
-    }
-}
-
-impl fmt::Display for Word {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.text)
-    }
-}
-
-impl Target {
-    #[must_use]
-    pub fn resolved(&self) -> Option<Location> {
-        self.settled().map(|settled| Location::from(settled.text))
+        (self.value.as_ref() == Some(&self.text)).then_some(self)
     }
 
-    fn settled(&self) -> Option<Target> {
-        let texts = self.parts.iter().map(|part| match part {
-            Part::Text(text) => Some(text.as_str()),
-            Part::Variable(_) | Part::Opaque => None,
+    fn keyword(&self) -> Option<Unreadable> {
+        let plain = Keyword::of(&self.text).filter(|_reserved| self.quoting == Quoting::Plain);
+        plain.map(|_reserved| Unreadable::at(&self.text))
+    }
+
+    fn assigned(&self) -> Option<Assigned> {
+        let [Assigning::Name(name), Assigning::Value(_)] = Whole::exactly(&self.text)? else { return None };
+        let value = self.value.as_ref().and_then(|value| {
+            let [_, Assigning::Value(given)] = Whole::exactly(value)? else { return None };
+            Some(given.to_owned())
         });
-        texts.collect::<Option<String>>().map(|text| Target { text, parts: self.parts.clone() })
+        Some(Assigned { name: name.to_owned(), value })
     }
+}
 
-    fn known(self, assigned: &[Assigned]) -> Target {
-        let substitute = |part: &Part| match part {
-            Part::Variable(name) => assigned
-                .iter()
-                .rev()
-                .find(|earlier| earlier.name == *name)
-                .map_or_else(|| vec![part.clone()], |earlier| earlier.parts.clone()),
-            Part::Text(_) | Part::Opaque => vec![part.clone()],
+impl<'text> Frontier for Reading<'text> {
+    type Reached = Result<Vec<Vec<Word>>, Unreadable>;
+
+    fn stepped(self) -> Walked<Reading<'text>, Result<Vec<Vec<Word>>, Unreadable>> {
+        let next = match (&self.frame.within, self.rest) {
+            (Within::Whole, "") => return Walked::Reached(self.separated().map(|ended| ended.read)),
+            (Within::Paren(_) | Within::Backtick(_), "") => Err(Unreadable::at(Unreadable::UNCLOSED)),
+            (Within::Quote(_), "") => Err(Unreadable::at(Unreadable::QUOTE)),
+            (Within::Body(..), "") => Ok(self.closed()),
+            (Within::Whole | Within::Paren(_) | Within::Backtick(_), _) => self.lexed::<Lexeme<'_>>(),
+            (Within::Quote(_) | Within::Body(..), _) => self.lexed::<Quoted<'_>>(),
         };
-        Target { text: self.text, parts: self.parts.iter().flat_map(substitute).collect() }
-    }
-}
-
-impl From<Target> for Changed {
-    fn from(step: Target) -> Changed {
-        if step.parts.contains(&Part::Opaque) { Changed::Unknown } else { Changed::To(step) }
-    }
-}
-
-impl Directory {
-    fn within(self, inner: Directory) -> Directory {
-        match inner {
-            Directory::Started => self,
-            Directory::Changed(steps) => Walk::stepped(Stepped(self), steps.into_iter().map(Changed::To)).0,
-            Directory::Unknown => Directory::Unknown,
-        }
-    }
-
-    fn changed(self, changed: Changed) -> Directory {
-        match (self, changed) {
-            (_, Changed::To(step)) if Location::from(step.text.as_str()).absolute().is_some() => {
-                Directory::Changed(vec![step])
-            }
-            (Directory::Started, Changed::To(step)) => Directory::Changed(vec![step]),
-            (Directory::Changed(steps), Changed::To(step)) => {
-                Directory::Changed(steps.into_iter().chain([step]).collect())
-            }
-            (Directory::Unknown, Changed::To(_)) | (_, Changed::Unknown) => Directory::Unknown,
+        match next {
+            Ok(reading) => Walked::Going(reading),
+            Err(unreadable) => Walked::Reached(Err(unreadable)),
         }
     }
 }
 
-#[derive(Debug)]
-struct Stepped(Directory);
+impl<'text> Reading<'text> {
+    fn opened(
+        within: Within<'text>,
+        opened: &'text str,
+        rest: &'text str,
+        assigned: Vec<Assigned>,
+        read: Vec<Vec<Word>>,
+    ) -> Reading<'text> {
+        let frame = Frame { within, opened, words: Vec::new(), word: None, target: None, awaited: Vec::new() };
+        Reading { rest, frame, assigned, read }
+    }
 
-impl Stepping for Stepped {
-    type Item = Changed;
+    fn lexed<Token>(self) -> Result<Reading<'text>, Unreadable>
+    where
+        Token: Logos<'text, Source = str, Extras = ()> + Into<Lexeme<'text>>,
+    {
+        let Reading { rest: opened, frame, assigned, read } = self;
+        let mut lexer = Token::lexer(opened);
+        let lexeme = match lexer.next() {
+            Some(Ok(token)) => token.into(),
+            Some(Err(_)) | None => Lexeme::Unplain,
+        };
+        let slice = lexer.slice();
+        let next = Reading { rest: opened.get(lexer.span().end..).unwrap_or_default(), frame, assigned, read };
+        match (lexeme, &next.frame.within) {
+            (Lexeme::Blank, _) => Ok(next.worded()),
+            (Lexeme::Separator, _) => next.separated(),
+            (Lexeme::Newline, _) => next.separated()?.fed(),
+            (Lexeme::File, _) => Ok(next.aimed(Target::File)),
+            (Lexeme::Heredoc, _) => Ok(next.aimed(Target::Heredoc)),
+            (Lexeme::Literal(text), _) => Ok(next.joined(Word::known(text, Quoting::Plain))),
+            (Lexeme::Quoted(text), _) => Ok(next.joined(Word::known(text, Quoting::Quoted))),
+            (Lexeme::Variable(name), _) => {
+                let latest = next.assigned.iter().rev().find(|earlier| earlier.name == name);
+                let value = latest.and_then(|given| given.value.clone());
+                Ok(next.joined(Word::expanded(slice, value)))
+            }
+            (Lexeme::Opaque, _) => Ok(next.joined(Word::expanded(slice, None))),
+            (Lexeme::Close, Within::Paren(_)) | (Lexeme::Backtick, Within::Backtick(_)) => {
+                next.separated().map(Reading::closed)
+            }
+            (Lexeme::Quote, Within::Quote(_)) => Ok(next.closed()),
+            (Lexeme::Quote, Within::Body(..)) => Ok(next),
+            (Lexeme::Quote, _) => {
+                let begun = next.joined(Word::known("", Quoting::Quoted));
+                let within = Within::Quote(Box::new(begun.frame.within));
+                Ok(Reading { frame: Frame { within, ..begun.frame }, ..begun })
+            }
+            (Lexeme::Substitution, _) => {
+                let within = Within::Paren(Box::new(next.frame));
+                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
+            }
+            (Lexeme::Backtick, _) => {
+                let within = Within::Backtick(Box::new(next.frame));
+                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
+            }
+            (Lexeme::Close | Lexeme::Unplain, _) => Err(Unreadable::at(slice)),
+        }
+    }
 
-    fn stepped(self, changed: Changed) -> Stepped {
-        Stepped(self.0.changed(changed))
+    fn closed(self) -> Reading<'text> {
+        let Reading { rest, frame, assigned, read } = self;
+        match frame.within {
+            Within::Whole => Reading { rest, frame, assigned, read },
+            Within::Quote(outer) => Reading { rest, frame: Frame { within: *outer, ..frame }, assigned, read },
+            Within::Body(outer, after) => Reading { rest: after, frame: *outer, assigned, read },
+            Within::Paren(outer) | Within::Backtick(outer) => {
+                let text = frame.opened.get(..frame.opened.len() - rest.len()).unwrap_or_default();
+                Reading { rest, frame: *outer, assigned, read }.joined(Word::expanded(text, None))
+            }
+        }
+    }
+
+    fn joined(self, next: Word) -> Reading<'text> {
+        let word = match self.frame.word {
+            Some(begun) => begun.joined(&next),
+            None => next,
+        };
+        Reading { frame: Frame { word: Some(word), ..self.frame }, ..self }
+    }
+
+    fn aimed(self, target: Target) -> Reading<'text> {
+        let ended = self.worded();
+        Reading { frame: Frame { target: Some(target), ..ended.frame }, ..ended }
+    }
+
+    fn worded(self) -> Reading<'text> {
+        let Reading { rest, frame, assigned, read } = self;
+        let Frame { within, opened, words, word, target, awaited } = frame;
+        let (argument, delimiter, left) = match (word, target) {
+            (None, _) => (None, None, target),
+            (Some(_file), Some(Target::File)) => (None, None, None),
+            (Some(delimiter), Some(Target::Heredoc)) => (None, Some(delimiter), None),
+            (Some(argument), None) => (Some(argument), None, None),
+        };
+        let given = argument.as_ref().and_then(Word::assigned);
+        let ended = Frame {
+            within,
+            opened,
+            words: words.into_iter().chain(argument).collect(),
+            word: None,
+            target: left,
+            awaited: delimiter.into_iter().chain(awaited).collect(),
+        };
+        Reading { rest, frame: ended, assigned: assigned.into_iter().chain(given).collect(), read }
+    }
+
+    fn separated(self) -> Result<Reading<'text>, Unreadable> {
+        let Reading { rest, frame, assigned, read } = self.worded();
+        let command: Vec<Word> = frame.words.into_iter().skip_while(|word| word.assigned().is_some()).collect();
+        command.first().and_then(Word::keyword).map_or(Ok(()), Err)?;
+        let ended = Frame { words: Vec::new(), ..frame };
+        Ok(Reading { rest, frame: ended, assigned, read: read.into_iter().chain([command]).collect() })
+    }
+
+    fn fed(self) -> Result<Reading<'text>, Unreadable> {
+        let Reading { rest, frame: mut outer, assigned, read } = self;
+        let Some(delimiter) = outer.awaited.pop() else {
+            return Ok(Reading { rest, frame: outer, assigned, read });
+        };
+        let mut lines = Line::lexer(rest).spanned();
+        let ended = lines.find(|(line, _span)| *line == Ok(Line::Text(&delimiter.text)));
+        let (_line, span) = ended.ok_or_else(|| Unreadable::at(Unreadable::UNBODIED))?;
+        let [body, after] = [rest.get(..span.start), rest.get(span.end..)].map(Option::unwrap_or_default);
+        Ok(match delimiter.quoting {
+            Quoting::Quoted => Reading { rest: after, frame: outer, assigned, read },
+            Quoting::Plain => Reading::opened(Within::Body(Box::new(outer), after), body, body, assigned, read),
+        })
     }
 }

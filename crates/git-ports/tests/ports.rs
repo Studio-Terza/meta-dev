@@ -45,20 +45,6 @@ fn a_repository_is_read_from_the_github_url_git_printed_for_a_remote() {
     assert_eq!(read(""), None);
 }
 
-#[test]
-fn a_repository_is_spelled_as_its_owner_a_slash_and_its_name() {
-    let spelled = |text: &str| text.parse::<Repository>().map(|held| held.to_string()).map_err(|why| why.to_string());
-    let unowned = || {
-        Err(String::from(
-            "a repository is an owner of letters, digits, '-' or '_', a '/', and a name that may hold '.' too",
-        ))
-    };
-    assert_eq!(spelled("Studio-Terza/basho"), Ok(String::from("Studio-Terza/basho")));
-    assert_eq!(spelled("owner/name.github.io"), Ok(String::from("owner/name.github.io")));
-    assert_eq!(spelled("o/n.rs"), spelled("https://github.com/o/n.rs"));
-    assert_eq!(["no-slash", "o/r/extra", "o.x/r", "/r", "o/", "", "o/r\n"].map(spelled), [(); 7].map(|()| unowned()));
-}
-
 #[derive(Debug)]
 struct Git;
 

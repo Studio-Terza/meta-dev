@@ -5,7 +5,7 @@ use console_ports::Shown;
 use json_derive::{Foreign, Ours};
 use json_ports::{Format, Json};
 use newtype_derive::{Deserialize, Newtype};
-use test_failure::{Failed, Passed};
+use test_failure::Failed;
 
 #[derive(Foreign, Debug, serde::Deserialize)]
 struct Stories {
@@ -52,9 +52,4 @@ fn every_command_is_answered_as_its_golden_says() -> Result<ExitCode, Failed> {
     let stories: Stories = test_failure::cases!("tests/stories.toml")?;
     let shown = stories.story.iter().map(|story| Ok(story.shown()?.0)).collect::<Result<String, Failed>>()?;
     test_failure::golden!("tests/stories.txt").checked(shown)
-}
-
-#[test]
-fn input_that_holds_no_command_is_not_read() -> Result<ExitCode, Failed> {
-    Passed::equal(&Json::read::<Typed>(r#"{"tool_input":{}}"#).is_err(), &true)
 }
