@@ -1,4 +1,4 @@
-agents/design.install.plist
+write agents/design.install.plist:
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -26,7 +26,7 @@ agents/design.install.plist
 	</dict>
 </dict>
 </plist>
-agents/design.worktrees.plist
+write agents/design.worktrees.plist:
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -51,7 +51,7 @@ agents/design.worktrees.plist
 	</dict>
 </dict>
 </plist>
-agents/design.silent.plist
+write agents/design.silent.plist:
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -74,4 +74,17 @@ agents/design.silent.plist
 	</dict>
 </dict>
 </plist>
-agents/design.reconcile.plist
+run 1 at once
++30 launchctl unload -w agents/design.install.plist in agents
+run 1 at once
++30 launchctl unload -w agents/design.worktrees.plist in agents
+run 1 at once
++30 launchctl unload -w agents/design.silent.plist in agents
+run 1 at once
++30 launchctl load -w agents/design.install.plist in agents
+run 1 at once
++30 launchctl load -w agents/design.worktrees.plist in agents
+run 1 at once
++30 launchctl load -w agents/design.silent.plist in agents
+run 1 at once
++30 launchctl unload -w agents/design.reconcile.plist in agents

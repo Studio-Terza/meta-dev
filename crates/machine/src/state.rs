@@ -6,6 +6,7 @@ use store_ports::Value;
 use timer_ports::Elapsed;
 
 use crate::asked::{Refusal, Request, Written};
+use crate::file_of::FileOf;
 use crate::statement::Statement;
 
 pub trait State: Request + Sized {
@@ -29,7 +30,7 @@ pub trait Answerer: fmt::Debug {
 
     fn idled(&self, file: &Location) -> Result<Elapsed, Refusal>;
 
-    fn listed(&self, directory: &Location) -> Result<Vec<Location>, Refusal>;
+    fn listed<Held>(&self, directory: &Location) -> Result<Vec<FileOf<Held>>, Refusal>;
 
     fn made(&self, directory: &Location) -> Result<Written, Refusal>;
 

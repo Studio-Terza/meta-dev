@@ -1,4 +1,4 @@
-use file_ports::{Location, Part};
+use file_ports::Location;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, ImplItemConst, ItemConst, Lit};
 
@@ -12,26 +12,12 @@ impl Lint for TestPaths {
     const HEADLINE: &'static str = "no test reads the workspace: a test path never climbs out of its crate; move a check of the repository to the CI job that owns it";
 }
 
-impl TestPaths {
-    fn climbing(written: &str) -> Option<Location> {
-        let path = Location::from(written);
-        let depths = path.components().scan(Some(0_usize), |depth, step| {
-            *depth = depth.and_then(|at| match step {
-                Part::Up => at.checked_sub(1),
-                Part::Named(_) => at.checked_add(1),
-                Part::Current | Part::Root => Some(at),
-            });
-            Some(*depth)
-        });
-        depths.last().is_some_and(|depth| depth.is_none()).then_some(path)
-    }
-}
-
 impl Search<'_, TestPaths> {
     fn given<'ast>(&mut self, values: impl IntoIterator<Item = &'ast Expr>) {
         let tests = self.file.place() == Place::Tests;
+        let above = Some(Location::from(".."));
         let climbing = values.into_iter().filter(|value| match value {
-            Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => TestPaths::climbing(&text.value()).is_some(),
+            Expr::Lit(ExprLit { lit: Lit::Str(text), .. }) => Location::from(text.value()).normalized().top() == above,
             _ => false,
         });
         self.note(climbing.filter(|_| tests), "a test path that leaves its crate");

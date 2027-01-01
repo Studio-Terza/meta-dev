@@ -6,7 +6,7 @@ use test_failure::{Failed, Passed};
 use file_ports::{Bytes, Location, Naming, Size};
 use grammar::Spelt;
 use json_ports::{Format, Json, Text};
-use machine::{Commit, Fetch, ReadFrom, Request};
+use machine::{Commit, Fetch, FileOf, ReadFrom, Request};
 use recordings::{Answered, Recordings};
 use store_ports::Query;
 use transcript_ports::{Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid};
@@ -57,17 +57,6 @@ fn every_fixture_line_reads_as_its_golden_classification() -> Result<ExitCode, F
 }
 
 #[test]
-fn a_session_is_named_by_the_stem_of_the_transcript_file_it_was_read_from() -> Result<ExitCode, Failed> {
-    let named = |path: &str| SessionId::transcript(&Location::from(path)).map(|session| session.to_string());
-    Passed::all([
-        Passed::equal(&named("/p/-h-work/a-session.jsonl"), &Some(String::from("a-session"))),
-        Passed::equal(&named("/p/-h-work/a-session.txt"), &None),
-        Passed::equal(&named("/p/-h-work/a-session"), &None),
-        Passed::equal(&named("/p/-h-work/.jsonl"), &None),
-    ])
-}
-
-#[test]
 fn a_reply_under_eight_words_answers_the_lead_s_last_question_or_else_its_last_sentence() -> Result<ExitCode, Failed> {
     let body = str::parse::<Body>;
     let answered = |lead: &str| -> Result<Option<String>, Failed> {
@@ -96,10 +85,11 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Ex
     let none = Stored::read(SessionCursors, r#"[{"Rows":[]}]"#)?;
     let file = Location::from("s.jsonl");
     let from = |at: u64| ReadFrom::new(file.clone(), Size::new(at));
+    let held = FileOf::from(file.clone());
     Passed::all([
-        Passed::equal(&ReadTo::from(session("s1")?).resumed(&read).reading(file.clone()), &from(494)),
-        Passed::equal(&ReadTo::from(session("s2")?).resumed(&read).reading(file.clone()), &from(0)),
-        Passed::equal(&ReadTo::from(session("s1")?).resumed(&none).reading(file.clone()), &from(0)),
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&read).reading(&held), &from(494)),
+        Passed::equal(&ReadTo::from(session("s2")?).resumed(&read).reading(&held), &from(0)),
+        Passed::equal(&ReadTo::from(session("s1")?).resumed(&none).reading(&held), &from(0)),
     ])
 }
 

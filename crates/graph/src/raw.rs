@@ -21,6 +21,7 @@ enum Breach<'graph> {
     Outside(&'graph BTreeSet<Named<'graph>>),
     Unmade(&'graph BTreeSet<Named<'graph>>),
     Forged(&'graph Named<'graph>),
+    Led(&'graph Named<'graph>),
 }
 
 impl Named<'_> {
@@ -28,6 +29,7 @@ impl Named<'_> {
     const NEVER: &'static str = "never";
     const FALLIBLE: [&'static str; 3] = ["core", "result", "Result"];
     const TRIED: [&'static str; 3] = ["core", "convert", "TryFrom"];
+    const LOCATION: [&'static str; 3] = ["file_ports", "location", "Location"];
 
     pub(crate) fn raw(&self) -> Option<&Self> {
         let bare = match self {
@@ -54,7 +56,15 @@ impl<'doc> Graph<'doc> {
             let breach = self.breach(&by.raws)?;
             Some(Bared { name: by.name, at: &by.at, breach })
         });
-        signed.chain(self.forged()).collect()
+        signed.chain(self.forged()).chain(self.led()).collect()
+    }
+
+    fn led(&self) -> impl Iterator<Item = Bared<'_>> {
+        let outside = self.signatures.iter().filter(|by| by.raws.charter != Charter::Port);
+        outside.filter_map(|by| {
+            let path = by.output.iter().find(|name| matches!(name, Named::Path(path) if *path == Named::LOCATION))?;
+            Some(Bared { name: by.name, at: &by.at, breach: Breach::Led(path) })
+        })
     }
 
     fn forged(&self) -> impl Iterator<Item = Bared<'_>> {
@@ -109,6 +119,7 @@ impl fmt::Display for Bared<'_> {
             Breach::Forged(raw) => {
                 writeln!(formatter, "vouches that a parser makes a type of ours, and {raw} wears it")
             }
+            Breach::Led(path) => writeln!(formatter, "gives back a {path} outside a port crate"),
         }
     }
 }

@@ -1,4 +1,4 @@
-use file_ports::{Location, Naming, Root, Text};
+use file_ports::{Location, Naming, Text};
 use git_ports::Repository;
 use invariants::Ignoring;
 use json_derive::{Foreign, Ours};
@@ -39,8 +39,8 @@ impl Configured {
         configured.unwrap_or_default()
     }
 
-    pub(crate) fn typed(&self, home: &Root, file: &Location) -> Option<Typed> {
-        let beside = self.specs.as_ref().is_some_and(|specs| file.parent() == Some(home.joined(specs)));
+    pub(crate) fn typed(&self, home: &Location, file: &Location) -> Option<Typed> {
+        let beside = self.specs.as_ref().is_some_and(|specs| file.parent() == Some(home.join(specs.clone())));
         let spec = beside && file.name(Naming::Extension) == Some(Location::from(Configured::SPEC));
         spec.then_some(Typed::Spec)
     }

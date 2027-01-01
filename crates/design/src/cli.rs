@@ -2,12 +2,11 @@ mod failure;
 mod request;
 
 use console_ports::{Argument, Environment, Heard, Shown};
-use design_messages::StreamSchema;
 use machine::{Answerer, Crew};
 use sqlite_ports::Sqlite;
 
 pub use failure::Failure;
-use request::{Ground, Kept, Request};
+use request::{Ground, Request};
 
 #[derive(Debug)]
 pub struct Cli {
@@ -26,7 +25,7 @@ impl Cli {
 
     #[must_use]
     pub fn crew(&self) -> Crew<Sqlite> {
-        Crew::new(Sqlite::file::<StreamSchema>(&self.ground.kept(Kept::Store)))
+        self.ground.crew()
     }
 
     pub fn told(self, answers: &impl Answerer) -> Result<Shown, Failure> {

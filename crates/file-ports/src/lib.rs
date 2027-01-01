@@ -15,5 +15,5 @@ pub use files::Files;
 pub use json_ports::Text;
 pub use kind::Kind;
 pub use line::Line;
-pub use location::{Disk, Location, Naming, Outside, Part, Placed, Renaming, Root};
+pub use location::{Disk, Location, Naming, Outside, Placed, Renaming};
 pub use size::Size;

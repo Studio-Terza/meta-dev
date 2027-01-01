@@ -6,16 +6,16 @@ use logos::Logos;
 use machine::{Answerer, Driven, Edge};
 use timer_ports::Timeout;
 
-use super::{Ground, Kept};
+use super::Ground;
 use crate::cli::failure::Failure;
 use file_ports::Location;
 use hook::Hooked;
+pub use hook::Identified;
 use remember::Recall;
 
 use claude_ports::Opened;
 use session::Spawning;
 use transcript_ports::{Body, SessionId};
-use worktrees::Clearing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -83,10 +83,10 @@ impl Command {
 
     pub fn told(self, heard: Option<&Heard>, ground: &Ground, answers: &impl Answerer) -> Result<Shown, Failure> {
         match self {
-            Command::Recall(recall) => Ok(recall.answered(&ground.places(), ground.kept(Kept::Record), answers)?),
+            Command::Recall(recall) => Ok(recall.answered(ground.places(), ground.record(), answers)?),
             Command::Hook(hook) => hook.answered(heard, ground, answers),
             Command::Session(spawning) => spawning.take(ground).driven(answers),
-            Command::Worktrees(checkout) => Ok(Shown::said(Clearing::new(ground.resolved(&checkout)).driven(answers))),
+            Command::Worktrees(checkout) => Ok(Shown::said(ground.clearing(checkout).driven(answers))),
         }
     }
 }

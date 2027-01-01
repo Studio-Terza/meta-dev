@@ -4,7 +4,7 @@ use std::{fmt, vec};
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
 use file_ports::{Bytes, Location, Size, Text};
-use machine::{Answerer, Refusal, Statement, Written};
+use machine::{Answerer, FileOf, Refusal, Statement, Written};
 use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
 use store_ports::Value;
@@ -120,9 +120,9 @@ impl Answerer for Recordings {
         }
     }
 
-    fn listed(&self, directory: &Location) -> Result<Vec<Location>, Refusal> {
+    fn listed<Held>(&self, directory: &Location) -> Result<Vec<FileOf<Held>>, Refusal> {
         match self.heard(format_args!("list {}", directory.display()))? {
-            Recorded::Listed(files) => Ok(files),
+            Recorded::Listed(files) => Ok(files.into_iter().map(FileOf::from).collect()),
             other => Err(Refusal::from(other)),
         }
     }

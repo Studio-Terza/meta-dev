@@ -1,8 +1,9 @@
 use std::process::ExitCode;
 
 use console_ports::Shown;
-use file_ports::{Location, Root};
+use file_ports::Location;
 use json_ports::{Format, Json};
+use machine::Read;
 use recordings::{Answered, Recordings};
 use remember::{Failure, Places, Recall, Stopping};
 use test_failure::Failed;
@@ -29,12 +30,12 @@ enum Running {
 
 impl Story {
     fn told(&self, heard: &Recordings) -> Result<Result<Option<Shown>, Failure>, Failed> {
-        let [transcripts, tasks, meta] =
-            ["/h/t", "/h/tasks", "/h/w/.meta"].map(|place| Root::from(Location::from(place)));
+        let [transcripts, tasks, meta] = ["/h/t", "/h/tasks", "/h/w/.meta"].map(Location::from);
         let places = Places::new(transcripts, Some(tasks), meta);
-        let recalled = |recall: Recall| recall.answered(&places, Location::from("/h/w/recall.toml"), heard).map(Some);
+        let record = Read::new(Location::from("/h/w/recall.toml"));
+        let recalled = |recall: Recall| recall.answered(places.clone(), record, heard).map(Some);
         Ok(match &self.ran {
-            Running::Stop(input) => Json::read::<Stopping>(&input.to_string())?.answered(places.clone(), heard),
+            Running::Stop(input) => Json::read::<Stopping>(&input.to_string())?.answered(places, heard),
             Running::Measured => recalled(Recall::Measured),
             Running::Checked => recalled(Recall::Checked),
         })

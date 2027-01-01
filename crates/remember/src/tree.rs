@@ -2,7 +2,7 @@ use std::{fmt, iter};
 
 use claude_ports::Prompt;
 use console_ports::Shown;
-use file_ports::{Location, Text};
+use file_ports::Text;
 use json_derive::{Foreign, Ours, Shaped};
 use json_ports::{Json, JsonFailure};
 use machine::Refusal;
@@ -10,6 +10,7 @@ use newtype_derive::{Deserialize, Display, Serialize};
 use pipeline::{Stepping, Walk};
 
 use crate::failure::Failure;
+use crate::places::Places;
 use crate::said::{Entry, Messages, Number, Quote, Said, Through};
 use crate::task::Task;
 
@@ -103,13 +104,13 @@ impl Tree {
         Json::Compact.written(self)
     }
 
-    pub fn attaching(&self, messages: &[Said], scratch: &Location) -> Prompt<Ruling> {
+    pub fn attaching(&self, messages: &[Said], places: &Places) -> Prompt<Ruling> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
-        Task::Attaching.filing(&attaching, scratch)
+        Task::Attaching.filing(&attaching, places)
     }
 
-    pub fn searching(&self, stopped: &impl fmt::Display, scratch: &Location) -> Prompt<NodeId> {
-        Task::Searching.about(stopped, &self.outline(), scratch)
+    pub fn searching(&self, stopped: &impl fmt::Display, places: &Places) -> Prompt<NodeId> {
+        Task::Searching.about(stopped, &self.outline(), places)
     }
 
     #[must_use]

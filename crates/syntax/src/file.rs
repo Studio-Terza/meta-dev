@@ -1,7 +1,8 @@
 use std::fmt;
 
-use file_ports::{Line, Location, Part, Text};
+use file_ports::{Line, Location, Text};
 use invariants::Ignoring;
+use json_ports::Grammar;
 use pipeline::Count;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, tokenize};
 use syn::spanned::Spanned;
@@ -15,7 +16,7 @@ use crate::metadata::{Charter, Metadata, Package};
 use crate::uses::{Extent, Spot};
 
 #[derive(Debug)]
-pub(crate) struct File<'run> {
+pub struct File<'run> {
     package: &'run Package,
     within: Location,
     shown: Location,
@@ -78,11 +79,12 @@ impl<'run> File<'run> {
     }
 
     pub(crate) fn place(&self) -> Place {
-        let parts: Vec<Part<'_>> = self.within.components().collect();
-        match parts.as_slice() {
-            [Part::Named(top), _, ..] if *top != "src" => Place::Tests,
-            _ => Place::Shipped,
-        }
+        let shipped = [Location::from("src"), self.within.clone()];
+        if self.within.top().is_some_and(|top| shipped.contains(&top)) { Place::Shipped } else { Place::Tests }
+    }
+
+    pub fn parsed<Held: Grammar>(&self) -> Result<Held, Held::Err> {
+        self.text.parse()
     }
 
     pub(crate) fn lines(&self) -> Count {

@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use console_ports::{Argument, Shown};
 use dispatch_ports::{Call, Printed, Ran};
-use file_ports::{Bytes, Location, Root, Size, Text};
+use file_ports::{Bytes, Location, Naming, Size, Text};
 use machine::{
     Called, Commit, Crew, Driven, Fanned, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State,
     Unparsed, Unstored, Write, Written,
@@ -101,6 +101,10 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
     let text = Text::new("said plainly".to_owned());
     let unopened = || Refusal::said("cannot open the store: no store is open for this run");
     let ran = |printed: &str| Ok(Ran::Succeeded(Printed::new(printed.to_owned())));
+    let listed = |extension: &str| {
+        let list: List<Timeout> = List::new(at("made"), Location::from(extension));
+        list.answer(&crew).map(|files| files.iter().map(ToString::to_string).collect::<Vec<String>>())
+    };
     Passed::all([
         Passed::equal(&Make::new(at("made")).answer(&crew), &Ok(Written)),
         Passed::equal(&Write::new(file.clone(), text.clone()).answer(&crew), &Ok(Written)),
@@ -112,7 +116,8 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
         Passed::equal(&Reading(vec![Read::new(file.clone())]).driven(&crew), &Ok(vec![text])),
         Passed::equal(&Reading(vec![Read::new(absent.clone())]).driven(&crew), &Err(Refusal::Missing)),
         Passed::equal(&ReadFrom::new(file.clone(), Size::new(5)).answer(&crew), &Ok(Bytes::from("plainly"))),
-        Passed::equal(&List::new(Root::from(at("made"))).answer(&crew), &Ok(vec![file.clone()])),
+        Passed::equal(&listed("txt"), &Ok(vec![file.display().to_string()])),
+        Passed::equal(&listed("md"), &Ok(Vec::new())),
         Passed::equal(&Idle::new(file).answer(&crew).map(|quiet| quiet < Elapsed::from(Timeout::new(60))), &Ok(true)),
         Passed::equal(&Idle::new(absent).answer(&crew), &Err(Refusal::Missing)),
         Passed::equal(&Fetch::new(Asking).answer(&crew), &Err(unopened())),
@@ -134,6 +139,8 @@ fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode
         Passed::equal(&Answers::heard(&read, &answers.missing), &Err(refused)),
         Passed::equal(&Answers::heard(&read, &answers.read), &Err(unread)),
         Passed::equal(&written.to_string(), &"/w/a.txt".to_owned()),
+        Passed::equal(&written.called(Naming::Stem), &Some(Text::new("a".to_owned()))),
+        Passed::equal(&written.after(Size::new(2)), &ReadFrom::new(file.clone(), Size::new(2))),
         Passed::equal(&written.write(&3), &Ok(Write::new(file, Text::new("3".to_owned())))),
     ])
 }

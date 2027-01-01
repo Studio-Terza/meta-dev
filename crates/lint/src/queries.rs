@@ -1,12 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::str::FromStr;
 
-use file_ports::{Files, Location, Text};
+use file_ports::{Files, Text};
 use grammar::{Spelt, Whole};
 use json_derive::Foreign;
 use logos::Logos;
 use sqlite_ports::Described;
+use syntax::File;
 
 use crate::cache::{Cache, Drift};
 
@@ -42,8 +43,8 @@ impl FromStr for Statements {
 }
 
 impl Queries {
-    pub(crate) fn asked(sources: &BTreeMap<Location, Text>) -> Queries {
-        Queries(sources.values().flat_map(Text::parsed::<Statements>).flat_map(|asked| asked.0).collect())
+    pub(crate) fn asked(files: &[File<'_>]) -> Queries {
+        Queries(files.iter().flat_map(File::parsed::<Statements>).flat_map(|asked| asked.0).collect())
     }
 
     pub(crate) fn compared(&self, cache: &Cache<'_>, files: &impl Files) -> Vec<Drift> {

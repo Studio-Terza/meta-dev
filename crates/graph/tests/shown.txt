@@ -13,6 +13,14 @@ impls whose bearer is not a named type: 0 signatures
 largest cycle 0
 tests/.strays/measuring/src/lib.rs:11: a Measure outside pipeline; hold the counts, lists, sets and maps it joins
 tests/.strays/measuring/src/lib.rs:5: a Measure outside pipeline; hold the counts, lists, sets and maps it joins
+$ graph tests/.paths
+Some(1)
+types 4 traits 1 signatures 6 has 1 joined pairs 4
+impls whose bearer is not a named type: 0 signatures
+largest cycle 1
+  1 without places::Places
+tests/.paths/places/src/lib.rs:32: answer gives back a file_ports::location::Location outside a port crate
+tests/.paths/places/src/lib.rs:19: memory gives back a file_ports::location::Location outside a port crate
 $ graph tests/.sample
 Some(1)
 types 43 traits 22 signatures 109 has 39 joined pairs 65

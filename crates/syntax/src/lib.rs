@@ -10,13 +10,10 @@ mod unused;
 mod uses;
 mod words;
 
-use std::collections::BTreeMap;
 use std::fmt;
 
-use file_ports::{Location, Text};
-
 pub use failure::Failure;
-use file::File;
+pub use file::File;
 use lints::Told;
 pub use metadata::Metadata;
 pub use uses::Uses;
@@ -25,10 +22,9 @@ pub use uses::Uses;
 pub struct Judged(Vec<Told>);
 
 impl Judged {
-    pub fn of(metadata: &Metadata, sources: &BTreeMap<Location, Text>, uses: Option<&Uses>) -> Result<Judged, Failure> {
-        let read = sources.iter().map(|(path, text)| metadata.file(path, text));
-        let files = read.collect::<Result<Vec<File<'_>>, Failure>>()?;
-        Ok(Judged(Told::all(metadata, &files, uses)))
+    #[must_use]
+    pub fn of(metadata: &Metadata, files: &[File<'_>], uses: Option<&Uses>) -> Judged {
+        Judged(Told::all(metadata, files, uses))
     }
 }
 

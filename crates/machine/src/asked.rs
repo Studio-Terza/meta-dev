@@ -1,7 +1,7 @@
 use std::fmt;
 
 use dispatch_ports::{Call, DispatchFailure, Ran};
-use file_ports::{Bytes, FileFailure, Location, Root, Size, Text};
+use file_ports::{Bytes, FileFailure, Location, Size, Text};
 use store_ports::StoreFailure;
 use timer_ports::Elapsed;
 
@@ -45,9 +45,6 @@ pub struct ReadFrom(Location, Size);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Idle(Location);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct List(Root);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Make(Location);
@@ -94,13 +91,6 @@ impl Idle {
     #[must_use]
     pub fn new(file: Location) -> Idle {
         Idle(file)
-    }
-}
-
-impl List {
-    #[must_use]
-    pub fn new(directory: Root) -> List {
-        List(directory)
     }
 }
 
@@ -222,14 +212,6 @@ impl Request for Idle {
 
     fn answer(&self, answers: &impl Answerer) -> Self::Answer {
         answers.idled(&self.0)
-    }
-}
-
-impl Request for List {
-    type Answer = Result<Vec<Location>, Refusal>;
-
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
-        answers.listed(&Location::from(&self.0))
     }
 }
 

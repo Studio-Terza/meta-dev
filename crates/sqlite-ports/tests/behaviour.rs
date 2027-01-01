@@ -5,7 +5,7 @@ use design_messages::StreamSchema;
 use digest_ports::Digested;
 use file_ports::{Disk, Files, Location, Renaming, Size};
 use json_ports::Json;
-use machine::{Crew, Fetch, ReadFrom, Request};
+use machine::{Crew, Fetch, FileOf, ReadFrom, Request};
 use newtype::{Count, Newtype};
 use sqlite_ports::{Described, Sqlite};
 use store_derive::Statement;
@@ -70,7 +70,7 @@ impl Place {
     fn position(store: Sqlite) -> Result<ReadFrom, Failed> {
         let from = ReadTo::from("s".parse::<SessionId>()?);
         let held = Fetch::new(SessionCursors).answer(&Crew::new(store))?;
-        Ok(from.resumed(&held).reading(Location::default()))
+        Ok(from.resumed(&held).reading(&FileOf::from(Location::default())))
     }
 
     fn at(position: u64) -> ReadFrom {

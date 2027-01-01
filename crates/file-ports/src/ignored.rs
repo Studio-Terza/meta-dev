@@ -2,7 +2,7 @@ use invariants::Ignore;
 
 #[derive(strum::Display, Clone, Copy, Debug)]
 pub(crate) enum Ignored {
-    #[strum(serialize = "a path outside a root has no form relative to it, so it is given as it is")]
+    #[strum(serialize = "a path outside a folder has no form relative to it, so it is given as it is")]
     Outside,
     #[strum(serialize = "a Display that fails to write yields empty bytes")]
     Unformattable,
