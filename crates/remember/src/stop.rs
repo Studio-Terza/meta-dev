@@ -2,18 +2,20 @@ use std::fmt;
 
 use claude_ports::Prompt;
 use console_ports::Shown;
-use file_ports::{Location, Root};
+use file_ports::{Location, Naming};
 use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Switch;
-use machine::{Answerer, Both, Commit, Driven, Fetch, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write};
+use machine::{
+    Answerer, Both, Commit, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write,
+};
 use machine_derive::Asking;
 use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
 
 use crate::failure::Failure;
 use crate::ignored::Ignored;
-use crate::index::Index;
+use crate::index::{Front, Index};
 use crate::places::Places;
 use crate::quoting::{Passages, Picked};
 use crate::said::{OwnerHistory, Said};
@@ -55,7 +57,7 @@ struct Listing {
     #[asks]
     cursors: Fetch<SessionCursors>,
     #[asks]
-    transcripts: List,
+    transcripts: List<transcript_ports::Read>,
     #[asks]
     outputs: Vec<Idle>,
     stalled: Option<Warning>,
@@ -88,7 +90,7 @@ struct Gathering {
     #[asks]
     tree: Read,
     #[asks]
-    memories: List,
+    memories: List<Front>,
     said: Body,
     lines: Vec<Warning>,
     places: Places,
@@ -99,8 +101,7 @@ struct Searching {
     #[asks]
     asked: Both<Prompt<NodeId>, Prompt<Ruling>>,
     #[asks]
-    memories: Vec<Read>,
-    index: Index,
+    memories: Vec<FileOf<Front>>,
     tree: Tree,
     history: Vec<Said>,
     fresh: Vec<Said>,
@@ -196,8 +197,8 @@ impl State for Listing {
         match cursors.and_then(|known| Ok((known, transcripts?))) {
             Ok((known, files)) => {
                 let resumed = files.into_iter().filter_map(|file| {
-                    let from = ReadTo::from(SessionId::transcript(&file)?).resumed(&known);
-                    Some((from.reading(file), from))
+                    let from = ReadTo::from(file.called::<SessionId>(Naming::Stem)?).resumed(&known);
+                    Some((from.reading(&file), from))
                 });
                 let (reads, reached) = resumed.unzip();
                 Step::Next(Reading { reads, cursors: reached, turn: Turn { said, lines, places } })
@@ -239,8 +240,8 @@ impl State for Storing {
             (Ok(_stored), Some(last)) => Step::Next(Gathering {
                 made: places.made(),
                 owners: Fetch::new(OwnerHistory),
-                tree: Read::new(places.tree()),
-                memories: List::new(Root::from(places.memory())),
+                tree: places.tree(),
+                memories: places.memories(),
                 said: last,
                 lines,
                 places,
@@ -257,14 +258,11 @@ impl State for Gathering {
         let gathered = made.into_iter().collect::<Result<Vec<_>, Refusal>>().map_err(Failure::Refused);
         match gathered.and_then(|_made| Ok((owners?, Tree::read(tree)?, memories?))) {
             Ok((history, planted, files)) => {
-                let scratch = places.scratch();
                 let fresh = planted.since(&history);
-                let filing = fresh.first().map(|_first| planted.attaching(&fresh, &scratch));
-                let index = Index::new(Root::from(places.memory()), &files);
+                let filing = fresh.first().map(|_first| planted.attaching(&fresh, &places));
                 Step::Next(Searching {
-                    asked: Both::new(planted.searching(&said, &scratch), filing),
-                    memories: index.reads(),
-                    index,
+                    asked: Both::new(planted.searching(&said, &places), filing),
+                    memories: Index::listing(files),
                     tree: planted,
                     history,
                     fresh,
@@ -281,8 +279,8 @@ impl State for Gathering {
 impl State for Searching {
     type Next = Quoting;
 
-    fn next(self, SearchingAsks { asked, memories }: Self::Answer) -> Quoting {
-        let Searching { index, tree, history, fresh, said, lines, places, .. } = self;
+    fn next(self, SearchingAsks { asked, memories: read }: Self::Answer) -> Quoting {
+        let Searching { memories, tree, history, fresh, said, lines, places, .. } = self;
         asked.heard(|searched, filed| {
             let picks = tree.picked(searched.ignoring(Ignored::Unreplied).unwrap_or_default());
             let passages = Passages::new(picks.among(&history, &fresh));
@@ -290,11 +288,12 @@ impl State for Searching {
             let kept = listed.and_then(|rulings| {
                 let grown = tree.grown(rulings, &fresh);
                 let written = grown.written().ignoring(Ignored::Unencoded)?;
-                Some(vec![Write::new(places.tree(), written), index.written(&grown, &history, memories)])
+                let index = Index::of(&memories, read).written(&grown, &history);
+                Some(vec![places.grown(written), places.indexed(index)])
             });
             Quoting {
                 kept: kept.unwrap_or_default(),
-                selecting: passages.selecting(&said, &places.scratch()),
+                selecting: passages.selecting(&said, &places),
                 passages,
                 picks,
                 lines,

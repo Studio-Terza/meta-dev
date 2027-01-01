@@ -1,6 +1,5 @@
 use std::str::FromStr;
 
-use file_ports::{Location, Naming};
 use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
@@ -8,16 +7,6 @@ use crate::blank::Blank;
 
 #[derive(Parsed, Column, Display, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SessionId(String);
-
-impl SessionId {
-    const TRANSCRIPT: &'static str = "jsonl";
-
-    #[must_use]
-    pub fn transcript(path: &Location) -> Option<SessionId> {
-        path.name(Naming::Extension).filter(|extension| *extension == Location::from(SessionId::TRANSCRIPT))?;
-        path.called(Naming::Stem)
-    }
-}
 
 impl FromStr for SessionId {
     type Err = Blank;

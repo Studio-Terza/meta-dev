@@ -1,8 +1,6 @@
 mod disk;
-mod root;
 
 use std::ffi::{OsStr, OsString};
-use std::fmt;
 use std::path::{self, Component, Path, PathBuf};
 use std::str::FromStr;
 
@@ -13,7 +11,6 @@ use pipeline::{Frontier, Walk, Walked};
 use crate::ignored::Ignored;
 
 pub use disk::Disk;
-pub use root::Root;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[serde(transparent)]
@@ -32,14 +29,6 @@ pub trait Placed {
 #[derive(Debug, thiserror::Error)]
 #[error("the path is not inside the base")]
 pub struct Outside(#[from] path::StripPrefixError);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Part<'location> {
-    Root,
-    Current,
-    Up,
-    Named(&'location OsStr),
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Naming {
@@ -109,12 +98,18 @@ impl Location {
         }
     }
 
-    pub fn components(&self) -> impl Iterator<Item = Part<'_>> {
-        self.0.components().map(Part::from)
+    #[must_use]
+    pub fn top(&self) -> Option<Location> {
+        self.0.components().next().map(|first| Location::new(first.as_os_str()))
     }
 
     pub fn strip_prefix(&self, base: &Location) -> Result<Location, Outside> {
         self.0.strip_prefix(&base.0).map(Location::from).map_err(Outside::from)
+    }
+
+    #[must_use]
+    pub fn relative(&self, path: &Location) -> Location {
+        path.strip_prefix(self).ignoring(Ignored::Outside).unwrap_or_else(|| path.clone())
     }
 
     #[must_use]
@@ -154,46 +149,6 @@ impl Frontier for Normalizing<'_> {
                 Walked::Going(Normalizing { resolved: joined, rest: self.rest })
             }
         }
-    }
-}
-
-impl<'location> From<Component<'location>> for Part<'location> {
-    fn from(component: Component<'location>) -> Part<'location> {
-        match component {
-            Component::Prefix(prefix) => Part::Named(prefix.as_os_str()),
-            Component::RootDir => Part::Root,
-            Component::CurDir => Part::Current,
-            Component::ParentDir => Part::Up,
-            Component::Normal(name) => Part::Named(name),
-        }
-    }
-}
-
-impl fmt::Display for Part<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Part::Root => formatter.write_str("/"),
-            Part::Current => formatter.write_str("."),
-            Part::Up => formatter.write_str(".."),
-            Part::Named(name) => write!(formatter, "{}", name.display()),
-        }
-    }
-}
-
-impl From<Part<'_>> for Location {
-    fn from(part: Part<'_>) -> Location {
-        match part {
-            Part::Root => Location::from("/"),
-            Part::Current => Location::from("."),
-            Part::Up => Location::from(".."),
-            Part::Named(name) => Location(PathBuf::from(name)),
-        }
-    }
-}
-
-impl<Piece: Into<Location>> FromIterator<Piece> for Location {
-    fn from_iter<I: IntoIterator<Item = Piece>>(pieces: I) -> Location {
-        Location(pieces.into_iter().map(|piece| piece.into().0).collect())
     }
 }
 

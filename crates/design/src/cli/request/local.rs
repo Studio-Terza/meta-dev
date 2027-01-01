@@ -1,5 +1,5 @@
 use design_ports::Agent;
-use file_ports::{Location, Root, Text};
+use file_ports::{Location, Text};
 use git_ports::Repository;
 use invariants::Ignoring;
 use machine::{Answerer, Read, Refusal, Request};
@@ -15,13 +15,13 @@ struct Configured {
 
 #[derive(Debug)]
 pub struct Local {
-    home: Root,
+    home: Location,
     configured: Configured,
 }
 
 #[derive(Debug)]
 pub struct Locals {
-    home: Root,
+    home: Location,
     read: Read,
 }
 
@@ -32,7 +32,7 @@ pub struct Origin {
 }
 
 impl Locals {
-    pub fn new(file: Location, home: Root) -> Locals {
+    pub fn new(file: Location, home: Location) -> Locals {
         Locals { home, read: Read::new(file) }
     }
 
@@ -54,16 +54,19 @@ impl Request for Locals {
 impl Local {
     pub fn origin(&self) -> Option<Origin> {
         let repository = self.configured.repository.clone()?;
-        self.configured.checkout.as_ref().map(|checkout| Origin { checkout: self.home.joined(checkout), repository })
+        self.configured
+            .checkout
+            .as_ref()
+            .map(|checkout| Origin { checkout: self.home.join(checkout.clone()), repository })
     }
 }
 
 impl Origin {
-    pub fn agents(&self, workspace: &Location, harness: &Location, path: &Location) -> [Agent; 3] {
+    pub fn agents(&self, workspace: &Location, harness: &Location, path: &Location, folder: &Location) -> [Agent; 3] {
         [
-            Agent::installing(&self.repository, path.clone()),
-            Agent::clearing(workspace, &self.checkout, path.clone()),
-            Agent::ending(harness, path.clone()),
+            Agent::installing(&self.repository, path.clone(), folder.clone()),
+            Agent::clearing(workspace, &self.checkout, path.clone(), folder.clone()),
+            Agent::ending(harness, path.clone(), folder.clone()),
         ]
     }
 }

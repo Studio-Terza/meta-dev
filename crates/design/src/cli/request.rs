@@ -11,7 +11,7 @@ use machine::Answerer;
 
 use super::failure::Failure;
 use command::Command;
-pub use ground::{Ground, Kept};
+pub use ground::Ground;
 pub use local::{Local, Locals};
 pub use words::Encoded;
 

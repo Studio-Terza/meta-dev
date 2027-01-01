@@ -1,0 +1,5 @@
+[package]
+name = "file_ports"
+
+[package.metadata.port.owns]
+protocols = ["std::path"]

@@ -78,7 +78,7 @@ impl Machine {
 
     fn unleaked<'shown>(named: &Location, shown: &'shown Shown) -> Result<&'shown Shown, Failed> {
         let given = Machine::ROOTS.into_iter().flatten();
-        let roots = given.map(|root| Location::from(root).components().collect::<Location>());
+        let roots = given.map(|root| Location::from(root).normalized());
         let leaked = roots.filter(|root| root.parent().is_some()).find(|root| Machine::started(root, shown).is_some());
         leaked.map_or(Ok(shown), |root| {
             Err(Failed::said(format_args!(
@@ -89,7 +89,7 @@ impl Machine {
         })
     }
 
-    fn started<'root>(root: &'root Location, shown: &Shown) -> Option<&'root Location> {
+    fn started<'shown>(root: &Location, shown: &'shown Shown) -> Option<&'shown Shown> {
         let text = shown.to_string();
         let spelled = root.display().to_string();
         let named = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.' | '~');
@@ -98,7 +98,7 @@ impl Machine {
             let after = text.get(at + spelled.len()..).and_then(|tail| tail.chars().next());
             !before.is_some_and(named) && !after.is_some_and(named)
         });
-        found.map(|_whole| root)
+        found.map(|_whole| shown)
     }
 }
 

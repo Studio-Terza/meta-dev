@@ -12,10 +12,10 @@ const FIXTURES: &str = "tests/.fixtures";
 fn every_fixture_is_told_what_its_lints_find() -> Result<ExitCode, Failed> {
     let judged = |fixture: &Location| -> Result<Judged, Failure> {
         let metadata = Metadata::told(SystemShell::ran(&Metadata::asked(fixture.clone())))?;
-        let sources = metadata.sources(&Disk)?;
+        let files = metadata.files(&Disk)?;
         let printed = Some(fixture.join("uses.json")).filter(|path| Disk.kind(path) == Kind::File);
         let uses = printed.map(|path| Uses::read(&Disk, &path)).transpose()?;
-        Judged::of(&metadata, &sources, uses.as_ref())
+        Ok(Judged::of(&metadata, &files, uses.as_ref()))
     };
     let fixtures: BTreeSet<Location> = Disk.entries(&Location::from(FIXTURES))?.into_iter().collect();
     let shown = fixtures.iter().map(|fixture| {

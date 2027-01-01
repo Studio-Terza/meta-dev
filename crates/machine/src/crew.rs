@@ -4,6 +4,7 @@ use store_ports::{Argument, Batch, Cause, Sql, Store, StoreFailure, Value};
 use timer_ports::{Elapsed, Wall};
 
 use crate::asked::{Refusal, Written};
+use crate::file_of::FileOf;
 use crate::state::Answerer;
 use crate::statement::{Commit, Statement};
 
@@ -55,8 +56,8 @@ impl<D: Store> Answerer for Crew<D> {
         Ok(Wall::now().since(Wall::from(Disk.touched(file)?)))
     }
 
-    fn listed(&self, directory: &Location) -> Result<Vec<Location>, Refusal> {
-        Ok(Disk.entries(directory)?)
+    fn listed<Held>(&self, directory: &Location) -> Result<Vec<FileOf<Held>>, Refusal> {
+        Ok(Disk.entries(directory)?.into_iter().map(FileOf::from).collect())
     }
 
     fn made(&self, directory: &Location) -> Result<Written, Refusal> {

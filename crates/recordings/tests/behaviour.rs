@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
-use file_ports::{Bytes, Location, Root, Size, Text};
+use file_ports::{Bytes, Location, Size, Text};
 use machine::{Answerer, Commit, Fetch, Idle, List, Make, Read, ReadFrom, Refusal, Request, Write, Written};
 use newtype::Newtype;
 use recordings::{Answered, Recordings};
@@ -54,7 +54,7 @@ fn a_recording_tells_what_was_asked_and_answers_with_what_was_recorded() -> Resu
     let file = Location::from("/w/a.txt");
     let text = Text::new("said plainly".to_owned());
     let told = |line: &str| Shown::said(format_args!("{line}\n"));
-    let files = Ok(vec![file.clone(), Location::from("/w/b.txt")]);
+    let files = Ok(["/w/a.txt", "/w/b.txt"].map(str::to_owned).to_vec());
     let rows = Ok(vec![vec![Value::Text("worker".to_owned()), Value::Integer(2)]]);
     let fetched = "fetch Statement { sql: Sql(\"SELECT task, runs FROM overruns\"), arguments: [] }";
     let deleting = Commit::of(Prepared::written("DELETE FROM overruns", []));
@@ -63,7 +63,9 @@ fn a_recording_tells_what_was_asked_and_answers_with_what_was_recorded() -> Resu
         [answers.read.clone(), answers.missing].map(|filed| Answers::heard(&Read::new(file.clone()), filed));
     let from = Answers::heard(&ReadFrom::new(file.clone(), Size::new(2)), answers.read);
     let idle = Answers::heard(&Idle::new(file.clone()), answers.idled);
-    let list = Answers::heard(&List::new(Root::from(file.clone())), answers.listed);
+    let texts: List<Text> = List::new(file.clone(), Location::from("txt"));
+    let Heard(listed, asked) = Answers::heard(&texts, answers.listed);
+    let list = Heard(listed.map(|held| held.iter().map(ToString::to_string).collect::<Vec<String>>()), asked);
     let make = Answers::heard(&Make::new(file.clone()), answers.written.clone());
     let write = Answers::heard(&Write::new(file, text.clone()), answers.written);
     Passed::all([

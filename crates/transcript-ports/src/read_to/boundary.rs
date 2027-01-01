@@ -1,6 +1,6 @@
-use file_ports::{Bytes, Location, Size};
+use file_ports::{Bytes, Size};
 use json_derive::Ours;
-use machine::ReadFrom;
+use machine::{FileOf, ReadFrom};
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 
@@ -67,8 +67,8 @@ impl ReadTo {
     }
 
     #[must_use]
-    pub fn reading(&self, file: Location) -> ReadFrom {
-        ReadFrom::new(file, self.read_to)
+    pub fn reading(&self, file: &FileOf<Read>) -> ReadFrom {
+        file.after(self.read_to)
     }
 
     #[must_use]

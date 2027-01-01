@@ -1,10 +1,10 @@
 use std::fmt;
 
 use claude_ports::Prompt;
-use file_ports::Location;
 use json_derive::{Foreign, Shaped};
 use transcript_ports::{Body, Uuid};
 
+use crate::places::Places;
 use crate::said::{Quote, Said};
 use crate::task::Task;
 
@@ -22,8 +22,8 @@ impl Passages {
         Passages(read)
     }
 
-    pub fn selecting(&self, stopped: &impl fmt::Display, scratch: &Location) -> Option<Prompt<Picked>> {
-        self.0.first().map(|_first| Task::Selecting.about(stopped, &self.0, scratch))
+    pub fn selecting(&self, stopped: &impl fmt::Display, places: &Places) -> Option<Prompt<Picked>> {
+        self.0.first().map(|_first| Task::Selecting.about(stopped, &self.0, places))
     }
 
     pub fn quoted(&self, listed: &[Picked]) -> Vec<Quote> {

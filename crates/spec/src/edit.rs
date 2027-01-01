@@ -1,5 +1,5 @@
 use console_ports::Shown;
-use file_ports::{Location, Root};
+use file_ports::Location;
 use json_derive::{Foreign, Ours};
 use machine::{Answerer, Driven, Read, State};
 use machine_derive::Asking;
@@ -31,12 +31,12 @@ struct Rereading {
     edited: Read,
     local: Location,
     file: Location,
-    home: Root,
+    home: Location,
 }
 
 impl Edit {
-    pub fn answered(self, home: Root, local: Location, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
-        let file = home.joined(&self.tool_input.file_path);
+    pub fn answered(self, home: Location, local: Location, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
+        let file = home.join(self.tool_input.file_path);
         let (configured, edited) = (Read::new(local.clone()), Read::new(file.clone()));
         Rereading { configured, edited, local, file, home }.driven(answers)
     }

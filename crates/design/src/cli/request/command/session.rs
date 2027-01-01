@@ -37,7 +37,7 @@ impl Edge<&Ground> for Spawning {
 
     fn take(self, ground: &Ground) -> Sitting {
         let Spawning { cap, brief, opened, said } = self;
-        Sitting { session: ground.session(&said, opened, &brief, cap), cap }
+        Sitting { session: ground.session(&said, opened, brief, cap), cap }
     }
 }
 

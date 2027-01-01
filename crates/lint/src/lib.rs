@@ -73,11 +73,11 @@ impl Lint {
 
     fn judged(&self) -> Result<Text, Failure> {
         let metadata = Metadata::told(SystemShell::ran(&Metadata::asked(self.root.clone())))?;
-        let sources = metadata.sources(&Disk)?;
+        let files = metadata.files(&Disk)?;
         let uses = self.uses.as_ref().map(|path| Uses::read(&Disk, path)).transpose()?;
-        let judged = Judged::of(&metadata, &sources, uses.as_ref())?;
+        let judged = Judged::of(&metadata, &files, uses.as_ref());
 
-        let drifts = Queries::asked(&sources).compared(&Cache::new(&self.root), &Disk);
+        let drifts = Queries::asked(&files).compared(&Cache::new(&self.root), &Disk);
         let left: String = drifts
             .into_iter()
             .filter_map(|drift| match self.recording {

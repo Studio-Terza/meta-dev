@@ -3,12 +3,12 @@ use std::fmt;
 use claude_ports::{Model, Prompt};
 use console_ports::Shown;
 use digest_ports::Digested;
-use file_ports::Location;
 use invariants::Ignoring;
 use json_ports::{Decode, Encode, Json, Shaped};
 use newtype::Enumerated;
 
 use crate::ignored::Ignored;
+use crate::places::Places;
 
 #[derive(Clone, Copy, Debug, strum::Display, strum::VariantArray)]
 pub enum Task {
@@ -55,17 +55,17 @@ impl Task {
         Digested::of(texts.chain([String::from(Stopped::<Model>::ENDED)]).collect::<String>().as_bytes())
     }
 
-    pub fn filing<Item: Decode + Shaped>(self, listed: &impl Encode, scratch: &Location) -> Prompt<Item> {
-        Prompt::new(&self.said(listed), Task::MODEL, scratch)
+    pub fn filing<Item: Decode + Shaped>(self, listed: &impl Encode, places: &Places) -> Prompt<Item> {
+        places.asking(&self.said(listed), Task::MODEL)
     }
 
     pub fn about<Item: Decode + Shaped>(
         self,
         stopped: &impl fmt::Display,
         listed: &impl Encode,
-        scratch: &Location,
+        places: &Places,
     ) -> Prompt<Item> {
-        Prompt::new(&format_args!("{}\n\n{}", Stopped(stopped), self.said(listed)), Task::MODEL, scratch)
+        places.asking(&format_args!("{}\n\n{}", Stopped(stopped), self.said(listed)), Task::MODEL)
     }
 
     fn said(self, listed: &impl Encode) -> Shown {

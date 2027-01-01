@@ -19,7 +19,6 @@ path = "tests/fuzz.rs"
 required-features = ["campaign"]
 
 [dev-dependencies]
-failure-derive = { path = "../crates/failure-derive" }
 file-ports = { path = "../crates/file-ports" }
 invariants = { path = "../crates/invariants" }
 json-ports = { path = "../crates/json-ports" }

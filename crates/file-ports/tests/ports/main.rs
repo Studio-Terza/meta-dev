@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 use test_failure::{Failed, Passed};
 
-use file_ports::{Bytes, Disk, FileFailure, Files, Kind, Line, Location, Naming, Renaming, Root, Size, Text};
+use file_ports::{Bytes, Disk, FileFailure, Files, Kind, Line, Location, Naming, Renaming, Size, Text};
 
 struct Checks;
 
@@ -59,31 +59,20 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
     let relative = Location::from("crates/ci");
     let winding = Location::from("/w/crates/../ci");
     let here = Location::from("./crates/../ci");
-    let parts: Vec<String> = here.components().map(|part| format!("{part:?}")).collect();
+    let tops = ["/w/../ci", "./ci", "../ci", "ci/src"].map(|spelled| Location::from(spelled).top());
+    let first = ["/", ".", "..", "ci"].map(|spelled| Some(Location::from(spelled)));
     Passed::all([
         Passed::equal(&path.parent(), &Some(Location::from("/w/crates/ci/src"))),
         Passed::equal(&Location::from("/").parent(), &None),
-        Passed::equal(&parts.join(" "), &String::from("Current Named(\"crates\") Up Named(\"ci\")")),
+        Passed::equal(&tops, &first),
+        Passed::equal(&Location::from("").top(), &None),
         Passed::equal(&winding.normalized(), &Location::from("/w/ci")),
         Passed::equal(&here.normalized(), &Location::from("ci")),
-        Passed::equal(&winding.components().collect::<Location>(), &winding),
         Passed::equal(&path.strip_prefix(&base)?, &Location::from("ci/src/mutants.rs")),
         Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
+        Passed::equal(&base.relative(&path), &Location::from("ci/src/mutants.rs")),
+        Passed::equal(&base.relative(&here), &here),
         Passed::equal(&winding.display().to_string(), &String::from("/w/crates/../ci")),
-    ])
-}
-
-#[test]
-fn a_root_places_what_is_below_it_and_says_where_a_path_lies_from_it() -> Result<ExitCode, Failed> {
-    let root = Root::from(Location::from("/w"));
-    let crates = root.below(&Location::from("crates"));
-    let placed = crates.joined(&Location::from("ci/src"));
-    let elsewhere = Location::from("/elsewhere");
-    Passed::all([
-        Passed::equal(&Location::from(&root), &Location::from("/w")),
-        Passed::equal(&placed, &Location::from("/w/crates/ci/src")),
-        Passed::equal(&crates.relative(&placed), &Location::from("ci/src")),
-        Passed::equal(&crates.relative(&elsewhere), &elsewhere),
     ])
 }
 
@@ -105,13 +94,6 @@ fn a_location_is_named_and_renamed_by_the_pieces_of_its_last_part() -> Result<Ex
         Passed::equal(&Location::new(OsString::from("/w")).display().to_string(), &String::from("/w")),
         Passed::equal(&Location::from(OsString::from("/w")).display().to_string(), &String::from("/w")),
     ])
-}
-
-#[test]
-fn a_part_of_a_path_is_shown_as_the_path_spells_it() {
-    let shown = |path: &str| Location::from(path).components().map(|part| part.to_string()).collect::<Vec<String>>();
-    assert_eq!(shown("/w/../ci"), ["/", "w", "..", "ci"]);
-    assert_eq!(shown("./ci"), [".", "ci"]);
 }
 
 #[test]

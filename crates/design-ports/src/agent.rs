@@ -2,6 +2,7 @@ use std::string::FromUtf8Error;
 
 use file_ports::{Location, Text};
 use git_ports::Repository;
+use machine::Write;
 use machine_derive::Request;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -11,6 +12,10 @@ pub struct Agent {
     program_arguments: Vec<String>,
     start_interval: u32,
     environment_variables: Searched,
+    #[serde(skip)]
+    file: Location,
+    #[serde(skip)]
+    folder: Location,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -41,67 +46,56 @@ pub struct AgentLoad {
     directory: Location,
 }
 
-impl AgentUnload {
-    #[must_use]
-    pub fn new(agent: Location, directory: Location) -> AgentUnload {
-        AgentUnload { agent, directory }
-    }
-}
-
-impl AgentLoad {
-    #[must_use]
-    pub fn new(agent: Location, directory: Location) -> AgentLoad {
-        AgentLoad { agent, directory }
-    }
-}
-
 impl Agent {
     const INTERVAL: u32 = 60;
-    const RETIRED: &'static str = "design.reconcile";
+    const RETIRED: &'static str = "design.reconcile.plist";
 
     #[must_use]
-    pub fn installing(repository: &Repository, path: Location) -> Agent {
+    pub fn installing(repository: &Repository, path: Location, folder: Location) -> Agent {
         let from = format!("https://github.com/{repository}");
         let words = ["cargo", "install", "--locked", "--git", &from, "--branch", "main", "lint"];
-        Agent::running("design.install", &words, path)
+        Agent::running("design.install", &words, path, folder)
     }
 
     #[must_use]
-    pub fn clearing(workspace: &Location, checkout: &Location, path: Location) -> Agent {
+    pub fn clearing(workspace: &Location, checkout: &Location, path: Location, folder: Location) -> Agent {
         let [placed, cleared] = [workspace, checkout].map(|place| place.display().to_string());
-        Agent::running("design.worktrees", &["design", "--workspace", &placed, "worktrees", &cleared], path)
+        Agent::running("design.worktrees", &["design", "--workspace", &placed, "worktrees", &cleared], path, folder)
     }
 
     #[must_use]
-    pub fn ending(harness: &Location, path: Location) -> Agent {
+    pub fn ending(harness: &Location, path: Location, folder: Location) -> Agent {
         let silent = format!("/usr/bin/find {}/*/*/tasks/ -name '*.output' -mmin +20", harness.display());
         let grouped = "xargs lsof -a -d 1 -F g | sed -n 's/^g/-/p' | sort -u";
         let line = format!("{silent} | {grouped} | xargs kill -TERM --");
-        Agent::running("design.silent", &["/bin/sh", "-c", &line], path)
+        Agent::running("design.silent", &["/bin/sh", "-c", &line], path, folder)
     }
 
-    pub fn listed(&self) -> Result<Text, Unlisted> {
-        let mut written = Vec::new();
-        plist::to_writer_xml(&mut written, self)?;
-        Ok(Text::new(String::from_utf8(written)?))
-    }
-
-    #[must_use]
-    pub fn file(&self, folder: &Location) -> Location {
-        Agent::named(self.label, folder)
+    pub fn written(&self) -> Result<Write, Unlisted> {
+        let mut listed = Vec::new();
+        plist::to_writer_xml(&mut listed, self)?;
+        Ok(Write::new(self.file.clone(), Text::new(String::from_utf8(listed)?)))
     }
 
     #[must_use]
-    pub fn retired(folder: &Location) -> Location {
-        Agent::named(Agent::RETIRED, folder)
+    pub fn loaded(&self) -> AgentLoad {
+        AgentLoad { agent: self.file.clone(), directory: self.folder.clone() }
     }
 
-    fn named(label: &str, folder: &Location) -> Location {
-        folder.join(format!("{label}.plist"))
+    #[must_use]
+    pub fn unloaded(&self) -> AgentUnload {
+        AgentUnload { agent: self.file.clone(), directory: self.folder.clone() }
     }
 
-    fn running(label: &'static str, words: &[&str], path: Location) -> Agent {
+    #[must_use]
+    pub fn retired(folder: Location) -> AgentUnload {
+        AgentUnload { agent: folder.join(Agent::RETIRED), directory: folder }
+    }
+
+    fn running(label: &'static str, words: &[&str], path: Location, folder: Location) -> Agent {
         Agent {
+            file: folder.join(format!("{label}.plist")),
+            folder,
             label,
             program_arguments: ["/usr/bin/env"].iter().chain(words).map(|word| (*word).to_owned()).collect(),
             start_interval: Agent::INTERVAL,

@@ -1,24 +1,21 @@
 use std::str::FromStr;
 
 use console_ports::Shown;
-use file_ports::{Location, Naming, Root, Text};
+use file_ports::{Naming, Text};
 use grammar::{Unread, Whole};
 use invariants::Ignoring;
 use logos::Logos;
-use machine::{Read, Refusal, Write};
+use machine::{FileOf, Unparsed};
 
 use crate::ignored::Ignored;
 use crate::said::Said;
 use crate::tree::Tree;
 
 #[derive(Debug)]
-pub struct Index {
-    folder: Root,
-    names: Vec<Location>,
-}
+pub struct Index(Shown);
 
 #[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
-struct Front {
+pub struct Front {
     name: Shown,
     description: Shown,
 }
@@ -49,40 +46,30 @@ impl FromStr for Front {
 }
 
 impl Index {
-    const FILE: &'static str = "MEMORY.md";
-    const MARKDOWN: &'static str = "md";
+    pub const FILE: &'static str = "MEMORY.md";
     const OPENING: &'static str = "# Memory\n\nWritten by the stop hook whenever the ruling tree in .meta/rulings.json \
                                    grows; an edit here is overwritten.\n\nThe owner's rulings, ideals first, each \
                                    with the short uuid and day of the newest message filed under it; the stop hook \
                                    quotes the words:\n";
     const FILES: &'static str = "\nMemory files:\n";
 
-    pub fn new(folder: Root, listed: &[Location]) -> Index {
-        let markdown = Some(Location::from(Index::MARKDOWN));
-        let files = listed.iter().filter(|file| file.name(Naming::Extension) == markdown);
-        let named = files.filter_map(|file| file.name(Naming::Whole));
-        Index { folder, names: named.filter(|name| *name != Location::from(Index::FILE)).collect() }
+    pub fn listing(files: Vec<FileOf<Front>>) -> Vec<FileOf<Front>> {
+        let own = Some(Text::new(Index::FILE.to_owned()));
+        files.into_iter().filter(|file| file.called::<Text>(Naming::Whole) != own).collect()
     }
 
-    pub fn reads(&self) -> Vec<Read> {
-        self.names.iter().map(|name| Read::new(self.folder.joined(name))).collect()
+    pub fn of(memories: &[FileOf<Front>], read: Vec<Result<Front, Unparsed<Unread>>>) -> Index {
+        let pointers = memories.iter().zip(read).filter_map(|(memory, front)| {
+            let file = memory.called::<Text>(Naming::Whole)?;
+            Some(match front.ignoring(Ignored::Unfronted) {
+                Some(Front { name, description }) => format!("- [{name}]({file}) — {description}\n"),
+                None => format!("- [{file}]({file})\n"),
+            })
+        });
+        Index(Shown::said(pointers.collect::<String>()))
     }
 
-    pub fn written(&self, tree: &Tree, history: &[Said], read: Vec<Result<Text, Refusal>>) -> Write {
-        let pointers = self.names.iter().zip(read).map(|(name, text)| Index::pointer(name, text).to_string());
-        let files: String = pointers.collect();
-        let listed = format!("{}{}{}{files}", Index::OPENING, tree.summits(history), Index::FILES);
-        Write::new(self.folder.joined(&Location::from(Index::FILE)), Text::new(listed))
-    }
-
-    fn pointer(name: &Location, read: Result<Text, Refusal>) -> Shown {
-        let file = name.display();
-        let front = read.ignoring(Ignored::Unfronted).and_then(|text| text.parsed().ignoring(Ignored::Unfronted));
-        match front {
-            Some(Front { name: called, description }) => {
-                Shown::said(format_args!("- [{called}]({file}) — {description}\n"))
-            }
-            None => Shown::said(format_args!("- [{file}]({file})\n")),
-        }
+    pub fn written(&self, tree: &Tree, history: &[Said]) -> Text {
+        Text::new(format!("{}{}{}{}", Index::OPENING, tree.summits(history), Index::FILES, self.0))
     }
 }

@@ -1,44 +1,39 @@
 use claude_ports::{Opened, Session};
 use console_ports::{Known, Variables};
-use design_ports::Agent;
-use file_ports::{Location, Naming, Root};
+use design_messages::StreamSchema;
+use design_ports::{Agent, AgentUnload};
+use file_ports::{Location, Naming, Text};
 use id_ports::UserId;
-use machine::Answerer;
+use machine::{Answerer, Crew, Make, Read, Write};
 use remember::Places;
 use spec::{Edit, Misread, Typed};
+use sqlite_ports::Sqlite;
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
+use worktrees::Clearing;
 
+use super::command::Identified;
 use super::local::{Locals, Origin};
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
 pub struct Ground {
-    home: Root,
-    transcripts: Root,
-    workspace: Root,
-    harness: Option<Root>,
-    tasks: Option<Root>,
+    home: Location,
+    transcripts: Location,
+    workspace: Location,
+    harness: Option<Location>,
+    tasks: Option<Location>,
     variables: Variables,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kept {
-    Store,
-    Local,
-    Settings,
-    Record,
 }
 
 impl Ground {
     const META: &'static str = ".meta";
-    const STORE: &'static str = "design.sqlite";
-    const LOCAL: &'static str = "local.toml";
-    const REMEMBER: &'static str = "crates/remember";
-    const RECORD: &'static str = "recall.toml";
+    const STORE: &'static str = ".meta/design.sqlite";
+    const LOCAL: &'static str = ".meta/local.toml";
+    const RECORD: &'static str = "crates/remember/recall.toml";
     const CLAUDE: &'static str = ".claude";
-    const PROJECTS: &'static str = "projects";
-    const SETTINGS: &'static str = "settings.local.json";
+    const PROJECTS: &'static str = ".claude/projects";
+    const SETTINGS: &'static str = ".claude/settings.local.json";
     const LAUNCHED: &'static str = "Library/LaunchAgents";
 
     pub fn new(
@@ -46,85 +41,83 @@ impl Ground {
         workspace: Option<&Location>,
         harness: Option<&Location>,
     ) -> Result<Ground, Failure> {
-        let home = variables.located(Known::Home).map(Root::from).ok_or(Failure::Homeless)?;
+        let home = variables.located(Known::Home).ok_or(Failure::Homeless)?;
         let chosen = match (workspace, variables.located(Known::Pwd)) {
             (Some(given), here) => Ok(here.unwrap_or_default().join(given.clone())),
             (None, Some(here)) => Ok(here),
             (None, None) => Err(Failure::Unwhere),
         }?;
         let root = chosen.normalized();
-        let named = root.called::<ProjectSlug>(Naming::Path).ok_or(Failure::Unreadable)?;
-        let slug = Location::from(named.to_string());
-        let harnessed = harness.map(|given| home.below(given));
+        let slug = root.called::<ProjectSlug>(Naming::Path).ok_or(Failure::Unreadable)?.to_string();
+        let harnessed = harness.map(|given| home.join(given.clone()));
         Ok(Ground {
-            transcripts: home.below(&Ground::projects().join(slug.clone())),
-            workspace: Root::from(root),
-            tasks: harnessed.as_ref().map(|folder| folder.below(&slug)),
+            transcripts: home.join(Ground::PROJECTS).join(slug.clone()),
+            workspace: root,
+            tasks: harnessed.as_ref().map(|folder| folder.join(slug)),
             harness: harnessed,
             home,
             variables,
         })
     }
 
+    pub fn crew(&self) -> Crew<Sqlite> {
+        Crew::new(Sqlite::file::<StreamSchema>(&self.workspace.join(Ground::STORE)))
+    }
+
     pub fn places(&self) -> Places {
-        let meta = self.workspace.below(&Location::from(Ground::META));
-        Places::new(self.transcripts.clone(), self.tasks.clone(), meta)
+        Places::new(self.transcripts.clone(), self.tasks.clone(), self.workspace.join(Ground::META))
     }
 
-    pub fn agents(&self, origin: &Origin, harness: &Location) -> Result<[Agent; 3], Failure> {
-        let path = self.variables.located(Known::Path).ok_or(Failure::Pathless)?;
-        Ok(origin.agents(&Location::from(&self.workspace), &self.resolved(harness), &path))
-    }
-
-    pub fn launched(&self) -> Location {
-        self.home.joined(&Location::from(Ground::LAUNCHED))
+    pub fn record(&self) -> Read {
+        Read::new(self.workspace.join(Ground::RECORD))
     }
 
     pub fn reread(&self, edit: Edit, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
-        edit.answered(self.home.clone(), self.kept(Kept::Local), answers)
+        edit.answered(self.home.clone(), self.workspace.join(Ground::LOCAL), answers)
     }
 
-    pub fn locals(&self) -> Locals {
-        Locals::new(self.kept(Kept::Local), self.home.clone())
+    pub fn clearing(&self, checkout: Location) -> Clearing {
+        Clearing::new(self.home.join(checkout))
+    }
+
+    pub fn session(&self, said: &Body, opened: Opened, brief: Location, cap: Timeout) -> Session {
+        Session::new(said, opened, &self.home.join(brief), cap, &self.workspace)
+    }
+
+    pub fn installing(&self) -> Identified<'_> {
+        Identified::within(self, self.harness.as_ref().map(|folder| self.home.relative(folder)))
     }
 
     pub fn user(&self) -> UserId {
-        UserId::new(Location::from(&self.workspace))
+        UserId::new(self.workspace.clone())
     }
 
-    pub fn harnessed(&self) -> Option<Location> {
-        self.harness.as_ref().map(|root| self.rendered(&Location::from(root)))
+    pub fn locals(&self) -> Locals {
+        Locals::new(self.workspace.join(Ground::LOCAL), self.home.clone())
     }
 
-    pub fn session(&self, said: &Body, opened: Opened, brief: &Location, cap: Timeout) -> Session {
-        Session::new(said, opened, &self.resolved(brief), cap, &Location::from(&self.workspace))
+    pub fn configuring(&self) -> Make {
+        Make::new(self.workspace.join(Ground::CLAUDE))
     }
 
-    pub fn kept(&self, kept: Kept) -> Location {
-        self.workspace.joined(&kept.within())
+    pub fn settings(&self) -> Read {
+        Read::new(self.workspace.join(Ground::SETTINGS))
     }
 
-    pub fn resolved(&self, given: &Location) -> Location {
-        self.home.joined(given)
+    pub fn settled(&self, settings: Text) -> Write {
+        Write::new(self.workspace.join(Ground::SETTINGS), settings)
     }
 
-    pub fn rendered(&self, place: &Location) -> Location {
-        self.home.relative(place)
+    pub fn launching(&self) -> Make {
+        Make::new(self.home.join(Ground::LAUNCHED))
     }
 
-    fn projects() -> Location {
-        Location::from(Ground::CLAUDE).join(Ground::PROJECTS)
+    pub fn agents(&self, origin: &Origin, harness: Location) -> Result<[Agent; 3], Failure> {
+        let path = self.variables.located(Known::Path).ok_or(Failure::Pathless)?;
+        Ok(origin.agents(&self.workspace, &self.home.join(harness), &path, &self.home.join(Ground::LAUNCHED)))
     }
-}
 
-impl Kept {
-    pub fn within(self) -> Location {
-        let (folder, name) = match self {
-            Kept::Store => (Ground::META, Ground::STORE),
-            Kept::Local => (Ground::META, Ground::LOCAL),
-            Kept::Settings => (Ground::CLAUDE, Ground::SETTINGS),
-            Kept::Record => (Ground::REMEMBER, Ground::RECORD),
-        };
-        Location::from(folder).join(name)
+    pub fn retired(&self) -> AgentUnload {
+        Agent::retired(self.home.join(Ground::LAUNCHED))
     }
 }

@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
 use console_ports::Shown;
-use file_ports::{Location, Root};
+use file_ports::Location;
 use json_ports::Json;
 use recordings::{Answered, Recordings};
 use spec::Edit;
@@ -23,7 +23,7 @@ impl Story {
     fn shown(self) -> Result<Shown, Failed> {
         let recordings = Recordings::new(self.heard);
         let [home, local] = ["/h", "/h/w/.meta/local.toml"].map(Location::from);
-        let ruled = match self.edit.answered(Root::from(home), local, &recordings) {
+        let ruled = match self.edit.answered(home, local, &recordings) {
             Err(misread) => format!("refused {}", Json::Compact.written(&misread)?),
             Ok(Some(typed)) => format!("accepted as {typed:?}"),
             Ok(None) => String::from("accepted"),
