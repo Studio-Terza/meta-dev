@@ -37,6 +37,14 @@ shipped code has no test-only API: no build knows of tests, and nothing public i
 src/lib.rs:1: a condition on tests; test through the API every build has
 src/lib.rs:5: a condition on tests; test through the API every build has
 ExitCode(unix_exit_status(0))
+$ caught_errors
+an error leaves by ? alone: only a port, where another's error becomes our answer, looks inside a Result:
+plain/src/lib.rs:6: a pattern of a Result; pass the error on with ?
+plain/src/lib.rs:7: a pattern of a Result; pass the error on with ?
+plain/src/lib.rs:12: a pattern of a Result; pass the error on with ?
+plain/src/lib.rs:18: a pattern of a Result; pass the error on with ?
+plain/src/lib.rs:24: a pattern of a Result; pass the error on with ?
+ExitCode(unix_exit_status(0))
 $ derived_tables
 types carry their meaning: no primitive leaves outside newtypes and ports, no bool fields, no tuples in signatures, no String errors:
 src/lib.rs:12: a primitive leaf; wrap it in a newtype

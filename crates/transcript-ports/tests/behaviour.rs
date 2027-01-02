@@ -97,7 +97,8 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Ex
 fn a_read_is_stored_as_its_messages_and_where_it_ended() -> Result<ExitCode, Failed> {
     let start = ReadTo::from("s9".parse::<SessionId>()?);
     let Ok(lines) = Text::lined(FIXTURE);
-    let readable: String = lines.iter().take(6).map(|line| format!("{line}\n")).collect();
+    let first: Vec<String> = lines.iter().take(6).map(ToString::to_string).collect();
+    let readable = format!("{}\n", first.join("\n"));
     let read = start.complete(&Bytes::from(&readable))?;
     let to = read.reached(&start).ok_or("the read moved the cursor on")?;
     let stored = format!("{:?}", Commit::of(SessionRecords::new(read, to))?);

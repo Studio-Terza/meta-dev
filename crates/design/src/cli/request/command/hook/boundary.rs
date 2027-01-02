@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::future::{Ready, ready};
 
 use console_ports::Shown;
 use design_ports::{Agent, AgentLoad, AgentUnload, Unlisted};
@@ -7,7 +8,7 @@ use file_ports::{Location, Text};
 use id_ports::{Uid, UserId};
 use json_derive::Ours;
 use json_ports::{Fields, Json};
-use machine::{Ended, Make, Read, State, Write};
+use machine::{Make, Read, State, Write};
 use machine_derive::Asking;
 use newtype::Enumerated;
 use timer_ports::{Seconds, Timeout};
@@ -70,7 +71,8 @@ pub struct Saving {
     agents: Make,
     #[asks]
     jobs: Vec<Write>,
-    loading: Loading,
+    launched: [Agent; 3],
+    retired: AgentUnload,
 }
 
 #[derive(Asking, Debug)]
@@ -92,10 +94,8 @@ pub struct Installing<'ground> {
 }
 
 impl<'ground> Installing<'ground> {
-    pub fn new(ground: &'ground Ground) -> Installing<'ground> {
-        let harness = ground.harness();
-        let user = if harness.is_none() { Some(ground.user()) } else { None };
-        Installing { user, harness, ground }
+    pub fn new(ground: &'ground Ground, harness: Option<Location>) -> Installing<'ground> {
+        Installing { user: harness.is_none().then(|| ground.user()), harness, ground }
     }
 }
 
@@ -138,17 +138,22 @@ impl State for Saving {
     type Next = Loading;
 
     fn next(self, _written: Self::Answer) -> Result<Loading, Failure> {
-        Ok(self.loading)
+        let Saving { launched, retired, .. } = self;
+        Ok(Loading {
+            stopped: launched.iter().map(Agent::unloaded).collect(),
+            started: launched.iter().map(Agent::loaded).collect(),
+            retired,
+        })
     }
 }
 
 impl State for Loading {
     type Failure = Failure;
-    type Next = Ended<Shown>;
+    type Next = Ready<Shown>;
 
-    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Result<Ended<Shown>, Failure> {
+    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Result<Ready<Shown>, Failure> {
         let loaded = started.iter().all(|ran| matches!(ran, Ran::Succeeded(_)));
-        loaded.then(|| Ended(Shown::default())).ok_or(Failure::Unlaunched)
+        loaded.then(|| ready(Shown::default())).ok_or(Failure::Unlaunched)
     }
 }
 
@@ -156,17 +161,14 @@ impl Saving {
     fn rendered(ground: &Ground, harness: Location, origin: &Origin, fields: Fields) -> Result<Saving, Failure> {
         let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
         let written = Json::Pretty.written(&listed).map_err(Failure::Render)?;
-        let agents = ground.agents(origin, harness)?;
-        let jobs = agents.iter().map(Agent::written).collect::<Result<Vec<Write>, Unlisted>>();
+        let launched = ground.agents(origin, harness)?;
+        let jobs = launched.iter().map(Agent::written).collect::<Result<Vec<Write>, Unlisted>>();
         Ok(Saving {
             settings: ground.settled(Text::new(format!("{written}\n"))),
             agents: ground.launching(),
             jobs: jobs.map_err(Failure::Unlisted)?,
-            loading: Loading {
-                stopped: agents.iter().map(Agent::unloaded).collect(),
-                started: agents.iter().map(Agent::loaded).collect(),
-                retired: ground.retired(),
-            },
+            launched,
+            retired: ground.retired(),
         })
     }
 }
@@ -187,10 +189,13 @@ impl<'ground> State for Installing<'ground> {
 
     fn next(self, user: Self::Answer) -> Result<Reading<'ground>, Failure> {
         let Installing { harness, ground, .. } = self;
-        let temporary =
-            |named: Uid| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS));
-        let harness = harness.or_else(|| user.into_iter().flatten().next().map(temporary));
-        let harness = harness.ok_or(Failure::Unidentified)?;
-        Ok(Reading { origin: ground.origins(), settings: ground.settings(), ground, harness })
+        let temporary = |named: Uid| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS));
+        let folder = harness.or_else(|| user.into_iter().flatten().next().map(temporary));
+        Ok(Reading {
+            origin: ground.origins(),
+            settings: ground.settings(),
+            ground,
+            harness: folder.ok_or(Failure::Unidentified)?,
+        })
     }
 }

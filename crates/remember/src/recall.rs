@@ -1,10 +1,12 @@
+use std::future::{Ready, ready};
+
 use claude_ports::{Model, Prompt};
 use console_ports::Shown;
 use digest_ports::Digested;
 use file_ports::{Bytes, Size, Text};
 use json_derive::Ours;
 use json_ports::{Json, JsonFailure};
-use machine::{Answerer, Driven, Ended, Fanned, Fetch, Read, State};
+use machine::{Answerer, Driven, Fanned, Fetch, Read, State};
 use machine_derive::Asking;
 use pipeline::{Count, Measure};
 use toml_ports::Toml;
@@ -136,11 +138,11 @@ impl Recall {
 
 impl State for Checking {
     type Failure = Failure;
-    type Next = Ended<Shown>;
+    type Next = Ready<Shown>;
 
-    fn next(self, read: Self::Answer) -> Result<Ended<Shown>, Failure> {
+    fn next(self, read: Self::Answer) -> Result<Ready<Shown>, Failure> {
         let record = read.decoded::<Toml, Record>().map_err(Failure::Unrecorded)?;
-        record.checked(Task::digest()).map(Ended)
+        record.checked(Task::digest()).map(ready)
     }
 }
 
@@ -193,23 +195,26 @@ impl State for Quoting {
         let (judging, held): (Vec<Prompt<Uuid>>, Vec<(Messages, Count)>) = asked.into_iter().unzip();
         let (shown, kept): (Vec<Messages>, Vec<Count>) = held.into_iter().unzip();
         let injected = Count::total(shown.iter().map(Messages::count));
-        let scored = Scored { injected, kept: Count::total(kept), ..scored };
-        Ok(Judging { asked: Fanned::new(judging), shown, scored })
+        Ok(Judging {
+            asked: Fanned::new(judging),
+            shown,
+            scored: Scored { injected, kept: Count::total(kept), ..scored },
+        })
     }
 }
 
 impl State for Judging {
     type Failure = Failure;
-    type Next = Ended<Shown>;
+    type Next = Ready<Shown>;
 
-    fn next(self, judged: Self::Answer) -> Result<Ended<Shown>, Failure> {
+    fn next(self, judged: Self::Answer) -> Result<Ready<Shown>, Failure> {
         let Judging { shown, scored, .. } = self;
         let bearing = shown.iter().zip(judged).map(|(injected, reply)| {
             let listed: Messages = reply.into_iter().collect();
             listed.shared(injected).count()
         });
         let record = Record { search: Task::digest(), scored: Scored { bearing: Count::total(bearing), ..scored } };
-        Toml::written(&record).map(|written| Ended(Shown::said(written))).map_err(Failure::Unwritten)
+        Toml::written(&record).map(|written| ready(Shown::said(written))).map_err(Failure::Unwritten)
     }
 }
 

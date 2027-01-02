@@ -160,6 +160,7 @@ dependencies = [
  "newtype-derive",
  "serde",
  "strum",
+ "test-failure",
  "timer-ports",
 ]
 
@@ -1169,6 +1170,7 @@ dependencies = [
  "store-ports",
  "strum",
  "syn 2.0.119",
+ "test-failure",
  "thiserror",
 ]
 

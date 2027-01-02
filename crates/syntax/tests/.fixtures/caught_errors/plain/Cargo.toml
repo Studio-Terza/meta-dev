@@ -1,0 +1,7 @@
+[package]
+name = "plain"
+
+[lib]
+test = false
+doctest = false
+bench = false

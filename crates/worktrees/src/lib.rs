@@ -1,11 +1,12 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use std::fmt;
+use std::future::{Ready, ready};
 
 use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
 use git_ports::{BranchDelete, Fetch, QuietDay, Worktree, WorktreeList, WorktreeRemove};
-use machine::{Ended, Refusal, State};
+use machine::{Refusal, State};
 use machine_derive::Asking;
 
 #[derive(Asking, Debug)]
@@ -73,12 +74,12 @@ impl State for Judging {
 
 impl State for Deleting {
     type Failure = Refusal;
-    type Next = Ended<Cleared>;
+    type Next = Ready<Cleared>;
 
-    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Result<Ended<Cleared>, Refusal> {
+    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Result<Ready<Cleared>, Refusal> {
         let removed = self.dead.into_iter().zip(removals);
         let cleared = removed.filter(|(_worktree, ran)| matches!(ran, Ran::Succeeded(_)));
-        Ok(Ended(Cleared(cleared.map(|(worktree, _ran)| worktree).collect())))
+        Ok(ready(Cleared(cleared.map(|(worktree, _ran)| worktree).collect())))
     }
 }
 

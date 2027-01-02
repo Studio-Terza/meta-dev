@@ -24,10 +24,10 @@ impl Story {
         let recordings = Recordings::new(self.heard);
         let [home, local] = ["/h", "/h/w/.meta/local.toml"].map(Location::from);
         let answered = self.edit.answered(home, local, &recordings).map_err(|refused| refused.to_string());
-        let ruled = answered.and_then(|misread| match misread {
+        let ruled = answered.and_then(|answer| match answer {
             Some(misread) => {
                 let written = Json::Compact.written(&misread).map_err(|unwritten| unwritten.to_string());
-                written.map(|misread| format!("refused {misread}\n"))
+                written.map(|line| format!("refused {line}\n"))
             }
             None => Ok(String::from("accepted\n")),
         });

@@ -10,6 +10,7 @@ use super::Ground;
 use crate::cli::failure::Failure;
 use file_ports::Location;
 use hook::Hooked;
+pub use hook::Installing;
 use remember::Recall;
 
 use claude_ports::Opened;

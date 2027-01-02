@@ -6,6 +6,16 @@ Some(0)
 types 0 traits 0 signatures 0 has 0 joined pairs 0
 impls whose bearer is not a named type: 0 signatures
 largest cycle 0
+$ graph tests/.errors
+Some(1)
+types 3 traits 0 signatures 11 has 8 joined pairs 3
+impls whose bearer is not a named type: 0 signatures
+largest cycle 1
+  1 without errors::Refusal
+tests/.errors/errors/src/lib.rs:54: carried takes the error errors::Refusal, and what it gives back is not an error
+tests/.errors/errors/src/lib.rs:48: dropped takes the error errors::Refusal, and what it gives back is not an error
+tests/.errors/errors/src/lib.rs:36: from takes the error errors::Failure, and what it gives back is not an error
+tests/.errors/errors/src/lib.rs:51: replaced takes the error errors::Refusal, and what it gives back is not an error
 $ graph tests/.strays
 Some(1)
 types 2 traits 1 signatures 5 has 3 joined pairs 0

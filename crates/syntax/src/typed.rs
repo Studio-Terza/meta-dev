@@ -58,14 +58,13 @@ impl<'node> Typed<'node> {
 
     pub(crate) fn derived(attributes: &[Attribute], names: &[&str]) -> Option<Words> {
         let derives = attributes.iter().filter_map(|attribute| match &attribute.meta {
-            Meta::List(list) if list.path.is_ident("derive") => Some(list.tokens.clone().into_iter().collect()),
+            Meta::List(list) if list.path.is_ident("derive") => Some(list.tokens.clone()),
             Meta::List(_) | Meta::Path(_) | Meta::NameValue(_) => None,
         });
-        let named = |path: &[TokenTree]| match path {
-            [TokenTree::Ident(only)] => names.iter().any(|name| only == name),
-            _ => false,
-        };
-        let comma = |tree: &TokenTree| matches!(tree, TokenTree::Punct(mark) if mark.as_char() == ',');
-        derives.map(|listed: Vec<TokenTree>| listed.split(comma).any(named)).find(|found| *found).map(|_named| Words)
+        let colon = |tree: &TokenTree| matches!(tree, TokenTree::Punct(mark) if mark.as_char() == ':');
+        let wanted = |tree: &TokenTree| names.iter().any(|name| matches!(tree, TokenTree::Ident(only) if only == name));
+        let mut paired =
+            derives.flat_map(|listed| iter::once(None).chain(listed.clone().into_iter().map(Some)).zip(listed));
+        paired.find(|(before, tree)| wanted(tree) && !before.as_ref().is_some_and(colon)).map(|_named| Words)
     }
 }

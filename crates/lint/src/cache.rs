@@ -27,11 +27,9 @@ impl fmt::Display for Drift {
                  --record-queries",
                 path.display()
             ),
-            Drift::Orphan(path) => writeln!(
-                formatter,
-                "{}: the query cache holds a query no code asks for; remove it",
-                path.display()
-            ),
+            Drift::Orphan(path) => {
+                writeln!(formatter, "{}: the query cache holds a query no code asks for; remove it", path.display())
+            }
         }
     }
 }

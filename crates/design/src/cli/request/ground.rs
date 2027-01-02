@@ -12,6 +12,7 @@ use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 use worktrees::Clearing;
 
+use super::command::Installing;
 use super::local::{Origin, Origins};
 use crate::cli::failure::Failure;
 
@@ -82,8 +83,8 @@ impl Ground {
         Session::new(said, opened, &self.home.join(brief), cap, &self.workspace)
     }
 
-    pub fn harness(&self) -> Option<Location> {
-        self.harness.as_ref().map(|folder| self.home.relative(folder))
+    pub fn installing(&self) -> Installing<'_> {
+        Installing::new(self, self.harness.as_ref().map(|folder| self.home.relative(folder)))
     }
 
     pub fn user(&self) -> UserId {

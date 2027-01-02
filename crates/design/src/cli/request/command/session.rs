@@ -1,8 +1,10 @@
+use std::future::{Ready, ready};
+
 use claude_ports::{Opened, Session};
 use console_ports::Shown;
 use dispatch_ports::Ran;
 use file_ports::Location;
-use machine::{Edge, Ended, State};
+use machine::{Edge, State};
 use machine_derive::Asking;
 use timer_ports::Timeout;
 use transcript_ports::Body;
@@ -43,11 +45,11 @@ impl Edge<&Ground> for Spawning {
 
 impl State for Sitting {
     type Failure = Failure;
-    type Next = Ended<Shown>;
+    type Next = Ready<Shown>;
 
-    fn next(self, ran: Ran) -> Result<Ended<Shown>, Failure> {
+    fn next(self, ran: Ran) -> Result<Ready<Shown>, Failure> {
         match ran {
-            Ran::Succeeded(_printed) => Ok(Ended(Shown::default())),
+            Ran::Succeeded(_printed) => Ok(ready(Shown::default())),
             Ran::Overdue => Err(Failure::Capped(self.cap)),
             Ran::Failed(..) => Err(Failure::Unspawned),
         }

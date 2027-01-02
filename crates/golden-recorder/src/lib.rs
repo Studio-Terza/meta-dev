@@ -49,7 +49,7 @@ impl FromStr for Records {
 
 impl Records {
     pub fn written(&self, files: &impl Files) -> Result<Count, FileFailure> {
-        let filed = self.0.iter().map(|Record { path, text }| files.write(path, Bytes::from(text)));
-        Ok(Count::of(filed.collect::<Result<Vec<_>, _>>()?))
+        let written = self.0.iter().map(|Record { path, text }| files.write(path, Bytes::from(text)));
+        Ok(Count::of(written.collect::<Result<Vec<_>, _>>()?))
     }
 }

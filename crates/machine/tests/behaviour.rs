@@ -1,11 +1,12 @@
+use std::future::{Ready, ready};
 use std::process::ExitCode;
 
 use console_ports::{Argument, Shown};
 use dispatch_ports::{Call, Printed, Ran};
 use file_ports::{Bytes, Location, Naming, Size, Text};
 use machine::{
-    Called, Commit, Crew, Driven, Ended, Fanned, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request,
-    State, Unstored, Write, Written,
+    Called, Commit, Crew, Driven, Fanned, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, Request, State,
+    Unstored, Write, Written,
 };
 use newtype::Newtype;
 use recordings::{Answered, Recordings};
@@ -46,8 +47,8 @@ impl Answers {
         Commit::of(Prepared::written(WRITES, vec![Bound::Text(String::from(TASK))]))
     }
 
-    fn heard<R: Request>(request: &R, answers: &[Answered]) -> Result<R::Answer, String> {
-        request.answer(&Recordings::new(answers.to_vec())).map_err(|refused| refused.to_string())
+    fn heard<R: Request>(request: &R, answers: &[Answered]) -> Result<R::Answer, Shown> {
+        request.answer(&Recordings::new(answers.to_vec())).map_err(Shown::said)
     }
 
     fn told<R: Request>(request: &R, answers: &[Answered]) -> Result<Shown, Refusal> {
@@ -86,10 +87,10 @@ impl Request for Reading {
 
 impl State for Reading {
     type Failure = Refusal;
-    type Next = Ended<Vec<Text>>;
+    type Next = Ready<Vec<Text>>;
 
-    fn next(self, read: Vec<Text>) -> Result<Ended<Vec<Text>>, Refusal> {
-        Ok(Ended(read))
+    fn next(self, read: Vec<Text>) -> Result<Ready<Vec<Text>>, Refusal> {
+        Ok(ready(read))
     }
 }
 
@@ -136,14 +137,11 @@ fn a_file_says_what_it_holds_or_why_not_and_takes_only_that() -> Result<ExitCode
     let file = Location::from("/w/a.txt");
     let read: FileOf<Timeout> = FileOf::from(&Argument::new("/w/a.txt".into()));
     let written: FileOf<u32> = FileOf::from(file.clone());
-    let unspelled = "said plainly".parse::<Timeout>().map_err(|unread| format!("/w/a.txt: {unread}"));
+    let unspelled = "said plainly".parse::<Timeout>().map_err(|unread| Shown::said(format_args!("/w/a.txt: {unread}")));
     Passed::all([
         Passed::equal(&Answers::told(&read.clone(), &answers.spanned)?, &Shown::said("read /w/a.txt\n")),
         Passed::equal(&Answers::heard(&read, &answers.spanned), &Ok(Timeout::new(3))),
-        Passed::equal(
-            &Answers::heard(&read, &answers.missing),
-            &Err("read /w/a.txt: it does not exist".to_owned()),
-        ),
+        Passed::equal(&Answers::heard(&read, &answers.missing), &Err(Shown::said("read /w/a.txt: it does not exist"))),
         Passed::equal(&Answers::heard(&read, &answers.read), &unspelled),
         Passed::equal(&written.to_string(), &"/w/a.txt".to_owned()),
         Passed::equal(&written.called(Naming::Stem), &Some(Text::new("a".to_owned()))),
@@ -161,10 +159,7 @@ fn asking_for_many_things_at_once_answers_each_in_its_turn_or_says_the_first_ref
     let said = |text: &str| Text::new(text.to_owned());
     Passed::all([
         Passed::equal(&Answers::heard(&many, &answers.gathered), &Ok(vec![said("first"), said("second")])),
-        Passed::equal(
-            &Answers::heard(&many, &answers.read),
-            &Err("read /w/b.txt: nothing was recorded".to_owned()),
-        ),
+        Passed::equal(&Answers::heard(&many, &answers.read), &Err(Shown::said("read /w/b.txt: nothing was recorded"))),
         Passed::equal(&Answers::heard(&Some(one), &answers.read), &Ok(Some(said("said plainly")))),
         Passed::equal(&Answers::told(&None::<Read>, &answers.read)?, &Shown::default()),
     ])

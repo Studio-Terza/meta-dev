@@ -27,7 +27,7 @@ struct Answers {
 struct Asking;
 
 #[derive(Debug, PartialEq)]
-struct Heard<Answer>(Result<Answer, String>, Shown);
+struct Heard<Answer>(Result<Answer, Shown>, Shown);
 
 impl Answers {
     fn of() -> Result<Answers, Failed> {
@@ -36,7 +36,7 @@ impl Answers {
 
     fn heard<R: Request>(request: &R, answers: Vec<Answered>) -> Heard<R::Answer> {
         let recordings = Recordings::new(answers);
-        Heard(request.answer(&recordings).map_err(|refused| refused.to_string()), recordings.told())
+        Heard(request.answer(&recordings).map_err(Shown::said), recordings.told())
     }
 }
 
@@ -71,7 +71,7 @@ fn a_recording_tells_what_was_asked_and_answers_with_what_was_recorded() -> Resu
     let write = Answers::heard(&Write::new(file, text.clone()), answers.written);
     Passed::all([
         Passed::equal(&read, &Heard(Ok(text), told("read /w/a.txt"))),
-        Passed::equal(&missing, &Heard(Err("read /w/a.txt: it does not exist".to_owned()), told("read /w/a.txt"))),
+        Passed::equal(&missing, &Heard(Err(Shown::said("read /w/a.txt: it does not exist")), told("read /w/a.txt"))),
         Passed::equal(&from, &Heard(Ok(Bytes::from("said plainly")), told("read /w/a.txt from 2"))),
         Passed::equal(&idle, &Heard(Ok(Some(Elapsed::from(Timeout::new(60)))), told("idle /w/a.txt"))),
         Passed::equal(&absent, &Heard(Ok(None), told("idle /w/a.txt"))),

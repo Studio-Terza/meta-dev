@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use dispatch_ports::{Call, Ran};
+use dispatch_ports::{Call, Printed, Ran};
 use file_ports::{FileFailure, Files, Kind, Line, Location, Naming, Text};
 use json_ports::{Json, Switch};
 use newtype::Newtype;
@@ -73,7 +73,7 @@ impl Metadata {
     }
 
     pub fn told(ran: Ran) -> Result<Metadata, Failure> {
-        Ok(ran.succeeded()?.decoded::<Json, Metadata>()?)
+        Ok(ran.read(Printed::decoded::<Json, Metadata>)?)
     }
 
     pub fn files(&self, files: &impl Files) -> Result<Vec<File<'_>>, Failure> {
@@ -98,7 +98,10 @@ impl Metadata {
                 let shown = entries.into_iter().filter(|path| path.hidden().is_none());
                 Ok(shown.map(|path| Metadata::below(files, path)).collect::<Result<Vec<_>, _>>()?.concat())
             }
-            _ => Ok(Some(top).filter(|path| path.name(Naming::Extension) == Some(Location::from("rs"))).into_iter().collect()),
+            _ => Ok(Some(top)
+                .filter(|path| path.name(Naming::Extension) == Some(Location::from("rs")))
+                .into_iter()
+                .collect()),
         }
     }
 

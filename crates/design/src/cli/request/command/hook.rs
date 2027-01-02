@@ -11,7 +11,7 @@ use spec::Edit;
 use super::Ground;
 use crate::cli::failure::Failure;
 use crate::hook_event::HookEvent;
-use boundary::Installing;
+pub use boundary::Installing;
 use reply::Reply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,7 @@ impl Hooked {
     pub fn answered(self, heard: Option<&Heard>, ground: &Ground, answers: &impl Answerer) -> Result<Shown, Failure> {
         let input = heard.ok_or(Failure::Usage);
         match self {
-            Hooked::Install => Installing::new(ground).driven(answers),
+            Hooked::Install => ground.installing().driven(answers),
             Hooked::On(HookEvent::Stop) => {
                 let stopping = input?.decoded::<Json, Stopping>().map_err(Failure::Unheard)?;
                 Reply::blocking(stopping.answered(ground.places(), answers)?)

@@ -269,11 +269,15 @@ impl<'text> Reading<'text> {
     fn separated(self) -> Walked<Reading<'text>, Commands> {
         let Reading { rest, frame, assigned, read } = self.worded();
         let command: Vec<Word> = frame.words.into_iter().skip_while(|word| word.assigned().is_some()).collect();
-        if let Some(reserved) = command.first().filter(|word| word.keyword().is_some()) {
-            return Unreadable::at(&reserved.text);
+        match command.first().filter(|word| word.keyword().is_some()) {
+            Some(reserved) => Unreadable::at(&reserved.text),
+            None => Walked::Going(Reading {
+                rest,
+                frame: Frame { words: Vec::new(), ..frame },
+                assigned,
+                read: read.into_iter().chain([command]).collect(),
+            }),
         }
-        let ended = Frame { words: Vec::new(), ..frame };
-        Walked::Going(Reading { rest, frame: ended, assigned, read: read.into_iter().chain([command]).collect() })
     }
 
     fn fed(self) -> Walked<Reading<'text>, Commands> {

@@ -2,7 +2,7 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use grammar::{Unread, Whole};
 use json_derive::Foreign;
 use logos::Logos;
@@ -64,7 +64,7 @@ impl Wall {
 
     #[must_use]
     pub fn after(self, span: Elapsed) -> Wall {
-        Wall(self.0.saturating_add_unsigned(span.nanoseconds()))
+        self.at().checked_add_signed(TimeDelta::from(span)).map_or(Wall(i64::MAX), Wall::from)
     }
 
     fn at(self) -> DateTime<Utc> {

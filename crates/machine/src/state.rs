@@ -1,4 +1,5 @@
 use std::fmt;
+use std::future::Ready;
 
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Location, Size, Text};
@@ -48,9 +49,6 @@ pub enum Step<S, Told> {
     Ended(Told),
 }
 
-#[derive(Debug)]
-pub struct Ended<Told>(pub Told);
-
 impl<Failure, S: Driven<Failure>> Driven<Failure> for Step<S, S::Told> {
     type Told = S::Told;
 
@@ -71,10 +69,10 @@ impl<S: State> Driven<S::Failure> for S {
     }
 }
 
-impl<Failure, Told> Driven<Failure> for Ended<Told> {
+impl<Failure, Told> Driven<Failure> for Ready<Told> {
     type Told = Told;
 
     fn driven(self, _: &impl Answerer) -> Result<Told, Failure> {
-        Ok(self.0)
+        Ok(self.into_inner())
     }
 }

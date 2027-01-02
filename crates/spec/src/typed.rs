@@ -1,7 +1,7 @@
 use file_ports::{Location, Naming, Text};
 use git_ports::Repository;
 use json_derive::{Foreign, Ours};
-use machine::Refusal;
+use machine::{Read, Refusal};
 use toml_ports::Toml;
 
 #[derive(Foreign, Debug, serde::Deserialize, PartialEq, Eq)]
@@ -26,9 +26,9 @@ impl Configured {
         read.map_err(|unread| Refusal::said(format_args!("{}: {unread}", local.display())))
     }
 
-    pub(crate) fn spec<'file>(&self, home: &Location, file: &'file Location) -> Option<&'file Location> {
+    pub(crate) fn edited(&self, home: &Location, file: Location) -> Option<Read> {
         let beside = file.parent() == Some(home.join(self.specs.clone()?));
         let spec = beside && file.name(Naming::Extension) == Some(Location::from(Configured::SPEC));
-        spec.then_some(file)
+        spec.then(|| Read::new(file))
     }
 }

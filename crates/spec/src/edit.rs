@@ -1,8 +1,10 @@
+use std::future::{Ready, ready};
+
 use console_ports::Shown;
 use file_ports::{Location, Text};
 use json_derive::{Foreign, Ours};
 use json_ports::Decode;
-use machine::{Answerer, Driven, Ended, Read, Refusal, State, Step};
+use machine::{Answerer, Driven, Read, Refusal, State, Step};
 use machine_derive::Asking;
 use toml_ports::Toml;
 
@@ -70,18 +72,17 @@ impl State for Configuring {
         if file == local {
             Ok(Step::Ended(Misread::of::<Configured>(path, Typed::Local, &text)))
         } else {
-            let configured = Configured::read(&local, &text)?;
-            let edited = configured.spec(&home, &file).map(|spec| Read::new(spec.clone()));
-            Ok(edited.map_or(Step::Ended(None), |edited| Step::Next(Rereading { edited, path })))
+            let edited = Configured::read(&local, &text)?.edited(&home, file);
+            Ok(edited.map_or(Step::Ended(None), |read| Step::Next(Rereading { edited: read, path })))
         }
     }
 }
 
 impl State for Rereading {
     type Failure = Refusal;
-    type Next = Ended<Option<Misread>>;
+    type Next = Ready<Option<Misread>>;
 
-    fn next(self, text: Text) -> Result<Ended<Option<Misread>>, Refusal> {
-        Ok(Ended(Misread::of::<Spec>(self.path, Typed::Spec, &text)))
+    fn next(self, text: Text) -> Result<Ready<Option<Misread>>, Refusal> {
+        Ok(ready(Misread::of::<Spec>(self.path, Typed::Spec, &text)))
     }
 }

@@ -57,7 +57,7 @@ impl Corpus {
         let judged = || {
             let read = PLACES.iter().map(|path| metadata.file(&Location::from(*path), source));
             let files = read.collect::<Result<Vec<File<'_>>, Failure>>();
-            files.map(|files| Judged::of(&metadata, &files, None).to_string()).map_err(|refused| refused.to_string())
+            files.map(|held| Judged::of(&metadata, &held, None).to_string()).map_err(|refused| refused.to_string())
         };
         Passed::equal(&judged(), &judged())
     }

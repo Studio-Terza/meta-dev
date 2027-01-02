@@ -1,6 +1,9 @@
+use std::process::ExitCode;
+
 use newtype_derive::{Deserialize, Serialize};
 use store_derive::{Column, Columns, Statement};
 use store_ports::{Argument, Columns, Fetches, Sql, Statement, StoreFailure, Value, Values};
+use test_failure::{Failed, Passed};
 
 #[derive(Deserialize, Column, Serialize, Clone, Debug, PartialEq, Eq)]
 struct Task(String);
@@ -56,18 +59,17 @@ impl Fetches for Table {
 }
 
 #[test]
-fn a_row_reads_back_from_the_columns_its_statement_binds() -> Result<(), StoreFailure> {
+fn a_row_reads_back_from_the_columns_its_statement_binds() -> Result<ExitCode, Failed> {
     let session = Values::from(vec![Value::Text(String::from("a worker"))]).taken()?;
     let bound = format!("{:?}", CursorRow::from_raw(CursorRowRaw { session })?.prepared()?);
-    assert!(bound.contains("OR IGNORE INTO cursors (session)") && bound.contains(r#"Text("a worker")"#));
-    Ok(())
+    let held = ["OR IGNORE INTO cursors (session)", r#"Text("a worker")"#].map(|part| bound.contains(part));
+    Passed::equal(&held, &[true, true])
 }
 
 #[test]
 fn a_statement_reads_each_column_it_selects_into_the_field_of_its_name_and_a_null_as_nothing()
--> Result<(), StoreFailure> {
+-> Result<ExitCode, Failed> {
     let [session, uuid] = ["s", "u"].map(|said| Task(String::from(said)));
     let read = Table(vec![Value::Text(session.0.clone()), Value::Null]).rows(ParentOf { uuid }.prepared()?)?;
-    assert_eq!(read, [ParentRow { session, parent: None }]);
-    Ok(())
+    Passed::equal(&read, &vec![ParentRow { session, parent: None }])
 }

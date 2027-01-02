@@ -29,10 +29,7 @@ fn a_search_for_home_directories_tells_each_line_git_printed_once_and_never_read
     Passed::all([
         Passed::equal(&told(Ran::Succeeded(printed))?, &vec![named("a.json:1:/h/"), named("b.txt:3:/h/")]),
         Passed::equal(&failed("")?, &Vec::new()),
-        Passed::equal(
-            &why(failed(broken)),
-            &Err(Unanswered::Failed(Complained::new(broken.to_owned())).to_string()),
-        ),
+        Passed::equal(&why(failed(broken)), &Err(Unanswered::Failed(Complained::new(broken.to_owned())).to_string())),
         Passed::equal(&why(told(Ran::Overdue)), &Err(Unanswered::Overdue.to_string())),
     ])
 }
