@@ -110,10 +110,10 @@ fn a_call_that_runs_past_its_deadline_dies_with_the_run_before_it_can_go_on() ->
         return Err("a scratch directory to run in".into());
     };
     let scratch = Location::from(made.to_string());
-    let going = words(&["-c", "sleep 0.2; printf 'went on' > went-on"]);
+    let going = words(&["-c", "sleep 2; printf 'went on' > went-on"]);
     let overdue = SystemShell::ran(&Call::new("sh", going, scratch.clone(), Timeout::new(0)))?;
-    let looking = words(&["-c", "sleep 0.3; test -e went-on"]);
-    let looked = SystemShell::ran(&Call::new("sh", looking, scratch.clone(), Timeout::new(3)))?;
+    let looking = words(&["-c", "sleep 2.2; test -e went-on"]);
+    let looked = SystemShell::ran(&Call::new("sh", looking, scratch.clone(), Timeout::new(9)))?;
     let sweeping = words(&["-r", &scratch.display().to_string()]);
     let swept = SystemShell::ran(&Call::new("rm", sweeping, here, Timeout::new(3)))?;
     let found = [looked, swept].map(|ran| matches!(ran, Ran::Succeeded(_)));

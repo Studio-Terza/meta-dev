@@ -1,6 +1,6 @@
 use std::io::{self, Read};
 use std::iter;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -59,17 +59,14 @@ impl Running {
     }
 
     fn ended(mut self) -> io::Result<Ran> {
-        let Some(status) = self.waited()? else { return self.slain() };
+        let Running { child, deadline, .. } = &mut self;
+        let later = |now: &Wall| deadline.slice(*now, Elapsed::from(Running::POLL)).map(Elapsed::slept);
+        let waited = iter::successors(Some(Wall::now()), later).find_map(|_now| child.try_wait().transpose());
+        let Some(status) = waited.transpose()? else { return self.slain() };
         Running::joined(self.feeding)?;
         let printed = Running::joined(self.reading)?;
         let complained = Complained::from(Running::joined(self.complaining)?);
         Ok(if status.success() { Ran::Succeeded(printed) } else { Ran::Failed(printed, complained) })
-    }
-
-    fn waited(&mut self) -> io::Result<Option<ExitStatus>> {
-        let Running { child, deadline, .. } = self;
-        let later = |now: &Wall| deadline.slice(*now, Elapsed::from(Running::POLL)).map(Elapsed::slept);
-        iter::successors(Some(Wall::now()), later).find_map(|_now| child.try_wait().transpose()).transpose()
     }
 
     fn slain(mut self) -> io::Result<Ran> {
