@@ -17,7 +17,6 @@ console-ports = { path = "../console-ports" }
 dispatch-ports = { path = "../dispatch-ports" }
 file-ports = { path = "../file-ports" }
 json-ports = { path = "../json-ports" }
-pipeline = { path = "../pipeline" }
 store-ports = { path = "../store-ports" }
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }

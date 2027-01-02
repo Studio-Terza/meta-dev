@@ -29,17 +29,13 @@ VALUES
 struct Seventh;
 
 impl Batch for Resumed {
-    type Failure = StoreFailure;
-
-    fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
+    fn written(&self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.written([Seventh.prepared()?])
     }
 }
 
 impl Batch for HalfWritten {
-    type Failure = StoreFailure;
-
-    fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
+    fn written(&self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
         statements.written([Seventh.prepared()?, Seventh.prepared()?])
     }
 }
@@ -82,14 +78,17 @@ impl Place {
 fn a_store_for_another_schema_has_its_own_file_and_a_failing_batch_leaves_both_as_they_were() -> Result<ExitCode, Failed>
 {
     let place = Place::new()?;
-    assert_eq!(place.opened::<StreamSchema>().written(Resumed)?, Written::new(Count::of([Resumed])));
+    assert_eq!(place.opened::<StreamSchema>().written(&Resumed)?, Written::new(Count::of([Resumed])));
     let altered = place.opened::<Altered>();
-    let refused = altered.written(HalfWritten).map_err(|failure| failure.to_string());
+    let refused = altered.written(&HalfWritten).map_err(|failure| failure.to_string());
     let unique = "a store statement failed: UNIQUE constraint failed: cursors.session";
     assert_eq!(refused, Err(unique.to_owned()));
     assert_eq!(Place::position(altered)?, Place::at(0));
-    assert_eq!(place.opened::<Altered>().written(Resumed)?, Written::new(Count::of([Resumed])));
+    assert_eq!(place.opened::<Altered>().written(&Resumed)?, Written::new(Count::of([Resumed])));
     assert_eq!(Place::position(place.opened::<StreamSchema>())?, Place::at(7));
+    let moved = ReadTo::from("s".parse::<SessionId>()?).moved(Size::new(9)).ok_or("the cursor moved")?;
+    assert_eq!(place.opened::<StreamSchema>().written(&moved.prepared()?)?, Written::changed(1)?);
+    assert_eq!(Place::position(place.opened::<StreamSchema>())?, Place::at(9));
     Passed::equal(&Disk.entries(&place.store().renamed(Renaming::Extension("")))?.len(), &2)
 }
 

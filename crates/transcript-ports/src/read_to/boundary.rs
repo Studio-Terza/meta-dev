@@ -85,7 +85,7 @@ impl ReadTo {
 impl Query for SessionCursors {
     type Rows = Vec<ReadTo>;
 
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<ReadTo>, StoreFailure> {
+    fn rows(&self, statements: &mut impl Fetches) -> Result<Vec<ReadTo>, StoreFailure> {
         statements.rows(AllCursors.prepared()?)
     }
 }

@@ -43,8 +43,8 @@ impl Answers {
         test_failure::Cases::read("tests/answers.toml")
     }
 
-    fn written() -> Result<Commit, StoreFailure> {
-        Commit::of(Prepared::written(WRITES, vec![Bound::Text(String::from(TASK))]))
+    fn written() -> Commit<Prepared<store_ports::Written>> {
+        Commit::new(Prepared::written(WRITES, vec![Bound::Text(String::from(TASK))]))
     }
 
     fn heard<R: Request>(request: &R, answers: &[Answered]) -> Result<R::Answer, Shown> {
@@ -60,8 +60,8 @@ impl Answers {
 impl Query for Asking {
     type Rows = Vec<Vec<Value>>;
 
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        statements.fetched(Sql::new(READS), Vec::new())
+    fn rows(&self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        statements.fetched(Sql::new(READS), &[])
     }
 }
 
@@ -127,7 +127,7 @@ fn a_crew_asks_the_disk_and_the_store_what_a_state_asks_it() -> Result<ExitCode,
         ),
         Passed::equal(&Idle::new(absent).answer(&crew)?, &None),
         Passed::equal(&Fetch::new(Asking).answer(&crew).map_err(refused), &Err(UNOPENED.to_owned())),
-        Passed::equal(&Answers::written()?.answer(&crew).map_err(refused), &Err(UNOPENED.to_owned())),
+        Passed::equal(&Answers::written().answer(&crew).map_err(refused), &Err(UNOPENED.to_owned())),
     ])
 }
 
@@ -166,17 +166,16 @@ fn asking_for_many_things_at_once_answers_each_in_its_turn_or_says_the_first_ref
 }
 
 #[test]
-fn a_statement_is_captured_from_the_query_that_asks_it_and_replayed_into_its_rows() -> Result<ExitCode, Failed> {
+fn a_query_is_answered_with_its_rows_and_a_batch_with_how_many_it_changed() -> Result<ExitCode, Failed> {
     let answers = Answers::of()?;
-    let commit = Answers::written()?;
+    let commit = Answers::written();
     let rows = vec![vec![Value::Text(TASK.to_owned())]];
     let fetch = Fetch::new(Asking);
-    let fetched = format!("fetch Statement {{ sql: Sql({READS:?}), arguments: [] }}\n");
-    let committed = format!("commit Statement {{ sql: Sql({WRITES:?}), arguments: [Text({TASK:?})] }}\n");
+    let fetched = format!("fetch Sql({READS:?}) []\n");
+    let committed = format!("commit Sql({WRITES:?}) [Text({TASK:?})]\n");
     Passed::all([
         Passed::equal(&Answers::told(&fetch, &answers.rows)?, &Shown::said(fetched)),
         Passed::equal(&Answers::told(&commit, &answers.committed)?, &Shown::said(committed)),
-        Passed::equal(&Commit::of(commit.clone())?, &commit),
         Passed::equal(&Answers::heard(&fetch, &answers.rows), &Ok(rows)),
         Passed::equal(&Answers::heard(&commit, &answers.committed), &Ok(store_ports::Written::changed(2)?)),
     ])

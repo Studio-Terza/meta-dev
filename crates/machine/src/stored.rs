@@ -1,14 +1,13 @@
-use store_ports::{Argument, Fetches, Query, Sql, StoreFailure, Value};
+use store_ports::{Batch, Query, Written};
 
 use crate::asked::{Refusal, Request};
 use crate::state::Answerer;
-use crate::statement::Statement;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fetch<Q>(Q);
 
 #[derive(Debug)]
-struct Fetching<'answers, A>(&'answers A);
+pub struct Commit<B>(B);
 
 impl<Q> Fetch<Q> {
     #[must_use]
@@ -17,16 +16,25 @@ impl<Q> Fetch<Q> {
     }
 }
 
-impl<Q: Query + Clone> Request for Fetch<Q> {
-    type Answer = Q::Rows;
-
-    fn answer(&self, answers: &impl Answerer) -> Result<Q::Rows, Refusal> {
-        Ok(self.0.clone().rows(&mut Fetching(answers))?)
+impl<B> Commit<B> {
+    #[must_use]
+    pub fn new(batch: B) -> Commit<B> {
+        Commit(batch)
     }
 }
 
-impl<A: Answerer> Fetches for Fetching<'_, A> {
-    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.0.fetched(&Statement::new(sql, arguments))
+impl<Q: Query> Request for Fetch<Q> {
+    type Answer = Q::Rows;
+
+    fn answer(&self, answers: &impl Answerer) -> Result<Q::Rows, Refusal> {
+        answers.fetched(&self.0)
+    }
+}
+
+impl<B: Batch> Request for Commit<B> {
+    type Answer = Written;
+
+    fn answer(&self, answers: &impl Answerer) -> Result<Written, Refusal> {
+        answers.committed(&self.0)
     }
 }

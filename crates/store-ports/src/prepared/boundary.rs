@@ -6,17 +6,15 @@ use newtype_derive::{Display, Newtype};
 use crate::{Argument, ColumnFailure, Columns, StorageClass, StoreFailure, Value, Written};
 
 pub trait Batch {
-    type Failure: From<StoreFailure>;
-
-    fn written(self, statements: &mut impl Execute) -> Result<Written, Self::Failure>;
+    fn written(&self, statements: &mut impl Execute) -> Result<Written, StoreFailure>;
 }
 
 pub trait Fetches: Debug {
-    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure>;
+    fn fetched(&mut self, sql: Sql, arguments: &[Argument]) -> Result<Vec<Vec<Value>>, StoreFailure>;
 
     fn rows<Row: Columns>(&mut self, query: Prepared<Row>) -> Result<Vec<Row>, StoreFailure> {
         let decode = query.decode;
-        self.fetched(query.sql, query.arguments)?
+        self.fetched(query.sql, &query.arguments)?
             .into_iter()
             .map(|values| decode(&mut Values::from(values)).map_err(StoreFailure::from))
             .collect()
@@ -24,9 +22,9 @@ pub trait Fetches: Debug {
 }
 
 pub trait Execute: Debug {
-    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure>;
+    fn executed(&mut self, sql: Sql, arguments: &[Argument]) -> Result<Written, StoreFailure>;
 
-    fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<Written, B::Failure>
+    fn written<B: Batch>(&mut self, batches: impl IntoIterator<Item = B>) -> Result<Written, StoreFailure>
     where
         Self: Sized,
     {
@@ -66,10 +64,8 @@ impl<Row: Columns> Prepared<Row> {
 }
 
 impl Batch for Prepared<Written> {
-    type Failure = StoreFailure;
-
-    fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.executed(self.sql, self.arguments)
+    fn written(&self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
+        statements.executed(self.sql, &self.arguments)
     }
 }
 
