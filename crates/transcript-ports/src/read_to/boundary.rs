@@ -1,6 +1,6 @@
 use file_ports::{Bytes, Size};
 use json_derive::Ours;
-use machine::{FileOf, ReadFrom};
+use machine::{FileOf, ReadFrom, Refusal};
 use store_derive::{Columns, Statement};
 use store_ports::{Fetches, Query, Statement, StoreFailure};
 
@@ -71,9 +71,9 @@ impl ReadTo {
         file.after(self.read_to)
     }
 
-    #[must_use]
-    pub fn complete(&self, bytes: &Bytes) -> Read {
-        Read::complete(bytes, self.read_to)
+    pub fn complete(&self, bytes: &Bytes) -> Result<Read, Refusal> {
+        let named = |unread| Refusal::said(format_args!("the transcript of session {}: {unread}", self.session));
+        Read::complete(bytes, self.read_to).map_err(named)
     }
 
     #[must_use]
@@ -86,6 +86,6 @@ impl Query for SessionCursors {
     type Rows = Vec<ReadTo>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<ReadTo>, StoreFailure> {
-        statements.rows(AllCursors.prepared())
+        statements.rows(AllCursors.prepared()?)
     }
 }

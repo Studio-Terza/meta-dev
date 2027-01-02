@@ -10,7 +10,6 @@ use super::Ground;
 use crate::cli::failure::Failure;
 use file_ports::Location;
 use hook::Hooked;
-pub use hook::Identified;
 use remember::Recall;
 
 use claude_ports::Opened;
@@ -86,7 +85,7 @@ impl Command {
             Command::Recall(recall) => Ok(recall.answered(ground.places(), ground.record(), answers)?),
             Command::Hook(hook) => hook.answered(heard, ground, answers),
             Command::Session(spawning) => spawning.take(ground).driven(answers),
-            Command::Worktrees(checkout) => Ok(Shown::said(ground.clearing(checkout).driven(answers))),
+            Command::Worktrees(checkout) => Ok(Shown::said(ground.clearing(checkout).driven(answers)?)),
         }
     }
 }

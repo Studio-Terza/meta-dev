@@ -23,6 +23,7 @@ json-derive = { path = "../json-derive" }
 json-ports = { path = "../json-ports" }
 newtype = { path = "../newtype" }
 serde.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

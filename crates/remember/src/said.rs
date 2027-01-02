@@ -98,7 +98,7 @@ impl Query for OwnerHistory {
     type Rows = Vec<Said>;
 
     fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Said>, StoreFailure> {
-        let rows: Vec<SaidRow> = statements.rows(AllSaid.prepared())?;
+        let rows: Vec<SaidRow> = statements.rows(AllSaid.prepared()?)?;
         let ordered: BTreeMap<(Instant, Uuid), SaidRow> =
             rows.into_iter().map(|row| ((row.at.clone(), row.uuid.clone()), row)).collect();
         Ok(Walk::stepped(Exchanges::default(), ordered.into_values()).owned)

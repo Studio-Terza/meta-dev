@@ -4,19 +4,17 @@ use console_ports::Shown;
 use design_ports::{Agent, AgentLoad, AgentUnload, Unlisted};
 use dispatch_ports::Ran;
 use file_ports::{Location, Text};
-use id_ports::UserId;
-use invariants::Ignoring;
+use id_ports::{Uid, UserId};
 use json_derive::Ours;
 use json_ports::{Fields, Json};
-use machine::{Make, Read, Refusal, State, Write, Written};
-use machine_derive::{Asking, Next};
+use machine::{Ended, Make, Read, State, Write};
+use machine_derive::Asking;
 use newtype::Enumerated;
 use timer_ports::{Seconds, Timeout};
 
 use super::super::Ground;
 use crate::cli::failure::Failure;
-use crate::cli::request::ignored::Ignored;
-use crate::cli::request::{Local, Locals};
+use crate::cli::request::{Origin, Origins};
 use crate::hook_event::HookEvent;
 
 #[derive(Debug, serde::Serialize, Ours)]
@@ -54,25 +52,6 @@ enum Handling {
     Command,
 }
 
-#[derive(Next, Debug)]
-pub enum Identified<'ground> {
-    Identifying(Identifying<'ground>),
-    Reading(Reading<'ground>),
-    Ended(Result<Shown, Failure>),
-}
-
-#[derive(Next, Debug)]
-pub enum Rendered {
-    Saving(Saving),
-    Ended(Result<Shown, Failure>),
-}
-
-#[derive(Next, Debug)]
-pub enum Saved {
-    Loading(Loading),
-    Ended(Result<Shown, Failure>),
-}
-
 #[derive(Asking, Debug)]
 pub struct Loading {
     #[asks]
@@ -86,8 +65,6 @@ pub struct Loading {
 #[derive(Asking, Debug)]
 pub struct Saving {
     #[asks]
-    folder: Make,
-    #[asks]
     settings: Write,
     #[asks]
     agents: Make,
@@ -99,40 +76,26 @@ pub struct Saving {
 #[derive(Asking, Debug)]
 pub struct Reading<'ground> {
     #[asks]
-    local: Locals,
+    origin: Origins,
     #[asks]
-    read: Read,
+    settings: Read,
     ground: &'ground Ground,
     harness: Location,
 }
 
 #[derive(Asking, Debug)]
-pub struct Identifying<'ground> {
+pub struct Installing<'ground> {
     #[asks]
-    user: UserId,
+    user: Option<UserId>,
+    harness: Option<Location>,
     ground: &'ground Ground,
 }
 
-impl<'ground> Identified<'ground> {
-    pub fn within(ground: &'ground Ground, named: Option<Location>) -> Identified<'ground> {
-        match named {
-            Some(harness) => Identified::Reading(Reading::new(ground, harness)),
-            None => Identified::Identifying(Identifying { user: ground.user(), ground }),
-        }
-    }
-}
-
-impl<'ground> Reading<'ground> {
-    fn new(ground: &'ground Ground, harness: Location) -> Reading<'ground> {
-        Reading { local: ground.locals(), read: ground.settings(), ground, harness }
-    }
-
-    fn configured(read: Result<Text, Refusal>) -> Result<Fields, Failure> {
-        match read {
-            Ok(text) => text.decoded::<Json, Fields>().map_err(Failure::Unsettled),
-            Err(Refusal::Missing) => Ok(Fields::default()),
-            Err(refused) => Err(Failure::Unsaved(refused)),
-        }
+impl<'ground> Installing<'ground> {
+    pub fn new(ground: &'ground Ground) -> Installing<'ground> {
+        let harness = ground.harness();
+        let user = if harness.is_none() { Some(ground.user()) } else { None };
+        Installing { user, harness, ground }
     }
 }
 
@@ -171,35 +134,31 @@ impl Matcher {
 }
 
 impl State for Saving {
-    type Next = Saved;
+    type Failure = Failure;
+    type Next = Loading;
 
-    fn next(self, SavingAsks { folder: made, settings: wrote, agents: folded, jobs: listed }: Self::Answer) -> Saved {
-        let answered = [made, wrote, folded].into_iter().chain(listed);
-        match answered.collect::<Result<Vec<Written>, Refusal>>() {
-            Ok(_written) => Saved::Loading(self.loading),
-            Err(refused) => Saved::Ended(Err(Failure::Unsaved(refused))),
-        }
+    fn next(self, _written: Self::Answer) -> Result<Loading, Failure> {
+        Ok(self.loading)
     }
 }
 
 impl State for Loading {
-    type Next = Result<Shown, Failure>;
+    type Failure = Failure;
+    type Next = Ended<Shown>;
 
-    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Result<Shown, Failure> {
-        let loaded = started.iter().all(|ran| matches!(ran, Some(Ran::Succeeded(_))));
-        loaded.then(Shown::default).ok_or(Failure::Unlaunched)
+    fn next(self, LoadingAsks { started, .. }: Self::Answer) -> Result<Ended<Shown>, Failure> {
+        let loaded = started.iter().all(|ran| matches!(ran, Ran::Succeeded(_)));
+        loaded.then(|| Ended(Shown::default())).ok_or(Failure::Unlaunched)
     }
 }
 
 impl Saving {
-    fn rendered(ground: &Ground, harness: Location, local: &Local, fields: Fields) -> Result<Saving, Failure> {
+    fn rendered(ground: &Ground, harness: Location, origin: &Origin, fields: Fields) -> Result<Saving, Failure> {
         let listed = Settings::listed(HookEvent::VARIANTS, &harness, fields.without(Settings::HOOKS));
         let written = Json::Pretty.written(&listed).map_err(Failure::Render)?;
-        let origin = local.origin().ok_or(Failure::Uncheckedout)?;
-        let agents = ground.agents(&origin, harness)?;
+        let agents = ground.agents(origin, harness)?;
         let jobs = agents.iter().map(Agent::written).collect::<Result<Vec<Write>, Unlisted>>();
         Ok(Saving {
-            folder: ground.configuring(),
             settings: ground.settled(Text::new(format!("{written}\n"))),
             agents: ground.launching(),
             jobs: jobs.map_err(Failure::Unlisted)?,
@@ -213,29 +172,25 @@ impl Saving {
 }
 
 impl State for Reading<'_> {
-    type Next = Rendered;
+    type Failure = Failure;
+    type Next = Saving;
 
-    fn next(self, ReadingAsks { local, read }: Self::Answer) -> Rendered {
-        let Reading { ground, harness, .. } = self;
-        match Reading::configured(read).and_then(|fields| Saving::rendered(ground, harness, &local, fields)) {
-            Ok(saving) => Rendered::Saving(saving),
-            Err(failure) => Rendered::Ended(Err(failure)),
-        }
+    fn next(self, ReadingAsks { origin, settings }: Self::Answer) -> Result<Saving, Failure> {
+        let fields = settings.decoded::<Json, Fields>().map_err(Failure::Unsettled)?;
+        Saving::rendered(self.ground, self.harness, &origin, fields)
     }
 }
 
-impl<'ground> State for Identifying<'ground> {
-    type Next = Identified<'ground>;
+impl<'ground> State for Installing<'ground> {
+    type Failure = Failure;
+    type Next = Reading<'ground>;
 
-    fn next(self, answered: Self::Answer) -> Identified<'ground> {
-        let Identifying { ground, .. } = self;
-        let user = answered.ignoring(Ignored::Unidentified).and_then(|printed| printed.into_iter().next());
-        let harness = user
-            .ok_or(Failure::Unidentified)
-            .map(|named| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS)));
-        match harness {
-            Ok(path) => Identified::Reading(Reading::new(ground, path)),
-            Err(failure) => Identified::Ended(Err(failure)),
-        }
+    fn next(self, user: Self::Answer) -> Result<Reading<'ground>, Failure> {
+        let Installing { harness, ground, .. } = self;
+        let temporary =
+            |named: Uid| Location::from(Settings::TEMPORARY).join(format!("{}{named}", Settings::HARNESS));
+        let harness = harness.or_else(|| user.into_iter().flatten().next().map(temporary));
+        let harness = harness.ok_or(Failure::Unidentified)?;
+        Ok(Reading { origin: ground.origins(), settings: ground.settings(), ground, harness })
     }
 }

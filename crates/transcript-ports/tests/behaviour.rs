@@ -96,10 +96,12 @@ fn the_cursors_the_store_holds_say_where_each_session_was_read_to() -> Result<Ex
 #[test]
 fn a_read_is_stored_as_its_messages_and_where_it_ended() -> Result<ExitCode, Failed> {
     let start = ReadTo::from("s9".parse::<SessionId>()?);
-    let read = start.complete(&Bytes::from(FIXTURE));
+    let Ok(lines) = Text::lined(FIXTURE);
+    let readable: String = lines.iter().take(6).map(|line| format!("{line}\n")).collect();
+    let read = start.complete(&Bytes::from(&readable))?;
     let to = read.reached(&start).ok_or("the read moved the cursor on")?;
-    let stored = format!("{:?}", Commit::of(SessionRecords::new(read, to)));
-    let ended = format!(r#"[Text("s9"), Integer({})]"#, FIXTURE.len());
+    let stored = format!("{:?}", Commit::of(SessionRecords::new(read, to))?);
+    let ended = format!(r#"[Text("s9"), Integer({})]"#, readable.len());
     let named = ["INTO messages", r#"Text("typed words")"#, &ended].map(|part| stored.contains(part));
     Passed::equal(&named, &[true; 3])
 }
@@ -121,7 +123,7 @@ fn a_stop_is_what_the_lead_last_said_before_the_hook_fed_it_back() -> Result<Exi
     let unsaid = fed(1, "before anything was said");
     let first = [lead(2, "first"), fed(3, "o1 said so"), fed(4, "blocked")].concat();
     let text = [unsaid, first, lead(5, "second"), fed(6, "o2 said so")].concat();
-    let stops = Read::complete(&Bytes::from(&text), Size::new(0)).stops();
+    let stops = Read::complete(&Bytes::from(&text), Size::new(0))?.stops();
     let blocked = stops.iter().cloned().filter_map(|stop| stop.fed_with("blocked")).count();
     let owner = "o1".parse::<Uuid>()?;
     let naming: Vec<bool> = stops.iter().map(|stop| stop.naming(&owner).is_some()).collect();

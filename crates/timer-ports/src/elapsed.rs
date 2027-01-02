@@ -1,7 +1,4 @@
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
-
-use chrono::{OutOfRangeError, TimeDelta};
 
 use crate::Timeout;
 
@@ -24,8 +21,10 @@ impl From<Timeout> for Seconds {
 }
 
 impl Elapsed {
-    pub fn awaited<Sent>(self, sending: &Receiver<Sent>) -> Result<Sent, RecvTimeoutError> {
-        sending.recv_timeout(self.0)
+    const SECOND: u64 = 1_000_000_000;
+
+    pub(crate) fn nanoseconds(self) -> u64 {
+        self.0.as_secs().saturating_mul(Elapsed::SECOND).saturating_add(u64::from(self.0.subsec_nanos()))
     }
 }
 
@@ -35,10 +34,8 @@ impl From<Duration> for Elapsed {
     }
 }
 
-impl TryFrom<Elapsed> for TimeDelta {
-    type Error = OutOfRangeError;
-
-    fn try_from(span: Elapsed) -> Result<TimeDelta, OutOfRangeError> {
-        TimeDelta::from_std(span.0)
+impl From<Elapsed> for Duration {
+    fn from(span: Elapsed) -> Duration {
+        span.0
     }
 }

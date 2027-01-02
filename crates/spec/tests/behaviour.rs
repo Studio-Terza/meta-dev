@@ -5,7 +5,7 @@ use file_ports::Location;
 use json_ports::Json;
 use recordings::{Answered, Recordings};
 use spec::Edit;
-use test_failure::Failed;
+use test_failure::{Cases, Failed};
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Stories {
@@ -23,12 +23,15 @@ impl Story {
     fn shown(self) -> Result<Shown, Failed> {
         let recordings = Recordings::new(self.heard);
         let [home, local] = ["/h", "/h/w/.meta/local.toml"].map(Location::from);
-        let ruled = match self.edit.answered(home, local, &recordings) {
-            Err(misread) => format!("refused {}", Json::Compact.written(&misread)?),
-            Ok(Some(typed)) => format!("accepted as {typed:?}"),
-            Ok(None) => String::from("accepted"),
-        };
-        Ok(Shown::said(format_args!("## {}\n{}{ruled}\n\n", self.name, recordings.told())))
+        let answered = self.edit.answered(home, local, &recordings).map_err(|refused| refused.to_string());
+        let ruled = answered.and_then(|misread| match misread {
+            Some(misread) => {
+                let written = Json::Compact.written(&misread).map_err(|unwritten| unwritten.to_string());
+                written.map(|misread| format!("refused {misread}\n"))
+            }
+            None => Ok(String::from("accepted\n")),
+        });
+        Ok(Shown::said(format_args!("## {}\n{}{}\n", self.name, recordings.told(), Cases::ended(ruled)?)))
     }
 }
 

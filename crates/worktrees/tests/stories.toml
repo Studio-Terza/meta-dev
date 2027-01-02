@@ -52,7 +52,7 @@ heard = [
 ]
 
 [[story]]
-name = "a listing that does not read keeps every worktree"
+name = "a listing that does not read is the run's error"
 heard = [
   { Succeeded = '' },
   { Succeeded = 'not a listing' },

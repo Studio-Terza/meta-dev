@@ -1,5 +1,4 @@
 use std::fmt;
-use std::str::FromStr;
 
 use file_ports::Location;
 use grammar::Listing;
@@ -50,7 +49,7 @@ pub struct WorktreeList {
     program = "find",
     words(path.display(), log.display(), "-mmin", "-1440", "-print", "-quit"),
     timeout = Git::QUICK,
-    answer = heard(Quiet),
+    answer = ran,
 )]
 pub struct QuietDay {
     path: Location,
@@ -76,13 +75,6 @@ pub struct BranchDelete {
     branch: Branch,
     directory: Location,
 }
-
-#[derive(Foreign, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Quiet;
-
-#[derive(Debug, thiserror::Error)]
-#[error("a file or the branch changed within the day")]
-pub struct Moving;
 
 impl Fetch {
     #[must_use]
@@ -142,13 +134,5 @@ impl Listing for Worktree {
 
     fn listed(printed: &str) -> Result<Vec<Worktree>, JsonFailure> {
         Json::every(printed).collect()
-    }
-}
-
-impl FromStr for Quiet {
-    type Err = Moving;
-
-    fn from_str(printed: &str) -> Result<Quiet, Moving> {
-        printed.is_empty().then_some(Quiet).ok_or(Moving)
     }
 }

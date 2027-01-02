@@ -1,11 +1,8 @@
 use std::fmt::Display;
-use std::io::Write;
+use std::io::{self, Write};
 use std::process::ExitCode;
 
-use invariants::Ignoring;
 use newtype_derive::{Deserialize, Serialize};
-
-use super::ignored::Ignored;
 
 #[derive(Serialize, Deserialize, newtype_derive::Display, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Shown(String);
@@ -30,11 +27,6 @@ impl Answer {
     }
 
     #[must_use]
-    pub fn reported<Failure: Display>(result: Result<Shown, Failure>) -> Answer {
-        Answer::answered(result.map(|shown| Answer::new(Code::Passed).showing(shown)))
-    }
-
-    #[must_use]
     pub fn answered<Failure: Display>(result: Result<Answer, Failure>) -> Answer {
         match result {
             Ok(answer) => answer,
@@ -52,12 +44,19 @@ impl Answer {
         Answer { shown: Shown::default(), complaint: complaint.to_string(), code: Code::Failed }
     }
 
-    pub fn written(&self, out: &mut impl Write, err: &mut impl Write) -> ExitCode {
-        let written = out.write_all(self.shown.0.as_bytes()).and_then(|()| err.write_all(self.complaint.as_bytes()));
-        match (written.ignoring(Ignored::Unwritable), self.code) {
-            (Some(()), Code::Passed) => ExitCode::SUCCESS,
-            (Some(()), Code::Failed) | (None, _) => ExitCode::FAILURE,
-        }
+    pub fn written(&self, out: &mut impl Write, err: &mut impl Write) -> io::Result<ExitCode> {
+        out.write_all(self.shown.0.as_bytes())?;
+        err.write_all(self.complaint.as_bytes())?;
+        Ok(match self.code {
+            Code::Passed => ExitCode::SUCCESS,
+            Code::Failed => ExitCode::FAILURE,
+        })
+    }
+}
+
+impl From<Shown> for Answer {
+    fn from(shown: Shown) -> Answer {
+        Answer { shown, ..Answer::new(Code::Passed) }
     }
 }
 

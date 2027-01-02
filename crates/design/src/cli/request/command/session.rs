@@ -2,7 +2,7 @@ use claude_ports::{Opened, Session};
 use console_ports::Shown;
 use dispatch_ports::Ran;
 use file_ports::Location;
-use machine::{Edge, State};
+use machine::{Edge, Ended, State};
 use machine_derive::Asking;
 use timer_ports::Timeout;
 use transcript_ports::Body;
@@ -42,13 +42,14 @@ impl Edge<&Ground> for Spawning {
 }
 
 impl State for Sitting {
-    type Next = Result<Shown, Failure>;
+    type Failure = Failure;
+    type Next = Ended<Shown>;
 
-    fn next(self, ran: Self::Answer) -> Result<Shown, Failure> {
+    fn next(self, ran: Ran) -> Result<Ended<Shown>, Failure> {
         match ran {
-            Some(Ran::Succeeded(_printed)) => Ok(Shown::default()),
-            Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),
-            Some(Ran::Failed(..)) | None => Err(Failure::Unspawned),
+            Ran::Succeeded(_printed) => Ok(Ended(Shown::default())),
+            Ran::Overdue => Err(Failure::Capped(self.cap)),
+            Ran::Failed(..) => Err(Failure::Unspawned),
         }
     }
 }

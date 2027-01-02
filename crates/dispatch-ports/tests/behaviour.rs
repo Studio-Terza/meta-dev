@@ -70,12 +70,16 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let cases: Fixture = test_failure::Cases::read("tests/calls.toml")?;
     let calls: Vec<Call> = cases.call.iter().map(Spoken::call).collect();
     let alone = SystemShell::ran(calls.first().ok_or("no calls")?)?;
-    let fanned = SystemShell::every(&calls);
+    let (_absent, held) = calls.split_last().ok_or("no calls")?;
+    let fanned = SystemShell::every(held)?;
     let ran = fanned.iter().zip(&cases.call).map(|(answered, spoken)| {
-        let told = answered.as_ref().map_err(ToString::to_string);
-        format!("{:?} {:?} -> {told:?}\n", spoken.arguments, spoken.fed)
+        let finished = answered.clone().finished().map_err(|unanswered| unanswered.to_string());
+        let succeeded = answered.clone().succeeded().map_err(|unanswered| unanswered.to_string());
+        format!("{:?} {:?} -> {answered:?} {finished:?} {succeeded:?}\n", spoken.arguments, spoken.fed)
     });
-    test_failure::Golden::read("tests/ran.txt")?.checked(format!("{}alone {alone:?}\n", ran.collect::<String>()))
+    let refused = SystemShell::every(&calls).map_err(|failure| failure.to_string());
+    let told = format!("{}alone {alone:?}\nwith one absent {refused:?}\n", ran.collect::<String>());
+    test_failure::Golden::read("tests/ran.txt")?.checked(told)
 }
 
 #[test]

@@ -87,17 +87,15 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list /h/.claude/projects/-h-work
 idle /h/tmp/-h-work/s/tasks/b1.output
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true,"background_tasks":[],"session_crons":[]}
-cannot reach the transcripts, the design store or the files beside them: database is locked
+cannot reach the transcripts, the design store or the files beside them: a store statement failed: database is locked
 ExitCode(unix_exit_status(1))
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
-list /h/.claude/projects/-h-work
 
 ## the hook install writes only the hooks of the workspace settings and a launch agent for each job, loads each after unloading any earlier one, and unloads the retired reconcile job last, where none loaded is no failure
 $ hook --install < 
 ExitCode(unix_exit_status(0))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
-make /h/work/.claude
 write /h/work/.claude/settings.local.json:
 {
   "hooks": {
@@ -237,7 +235,6 @@ launchctl did not load every launch agent
 ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
-make /h/work/.claude
 write /h/work/.claude/settings.local.json:
 {
   "hooks": {
@@ -371,11 +368,10 @@ run 1 at once
 run 1 at once
 +30 launchctl unload -w /h/Library/LaunchAgents/design.reconcile.plist in /h/Library/LaunchAgents
 $ hook --install < 
-cannot read or write the workspace settings: Permission denied (os error 13)
+Permission denied (os error 13)
 ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
-make /h/work/.claude
 write /h/work/.claude/settings.local.json:
 {
   "hooks": {
@@ -495,17 +491,30 @@ write /h/Library/LaunchAgents/design.silent.plist:
 </dict>
 </plist>
 $ hook --install < 
-the workspace local.toml names no checkout and repository for the launch agents
-ExitCode(unix_exit_status(1))
-read /h/work/.meta/local.toml
-read /h/work/.claude/settings.local.json
+/h/work/.meta/local.toml: TOML parse error at line 1, column 1
+  |
+1 | checkout = "work/main"
+  | ^
+missing field `repository`
 
-## workspace settings that do not parse are left as they are and the hook install fails
+ExitCode(unix_exit_status(1))
+read /h/work/.meta/local.toml
+
+## workspace settings or a local.toml that are missing or do not parse are left as they are and the hook install fails
 $ hook --install < 
-the workspace settings do not read as JSON, so they are left as they are: expected ident at line 1 column 2
+.claude/settings.local.json does not read as JSON, so it is left as it is: expected ident at line 1 column 2
 ExitCode(unix_exit_status(1))
 read /h/work/.meta/local.toml
 read /h/work/.claude/settings.local.json
+$ hook --install < 
+read /h/work/.claude/settings.local.json: it does not exist
+ExitCode(unix_exit_status(1))
+read /h/work/.meta/local.toml
+read /h/work/.claude/settings.local.json
+$ hook --install < 
+read /h/work/.meta/local.toml: it does not exist
+ExitCode(unix_exit_status(1))
+read /h/work/.meta/local.toml
 
 ## a command before it runs is refused or allowed by its text alone, and one that is not typed is an input that cannot be read
 $ hook pre-tool-use < {"cwd":"work/agent","hook_event_name":"PreToolUse","session_id":"s","tool_input":{"command":"rm $x"},"tool_name":"Bash"}
@@ -526,20 +535,17 @@ read /h/placed/specs/unify.toml
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}
 ExitCode(unix_exit_status(0))
 read /h/work/.meta/local.toml
-read /h/work/agent/src/lib.rs
 $ hook post-tool-use < {"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{},"tool_name":"Edit","tool_response":{}}
 cannot read the hook input: missing field `file_path` at line 1 column 84
 ExitCode(unix_exit_status(1))
 
 ## recall searches the log, the owner history and the tree, and --check reads the record beside the source
 $ recall < 
-cannot reach the transcripts, the design store or the files beside them: it does not exist
+cannot reach the transcripts, the design store or the files beside them: read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl: it does not exist
 ExitCode(unix_exit_status(1))
 read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
-read /h/work/.meta/rulings.json
 $ recall --check < 
-cannot read the recall record crates/remember/recall.toml: it does not exist
+cannot reach the transcripts, the design store or the files beside them: read /h/work/crates/remember/recall.toml: it does not exist
 ExitCode(unix_exit_status(1))
 read /h/work/crates/remember/recall.toml
 $ recall --check < 

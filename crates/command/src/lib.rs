@@ -1,6 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
-mod commands;
 mod refusal;
 mod ruled;
 mod spelled;

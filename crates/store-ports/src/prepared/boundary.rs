@@ -16,7 +16,7 @@ pub trait Fetches: Debug {
 
     fn rows<Row: Columns>(&mut self, query: Prepared<Row>) -> Result<Vec<Row>, StoreFailure> {
         let decode = query.decode;
-        self.fetched(query.sql, query.arguments?)?
+        self.fetched(query.sql, query.arguments)?
             .into_iter()
             .map(|values| decode(&mut Values::from(values)).map_err(StoreFailure::from))
             .collect()
@@ -40,7 +40,7 @@ pub struct Sql(&'static str);
 #[derive(Debug)]
 pub struct Prepared<Row> {
     sql: Sql,
-    arguments: Result<Vec<Argument>, ColumnFailure>,
+    arguments: Vec<Argument>,
     decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
 }
 
@@ -49,15 +49,8 @@ pub struct Values(vec::IntoIter<Value>);
 
 impl Prepared<Written> {
     #[must_use]
-    pub fn written(
-        sql: &'static str,
-        arguments: impl IntoIterator<Item = Result<Argument, ColumnFailure>>,
-    ) -> Prepared<Written> {
-        Prepared {
-            sql: Sql(sql),
-            arguments: arguments.into_iter().collect(),
-            decode: |_values| Err(ColumnFailure::Absent),
-        }
+    pub fn written(sql: &'static str, arguments: Vec<Argument>) -> Prepared<Written> {
+        Prepared { sql: Sql(sql), arguments, decode: |_values| Err(ColumnFailure::Absent) }
     }
 }
 
@@ -65,10 +58,10 @@ impl<Row: Columns> Prepared<Row> {
     #[must_use]
     pub fn read(
         sql: &'static str,
-        arguments: impl IntoIterator<Item = Result<Argument, ColumnFailure>>,
+        arguments: Vec<Argument>,
         decode: fn(&mut Values) -> Result<Row, ColumnFailure>,
     ) -> Prepared<Row> {
-        Prepared { sql: Sql(sql), arguments: arguments.into_iter().collect(), decode }
+        Prepared { sql: Sql(sql), arguments, decode }
     }
 }
 
@@ -76,7 +69,7 @@ impl Batch for Prepared<Written> {
     type Failure = StoreFailure;
 
     fn written(self, statements: &mut impl Execute) -> Result<Written, StoreFailure> {
-        statements.executed(self.sql, self.arguments?)
+        statements.executed(self.sql, self.arguments)
     }
 }
 

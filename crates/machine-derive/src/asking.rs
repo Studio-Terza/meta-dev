@@ -60,7 +60,9 @@ impl ToTokens for Asking {
                     },
                     name.to_token_stream(),
                     quote! {
-                        #name { #(#fields: ::machine::Request::answer(&self.#fields, answers)),* }
+                        ::core::result::Result::Ok(#name {
+                            #(#fields: ::machine::Request::answer(&self.#fields, answers)?),*
+                        })
                     },
                 )
             }
@@ -72,7 +74,10 @@ impl ToTokens for Asking {
             impl #implemented ::machine::Request for #ident #arguments #bounds {
                 type Answer = #answer;
 
-                fn answer(&self, answers: &impl ::machine::Answerer) -> Self::Answer {
+                fn answer(
+                    &self,
+                    answers: &impl ::machine::Answerer,
+                ) -> ::core::result::Result<Self::Answer, ::machine::Refusal> {
                     #answered
                 }
             }

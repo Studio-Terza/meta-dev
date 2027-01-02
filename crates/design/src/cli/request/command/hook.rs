@@ -10,9 +10,8 @@ use spec::Edit;
 
 use super::Ground;
 use crate::cli::failure::Failure;
-use crate::cli::request::Encoded;
 use crate::hook_event::HookEvent;
-pub use boundary::Identified;
+use boundary::Installing;
 use reply::Reply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,7 +24,7 @@ impl Hooked {
     pub fn answered(self, heard: Option<&Heard>, ground: &Ground, answers: &impl Answerer) -> Result<Shown, Failure> {
         let input = heard.ok_or(Failure::Usage);
         match self {
-            Hooked::Install => ground.installing().driven(answers),
+            Hooked::Install => Installing::new(ground).driven(answers),
             Hooked::On(HookEvent::Stop) => {
                 let stopping = input?.decoded::<Json, Stopping>().map_err(Failure::Unheard)?;
                 Reply::blocking(stopping.answered(ground.places(), answers)?)
@@ -36,10 +35,8 @@ impl Hooked {
             }
             Hooked::On(HookEvent::PostToolUse) => {
                 let edit = input?.decoded::<Json, Edit>().map_err(Failure::Unheard)?;
-                Reply::blocking(match ground.reread(edit, answers) {
-                    Ok(_typed) => None,
-                    Err(misread) => Some(Encoded::lines([&misread])),
-                })
+                let misread = ground.reread(edit, answers)?.map(|misread| Json::Compact.written(&misread));
+                Reply::blocking(misread.transpose().map_err(Failure::Render)?.map(Shown::said))
             }
         }
     }

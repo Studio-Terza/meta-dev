@@ -15,7 +15,7 @@ pub trait Files {
 
     fn entries(&self, directory: &Location) -> Result<Vec<Location>, FileFailure>;
 
-    fn kind(&self, path: &Location) -> Kind;
+    fn kind(&self, path: &Location) -> Result<Kind, FileFailure>;
 
-    fn touched(&self, path: &Location) -> Result<SystemTime, FileFailure>;
+    fn touched(&self, path: &Location) -> Result<Option<SystemTime>, FileFailure>;
 }

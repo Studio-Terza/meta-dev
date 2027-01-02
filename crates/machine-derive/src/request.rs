@@ -127,40 +127,15 @@ impl ToTokens for Request {
         let Settings { program, words, fed, inherited, timeout, answer, failed } = settings;
         let feeding = fed.iter();
         let printing = inherited.map(|_| quote!(.printing(::dispatch_ports::Output::Inherited)));
-        let failing = failed.map(|_| quote!(| ::dispatch_ports::Ran::Failed(printed, _)));
-        let printed = quote! {
-            match ran {
-                ::core::result::Result::Ok(::dispatch_ports::Ran::Succeeded(printed) #failing) => ::core::result::Result::Ok(printed),
-                _ => ::core::result::Result::Err(::dispatch_ports::Unanswered::Unrun),
-            }?
-        };
+        let printed = failed.map_or_else(|| quote!(ran.succeeded()?), |_| quote!(ran.finished()?));
         let (answered, read) = match answer {
-            Answer::Ran => (
-                quote!(::core::option::Option<::dispatch_ports::Ran>),
-                quote! {
-                    match ran {
-                        ::core::result::Result::Ok(ran) => ::core::option::Option::Some(ran),
-                        ::core::result::Result::Err(_) => ::core::option::Option::None,
-                    }
-                },
-            ),
-            Answer::Heard(held) => (
-                quote! {
-                    ::core::result::Result<
-                        #held,
-                        ::dispatch_ports::Unanswered<<#held as ::core::str::FromStr>::Err>,
-                    >
-                },
-                quote!(#printed.parsed::<#held>().map_err(::dispatch_ports::Unanswered::Unheard)),
-            ),
+            Answer::Ran => (quote!(::dispatch_ports::Ran), quote!(::core::result::Result::Ok(ran))),
+            Answer::Heard(held) => {
+                (held.to_token_stream(), quote!(#printed.parsed::<#held>().map_err(::machine::Refusal::said)))
+            }
             Answer::Listed(held) => (
-                quote! {
-                    ::core::result::Result<
-                        ::std::vec::Vec<<#held as ::json_ports::Listing>::Item>,
-                        ::dispatch_ports::Unanswered<<#held as ::json_ports::Listing>::Unread>,
-                    >
-                },
-                quote!(#printed.listed::<#held>().map_err(::dispatch_ports::Unanswered::Unheard)),
+                quote!(::std::vec::Vec<<#held as ::json_ports::Listing>::Item>),
+                quote!(#printed.listed::<#held>().map_err(::machine::Refusal::said)),
             ),
         };
         let (implemented, arguments, bounds) = generics.split_for_impl();
@@ -178,7 +153,7 @@ impl ToTokens for Request {
                         #printing
                 }
 
-                fn read(ran: ::core::result::Result<::dispatch_ports::Ran, ::machine::Refusal>) -> Self::Answer {
+                fn read(ran: ::dispatch_ports::Ran) -> ::core::result::Result<Self::Answer, ::machine::Refusal> {
                     #read
                 }
             }

@@ -99,7 +99,7 @@ heard = [
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
 ''' }, { Read = '{"env":{"A":"1"},"hooks":{"Stop":"old"},"permissions":{"deny":["Monitor"]}}' }] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written', 'Written'] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
   { All = [{ Failed = 'Unload failed: 5: Input/output error' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Unload failed: 5: Input/output error' }] },
 ]
 
@@ -109,8 +109,8 @@ heard = [
   { All = [{ Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written', 'Written'] },
+''' }, { Read = '{}' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', 'Written'] },
   { All = [{ Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Succeeded = '' }, { Failed = 'Load failed: 5: Input/output error' }, { Succeeded = '' }] },
 ]
 
@@ -120,8 +120,8 @@ heard = [
   { All = [{ Read = '''
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' }, 'Missing'] },
-  { All = ['Written', 'Written', 'Written', 'Written', 'Written', { Refused = 'Permission denied (os error 13)' }] },
+''' }, { Read = '{}' }] },
+  { All = ['Written', 'Written', 'Written', 'Written', { Refused = 'Permission denied (os error 13)' }] },
 ]
 
 [[story.step]]
@@ -129,19 +129,35 @@ words = ['hook', '--install']
 heard = [
   { All = [{ Read = '''
 checkout = "work/main"
-''' }, 'Missing'] },
+''' }, { Read = '{}' }] },
 ]
 
 [[story]]
-name = 'workspace settings that do not parse are left as they are and the hook install fails'
+name = 'workspace settings or a local.toml that are missing or do not parse are left as they are and the hook install fails'
 
 [[story.step]]
 words = ['hook', '--install']
 heard = [
-  { All = ['Missing', { Read = '''
+  { All = [{ Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' }, { Read = '''
 not json
 ''' }] },
 ]
+
+[[story.step]]
+words = ['hook', '--install']
+heard = [
+  { All = [{ Read = '''
+checkout = "work/main"
+repository = "Studio-Terza/meta-dev"
+''' }, 'Missing'] },
+]
+
+[[story.step]]
+words = ['hook', '--install']
+heard = ['Missing']
 
 [[story]]
 name = 'a command before it runs is refused or allowed by its text alone, and one that is not typed is an input that cannot be read'
@@ -178,11 +194,11 @@ project = "Unify It"
 words = ['hook', 'post-tool-use']
 input = '{"cwd":"work/agent","hook_event_name":"PostToolUse","session_id":"s","tool_input":{"edits":[],"file_path":"work/agent/src/lib.rs"},"tool_name":"MultiEdit","tool_response":{}}'
 heard = [
-  { All = [{ Read = '''
+  { Read = '''
 specs = "placed/specs"
 checkout = "work/main"
 repository = "Studio-Terza/meta-dev"
-''' }, 'Missing'] },
+''' },
 ]
 
 [[story.step]]
@@ -211,5 +227,4 @@ injected = 153
 bearing = 61
 gold = 247
 kept = 80
-unread = 0
 ''' }]

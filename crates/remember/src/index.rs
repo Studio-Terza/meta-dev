@@ -1,13 +1,12 @@
+use std::convert::Infallible;
 use std::str::FromStr;
 
 use console_ports::Shown;
 use file_ports::{Naming, Text};
-use grammar::{Unread, Whole};
-use invariants::Ignoring;
+use grammar::Whole;
 use logos::Logos;
-use machine::{FileOf, Unparsed};
+use machine::FileOf;
 
-use crate::ignored::Ignored;
 use crate::said::Said;
 use crate::tree::Tree;
 
@@ -15,9 +14,9 @@ use crate::tree::Tree;
 pub struct Index(Shown);
 
 #[derive(json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
-pub struct Front {
-    name: Shown,
-    description: Shown,
+pub enum Front {
+    Named { name: Shown, description: Shown },
+    Bare,
 }
 
 #[derive(Logos, json_derive::Foreign, Clone, Debug, PartialEq, Eq)]
@@ -32,16 +31,16 @@ enum Field {
 }
 
 impl FromStr for Front {
-    type Err = Unread;
+    type Err = Infallible;
 
-    fn from_str(text: &str) -> Result<Front, Unread> {
+    fn from_str(text: &str) -> Result<Front, Infallible> {
         let fields: Vec<Field> = Whole::known(text).into_iter().filter(|field| *field != Field::Other).collect();
-        match fields.as_slice() {
+        Ok(match fields.as_slice() {
             [Field::Name(name), Field::Description(description), ..] => {
-                Ok(Front { name: name.clone(), description: description.clone() })
+                Front::Named { name: name.clone(), description: description.clone() }
             }
-            _ => Err(Unread),
-        }
+            _ => Front::Bare,
+        })
     }
 }
 
@@ -58,12 +57,12 @@ impl Index {
         files.into_iter().filter(|file| file.called::<Text>(Naming::Whole) != own).collect()
     }
 
-    pub fn of(memories: &[FileOf<Front>], read: Vec<Result<Front, Unparsed<Unread>>>) -> Index {
+    pub fn of(memories: &[FileOf<Front>], read: Vec<Front>) -> Index {
         let pointers = memories.iter().zip(read).filter_map(|(memory, front)| {
             let file = memory.called::<Text>(Naming::Whole)?;
-            Some(match front.ignoring(Ignored::Unfronted) {
-                Some(Front { name, description }) => format!("- [{name}]({file}) — {description}\n"),
-                None => format!("- [{file}]({file})\n"),
+            Some(match front {
+                Front::Named { name, description } => format!("- [{name}]({file}) — {description}\n"),
+                Front::Bare => format!("- [{file}]({file})\n"),
             })
         });
         Index(Shown::said(pointers.collect::<String>()))

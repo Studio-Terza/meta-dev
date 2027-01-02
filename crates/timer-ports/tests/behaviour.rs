@@ -36,8 +36,8 @@ fn a_timeout_reads_as_counts_of_hours_minutes_and_seconds_that_add() {
 fn a_deadline_cuts_itself_into_slices_of_what_is_left_and_runs_out_once_it_has_passed() {
     let start = Wall::new(100 * SECOND);
     let deadline = Deadline::after(start, Timeout::new(90));
-    let cut =
-        [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), Timeout::new(60)));
+    let minute = Elapsed::from(Timeout::new(60));
+    let cut = [0, 30, 31, 89, 90, 120].map(|seconds| deadline.slice(Wall::new((100 + seconds) * SECOND), minute));
     let expected = [Some(60), Some(60), Some(59), Some(1), None, None];
     assert_eq!(cut, expected.map(|slice| slice.map(|seconds| Elapsed::from(Duration::from_secs(seconds)))));
 }

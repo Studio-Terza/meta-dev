@@ -7,7 +7,7 @@ use file_ports::{Bytes, Location, Size, Text};
 use machine::{Answerer, FileOf, Refusal, Statement, Written};
 use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
-use store_ports::Value;
+use store_ports::{Cause, StoreFailure, Value};
 use timer_ports::{Elapsed, Seconds, Timeout, Wall};
 
 #[derive(json_derive::Foreign, Clone, Debug, serde::Deserialize)]
@@ -27,6 +27,8 @@ enum Recorded {
     Listed(Vec<Location>),
     Rows(Vec<Vec<Cell>>),
     Committed(Count),
+    #[serde(skip)]
+    Unrecorded,
 }
 
 #[derive(Debug)]
@@ -63,46 +65,56 @@ impl Recordings {
         self.asked.replace_with(|told| Recording(format!("{}{asked}\n", told.0)));
     }
 
-    fn next(&self) -> Result<Recorded, Refusal> {
-        self.answers.borrow_mut().next().map(|Answered(recorded)| recorded).ok_or(Refusal::Unrecorded)
+    fn next(&self) -> Recorded {
+        self.answers.borrow_mut().next().map_or(Recorded::Unrecorded, |Answered(recorded)| recorded)
     }
 
-    fn heard(&self, asked: fmt::Arguments<'_>) -> Result<Recorded, Refusal> {
+    fn heard(&self, asked: fmt::Arguments<'_>) -> Recorded {
         self.noted(asked);
         self.next()
     }
 
-    fn ending(&self) -> Result<Ran, Refusal> {
-        match self.next()? {
+    fn ending(&self, call: &Call) -> Result<Ran, Refusal> {
+        match self.next() {
             Recorded::Succeeded(printed) => Ok(Ran::Succeeded(Printed::new(printed.0))),
             Recorded::Failed(printed) => Ok(Ran::Failed(Printed::new(printed.0), Complained::default())),
             Recorded::Overdue => Ok(Ran::Overdue),
-            other => Err(Refusal::from(other)),
+            other => Err(other.refused(format_args!("run {call}"))),
         }
     }
 
     fn reading(&self, asked: fmt::Arguments<'_>) -> Result<Bytes, Refusal> {
-        match self.heard(asked)? {
+        match self.heard(asked) {
             Recorded::Read(text) => Ok(Bytes::new(text.0.into_bytes())),
-            other => Err(Refusal::from(other)),
+            other => Err(other.refused(asked)),
         }
     }
 
     fn writing(&self, asked: fmt::Arguments<'_>) -> Result<Written, Refusal> {
-        match self.heard(asked)? {
+        match self.heard(asked) {
             Recorded::Written => Ok(Written),
-            other => Err(Refusal::from(other)),
+            other => Err(other.refused(asked)),
+        }
+    }
+}
+
+impl Recorded {
+    fn refused(self, asked: fmt::Arguments<'_>) -> Refusal {
+        match self {
+            Recorded::Refused(said) => Refusal::said(said.0),
+            Recorded::Missing => Refusal::said(format_args!("{asked}: it does not exist")),
+            _ => Refusal::said(format_args!("{asked}: nothing was recorded")),
         }
     }
 }
 
 impl Answerer for Recordings {
-    fn ran(&self, calls: &[Call]) -> Vec<Result<Ran, Refusal>> {
+    fn ran(&self, calls: &[Call]) -> Result<Vec<Ran>, Refusal> {
         let now = Wall::now();
         let within = |call: &Call| Seconds::from(call.deadline(now).left(now));
         let told: Vec<String> = calls.iter().map(|call| format!("\n+{} {call}", within(call))).collect();
         self.noted(format_args!("run {} at once{}", calls.len(), told.concat()));
-        calls.iter().map(|_call| self.ending()).collect()
+        calls.iter().map(|call| self.ending(call)).collect()
     }
 
     fn read(&self, file: &Location) -> Result<Bytes, Refusal> {
@@ -113,17 +125,20 @@ impl Answerer for Recordings {
         self.reading(format_args!("read {} from {from}", file.display()))
     }
 
-    fn idled(&self, file: &Location) -> Result<Elapsed, Refusal> {
-        match self.heard(format_args!("idle {}", file.display()))? {
-            Recorded::Idled(quiet) => Ok(Elapsed::from(quiet)),
-            other => Err(Refusal::from(other)),
+    fn idled(&self, file: &Location) -> Result<Option<Elapsed>, Refusal> {
+        let asked = format!("idle {}", file.display());
+        match self.heard(format_args!("{asked}")) {
+            Recorded::Idled(quiet) => Ok(Some(Elapsed::from(quiet))),
+            Recorded::Missing => Ok(None),
+            other => Err(other.refused(format_args!("{asked}"))),
         }
     }
 
     fn listed<Held>(&self, directory: &Location) -> Result<Vec<FileOf<Held>>, Refusal> {
-        match self.heard(format_args!("list {}", directory.display()))? {
+        let asked = format!("list {}", directory.display());
+        match self.heard(format_args!("{asked}")) {
             Recorded::Listed(files) => Ok(files.into_iter().map(FileOf::from).collect()),
-            other => Err(Refusal::from(other)),
+            other => Err(other.refused(format_args!("{asked}"))),
         }
     }
 
@@ -135,30 +150,20 @@ impl Answerer for Recordings {
         self.writing(format_args!("write {}:\n{text}", file.display()))
     }
 
-    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        match self.heard(format_args!("fetch {statement:?}"))? {
+    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        match self.heard(format_args!("fetch {statement:?}")) {
             Recorded::Rows(rows) => {
                 Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect())
             }
-            other => Err(Refusal::from(other)),
+            other => Err(StoreFailure::Statement(Cause::told(&other.refused(format_args!("fetch"))))),
         }
     }
 
     fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal> {
         let told: Vec<String> = statements.iter().map(|statement| format!("commit {statement:?}")).collect();
-        match self.heard(format_args!("{}", told.join("\n")))? {
+        match self.heard(format_args!("{}", told.join("\n"))) {
             Recorded::Committed(rows) => Ok(store_ports::Written::new(rows)),
-            other => Err(Refusal::from(other)),
-        }
-    }
-}
-
-impl From<Recorded> for Refusal {
-    fn from(recorded: Recorded) -> Refusal {
-        match recorded {
-            Recorded::Refused(said) => Refusal::said(said.0),
-            Recorded::Missing => Refusal::Missing,
-            _ => Refusal::Unrecorded,
+            other => Err(other.refused(format_args!("commit"))),
         }
     }
 }

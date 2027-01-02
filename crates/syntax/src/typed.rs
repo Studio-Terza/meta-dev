@@ -1,12 +1,10 @@
 use std::iter;
 
-use invariants::Ignoring;
 use pipeline::Measure;
-use syn::punctuated::Punctuated;
+use proc_macro2::TokenTree;
 use syn::visit::{self, Visit};
-use syn::{Attribute, GenericArgument, Generics, Path, PathArguments, PathSegment, Token, Type};
+use syn::{Attribute, GenericArgument, Generics, Meta, PathArguments, PathSegment, Type};
 
-use crate::ignored::Ignored;
 use crate::words::Words;
 
 #[derive(Debug, Default)]
@@ -59,10 +57,15 @@ impl<'node> Typed<'node> {
     }
 
     pub(crate) fn derived(attributes: &[Attribute], names: &[&str]) -> Option<Words> {
-        let derives = attributes.iter().filter(|attribute| attribute.path().is_ident("derive"));
-        let listed = derives.filter_map(|derive| {
-            derive.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
+        let derives = attributes.iter().filter_map(|attribute| match &attribute.meta {
+            Meta::List(list) if list.path.is_ident("derive") => Some(list.tokens.clone().into_iter().collect()),
+            Meta::List(_) | Meta::Path(_) | Meta::NameValue(_) => None,
         });
-        listed.flatten().find(|path| names.iter().any(|name| path.is_ident(name))).map(|_named| Words)
+        let named = |path: &[TokenTree]| match path {
+            [TokenTree::Ident(only)] => names.iter().any(|name| only == name),
+            _ => false,
+        };
+        let comma = |tree: &TokenTree| matches!(tree, TokenTree::Punct(mark) if mark.as_char() == ',');
+        derives.map(|listed: Vec<TokenTree>| listed.split(comma).any(named)).find(|found| *found).map(|_named| Words)
     }
 }

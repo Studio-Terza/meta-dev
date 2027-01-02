@@ -20,10 +20,7 @@ required-features = ["campaign"]
 
 [dev-dependencies]
 file-ports = { path = "../crates/file-ports" }
-invariants = { path = "../crates/invariants" }
 json-ports = { path = "../crates/json-ports" }
-pipeline = { path = "../crates/pipeline" }
-strum.workspace = true
 syntax = { path = "../crates/syntax" }
 test-failure = { path = "../crates/test-failure" }
 timer-ports = { path = "../crates/timer-ports" }

@@ -1,14 +1,12 @@
 mod entry;
 
-use std::convert::Infallible;
 use std::str::FromStr;
 
 use file_ports::Size;
 use grammar::Spelt;
-use invariants::Ignoring;
-use json_ports::Text;
+use json_ports::{JsonFailure, Text};
 
-use crate::{Ignored, Line, Read};
+use crate::{Line, Read};
 use entry::Entry;
 
 #[derive(json_derive::Foreign)]
@@ -21,11 +19,11 @@ impl Parsed {
 }
 
 impl FromStr for Parsed {
-    type Err = Infallible;
+    type Err = JsonFailure;
 
-    fn from_str(complete: &str) -> Result<Parsed, Infallible> {
-        let read = Text::lined(complete)?;
-        let entries = read.iter().filter_map(|line| Entry::read(line).ignoring(Ignored::Unparsed));
-        Ok(Parsed(entries.filter_map(Option::<Line>::from).collect()))
+    fn from_str(complete: &str) -> Result<Parsed, JsonFailure> {
+        let Ok(lines) = Text::lined(complete);
+        let read = lines.iter().filter_map(|line| Entry::read(line).map(Option::<Line>::from).transpose());
+        Ok(Parsed(read.collect::<Result<_, _>>()?))
     }
 }

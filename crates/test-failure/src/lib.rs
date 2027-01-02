@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 use std::{env, fmt};
 
-use console_ports::Shown;
+use console_ports::{Answer, Shown};
 use file_ports::{Disk, Files};
 pub use file_ports::{Location, Text};
 use golden_recorder::Record;
@@ -24,7 +24,7 @@ pub enum Trials {
 }
 
 #[derive(PartialEq, Eq)]
-pub struct Failed(Vec<Fault>);
+pub struct Failed(Fault);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Fault {
@@ -57,18 +57,17 @@ impl<Failure: fmt::Display> From<Failure> for Failed {
 
 impl Failed {
     fn said(reason: impl fmt::Display) -> Failed {
-        Failed(vec![Fault::Said(Shown::said(reason))])
+        Failed(Fault::Said(Shown::said(reason)))
     }
 }
 
 impl fmt::Debug for Failed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let written = self.0.iter().map(|fault| match fault {
+        match &self.0 {
             Fault::Said(shown) => writeln!(formatter, "{shown}"),
             Fault::Differed(shown) => writeln!(formatter, "golden-differs\n{shown}"),
             Fault::Recorded(record) => writeln!(formatter, "{record}"),
-        });
-        written.collect()
+        }
     }
 }
 
@@ -119,10 +118,10 @@ impl Golden {
         let named = self.path.display();
         match (self.held == *vetted, Machine::RECORDING) {
             (true, _) => Ok(ExitCode::SUCCESS),
-            (false, Some(_recording)) => Err(Failed(vec![Fault::Recorded(Record::new(&self.path, vetted))])),
-            (false, None) => Err(Failed(vec![Fault::Differed(Shown::said(format_args!(
+            (false, Some(_recording)) => Err(Failed(Fault::Recorded(Record::new(&self.path, vetted)))),
+            (false, None) => Err(Failed(Fault::Differed(Shown::said(format_args!(
                 "{named} differs from what was shown; record it with RECORD_GOLDENS=1 cargo test 2>&1 | cargo run -p golden-recorder:\n{vetted}"
-            )))])),
+            ))))),
         }
     }
 }
@@ -136,6 +135,14 @@ impl Cases {
     pub fn read<Read: Decode>(relative: impl Into<Location>) -> Result<Read, Failed> {
         let path = relative.into();
         Cases::parsed(Disk.read_text(&path)?, &path)
+    }
+
+    pub fn ended<Told: fmt::Display, Failure: fmt::Display>(ran: Result<Told, Failure>) -> Result<Shown, Failed> {
+        let [mut said, mut complained] = [Vec::new(), Vec::new()];
+        let answer = Answer::answered(ran.map(|told| Answer::from(Shown::said(told))));
+        let code = answer.written(&mut said, &mut complained)?;
+        let [out, err] = [said, complained].map(String::from_utf8);
+        Ok(Shown::said(format_args!("{}{}{code:?}\n", out?, err?)))
     }
 }
 
@@ -154,20 +161,8 @@ impl Passed {
     }
 
     pub fn all(checks: impl IntoIterator<Item = Result<ExitCode, Failed>>) -> Result<ExitCode, Failed> {
-        let checked: Vec<Vec<Fault>> = checks
-            .into_iter()
-            .map(|check| match check {
-                Ok(_passed) => Vec::new(),
-                Err(Failed(more)) => more,
-            })
-            .collect();
-        let ran = checked.len();
-        let faults: Vec<Fault> = checked.into_iter().flatten().collect();
-        match (ran, faults.first()) {
-            (0, _) => Err(Failed::said(Passed::NONE)),
-            (_, Some(_fault)) => Err(Failed(faults)),
-            (_, None) => Ok(ExitCode::SUCCESS),
-        }
+        let ran = checks.into_iter().collect::<Result<Vec<ExitCode>, Failed>>()?;
+        ran.first().copied().ok_or_else(|| Failed::said(Passed::NONE))
     }
 
     const NONE: &'static str = "no check ran, so nothing passed";

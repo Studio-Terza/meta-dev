@@ -3,9 +3,6 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::string::FromUtf8Error;
 
-use invariants::Ignoring;
-
-use crate::ignored::Ignored;
 use crate::{Size, Text};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -36,7 +33,7 @@ impl Bytes {
 
     #[must_use]
     pub fn size(&self) -> Size {
-        Size::new(u64::try_from(self.0.len()).ignoring(Ignored::Uncountable).unwrap_or(u64::MAX))
+        Size::new(u64::from_ne_bytes(self.0.len().to_ne_bytes()))
     }
 
     pub(crate) fn written(&self, mut file: File) -> io::Result<File> {
@@ -57,7 +54,6 @@ impl fmt::Display for Bytes {
 
 impl<Shown: fmt::Display + ?Sized> From<&Shown> for Bytes {
     fn from(shown: &Shown) -> Bytes {
-        let mut bytes = Vec::new();
-        write!(bytes, "{shown}").ignoring(Ignored::Unformattable).map_or_else(Bytes::default, |()| Bytes(bytes))
+        Bytes(shown.to_string().into_bytes())
     }
 }

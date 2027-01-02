@@ -2,15 +2,13 @@ use std::fmt;
 use std::str::FromStr;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use grammar::{Unread, Whole};
-use invariants::Ignoring;
 use json_derive::Foreign;
 use logos::Logos;
 use newtype_derive::{Deserialize, Newtype, Parsed};
 
 use crate::Elapsed;
-use crate::ignored::Ignored;
 
 #[derive(Newtype, Parsed, Foreign, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Wall(i64);
@@ -35,8 +33,9 @@ pub struct Unstamped;
 
 impl Timeout {
     fn counted(slice: &str, unit: u32) -> Option<Timeout> {
-        let digits = slice.get(..slice.len().saturating_sub(1))?;
-        digits.parse::<u32>().ignoring(Ignored::Unbounded)?.checked_mul(unit).map(Timeout)
+        let digits = slice.get(..slice.len().saturating_sub(1))?.chars().map(|digit| digit.to_digit(10));
+        let read = digits.reduce(|read, digit| read?.checked_mul(10)?.checked_add(digit?));
+        read.flatten()?.checked_mul(unit).map(Timeout)
     }
 }
 
@@ -60,19 +59,12 @@ impl Wall {
 
     #[must_use]
     pub fn since(self, earlier: Wall) -> Elapsed {
-        Elapsed::from((self.at() - earlier.at()).to_std().ignoring(Ignored::Reversed).unwrap_or_default())
+        Elapsed::from(Duration::from_nanos(self.max(earlier).0.abs_diff(earlier.0)))
     }
 
     #[must_use]
     pub fn after(self, span: Elapsed) -> Wall {
-        let delta = TimeDelta::try_from(span).ignoring(Ignored::Unbounded);
-        let later = delta.and_then(|ahead| self.at().checked_add_signed(ahead));
-        later.map_or(Wall(i64::MAX), Wall::from)
-    }
-
-    #[must_use]
-    pub fn read(text: &str) -> Option<Wall> {
-        DateTime::parse_from_rfc3339(text).ignoring(Ignored::Unstamped).map(|at| Wall::from(at.to_utc()))
+        Wall(self.0.saturating_add_unsigned(span.nanoseconds()))
     }
 
     fn at(self) -> DateTime<Utc> {
@@ -90,7 +82,8 @@ impl FromStr for Wall {
     type Err = Unstamped;
 
     fn from_str(text: &str) -> Result<Wall, Unstamped> {
-        Wall::read(text).ok_or(Unstamped)
+        let read = DateTime::parse_from_rfc3339(text).map_err(|_unread| Unstamped)?;
+        Ok(Wall::from(read.to_utc()))
     }
 }
 
@@ -130,7 +123,7 @@ impl Deadline {
     }
 
     #[must_use]
-    pub fn slice(self, now: Wall, slice: Timeout) -> Option<Elapsed> {
-        (now < self.0).then(|| self.left(now).min(Elapsed::from(slice)))
+    pub fn slice(self, now: Wall, slice: Elapsed) -> Option<Elapsed> {
+        (now < self.0).then(|| self.left(now).min(slice))
     }
 }

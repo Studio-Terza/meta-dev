@@ -1,7 +1,6 @@
 use std::fmt;
 
 use file_ports::{Line, Location, Text};
-use invariants::Ignoring;
 use json_ports::Grammar;
 use pipeline::Count;
 use rustc_lexer::{FrontmatterAllowed, TokenKind, tokenize};
@@ -10,7 +9,6 @@ use syn::visit::Visit;
 
 use crate::braces::Braces;
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 use crate::lint::Found;
 use crate::metadata::{Charter, Metadata, Package};
 use crate::uses::{Extent, Spot};
@@ -94,7 +92,7 @@ impl<'run> File<'run> {
     pub(crate) fn comments(&self) -> Vec<Found> {
         let tokens = tokenize(&self.text, FrontmatterAllowed::Yes).scan(0, |end, token| {
             let start = *end;
-            *end += usize::try_from(token.len).ignoring(Ignored::BeyondRange)?;
+            *end += usize::from_ne_bytes(u64::from(token.len).to_ne_bytes());
             Some((start, token.kind))
         });
         let comments =

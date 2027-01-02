@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::process::ExitCode;
 
 use ci::Cli;
-use console_ports::{Argument, Shown};
+use console_ports::{Answer, Argument, Shown};
 use file_ports::Location;
 use newtype::Newtype;
 use newtype_derive::{Deserialize, Newtype};
@@ -73,10 +73,10 @@ impl Case {
         let arguments: Vec<Argument> =
             self.arguments.iter().map(|word| Argument::new(OsString::from(word.to_string()))).collect();
         let recordings = Recordings::new(self.heard.clone());
-        let answer = Cli::answer(&arguments, &recordings);
+        let answer = Answer::answered(Cli::answer(&arguments, &recordings));
         let told = recordings.told().to_string();
         let [mut shown, mut complained] = [Vec::new(), Vec::new()];
-        let code = answer.written(&mut shown, &mut complained);
+        let code = answer.written(&mut shown, &mut complained)?;
         let (out, err) = (String::from_utf8(shown)?, String::from_utf8(complained)?);
         let wrote = |(path, text): (&Location, &Shown)| format!("write {}:\n{text}\n", path.display());
         let [begun, warned] = [&self.out, &self.err].map(Shown::to_string);

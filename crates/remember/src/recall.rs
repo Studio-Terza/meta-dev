@@ -1,19 +1,16 @@
-use claude_ports::{Model, Prompt, Unreplied};
+use claude_ports::{Model, Prompt};
 use console_ports::Shown;
 use digest_ports::Digested;
-use dispatch_ports::Unanswered;
 use file_ports::{Bytes, Size, Text};
-use invariants::Ignoring;
 use json_derive::Ours;
-use json_ports::Json;
-use machine::{Answerer, Driven, Fanned, Fetch, Read, State, Step};
+use json_ports::{Json, JsonFailure};
+use machine::{Answerer, Driven, Ended, Fanned, Fetch, Read, State};
 use machine_derive::Asking;
 use pipeline::{Count, Measure};
 use toml_ports::Toml;
 use transcript_ports::{Instant, SessionId, Stop, Uuid};
 
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 use crate::places::Places;
 use crate::quoting::{Passages, Picked};
 use crate::said::{Messages, OwnerHistory, Quote, Said};
@@ -33,7 +30,6 @@ struct Scored {
     bearing: Count,
     gold: Count,
     kept: Count,
-    unread: Count,
 }
 
 #[derive(Ours, Debug, serde::Serialize, serde::Deserialize)]
@@ -109,136 +105,127 @@ impl Recall {
     pub fn answered(self, places: Places, record: Read, answers: &impl Answerer) -> Result<Shown, Failure> {
         match self {
             Recall::Checked => Checking { record }.driven(answers),
-            Recall::Measured => Recall::measured(places).driven(answers),
+            Recall::Measured => {
+                let session = Recall::SESSION.parse::<SessionId>()?;
+                let gathering = Gathering {
+                    log: places.transcript(&session),
+                    owners: Fetch::new(OwnerHistory),
+                    tree: places.tree(),
+                    after: Recall::AFTER.parse()?,
+                    places,
+                };
+                gathering.driven(answers)
+            }
         }
     }
 
-    fn measured(places: Places) -> Step<Gathering> {
-        match Recall::SESSION.parse::<SessionId>().and_then(|session| Ok((session, Recall::AFTER.parse()?))) {
-            Ok((session, after)) => Step::Next(Gathering {
-                log: places.transcript(&session),
-                owners: Fetch::new(OwnerHistory),
-                tree: places.tree(),
-                after,
-                places,
-            }),
-            Err(blank) => Step::Ended(Err(Failure::Unplaced(blank))),
-        }
-    }
-
-    fn held_out(log: &Text, after: &Instant) -> Vec<Stop> {
-        let stops = transcript_ports::Read::complete(&Bytes::from(log), Size::new(0)).stops();
+    fn held_out(log: &Text, after: &Instant) -> Result<Vec<Stop>, JsonFailure> {
+        let stops = transcript_ports::Read::complete(&Bytes::from(log), Size::new(0))?.stops();
         let injected = stops.into_iter().filter_map(|stop| stop.fed_with(Recall::INJECTED));
         let placed = injected.filter(|stop| stop.later_than(after).is_some());
-        placed.skip(Recall::OFFSET).step_by(Recall::EVERY).collect()
+        Ok(placed.skip(Recall::OFFSET).step_by(Recall::EVERY).collect())
     }
 
-    fn judging(stop: &Stop, quotes: &[Quote], places: &Places) -> Prompt<Uuid> {
-        let lines = quotes.iter().filter_map(|quote| Json::Compact.written(quote).ignoring(Ignored::Unencoded));
-        let excerpts = lines.map(|line| format!("{line}\n")).collect::<Vec<String>>().concat();
+    fn judging(stop: &Stop, quotes: &[Quote], places: &Places) -> Result<Prompt<Uuid>, JsonFailure> {
+        let lines = quotes.iter().map(|quote| Ok(format!("{}\n", Json::Compact.written(quote)?)));
+        let excerpts = lines.collect::<Result<String, JsonFailure>>()?;
         let asked = format!("{}\n\n{}\n\n{excerpts}", Stopped::new(stop), Recall::JUDGING);
-        places.asking(&asked, Model::Opus)
+        Ok(places.asking(&asked, Model::Opus))
     }
 }
 
 impl State for Checking {
-    type Next = Result<Shown, Failure>;
+    type Failure = Failure;
+    type Next = Ended<Shown>;
 
-    fn next(self, read: Self::Answer) -> Result<Shown, Failure> {
-        let record =
-            read.map_err(Failure::Unfiled).and_then(|text| text.decoded::<Toml, Record>().map_err(Failure::Unrecorded));
-        record.and_then(|measured| measured.checked(Task::digest()))
+    fn next(self, read: Self::Answer) -> Result<Ended<Shown>, Failure> {
+        let record = read.decoded::<Toml, Record>().map_err(Failure::Unrecorded)?;
+        record.checked(Task::digest()).map(Ended)
     }
 }
 
 impl State for Gathering {
-    type Next = Step<Searching>;
+    type Failure = Failure;
+    type Next = Searching;
 
-    fn next(self, GatheringAsks { log, owners, tree }: Self::Answer) -> Self::Next {
+    fn next(self, GatheringAsks { log, owners: history, tree }: Self::Answer) -> Result<Searching, Failure> {
         let Gathering { after, places, .. } = self;
-        let gathered = log.map_err(Failure::Refused).and_then(|text| Ok((text, owners?, Tree::read(tree)?)));
-        match gathered {
-            Ok((text, history, planted)) => {
-                let stops = Recall::held_out(&text, &after);
-                let asked = Fanned::new(stops.iter().map(|stop| planted.searching(stop, &places)).collect());
-                Step::Next(Searching { asked, stops, history, tree: planted, places })
-            }
-            Err(failure) => Step::Ended(Err(failure)),
-        }
+        let planted = Tree::read(&tree)?;
+        let stops = Recall::held_out(&log, &after)?;
+        let asked = stops.iter().map(|stop| planted.searching(stop, &places)).collect::<Result<_, _>>()?;
+        Ok(Searching { asked: Fanned::new(asked), stops, history, tree: planted, places })
     }
 }
 
 impl State for Searching {
+    type Failure = Failure;
     type Next = Quoting;
 
-    fn next(self, searched: Self::Answer) -> Quoting {
+    fn next(self, searched: Self::Answer) -> Result<Quoting, Failure> {
         let Searching { stops, history, tree, places, .. } = self;
         let gold = Count::total(stops.iter().map(|stop| Messages::shown_in(stop, &history).count()));
-        let begun = Scored { cases: Count::of(&stops), gold, ..Scored::default() }.hearing(&searched);
-        let read = stops.into_iter().zip(searched).map(|(stop, reply)| {
-            let picks = tree.picked(reply.ignoring(Ignored::Unreplied).unwrap_or_default());
+        let scored = Scored { cases: Count::of(&stops), gold, ..Scored::default() };
+        let read = stops.into_iter().zip(searched).filter_map(|(stop, reply)| {
             let before = Said::before(&stop, &history);
-            let passages = Passages::new(picks.among(&before, &tree.since(&before)));
-            Some((passages.selecting(&stop, &places)?, Case { stop, passages }))
+            let passages = Passages::new(tree.picked(reply).among(&before, &tree.since(&before)));
+            let asked = passages.selecting(&stop, &places).transpose()?;
+            Some(asked.map(|selecting| (selecting, Case { stop, passages })))
         });
-        let (selecting, cases) = read.flatten().unzip();
-        Quoting { selecting: Fanned::new(selecting), cases, history, scored: begun, places }
+        let (selecting, cases) = read.collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
+        Ok(Quoting { selecting: Fanned::new(selecting), cases, history, scored, places })
     }
 }
 
 impl State for Quoting {
+    type Failure = Failure;
     type Next = Judging;
 
-    fn next(self, selected: Self::Answer) -> Judging {
+    fn next(self, selected: Self::Answer) -> Result<Judging, Failure> {
         let Quoting { cases, history, scored, places, .. } = self;
-        let heard = scored.hearing(&selected);
-        let quoted = cases.into_iter().zip(selected).map(|(Case { stop, passages }, reply)| {
-            let quotes = passages.quoted(&reply.ignoring(Ignored::Unreplied).unwrap_or_default());
+        let quoted = cases.into_iter().zip(selected).filter_map(|(Case { stop, passages }, reply)| {
+            let quotes = passages.quoted(&reply);
             let shown = Messages::quoted(&quotes);
             let kept = Messages::shown_in(&stop, &history).shared(&shown).count();
             quotes.first()?;
-            Some((Recall::judging(&stop, &quotes, &places), (shown, kept)))
+            Some(Recall::judging(&stop, &quotes, &places).map(|judging| (judging, (shown, kept))))
         });
-        let (judging, held): (Vec<Prompt<Uuid>>, Vec<(Messages, Count)>) = quoted.flatten().unzip();
+        let asked = quoted.collect::<Result<Vec<_>, _>>()?;
+        let (judging, held): (Vec<Prompt<Uuid>>, Vec<(Messages, Count)>) = asked.into_iter().unzip();
         let (shown, kept): (Vec<Messages>, Vec<Count>) = held.into_iter().unzip();
         let injected = Count::total(shown.iter().map(Messages::count));
-        Judging { asked: Fanned::new(judging), shown, scored: Scored { injected, kept: Count::total(kept), ..heard } }
+        let scored = Scored { injected, kept: Count::total(kept), ..scored };
+        Ok(Judging { asked: Fanned::new(judging), shown, scored })
     }
 }
 
 impl State for Judging {
-    type Next = Result<Shown, Failure>;
+    type Failure = Failure;
+    type Next = Ended<Shown>;
 
-    fn next(self, judged: Self::Answer) -> Result<Shown, Failure> {
+    fn next(self, judged: Self::Answer) -> Result<Ended<Shown>, Failure> {
         let Judging { shown, scored, .. } = self;
-        let heard = scored.hearing(&judged);
         let bearing = shown.iter().zip(judged).map(|(injected, reply)| {
-            let listed: Messages = reply.ignoring(Ignored::Unreplied).into_iter().flatten().collect();
+            let listed: Messages = reply.into_iter().collect();
             listed.shared(injected).count()
         });
-        let record = Record { search: Task::digest(), scored: Scored { bearing: Count::total(bearing), ..heard } };
-        Toml::written(&record).map(Shown::said).map_err(Failure::Unwritten)
+        let record = Record { search: Task::digest(), scored: Scored { bearing: Count::total(bearing), ..scored } };
+        Toml::written(&record).map(|written| Ended(Shown::said(written))).map_err(Failure::Unwritten)
     }
 }
 
 impl Record {
     fn checked(self, current: Digested) -> Result<Shown, Failure> {
-        match (self.search == current, self.scored.unread == Count::default()) {
-            (true, true) => Ok(self.scored.shown()),
-            (true, false) => Err(Failure::Unread(self.scored.unread)),
-            (false, _) => Err(Failure::Stale { recorded: self.search, current }),
+        if self.search == current {
+            Ok(self.scored.shown())
+        } else {
+            Err(Failure::Stale { recorded: self.search, current })
         }
     }
 }
 
 impl Scored {
-    fn hearing<Item>(self, replies: &[Result<Vec<Item>, Unanswered<Unreplied>>]) -> Scored {
-        let unread = Count::of(replies.iter().filter(|reply| reply.is_err()));
-        Scored { unread: self.unread.joined(unread), ..self }
-    }
-
     fn shown(self) -> Shown {
-        let Scored { cases, injected, bearing, gold, kept, .. } = self;
+        let Scored { cases, injected, bearing, gold, kept } = self;
         Shown::said(format_args!(
             "{bearing} of {injected} passages shown over {cases} stops bear on their stop, by a judge; {kept} of the \
              {gold} passages the old hook injected are among them, heuristic evidence only\n"

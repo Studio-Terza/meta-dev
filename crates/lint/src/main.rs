@@ -1,24 +1,19 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use std::io;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Process};
 use design::Cli;
-use lint::{Lint, Verdict};
+use lint::{Failure, Lint};
 
-fn main() -> ExitCode {
-    Process::stream(|arguments, out, err| {
-        if let Some(lint) = Lint::asked(&arguments) {
-            match lint.run(err) {
-                Verdict::Clean => ExitCode::SUCCESS,
-                Verdict::Refused => ExitCode::FAILURE,
-            }
-        } else {
-            let told = Cli::parsed(&Process, &arguments).and_then(|cli| {
-                let crew = cli.crew();
-                cli.told(&crew)
-            });
-            Answer::reported(told).written(out, err)
+fn main() -> io::Result<ExitCode> {
+    Process::tell(|arguments| match Lint::asked(arguments) {
+        Some(lint) => lint.run(),
+        None => {
+            let cli = Cli::parsed(&Process, arguments)?;
+            let crew = cli.crew();
+            Ok::<Answer, Failure>(Answer::from(cli.told(&crew)?))
         }
     })
 }

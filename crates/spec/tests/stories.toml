@@ -87,36 +87,39 @@ thesis = { flaw = "A flaw.", evidence = [], refactor = "A refactor.", bars = [{ 
 ''' }]
 
 [[story]]
-name = "a spec that cannot be read back is refused"
+name = "a spec that cannot be read back is the run's error"
 edit.tool_input.file_path = "placed/specs/unwritten.toml"
 heard = [{ Read = 'specs = "placed/specs"' }, "Missing"]
 
 [[story]]
 name = "a file beside the specs that is not TOML is accepted unread"
 edit.tool_input.file_path = "placed/specs/notes.txt"
-heard = [{ Read = 'specs = "placed/specs"' }, { Read = "D13b" }]
+heard = [{ Read = 'specs = "placed/specs"' }]
 
 [[story]]
 name = "a TOML file in a folder below the specs is accepted unread"
 edit.tool_input.file_path = "placed/specs/story/notes.toml"
-heard = [{ Read = 'specs = "placed/specs"' }, { Read = "D13b" }]
+heard = [{ Read = 'specs = "placed/specs"' }]
 
 [[story]]
-name = "a file of any other place is accepted, whether or not it can be read"
+name = "a file of any other place is accepted unread"
 edit.tool_input.file_path = "w/agent/src/lib.rs"
-heard = [{ Read = '''
-specs = "placed/specs"
-''' }, "Missing"]
+heard = [{ Read = 'specs = "placed/specs"' }]
 
 [[story]]
-name = "without a local.toml no file is a spec"
+name = "without a local.toml no edit can be judged"
 edit.tool_input.file_path = "placed/specs/tools.toml"
-heard = ["Missing", { Read = "D13b" }]
+heard = ["Missing"]
+
+[[story]]
+name = "a local.toml that does not read is the run's error when another file is edited"
+edit.tool_input.file_path = "placed/specs/tools.toml"
+heard = [{ Read = "specs = 7" }]
 
 [[story]]
 name = "local settings that read are accepted"
 edit.tool_input.file_path = "w/.meta/local.toml"
-heard = [{ Read = "" }, { Read = '''
+heard = [{ Read = '''
 specs = "placed/specs"
 checkout = "w/main"
 repository = "Studio-Terza/meta-dev"
@@ -125,6 +128,6 @@ repository = "Studio-Terza/meta-dev"
 [[story]]
 name = "local settings whose checkout is not a path are refused"
 edit.tool_input.file_path = "w/.meta/local.toml"
-heard = [{ Read = "" }, { Read = '''
+heard = [{ Read = '''
 checkout = 7
 ''' }]

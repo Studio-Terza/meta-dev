@@ -1,26 +1,17 @@
 mod cache;
-mod ignored;
+mod failure;
 mod queries;
 
-use std::io::Write;
-
-use console_ports::Argument;
+use console_ports::{Answer, Argument, Code};
 use dispatch_ports::SystemShell;
-use file_ports::{Disk, Location, Text};
+use file_ports::{Disk, Location};
 use git_ports::Homed;
-use invariants::Ignoring;
 use logos::Logos;
-use syntax::{Failure, Judged, Metadata, Uses};
+use syntax::{Judged, Metadata, Uses};
 
 use cache::Cache;
-use ignored::Ignored;
+pub use failure::Failure;
 use queries::Queries;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    Clean,
-    Refused,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Recording {
@@ -57,35 +48,20 @@ impl Lint {
         Some(Lint { root, uses, recording })
     }
 
-    pub fn run(&self, err: &mut impl Write) -> Verdict {
-        let homed = Homed::found(SystemShell::ran(&Homed::search(Location::from(Lint::CURRENT))));
-        let judged = match self.judged() {
-            Ok(judged) => judged.to_string(),
-            Err(refusal) => format!("{refusal}\n"),
-        };
-        let leaked = homed.iter().flat_map(|home| [home.to_string(), "\n".to_owned()]);
-        let said: String = [judged].into_iter().chain(leaked).collect();
-        match (said.as_str(), write!(err, "{said}").ignoring(Ignored::Unwritable)) {
-            ("", Some(())) => Verdict::Clean,
-            _ => Verdict::Refused,
-        }
-    }
-
-    fn judged(&self) -> Result<Text, Failure> {
-        let metadata = Metadata::told(SystemShell::ran(&Metadata::asked(self.root.clone())))?;
+    pub fn run(&self) -> Result<Answer, Failure> {
+        let metadata = Metadata::told(SystemShell::ran(&Metadata::asked(self.root.clone()))?)?;
         let files = metadata.files(&Disk)?;
         let uses = self.uses.as_ref().map(|path| Uses::read(&Disk, path)).transpose()?;
         let judged = Judged::of(&metadata, &files, uses.as_ref());
-
-        let drifts = Queries::asked(&files).compared(&Cache::new(&self.root), &Disk);
-        let left: String = drifts
-            .into_iter()
-            .filter_map(|drift| match self.recording {
-                Recording::Checked => Some(drift),
-                Recording::Recorded => drift.settled(&Disk),
-            })
-            .flat_map(|drift| [drift.to_string(), "\n".to_owned()])
-            .collect();
-        Ok(Text::new(format!("{judged}{left}")))
+        let drifts = Queries::asked(&files).compared(&Cache::new(&self.root), &Disk)?;
+        let left = drifts.into_iter().filter_map(|drift| match self.recording {
+            Recording::Checked => Some(Ok(drift)),
+            Recording::Recorded => drift.settled(&Disk).transpose(),
+        });
+        let left = left.map(|drift| Ok(drift?.to_string())).collect::<Result<String, Failure>>()?;
+        let homed = Homed::found(SystemShell::ran(&Homed::search(Location::from(Lint::CURRENT)))?)?;
+        let leaked: String = homed.iter().map(|home| format!("{home}\n")).collect();
+        let said = format!("{judged}{left}{leaked}");
+        Ok(if said.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(said) })
     }
 }

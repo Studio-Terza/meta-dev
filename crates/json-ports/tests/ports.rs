@@ -60,10 +60,12 @@ fn a_stream_of_json_values_is_read_one_value_at_a_time() {
     };
     let another = Line { name: String::from("another"), at: 8 };
     assert_eq!(every(&stream), Ok(vec![Line::said(), another]));
-    assert_eq!(Json::first::<Line>(&stream).map(|read| read.is_ok()), Some(true));
+    let first = |text: &str| Json::first::<Line>(text).map(|read| read.map_err(|unread| unread.to_string()));
+    let unread = every("[]").map(|_read| Line::said());
+    assert_eq!(first(&stream), Some(Ok(Line::said())));
     assert_eq!(every(""), Ok(Vec::new()));
-    assert!(Json::first::<Line>("").is_none());
-    assert_eq!(Json::first::<Line>("[]").map(|read| read.is_err()), Some(true));
+    assert_eq!(first(""), None);
+    assert_eq!(first("[]"), Some(unread));
 }
 
 #[test]

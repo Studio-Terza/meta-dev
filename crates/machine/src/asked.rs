@@ -1,6 +1,6 @@
 use std::fmt;
 
-use dispatch_ports::{Call, DispatchFailure, Ran};
+use dispatch_ports::{Call, DispatchFailure, Ran, Unanswered};
 use file_ports::{Bytes, FileFailure, Location, Size, Text};
 use store_ports::StoreFailure;
 use timer_ports::Elapsed;
@@ -10,7 +10,7 @@ use crate::state::Answerer;
 pub trait Request {
     type Answer;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer;
+    fn answer(&self, answers: &impl Answerer) -> Result<Self::Answer, Refusal>;
 }
 
 pub trait Called {
@@ -18,17 +18,21 @@ pub trait Called {
 
     fn call(&self) -> Call;
 
-    fn read(ran: Result<Ran, Refusal>) -> Self::Answer;
+    fn read(ran: Ran) -> Result<Self::Answer, Refusal>;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum Refusal {
     #[error("{0}")]
     Said(Text),
-    #[error("nothing was recorded")]
-    Unrecorded,
-    #[error("it does not exist")]
-    Missing,
+    #[error(transparent)]
+    File(#[from] FileFailure),
+    #[error(transparent)]
+    Store(#[from] StoreFailure),
+    #[error(transparent)]
+    Dispatch(#[from] DispatchFailure),
+    #[error(transparent)]
+    Unanswered(#[from] Unanswered),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,70 +119,48 @@ impl fmt::Display for Write {
 }
 
 impl Refusal {
+    const UNRUN: &'static str = "a program that was asked for was not run";
+
     #[must_use]
     pub fn said(reason: impl fmt::Display) -> Refusal {
         Refusal::Said(Text::new(reason.to_string()))
     }
 }
 
-impl From<FileFailure> for Refusal {
-    fn from(failure: FileFailure) -> Refusal {
-        match failure {
-            FileFailure::Missing(_) => Refusal::Missing,
-            FileFailure::Failed(source) => Refusal::said(source),
-        }
-    }
-}
-
-impl From<StoreFailure> for Refusal {
-    fn from(failure: StoreFailure) -> Refusal {
-        Refusal::said(failure)
-    }
-}
-
-impl From<DispatchFailure> for Refusal {
-    fn from(failure: DispatchFailure) -> Refusal {
-        match failure {
-            DispatchFailure::Spawn(source) => Refusal::said(source),
-            DispatchFailure::Collect(_) | DispatchFailure::Unjoined => Refusal::said(failure),
-        }
-    }
-}
-
 impl<C: Called> Request for C {
     type Answer = C::Answer;
 
-    fn answer(&self, answers: &impl Answerer) -> C::Answer {
-        C::read(answers.ran(&[self.call()]).into_iter().next().unwrap_or(Err(Refusal::Unrecorded)))
+    fn answer(&self, answers: &impl Answerer) -> Result<C::Answer, Refusal> {
+        let ran = answers.ran(&[self.call()])?.into_iter().next();
+        C::read(ran.ok_or_else(|| Refusal::said(Refusal::UNRUN))?)
     }
 }
 
 impl<C: Called> Request for Fanned<C> {
     type Answer = Vec<C::Answer>;
 
-    fn answer(&self, answers: &impl Answerer) -> Vec<C::Answer> {
+    fn answer(&self, answers: &impl Answerer) -> Result<Vec<C::Answer>, Refusal> {
         let calls: Vec<Call> = self.0.iter().map(Called::call).collect();
-        answers.ran(&calls).into_iter().map(C::read).collect()
+        answers.ran(&calls)?.into_iter().map(C::read).collect()
     }
 }
 
 impl<First: Called, Second: Called> Request for Both<First, Second> {
     type Answer = Both<First::Answer, Second::Answer>;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Self::Answer, Refusal> {
         let Both(first, second) = self;
         let calls: Vec<Call> = [first.call()].into_iter().chain(second.as_ref().map(Called::call)).collect();
-        let mut ran = answers.ran(&calls);
-        let other = ran.split_off(ran.len().min(1)).into_iter().next();
-        let heard = First::read(ran.into_iter().next().unwrap_or(Err(Refusal::Unrecorded)));
-        Both(heard, other.map(Second::read))
+        let mut ran = answers.ran(&calls)?.into_iter();
+        let heard = First::read(ran.next().ok_or_else(|| Refusal::said(Refusal::UNRUN))?)?;
+        Ok(Both(heard, ran.next().map(Second::read).transpose()?))
     }
 }
 
 impl<R: Request> Request for Vec<R> {
     type Answer = Vec<R::Answer>;
 
-    fn answer(&self, answers: &impl Answerer) -> Vec<R::Answer> {
+    fn answer(&self, answers: &impl Answerer) -> Result<Vec<R::Answer>, Refusal> {
         self.iter().map(|request| request.answer(answers)).collect()
     }
 }
@@ -186,47 +168,48 @@ impl<R: Request> Request for Vec<R> {
 impl<R: Request> Request for Option<R> {
     type Answer = Option<R::Answer>;
 
-    fn answer(&self, answers: &impl Answerer) -> Option<R::Answer> {
-        self.as_ref().map(|request| request.answer(answers))
+    fn answer(&self, answers: &impl Answerer) -> Result<Option<R::Answer>, Refusal> {
+        self.as_ref().map(|request| request.answer(answers)).transpose()
     }
 }
 
 impl Request for Read {
-    type Answer = Result<Text, Refusal>;
+    type Answer = Text;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
-        answers.read(&self.0).and_then(|bytes| bytes.text().map_err(Refusal::said))
+    fn answer(&self, answers: &impl Answerer) -> Result<Text, Refusal> {
+        let Read(file) = self;
+        answers.read(file)?.text().map_err(|unread| Refusal::said(format_args!("{}: {unread}", file.display())))
     }
 }
 
 impl Request for ReadFrom {
-    type Answer = Result<Bytes, Refusal>;
+    type Answer = Bytes;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Bytes, Refusal> {
         answers.read_from(&self.0, self.1)
     }
 }
 
 impl Request for Idle {
-    type Answer = Result<Elapsed, Refusal>;
+    type Answer = Option<Elapsed>;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Option<Elapsed>, Refusal> {
         answers.idled(&self.0)
     }
 }
 
 impl Request for Make {
-    type Answer = Result<Written, Refusal>;
+    type Answer = Written;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Written, Refusal> {
         answers.made(&self.0)
     }
 }
 
 impl Request for Write {
-    type Answer = Result<Written, Refusal>;
+    type Answer = Written;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Written, Refusal> {
         answers.wrote(&self.0, &self.1)
     }
 }

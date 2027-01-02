@@ -31,9 +31,10 @@ impl Newtype {
 impl Parse for Newtype {
     fn parse(input: ParseStream<'_>) -> syn::Result<Newtype> {
         let ItemStruct { ident, fields, .. } = input.parse()?;
-        match <[Field; 1]>::try_from(Vec::from_iter(fields)) {
-            Ok([Field { ident: None, ty, .. }]) => Ok(Newtype { ident, inner: ty }),
-            Ok([Field { ident: Some(_), .. }]) | Err(_) => Err(Error::new_spanned(ident, Newtype::REFUSED)),
+        let mut held = fields.into_iter();
+        match (held.next(), held.next()) {
+            (Some(Field { ident: None, ty, .. }), None) => Ok(Newtype { ident, inner: ty }),
+            _ => Err(Error::new_spanned(ident, Newtype::REFUSED)),
         }
     }
 }

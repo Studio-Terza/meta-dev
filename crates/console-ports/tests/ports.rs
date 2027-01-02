@@ -1,4 +1,5 @@
 use std::ffi::OsString;
+use std::io;
 use std::num::ParseIntError;
 use std::process::ExitCode;
 use std::str::FromStr;
@@ -11,11 +12,13 @@ use newtype::Newtype;
 use timer_ports::Timeout;
 
 #[test]
-fn the_process_answers_with_its_arguments_and_the_answer_s_code() {
+fn the_process_answers_with_its_arguments_and_the_answer_s_code() -> io::Result<()> {
     let expected: Vec<Argument> = std::env::args_os().skip(1).map(Argument::new).collect();
-    let code = Process::tell(|arguments| Answer::new(if arguments == expected { Code::Passed } else { Code::Failed }));
-    assert_eq!(code, ExitCode::SUCCESS);
-    assert_eq!(Process::tell(|_| Answer::new(Code::Failed)), ExitCode::FAILURE);
+    let told = |code: Code| Ok::<Answer, &str>(Answer::new(code));
+    let passed = Process::tell(|arguments| told(if arguments == expected { Code::Passed } else { Code::Failed }))?;
+    assert_eq!(passed, ExitCode::SUCCESS);
+    assert_eq!(Process::tell(|_| told(Code::Failed))?, ExitCode::FAILURE);
+    Ok(())
 }
 
 #[test]
@@ -55,11 +58,17 @@ fn a_shown_line_shows_the_text_it_was_said_with() {
 }
 
 #[test]
-fn an_answer_gathers_what_it_shows_and_keeps_its_complaint() {
-    let answer = Answer::complained("c").showing("a").showing("b");
-    let [mut out, mut err] = [Vec::new(), Vec::new()];
-    assert_eq!(answer.written(&mut out, &mut err), ExitCode::FAILURE);
-    assert_eq!([out, err], [b"ab".to_vec(), b"c".to_vec()]);
+fn an_answer_gathers_what_it_shows_and_keeps_its_complaint_and_a_failure_complains() -> io::Result<()> {
+    let written = |answer: Answer| -> io::Result<(ExitCode, [Vec<u8>; 2])> {
+        let [mut out, mut err] = [Vec::new(), Vec::new()];
+        Ok((answer.written(&mut out, &mut err)?, [out, err]))
+    };
+    let gathered = written(Answer::complained("c").showing("a").showing("b"))?;
+    assert_eq!(gathered, (ExitCode::FAILURE, [b"ab".to_vec(), b"c".to_vec()]));
+    assert_eq!(written(Answer::answered(Err("no")))?, (ExitCode::FAILURE, [Vec::new(), b"no\n".to_vec()]));
+    let shown = Ok::<Answer, &str>(Answer::from(Shown::said("a")));
+    assert_eq!(written(Answer::answered(shown))?, (ExitCode::SUCCESS, [b"a".to_vec(), Vec::new()]));
+    Ok(())
 }
 
 #[test]

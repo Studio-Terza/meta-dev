@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::io;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Argument, Code, Process};
@@ -35,6 +36,6 @@ impl Failure {
     }
 }
 
-fn main() -> ExitCode {
-    Process::tell(|arguments| Answer::answered(Failure::answered(&arguments)))
+fn main() -> io::Result<ExitCode> {
+    Process::tell(Failure::answered)
 }

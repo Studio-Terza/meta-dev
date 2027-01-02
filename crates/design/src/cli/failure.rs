@@ -25,18 +25,16 @@ pub enum Failure {
     Unidentified,
     #[error("cannot render the hook settings: {0}")]
     Render(#[source] JsonFailure),
-    #[error("the workspace settings do not read as JSON, so they are left as they are: {0}")]
+    #[error(".claude/settings.local.json does not read as JSON, so it is left as it is: {0}")]
     Unsettled(#[source] JsonFailure),
-    #[error("cannot read or write the workspace settings: {0}")]
-    Unsaved(#[source] Refusal),
+    #[error(transparent)]
+    Refused(#[from] Refusal),
     #[error("the environment does not name \"PATH\", so the launch agents could not find their programs")]
     Pathless,
     #[error("cannot render a launch agent: {0}")]
     Unlisted(#[source] Unlisted),
     #[error("launchctl did not load every launch agent")]
     Unlaunched,
-    #[error("the workspace local.toml names no checkout and repository for the launch agents")]
-    Uncheckedout,
     #[error(
         "the session ran past the cap of {} seconds it was spawned with and was stopped; read where it got to from git and gh", Seconds::from(*.0)
     )]

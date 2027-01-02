@@ -1,4 +1,4 @@
-use store_ports::{Argument, Cause, Fetches, Query, Sql, StoreFailure, Value};
+use store_ports::{Argument, Fetches, Query, Sql, StoreFailure, Value};
 
 use crate::asked::{Refusal, Request};
 use crate::state::Answerer;
@@ -8,10 +8,7 @@ use crate::statement::Statement;
 pub struct Fetch<Q>(Q);
 
 #[derive(Debug)]
-struct Fetching<'answers, A> {
-    answers: &'answers A,
-    refused: Option<Refusal>,
-}
+struct Fetching<'answers, A>(&'answers A);
 
 impl<Q> Fetch<Q> {
     #[must_use]
@@ -21,21 +18,15 @@ impl<Q> Fetch<Q> {
 }
 
 impl<Q: Query + Clone> Request for Fetch<Q> {
-    type Answer = Result<Q::Rows, Refusal>;
+    type Answer = Q::Rows;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
-        let mut fetching = Fetching { answers, refused: None };
-        let rows = self.0.clone().rows(&mut fetching);
-        fetching.refused.map_or_else(|| rows.map_err(Refusal::from), Err)
+    fn answer(&self, answers: &impl Answerer) -> Result<Q::Rows, Refusal> {
+        Ok(self.0.clone().rows(&mut Fetching(answers))?)
     }
 }
 
 impl<A: Answerer> Fetches for Fetching<'_, A> {
     fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        self.answers.fetched(&Statement::new(sql, arguments)).map_err(|refusal| {
-            let failure = StoreFailure::Statement(Cause::told(&refusal));
-            self.refused = Some(refusal);
-            failure
-        })
+        self.0.fetched(&Statement::new(sql, arguments))
     }
 }

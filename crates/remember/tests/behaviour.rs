@@ -6,7 +6,7 @@ use json_ports::{Format, Json};
 use machine::Read;
 use recordings::{Answered, Recordings};
 use remember::{Failure, Places, Recall, Stopping};
-use test_failure::Failed;
+use test_failure::{Cases, Failed};
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 struct Stories {
@@ -43,12 +43,8 @@ impl Story {
 
     fn shown(&self) -> Result<Shown, Failed> {
         let heard = Recordings::new(self.heard.iter().flatten().cloned().collect());
-        let told = match self.told(&heard)? {
-            Ok(Some(shown)) => format!("told:\n{shown}"),
-            Ok(None) => String::from("told nothing"),
-            Err(failure) => format!("failed: {failure}"),
-        };
-        Ok(Shown::said(format_args!("## {}\n{}{told}\n\n", self.name, heard.told())))
+        let ended = Cases::ended(self.told(&heard)?.map(Option::unwrap_or_default))?;
+        Ok(Shown::said(format_args!("## {}\n{}{ended}\n", self.name, heard.told())))
     }
 }
 

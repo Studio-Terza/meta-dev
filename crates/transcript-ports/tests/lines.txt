@@ -1,134 +1,134 @@
-Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], cursor: Size(176) }
-Read { lines: [Said(Record { uuid: Uuid("2"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:02Z"), author: Lead, text: Body("first second") })], cursor: Size(240) }
-Read { lines: [], cursor: Size(194) }
-Read { lines: [], cursor: Size(185) }
-Read { lines: [], cursor: Size(44) }
-Read { lines: [], cursor: Size(89) }
-Read { lines: [], cursor: Size(32) }
-Read { lines: [], cursor: Size(10) }
-Read { lines: [], cursor: Size(1) }
-Read { lines: [Said(Record { uuid: Uuid("abc"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0abcZ"), author: Owner, text: Body("typed words") })], cursor: Size(180) }
-Read { lines: [Said(Record { uuid: Uuid("_a-9"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0_a-9Z"), author: Owner, text: Body("typed words") })], cursor: Size(182) }
-Read { lines: [], cursor: Size(184) }
-Read { lines: [], cursor: Size(180) }
-Read { lines: [], cursor: Size(178) }
-Read { lines: [], cursor: Size(174) }
-Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("a b"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], cursor: Size(160) }
-Read { lines: [], cursor: Size(157) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("a") })], cursor: Size(169) }
-Read { lines: [], cursor: Size(174) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("said") })], cursor: Size(193) }
-Read { lines: [], cursor: Size(121) }
-Read { lines: [], cursor: Size(115) }
-Read { lines: [], cursor: Size(118) }
-Read { lines: [], cursor: Size(123) }
-Read { lines: [], cursor: Size(124) }
-Read { lines: [], cursor: Size(132) }
-Read { lines: [], cursor: Size(131) }
-Read { lines: [], cursor: Size(117) }
-Read { lines: [], cursor: Size(117) }
-Read { lines: [], cursor: Size(125) }
-Read { lines: [], cursor: Size(128) }
-Read { lines: [], cursor: Size(117) }
-Read { lines: [], cursor: Size(118) }
-Read { lines: [], cursor: Size(115) }
-Read { lines: [], cursor: Size(111) }
-Read { lines: [], cursor: Size(122) }
-Read { lines: [], cursor: Size(114) }
-Read { lines: [], cursor: Size(122) }
-Read { lines: [], cursor: Size(113) }
-Read { lines: [], cursor: Size(114) }
-Read { lines: [], cursor: Size(114) }
-Read { lines: [], cursor: Size(113) }
-Read { lines: [], cursor: Size(117) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed") })], cursor: Size(152) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("look") })], cursor: Size(205) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(194) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("a") })], cursor: Size(193) }
-Read { lines: [], cursor: Size(185) }
-Read { lines: [], cursor: Size(187) }
-Read { lines: [], cursor: Size(167) }
-Read { lines: [], cursor: Size(200) }
-Read { lines: [], cursor: Size(188) }
-Read { lines: [], cursor: Size(165) }
-Read { lines: [], cursor: Size(184) }
-Read { lines: [], cursor: Size(211) }
-Read { lines: [], cursor: Size(178) }
-Read { lines: [], cursor: Size(181) }
-Read { lines: [], cursor: Size(173) }
-Read { lines: [], cursor: Size(178) }
-Read { lines: [], cursor: Size(158) }
-Read { lines: [], cursor: Size(141) }
-Read { lines: [], cursor: Size(145) }
-Read { lines: [], cursor: Size(159) }
-Read { lines: [], cursor: Size(175) }
-Read { lines: [], cursor: Size(165) }
-Read { lines: [], cursor: Size(203) }
-Read { lines: [], cursor: Size(185) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("said") })], cursor: Size(172) }
-Read { lines: [], cursor: Size(169) }
-Read { lines: [], cursor: Size(179) }
-Read { lines: [], cursor: Size(176) }
-Read { lines: [], cursor: Size(201) }
-Read { lines: [], cursor: Size(198) }
-Read { lines: [], cursor: Size(195) }
-Read { lines: [], cursor: Size(207) }
-Read { lines: [], cursor: Size(202) }
-Read { lines: [], cursor: Size(226) }
-Read { lines: [], cursor: Size(195) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed while busy") })], cursor: Size(195) }
-Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("see") })], cursor: Size(224) }
-Read { lines: [], cursor: Size(193) }
-Read { lines: [], cursor: Size(147) }
-Read { lines: [], cursor: Size(199) }
-Read { lines: [], cursor: Size(187) }
-Read { lines: [], cursor: Size(183) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(151) }
-Read { lines: [], cursor: Size(167) }
-Read { lines: [], cursor: Size(164) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(164) }
-Read { lines: [], cursor: Size(156) }
-Read { lines: [], cursor: Size(146) }
-Read { lines: [], cursor: Size(162) }
-Read { lines: [], cursor: Size(163) }
-Read { lines: [], cursor: Size(158) }
-Read { lines: [], cursor: Size(153) }
-Read { lines: [], cursor: Size(146) }
-Read { lines: [], cursor: Size(165) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(165) }
-Read { lines: [], cursor: Size(166) }
-Read { lines: [], cursor: Size(154) }
-Read { lines: [], cursor: Size(161) }
-Read { lines: [], cursor: Size(154) }
-Read { lines: [], cursor: Size(156) }
-Read { lines: [], cursor: Size(164) }
-Read { lines: [], cursor: Size(147) }
-Read { lines: [], cursor: Size(155) }
-Read { lines: [], cursor: Size(157) }
-Read { lines: [], cursor: Size(164) }
-Read { lines: [], cursor: Size(163) }
-Read { lines: [], cursor: Size(157) }
-Read { lines: [], cursor: Size(160) }
-Read { lines: [], cursor: Size(162) }
-Read { lines: [], cursor: Size(155) }
-Read { lines: [], cursor: Size(155) }
-Read { lines: [], cursor: Size(153) }
-Read { lines: [], cursor: Size(155) }
-Read { lines: [], cursor: Size(163) }
-Read { lines: [], cursor: Size(159) }
-Read { lines: [], cursor: Size(254) }
-Read { lines: [], cursor: Size(290) }
-Read { lines: [], cursor: Size(224) }
-Read { lines: [Said(Record { uuid: Uuid("9"), session: SessionId("s1"), parent: Some(Uuid("8")), at: Instant("2026-01-01T00:00:09Z"), author: Lead, text: Body("stopping it") })], cursor: Size(261) }
-Read { lines: [], cursor: Size(206) }
-Read { lines: [], cursor: Size(218) }
-Read { lines: [Fed(Fed { at: Instant("2026-01-01T00:00:10Z"), text: Body("Stop hook feedback:\nEarlier owner words bearing on this") })], cursor: Size(192) }
-Read { lines: [Fed(Fed { at: Instant("2026-01-01T00:00:11Z"), text: Body("Stop hook feedback:\nblocked") })], cursor: Size(219) }
-Read { lines: [], cursor: Size(223) }
-Read { lines: [], cursor: Size(174) }
-Read { lines: [], cursor: Size(169) }
+Ok(Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], cursor: Size(176) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("2"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:02Z"), author: Lead, text: Body("first second") })], cursor: Size(240) })
+Ok(Read { lines: [], cursor: Size(194) })
+Ok(Read { lines: [], cursor: Size(185) })
+Ok(Read { lines: [], cursor: Size(44) })
+Ok(Read { lines: [], cursor: Size(89) })
+Err(JsonFailure(Error("EOF while parsing a string", line: 1, column: 31)))
+Err(JsonFailure(Error("missing field `type`", line: 1, column: 9)))
+Err(JsonFailure(Error("EOF while parsing a value", line: 1, column: 0)))
+Ok(Read { lines: [Said(Record { uuid: Uuid("abc"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0abcZ"), author: Owner, text: Body("typed words") })], cursor: Size(180) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("_a-9"), session: SessionId("s1"), parent: None, at: Instant("2026-01-01T00:00:0_a-9Z"), author: Owner, text: Body("typed words") })], cursor: Size(182) })
+Err(JsonFailure(Error("\"msg:1\" is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'", line: 1, column: 29)))
+Err(JsonFailure(Error("\"a b\" is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'", line: 1, column: 27)))
+Err(JsonFailure(Error("\"-a\" is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'", line: 1, column: 26)))
+Err(JsonFailure(Error("\"\" is not a message uuid, which is one bare word of letters, digits, '_' and '-', not starting with '-'", line: 1, column: 24)))
+Ok(Read { lines: [Said(Record { uuid: Uuid("1"), session: SessionId("a b"), parent: None, at: Instant("2026-01-01T00:00:01Z"), author: Owner, text: Body("typed words") })], cursor: Size(160) })
+Err(JsonFailure(Error("an identifier or timestamp is blank", line: 1, column: 58)))
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("a") })], cursor: Size(169) })
+Ok(Read { lines: [], cursor: Size(174) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("said") })], cursor: Size(193) })
+Ok(Read { lines: [], cursor: Size(121) })
+Ok(Read { lines: [], cursor: Size(115) })
+Ok(Read { lines: [], cursor: Size(118) })
+Ok(Read { lines: [], cursor: Size(123) })
+Ok(Read { lines: [], cursor: Size(124) })
+Ok(Read { lines: [], cursor: Size(132) })
+Ok(Read { lines: [], cursor: Size(131) })
+Ok(Read { lines: [], cursor: Size(117) })
+Ok(Read { lines: [], cursor: Size(117) })
+Ok(Read { lines: [], cursor: Size(125) })
+Ok(Read { lines: [], cursor: Size(128) })
+Ok(Read { lines: [], cursor: Size(117) })
+Ok(Read { lines: [], cursor: Size(118) })
+Ok(Read { lines: [], cursor: Size(115) })
+Ok(Read { lines: [], cursor: Size(111) })
+Ok(Read { lines: [], cursor: Size(122) })
+Ok(Read { lines: [], cursor: Size(114) })
+Ok(Read { lines: [], cursor: Size(122) })
+Ok(Read { lines: [], cursor: Size(113) })
+Ok(Read { lines: [], cursor: Size(114) })
+Ok(Read { lines: [], cursor: Size(114) })
+Ok(Read { lines: [], cursor: Size(113) })
+Ok(Read { lines: [], cursor: Size(117) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed") })], cursor: Size(152) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("look") })], cursor: Size(205) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(194) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("a") })], cursor: Size(193) })
+Ok(Read { lines: [], cursor: Size(185) })
+Ok(Read { lines: [], cursor: Size(187) })
+Ok(Read { lines: [], cursor: Size(167) })
+Ok(Read { lines: [], cursor: Size(200) })
+Ok(Read { lines: [], cursor: Size(188) })
+Ok(Read { lines: [], cursor: Size(165) })
+Ok(Read { lines: [], cursor: Size(184) })
+Ok(Read { lines: [], cursor: Size(211) })
+Ok(Read { lines: [], cursor: Size(178) })
+Ok(Read { lines: [], cursor: Size(181) })
+Ok(Read { lines: [], cursor: Size(173) })
+Ok(Read { lines: [], cursor: Size(178) })
+Ok(Read { lines: [], cursor: Size(158) })
+Ok(Read { lines: [], cursor: Size(141) })
+Ok(Read { lines: [], cursor: Size(145) })
+Ok(Read { lines: [], cursor: Size(159) })
+Ok(Read { lines: [], cursor: Size(175) })
+Ok(Read { lines: [], cursor: Size(165) })
+Ok(Read { lines: [], cursor: Size(203) })
+Ok(Read { lines: [], cursor: Size(185) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Lead, text: Body("said") })], cursor: Size(172) })
+Ok(Read { lines: [], cursor: Size(169) })
+Ok(Read { lines: [], cursor: Size(179) })
+Ok(Read { lines: [], cursor: Size(176) })
+Ok(Read { lines: [], cursor: Size(201) })
+Ok(Read { lines: [], cursor: Size(198) })
+Ok(Read { lines: [], cursor: Size(195) })
+Ok(Read { lines: [], cursor: Size(207) })
+Ok(Read { lines: [], cursor: Size(202) })
+Ok(Read { lines: [], cursor: Size(226) })
+Ok(Read { lines: [], cursor: Size(195) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("typed while busy") })], cursor: Size(195) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("8"), session: SessionId("s1"), parent: Some(Uuid("1")), at: Instant("2026-01-01T00:00:08Z"), author: Owner, text: Body("see") })], cursor: Size(224) })
+Ok(Read { lines: [], cursor: Size(193) })
+Ok(Read { lines: [], cursor: Size(147) })
+Ok(Read { lines: [], cursor: Size(199) })
+Ok(Read { lines: [], cursor: Size(187) })
+Ok(Read { lines: [], cursor: Size(183) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(151) })
+Ok(Read { lines: [], cursor: Size(167) })
+Ok(Read { lines: [], cursor: Size(164) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(164) })
+Ok(Read { lines: [], cursor: Size(156) })
+Ok(Read { lines: [], cursor: Size(146) })
+Ok(Read { lines: [], cursor: Size(162) })
+Ok(Read { lines: [], cursor: Size(163) })
+Ok(Read { lines: [], cursor: Size(158) })
+Ok(Read { lines: [], cursor: Size(153) })
+Ok(Read { lines: [], cursor: Size(146) })
+Ok(Read { lines: [], cursor: Size(165) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(165) })
+Ok(Read { lines: [], cursor: Size(166) })
+Ok(Read { lines: [], cursor: Size(154) })
+Ok(Read { lines: [], cursor: Size(161) })
+Ok(Read { lines: [], cursor: Size(154) })
+Ok(Read { lines: [], cursor: Size(156) })
+Ok(Read { lines: [], cursor: Size(164) })
+Ok(Read { lines: [], cursor: Size(147) })
+Ok(Read { lines: [], cursor: Size(155) })
+Ok(Read { lines: [], cursor: Size(157) })
+Ok(Read { lines: [], cursor: Size(164) })
+Ok(Read { lines: [], cursor: Size(163) })
+Ok(Read { lines: [], cursor: Size(157) })
+Ok(Read { lines: [], cursor: Size(160) })
+Ok(Read { lines: [], cursor: Size(162) })
+Ok(Read { lines: [], cursor: Size(155) })
+Ok(Read { lines: [], cursor: Size(155) })
+Ok(Read { lines: [], cursor: Size(153) })
+Ok(Read { lines: [], cursor: Size(155) })
+Ok(Read { lines: [], cursor: Size(163) })
+Ok(Read { lines: [], cursor: Size(159) })
+Ok(Read { lines: [], cursor: Size(254) })
+Ok(Read { lines: [], cursor: Size(290) })
+Ok(Read { lines: [], cursor: Size(224) })
+Ok(Read { lines: [Said(Record { uuid: Uuid("9"), session: SessionId("s1"), parent: Some(Uuid("8")), at: Instant("2026-01-01T00:00:09Z"), author: Lead, text: Body("stopping it") })], cursor: Size(261) })
+Ok(Read { lines: [], cursor: Size(206) })
+Ok(Read { lines: [], cursor: Size(218) })
+Ok(Read { lines: [Fed(Fed { at: Instant("2026-01-01T00:00:10Z"), text: Body("Stop hook feedback:\nEarlier owner words bearing on this") })], cursor: Size(192) })
+Ok(Read { lines: [Fed(Fed { at: Instant("2026-01-01T00:00:11Z"), text: Body("Stop hook feedback:\nblocked") })], cursor: Size(219) })
+Ok(Read { lines: [], cursor: Size(223) })
+Ok(Read { lines: [], cursor: Size(174) })
+Ok(Read { lines: [], cursor: Size(169) })

@@ -1,14 +1,22 @@
+use std::io;
 use std::process::ExitCode;
 
 use console_ports::{Answer, Environment, Process, Shown};
-use file_ports::Disk;
+use file_ports::{Disk, FileFailure};
 use golden_recorder::Records;
+use json_ports::JsonFailure;
 
-fn main() -> ExitCode {
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+enum Failure {
+    Unheard(#[from] io::Error),
+    Unread(#[from] JsonFailure),
+    Unwritten(#[from] FileFailure),
+}
+
+fn main() -> io::Result<ExitCode> {
     Process::tell(|_arguments| {
-        let heard = Process.input().map_err(|unheard| unheard.to_string());
-        let records = heard.and_then(|output| output.parsed::<Records>().map_err(|unread| unread.to_string()));
-        let written = records.and_then(|read| read.written(&Disk).map_err(|unwritten| unwritten.to_string()));
-        Answer::reported(written.map(|count| Shown::said(format_args!("recorded {count} goldens\n"))))
+        let count = Process.input()?.parsed::<Records>()?.written(&Disk)?;
+        Ok::<Answer, Failure>(Answer::from(Shown::said(format_args!("recorded {count} goldens\n"))))
     })
 }

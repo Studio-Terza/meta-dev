@@ -246,24 +246,24 @@ err = "usage: ci <report> <shard>...\n"
 
 [[case]]
 arguments = ["report.json", "shard"]
-heard = [{ Refused = "No such file or directory (os error 2)" }]
+heard = [{ Refused = "shard/outcomes.json: No such file or directory (os error 2)" }]
 code = 1
-err = "cannot read shard/outcomes.json: No such file or directory"
+err = "cannot read or write shard/outcomes.json: No such file or directory"
 
 [[case]]
 arguments = ["report.json", "shard"]
 heard = [{ Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Shrugged", "log_path": "baseline.log" }] }' }]
 code = 1
-err = "cannot read the outcomes in shard/outcomes.json: "
+err = "cannot read or write shard/outcomes.json: unknown variant `Shrugged`"
 
 [[case]]
 arguments = ["report.json", "shard"]
 heard = [
   { Read = '{ "outcomes": [{ "scenario": "Baseline", "summary": "Success", "log_path": "baseline.log" }] }' },
-  { Refused = "No such file or directory (os error 2)" },
+  { Refused = "shard/baseline.log: No such file or directory (os error 2)" },
 ]
 code = 1
-err = "cannot read shard/baseline.log: No such file or directory"
+err = "cannot read or write shard/baseline.log: No such file or directory"
 
 # A test is in the matrix if any run names it: one only the baseline ran, one only a missed
 # mutant's run reached and one only an unviable mutant's run reached are all tautological.
@@ -317,6 +317,6 @@ written = { "report.json" = '''
 
 [[case]]
 arguments = ["absent/report.json", "."]
-heard = [{ Read = '{ "outcomes": [] }' }, { Refused = "No such file or directory (os error 2)" }]
+heard = [{ Read = '{ "outcomes": [] }' }, { Refused = "absent/report.json: No such file or directory (os error 2)" }]
 code = 1
-err = "cannot write absent/report.json: No such file or directory"
+err = "cannot read or write absent/report.json: No such file or directory"

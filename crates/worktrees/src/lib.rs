@@ -2,10 +2,10 @@
 
 use std::fmt;
 
-use dispatch_ports::{Ran, Unanswered};
+use dispatch_ports::{Printed, Ran};
 use file_ports::Location;
-use git_ports::{BranchDelete, Fetch, Moving, Quiet, QuietDay, Worktree, WorktreeList, WorktreeRemove};
-use machine::{Answerer, Driven, State};
+use git_ports::{BranchDelete, Fetch, QuietDay, Worktree, WorktreeList, WorktreeRemove};
+use machine::{Ended, Refusal, State};
 use machine_derive::Asking;
 
 #[derive(Asking, Debug)]
@@ -45,55 +45,46 @@ impl Clearing {
 }
 
 impl State for Clearing {
+    type Failure = Refusal;
     type Next = Judging;
 
-    fn next(self, ClearingAsks { fetch: _fetched, listed }: Self::Answer) -> Judging {
+    fn next(self, ClearingAsks { fetch: _fetched, listed }: Self::Answer) -> Result<Judging, Refusal> {
         let Clearing { checkout, .. } = self;
-        let beside = listed.into_iter().flatten().filter_map(|worktree| worktree.beside(&checkout));
-        let worktrees: Vec<Worktree> = beside.collect();
-        Judging { days: worktrees.iter().map(|worktree| worktree.day(&checkout)).collect(), worktrees, checkout }
+        let worktrees: Vec<Worktree> = listed.into_iter().filter_map(|worktree| worktree.beside(&checkout)).collect();
+        Ok(Judging { days: worktrees.iter().map(|worktree| worktree.day(&checkout)).collect(), worktrees, checkout })
     }
 }
 
 impl State for Judging {
+    type Failure = Refusal;
     type Next = Deleting;
 
-    fn next(self, days: Self::Answer) -> Deleting {
+    fn next(self, days: Self::Answer) -> Result<Deleting, Refusal> {
         let Judging { worktrees, checkout, .. } = self;
         let judged = worktrees.into_iter().zip(days);
-        let dead: Vec<Worktree> = judged.filter_map(|(worktree, day)| Deleting::dead(worktree, day)).collect();
-        Deleting {
+        let dead: Vec<Worktree> = judged.filter_map(|(worktree, day)| Deleting::dead(worktree, &day)).collect();
+        Ok(Deleting {
             removals: dead.iter().map(|worktree| worktree.removal(&checkout)).collect(),
             branches: dead.iter().map(|worktree| worktree.deletion(&checkout)).collect(),
             dead,
-        }
+        })
     }
 }
 
 impl State for Deleting {
-    type Next = Cleared;
+    type Failure = Refusal;
+    type Next = Ended<Cleared>;
 
-    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Cleared {
+    fn next(self, DeletingAsks { removals, branches: _deleted }: Self::Answer) -> Result<Ended<Cleared>, Refusal> {
         let removed = self.dead.into_iter().zip(removals);
-        let cleared = removed.filter(|(_worktree, ran)| matches!(ran, Some(Ran::Succeeded(_))));
-        Cleared(cleared.map(|(worktree, _ran)| worktree).collect())
-    }
-}
-
-impl Driven for Cleared {
-    type Ended = Cleared;
-
-    fn driven(self, _: &impl Answerer) -> Cleared {
-        self
+        let cleared = removed.filter(|(_worktree, ran)| matches!(ran, Ran::Succeeded(_)));
+        Ok(Ended(Cleared(cleared.map(|(worktree, _ran)| worktree).collect())))
     }
 }
 
 impl Deleting {
-    fn dead(worktree: Worktree, day: Result<Quiet, Unanswered<Moving>>) -> Option<Worktree> {
-        match day {
-            Ok(Quiet) => Some(worktree),
-            Err(_moving) => worktree.gone(),
-        }
+    fn dead(worktree: Worktree, day: &Ran) -> Option<Worktree> {
+        if *day == Ran::Succeeded(Printed::default()) { Some(worktree) } else { worktree.gone() }
     }
 }
 

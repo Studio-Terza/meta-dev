@@ -1,9 +1,9 @@
 use std::ffi::OsString;
 use std::io;
 use std::process::ExitCode;
-use test_failure::Failed;
+use test_failure::{Cases, Failed};
 
-use console_ports::{Answer, Argument, Environment, Heard, Shown, Variable, Variables};
+use console_ports::{Argument, Environment, Heard, Shown, Variable, Variables};
 use design::Cli;
 use newtype::Newtype;
 use recordings::{Answered, Recordings};
@@ -75,11 +75,8 @@ impl Step {
         let words = rooted.into_iter().chain(self.words.iter().map(Shown::to_string));
         let spoken: Vec<Argument> = words.map(|word| Argument::new(OsString::from(word))).collect();
         let recordings = Recordings::new(self.heard.iter().flat_map(Turn::flat).collect());
-        let answer = Answer::reported(Cli::parsed(&environment, &spoken).and_then(|cli| cli.told(&recordings)));
-        let [mut said, mut complained] = [Vec::new(), Vec::new()];
-        let code = answer.written(&mut said, &mut complained);
-        let [out, err] = [said, complained].map(String::from_utf8);
-        Ok(Shown::said(format_args!("{}{}{code:?}\n{}", out?, err?, recordings.told())))
+        let ended = Cases::ended(Cli::parsed(&environment, &spoken).and_then(|cli| cli.told(&recordings)))?;
+        Ok(Shown::said(format_args!("{ended}{}", recordings.told())))
     }
 }
 

@@ -1,4 +1,4 @@
-use crate::{Fetches, Prepared, StoreFailure};
+use crate::{ColumnFailure, Fetches, Prepared, StoreFailure};
 
 pub trait Query {
     type Rows;
@@ -9,5 +9,5 @@ pub trait Query {
 pub trait Statement {
     type Row;
 
-    fn prepared(&self) -> Prepared<Self::Row>;
+    fn prepared(&self) -> Result<Prepared<Self::Row>, ColumnFailure>;
 }
