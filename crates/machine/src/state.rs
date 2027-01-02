@@ -3,12 +3,11 @@ use std::future::Ready;
 
 use dispatch_ports::{Call, Ran};
 use file_ports::{Bytes, Location, Size, Text};
-use store_ports::{StoreFailure, Value};
+use store_ports::{Batch, Query};
 use timer_ports::Elapsed;
 
 use crate::asked::{Refusal, Request, Written};
 use crate::file_of::FileOf;
-use crate::statement::Statement;
 
 pub trait State: Request + Sized {
     type Failure: From<Refusal>;
@@ -38,9 +37,9 @@ pub trait Answerer: fmt::Debug {
 
     fn wrote(&self, file: &Location, text: &Text) -> Result<Written, Refusal>;
 
-    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, StoreFailure>;
+    fn fetched<Q: Query>(&self, query: &Q) -> Result<Q::Rows, Refusal>;
 
-    fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal>;
+    fn committed<B: Batch>(&self, batch: &B) -> Result<store_ports::Written, Refusal>;
 }
 
 #[derive(Debug)]

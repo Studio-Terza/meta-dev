@@ -6,9 +6,7 @@ use console_ports::Shown;
 use file_ports::{Location, Naming};
 use json_derive::Foreign;
 use json_ports::Switch;
-use machine::{
-    Answerer, Both, Commit, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write,
-};
+use machine::{Answerer, Both, Commit, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, State, Step, Write};
 use machine_derive::Asking;
 use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
@@ -76,7 +74,7 @@ struct Reading {
 #[derive(Asking, Debug)]
 struct Storing {
     #[asks]
-    commits: Vec<Commit>,
+    commits: Vec<Commit<SessionRecords>>,
     turn: Turn,
 }
 
@@ -211,9 +209,9 @@ impl State for Reading {
         let grown = cursors.into_iter().zip(read).filter_map(|(from, bytes)| {
             let records = |lines: transcript_ports::Read| {
                 let to = lines.reached(&from)?;
-                Some(Commit::of(SessionRecords::new(lines, to)).map_err(Refusal::from))
+                Some(Commit::new(SessionRecords::new(lines, to)))
             };
-            from.complete(&bytes).map(records).transpose().map(Result::flatten)
+            from.complete(&bytes).map(records).transpose()
         });
         Ok(Storing { commits: grown.collect::<Result<_, _>>()?, turn })
     }

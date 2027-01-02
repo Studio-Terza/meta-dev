@@ -709,7 +709,6 @@ dependencies = [
  "json-derive",
  "json-ports",
  "newtype",
- "pipeline",
  "recordings",
  "serde",
  "store-ports",

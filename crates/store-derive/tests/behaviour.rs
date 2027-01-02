@@ -53,7 +53,7 @@ enum Turn {
 struct Table(Vec<Value>);
 
 impl Fetches for Table {
-    fn fetched(&mut self, _: Sql, _: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, _: Sql, _: &[Argument]) -> Result<Vec<Vec<Value>>, StoreFailure> {
         Ok(vec![self.0.clone()])
     }
 }

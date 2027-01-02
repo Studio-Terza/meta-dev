@@ -8,7 +8,7 @@ use grammar::Spelt;
 use json_ports::{Format, Json, Text};
 use machine::{Commit, Fetch, FileOf, ReadFrom, Request};
 use recordings::{Answered, Recordings};
-use store_ports::Query;
+use store_ports::{Query, Written};
 use transcript_ports::{Body, Instant, ProjectSlug, Read, ReadTo, SessionCursors, SessionId, SessionRecords, Uuid};
 
 const FIXTURE: &str = include_str!("lines.jsonl");
@@ -35,7 +35,7 @@ struct Shown;
 struct Stored;
 
 impl Stored {
-    fn read<Asking: Query + Clone>(query: Asking, answers: &str) -> Result<Asking::Rows, Failed> {
+    fn read<Asking: Query>(query: Asking, answers: &str) -> Result<Asking::Rows, Failed> {
         Ok(Fetch::new(query).answer(&Recordings::new(Json::read::<Vec<Answered>>(answers)?))?)
     }
 }
@@ -101,10 +101,12 @@ fn a_read_is_stored_as_its_messages_and_where_it_ended() -> Result<ExitCode, Fai
     let readable = format!("{}\n", first.join("\n"));
     let read = start.complete(&Bytes::from(&readable))?;
     let to = read.reached(&start).ok_or("the read moved the cursor on")?;
-    let stored = format!("{:?}", Commit::of(SessionRecords::new(read, to))?);
+    let recordings = Recordings::new(Json::read::<Vec<Answered>>(r#"[{"Committed":2}]"#)?);
+    let written = Commit::new(SessionRecords::new(read, to)).answer(&recordings)?;
+    let stored = recordings.told().to_string();
     let ended = format!(r#"[Text("s9"), Integer({})]"#, readable.len());
     let named = ["INTO messages", r#"Text("typed words")"#, &ended].map(|part| stored.contains(part));
-    Passed::equal(&named, &[true; 3])
+    Passed::equal(&(written, named), &(Written::changed(2)?, [true; 3]))
 }
 
 #[test]

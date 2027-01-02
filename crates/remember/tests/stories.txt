@@ -1,14 +1,14 @@
 ## a stop with nothing running stores the new lines, picks and files at once, writes the tree and the index, and tells the stall, then the quotes by level and ruling
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 read /h/t/s.jsonl from 7
 read /h/t/new.jsonl from 0
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")] }
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("a1"), Text("s"), Text("n1"), Text("2026-01-03T00:00:01Z"), Text("lead"), Text("Understood.")] }
-commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(395)] }
+commit Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n") [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")]
+commit Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n") [Text("a1"), Text("s"), Text("n1"), Text("2026-01-03T00:00:01Z"), Text("lead"), Text("Understood.")]
+commit Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n") [Text("s"), Integer(395)]
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 run 2 at once
@@ -70,15 +70,15 @@ unfiled
 ExitCode(unix_exit_status(0))
 
 ## a stop the hook itself went on from stores the new lines, asks no model and tells nothing
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 read /h/t/s.jsonl from 0
-commit Statement { sql: Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n"), arguments: [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")] }
-commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(165)] }
+commit Sql("\nINSERT\n  OR IGNORE INTO messages (uuid, session, parent, at, author, body)\nVALUES\n  (?1, ?2, ?3, ?4, ?5, ?6)\n") [Text("n1"), Text("s"), Null, Text("2026-01-03T00:00:00Z"), Text("owner"), Text("Wait for mutants.")]
+commit Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n") [Text("s"), Integer(165)]
 ExitCode(unix_exit_status(0))
 
 ## each running task whose output was not written for twenty minutes is named, one written since or without an output is not, and with something running nothing stalled
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 idle /h/tasks/s/tasks/b1.output
 idle /h/tasks/s/tasks/b2.output
@@ -88,17 +88,17 @@ OVERRUN: this background task has written nothing for 20 minutes; check it and s
 OVERRUN: this background task has written nothing for 20 minutes; check it and stop it: b4 (Wait for ci)ExitCode(unix_exit_status(0))
 
 ## a session with only a scheduled prompt has not stalled
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 ExitCode(unix_exit_status(0))
 
 ## with an empty tree every word is new, is read and is filed
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 run 2 at once
@@ -143,12 +143,12 @@ unfiled
 ExitCode(unix_exit_status(0))
 
 ## a filing that fails ends the stop with its error
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 run 2 at once
@@ -170,11 +170,11 @@ claude's result is an error
 ExitCode(unix_exit_status(1))
 
 ## a pick that runs past its time ends the stop with its error
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 run 1 at once
@@ -190,12 +190,12 @@ the program ran past its deadline
 ExitCode(unix_exit_status(1))
 
 ## with every word filed one call is made, and with nothing picked nothing is read or told
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 idle /h/tasks/s/tasks/b1.output
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 run 1 at once
@@ -210,57 +210,57 @@ List the nodes whose rulings bear on the message above: an earlier answer to any
 ExitCode(unix_exit_status(0))
 
 ## a tree that does not read is left as it is and fails the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 list /h/t/memory
 the ruling tree in .meta/rulings.json does not read as its typed JSON, so it is left as it is: invalid type: string "none", expected a sequence at line 1 column 15
 ExitCode(unix_exit_status(1))
 
 ## a missing tree fails the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 make /h/w/.meta/agents
 make /h/t/memory
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 read /h/w/.meta/rulings.json: it does not exist
 ExitCode(unix_exit_status(1))
 
 ## a transcript line that is not JSON fails the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 read /h/t/s.jsonl from 0
 the transcript of session s: expected ident at line 1 column 2
 ExitCode(unix_exit_status(1))
 
 ## transcripts that cannot be listed fail the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 Permission denied
 ExitCode(unix_exit_status(1))
 
 ## a transcript that cannot be read fails the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 read /h/t/s.jsonl from 0
 Permission denied
 ExitCode(unix_exit_status(1))
 
 ## lines that cannot be stored fail the stop
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/t
 read /h/t/s.jsonl from 0
-commit Statement { sql: Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n"), arguments: [Text("s"), Integer(27)] }
+commit Sql("\nINSERT INTO\n  cursors (session, read_to)\nVALUES\n  (?1, ?2)\nON CONFLICT (session) DO UPDATE\nSET\n  read_to = excluded.read_to\nWHERE\n  read_to != excluded.read_to\n") [Text("s"), Integer(27)]
 database is locked
 ExitCode(unix_exit_status(1))
 
 ## the backtest searches every twentieth held-out stop from the second, over the words said before it, and counts what it showed, what of it bears and what the old hook had shown
 read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 run 1 at once
 +300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
@@ -303,7 +303,7 @@ ExitCode(unix_exit_status(0))
 
 ## a model call that gives no list ends the backtest with its error
 read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 run 1 at once
 +300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:
@@ -339,7 +339,7 @@ ExitCode(unix_exit_status(1))
 
 ## a backtest that quotes nothing has nothing to judge
 read /h/t/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  uuid,\n  at,\n  author,\n  body\nFROM\n  messages\n") []
 read /h/w/.meta/rulings.json
 run 1 at once
 +300 claude -p --output-format json --json-schema {"type":"object","properties":{"listed":{"type":"array","items":{"type":"integer"}}},"required":["listed"]} --setting-sources user --strict-mcp-config --tools  --effort low --model haiku in /h/w/.meta/agents fed:

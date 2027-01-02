@@ -6,7 +6,7 @@ use digest_ports::Stamp;
 use file_ports::{Location, Placed};
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
-use store_ports::{Argument, Batch, Schema, Sql, StoreFailure, Value, Written};
+use store_ports::{Batch, Query, Schema, StoreFailure, Written};
 
 use super::failed::{Unbuilt, Unexecuted, Unopened};
 pub(super) use connected::Connected;
@@ -64,12 +64,15 @@ impl Opened {
         }
     }
 
-    pub(super) fn fetched(&self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        Connected::over(&self.connection).fetched(sql, arguments)
+    pub(super) fn fetched<Q: Query>(&self, query: &Q) -> Result<Q::Rows, StoreFailure> {
+        query.rows(&mut Connected::over(&self.connection))
     }
 
-    pub(super) fn transacted<B: Batch>(&self, batch: B) -> Result<Written, B::Failure> {
-        self.settled(|connection| batch.written(&mut Connected::over(connection)))
+    pub(super) fn transacted(&self, batch: &impl Batch) -> Result<Written, StoreFailure> {
+        let transaction = self.connection.unchecked_transaction().map_err(Unexecuted::from)?;
+        let written = batch.written(&mut Connected::over(&transaction))?;
+        transaction.commit().map_err(Unexecuted::from)?;
+        Ok(written)
     }
 
     fn configured(connection: Connection) -> Result<Opened, StoreFailure> {
@@ -80,23 +83,11 @@ impl Opened {
     }
 
     fn stamped(self, schema: Stamped) -> Result<Opened, StoreFailure> {
-        self.settled(|connection| {
-            connection.execute_batch(schema.sql).map_err(Unbuilt::from)?;
-            let stamping = format!("PRAGMA {} = {};", Self::STAMP, schema.stamp);
-            connection.execute_batch(&stamping).map_err(Unbuilt::from)?;
-            Ok::<(), StoreFailure>(())
-        })?;
+        let transaction = self.connection.unchecked_transaction().map_err(Unexecuted::from)?;
+        transaction.execute_batch(schema.sql).map_err(Unbuilt::from)?;
+        let stamping = format!("PRAGMA {} = {};", Self::STAMP, schema.stamp);
+        transaction.execute_batch(&stamping).map_err(Unbuilt::from)?;
+        transaction.commit().map_err(Unexecuted::from)?;
         Ok(self)
-    }
-
-    fn settled<Done, Failure: From<StoreFailure>>(
-        &self,
-        writing: impl FnOnce(&Connection) -> Result<Done, Failure>,
-    ) -> Result<Done, Failure> {
-        let transaction =
-            self.connection.unchecked_transaction().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
-        let written = writing(&transaction)?;
-        transaction.commit().map_err(Unexecuted::from).map_err(StoreFailure::from)?;
-        Ok(written)
     }
 }

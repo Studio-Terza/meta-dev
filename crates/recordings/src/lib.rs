@@ -4,10 +4,10 @@ use std::{fmt, vec};
 use console_ports::Shown;
 use dispatch_ports::{Call, Complained, Printed, Ran};
 use file_ports::{Bytes, Location, Size, Text};
-use machine::{Answerer, FileOf, Refusal, Statement, Written};
+use machine::{Answerer, FileOf, Refusal, Written};
 use newtype::{Count, Newtype};
 use newtype_derive::Deserialize;
-use store_ports::{Cause, StoreFailure, Value};
+use store_ports::{Argument, Batch, Cause, Execute, Fetches, Query, Sql, StoreFailure, Value};
 use timer_ports::{Elapsed, Seconds, Timeout, Wall};
 
 #[derive(json_derive::Foreign, Clone, Debug, serde::Deserialize)]
@@ -150,21 +150,34 @@ impl Answerer for Recordings {
         self.writing(format_args!("write {}:\n{text}", file.display()))
     }
 
-    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        match self.heard(format_args!("fetch {statement:?}")) {
+    fn fetched<Q: Query>(&self, query: &Q) -> Result<Q::Rows, Refusal> {
+        Ok(query.rows(&mut &*self)?)
+    }
+
+    fn committed<B: Batch>(&self, batch: &B) -> Result<store_ports::Written, Refusal> {
+        let _noted = batch.written(&mut &*self)?;
+        match self.next() {
+            Recorded::Committed(rows) => Ok(store_ports::Written::new(rows)),
+            other => Err(other.refused(format_args!("commit"))),
+        }
+    }
+}
+
+impl Fetches for &Recordings {
+    fn fetched(&mut self, sql: Sql, arguments: &[Argument]) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        match self.heard(format_args!("fetch {sql:?} {arguments:?}")) {
             Recorded::Rows(rows) => {
                 Ok(rows.into_iter().map(|row| row.into_iter().map(Value::from).collect()).collect())
             }
             other => Err(StoreFailure::Statement(Cause::told(&other.refused(format_args!("fetch"))))),
         }
     }
+}
 
-    fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal> {
-        let told: Vec<String> = statements.iter().map(|statement| format!("commit {statement:?}")).collect();
-        match self.heard(format_args!("{}", told.join("\n"))) {
-            Recorded::Committed(rows) => Ok(store_ports::Written::new(rows)),
-            other => Err(other.refused(format_args!("commit"))),
-        }
+impl Execute for &Recordings {
+    fn executed(&mut self, sql: Sql, arguments: &[Argument]) -> Result<store_ports::Written, StoreFailure> {
+        self.noted(format_args!("commit {sql:?} {arguments:?}"));
+        Ok(store_ports::Written::default())
     }
 }
 

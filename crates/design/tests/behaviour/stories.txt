@@ -79,17 +79,17 @@ ExitCode(unix_exit_status(1))
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[],"session_crons":[]}
 {"decision":"block","reason":"Nothing is running: no background shell or agent will wake you, so the turn has stalled."}
 ExitCode(unix_exit_status(0))
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/.claude/projects/-h-work
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":false,"background_tasks":[{"id":"b1","type":"shell","status":"running","description":"Run the sweep","command":"sleep 1"}],"session_crons":[]}
 ExitCode(unix_exit_status(0))
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 list /h/.claude/projects/-h-work
 idle /h/tmp/-h-work/s/tasks/b1.output
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true,"background_tasks":[],"session_crons":[]}
 a store statement failed: database is locked
 ExitCode(unix_exit_status(1))
-fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
+fetch Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n") []
 
 ## the hook install writes only the hooks of the workspace settings and a launch agent for each job, loads each after unloading any earlier one, and unloads the retired reconcile job last, where none loaded is no failure
 $ hook --install < 

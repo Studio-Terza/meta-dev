@@ -103,21 +103,21 @@ impl Store {
         &self.asked
     }
 
-    fn heard(&mut self, sql: Sql, arguments: Vec<Argument>) {
-        let said = Asked { sql, arguments };
+    fn heard(&mut self, sql: Sql, arguments: &[Argument]) {
+        let said = Asked { sql, arguments: arguments.to_vec() };
         self.asked = mem::take(&mut self.asked).into_iter().chain([said]).collect();
     }
 }
 
 impl Fetches for Store {
-    fn fetched(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Vec<Vec<Value>>, StoreFailure> {
+    fn fetched(&mut self, sql: Sql, arguments: &[Argument]) -> Result<Vec<Vec<Value>>, StoreFailure> {
         self.heard(sql, arguments);
         Ok(self.rows.clone())
     }
 }
 
 impl Execute for Store {
-    fn executed(&mut self, sql: Sql, arguments: Vec<Argument>) -> Result<Written, StoreFailure> {
+    fn executed(&mut self, sql: Sql, arguments: &[Argument]) -> Result<Written, StoreFailure> {
         self.heard(sql, arguments);
         Ok(Written::new(Count::of([()])))
     }

@@ -43,8 +43,8 @@ impl Answers {
 impl Query for Asking {
     type Rows = Vec<Vec<Value>>;
 
-    fn rows(self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
-        statements.fetched(Sql::new("SELECT task, runs FROM overruns"), Vec::new())
+    fn rows(&self, statements: &mut impl Fetches) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        statements.fetched(Sql::new("SELECT task, runs FROM overruns"), &[])
     }
 }
 
@@ -56,9 +56,9 @@ fn a_recording_tells_what_was_asked_and_answers_with_what_was_recorded() -> Resu
     let told = |line: &str| Shown::said(format_args!("{line}\n"));
     let files = Ok(["/w/a.txt", "/w/b.txt"].map(str::to_owned).to_vec());
     let rows = Ok(vec![vec![Value::Text("worker".to_owned()), Value::Integer(2)]]);
-    let fetched = "fetch Statement { sql: Sql(\"SELECT task, runs FROM overruns\"), arguments: [] }";
-    let deleting = Commit::of(Prepared::written("DELETE FROM overruns", Vec::new()))?;
-    let committed = "commit Statement { sql: Sql(\"DELETE FROM overruns\"), arguments: [] }";
+    let fetched = "fetch Sql(\"SELECT task, runs FROM overruns\") []";
+    let deleting = Commit::new(Prepared::written("DELETE FROM overruns", Vec::new()));
+    let committed = "commit Sql(\"DELETE FROM overruns\") []";
     let missed = answers.missing.clone();
     let [read, missing] =
         [answers.read.clone(), answers.missing].map(|filed| Answers::heard(&Read::new(file.clone()), filed));
