@@ -82,7 +82,8 @@ impl Outcomes {
     }
 
     pub(crate) fn under(self, directory: &Location) -> Outcomes {
-        let placed = |outcome: Outcome| Outcome { log_path: directory.join(outcome.log_path), ..outcome };
+        let placed =
+            |Outcome { scenario, summary, log_path }| Outcome { scenario, summary, log_path: directory.join(log_path) };
         Outcomes { outcomes: self.outcomes.into_iter().map(placed).collect() }
     }
 
