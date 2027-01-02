@@ -16,7 +16,7 @@ pub struct SystemShell;
 struct Running {
     child: Child,
     deadline: Deadline,
-    feeding: Option<JoinHandle<io::Result<()>>>,
+    feeding: Option<JoinHandle<io::Result<Printed>>>,
     reading: Option<JoinHandle<io::Result<Printed>>>,
     complaining: Option<JoinHandle<io::Result<Printed>>>,
 }
@@ -27,11 +27,12 @@ impl SystemShell {
     }
 
     pub fn every(calls: &[Call]) -> Result<Vec<Ran>, DispatchFailure> {
-        let started: Vec<io::Result<Running>> = calls.iter().map(Running::started).collect();
-        let awaited = started.into_iter().zip(calls);
-        let ended: Vec<Result<Ran, DispatchFailure>> =
-            awaited.map(|(running, call)| running.and_then(Running::ended).map_err(call.failed())).collect();
-        ended.into_iter().collect()
+        let ended = SystemShell::awaited(calls.iter().map(Running::started).collect());
+        ended.into_iter().zip(calls).map(|(ran, call)| ran.map_err(call.failed())).collect()
+    }
+
+    fn awaited(running: Vec<io::Result<Running>>) -> Vec<io::Result<Ran>> {
+        running.into_iter().map(|started| started.and_then(Running::ended)).collect()
     }
 }
 
@@ -66,16 +67,9 @@ impl Running {
     }
 
     fn waited(&mut self) -> io::Result<Option<ExitStatus>> {
-        let clock = iter::successors(Some(Wall::now()), |_before| Some(Wall::now()));
-        let mut slices = clock.map_while(|now| self.deadline.slice(now, Elapsed::from(Running::POLL)));
-        let ended = slices.find_map(|left| {
-            let polled = self.child.try_wait().transpose();
-            if polled.is_none() {
-                thread::sleep(Duration::from(left));
-            }
-            polled
-        });
-        ended.transpose()
+        let Running { child, deadline, .. } = self;
+        let later = |now: &Wall| deadline.slice(*now, Elapsed::from(Running::POLL)).map(Elapsed::slept);
+        iter::successors(Some(Wall::now()), later).find_map(|_now| child.try_wait().transpose()).transpose()
     }
 
     fn slain(mut self) -> io::Result<Ran> {
@@ -85,7 +79,7 @@ impl Running {
         Ok(Ran::Overdue)
     }
 
-    fn joined<Told: Default>(thread: Option<JoinHandle<io::Result<Told>>>) -> io::Result<Told> {
+    fn joined(thread: Option<JoinHandle<io::Result<Printed>>>) -> io::Result<Printed> {
         let told = thread.map(|running| running.join().map_err(|_panicked| io::Error::other(Running::PANICKED)));
         Ok(told.transpose()?.transpose()?.unwrap_or_default())
     }

@@ -42,18 +42,24 @@ pub enum Ran {
 }
 
 impl Ran {
-    pub fn succeeded(self) -> Result<Printed, Unanswered> {
+    pub fn read<Held, Unread: fmt::Display>(
+        self,
+        read: impl FnOnce(&Printed) -> Result<Held, Unread>,
+    ) -> Result<Held, Unanswered> {
         match self {
-            Ran::Succeeded(printed) => Ok(printed),
+            Ran::Succeeded(printed) => {
+                read(&printed).map_err(|unread| Unanswered::Unread(Complained(unread.to_string())))
+            }
             Ran::Failed(_, complained) => Err(Unanswered::Failed(complained)),
             Ran::Overdue => Err(Unanswered::Overdue),
         }
     }
 
-    pub fn finished(self) -> Result<Printed, Unanswered> {
+    #[must_use]
+    pub fn finished(self) -> Ran {
         match self {
-            Ran::Succeeded(printed) | Ran::Failed(printed, _) => Ok(printed),
-            Ran::Overdue => Err(Unanswered::Overdue),
+            Ran::Succeeded(printed) | Ran::Failed(printed, _) => Ran::Succeeded(printed),
+            Ran::Overdue => Ran::Overdue,
         }
     }
 }
@@ -91,13 +97,13 @@ impl Call {
         if self.fed.is_some() { Stdio::piped() } else { Stdio::null() }
     }
 
-    pub(crate) fn feed(&self, mut stdin: ChildStdin) -> JoinHandle<io::Result<()>> {
+    pub(crate) fn feed(&self, mut stdin: ChildStdin) -> JoinHandle<io::Result<Printed>> {
         let input = self.fed.clone().unwrap_or_default();
-        thread::spawn(move || stdin.write_all(input.as_bytes()))
+        thread::spawn(move || stdin.write_all(input.as_bytes()).map(|()| Printed::default()))
     }
 
     pub(crate) fn failed(&self) -> impl Fn(io::Error) -> DispatchFailure {
-        |source| DispatchFailure { program: self.program.clone(), source }
+        DispatchFailure::of(&self.program)
     }
 
     #[must_use]

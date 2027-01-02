@@ -2,10 +2,12 @@ mod log;
 mod outcomes;
 mod report;
 
+use std::future::{Ready, ready};
+
 use console_ports::{Argument, Shown};
 use file_ports::Location;
 use json_ports::Json;
-use machine::{Ended, FileOf, State, Write};
+use machine::{FileOf, State, Write};
 use machine_derive::Asking;
 
 use crate::failure::Failure;
@@ -52,8 +54,7 @@ impl State for Kills {
 
     fn next(self, listed: Self::Answer) -> Result<Logging, Failure> {
         let Kills { shards, report, .. } = self;
-        let outcomes: Outcomes =
-            shards.iter().zip(listed).map(|(shard, outcomes)| outcomes.under(shard)).collect();
+        let outcomes: Outcomes = shards.iter().zip(listed).map(|(shard, outcomes)| outcomes.under(shard)).collect();
         Ok(Logging { logs: outcomes.logs(), outcomes, report })
     }
 }
@@ -71,9 +72,9 @@ impl State for Logging {
 
 impl State for Reporting {
     type Failure = Failure;
-    type Next = Ended<Shown>;
+    type Next = Ready<Shown>;
 
-    fn next(self, _written: Self::Answer) -> Result<Ended<Shown>, Failure> {
-        Ok(Ended(Shown::said(format_args!("{}\n", Json::Compact.written(&self.summary)?))))
+    fn next(self, _written: Self::Answer) -> Result<Ready<Shown>, Failure> {
+        Ok(ready(Shown::said(format_args!("{}\n", Json::Compact.written(&self.summary)?))))
     }
 }

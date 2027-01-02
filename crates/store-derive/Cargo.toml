@@ -29,6 +29,7 @@ newtype = { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
 store-ports = { path = "../store-ports" }
 strum.workspace = true
+test-failure = { path = "../test-failure" }
 
 [lints]
 workspace = true

@@ -10,9 +10,7 @@ use newtype::Newtype;
 pub struct Process;
 
 impl Process {
-    pub fn tell<Failure: Display>(
-        run: impl FnOnce(&[Argument]) -> Result<Answer, Failure>,
-    ) -> io::Result<ExitCode> {
+    pub fn tell<Failure: Display>(run: impl FnOnce(&[Argument]) -> Result<Answer, Failure>) -> io::Result<ExitCode> {
         let arguments: Vec<Argument> = args_os().skip(1).map(Argument::new).collect();
         Answer::answered(run(&arguments)).written(&mut stdout(), &mut stderr())
     }

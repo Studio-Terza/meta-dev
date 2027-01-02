@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
+use std::time::SystemTime;
 use test_failure::{Failed, Passed};
 
 use file_ports::{Bytes, Disk, FileFailure, Files, Kind, Line, Location, Naming, Renaming, Size, Text};
@@ -39,6 +40,11 @@ impl Checks {
             Checks::refused(&binary, "stream did not contain valid UTF-8", files.read_text(&binary)),
             Checks::refused(&blocked, "Not a directory (os error 20)", files.create_directories(&blocked)),
             Passed::equal(&files.kind(&at("here.txt"))?, &Kind::File),
+            Passed::equal(&files.touched(&absent)?, &None),
+            Passed::equal(
+                &files.touched(&at("here.txt"))?.map(|touched| touched > SystemTime::UNIX_EPOCH),
+                &Some(true),
+            ),
         ])
     }
 }

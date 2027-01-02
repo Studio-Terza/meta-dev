@@ -8,9 +8,10 @@ use design::Cli;
 use lint::{Failure, Lint};
 
 fn main() -> io::Result<ExitCode> {
-    Process::tell(|arguments| match Lint::asked(arguments) {
-        Some(lint) => lint.run(),
-        None => {
+    Process::tell(|arguments| {
+        if let Some(lint) = Lint::asked(arguments) {
+            lint.run()
+        } else {
             let cli = Cli::parsed(&Process, arguments)?;
             let crew = cli.crew();
             Ok::<Answer, Failure>(Answer::from(cli.told(&crew)?))

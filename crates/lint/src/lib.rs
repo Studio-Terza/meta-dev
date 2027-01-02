@@ -58,10 +58,10 @@ impl Lint {
             Recording::Checked => Some(Ok(drift)),
             Recording::Recorded => drift.settled(&Disk).transpose(),
         });
-        let left = left.map(|drift| Ok(drift?.to_string())).collect::<Result<String, Failure>>()?;
+        let drifted = left.map(|drift| Ok(drift?.to_string())).collect::<Result<String, Failure>>()?;
         let homed = Homed::found(SystemShell::ran(&Homed::search(Location::from(Lint::CURRENT)))?)?;
-        let leaked: String = homed.iter().map(|home| format!("{home}\n")).collect();
-        let said = format!("{judged}{left}{leaked}");
+        let leaked: String = homed.iter().flat_map(|home| [home.to_string(), String::from("\n")]).collect();
+        let said = format!("{judged}{drifted}{leaked}");
         Ok(if said.is_empty() { Answer::new(Code::Passed) } else { Answer::complained(said) })
     }
 }

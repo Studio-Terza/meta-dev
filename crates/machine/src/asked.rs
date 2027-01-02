@@ -151,9 +151,10 @@ impl<First: Called, Second: Called> Request for Both<First, Second> {
     fn answer(&self, answers: &impl Answerer) -> Result<Self::Answer, Refusal> {
         let Both(first, second) = self;
         let calls: Vec<Call> = [first.call()].into_iter().chain(second.as_ref().map(Called::call)).collect();
-        let mut ran = answers.ran(&calls)?.into_iter();
-        let heard = First::read(ran.next().ok_or_else(|| Refusal::said(Refusal::UNRUN))?)?;
-        Ok(Both(heard, ran.next().map(Second::read).transpose()?))
+        let mut ran = answers.ran(&calls)?;
+        let later = second.as_ref().and_then(|_asked| ran.pop());
+        let heard = First::read(ran.pop().ok_or_else(|| Refusal::said(Refusal::UNRUN))?)?;
+        Ok(Both(heard, later.map(Second::read).transpose()?))
     }
 }
 

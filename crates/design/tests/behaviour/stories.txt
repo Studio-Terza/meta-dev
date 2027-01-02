@@ -87,7 +87,7 @@ fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n")
 list /h/.claude/projects/-h-work
 idle /h/tmp/-h-work/s/tasks/b1.output
 $ hook stop < {"hook_event_name":"Stop","last_assistant_message":null,"session_id":"s","stop_hook_active":true,"background_tasks":[],"session_crons":[]}
-cannot reach the transcripts, the design store or the files beside them: a store statement failed: database is locked
+a store statement failed: database is locked
 ExitCode(unix_exit_status(1))
 fetch Statement { sql: Sql("\nSELECT\n  session,\n  read_to\nFROM\n  cursors\n"), arguments: [] }
 
@@ -541,11 +541,11 @@ ExitCode(unix_exit_status(1))
 
 ## recall searches the log, the owner history and the tree, and --check reads the record beside the source
 $ recall < 
-cannot reach the transcripts, the design store or the files beside them: read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl: it does not exist
+read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl: it does not exist
 ExitCode(unix_exit_status(1))
 read /h/.claude/projects/-h-work/800f3fae-9070-4428-8bf1-c7b62215cee6.jsonl
 $ recall --check < 
-cannot reach the transcripts, the design store or the files beside them: read /h/work/crates/remember/recall.toml: it does not exist
+read /h/work/crates/remember/recall.toml: it does not exist
 ExitCode(unix_exit_status(1))
 read /h/work/crates/remember/recall.toml
 $ recall --check < 

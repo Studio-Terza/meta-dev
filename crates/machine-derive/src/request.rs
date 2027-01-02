@@ -127,15 +127,16 @@ impl ToTokens for Request {
         let Settings { program, words, fed, inherited, timeout, answer, failed } = settings;
         let feeding = fed.iter();
         let printing = inherited.map(|_| quote!(.printing(::dispatch_ports::Output::Inherited)));
-        let printed = failed.map_or_else(|| quote!(ran.succeeded()?), |_| quote!(ran.finished()?));
+        let finished = failed.map(|_| quote!(.finished()));
         let (answered, read) = match answer {
             Answer::Ran => (quote!(::dispatch_ports::Ran), quote!(::core::result::Result::Ok(ran))),
-            Answer::Heard(held) => {
-                (held.to_token_stream(), quote!(#printed.parsed::<#held>().map_err(::machine::Refusal::said)))
-            }
+            Answer::Heard(held) => (
+                held.to_token_stream(),
+                quote!(::core::result::Result::Ok(ran #finished.read(::dispatch_ports::Printed::parsed::<#held>)?)),
+            ),
             Answer::Listed(held) => (
                 quote!(::std::vec::Vec<<#held as ::json_ports::Listing>::Item>),
-                quote!(#printed.listed::<#held>().map_err(::machine::Refusal::said)),
+                quote!(::core::result::Result::Ok(ran #finished.read(::dispatch_ports::Printed::listed::<#held>)?)),
             ),
         };
         let (implemented, arguments, bounds) = generics.split_for_impl();

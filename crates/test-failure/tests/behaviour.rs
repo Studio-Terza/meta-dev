@@ -79,11 +79,20 @@ fn a_path_holding_a_machine_directory_only_inside_its_own_names_is_shown() -> Re
 }
 
 #[test]
-fn each_check_passes_exactly_what_holds_and_all_needs_one_check() {
+fn a_run_ends_with_what_it_said_or_its_error_and_then_its_exit_code() -> Result<ExitCode, Failed> {
+    let [told, refused] = [Ok("told"), Err("refused")].map(Cases::ended);
+    let [passed, failed] = [ExitCode::SUCCESS, ExitCode::FAILURE];
+    Passed::all([
+        Passed::equal(&told?.to_string(), &format!("told{passed:?}\n")),
+        Passed::equal(&refused?.to_string(), &format!("refused\n{failed:?}\n")),
+    ])
+}
+
+#[test]
+fn each_check_passes_exactly_what_holds_and_all_needs_one_check() -> Result<ExitCode, Failed> {
     let refused = |why: &str| Err(Failed::from(why));
-    assert_eq!(Passed::equal(&1_u8, &1_u8), Ok(ExitCode::SUCCESS));
     assert_eq!(Passed::equal(&1_u8, &2_u8), refused("1 is not 2"));
-    assert_eq!(Passed::all([Passed::equal(&1_u8, &1_u8)]), Ok(ExitCode::SUCCESS));
     assert_eq!(Passed::all([Passed::equal(&1_u8, &1_u8), Passed::equal(&1_u8, &2_u8)]), refused("1 is not 2"));
     assert_eq!(Passed::all([]), refused("no check ran, so nothing passed"));
+    Passed::all([Passed::equal(&1_u8, &1_u8), Passed::all([Passed::equal(&1_u8, &1_u8)])])
 }

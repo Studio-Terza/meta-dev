@@ -11,9 +11,9 @@ use logos::Logos;
 pub trait Whole<'text>: Logos<'text, Source = str, Extras = ()> + Provenance {
     #[must_use]
     fn pieces(text: &'text str) -> Vec<Option<Self>> {
-        let lexed = Self::lexer(text).map(|piece| match piece {
-            Ok(token) => Some(token),
-            Err(_) => None,
+        let lexed = Self::lexer(text).map(|piece| {
+            let Ok(token) = piece else { return None };
+            Some(token)
         });
         lexed.collect()
     }
@@ -40,10 +40,8 @@ impl<'text, Token: Logos<'text, Source = str, Extras = ()> + Provenance> Whole<'
 pub trait Spelt: FromStr + Provenance {
     #[must_use]
     fn spelled(slice: &str) -> Option<Self> {
-        match slice.parse() {
-            Ok(held) => Some(held),
-            Err(_) => None,
-        }
+        let Ok(held) = slice.parse() else { return None };
+        Some(held)
     }
 
     fn lined(text: &str) -> Result<Vec<Self>, Self::Err> {

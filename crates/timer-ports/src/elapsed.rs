@@ -1,6 +1,9 @@
+use std::thread;
 use std::time::Duration;
 
-use crate::Timeout;
+use chrono::TimeDelta;
+
+use crate::{Timeout, Wall};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Elapsed(Duration);
@@ -23,8 +26,10 @@ impl From<Timeout> for Seconds {
 impl Elapsed {
     const SECOND: u64 = 1_000_000_000;
 
-    pub(crate) fn nanoseconds(self) -> u64 {
-        self.0.as_secs().saturating_mul(Elapsed::SECOND).saturating_add(u64::from(self.0.subsec_nanos()))
+    #[must_use]
+    pub fn slept(self) -> Wall {
+        thread::sleep(self.0);
+        Wall::now()
     }
 }
 
@@ -34,8 +39,9 @@ impl From<Duration> for Elapsed {
     }
 }
 
-impl From<Elapsed> for Duration {
-    fn from(span: Elapsed) -> Duration {
-        span.0
+impl From<Elapsed> for TimeDelta {
+    fn from(span: Elapsed) -> TimeDelta {
+        let whole = span.0.as_secs().saturating_mul(Elapsed::SECOND);
+        TimeDelta::nanoseconds(0_i64.saturating_add_unsigned(whole.saturating_add(u64::from(span.0.subsec_nanos()))))
     }
 }

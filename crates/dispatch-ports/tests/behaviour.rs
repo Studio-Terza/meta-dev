@@ -73,8 +73,11 @@ fn each_shell_call_returns_its_printing_and_whether_it_succeeded_failed_or_ran_p
     let (_absent, held) = calls.split_last().ok_or("no calls")?;
     let fanned = SystemShell::every(held)?;
     let ran = fanned.iter().zip(&cases.call).map(|(answered, spoken)| {
-        let finished = answered.clone().finished().map_err(|unanswered| unanswered.to_string());
-        let succeeded = answered.clone().succeeded().map_err(|unanswered| unanswered.to_string());
+        let letters = |ran: Ran| {
+            let read = ran.read(Printed::listed::<Lettered>);
+            read.map(|letters| letters.len()).map_err(|unanswered| unanswered.to_string())
+        };
+        let (finished, succeeded) = (letters(answered.clone().finished()), letters(answered.clone()));
         format!("{:?} {:?} -> {answered:?} {finished:?} {succeeded:?}\n", spoken.arguments, spoken.fed)
     });
     let refused = SystemShell::every(&calls).map_err(|failure| failure.to_string());

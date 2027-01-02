@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::fmt;
 
-use dispatch_ports::{Call, Complained, Ran, Unanswered};
+use dispatch_ports::{Call, Complained, Printed, Ran, Unanswered};
 use file_ports::{Location, Text};
 use grammar::{Listing, Spelt};
 use newtype::Newtype;
@@ -44,8 +44,7 @@ impl Homed {
         {
             Ok(BTreeSet::new())
         } else {
-            let Ok(named) = searched.succeeded()?.listed::<Homed>();
-            Ok(named.into_iter().map(Homed).collect())
+            Ok(searched.read(Printed::listed::<Homed>)?.into_iter().map(Homed).collect())
         }
     }
 }

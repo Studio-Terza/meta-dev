@@ -32,6 +32,7 @@ strum.workspace = true
 [dev-dependencies]
 json-derive = { path = "../json-derive" }
 logos.workspace = true
+test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 
 [lints]

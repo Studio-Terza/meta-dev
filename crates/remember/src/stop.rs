@@ -1,4 +1,5 @@
 use std::fmt;
+use std::future::{Ready, ready};
 
 use claude_ports::Prompt;
 use console_ports::Shown;
@@ -6,8 +7,7 @@ use file_ports::{Location, Naming};
 use json_derive::Foreign;
 use json_ports::Switch;
 use machine::{
-    Answerer, Both, Commit, Driven, Ended, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, State, Step,
-    Write,
+    Answerer, Both, Commit, Driven, Fetch, FileOf, Idle, List, Make, Read, ReadFrom, Refusal, State, Step, Write,
 };
 use machine_derive::Asking;
 use timer_ports::{Elapsed, Timeout};
@@ -244,7 +244,7 @@ impl State for Gathering {
     type Failure = Failure;
     type Next = Searching;
 
-    fn next(self, GatheringAsks { made: _, owners: history, tree, memories }: Self::Answer) -> Result<Searching, Failure> {
+    fn next(self, GatheringAsks { owners: history, tree, memories, .. }: Self::Answer) -> Result<Searching, Failure> {
         let Gathering { said, lines, places, .. } = self;
         let planted = Tree::read(&tree)?;
         let fresh = planted.since(&history);
@@ -272,9 +272,9 @@ impl State for Searching {
             let picks = tree.picked(searched);
             let passages = Passages::new(picks.among(&history, &fresh));
             let grown = filed.map(|rulings| tree.grown(rulings, &fresh));
-            let kept = grown.map(|grown| {
-                let index = Index::of(&memories, read).written(&grown, &history);
-                Ok::<_, Failure>(vec![places.grown(grown.written()?), places.indexed(index)])
+            let kept = grown.map(|taller| {
+                let index = Index::of(&memories, read).written(&taller, &history);
+                Ok::<_, Failure>(vec![places.grown(taller.written()?), places.indexed(index)])
             });
             Ok(Quoting {
                 kept: kept.transpose()?.unwrap_or_default(),
@@ -289,10 +289,10 @@ impl State for Searching {
 
 impl State for Quoting {
     type Failure = Failure;
-    type Next = Ended<Option<Shown>>;
+    type Next = Ready<Option<Shown>>;
 
-    fn next(self, QuotingAsks { kept: _, selecting }: Self::Answer) -> Result<Ended<Option<Shown>>, Failure> {
+    fn next(self, QuotingAsks { selecting, .. }: Self::Answer) -> Result<Ready<Option<Shown>>, Failure> {
         let Quoting { passages, picks, lines, .. } = self;
-        Ok(Ended(Turn::told(&lines, picks.shown(&passages.quoted(&selecting.unwrap_or_default())))))
+        Ok(ready(Turn::told(&lines, picks.shown(&passages.quoted(&selecting.unwrap_or_default())))))
     }
 }
