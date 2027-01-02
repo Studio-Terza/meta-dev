@@ -1,16 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::{fmt, iter};
+use std::fmt;
 
-use dispatch_ports::{Call, DispatchFailure, Ran};
-use file_ports::{Files, Kind, Line, Location, Naming, Text};
-use invariants::Ignoring;
+use dispatch_ports::{Call, Printed, Ran};
+use file_ports::{FileFailure, Files, Kind, Line, Location, Naming, Text};
 use json_ports::{Json, Switch};
 use newtype::Newtype;
 use timer_ports::Timeout;
 
 use crate::failure::Failure;
 use crate::file::{File, Place};
-use crate::ignored::Ignored;
 use crate::lint::Found;
 use crate::words::Words;
 
@@ -74,12 +72,8 @@ impl Metadata {
         Call::new(Metadata::PROGRAM, words, root, Timeout::new(Metadata::SECONDS))
     }
 
-    pub fn told(ran: Result<Ran, DispatchFailure>) -> Result<Metadata, Failure> {
-        match ran? {
-            Ran::Succeeded(printed) => Ok(printed.decoded::<Json, Metadata>()?),
-            Ran::Failed(_printed, complained) => Err(Failure::Refused(complained)),
-            Ran::Overdue => Err(Failure::Overdue),
-        }
+    pub fn told(ran: Ran) -> Result<Metadata, Failure> {
+        Ok(ran.read(Printed::decoded::<Json, Metadata>)?)
     }
 
     pub fn files(&self, files: &impl Files) -> Result<Vec<File<'_>>, Failure> {
@@ -88,39 +82,34 @@ impl Metadata {
         let tops: BTreeSet<Location> = targets
             .filter_map(|(package, target)| {
                 let folder = package.manifest_path.parent()?;
-                let inside = target.src_path.strip_prefix(&folder).ignoring(Ignored::Beyond)?;
+                let inside = target.src_path.strip_prefix(&folder)?;
                 Some(folder.join(inside.top()?))
             })
             .collect();
-        let read =
-            tops.into_iter().flat_map(|top| Metadata::below(files, top)).map(|path| match files.read_text(&path) {
-                Ok(text) => Ok((path, text)),
-                Err(source) => Err(Failure::Unread { path, source }),
-            });
-        let sources = read.collect::<Result<BTreeMap<Location, Text>, Failure>>()?;
-        sources.iter().map(|(path, text)| self.file(path, text)).collect()
+        let below = tops.into_iter().map(|top| Metadata::below(files, top)).collect::<Result<Vec<_>, _>>()?;
+        below.iter().flatten().map(|path| self.file(path, &files.read_text(path)?)).collect()
     }
 
-    fn below(files: &impl Files, top: Location) -> Vec<Location> {
-        let levels = iter::successors(Some(vec![top]), |level| {
-            let folders = level.iter().filter(|path| files.kind(path) == Kind::Directory);
-            let listed =
-                folders.flat_map(|folder| files.entries(folder).ignoring(Ignored::Unlisted).unwrap_or_default());
-            Some(listed.filter(|path| path.hidden().is_none()).collect())
-        });
-        let rust = Some(Location::from("rs"));
-        levels
-            .take_while(|level| !level.is_empty())
-            .flatten()
-            .filter(|path| path.name(Naming::Extension) == rust)
-            .collect()
+    fn below(files: &impl Files, top: Location) -> Result<Vec<Location>, FileFailure> {
+        match files.kind(&top)? {
+            Kind::Directory => {
+                let mut entries = files.entries(&top)?;
+                entries.sort();
+                let shown = entries.into_iter().filter(|path| path.hidden().is_none());
+                Ok(shown.map(|path| Metadata::below(files, path)).collect::<Result<Vec<_>, _>>()?.concat())
+            }
+            _ => Ok(Some(top)
+                .filter(|path| path.name(Naming::Extension) == Some(Location::from("rs")))
+                .into_iter()
+                .collect()),
+        }
     }
 
     pub fn file(&self, path: &Location, text: &Text) -> Result<File<'_>, Failure> {
         let shown = self.workspace_root.relative(path);
         let holding = self.packages.iter().filter_map(|package| {
             let folder = package.manifest_path.parent()?;
-            Some((path.strip_prefix(&folder).ignoring(Ignored::Beyond)?, folder, package))
+            Some((path.strip_prefix(&folder)?, folder, package))
         });
         let nearest = holding.max_by(|(_, one, _), (_, two, _)| one.cmp(two));
         let (within, _, package) = nearest.ok_or_else(|| Failure::Homeless(shown.clone()))?;

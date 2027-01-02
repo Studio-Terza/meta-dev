@@ -25,9 +25,5 @@ serde.workspace = true
 thiserror.workspace = true
 timer-ports = { path = "../timer-ports" }
 
-[dev-dependencies]
-recordings = { path = "../recordings" }
-test-failure = { path = "../test-failure" }
-
 [lints]
 workspace = true

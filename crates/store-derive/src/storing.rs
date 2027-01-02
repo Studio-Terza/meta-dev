@@ -30,9 +30,9 @@ impl Storing {
 impl Parse for Storing {
     fn parse(input: ParseStream<'_>) -> syn::Result<Storing> {
         let ItemStruct { ident, fields, .. } = input.parse()?;
-        match <[Field; 1]>::try_from(Vec::from_iter(fields)) {
-            Ok([field]) => Ok(Storing { ident, inner: field.ty }),
-            Err(_) => Err(Error::new_spanned(ident, Storing::UNWRAPPED)),
+        match Vec::from_iter(fields).as_slice() {
+            [Field { ty, .. }] => Ok(Storing { ident, inner: ty.clone() }),
+            _ => Err(Error::new_spanned(ident, Storing::UNWRAPPED)),
         }
     }
 }

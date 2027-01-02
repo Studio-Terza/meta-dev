@@ -168,8 +168,8 @@ fn a_row_of_stored_values_reads_back_as_the_row_whose_columns_wrote_them() {
         let stored = |row: &Held| row.arguments().map(Binding::values);
         let mut store = Store::holding(vec![stored(&held)?, stored(&bare)?]);
         let mut empty = Store::holding(Vec::new());
-        let read = store.rows(Prepared::read(SELECT, held.arguments()?.into_iter().map(Ok), Held::decoded));
-        let none = empty.rows(Prepared::read(SELECT, [], Held::decoded));
+        let read = store.rows(Prepared::read(SELECT, held.arguments()?, Held::decoded));
+        let none = empty.rows(Prepared::read(SELECT, Vec::new(), Held::decoded));
         assert_eq!(read.map_err(|unread| unread.to_string()), Ok(vec![held.clone(), bare]));
         assert_eq!(store.asked(), [Asked::said(SELECT, held.arguments()?)].as_slice());
         assert_eq!(none.map_err(|unread| unread.to_string()), Ok(Vec::new()));
@@ -190,7 +190,7 @@ fn a_batch_of_writes_says_how_many_rows_the_store_changed() {
     let checked = || -> Result<(), Unheld> {
         let held = Held::said()?;
         let mut store = Store::holding(Vec::new());
-        let batches = [held.arguments()?, Vec::new()].map(|row| Prepared::written(INSERT, row.into_iter().map(Ok)));
+        let batches = [held.arguments()?, Vec::new()].map(|row| Prepared::written(INSERT, row));
         let written = store.written(batches).map_err(|unwritten| unwritten.to_string());
         let asked = [Asked::said(INSERT, held.arguments()?), Asked::said(INSERT, Vec::new())];
         assert_eq!(written, Written::changed(2).map_err(|refused| refused.to_string()));

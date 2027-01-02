@@ -3,11 +3,9 @@ use std::fmt;
 use claude_ports::{Model, Prompt};
 use console_ports::Shown;
 use digest_ports::Digested;
-use invariants::Ignoring;
-use json_ports::{Decode, Encode, Json, Shaped};
+use json_ports::{Decode, Encode, Json, JsonFailure, Shaped};
 use newtype::Enumerated;
 
-use crate::ignored::Ignored;
 use crate::places::Places;
 
 #[derive(Clone, Copy, Debug, strum::Display, strum::VariantArray)]
@@ -55,8 +53,12 @@ impl Task {
         Digested::of(texts.chain([String::from(Stopped::<Model>::ENDED)]).collect::<String>().as_bytes())
     }
 
-    pub fn filing<Item: Decode + Shaped>(self, listed: &impl Encode, places: &Places) -> Prompt<Item> {
-        places.asking(&self.said(listed), Task::MODEL)
+    pub fn filing<Item: Decode + Shaped>(
+        self,
+        listed: &impl Encode,
+        places: &Places,
+    ) -> Result<Prompt<Item>, JsonFailure> {
+        Ok(places.asking(&self.said(listed)?, Task::MODEL))
     }
 
     pub fn about<Item: Decode + Shaped>(
@@ -64,13 +66,12 @@ impl Task {
         stopped: &impl fmt::Display,
         listed: &impl Encode,
         places: &Places,
-    ) -> Prompt<Item> {
-        places.asking(&format_args!("{}\n\n{}", Stopped(stopped), self.said(listed)), Task::MODEL)
+    ) -> Result<Prompt<Item>, JsonFailure> {
+        Ok(places.asking(&format_args!("{}\n\n{}", Stopped(stopped), self.said(listed)?), Task::MODEL))
     }
 
-    fn said(self, listed: &impl Encode) -> Shown {
-        let written = Json::Compact.written(listed).ignoring(Ignored::Unencoded);
-        Shown::said(format_args!("{self}\n\n{}", written.map_or_default(|text| text.to_string())))
+    fn said(self, listed: &impl Encode) -> Result<Shown, JsonFailure> {
+        Ok(Shown::said(format_args!("{self}\n\n{}", Json::Compact.written(listed)?)))
     }
 }
 

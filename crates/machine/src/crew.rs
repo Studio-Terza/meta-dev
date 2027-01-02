@@ -40,8 +40,8 @@ impl Store for Unstored {
 }
 
 impl<D: Store> Answerer for Crew<D> {
-    fn ran(&self, calls: &[Call]) -> Vec<Result<Ran, Refusal>> {
-        SystemShell::every(calls).into_iter().map(|ran| ran.map_err(Refusal::from)).collect()
+    fn ran(&self, calls: &[Call]) -> Result<Vec<Ran>, Refusal> {
+        Ok(SystemShell::every(calls)?)
     }
 
     fn read(&self, file: &Location) -> Result<Bytes, Refusal> {
@@ -52,8 +52,8 @@ impl<D: Store> Answerer for Crew<D> {
         Ok(Disk.read_from(file, from)?)
     }
 
-    fn idled(&self, file: &Location) -> Result<Elapsed, Refusal> {
-        Ok(Wall::now().since(Wall::from(Disk.touched(file)?)))
+    fn idled(&self, file: &Location) -> Result<Option<Elapsed>, Refusal> {
+        Ok(Disk.touched(file)?.map(|touched| Wall::now().since(Wall::from(touched))))
     }
 
     fn listed<Held>(&self, directory: &Location) -> Result<Vec<FileOf<Held>>, Refusal> {
@@ -70,8 +70,8 @@ impl<D: Store> Answerer for Crew<D> {
         Ok(Written)
     }
 
-    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, Refusal> {
-        Ok(statement.fetched(&self.0)?)
+    fn fetched(&self, statement: &Statement) -> Result<Vec<Vec<Value>>, StoreFailure> {
+        statement.fetched(&self.0)
     }
 
     fn committed(&self, statements: &[Statement]) -> Result<store_ports::Written, Refusal> {

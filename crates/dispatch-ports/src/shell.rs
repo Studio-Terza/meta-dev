@@ -1,17 +1,16 @@
 use std::fmt;
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{ChildStdin, Command, Stdio};
-use std::thread;
+use std::thread::{self, JoinHandle};
 
 use file_ports::{Location, Placed};
-use invariants::Ignoring;
 use json_ports::{Decode, Format, Grammar, Listing};
 use newtype_derive::{Deserialize, Display, Newtype, Serialize};
 use timer_ports::{Deadline, Timeout, Wall};
 
-use crate::ignored::Ignored;
+use crate::{DispatchFailure, Unanswered};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Call {
@@ -40,6 +39,29 @@ pub enum Ran {
     Succeeded(Printed),
     Failed(Printed, Complained),
     Overdue,
+}
+
+impl Ran {
+    pub fn read<Held, Unread: fmt::Display>(
+        self,
+        read: impl FnOnce(&Printed) -> Result<Held, Unread>,
+    ) -> Result<Held, Unanswered> {
+        match self {
+            Ran::Succeeded(printed) => {
+                read(&printed).map_err(|unread| Unanswered::Unread(Complained(unread.to_string())))
+            }
+            Ran::Failed(_, complained) => Err(Unanswered::Failed(complained)),
+            Ran::Overdue => Err(Unanswered::Overdue),
+        }
+    }
+
+    #[must_use]
+    pub fn finished(self) -> Ran {
+        match self {
+            Ran::Succeeded(printed) | Ran::Failed(printed, _) => Ran::Succeeded(printed),
+            Ran::Overdue => Ran::Overdue,
+        }
+    }
 }
 
 impl From<Printed> for Complained {
@@ -75,9 +97,13 @@ impl Call {
         if self.fed.is_some() { Stdio::piped() } else { Stdio::null() }
     }
 
-    pub(crate) fn feed(&self, mut stdin: ChildStdin) {
+    pub(crate) fn feed(&self, mut stdin: ChildStdin) -> JoinHandle<io::Result<Printed>> {
         let input = self.fed.clone().unwrap_or_default();
-        thread::spawn(move || stdin.write_all(input.as_bytes()).ignoring(Ignored::Unfed));
+        thread::spawn(move || stdin.write_all(input.as_bytes()).map(|()| Printed::default()))
+    }
+
+    pub(crate) fn failed(&self) -> impl Fn(io::Error) -> DispatchFailure {
+        DispatchFailure::of(&self.program)
     }
 
     #[must_use]

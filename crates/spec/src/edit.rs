@@ -1,9 +1,14 @@
-use console_ports::Shown;
-use file_ports::Location;
-use json_derive::{Foreign, Ours};
-use machine::{Answerer, Driven, Read, State};
-use machine_derive::Asking;
+use std::future::{Ready, ready};
 
+use console_ports::Shown;
+use file_ports::{Location, Text};
+use json_derive::{Foreign, Ours};
+use json_ports::Decode;
+use machine::{Answerer, Driven, Read, Refusal, State, Step};
+use machine_derive::Asking;
+use toml_ports::Toml;
+
+use crate::spec::Spec;
 use crate::typed::{Configured, Typed};
 
 #[derive(Foreign, Debug, serde::Deserialize)]
@@ -24,31 +29,60 @@ pub struct Misread {
 }
 
 #[derive(Asking, Debug)]
-struct Rereading {
+struct Configuring {
     #[asks]
     configured: Read,
-    #[asks]
-    edited: Read,
     local: Location,
     file: Location,
     home: Location,
 }
 
+#[derive(Asking, Debug)]
+struct Rereading {
+    #[asks]
+    edited: Read,
+    path: Location,
+}
+
 impl Edit {
-    pub fn answered(self, home: Location, local: Location, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
+    pub fn answered(
+        self,
+        home: Location,
+        local: Location,
+        answers: &impl Answerer,
+    ) -> Result<Option<Misread>, Refusal> {
         let file = home.join(self.tool_input.file_path);
-        let (configured, edited) = (Read::new(local.clone()), Read::new(file.clone()));
-        Rereading { configured, edited, local, file, home }.driven(answers)
+        Configuring { configured: Read::new(local.clone()), local, file, home }.driven(answers)
+    }
+}
+
+impl Misread {
+    fn of<Held: Decode>(path: Location, typed: Typed, text: &Text) -> Option<Misread> {
+        Toml::misread::<Held>(text).map(|why| Misread { path, typed, read: Shown::said(why) })
+    }
+}
+
+impl State for Configuring {
+    type Failure = Refusal;
+    type Next = Step<Rereading, Option<Misread>>;
+
+    fn next(self, text: Text) -> Result<Self::Next, Refusal> {
+        let Configuring { local, file, home, .. } = self;
+        let path = home.relative(&file);
+        if file == local {
+            Ok(Step::Ended(Misread::of::<Configured>(path, Typed::Local, &text)))
+        } else {
+            let edited = Configured::read(&local, &text)?.edited(&home, file);
+            Ok(edited.map_or(Step::Ended(None), |read| Step::Next(Rereading { edited: read, path })))
+        }
     }
 }
 
 impl State for Rereading {
-    type Next = Result<Option<Typed>, Misread>;
+    type Failure = Refusal;
+    type Next = Ready<Option<Misread>>;
 
-    fn next(self, RereadingAsks { configured, edited }: Self::Answer) -> Result<Option<Typed>, Misread> {
-        let Rereading { local, file, home, .. } = self;
-        let typed = if file == local { Some(Typed::Local) } else { Configured::read(configured).typed(&home, &file) };
-        let misread = |kind, unread| Misread { path: home.relative(&file), typed: kind, read: Shown::said(unread) };
-        typed.map(|kind| kind.reread(edited).map_err(|unread| misread(kind, unread))).transpose()
+    fn next(self, text: Text) -> Result<Ready<Option<Misread>>, Refusal> {
+        Ok(ready(Misread::of::<Spec>(self.path, Typed::Spec, &text)))
     }
 }

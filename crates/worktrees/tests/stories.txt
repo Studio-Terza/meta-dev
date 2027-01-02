@@ -1,17 +1,25 @@
 ## a worktree whose branch is gone from GitHub goes, whatever changed in it today
 deleted /w/wt-merged on area/merged
+ExitCode(unix_exit_status(0))
 
 ## one never pushed that a worker changed today and one ahead that was committed to today stay
+ExitCode(unix_exit_status(0))
 
 ## one with a quiet day goes, though it was never pushed
 deleted /w/wt-idle on area/idle
+ExitCode(unix_exit_status(0))
 
 ## the main checkout is never looked at, whatever branch it is on
+ExitCode(unix_exit_status(0))
 
 ## a search that fails or runs past its time keeps the worktree
+ExitCode(unix_exit_status(0))
 
-## a listing that does not read keeps every worktree
+## a listing that does not read is the run's error
+expected ident at line 1 column 2
+ExitCode(unix_exit_status(1))
 
 ## when GitHub does not answer git's last word stands, and a removal git refuses is not told as done
 deleted /w/wt-two on area/two
+ExitCode(unix_exit_status(0))
 

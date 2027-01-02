@@ -4,16 +4,16 @@ use design_messages::StreamSchema;
 use design_ports::{Agent, AgentUnload};
 use file_ports::{Location, Naming, Text};
 use id_ports::UserId;
-use machine::{Answerer, Crew, Make, Read, Write};
+use machine::{Answerer, Crew, Make, Read, Refusal, Write};
 use remember::Places;
-use spec::{Edit, Misread, Typed};
+use spec::{Edit, Misread};
 use sqlite_ports::Sqlite;
 use timer_ports::Timeout;
 use transcript_ports::{Body, ProjectSlug};
 use worktrees::Clearing;
 
-use super::command::Identified;
-use super::local::{Locals, Origin};
+use super::command::Installing;
+use super::local::{Origin, Origins};
 use crate::cli::failure::Failure;
 
 #[derive(Debug)]
@@ -31,7 +31,6 @@ impl Ground {
     const STORE: &'static str = ".meta/design.sqlite";
     const LOCAL: &'static str = ".meta/local.toml";
     const RECORD: &'static str = "crates/remember/recall.toml";
-    const CLAUDE: &'static str = ".claude";
     const PROJECTS: &'static str = ".claude/projects";
     const SETTINGS: &'static str = ".claude/settings.local.json";
     const LAUNCHED: &'static str = "Library/LaunchAgents";
@@ -72,7 +71,7 @@ impl Ground {
         Read::new(self.workspace.join(Ground::RECORD))
     }
 
-    pub fn reread(&self, edit: Edit, answers: &impl Answerer) -> Result<Option<Typed>, Misread> {
+    pub fn reread(&self, edit: Edit, answers: &impl Answerer) -> Result<Option<Misread>, Refusal> {
         edit.answered(self.home.clone(), self.workspace.join(Ground::LOCAL), answers)
     }
 
@@ -84,20 +83,16 @@ impl Ground {
         Session::new(said, opened, &self.home.join(brief), cap, &self.workspace)
     }
 
-    pub fn installing(&self) -> Identified<'_> {
-        Identified::within(self, self.harness.as_ref().map(|folder| self.home.relative(folder)))
+    pub fn installing(&self) -> Installing<'_> {
+        Installing::new(self, self.harness.as_ref().map(|folder| self.home.relative(folder)))
     }
 
     pub fn user(&self) -> UserId {
         UserId::new(self.workspace.clone())
     }
 
-    pub fn locals(&self) -> Locals {
-        Locals::new(self.workspace.join(Ground::LOCAL), self.home.clone())
-    }
-
-    pub fn configuring(&self) -> Make {
-        Make::new(self.workspace.join(Ground::CLAUDE))
+    pub fn origins(&self) -> Origins {
+        Origins::new(self.workspace.join(Ground::LOCAL))
     }
 
     pub fn settings(&self) -> Read {
@@ -114,7 +109,8 @@ impl Ground {
 
     pub fn agents(&self, origin: &Origin, harness: Location) -> Result<[Agent; 3], Failure> {
         let path = self.variables.located(Known::Path).ok_or(Failure::Pathless)?;
-        Ok(origin.agents(&self.workspace, &self.home.join(harness), &path, &self.home.join(Ground::LAUNCHED)))
+        let folder = self.home.join(Ground::LAUNCHED);
+        Ok(origin.agents(&self.home, &self.workspace, &self.home.join(harness), &path, &folder))
     }
 
     pub fn retired(&self) -> AgentUnload {

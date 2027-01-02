@@ -37,6 +37,10 @@ fn a_generated_value_reads_back_as_itself_and_a_parsed_one_is_only_what_its_chec
             ])
         }),
         Passed::equal(&Json::read(&Json::Compact.written(&digest)?.to_string())?, &digest),
-        Passed::equal(&Json::read::<Digest>(r#""short""#).is_err(), &true),
+        Passed::equal(&"short".parse::<Digest>(), &Err(Refusal)),
+        Passed::equal(
+            &Json::read::<Digest>(r#""short""#).map_err(|unread| unread.to_string()),
+            &Err(Refusal.to_string()),
+        ),
     ])
 }

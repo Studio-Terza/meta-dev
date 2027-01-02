@@ -2,6 +2,7 @@ use std::fmt;
 
 use claude_ports::Prompt;
 use json_derive::{Foreign, Shaped};
+use json_ports::JsonFailure;
 use transcript_ports::{Body, Uuid};
 
 use crate::places::Places;
@@ -22,8 +23,12 @@ impl Passages {
         Passages(read)
     }
 
-    pub fn selecting(&self, stopped: &impl fmt::Display, places: &Places) -> Option<Prompt<Picked>> {
-        self.0.first().map(|_first| Task::Selecting.about(stopped, &self.0, places))
+    pub fn selecting(
+        &self,
+        stopped: &impl fmt::Display,
+        places: &Places,
+    ) -> Result<Option<Prompt<Picked>>, JsonFailure> {
+        self.0.first().map(|_first| Task::Selecting.about(stopped, &self.0, places)).transpose()
     }
 
     pub fn quoted(&self, listed: &[Picked]) -> Vec<Quote> {

@@ -1,7 +1,7 @@
 mod boundary;
 
 use file_ports::Size;
-use store_ports::{Prepared, Statement, Written};
+use store_ports::{ColumnFailure, Prepared, Statement, Written};
 
 use crate::{Line, ReadTo, Stop};
 
@@ -26,8 +26,7 @@ impl Read {
         from.moved(self.cursor)
     }
 
-    #[must_use]
-    pub fn said(&self) -> Vec<Prepared<Written>> {
+    pub fn said(&self) -> Result<Vec<Prepared<Written>>, ColumnFailure> {
         let messages = self.lines.iter().filter_map(|line| match line {
             Line::Said(record) => Some(record.prepared()),
             Line::Fed(_) => None,

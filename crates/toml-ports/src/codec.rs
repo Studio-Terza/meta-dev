@@ -21,6 +21,14 @@ impl Format for Toml {
 }
 
 impl Toml {
+    #[must_use]
+    pub fn misread<Read: Decode>(text: &Text) -> Option<Text> {
+        match text.decoded::<Toml, Read>() {
+            Ok(_) => None,
+            Err(unread) => Some(Text::new(unread.to_string())),
+        }
+    }
+
     pub fn written<Written: Encode + ?Sized>(value: &Written) -> Result<Text, TomlFailure> {
         Ok(Text::new(toml::to_string(value)?))
     }

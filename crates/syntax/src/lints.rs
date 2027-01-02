@@ -1,4 +1,5 @@
 mod bare_outcomes;
+mod caught_errors;
 mod derived_tables;
 mod expression_flow;
 mod hidden_types;
@@ -100,6 +101,7 @@ impl Told {
             Told::by::<manual_iteration::ManualIteration>(files),
             Told::by::<process_starters::ProcessStarters>(files),
             Told::by::<bare_outcomes::BareOutcomes>(files),
+            Told::by::<caught_errors::CaughtErrors>(files),
             Told::by::<no_dyn::NoDyn>(files),
             Told::by::<private_fields::PrivateFields>(files),
             Told::by::<derived_tables::DerivedTables>(files),

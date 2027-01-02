@@ -5,7 +5,6 @@ use console_ports::Shown;
 use file_ports::Text;
 use json_derive::{Foreign, Ours, Shaped};
 use json_ports::{Json, JsonFailure};
-use machine::Refusal;
 use newtype_derive::{Deserialize, Display, Serialize};
 use pipeline::{Stepping, Walk};
 
@@ -52,7 +51,7 @@ struct Node {
     quotes: Messages,
 }
 
-#[derive(Ours, Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Ours, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Tree {
     #[serde(default)]
     through: Through,
@@ -92,24 +91,20 @@ struct Attaching {
 }
 
 impl Tree {
-    pub fn read(kept: Result<Text, Refusal>) -> Result<Tree, Failure> {
-        match kept {
-            Ok(text) => text.decoded::<Json, Tree>().map_err(Failure::Unrooted),
-            Err(Refusal::Missing) => Ok(Tree::default()),
-            Err(refused) => Err(Failure::Refused(refused)),
-        }
+    pub fn read(kept: &Text) -> Result<Tree, Failure> {
+        kept.decoded::<Json, Tree>().map_err(Failure::Unrooted)
     }
 
     pub fn written(&self) -> Result<Text, JsonFailure> {
         Json::Compact.written(self)
     }
 
-    pub fn attaching(&self, messages: &[Said], places: &Places) -> Prompt<Ruling> {
+    pub fn attaching(&self, messages: &[Said], places: &Places) -> Result<Prompt<Ruling>, JsonFailure> {
         let attaching = Attaching { tree: self.outline(), messages: Entry::numbered(messages) };
         Task::Attaching.filing(&attaching, places)
     }
 
-    pub fn searching(&self, stopped: &impl fmt::Display, places: &Places) -> Prompt<NodeId> {
+    pub fn searching(&self, stopped: &impl fmt::Display, places: &Places) -> Result<Prompt<NodeId>, JsonFailure> {
         Task::Searching.about(stopped, &self.outline(), places)
     }
 

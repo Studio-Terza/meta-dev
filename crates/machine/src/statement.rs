@@ -27,17 +27,16 @@ impl Statement {
 }
 
 impl Commit {
-    pub fn of<B: Batch>(batch: B) -> Commit {
+    pub fn of<B: Batch>(batch: B) -> Result<Commit, B::Failure> {
         let mut capture = Capture::default();
-        let _captured = batch.written(&mut capture);
-        Commit(capture.0)
+        batch.written(&mut capture).map(|_captured| Commit(capture.0))
     }
 }
 
 impl Request for Commit {
-    type Answer = Result<Written, Refusal>;
+    type Answer = Written;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Written, Refusal> {
         answers.committed(&self.0)
     }
 }

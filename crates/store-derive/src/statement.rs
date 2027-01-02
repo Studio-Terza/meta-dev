@@ -61,7 +61,7 @@ impl Parse for Said {
 impl ToTokens for Statement {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let Statement { ident, fields, said: Said { sql, row }, selected } = self;
-        let values = quote!([#(::store_ports::Column::argument(&self.#fields)),*]);
+        let values = quote!(::std::vec![#(::store_ports::Column::argument(&self.#fields)?),*]);
         let (returned, prepared) = match row {
             None => (quote!(::store_ports::Written), quote!(::store_ports::Prepared::written(#sql, #values))),
             Some(columns) => (
@@ -78,8 +78,10 @@ impl ToTokens for Statement {
             impl ::store_ports::Statement for #ident {
                 type Row = #returned;
 
-                fn prepared(&self) -> ::store_ports::Prepared<#returned> {
-                    #prepared
+                fn prepared(
+                    &self,
+                ) -> ::core::result::Result<::store_ports::Prepared<#returned>, ::store_ports::ColumnFailure> {
+                    ::core::result::Result::Ok(#prepared)
                 }
             }
         }

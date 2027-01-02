@@ -5,7 +5,6 @@ pub enum Kind {
     File,
     Directory,
     Link,
-    Missing,
 }
 
 impl From<FileType> for Kind {

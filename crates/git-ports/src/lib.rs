@@ -6,7 +6,7 @@ mod worktree;
 
 pub use homes::Homed;
 pub use repository::{Repository, Unowned};
-pub use worktree::{BranchDelete, Fetch, Moving, Quiet, QuietDay, Worktree, WorktreeList, WorktreeRemove};
+pub use worktree::{BranchDelete, Fetch, QuietDay, Worktree, WorktreeList, WorktreeRemove};
 
 #[derive(Debug)]
 struct Git;

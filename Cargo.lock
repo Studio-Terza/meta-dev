@@ -153,7 +153,6 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -161,6 +160,7 @@ dependencies = [
  "newtype-derive",
  "serde",
  "strum",
+ "test-failure",
  "timer-ports",
 ]
 
@@ -223,7 +223,6 @@ dependencies = [
  "file-ports",
  "git-ports",
  "id-ports",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -261,9 +260,7 @@ dependencies = [
  "machine",
  "machine-derive",
  "plist",
- "recordings",
  "serde",
- "test-failure",
  "thiserror",
  "timer-ports",
 ]
@@ -293,13 +290,11 @@ name = "dispatch-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
- "invariants",
  "json-derive",
  "json-ports",
  "newtype",
  "newtype-derive",
  "serde",
- "strum",
  "test-failure",
  "thiserror",
  "timer-ports",
@@ -343,11 +338,10 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "file-ports"
 version = "0.1.0"
 dependencies = [
- "invariants",
+ "grammar",
  "json-ports",
  "pipeline",
  "serde",
- "strum",
  "tempfile",
  "test-failure",
  "thiserror",
@@ -406,10 +400,7 @@ name = "fuzz"
 version = "0.1.0"
 dependencies = [
  "file-ports",
- "invariants",
  "json-ports",
- "pipeline",
- "strum",
  "syntax",
  "test-failure",
  "timer-ports",
@@ -452,6 +443,7 @@ dependencies = [
  "newtype",
  "newtype-derive",
  "serde",
+ "test-failure",
  "thiserror",
  "timer-ports",
 ]
@@ -468,19 +460,18 @@ dependencies = [
  "serde",
  "tempfile",
  "test-failure",
+ "thiserror",
 ]
 
 [[package]]
 name = "grammar"
 version = "0.1.0"
 dependencies = [
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
  "pipeline",
  "serde",
- "strum",
  "test-failure",
 ]
 
@@ -588,13 +579,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "invariants"
-version = "0.1.0"
-dependencies = [
- "strum",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -660,13 +644,11 @@ dependencies = [
  "file-ports",
  "git-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
  "sqlite-ports",
  "store-ports",
- "strum",
  "syntax",
  "test-failure",
  "thiserror",
@@ -986,7 +968,6 @@ dependencies = [
  "dispatch-ports",
  "file-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -1139,7 +1120,6 @@ dependencies = [
  "file-ports",
  "git-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
@@ -1149,7 +1129,6 @@ dependencies = [
  "newtype-derive",
  "recordings",
  "serde",
- "strum",
  "test-failure",
  "thiserror",
  "toml-ports",
@@ -1191,6 +1170,7 @@ dependencies = [
  "store-ports",
  "strum",
  "syn 2.0.119",
+ "test-failure",
  "thiserror",
 ]
 
@@ -1259,7 +1239,6 @@ version = "0.1.0"
 dependencies = [
  "dispatch-ports",
  "file-ports",
- "invariants",
  "json-derive",
  "json-ports",
  "newtype",
@@ -1267,7 +1246,6 @@ dependencies = [
  "proc-macro2",
  "ra-ap-rustc_lexer",
  "serde",
- "strum",
  "syn 2.0.119",
  "test-failure",
  "thiserror",
@@ -1356,14 +1334,12 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",
  "newtype",
  "newtype-derive",
  "serde",
- "strum",
  "thiserror",
 ]
 
@@ -1387,7 +1363,10 @@ name = "toml-ports"
 version = "0.1.0"
 dependencies = [
  "file-ports",
+ "json-derive",
  "json-ports",
+ "serde",
+ "test-failure",
  "thiserror",
  "toml",
 ]
@@ -1422,7 +1401,6 @@ version = "0.1.0"
 dependencies = [
  "file-ports",
  "grammar",
- "invariants",
  "json-derive",
  "json-ports",
  "logos",

@@ -10,9 +10,8 @@ use spec::Edit;
 
 use super::Ground;
 use crate::cli::failure::Failure;
-use crate::cli::request::Encoded;
 use crate::hook_event::HookEvent;
-pub use boundary::Identified;
+pub use boundary::Installing;
 use reply::Reply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,10 +35,8 @@ impl Hooked {
             }
             Hooked::On(HookEvent::PostToolUse) => {
                 let edit = input?.decoded::<Json, Edit>().map_err(Failure::Unheard)?;
-                Reply::blocking(match ground.reread(edit, answers) {
-                    Ok(_typed) => None,
-                    Err(misread) => Some(Encoded::lines([&misread])),
-                })
+                let misread = ground.reread(edit, answers)?.map(|misread| Json::Compact.written(&misread));
+                Reply::blocking(misread.transpose().map_err(Failure::Render)?.map(Shown::said))
             }
         }
     }

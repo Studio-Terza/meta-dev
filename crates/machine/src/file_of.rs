@@ -19,12 +19,6 @@ pub struct List<Held> {
     held: PhantomData<fn() -> Held>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Unparsed<Unread> {
-    Refused { file: Location, said: Refusal },
-    Unread { file: Location, said: Unread },
-}
-
 impl<Held> From<Location> for FileOf<Held> {
     fn from(file: Location) -> FileOf<Held> {
         FileOf(file, PhantomData)
@@ -69,9 +63,9 @@ impl<Held> List<Held> {
 }
 
 impl<Held> Request for List<Held> {
-    type Answer = Result<Vec<FileOf<Held>>, Refusal>;
+    type Answer = Vec<FileOf<Held>>;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
+    fn answer(&self, answers: &impl Answerer) -> Result<Vec<FileOf<Held>>, Refusal> {
         let extended = |file: &FileOf<Held>| file.0.name(Naming::Extension).as_ref() == Some(&self.extension);
         Ok(answers.listed(&self.directory)?.into_iter().filter(extended).collect())
     }
@@ -85,13 +79,11 @@ impl<Held: Display> FileOf<Held> {
     }
 }
 
-impl<Held: Grammar> Request for FileOf<Held> {
-    type Answer = Result<Held, Unparsed<Held::Err>>;
+impl<Held: Grammar<Err: Display>> Request for FileOf<Held> {
+    type Answer = Held;
 
-    fn answer(&self, answers: &impl Answerer) -> Self::Answer {
-        let FileOf(file, _) = self;
-        let read = Read::new(file.clone()).answer(answers);
-        let refused = read.map_err(|said| Unparsed::Refused { file: file.clone(), said });
-        refused.and_then(|text| text.parsed::<Held>().map_err(|said| Unparsed::Unread { file: file.clone(), said }))
+    fn answer(&self, answers: &impl Answerer) -> Result<Held, Refusal> {
+        let read = Read::new(self.0.clone()).answer(answers)?;
+        read.parsed().map_err(|unread| Refusal::said(format_args!("{self}: {unread}")))
     }
 }

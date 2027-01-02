@@ -1,9 +1,9 @@
 use std::fmt;
+use std::future::{Ready, ready};
 
 use claude_ports::Prompt;
 use console_ports::Shown;
 use file_ports::{Location, Naming};
-use invariants::Ignoring;
 use json_derive::Foreign;
 use json_ports::Switch;
 use machine::{
@@ -14,7 +14,6 @@ use timer_ports::{Elapsed, Timeout};
 use transcript_ports::{Body, ReadTo, SessionCursors, SessionId, SessionRecords};
 
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 use crate::index::{Front, Index};
 use crate::places::Places;
 use crate::quoting::{Passages, Picked};
@@ -155,9 +154,8 @@ impl Stopping {
 }
 
 impl Running {
-    fn overran(self, output: Result<Elapsed, Refusal>) -> Option<Warning> {
-        (output.ignoring(Ignored::Unwritten)? >= Elapsed::from(Timeout::from(Stopping::QUIET)))
-            .then_some(Warning::Overran(self))
+    fn overran(self, quiet: Option<Elapsed>) -> Option<Warning> {
+        (quiet? >= Elapsed::from(Timeout::from(Stopping::QUIET))).then_some(Warning::Overran(self))
     }
 }
 
@@ -188,56 +186,48 @@ impl Turn {
 }
 
 impl State for Listing {
-    type Next = Step<Reading>;
+    type Failure = Failure;
+    type Next = Reading;
 
-    fn next(self, ListingAsks { cursors, transcripts, outputs }: Self::Answer) -> Self::Next {
+    fn next(self, ListingAsks { cursors: known, transcripts, outputs }: Self::Answer) -> Result<Reading, Failure> {
         let Listing { stalled, running, said, places, .. } = self;
         let overran = running.into_iter().zip(outputs).filter_map(|(task, output)| task.overran(output));
         let lines = stalled.into_iter().chain(overran).collect();
-        match cursors.and_then(|known| Ok((known, transcripts?))) {
-            Ok((known, files)) => {
-                let resumed = files.into_iter().filter_map(|file| {
-                    let from = ReadTo::from(file.called::<SessionId>(Naming::Stem)?).resumed(&known);
-                    Some((from.reading(&file), from))
-                });
-                let (reads, reached) = resumed.unzip();
-                Step::Next(Reading { reads, cursors: reached, turn: Turn { said, lines, places } })
-            }
-            Err(refused) => Step::Ended(Err(Failure::Refused(refused))),
-        }
+        let resumed = transcripts.into_iter().filter_map(|file| {
+            let from = ReadTo::from(file.called::<SessionId>(Naming::Stem)?).resumed(&known);
+            Some((from.reading(&file), from))
+        });
+        let (reads, cursors) = resumed.unzip();
+        Ok(Reading { reads, cursors, turn: Turn { said, lines, places } })
     }
 }
 
 impl State for Reading {
-    type Next = Step<Storing>;
+    type Failure = Failure;
+    type Next = Storing;
 
-    fn next(self, read: Self::Answer) -> Self::Next {
+    fn next(self, read: Self::Answer) -> Result<Storing, Failure> {
         let Reading { cursors, turn, .. } = self;
         let grown = cursors.into_iter().zip(read).filter_map(|(from, bytes)| {
-            let complete = bytes.map(|text| from.complete(&text));
             let records = |lines: transcript_ports::Read| {
                 let to = lines.reached(&from)?;
-                Some(Commit::of(SessionRecords::new(lines, to)))
+                Some(Commit::of(SessionRecords::new(lines, to)).map_err(Refusal::from))
             };
-            complete.map(records).transpose()
+            from.complete(&bytes).map(records).transpose().map(Result::flatten)
         });
-        match grown.collect::<Result<Vec<Commit>, Refusal>>() {
-            Ok(stored) => Step::Next(Storing { commits: stored, turn }),
-            Err(refused) => Step::Ended(Err(Failure::Refused(refused))),
-        }
+        Ok(Storing { commits: grown.collect::<Result<_, _>>()?, turn })
     }
 }
 
 impl State for Storing {
-    type Next = Step<Gathering>;
+    type Failure = Failure;
+    type Next = Step<Gathering, Option<Shown>>;
 
-    fn next(self, committed: Self::Answer) -> Self::Next {
+    fn next(self, _: Self::Answer) -> Result<Self::Next, Failure> {
         let Turn { said, lines, places } = self.turn;
-        let stored = committed.into_iter().collect::<Result<Vec<_>, Refusal>>();
-        match (stored, said) {
-            (Err(refused), _) => Step::Ended(Err(Failure::Refused(refused))),
-            (Ok(_stored), None) => Step::Ended(Ok(Turn::told(&lines, None))),
-            (Ok(_stored), Some(last)) => Step::Next(Gathering {
+        Ok(match said {
+            None => Step::Ended(Turn::told(&lines, None)),
+            Some(last) => Step::Next(Gathering {
                 made: places.made(),
                 owners: Fetch::new(OwnerHistory),
                 tree: places.tree(),
@@ -246,69 +236,63 @@ impl State for Storing {
                 lines,
                 places,
             }),
-        }
+        })
     }
 }
 
 impl State for Gathering {
-    type Next = Step<Searching>;
+    type Failure = Failure;
+    type Next = Searching;
 
-    fn next(self, GatheringAsks { made, owners, tree, memories }: Self::Answer) -> Self::Next {
+    fn next(self, GatheringAsks { owners: history, tree, memories, .. }: Self::Answer) -> Result<Searching, Failure> {
         let Gathering { said, lines, places, .. } = self;
-        let gathered = made.into_iter().collect::<Result<Vec<_>, Refusal>>().map_err(Failure::Refused);
-        match gathered.and_then(|_made| Ok((owners?, Tree::read(tree)?, memories?))) {
-            Ok((history, planted, files)) => {
-                let fresh = planted.since(&history);
-                let filing = fresh.first().map(|_first| planted.attaching(&fresh, &places));
-                Step::Next(Searching {
-                    asked: Both::new(planted.searching(&said, &places), filing),
-                    memories: Index::listing(files),
-                    tree: planted,
-                    history,
-                    fresh,
-                    said,
-                    lines,
-                    places,
-                })
-            }
-            Err(failure) => Step::Ended(Err(failure)),
-        }
+        let planted = Tree::read(&tree)?;
+        let fresh = planted.since(&history);
+        let filing = fresh.first().map(|_first| planted.attaching(&fresh, &places)).transpose()?;
+        Ok(Searching {
+            asked: Both::new(planted.searching(&said, &places)?, filing),
+            memories: Index::listing(memories),
+            tree: planted,
+            history,
+            fresh,
+            said,
+            lines,
+            places,
+        })
     }
 }
 
 impl State for Searching {
+    type Failure = Failure;
     type Next = Quoting;
 
-    fn next(self, SearchingAsks { asked, memories: read }: Self::Answer) -> Quoting {
+    fn next(self, SearchingAsks { asked, memories: read }: Self::Answer) -> Result<Quoting, Failure> {
         let Searching { memories, tree, history, fresh, said, lines, places, .. } = self;
         asked.heard(|searched, filed| {
-            let picks = tree.picked(searched.ignoring(Ignored::Unreplied).unwrap_or_default());
+            let picks = tree.picked(searched);
             let passages = Passages::new(picks.among(&history, &fresh));
-            let listed = filed.and_then(|reply| reply.ignoring(Ignored::Unreplied));
-            let kept = listed.and_then(|rulings| {
-                let grown = tree.grown(rulings, &fresh);
-                let written = grown.written().ignoring(Ignored::Unencoded)?;
-                let index = Index::of(&memories, read).written(&grown, &history);
-                Some(vec![places.grown(written), places.indexed(index)])
+            let grown = filed.map(|rulings| tree.grown(rulings, &fresh));
+            let kept = grown.map(|taller| {
+                let index = Index::of(&memories, read).written(&taller, &history);
+                Ok::<_, Failure>(vec![places.grown(taller.written()?), places.indexed(index)])
             });
-            Quoting {
-                kept: kept.unwrap_or_default(),
-                selecting: passages.selecting(&said, &places),
+            Ok(Quoting {
+                kept: kept.transpose()?.unwrap_or_default(),
+                selecting: passages.selecting(&said, &places)?,
                 passages,
                 picks,
                 lines,
-            }
+            })
         })
     }
 }
 
 impl State for Quoting {
-    type Next = Result<Option<Shown>, Failure>;
+    type Failure = Failure;
+    type Next = Ready<Option<Shown>>;
 
-    fn next(self, QuotingAsks { kept, selecting }: Self::Answer) -> Result<Option<Shown>, Failure> {
+    fn next(self, QuotingAsks { selecting, .. }: Self::Answer) -> Result<Ready<Option<Shown>>, Failure> {
         let Quoting { passages, picks, lines, .. } = self;
-        let _kept: Vec<_> = kept.into_iter().filter_map(|written| written.ignoring(Ignored::Ungrafted)).collect();
-        let picked = selecting.and_then(|reply| reply.ignoring(Ignored::Unreplied)).unwrap_or_default();
-        Ok(Turn::told(&lines, picks.shown(&passages.quoted(&picked))))
+        Ok(ready(Turn::told(&lines, picks.shown(&passages.quoted(&selecting.unwrap_or_default())))))
     }
 }

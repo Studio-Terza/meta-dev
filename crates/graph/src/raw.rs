@@ -22,6 +22,7 @@ enum Breach<'graph> {
     Unmade(&'graph BTreeSet<Named<'graph>>),
     Forged(&'graph Named<'graph>),
     Led(&'graph Named<'graph>),
+    Caught(&'graph Named<'graph>),
 }
 
 impl Named<'_> {
@@ -29,6 +30,7 @@ impl Named<'_> {
     const NEVER: &'static str = "never";
     const FALLIBLE: [&'static str; 3] = ["core", "result", "Result"];
     const TRIED: [&'static str; 3] = ["core", "convert", "TryFrom"];
+    const ERROR: [&'static str; 3] = ["core", "error", "Error"];
     const LOCATION: [&'static str; 3] = ["file_ports", "location", "Location"];
 
     pub(crate) fn raw(&self) -> Option<&Self> {
@@ -56,7 +58,7 @@ impl<'doc> Graph<'doc> {
             let breach = self.breach(&by.raws)?;
             Some(Bared { name: by.name, at: &by.at, breach })
         });
-        signed.chain(self.forged()).chain(self.led()).collect()
+        signed.chain(self.forged()).chain(self.led()).chain(self.caught()).collect()
     }
 
     fn led(&self) -> impl Iterator<Item = Bared<'_>> {
@@ -64,6 +66,17 @@ impl<'doc> Graph<'doc> {
         outside.filter_map(|by| {
             let path = by.output.iter().find(|name| matches!(name, Named::Path(path) if *path == Named::LOCATION))?;
             Some(Bared { name: by.name, at: &by.at, breach: Breach::Led(path) })
+        })
+    }
+
+    fn caught(&self) -> impl Iterator<Item = Bared<'_>> {
+        let erring = self.has.iter().filter(|[_, worn]| matches!(worn, Named::Path(path) if *path == Named::ERROR));
+        let errors: BTreeSet<Named<'doc>> = erring.map(|[own, _]| *own).collect();
+        self.signatures.iter().filter_map(move |by| {
+            let error = by.taken.iter().find(|name| errors.contains(name))?;
+            let chosen = by.given.iter().filter(|name| by.raws.worn.is_none() || by.owners.contains(name));
+            let caught = by.given.is_empty() || chosen.into_iter().any(|name| !errors.contains(name));
+            caught.then_some(Bared { name: by.name, at: &by.at, breach: Breach::Caught(error) })
         })
     }
 
@@ -120,6 +133,9 @@ impl fmt::Display for Bared<'_> {
                 writeln!(formatter, "vouches that a parser makes a type of ours, and {raw} wears it")
             }
             Breach::Led(path) => writeln!(formatter, "gives back a {path} outside a port crate"),
+            Breach::Caught(error) => {
+                writeln!(formatter, "takes the error {error}, and what it gives back is not an error")
+            }
         }
     }
 }

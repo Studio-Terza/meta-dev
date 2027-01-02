@@ -45,7 +45,8 @@ impl Numbered {
 #[test]
 fn a_type_derived_ours_is_written_as_json_by_a_port_that_only_writes_what_we_wrote() {
     let written = Json::Compact.written(&Line { word: Word(String::from("a line")), at: Count(7) });
-    assert!(written.is_ok_and(|text| text.to_string() == r#"{"word":"a line","at":7}"#));
+    let shown = written.map(|text| text.to_string()).map_err(|unwritten| unwritten.to_string());
+    assert_eq!(shown, Ok(r#"{"word":"a line","at":7}"#.to_owned()));
 }
 
 #[test]

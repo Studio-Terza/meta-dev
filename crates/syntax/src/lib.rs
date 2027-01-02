@@ -1,7 +1,6 @@
 mod braces;
 mod failure;
 mod file;
-mod ignored;
 mod lint;
 mod lints;
 mod metadata;

@@ -1,3 +1,5 @@
+use std::future::{Ready, ready};
+
 use claude_ports::{Opened, Session};
 use console_ports::Shown;
 use dispatch_ports::Ran;
@@ -42,13 +44,14 @@ impl Edge<&Ground> for Spawning {
 }
 
 impl State for Sitting {
-    type Next = Result<Shown, Failure>;
+    type Failure = Failure;
+    type Next = Ready<Shown>;
 
-    fn next(self, ran: Self::Answer) -> Result<Shown, Failure> {
+    fn next(self, ran: Ran) -> Result<Ready<Shown>, Failure> {
         match ran {
-            Some(Ran::Succeeded(_printed)) => Ok(Shown::default()),
-            Some(Ran::Overdue) => Err(Failure::Capped(self.cap)),
-            Some(Ran::Failed(..)) | None => Err(Failure::Unspawned),
+            Ran::Succeeded(_printed) => Ok(ready(Shown::default())),
+            Ran::Overdue => Err(Failure::Capped(self.cap)),
+            Ran::Failed(..) => Err(Failure::Unspawned),
         }
     }
 }

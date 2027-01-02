@@ -4,11 +4,9 @@ use std::ffi::{OsStr, OsString};
 use std::path::{self, Component, Path, PathBuf};
 use std::str::FromStr;
 
-use invariants::Ignoring;
+use grammar::Spelt;
 use json_ports::{Ours, Provenance};
 use pipeline::{Frontier, Walk, Walked};
-
-use crate::ignored::Ignored;
 
 pub use disk::Disk;
 
@@ -25,10 +23,6 @@ pub trait Placed {
 
     fn placed(self, at: &Path) -> Self::Found;
 }
-
-#[derive(Debug, thiserror::Error)]
-#[error("the path is not inside the base")]
-pub struct Outside(#[from] path::StripPrefixError);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Naming {
@@ -78,7 +72,7 @@ impl Location {
 
     #[must_use]
     pub fn called<Held: FromStr + Provenance>(&self, naming: Naming) -> Option<Held> {
-        self.name(naming)?.0.to_str()?.parse().ignoring(Ignored::Unnamed)
+        Held::spelled(self.name(naming)?.0.to_str()?)
     }
 
     #[must_use]
@@ -103,13 +97,15 @@ impl Location {
         self.0.components().next().map(|first| Location::new(first.as_os_str()))
     }
 
-    pub fn strip_prefix(&self, base: &Location) -> Result<Location, Outside> {
-        self.0.strip_prefix(&base.0).map(Location::from).map_err(Outside::from)
+    #[must_use]
+    pub fn strip_prefix(&self, base: &Location) -> Option<Location> {
+        let mut rest = self.0.components();
+        base.0.components().all(|part| rest.next() == Some(part)).then(|| Location::from(rest.as_path()))
     }
 
     #[must_use]
     pub fn relative(&self, path: &Location) -> Location {
-        path.strip_prefix(self).ignoring(Ignored::Outside).unwrap_or_else(|| path.clone())
+        path.strip_prefix(self).unwrap_or_else(|| path.clone())
     }
 
     #[must_use]

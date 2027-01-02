@@ -1,8 +1,8 @@
-use grammar::shell::{Source, Unreadable};
+use grammar::shell::{Commands, Source, Word};
 
-use crate::commands::Commands;
 use crate::refusal::Refusal;
 use crate::ruled::Ruled;
+use crate::spelled::Program;
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 pub struct Typed {
@@ -17,17 +17,24 @@ struct Input {
 
 impl From<Typed> for Ruled {
     fn from(typed: Typed) -> Ruled {
-        match Commands::try_from(typed) {
-            Ok(commands) => Ruled::from(commands),
-            Err(unreadable) => Ruled::Refused(Refusal::Unreadable(unreadable)),
+        match typed.input.command.commands() {
+            Commands::Plain(read) => {
+                read.iter().find_map(|words| Refusal::of(words)).map_or(Ruled::Allowed, Ruled::Refused)
+            }
+            Commands::Unreadable(unreadable) => Ruled::Refused(Refusal::Unreadable(unreadable)),
         }
     }
 }
 
-impl TryFrom<Typed> for Commands {
-    type Error = Unreadable;
-
-    fn try_from(typed: Typed) -> Result<Commands, Unreadable> {
-        typed.input.command.commands().map(Commands::from)
+impl Refusal {
+    fn of(words: &[Word]) -> Option<Refusal> {
+        let (head, targets) = words.split_first()?;
+        match head.read()? {
+            Program::Deletes => {
+                let listed = targets.iter().all(|word| word.literal().is_some());
+                (!listed).then(|| Refusal::Unlisted(head.clone()))
+            }
+            Program::Runs => Some(Refusal::Unread(head.clone())),
+        }
     }
 }

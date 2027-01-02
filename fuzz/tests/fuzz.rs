@@ -1,22 +1,13 @@
 use std::collections::BTreeMap;
+use std::iter;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use file_ports::{Disk, FileFailure, Files, Location, Text};
-use invariants::{Ignore, Ignoring};
 use json_ports::Json;
-use pipeline::{Frontier, Walk, Walked};
 use syntax::{Failure, File, Judged, Metadata};
 use test_failure::{Drawn, Failed, Passed, Trials};
 use timer_ports::{Elapsed, Wall};
-
-#[derive(strum::Display, Clone, Copy, Debug)]
-enum Ignored {
-    #[strum(serialize = "an unset or unreadable FUZZ_SECONDS is the default budget")]
-    Unset,
-}
-
-impl Ignore for Ignored {}
 
 const WORKSPACE: &str = r#"{"workspace_root":"/w","packages":[{"name":"w","manifest_path":"/w/Cargo.toml","targets":[],"dependencies":[],"features":{},"metadata":null}]}"#;
 const PLACES: [&str; 2] = ["/w/src/lib.rs", "/w/tests/t.rs"];
@@ -27,34 +18,13 @@ const DEFAULT_SECONDS: u64 = 5;
 
 struct Corpus;
 
-#[derive(Debug)]
-struct Batches {
-    deadline: Wall,
-    sources: Drawn<Text>,
-    ran: Option<Result<ExitCode, Failed>>,
-}
-
 #[test]
 fn no_source_panics_the_lints_or_is_judged_two_ways() -> Result<ExitCode, Failed> {
-    let seconds = SECONDS.and_then(|text| text.parse().ignoring(Ignored::Unset));
-    let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds.unwrap_or(DEFAULT_SECONDS))));
-    Walk::walked(Batches { deadline, sources: Corpus::sources()?, ran: None })
-}
-
-impl Frontier for Batches {
-    type Reached = Result<ExitCode, Failed>;
-
-    fn stepped(self) -> Walked<Batches, Result<ExitCode, Failed>> {
-        let Batches { deadline, sources, ran } = self;
-        match ran {
-            Some(Err(failed)) => Walked::Reached(Err(failed)),
-            _ if Wall::now() >= deadline => Walked::Reached(Passed::all(ran)),
-            Some(Ok(_)) | None => {
-                let batch = sources.tried(Trials::Fresh, |source| Corpus::judged(&source));
-                Walked::Going(Batches { deadline, sources, ran: Some(batch) })
-            }
-        }
-    }
+    let seconds = SECONDS.map_or(Ok(DEFAULT_SECONDS), str::parse)?;
+    let deadline = Wall::now().after(Elapsed::from(Duration::from_secs(seconds)));
+    let sources = Corpus::sources()?;
+    let clock = iter::successors(Some(Wall::now()), |_before| Some(Wall::now())).take_while(|now| *now < deadline);
+    Passed::all(clock.map(|_now| sources.tried(Trials::Fresh, |source| Corpus::judged(&source))))
 }
 
 impl Corpus {
@@ -86,10 +56,8 @@ impl Corpus {
         let metadata = Text::new(WORKSPACE.to_owned()).decoded::<Json, Metadata>()?;
         let judged = || {
             let read = PLACES.iter().map(|path| metadata.file(&Location::from(*path), source));
-            match read.collect::<Result<Vec<File<'_>>, Failure>>() {
-                Ok(files) => Judged::of(&metadata, &files, None).to_string(),
-                Err(refused) => refused.to_string(),
-            }
+            let files = read.collect::<Result<Vec<File<'_>>, Failure>>();
+            files.map(|held| Judged::of(&metadata, &held, None).to_string()).map_err(|refused| refused.to_string())
         };
         Passed::equal(&judged(), &judged())
     }

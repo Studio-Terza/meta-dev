@@ -4,6 +4,15 @@ pub enum Walked<F, R> {
     Reached(R),
 }
 
+impl<F, R> Walked<F, R> {
+    pub fn then<Later>(self, going: impl FnOnce(F) -> Walked<Later, R>) -> Walked<Later, R> {
+        match self {
+            Walked::Going(next) => going(next),
+            Walked::Reached(reached) => Walked::Reached(reached),
+        }
+    }
+}
+
 pub trait Frontier: Sized {
     type Reached;
 

@@ -1,12 +1,10 @@
 use std::iter;
 
-use invariants::Ignoring;
 use pipeline::Measure;
-use syn::punctuated::Punctuated;
+use proc_macro2::TokenTree;
 use syn::visit::{self, Visit};
-use syn::{Attribute, GenericArgument, Generics, Path, PathArguments, PathSegment, Token, Type};
+use syn::{Attribute, GenericArgument, Generics, Meta, PathArguments, PathSegment, Type};
 
-use crate::ignored::Ignored;
 use crate::words::Words;
 
 #[derive(Debug, Default)]
@@ -59,10 +57,15 @@ impl<'node> Typed<'node> {
     }
 
     pub(crate) fn derived(attributes: &[Attribute], names: &[&str]) -> Option<Words> {
-        let derives = attributes.iter().filter(|attribute| attribute.path().is_ident("derive"));
-        let listed = derives.filter_map(|derive| {
-            derive.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated).ignoring(Ignored::Unparsed)
+        let deriving = attributes.iter().filter(|attribute| attribute.path().is_ident("derive"));
+        let derives = deriving.filter_map(|attribute| match &attribute.meta {
+            Meta::List(list) => Some(list.tokens.clone()),
+            Meta::Path(_) | Meta::NameValue(_) => None,
         });
-        listed.flatten().find(|path| names.iter().any(|name| path.is_ident(name))).map(|_named| Words)
+        let colon = |tree: &TokenTree| matches!(tree, TokenTree::Punct(mark) if mark.as_char() == ':');
+        let wanted = |tree: &TokenTree| names.iter().any(|name| matches!(tree, TokenTree::Ident(only) if only == name));
+        let mut paired =
+            derives.flat_map(|listed| iter::once(None).chain(listed.clone().into_iter().map(Some)).zip(listed));
+        paired.find(|(before, tree)| wanted(tree) && !before.as_ref().is_some_and(colon)).map(|_named| Words)
     }
 }

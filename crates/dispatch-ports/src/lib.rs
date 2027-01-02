@@ -2,8 +2,6 @@
 
 mod command;
 mod dispatch_failure;
-mod ignored;
-mod pid;
 mod shell;
 mod system_shell;
 

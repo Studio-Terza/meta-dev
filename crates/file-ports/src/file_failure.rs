@@ -1,18 +1,16 @@
 use std::io;
 
+use crate::Location;
+
 #[derive(Debug, thiserror::Error)]
-pub enum FileFailure {
-    #[error("{0}")]
-    Missing(io::Error),
-    #[error("{0}")]
-    Failed(io::Error),
+#[error("{}: {source}", .path.display())]
+pub struct FileFailure {
+    path: Location,
+    source: io::Error,
 }
 
-impl From<io::Error> for FileFailure {
-    fn from(source: io::Error) -> FileFailure {
-        match source.kind() {
-            io::ErrorKind::NotFound => FileFailure::Missing(source),
-            _ => FileFailure::Failed(source),
-        }
+impl FileFailure {
+    pub(crate) fn at(path: &Location) -> impl Fn(io::Error) -> FileFailure {
+        |source| FileFailure { path: path.clone(), source }
     }
 }

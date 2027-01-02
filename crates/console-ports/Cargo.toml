@@ -23,7 +23,6 @@ bench = false
 [dependencies]
 file-ports = { path = "../file-ports" }
 grammar = { path = "../grammar" }
-invariants = { path = "../invariants" }
 json-ports = { path = "../json-ports" }
 newtype= { path = "../newtype" }
 newtype-derive = { path = "../newtype-derive" }
@@ -33,6 +32,7 @@ strum.workspace = true
 [dev-dependencies]
 json-derive = { path = "../json-derive" }
 logos.workspace = true
+test-failure = { path = "../test-failure" }
 timer-ports = { path = "../timer-ports" }
 
 [lints]

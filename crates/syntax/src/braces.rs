@@ -1,12 +1,9 @@
-use invariants::Ignoring;
 use pipeline::Measure;
 use proc_macro2::{TokenStream, TokenTree};
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 use syn::{Block, Expr, File, Macro, Stmt, Token};
-
-use crate::ignored::Ignored;
 
 #[derive(Debug, Default)]
 pub(crate) struct Braces(Vec<Stmt>);
@@ -31,12 +28,12 @@ impl Braces {
     }
 
     fn read(body: TokenStream) -> Vec<Stmt> {
-        let statements = Block::parse_within.parse2(body.clone()).ignoring(Ignored::Unparsed);
-        let listed = || {
-            let values = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(body).ignoring(Ignored::Unparsed)?;
-            Some(values.into_iter().map(|value| Stmt::Expr(value, None)).collect())
-        };
-        statements.or_else(listed).unwrap_or_default()
+        let listed = Punctuated::<Expr, Token![,]>::parse_terminated;
+        match (Block::parse_within.parse2(body.clone()), listed.parse2(body)) {
+            (Ok(statements), _) => statements,
+            (Err(_), Ok(values)) => values.into_iter().map(|value| Stmt::Expr(value, None)).collect(),
+            (Err(_), Err(_)) => Vec::new(),
+        }
     }
 }
 

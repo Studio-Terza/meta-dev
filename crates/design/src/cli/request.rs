@@ -1,8 +1,6 @@
 mod command;
 mod ground;
-pub(crate) mod ignored;
 mod local;
-mod words;
 
 use console_ports::{Argument, Environment, Heard, Shown, Variables};
 use file_ports::Location;
@@ -12,8 +10,7 @@ use machine::Answerer;
 use super::failure::Failure;
 use command::Command;
 pub use ground::Ground;
-pub use local::{Local, Locals};
-pub use words::Encoded;
+pub use local::{Origin, Origins};
 
 #[derive(Debug)]
 pub struct Request {

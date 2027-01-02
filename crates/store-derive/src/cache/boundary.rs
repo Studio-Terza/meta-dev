@@ -1,5 +1,5 @@
 use digest_ports::Digested;
-use file_ports::{Disk, FileFailure, Files, Location};
+use file_ports::{Disk, Files, Location};
 use json_ports::{Foreign, Json, Provenance};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
@@ -49,10 +49,7 @@ impl Entry {
 
     pub fn found(sql: &str) -> Result<Entry, Unexpanded> {
         let path = Location::from(Self::DIRECTORY).join(format!("query-{}.json", Digested::of(sql.as_bytes())));
-        let text = Disk.read_text(&path).map_err(|failed| match failed {
-            FileFailure::Missing(_) => Unexpanded::Uncached(path.clone()),
-            FileFailure::Failed(_) => Unexpanded::Unread { path: path.clone(), source: failed },
-        })?;
+        let text = Disk.read_text(&path)?;
         text.decoded::<Json, Entry>().map_err(|failed| Unexpanded::Unparsed { path, source: failed })
     }
 

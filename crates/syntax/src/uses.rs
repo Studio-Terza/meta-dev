@@ -2,12 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use file_ports::{Files, Location};
-use invariants::Ignoring;
 use json_ports::{Json, JsonFailure};
 use proc_macro2::LineColumn;
 
 use crate::failure::Failure;
-use crate::ignored::Ignored;
 
 #[derive(json_derive::Foreign, Debug, serde::Deserialize)]
 #[serde(tag = "label", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -128,7 +126,7 @@ impl Known {
         let documents: BTreeMap<usize, Location> = printed
             .iter()
             .filter_map(|each| match each {
-                Printed::Document { id, uri } => Some((*id, uri.strip_prefix(root?).ignoring(Ignored::Beyond)?)),
+                Printed::Document { id, uri } => Some((*id, uri.strip_prefix(root?)?)),
                 _ => None,
             })
             .collect();
@@ -188,7 +186,7 @@ impl Mark {
 
 impl Uses {
     pub fn read(files: &impl Files, path: &Location) -> Result<Uses, Failure> {
-        let text = files.read_text(path).map_err(|source| Failure::Unread { path: path.clone(), source })?;
+        let text = files.read_text(path)?;
         let printed = Json::every(&text.to_string()).collect::<Result<Vec<Printed>, JsonFailure>>()?;
         let known: Vec<Known> = Known::printed(&printed).into_iter().collect();
         let used = known.chunk_by(|one, two| one.name == two.name).flat_map(|alike| {

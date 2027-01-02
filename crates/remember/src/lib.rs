@@ -1,7 +1,6 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 mod failure;
-mod ignored;
 mod index;
 mod places;
 mod quoting;

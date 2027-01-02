@@ -10,6 +10,7 @@ use sqlite_ports::Described;
 use syntax::File;
 
 use crate::cache::{Cache, Drift};
+use crate::failure::Failure;
 
 #[derive(Debug)]
 pub(crate) struct Queries(BTreeSet<Text>);
@@ -44,17 +45,20 @@ impl FromStr for Statements {
 
 impl Queries {
     pub(crate) fn asked(files: &[File<'_>]) -> Queries {
-        Queries(files.iter().flat_map(File::parsed::<Statements>).flat_map(|asked| asked.0).collect())
+        let asked = files.iter().flat_map(|file| {
+            let Ok(Statements(written)) = file.parsed();
+            written
+        });
+        Queries(asked.collect())
     }
 
-    pub(crate) fn compared(&self, cache: &Cache<'_>, files: &impl Files) -> Vec<Drift> {
+    pub(crate) fn compared(&self, cache: &Cache<'_>, files: &impl Files) -> Result<Vec<Drift>, Failure> {
         let spelled: Vec<String> = self.0.iter().map(ToString::to_string).collect();
         let asked: Vec<&str> = spelled.iter().map(String::as_str).collect();
-        let described = cache.schema(files).map(|schema| Described::all(&schema.to_string(), &asked));
-        match described.map(|all| cache.drifted(files, &all?)) {
-            Some(Ok(drifts)) => drifts,
-            Some(Err(failure)) => vec![failure],
-            None => Vec::new(),
+        if asked.is_empty() {
+            Ok(Vec::new())
+        } else {
+            cache.drifted(files, &Described::all(&cache.schema(files)?.to_string(), &asked)?)
         }
     }
 }

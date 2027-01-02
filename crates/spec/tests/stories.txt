@@ -2,69 +2,87 @@
 read /h/w/.meta/local.toml
 read /h/placed/specs/unify.toml
 refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 11\n  |\n1 | project = \"Unify It\"\n  |           ^^^^^^^^^^\na project is named in lowercase letters, digits and hyphens\n"}
+ExitCode(unix_exit_status(0))
 
 ## a message id of seven digits is refused
 read /h/w/.meta/local.toml
 read /h/placed/specs/unify.toml
 refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 16\n  |\n1 | said = [{ at = \"4c37d06\" }]\n  |                ^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
+ExitCode(unix_exit_status(0))
 
 ## a message id that is not hexadecimal is refused
 read /h/w/.meta/local.toml
 read /h/placed/specs/unify.toml
 refused {"path":"placed/specs/unify.toml","typed":"spec","read":"TOML parse error at line 1, column 16\n  |\n1 | said = [{ at = \"not-a-message-id\" }]\n  |                ^^^^^^^^^^^^^^^^^^\na message id is eight or more hexadecimal digits\n"}
+ExitCode(unix_exit_status(0))
 
 ## a spec of a feature and a thesis is accepted
 read /h/w/.meta/local.toml
 read /h/placed/specs/tools.toml
-accepted as Spec
+accepted
+ExitCode(unix_exit_status(0))
 
 ## a thesis without its flaw is refused at the field it does not know
 read /h/w/.meta/local.toml
 read /h/placed/specs/tools.toml
 refused {"path":"placed/specs/tools.toml","typed":"spec","read":"TOML parse error at line 8, column 27\n  |\n8 | thesis = { tier = \"core\", text = \"A thesis without its flaw.\" }\n  |                           ^^^^\nunknown field `text`, expected one of `flaw`, `evidence`, `refactor`, `bars`\n"}
+ExitCode(unix_exit_status(0))
 
 ## a detail that is both a feature and a thesis is refused
 read /h/w/.meta/local.toml
 read /h/placed/specs/tools.toml
 refused {"path":"placed/specs/tools.toml","typed":"spec","read":"TOML parse error at line 4, column 1\n  |\n4 | [[detail]]\n  | ^^^^^^^^^^\na detail is one of a feature or a thesis\n"}
+ExitCode(unix_exit_status(0))
 
 ## a check whose name is blank is refused
 read /h/w/.meta/local.toml
 read /h/placed/specs/tools.toml
 refused {"path":"placed/specs/tools.toml","typed":"spec","read":"TOML parse error at line 8, column 100\n  |\n8 | thesis = { flaw = \"A flaw.\", evidence = [], refactor = \"A refactor.\", bars = [{ passes = { check = \"\" } }] }\n  |                                                                                                    ^^\na check name is blank or holds a control character\n"}
+ExitCode(unix_exit_status(0))
 
-## a spec that cannot be read back is refused
+## a spec that cannot be read back is the run's error
 read /h/w/.meta/local.toml
 read /h/placed/specs/unwritten.toml
-refused {"path":"placed/specs/unwritten.toml","typed":"spec","read":"it cannot be read back: it does not exist"}
+read /h/placed/specs/unwritten.toml: it does not exist
+ExitCode(unix_exit_status(1))
 
 ## a file beside the specs that is not TOML is accepted unread
 read /h/w/.meta/local.toml
-read /h/placed/specs/notes.txt
 accepted
+ExitCode(unix_exit_status(0))
 
 ## a TOML file in a folder below the specs is accepted unread
 read /h/w/.meta/local.toml
-read /h/placed/specs/story/notes.toml
 accepted
+ExitCode(unix_exit_status(0))
 
-## a file of any other place is accepted, whether or not it can be read
+## a file of any other place is accepted unread
 read /h/w/.meta/local.toml
-read /h/w/agent/src/lib.rs
 accepted
+ExitCode(unix_exit_status(0))
 
-## without a local.toml no file is a spec
+## without a local.toml no edit can be judged
 read /h/w/.meta/local.toml
-read /h/placed/specs/tools.toml
-accepted
+read /h/w/.meta/local.toml: it does not exist
+ExitCode(unix_exit_status(1))
+
+## a local.toml that does not read is the run's error when another file is edited
+read /h/w/.meta/local.toml
+/h/w/.meta/local.toml: TOML parse error at line 1, column 9
+  |
+1 | specs = 7
+  |         ^
+invalid type: integer `7`, expected path string
+
+ExitCode(unix_exit_status(1))
 
 ## local settings that read are accepted
 read /h/w/.meta/local.toml
-read /h/w/.meta/local.toml
-accepted as Local
+accepted
+ExitCode(unix_exit_status(0))
 
 ## local settings whose checkout is not a path are refused
 read /h/w/.meta/local.toml
-read /h/w/.meta/local.toml
 refused {"path":"w/.meta/local.toml","typed":"local","read":"TOML parse error at line 1, column 12\n  |\n1 | checkout = 7\n  |            ^\ninvalid type: integer `7`, expected path string\n"}
+ExitCode(unix_exit_status(0))
 

@@ -1,5 +1,6 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
+use std::time::SystemTime;
 use test_failure::{Failed, Passed};
 
 use file_ports::{Bytes, Disk, FileFailure, Files, Kind, Line, Location, Naming, Renaming, Size, Text};
@@ -7,12 +8,9 @@ use file_ports::{Bytes, Disk, FileFailure, Files, Kind, Line, Location, Naming, 
 struct Checks;
 
 impl Checks {
-    fn named<Value>(result: &Result<Value, FileFailure>) -> String {
-        match result {
-            Ok(_) => "ok".to_owned(),
-            Err(FileFailure::Missing(_)) => "missing".to_owned(),
-            Err(FileFailure::Failed(_)) => "failed".to_owned(),
-        }
+    fn refused<Value>(at: &Location, why: &str, tried: Result<Value, FileFailure>) -> Result<ExitCode, Failed> {
+        let told = tried.map(|_done| String::new()).map_err(|failure| failure.to_string());
+        Passed::equal(&told, &Err(format!("{}: {why}", at.display())))
     }
 
     fn kept(files: &impl Files, root: &Location) -> Result<ExitCode, Failed> {
@@ -23,26 +21,31 @@ impl Checks {
         files.create_directories(&at("outer/inner"))?;
         files.write(&at("outer/inner/b.txt"), Bytes::from("b"))?;
         files.write(&at("outer/a.txt"), Bytes::from("a"))?;
-        assert_eq!(files.kind(&at("outer/inner")), Kind::Directory);
+        assert_eq!(files.kind(&at("outer/inner"))?, Kind::Directory);
         let mut entries = files.entries(&at("outer"))?;
         entries.sort();
         assert_eq!(entries, vec![at("outer/a.txt"), at("outer/inner")]);
-        assert_eq!(Checks::named(&files.read(&at("outer"))), "failed");
-        let absent = at("absent.txt");
-        let missing = [
-            Checks::named(&files.read(&absent)),
-            Checks::named(&files.read_text(&absent)),
-            Checks::named(&files.entries(&absent)),
-            Checks::named(&files.write(&at("absent/inside.txt"), Bytes::from("x"))),
-        ];
-        assert_eq!(missing, ["missing"; 4]);
-        assert_eq!(files.kind(&absent), Kind::Missing);
-        let binary = files.write(&at("binary"), Bytes::new(vec![0xff, 0xfe]));
-        assert_eq!(Checks::named(&binary.and_then(|_filed| files.read_text(&at("binary")))), "failed");
-        let blocker = files.write(&at("blocker"), Bytes::from(""));
-        assert_eq!(Checks::named(&blocker.and_then(|_filed| files.create_directories(&at("blocker/inner")))), "failed");
+        let (absent, inside, binary) = (at("absent.txt"), at("absent/inside.txt"), at("binary"));
+        files.write(&binary, Bytes::new(vec![0xff, 0xfe]))?;
+        files.write(&at("blocker"), Bytes::from(""))?;
         files.write(&at("here.txt"), Bytes::from("here"))?;
-        Passed::equal(&files.kind(&at("here.txt")), &Kind::File)
+        let (missing, blocked) = ("No such file or directory (os error 2)", at("blocker/inner"));
+        Passed::all([
+            Checks::refused(&at("outer"), "Is a directory (os error 21)", files.read(&at("outer"))),
+            Checks::refused(&absent, missing, files.read(&absent)),
+            Checks::refused(&absent, missing, files.read_text(&absent)),
+            Checks::refused(&absent, missing, files.entries(&absent)),
+            Checks::refused(&absent, missing, files.kind(&absent)),
+            Checks::refused(&inside, missing, files.write(&inside, Bytes::from("x"))),
+            Checks::refused(&binary, "stream did not contain valid UTF-8", files.read_text(&binary)),
+            Checks::refused(&blocked, "Not a directory (os error 20)", files.create_directories(&blocked)),
+            Passed::equal(&files.kind(&at("here.txt"))?, &Kind::File),
+            Passed::equal(&files.touched(&absent)?, &None),
+            Passed::equal(
+                &files.touched(&at("here.txt"))?.map(|touched| touched > SystemTime::UNIX_EPOCH),
+                &Some(true),
+            ),
+        ])
     }
 }
 
@@ -68,8 +71,8 @@ fn a_location_names_its_parts_its_parents_and_what_it_is_under() -> Result<ExitC
         Passed::equal(&Location::from("").top(), &None),
         Passed::equal(&winding.normalized(), &Location::from("/w/ci")),
         Passed::equal(&here.normalized(), &Location::from("ci")),
-        Passed::equal(&path.strip_prefix(&base)?, &Location::from("ci/src/mutants.rs")),
-        Passed::equal(&path.strip_prefix(&relative).is_err(), &true),
+        Passed::equal(&path.strip_prefix(&base), &Some(Location::from("ci/src/mutants.rs"))),
+        Passed::equal(&path.strip_prefix(&relative), &None),
         Passed::equal(&base.relative(&path), &Location::from("ci/src/mutants.rs")),
         Passed::equal(&base.relative(&here), &here),
         Passed::equal(&winding.display().to_string(), &String::from("/w/crates/../ci")),
@@ -120,7 +123,10 @@ fn bytes_are_measured_cut_and_read_as_text_only_when_they_are_text() {
     assert_eq!(torn.to_string(), "\u{FFFD}\u{FFFD}one\ntw");
     assert_eq!(whole.text(), Ok(Text::new("one\ntw".to_owned())));
     assert_eq!(torn.legible(), Text::new("\u{FFFD}\u{FFFD}one\ntw".to_owned()));
-    assert!(torn.text().is_err());
+    assert_eq!(
+        torn.text().map_err(|unread| unread.to_string()),
+        Err("invalid utf-8 sequence of 1 bytes from index 0".to_owned())
+    );
 }
 
 #[test]

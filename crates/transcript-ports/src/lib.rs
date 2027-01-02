@@ -15,7 +15,7 @@ mod uuid;
 
 pub use authorship::Authorship;
 pub use blank::Blank;
-pub use body::{Body, Malformed};
+pub use body::{Body, Nul};
 pub use fed::{Fed, Stop};
 pub use instant::Instant;
 pub use line::Line;
@@ -26,13 +26,3 @@ pub use record::Record;
 pub use session_id::SessionId;
 pub use session_records::SessionRecords;
 pub use uuid::{Unbare, Uuid};
-
-#[derive(strum::Display, Clone, Copy, Debug)]
-pub(crate) enum Ignored {
-    #[strum(serialize = "a line that does not parse as an entry is passed over")]
-    Unparsed,
-    #[strum(serialize = "text pieces whose join passes u32::MAX bytes say nothing")]
-    Oversized,
-}
-
-impl invariants::Ignore for Ignored {}

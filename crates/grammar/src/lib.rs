@@ -1,36 +1,37 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 pub mod shell;
-mod unlexed;
 
 use std::str::FromStr;
 
-use invariants::Ignoring;
 use json_ports::Provenance;
 pub use json_ports::{Grammar, Listing, Unread};
 use logos::Logos;
 
-use unlexed::Unlexed;
-
 pub trait Whole<'text>: Logos<'text, Source = str, Extras = ()> + Provenance {
     #[must_use]
+    fn pieces(text: &'text str) -> Vec<Option<Self>> {
+        let lexed = Self::lexer(text).map(|piece| {
+            let Ok(token) = piece else { return None };
+            Some(token)
+        });
+        lexed.collect()
+    }
+
+    #[must_use]
     fn lexed(text: &'text str) -> Option<Vec<Self>> {
-        Self::lexer(text).collect::<Result<Vec<Self>, Self::Error>>().ignoring(Unlexed::NotThisGrammar)
+        Self::pieces(text).into_iter().collect()
     }
 
     #[must_use]
     fn known(text: &'text str) -> Vec<Self> {
-        Self::lexer(text).filter_map(|lexed| lexed.ignoring(Unlexed::NotThisGrammar)).collect()
-    }
-
-    #[must_use]
-    fn exactly<const COUNT: usize>(text: &'text str) -> Option<[Self; COUNT]> {
-        <[Self; COUNT]>::try_from(Self::lexed(text)?).ignoring(Unlexed::OtherShape)
+        Self::pieces(text).into_iter().flatten().collect()
     }
 
     #[must_use]
     fn of(text: &'text str) -> Option<Self> {
-        Self::exactly(text).map(|[token]| token)
+        let mut tokens = Self::lexed(text)?;
+        tokens.pop().filter(|_token| tokens.is_empty())
     }
 }
 
@@ -39,7 +40,8 @@ impl<'text, Token: Logos<'text, Source = str, Extras = ()> + Provenance> Whole<'
 pub trait Spelt: FromStr + Provenance {
     #[must_use]
     fn spelled(slice: &str) -> Option<Self> {
-        slice.parse::<Self>().ignoring(Unlexed::Refused)
+        let Ok(held) = slice.parse() else { return None };
+        Some(held)
     }
 
     fn lined(text: &str) -> Result<Vec<Self>, Self::Err> {

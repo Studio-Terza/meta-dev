@@ -10,6 +10,12 @@ use lexeme::{Assigning, Keyword, Lexeme, Line, Quoted};
 #[derive(Debug, serde::Deserialize)]
 pub struct Source(String);
 
+#[derive(Debug)]
+pub enum Commands {
+    Plain(Vec<Vec<Word>>),
+    Unreadable(Unreadable),
+}
+
 #[derive(serde::Serialize, Debug)]
 #[serde(transparent)]
 pub struct Unreadable {
@@ -80,7 +86,8 @@ impl Provenance for Word {
 }
 
 impl Source {
-    pub fn commands(&self) -> Result<Vec<Vec<Word>>, Unreadable> {
+    #[must_use]
+    pub fn commands(&self) -> Commands {
         let Source(text) = self;
         Walk::walked(Reading::opened(Within::Whole, text, text, Vec::new(), Vec::new()))
     }
@@ -91,8 +98,8 @@ impl Unreadable {
     const UNCLOSED: &'static str = "a `$(` or backtick that is never closed";
     const UNBODIED: &'static str = "a heredoc whose closing delimiter never comes";
 
-    fn at(span: &str) -> Unreadable {
-        Unreadable { span: span.to_owned() }
+    fn at<Going>(span: &str) -> Walked<Going, Commands> {
+        Walked::Reached(Commands::Unreadable(Unreadable { span: span.to_owned() }))
     }
 }
 
@@ -123,15 +130,14 @@ impl Word {
         (self.value.as_ref() == Some(&self.text)).then_some(self)
     }
 
-    fn keyword(&self) -> Option<Unreadable> {
-        let plain = Keyword::of(&self.text).filter(|_reserved| self.quoting == Quoting::Plain);
-        plain.map(|_reserved| Unreadable::at(&self.text))
+    fn keyword(&self) -> Option<Keyword> {
+        Keyword::of(&self.text).filter(|_reserved| self.quoting == Quoting::Plain)
     }
 
     fn assigned(&self) -> Option<Assigned> {
-        let [Assigning::Name(name), Assigning::Value(_)] = Whole::exactly(&self.text)? else { return None };
+        let [Assigning::Name(name), Assigning::Value(_)] = *Whole::lexed(&self.text)? else { return None };
         let value = self.value.as_ref().and_then(|value| {
-            let [_, Assigning::Value(given)] = Whole::exactly(value)? else { return None };
+            let [_, Assigning::Value(given)] = *Whole::lexed(value)? else { return None };
             Some(given.to_owned())
         });
         Some(Assigned { name: name.to_owned(), value })
@@ -139,20 +145,16 @@ impl Word {
 }
 
 impl<'text> Frontier for Reading<'text> {
-    type Reached = Result<Vec<Vec<Word>>, Unreadable>;
+    type Reached = Commands;
 
-    fn stepped(self) -> Walked<Reading<'text>, Result<Vec<Vec<Word>>, Unreadable>> {
-        let next = match (&self.frame.within, self.rest) {
-            (Within::Whole, "") => return Walked::Reached(self.separated().map(|ended| ended.read)),
-            (Within::Paren(_) | Within::Backtick(_), "") => Err(Unreadable::at(Unreadable::UNCLOSED)),
-            (Within::Quote(_), "") => Err(Unreadable::at(Unreadable::QUOTE)),
-            (Within::Body(..), "") => Ok(self.closed()),
+    fn stepped(self) -> Walked<Reading<'text>, Commands> {
+        match (&self.frame.within, self.rest) {
+            (Within::Whole, "") => self.separated().then(|ended| Walked::Reached(Commands::Plain(ended.read))),
+            (Within::Paren(_) | Within::Backtick(_), "") => Unreadable::at(Unreadable::UNCLOSED),
+            (Within::Quote(_), "") => Unreadable::at(Unreadable::QUOTE),
+            (Within::Body(..), "") => Walked::Going(self.closed()),
             (Within::Whole | Within::Paren(_) | Within::Backtick(_), _) => self.lexed::<Lexeme<'_>>(),
             (Within::Quote(_) | Within::Body(..), _) => self.lexed::<Quoted<'_>>(),
-        };
-        match next {
-            Ok(reading) => Walked::Going(reading),
-            Err(unreadable) => Walked::Reached(Err(unreadable)),
         }
     }
 }
@@ -169,7 +171,7 @@ impl<'text> Reading<'text> {
         Reading { rest, frame, assigned, read }
     }
 
-    fn lexed<Token>(self) -> Result<Reading<'text>, Unreadable>
+    fn lexed<Token>(self) -> Walked<Reading<'text>, Commands>
     where
         Token: Logos<'text, Source = str, Extras = ()> + Into<Lexeme<'text>>,
     {
@@ -182,38 +184,38 @@ impl<'text> Reading<'text> {
         let slice = lexer.slice();
         let next = Reading { rest: opened.get(lexer.span().end..).unwrap_or_default(), frame, assigned, read };
         match (lexeme, &next.frame.within) {
-            (Lexeme::Blank, _) => Ok(next.worded()),
+            (Lexeme::Blank, _) => Walked::Going(next.worded()),
             (Lexeme::Separator, _) => next.separated(),
-            (Lexeme::Newline, _) => next.separated()?.fed(),
-            (Lexeme::File, _) => Ok(next.aimed(Target::File)),
-            (Lexeme::Heredoc, _) => Ok(next.aimed(Target::Heredoc)),
-            (Lexeme::Literal(text), _) => Ok(next.joined(Word::known(text, Quoting::Plain))),
-            (Lexeme::Quoted(text), _) => Ok(next.joined(Word::known(text, Quoting::Quoted))),
+            (Lexeme::Newline, _) => next.separated().then(Reading::fed),
+            (Lexeme::File, _) => Walked::Going(next.aimed(Target::File)),
+            (Lexeme::Heredoc, _) => Walked::Going(next.aimed(Target::Heredoc)),
+            (Lexeme::Literal(text), _) => Walked::Going(next.joined(Word::known(text, Quoting::Plain))),
+            (Lexeme::Quoted(text), _) => Walked::Going(next.joined(Word::known(text, Quoting::Quoted))),
             (Lexeme::Variable(name), _) => {
                 let latest = next.assigned.iter().rev().find(|earlier| earlier.name == name);
                 let value = latest.and_then(|given| given.value.clone());
-                Ok(next.joined(Word::expanded(slice, value)))
+                Walked::Going(next.joined(Word::expanded(slice, value)))
             }
-            (Lexeme::Opaque, _) => Ok(next.joined(Word::expanded(slice, None))),
+            (Lexeme::Opaque, _) => Walked::Going(next.joined(Word::expanded(slice, None))),
             (Lexeme::Close, Within::Paren(_)) | (Lexeme::Backtick, Within::Backtick(_)) => {
-                next.separated().map(Reading::closed)
+                next.separated().then(|ended| Walked::Going(ended.closed()))
             }
-            (Lexeme::Quote, Within::Quote(_)) => Ok(next.closed()),
-            (Lexeme::Quote, Within::Body(..)) => Ok(next),
+            (Lexeme::Quote, Within::Quote(_)) => Walked::Going(next.closed()),
+            (Lexeme::Quote, Within::Body(..)) => Walked::Going(next),
             (Lexeme::Quote, _) => {
                 let begun = next.joined(Word::known("", Quoting::Quoted));
                 let within = Within::Quote(Box::new(begun.frame.within));
-                Ok(Reading { frame: Frame { within, ..begun.frame }, ..begun })
+                Walked::Going(Reading { frame: Frame { within, ..begun.frame }, ..begun })
             }
             (Lexeme::Substitution, _) => {
                 let within = Within::Paren(Box::new(next.frame));
-                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
+                Walked::Going(Reading::opened(within, opened, next.rest, next.assigned, next.read))
             }
             (Lexeme::Backtick, _) => {
                 let within = Within::Backtick(Box::new(next.frame));
-                Ok(Reading::opened(within, opened, next.rest, next.assigned, next.read))
+                Walked::Going(Reading::opened(within, opened, next.rest, next.assigned, next.read))
             }
-            (Lexeme::Close | Lexeme::Unplain, _) => Err(Unreadable::at(slice)),
+            (Lexeme::Close | Lexeme::Unplain, _) => Unreadable::at(slice),
         }
     }
 
@@ -264,24 +266,31 @@ impl<'text> Reading<'text> {
         Reading { rest, frame: ended, assigned: assigned.into_iter().chain(given).collect(), read }
     }
 
-    fn separated(self) -> Result<Reading<'text>, Unreadable> {
+    fn separated(self) -> Walked<Reading<'text>, Commands> {
         let Reading { rest, frame, assigned, read } = self.worded();
         let command: Vec<Word> = frame.words.into_iter().skip_while(|word| word.assigned().is_some()).collect();
-        command.first().and_then(Word::keyword).map_or(Ok(()), Err)?;
-        let ended = Frame { words: Vec::new(), ..frame };
-        Ok(Reading { rest, frame: ended, assigned, read: read.into_iter().chain([command]).collect() })
+        match command.first().filter(|word| word.keyword().is_some()) {
+            Some(reserved) => Unreadable::at(&reserved.text),
+            None => Walked::Going(Reading {
+                rest,
+                frame: Frame { words: Vec::new(), ..frame },
+                assigned,
+                read: read.into_iter().chain([command]).collect(),
+            }),
+        }
     }
 
-    fn fed(self) -> Result<Reading<'text>, Unreadable> {
+    fn fed(self) -> Walked<Reading<'text>, Commands> {
         let Reading { rest, frame: mut outer, assigned, read } = self;
         let Some(delimiter) = outer.awaited.pop() else {
-            return Ok(Reading { rest, frame: outer, assigned, read });
+            return Walked::Going(Reading { rest, frame: outer, assigned, read });
         };
         let mut lines = Line::lexer(rest).spanned();
-        let ended = lines.find(|(line, _span)| *line == Ok(Line::Text(&delimiter.text)));
-        let (_line, span) = ended.ok_or_else(|| Unreadable::at(Unreadable::UNBODIED))?;
+        let Some((_line, span)) = lines.find(|(line, _span)| *line == Ok(Line::Text(&delimiter.text))) else {
+            return Unreadable::at(Unreadable::UNBODIED);
+        };
         let [body, after] = [rest.get(..span.start), rest.get(span.end..)].map(Option::unwrap_or_default);
-        Ok(match delimiter.quoting {
+        Walked::Going(match delimiter.quoting {
             Quoting::Quoted => Reading { rest: after, frame: outer, assigned, read },
             Quoting::Plain => Reading::opened(Within::Body(Box::new(outer), after), body, body, assigned, read),
         })

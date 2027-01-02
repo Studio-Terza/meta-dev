@@ -14,11 +14,10 @@ doctest = false
 bench = false
 
 [dependencies]
-invariants = { path = "../invariants" }
+grammar = { path = "../grammar" }
 json-ports = { path = "../json-ports" }
 pipeline = { path = "../pipeline" }
 serde.workspace = true
-strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

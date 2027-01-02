@@ -1,21 +1,14 @@
 use std::str::FromStr;
 
 use grammar::{Grammar, Spelt, Whole};
-use invariants::Ignoring;
 use json_derive::Shaped;
 use logos::Logos;
 use newtype_derive::{Display, Parsed, Serialize};
 use store_derive::Column;
 
-use crate::Ignored;
-
 #[derive(Debug, thiserror::Error)]
-pub enum Malformed {
-    #[error("message text holds a NUL character")]
-    Nul,
-    #[error("message text is longer than u32::MAX bytes")]
-    Oversized,
-}
+#[error("message text holds a NUL character")]
+pub struct Nul;
 
 #[derive(Parsed, Column, Display, Shaped, Serialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Body(String);
@@ -40,12 +33,11 @@ enum Sentence<'text> {
 }
 
 impl FromStr for Body {
-    type Err = Malformed;
+    type Err = Nul;
 
-    fn from_str(text: &str) -> Result<Body, Malformed> {
-        u32::try_from(text.len()).map_err(|_oversized| Malformed::Oversized)?;
+    fn from_str(text: &str) -> Result<Body, Nul> {
         let nul = text.chars().find(|letter| *letter == '\0');
-        nul.map_or_else(|| Ok(Body(text.to_owned())), |_nul| Err(Malformed::Nul))
+        nul.map_or_else(|| Ok(Body(text.to_owned())), |_nul| Err(Nul))
     }
 }
 
@@ -55,7 +47,7 @@ impl Body {
     pub(crate) fn whole(pieces: impl Iterator<Item = Body>) -> Option<Body> {
         let said: Vec<String> = pieces.map(|piece| piece.0).collect();
         said.first()?;
-        said.join(" ").parse().ignoring(Ignored::Oversized)
+        Some(Body(said.join(" ")))
     }
 
     #[must_use]
